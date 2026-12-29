@@ -459,6 +459,13 @@
   clip-path: inset(0 100% 0 0);
 }
 
+/* On a right-to-left page a bar starts at the right, so it is revealed from there. */
+@media (prefers-reduced-motion: no-preference) {
+  :host-context([dir='rtl']) .ba-pending:not(.is-in) .ba-reveal {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
 .ba-lane {
   padding: 12px;
   border: 1px solid var(--border-color);

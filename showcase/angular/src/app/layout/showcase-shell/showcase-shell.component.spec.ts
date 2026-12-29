@@ -1,11 +1,10 @@
-import { Component, Type } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Component, LOCALE_ID, Type } from '@angular/core';
+import { ComponentFixture, DeferBlockBehavior, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { AppComponent } from '../../app.component';
-import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { ThemeService } from '../../core/theme.service';
-import { depthPageForPath, shelllessForPath } from './showcase-shell.component';
+import { MOBILE, depthPageForPath, shelllessForPath } from './showcase-shell.component';
 import { routes } from '../../app.routes';
 
 @Component({
@@ -94,7 +93,7 @@ describe('Showcase shell footer readiness', () => {
     expect(footer()).not.toBeNull();
   });
 
-  it('lists the newest posts in a Blog column of their own', async () => {
+  it('lists the blog under Pages instead of in a column of its own', async () => {
     renderShell();
     await router.navigateByUrl('/');
     fixture.detectChanges();
@@ -103,8 +102,9 @@ describe('Showcase shell footer readiness', () => {
     const column = (title: string) => columns.find((col) => col.querySelector('h4')?.textContent?.trim() === title);
     const hrefs = (col?: HTMLElement) => Array.from(col?.querySelectorAll('a') ?? []).map((a) => a.getAttribute('href'));
 
-    expect(hrefs(column('Blog'))).toEqual([...FOOTER_POSTS.map((post) => post.path), '/blog']);
-    expect(hrefs(column('Pages'))).not.toContain('/blog');
+    expect(hrefs(column('Pages'))).toEqual(['/', '/android', '/about', '/blog', '/privacy', '/support']);
+    expect(column('Blog')).toBeUndefined();
+    expect(columns.length).toBe(4);
   });
 
   it('shows the footer on a short page after successful navigation', async () => {
@@ -207,6 +207,8 @@ describe('Showcase shell on depth pages', () => {
         provideRouter([
           { path: '', pathMatch: 'full', component: TestPageComponent, data: { depth: 'home' } },
           { path: 'about', component: TestPageComponent, data: { depth: 'about' } },
+          { path: 'privacy', component: TestPageComponent, data: { depth: 'privacy' } },
+          { path: 'support', component: TestPageComponent, data: { depth: 'support' } },
           { path: 'plain', component: TestPageComponent },
         ]),
       ],
@@ -237,24 +239,45 @@ describe('Showcase shell on depth pages', () => {
     const current = el.querySelector('.fsb-navcue-list li.is-current a');
     expect(current?.getAttribute('href')).toBe('/about');
     expect(current?.getAttribute('aria-current')).toBe('page');
-    expect(el.querySelectorAll('.fsb-navcue-list li').length).toBe(4);
+    expect(el.querySelectorAll('.fsb-navcue-list li').length).toBe(5);
     expect(el.querySelector('.fsb-navcue-list a[href="/agents"]')).toBeNull();
   });
 
-  it('spells out Full Self-Browsing in the Home logo, and only there', async () => {
-    const home = await open('/');
-    const brand = home.querySelector('a.nav-brand.fsb-brand');
-    expect(brand?.getAttribute('aria-label')).toBe('Full Self-Browsing');
-    expect(brand?.getAttribute('href')).toBe('/');
-    // Before any plane is reported (prerender, and the first frames) the whole name shows.
-    expect(brand?.classList).toContain('is-full');
-    expect(brand?.querySelector('.fsbx')?.getAttribute('translate')).toBe('no');
-    expect(brand?.querySelector('.fsbx')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Full Self-Browsing');
+  for (const path of ['/', '/about', '/privacy', '/support']) {
+    it('spells out Full Self-Browsing on the intro at ' + path, async () => {
+      const el = await open(path);
+      const brand = el.querySelector('a.nav-brand.fsb-brand');
+      expect(brand?.getAttribute('aria-label')).toBe('Full Self-Browsing');
+      expect(brand?.getAttribute('href')).toBe('/');
+      expect(brand?.classList).toContain('is-full');
+      expect(brand?.querySelector('.fsbx')?.getAttribute('translate')).toBe('no');
+      expect(brand?.querySelector('.fsbx')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Full Self-Browsing');
+    });
+  }
+
+  it('gives each intro a fresh 2.2 seconds when navigating between depth pages', fakeAsync(() => {
+    void router.navigateByUrl('/about');
+    flushMicrotasks();
+    fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const brand = fixture.nativeElement.querySelector('a.nav-brand');
+    tick(1500);
+    void router.navigateByUrl('/privacy');
+    flushMicrotasks();
+    fixture.detectChanges();
+    tick(2199);
+    fixture.detectChanges();
+    expect(brand.classList).toContain('is-full');
+    tick(1);
+    fixture.detectChanges();
+    expect(brand.classList).toContain('is-mark');
+
+    void router.navigateByUrl('/support');
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(brand.classList).toContain('is-full');
     fixture.destroy();
-    const about = await open('/about');
-    expect(about.querySelector('.fsbx')).toBeNull();
-    expect(about.querySelector('a.nav-brand .fsb-mark')?.getAttribute('aria-label')).toBe('FSB');
-  });
+  }));
 
   it('opens on click and closes on Escape or a click elsewhere', async () => {
     const el = await open('/');
@@ -313,11 +336,12 @@ describe('Showcase shell on depth pages', () => {
     expect(found.filter((r) => r.media !== '(hover: hover)')).toEqual([]);
   });
 
-  it('leaves the logo off a phone, where the cue already has Home', async () => {
+  it('leaves the folding name off a phone, where the small mark takes its place', async () => {
     // The test window is wider than a phone, so the rule itself is looked for.
     const el = await open('/');
-    expect(el.querySelector('.nav--depth .nav-brand')).not.toBeNull();
-    const hidesBrand = /\.nav--depth(\[[^\]]*\])*\s+\.nav-brand(\[[^\]]*\])*$/;
+    expect(el.querySelector('.nav--depth .nav-brand-fold')).not.toBeNull();
+    expect(el.querySelector('.nav--depth .nav-brand-mark')?.getAttribute('href')).toBe('/');
+    const hidesBrand = /\.nav--depth(\[[^\]]*\])*\s+\.nav-brand-fold(\[[^\]]*\])*$/;
     const media: (string | null)[] = [];
     const walk = (rules: CSSRuleList, within: string | null): void => {
       for (const rule of Array.from(rules)) {
@@ -343,14 +367,99 @@ describe('Showcase shell on depth pages', () => {
     fixture.detectChanges();
     expect(el.querySelector('.fsb-navcue')).toBeNull();
     expect(el.querySelector('.nav-links')).not.toBeNull();
+    expect(el.querySelector('.nav-brand .fsbx')).toBeNull();
+    expect(el.querySelector('.nav-brand .fsb-mark')?.getAttribute('aria-label')).toBe('FSB');
     expect(el.querySelector('footer.footer')).not.toBeNull();
   });
 });
 
+describe('Showcase shell assistant', () => {
+  /** `resize` makes the window a phone's, or a computer's again. The test browser's own size does not count. */
+  async function open(
+    url: string,
+    locale: string,
+    mobile = false,
+  ): Promise<{ el: HTMLElement; loaded: () => Promise<boolean>; resize: (mobile: boolean) => void }> {
+    const query = Object.assign(new EventTarget(), { matches: mobile });
+    const matchMedia = window.matchMedia.bind(window);
+    spyOn(window, 'matchMedia').and.callFake((asked: string) => (asked === MOBILE ? (query as unknown as MediaQueryList) : matchMedia(asked)));
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
+      providers: [
+        { provide: ThemeService, useValue: {} },
+        { provide: LOCALE_ID, useValue: locale },
+        provideRouter([
+          { path: 'support', component: TestPageComponent, data: { depth: 'support' } },
+          { path: '**', component: TestPageComponent },
+        ]),
+      ],
+    }).compileComponents();
+    spyOn(window, 'fetch').and.resolveTo(new Response('{"ok":true,"available":false}'));
+    await TestBed.inject(Router).navigateByUrl(url);
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    return {
+      el,
+      loaded: async () => {
+        for (let at = 0; at < 10 && !el.querySelector('app-assistant-bar'); at += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          fixture.detectChanges();
+        }
+        return el.querySelector('app-assistant-bar') !== null;
+      },
+      resize: (to) => {
+        query.matches = to;
+        query.dispatchEvent(Object.assign(new Event('change'), { matches: to }));
+        fixture.detectChanges();
+      },
+    };
+  }
+
+  it('comes with the English Support page', async () => {
+    expect(await (await open('/support', 'en')).loaded()).toBeTrue();
+  });
+
+  it('comes elsewhere when the pointer or the keyboard reaches the brand', async () => {
+    const { el, loaded } = await open('/release-notes', 'en');
+    expect(await loaded()).toBeFalse();
+    el.querySelector('.nav-links a')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    el.querySelector('.nav-brand')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
+    expect(await loaded()).toBeFalse();
+    el.querySelector('.nav-brand')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    expect(await loaded()).toBeTrue();
+  });
+
+  it('stays off a phone, and asks the server nothing there', async () => {
+    const { el, loaded } = await open('/support', 'en', true);
+    el.querySelector('.nav-brand')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(await loaded()).toBeFalse();
+    expect(window.fetch).not.toHaveBeenCalled();
+  });
+
+  it('goes when the window becomes as narrow as a phone, and comes back with the room', async () => {
+    const { el, loaded, resize } = await open('/support', 'en');
+    expect(await loaded()).toBeTrue();
+    resize(true);
+    expect(el.querySelector('app-assistant-bar')).toBeNull();
+    resize(false);
+    expect(await loaded()).toBeTrue();
+  });
+
+  it('stays away from every other language, and asks the server nothing there', async () => {
+    const { el, loaded } = await open('/support', 'de');
+    el.querySelector('.nav-brand')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(await loaded()).toBeFalse();
+    expect(window.fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe('depthPageForPath', () => {
-  it('maps the four depth routes and ignores everything else', () => {
+  it('maps the five depth routes and ignores everything else', () => {
     expect(depthPageForPath('')).toBe('home');
     expect(depthPageForPath('/')).toBe('home');
+    expect(depthPageForPath('/android')).toBe('android');
     expect(depthPageForPath('/about')).toBe('about');
     expect(depthPageForPath('/privacy#telemetry-disclosure')).toBe('privacy');
     expect(depthPageForPath('/support?ref=x')).toBe('support');

@@ -270,7 +270,7 @@ function initializeDatabase(db) {
     --   never persisted.
     -- Quick task 260630-hct -- short-lived region column (coarse city/state/country
     -- label, e.g. US-CA/San Jose, DEFAULT 'unknown'). Derived at ingest from Fly-Client-IP,
-    -- copied onto 365-day rollups (durable anonymous last-known location), and
+    -- copied onto per-install daily rollups (durable anonymous last-known location), and
     -- the raw event row is still dropped by 7-day retention. geo_kind stores
     -- only the address family that produced the label (ipv4 / ipv6 / ...), never
     -- the IP, so 'unknown' is diagnosable after events expire.
@@ -300,7 +300,13 @@ function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_telemetry_events_labeled_ts
       ON telemetry_events(ts_minute, mcp_client, install_uuid) WHERE mcp_client <> 'unknown';
 
-    -- telemetry_rollups_daily: per-UUID per-day aggregates; 365-day retention; powers Phase 274.
+    -- Existing daily rows keep the expiry promised when collected. The first
+    -- whole UTC day after migration starts the new policy, including on restart.
+    CREATE TABLE IF NOT EXISTS telemetry_rollup_policy (
+      id INTEGER PRIMARY KEY CHECK(id = 1), indefinite_from TEXT NOT NULL
+    );
+    INSERT OR IGNORE INTO telemetry_rollup_policy VALUES (1, date('now', '+1 day'));
+
     -- region / geo_kind are the install's latest coarse location for that UTC day
     -- (anonymous: city/state/country label + address family, never an IP).
     CREATE TABLE IF NOT EXISTS telemetry_rollups_daily (
@@ -423,6 +429,91 @@ function initializeDatabase(db) {
     );
   `);
 
+  // FSB free trial accounting. Additive only; src/trial/ledger.js writes these
+  // tables and src/telemetry/housekeeper.js prunes them.
+  db.exec(`
+    -- trial_ids: one row per trial key. trial_key is a hash of the extension's random trial
+    -- ID; no prompt, answer, audio, transcript, trial ID or IP is ever stored. started_at is
+    -- the epoch ms of the first admitted call. Kept 400 days from then.
+    CREATE TABLE IF NOT EXISTS trial_ids (
+      trial_key TEXT PRIMARY KEY,
+      started_at INTEGER NOT NULL,
+      used_usd REAL NOT NULL DEFAULT 0,
+      chat_requests INTEGER NOT NULL DEFAULT 0,
+      speech_requests INTEGER NOT NULL DEFAULT 0
+    );
+
+    -- trial_monthly: per UTC month ('YYYY-MM'), kind ('chat', 'speech', 'status', 'other') and
+    -- outcome ('ok', 'cut' or a contract reason); 400-day retention. cap_accrued_usd is the
+    -- spend-ceiling accumulator, kept apart from the cost sums.
+    CREATE TABLE IF NOT EXISTS trial_monthly (
+      month TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      requests INTEGER NOT NULL DEFAULT 0,
+      input_tokens INTEGER NOT NULL DEFAULT 0,
+      output_tokens INTEGER NOT NULL DEFAULT 0,
+      seconds REAL NOT NULL DEFAULT 0,
+      bytes INTEGER NOT NULL DEFAULT 0,
+      cost_provider_usd REAL NOT NULL DEFAULT 0,
+      cost_estimate_usd REAL NOT NULL DEFAULT 0,
+      cap_accrued_usd REAL NOT NULL DEFAULT 0,
+      UNIQUE(month, kind, outcome)
+    );
+
+    -- trial_ip_new_ids: new trial IDs per daily-salted IP hash per UTC day. No trial key is
+    -- stored next to an IP hash. Kept for today and yesterday only.
+    CREATE TABLE IF NOT EXISTS trial_ip_new_ids (
+      day_utc TEXT NOT NULL,
+      ip_hash TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day_utc, ip_hash)
+    );
+  `);
+
+  // The website assistant's accounting. Additive only; src/concierge/ledger.js
+  // writes the three tables and src/telemetry/housekeeper.js prunes them.
+  db.exec(`
+    -- concierge_daily: per UTC day and outcome ('ok' or a contract reason); 400-day retention.
+    -- Counts and costs only: no question, answer, page or IP is ever stored.
+    -- cap_accrued_usd is what the daily and monthly spending ceilings add up.
+    CREATE TABLE IF NOT EXISTS concierge_daily (
+      day_utc TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      questions INTEGER NOT NULL DEFAULT 0,
+      rounds INTEGER NOT NULL DEFAULT 0,
+      prompt_tokens INTEGER NOT NULL DEFAULT 0,
+      completion_tokens INTEGER NOT NULL DEFAULT 0,
+      cost_provider_usd REAL NOT NULL DEFAULT 0,
+      cost_estimate_usd REAL NOT NULL DEFAULT 0,
+      cap_accrued_usd REAL NOT NULL DEFAULT 0,
+      UNIQUE(day_utc, outcome)
+    );
+
+    -- concierge_speech_daily: the same for the recordings of its microphone, the clips.
+    -- No recording and no word of one is ever stored.
+    CREATE TABLE IF NOT EXISTS concierge_speech_daily (
+      day_utc TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      clips INTEGER NOT NULL DEFAULT 0,
+      seconds REAL NOT NULL DEFAULT 0,
+      cost_provider_usd REAL NOT NULL DEFAULT 0,
+      cost_estimate_usd REAL NOT NULL DEFAULT 0,
+      cap_accrued_usd REAL NOT NULL DEFAULT 0,
+      UNIQUE(day_utc, outcome)
+    );
+
+    -- concierge_ip_daily: questions and clips per daily-salted IP hash per UTC day, for the
+    -- daily allowances. Kept for today and yesterday only.
+    CREATE TABLE IF NOT EXISTS concierge_ip_daily (
+      day_utc TEXT NOT NULL,
+      ip_hash TEXT NOT NULL,
+      questions INTEGER NOT NULL DEFAULT 0,
+      clips INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day_utc, ip_hash)
+    );
+  `);
+
   // Migration: add replay columns to existing databases
   try {
     db.exec(`ALTER TABLE agent_runs ADD COLUMN execution_mode TEXT DEFAULT 'ai_initial'`);
@@ -466,6 +557,11 @@ function initializeDatabase(db) {
     db.exec(`ALTER TABLE telemetry_rollups_daily ADD COLUMN geo_kind TEXT NOT NULL DEFAULT 'unknown'`);
   } catch { /* column already exists */ }
 
+  // The assistant's microphone came after its text box.
+  try {
+    db.exec(`ALTER TABLE concierge_ip_daily ADD COLUMN clips INTEGER NOT NULL DEFAULT 0`);
+  } catch { /* column already exists */ }
+
   // Existing GitHub cache rows predate traversal-completeness metadata. They
   // intentionally migrate as incomplete so the poller performs a full walk
   // before seeding an incremental cursor or trusting a conditional validator.
@@ -499,6 +595,8 @@ function initializeDatabase(db) {
   // deleted regardless of payload version. ETags are cleared and every
   // retained row stays incomplete, forcing a full repoll.
   scrubLegacyGithubCache(db);
+  require('../telemetry/task-tokens').initialize(db);
+  require('../telemetry/failure-diagnostics').initialize(db);
 
   // Rows from before ip_hash was shortened keep grouping with new rows.
   shortenStoredIpHashes(db);

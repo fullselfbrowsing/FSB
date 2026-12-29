@@ -36,6 +36,7 @@ const NOT_SCANNED = Object.freeze([
   // The record of how FSB was built, including the 1Password work the
   // vault replaced. It is history, not product text.
   '.planning',
+  'android/.planning',
   // The benchmark data, the site capability descriptors and the vendored
   // site plugins may name 1Password as a website or a product, which says
   // nothing about FSB's vault.
@@ -53,6 +54,9 @@ const NOT_SCANNED = Object.freeze([
 const MUST_COVER = Object.freeze([
   'extension/', // the extension, its README and its eight locale catalogs
   'mcp/src/',
+  'android/app/src/main/', // the phone app and its words in fourteen languages
+  'android/README.md',
+  'android/docs/',
   'mcp/build/', // the build files git tracks; the rest of build/ is generated
   'mcp/ai/',
   'mcp/native-host/',
@@ -116,6 +120,21 @@ const ALLOWED = Object.freeze([
     text: "const RETIRED_SIGN_IN_STORAGE_KEYS = ['fsbOnePasswordLoggedIn', 'fsbOnePasswordAccountName', 'fsbOnePasswordDisconnectPending'];",
     why: 'the unreleased builds that had the connection wrote these keys, so the cleanup has to name them to remove them',
   },
+  {
+    file: 'android/app/src/main/java/com/fullselfbrowsing/phone/safety/SensitiveApps.kt',
+    text: '"com.onepassword.android",',
+    why: 'the phone app knows the 1Password app by its package name, to mark it Sensitive',
+  },
+  {
+    file: 'android/app/src/test/java/com/fullselfbrowsing/phone/safety/AppAccessTest.kt',
+    text: '"com.onepassword.android",',
+    why: 'the test of that list',
+  },
+  {
+    file: 'android/docs/phone-capabilities.md',
+    text: 'Google Authenticator and 1Password',
+    why: 'the guide names the apps on that list',
+  },
 ]);
 
 let passed = 0;
@@ -173,7 +192,12 @@ function main() {
   const missing = [];
   for (const file of files) {
     try {
-      sources.set(file, fs.readFileSync(path.join(ROOT, file), 'utf8'));
+      const filename = path.join(ROOT, file);
+      // Git tracks the link text for Safari's generated Resources directory.
+      const source = fs.lstatSync(filename).isSymbolicLink()
+        ? fs.readlinkSync(filename)
+        : fs.readFileSync(filename, 'utf8');
+      sources.set(file, source);
     } catch (error) {
       // Deleted in the working tree but not yet in the index: nothing to read.
       if (error && error.code === 'ENOENT') missing.push(file);

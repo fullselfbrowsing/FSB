@@ -66,6 +66,7 @@
             <p class="ba-note" i18n="@@blog.chrome.extension.flowNote">The client uses standard input and output or loopback HTTP. The local server talks to the extension over <code [attr.translate]="'no'">ws://localhost</code>. <a [href]="data.sources.architecture" target="_blank" rel="noopener">See the connection diagram.</a></p>
           </figure>
           <p i18n="@@blog.chrome.extension.cookies">Chrome can attach first-party cookies when a site needs them. FSB does not return, store, log, or send cookies or tokens to FSB servers. <a routerLink="/privacy">Read the privacy policy.</a></p>
+          <p i18n="@@blog.chrome.extension.hermes">The surp-router project <a [href]="data.sources.hermes" target="_blank" rel="noopener">documented its Hermes setup</a>. It registered FSB as an MCP server and checked both local connections, HTTP and WebSocket.</p>
         </section>
 
         <section id="bxc-permissions" class="ba-section" aria-labelledby="bxc-permissions-title">

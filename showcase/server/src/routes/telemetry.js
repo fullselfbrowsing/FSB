@@ -181,8 +181,8 @@ function createTelemetryRouter(db, queries, hashIp) {
     //   call. The IP is NEVER assigned to a local that escapes this scope, NEVER
     //   logged, NEVER stored. What is retained is the ip_hash, the coarse region
     //   label, and the address-family enum: on the raw event (7-day retention)
-    //   and, for region + geo_kind, on the install's daily rollup (365-day
-    //   retention, erased with the install). Public output is k>=5 floored.
+    //   and, for region + geo_kind, on the install's daily rollup (kept
+    //   indefinitely unless erased by installation ID). Public output is k>=5 floored.
     //   Test: tests/server-no-ip-leak.test.js (positively asserts the 3-inline count).
     //
     // Why clientIp() instead of req.ip: Fly's X-Forwarded-For chain is two hops
@@ -400,6 +400,13 @@ function createTelemetryRouter(db, queries, hashIp) {
   });
 
   // -----------------------------------------------------------------
+  router.post('/tasks/v1', limiter, bodyCap, (req, res) => {
+    if (req.get('Sec-GPC') === '1') return res.status(204).end();
+    const tasks = require('../telemetry/task-tokens');
+    if (!tasks.validate(req.body, MCP_CLIENT_ALLOWLIST)) return res.status(400).end();
+    return res.status(tasks.record(db, req.body, req.rateLimit.key)).end();
+  });
+
   // POST /api/telemetry/optout -- 204 always (no enumeration leak).
   //   NOT rate-limited; privacy operation must always succeed.
   // -----------------------------------------------------------------
@@ -408,8 +415,7 @@ function createTelemetryRouter(db, queries, hashIp) {
     if (!isValidUuidV4(installUuid)) {
       return res.status(400).json({ error: 'invalid_install_uuid' });
     }
-    queries.deleteEventsByUuid.run(installUuid);
-    queries.deleteRollupsByUuid.run(installUuid);
+    queries.forgetInstallUuid(installUuid);
     activeTracker.forgetInstall(installUuid);
     forgetPerUuidBudget(installUuid);
     // No row counts in response (no enumeration leak per T-273-05).
@@ -425,8 +431,7 @@ function createTelemetryRouter(db, queries, hashIp) {
     if (!isValidUuidV4(installUuid)) {
       return res.status(400).json({ error: 'invalid_install_uuid' });
     }
-    queries.deleteEventsByUuid.run(installUuid);
-    queries.deleteRollupsByUuid.run(installUuid);
+    queries.forgetInstallUuid(installUuid);
     activeTracker.forgetInstall(installUuid);
     forgetPerUuidBudget(installUuid);
     return res.status(204).end();

@@ -21,8 +21,8 @@
  * the two sides, so both copies must change in the same commit.
  *
  * The fsbBridge source mirrors extension/utils/redactForLog.js byte-for-byte.
- * The injection list mirrors the INJECTION_PATTERNS of sanitizePageContent in
- * extension/ai/ai-integration.js (sources and flags only; no truncation).
+ * The injection list came from the extension's old autopilot prompt, which is
+ * gone; tests/jev-gateway-contract.test.js pins it (sources and flags).
  */
 
 const PLACEHOLDERS = Object.freeze({

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FSB perf: form controls</title>
+</head>
+<body>
+<!-- scripts/perf/mcp-bench.mjs: the controls that answer once their new state holds. -->
+<main>
+<h1>Form controls</h1>
+<form id="form">
+  <p><label>Your name <input id="name" name="name" autocomplete="off"></label></p>
+  <p><label>Notes <textarea id="notes" name="notes"></textarea></label></p>
+  <p><label><input type="checkbox" id="agree" name="agree"> I agree</label></p>
+  <p><label>Size
+    <select id="size" name="size">
+      <option value="s">Small</option>
+      <option value="m">Medium</option>
+      <option value="l">Large</option>
+    </select>
+  </label></p>
+  <p><button id="submit" type="submit">Submit</button></p>
+</form>
+<p id="submitted" aria-live="polite"></p>
+</main>
+<script>
+  let submits = 0;
+  document.getElementById('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    submits += 1;
+    document.getElementById('submitted').textContent = 'Submitted ' + submits;
+  });
+</script>
+</body>
+</html>

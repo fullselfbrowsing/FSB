@@ -247,7 +247,11 @@ async function testBridgeSwitchTabBypassesResolver() {
 async function testBridgeCloseTabUsesDispatcherSyntheticChangeReport() {
   console.log('\n--- bridge close_tab resolves target but skips DOM change wrapper ---');
   const h = loadBridgeHarness();
-  h.context.resolveAgentTabOrError = async () => ({ tabId: 42, ownershipToken: 'tok-agent_a-42', skipGate: false });
+  const resolverOptions = [];
+  h.context.resolveAgentTabOrError = async (_agentId, _params, _client, options) => {
+    resolverOptions.push(options);
+    return { tabId: 42, ownershipToken: 'tok-agent_a-42', skipGate: false };
+  };
   const result = await h.client._handleExecuteAction({
     tool: 'close_tab',
     params: { tab_id: 42 },
@@ -259,6 +263,9 @@ async function testBridgeCloseTabUsesDispatcherSyntheticChangeReport() {
   check(h.dispatches[0].tool === 'close_tab', 'dispatched tool close_tab');
   check(h.dispatches[0].params.tabId === 42, 'close_tab routeParams include resolved camelCase tabId');
   check(h.wrappedChangeReports.length === 0, 'close_tab leaves change_report to dispatcher synthetic path');
+  check(resolverOptions.length === 1 && resolverOptions[0].allowOrphanTarget === true
+    && resolverOptions[0].allowUnownedClaim === false,
+    'close_tab may resolve an orphan but never claims an unowned tab');
 }
 
 async function testDispatcherNavigateCreatesBackgroundTabWhenZeroOwned() {
@@ -484,12 +491,16 @@ async function testDispatcherCloseTabClosesBackgroundOwnedTab() {
     activeTab: { id: 10, url: 'https://google.com/', title: 'Google', active: true, windowId: 1 },
     tabs: [{ id: 20, url: 'https://example.com/', title: 'Example', active: false, windowId: 1 }]
   });
+  const windowNotes = [];
+  globalThis.fsbNoteTabClosingInWindow = (windowId) => { windowNotes.push(windowId); };
   try {
     const result = await dispatcher.dispatchMcpToolRoute({
       tool: 'close_tab',
       params: { tabId: 20, agentId: 'agent_a', ownershipToken: 'tok-agent_a-20' }
     });
     check(result && result.success === true, 'close_tab succeeded');
+    check(windowNotes.length === 0,
+      'closing a background tab brings nothing forward, so its window is not noted');
     check(result.closed === true, 'close_tab reports closed:true');
     check(result.wasActive === false, 'close_tab reports wasActive:false for background tab');
     check(chromeMock.removeCalls.length === 1 && chromeMock.removeCalls[0] === 20, 'chrome.tabs.remove called for target tab');
@@ -501,6 +512,7 @@ async function testDispatcherCloseTabClosesBackgroundOwnedTab() {
     check(result.change_report.partial === true, 'close_tab change_report marks partial synthetic report');
   } finally {
     delete globalThis.fsbAgentRegistryInstance;
+    delete globalThis.fsbNoteTabClosingInWindow;
     delete global.chrome;
   }
 }
@@ -550,6 +562,11 @@ async function testDispatcherCloseTabAllowActiveClosesActiveTab() {
     activeTab: { id: 10, url: 'https://google.com/', title: 'Google', active: true, windowId: 1 },
     tabs: []
   });
+  // Each note records how many tabs had been removed when it was taken.
+  const windowNotes = [];
+  globalThis.fsbNoteTabClosingInWindow = (windowId) => {
+    windowNotes.push({ windowId, removedBefore: chromeMock.removeCalls.length });
+  };
   try {
     const result = await dispatcher.dispatchMcpToolRoute({
       tool: 'close_tab',
@@ -559,10 +576,176 @@ async function testDispatcherCloseTabAllowActiveClosesActiveTab() {
     check(result.wasActive === true, 'close_tab allow_active:true reports wasActive:true');
     check(chromeMock.removeCalls.length === 1 && chromeMock.removeCalls[0] === 10, 'chrome.tabs.remove called for active target');
     check(registry._releaseCalls.length === 1 && registry._releaseCalls[0] === 10, 'registry.releaseTab called for active target');
+    check(windowNotes.length === 1 && windowNotes[0].windowId === 1 && windowNotes[0].removedBefore === 0,
+      'closing the active tab notes its window before the tab is removed');
   } finally {
     delete globalThis.fsbAgentRegistryInstance;
+    delete globalThis.fsbNoteTabClosingInWindow;
     delete global.chrome;
   }
+}
+
+// Orphans: tabs an agent opened and then left. Driven through the real
+// registry and dispatcher: another agent sees them in list_tabs, may close
+// them or take them over, and still cannot close the user's own tab.
+async function testOrphanTabsCanBeListedClosedAndTakenOver() {
+  console.log('\n--- orphan tabs: listed, closed and taken over; user tabs stay closed ---');
+  const registryPath = require.resolve('../extension/utils/agent-registry.js');
+  delete require.cache[registryPath];
+  const { AgentRegistry } = require(registryPath);
+  delete require.cache[require.resolve('../extension/ws/mcp-tool-dispatcher.js')];
+  const dispatcher = require('../extension/ws/mcp-tool-dispatcher.js');
+  const chromeMock = installChromeForDispatcher({
+    activeTab: { id: 50, url: 'https://mail.example.com/', title: 'User mail', windowId: 1, active: true },
+    nextTabId: 600
+  });
+  const registry = new AgentRegistry();
+  globalThis.fsbAgentRegistryInstance = registry;
+  const ownerReleased = [];
+  globalThis.FsbTriggerLifecycle = { handleTriggerOwnerReleased: async (agentId) => { ownerReleased.push(agentId); } };
+  const openTab = async (agentId, url) => dispatcher.dispatchMcpToolRoute({ tool: 'open_tab', params: { url, agentId } });
+  const listTabs = async (agentId) => dispatcher.dispatchMcpToolRoute({ tool: 'list_tabs', params: { agentId } });
+  try {
+    const A = (await registry.registerAgent()).agentId;
+    const first = await openTab(A, 'https://example.com/one');
+    const second = await openTab(A, 'https://example.com/two');
+    check(first.success === true && second.success === true && first.tabId === 600 && second.tabId === 601,
+      'agent A opens tabs 600 and 601');
+    const released = await dispatcher.dispatchMcpMessageRoute({ type: 'agent:release', payload: { agentId: A } });
+    check(released.success === true && released.released === true, 'agent:release releases A');
+    check(ownerReleased.length === 1 && ownerReleased[0] === A, 'agent:release stops the agent\'s triggers');
+
+    const B = (await registry.registerAgent()).agentId;
+    const own = await openTab(B, 'https://example.com/mine');
+    check(own.success === true && own.tabId === 602, 'agent B opens its own tab 602');
+    let listed = await listTabs(B);
+    check(listed.success === true && JSON.stringify(listed.tabs.map((tab) => tab.id)) === '[602]'
+      && listed.totalTabs === 1, 'list_tabs still counts only B\'s own tabs');
+    check(Array.isArray(listed.orphanTabs) && JSON.stringify(listed.orphanTabs.map((tab) => tab.id)) === '[600,601]',
+      'list_tabs lists A\'s tabs as orphanTabs');
+
+    const closed = await dispatcher.dispatchMcpToolRoute({ tool: 'close_tab', params: { tabId: 600, agentId: B } });
+    check(closed.success === true && chromeMock.removeCalls.includes(600), 'B closes orphan 600');
+    check(registry.isOrphanTab(600) === false && registry._orphanCloseClaims.size === 0,
+      'the closed orphan is forgotten and its reservation dropped');
+
+    const userClose = await dispatcher.dispatchMcpToolRoute({
+      tool: 'close_tab',
+      params: { tabId: 50, agentId: B, allow_active: true }
+    });
+    check(userClose.success === false && userClose.code === 'TAB_NOT_OWNED' && !chromeMock.removeCalls.includes(50),
+      'B still cannot close the user\'s tab');
+
+    const taken = await dispatcher.dispatchMcpToolRoute({ tool: 'switch_tab', params: { tabId: 601, agentId: B } });
+    check(taken.success === true && registry.getOwner(601) === B, 'B takes over orphan 601 with switch_tab');
+    listed = await listTabs(B);
+    check(JSON.stringify(listed.tabs.map((tab) => tab.id).sort()) === '[601,602]' && listed.orphanTabs === undefined,
+      'list_tabs shows the taken-over tab as B\'s and no orphans');
+
+    // An orphan in another window cannot be taken over: every later call on
+    // it would fail the gate's cross-window check.
+    const C = (await registry.registerAgent()).agentId;
+    const far = await openTab(C, 'https://example.com/far');
+    await chrome.tabs.update(far.tabId, { windowId: 2 });
+    await registry.releaseAgent(C);
+    const farSwitch = await dispatcher.dispatchMcpToolRoute({ tool: 'switch_tab', params: { tabId: far.tabId, agentId: B } });
+    check(farSwitch.success === false && farSwitch.code === 'TAB_OUT_OF_SCOPE' && registry.isOrphanTab(far.tabId),
+      'switch_tab refuses an orphan outside B\'s window and leaves it an orphan');
+    const farNavigate = await dispatcher.dispatchMcpToolRoute({
+      tool: 'navigate',
+      params: { tabId: far.tabId, url: 'https://example.com/elsewhere', agentId: B }
+    });
+    check(farNavigate.success === false && farNavigate.code === 'TAB_OUT_OF_SCOPE',
+      'navigate refuses the same orphan');
+
+    // navigate binds an orphan before it navigates.
+    const E = (await registry.registerAgent()).agentId;
+    const near = await openTab(E, 'https://example.com/near');
+    await registry.releaseAgent(E);
+    let ownerAtUpdate = 'unset';
+    const update = chrome.tabs.update;
+    chrome.tabs.update = async (tabId, updates) => {
+      if (tabId === near.tabId && updates && updates.url) ownerAtUpdate = registry.getOwner(tabId);
+      return update(tabId, updates);
+    };
+    const navigated = await dispatcher.dispatchMcpToolRoute({
+      tool: 'navigate',
+      params: { tabId: near.tabId, url: 'https://example.com/next', agentId: B }
+    });
+    chrome.tabs.update = update;
+    check(navigated.success === true && ownerAtUpdate === B && registry.getOwner(near.tabId) === B,
+      'navigate takes the orphan over before the navigation starts');
+  } finally {
+    delete globalThis.fsbAgentRegistryInstance;
+    delete globalThis.FsbTriggerLifecycle;
+    delete global.chrome;
+  }
+}
+
+// When the active tab closes, Chrome brings a neighbour forward by itself.
+// Runs background.js's orphan listeners against fake browser events: an
+// orphan brought forward that way stays an orphan, one the user picks later
+// becomes the user's.
+async function testBackgroundKeepsOrphanChromeBringsForward() {
+  console.log('\n--- background: an orphan Chrome brings forward after a close stays an orphan ---');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const start = source.indexOf('// An orphan (a tab an agent opened and then left) becomes the user\'s once the');
+  const end = source.indexOf('// Send periodic heartbeats to keep port connections validated', start);
+  check(start !== -1 && end > start, 'background.js orphan listener block found');
+  if (start === -1 || end <= start) return;
+
+  let now = 1000;
+  const listeners = { removed: [], activated: [], committed: [] };
+  const orphans = new Set([601, 602, 603]);
+  const context = {
+    Date: { now: () => now },
+    Map,
+    chrome: {
+      tabs: {
+        onRemoved: { addListener: (fn) => listeners.removed.push(fn) },
+        onActivated: { addListener: (fn) => listeners.activated.push(fn) }
+      },
+      webNavigation: { onCommitted: { addListener: (fn) => listeners.committed.push(fn) } }
+    },
+    fsbAgentRegistryInstance: {
+      isOrphanTab: (tabId) => orphans.has(tabId),
+      forgetOrphanTab: async (tabId) => orphans.delete(tabId)
+    }
+  };
+  context.globalThis = context;
+  vm.runInNewContext(source.slice(start, end), context, { filename: 'extension/background.js' });
+  const removed = (tabId, removeInfo) => listeners.removed.forEach((fn) => fn(tabId, removeInfo));
+  const activated = (tabId, windowId) => listeners.activated.forEach((fn) => fn({ tabId, windowId }));
+
+  check(listeners.removed.length === 1 && listeners.activated.length === 1
+    && typeof context.fsbNoteTabClosingInWindow === 'function',
+    'background.js listens for closed and activated tabs and offers close_tab its window note');
+
+  // tabs.onRemoved first, as Chrome sends it.
+  removed(600, { windowId: 1, isWindowClosing: false });
+  now += 10;
+  activated(601, 1);
+  check(orphans.has(601), 'an orphan brought forward right after a close in its window stays an orphan');
+
+  now += 4000;
+  activated(601, 1);
+  check(!orphans.has(601), 'the same orphan picked by the user later becomes the user\'s');
+
+  // close_tab notes its window before the removal, so the activation may
+  // arrive before tabs.onRemoved.
+  now += 4000;
+  context.fsbNoteTabClosingInWindow(1);
+  now += 5;
+  activated(602, 1);
+  removed(604, { windowId: 1, isWindowClosing: false });
+  check(orphans.has(602), 'close_tab\'s note holds even when the activation arrives before tabs.onRemoved');
+
+  // A close in another window says nothing about this one.
+  now += 4000;
+  removed(700, { windowId: 2, isWindowClosing: false });
+  now += 5;
+  activated(603, 1);
+  check(!orphans.has(603), 'a close in another window does not hold an orphan the user brings forward');
 }
 
 async function run() {
@@ -580,6 +763,8 @@ async function run() {
   await testDispatcherCloseTabClosesBackgroundOwnedTab();
   await testDispatcherCloseTabRejectsActiveByDefault();
   await testDispatcherCloseTabAllowActiveClosesActiveTab();
+  await testOrphanTabsCanBeListedClosedAndTakenOver();
+  await testBackgroundKeepsOrphanChromeBringsForward();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);

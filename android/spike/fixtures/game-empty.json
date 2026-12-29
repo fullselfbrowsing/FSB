@@ -1,0 +1,32 @@
+{
+  "id": "game-empty",
+  "framework": "game-empty",
+  "packageName": "com.example.game",
+  "appLabel": "Game",
+  "activity": ".Main",
+  "windowId": 16,
+  "viewport": { "width": 1080, "height": 2400 },
+  "nodes": [
+    {
+      "windowId": 16,
+      "className": "com.unity3d.player.UnityPlayer",
+      "resourceId": "",
+      "text": "",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": { "left": 0, "top": 0, "right": 1080, "bottom": 2400 },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "children": []
+    }
+  ]
+}

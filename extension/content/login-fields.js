@@ -42,35 +42,39 @@
   const MAX_WALK = 2000;
   const MAX_PAGE_TEXT = 20000;
 
-  // Labels, by role. Text is lower case with accents removed.
+  // Labels, by role. Text is lower case with accents removed. Arabic also loses
+  // its vowel and hamza marks and tatweel, and ة ى read as ه ي, so write
+  // Arabic words in that folded form (كلمه المرور, الالكتروني). Vietnamese
+  // loses its tone marks and đ reads as d (mật khẩu, tên đăng nhập become
+  // mat khau, ten dang nhap).
   const WORDS = {
     // Not a bare 验证码 / 驗證碼: that is any verification code, an SMS
     // one included.
-    captcha: /captcha|verification image|characters (shown|in the (image|picture))|code (shown|in the (image|picture))|security check|codigo da imagem|caracteres da imagem|kode pada gambar|karakter pada gambar|图形验证码|图片验证码|圖形驗證碼|圖片驗證碼|画像認証|画像の文字|보안 ?문자|자동입력 ?방지|код с (картинки|изображения)|символы с картинки|проверочный код с/,
-    backup: /backup code|recovery code|wiederherstellungscode|backup-code|codigo de (respaldo|recuperacion|recuperacao)|kode (cadangan|pemulihan)|バックアップコード|リカバリーコード|복구 ?코드|백업 ?코드|резервн\S* код|код восстановления|备用码|恢复码|備用碼|復原碼/,
-    grid: /coordinate|coordenada|cartao (matriz|de coordenadas)|kartu (koordinat|matriks)|tarjeta de coordenadas|grid card|matrix card|security card number|보안 ?카드|乱数表|確認番号表|ランダム表|карта кодов/,
-    answer: /security question|secret question|challenge question|security answer|memorable answer|geheimfrage|sicherheitsfrage|pregunta (de seguridad|secreta)|respuesta secreta|pergunta (de seguranca|secreta)|resposta de seguranca|pertanyaan (keamanan|rahasia)|jawaban keamanan|秘密の質問|질문 ?답변|보안 ?질문|секретн\S* вопрос|контрольн\S* вопрос|密保|安全问题|安全問題/,
-    memorable: /memorable (word|information|info|data|name|place|date)|secret word|secret phrase|merkwort|palabra (secreta|clave memorable)|palavra (secreta|memoravel)|frase secreta|kata rahasia|frasa rahasia|合言葉|秘密の言葉|кодов\S* слово|секретн\S* слово|密语|暗语/,
-    pin: /(^| )(pin|pins|pin code|pincode|mpin|tpin|ipin|passcode|pass code|passnumber|pass number|security number|secret code|code secret|codigo secreto|codigo pin|kode pin|geheimzahl|pin nummer|pin-nummer|online pin|banking pin)( |$)|暗証番号|暗証|ログイン暗証|핀 ?번호|пин|пин-код|pin码|pin碼|個人識別號碼/,
-    identifier: /(^| )(customer|client|member|membership|account|contract|access|company|employer|organi[sz]ation|tenant|workspace|school|district|branch|library card|crn|policy|subscriber|registration|personal|cif) ?(number|no|nr|num|id|code|identifier)( |$)|(^| )(customer|client) ?(id|number)|kundennummer|zugangsnummer|legitimations ?id|vertragsnummer|kontonummer|filiale|numero de (cliente|cuenta|contrato|socio|identificacion)|numero cliente|(numero|codigo|id) (do|da|de) (cliente|conta|contrato|empresa|assinante|associado)|(nomor|id) (pelanggan|rekening|kontrak|anggota|perusahaan)|identifiant client|お客さま番号|お客様番号|契約者番号|契約番号|店番号|支店番号|口座番号|고객 ?번호|이용자 ?번호|계좌 ?번호|номер (клиента|договора|счета|сч[её]та|карты клиента)|客户号|客户编号|客戶編號|客戶號碼|卡号|帐号|帳號|账号/,
-    birthdate: /date of birth|birth ?date|birthday|(^| )dob( |$)|geburtsdatum|fecha de nacimiento|data de nascimento|tanggal lahir|date de naissance|生年月日|생년월일|дата рождения|出生日期|生日/,
-    postcode: /post ?code|postal code|(^| )zip( code)?( |$)|(^| )plz( |$)|postleitzahl|codigo postal|(^| )cep( |$)|kode pos|code postal|郵便番号|우편 ?번호|почтов\S* индекс|邮编|邮政编码|郵遞區號|郵政編碼/,
-    phone: /phone|mobile|cell|telefon|celular|nomor (ponsel|telepon|hp)|携帯|電話|전화|휴대폰|телефон|手机|手機|电话/,
-    password: /password|passwort|kennwort|contrasena|(^| )senha( |$)|kata sandi|mot de passe|パスワード|비밀번호|пароль|密码|密碼/,
+    captcha: /captcha|verification image|characters (shown|in the (image|picture))|code (shown|in the (image|picture))|security check|codigo da imagem|caracteres da imagem|kode pada gambar|karakter pada gambar|caracteres (de l.?image|affiches)|code (de l.?image|affiche)|图形验证码|图片验证码|圖形驗證碼|圖片驗證碼|画像認証|画像の文字|보안 ?문자|자동입력 ?방지|код с (картинки|изображения)|символы с картинки|проверочный код с|התווים (ש|ב)תמונה|הקוד (ש|ב)תמונה|קוד (ה)?אימות (ש|ב)תמונה|(الرمز|الاحرف|الحروف|الارقام|النص) (الظاهر(ه)?|الموجود(ه)?|المعروض(ه)?) (في|ب) ?الصوره|(رمز|كود|نص) الصوره|(ma|ky tu) (xac nhan |xac thuc |kiem tra )?(trong|tren) (hinh|anh)|ma captcha/,
+    backup: /backup code|recovery code|wiederherstellungscode|backup-code|codigo de (respaldo|recuperacion|recuperacao)|codes? de (secours|recuperation)|kode (cadangan|pemulihan)|バックアップコード|リカバリーコード|복구 ?코드|백업 ?코드|резервн\S* код|код восстановления|备用码|恢复码|備用碼|復原碼|קוד(י)? (גיבוי|שחזור)|رموز? (احتياطي(ه)?|الاسترداد|استرداد)|ma (du phong|khoi phuc)/,
+    grid: /coordinate|coordenada|cartao (matriz|de coordenadas)|kartu (koordinat|matriks)|tarjeta de coordenadas|carte (de coordonnees|matricielle)|grid card|matrix card|security card number|보안 ?카드|乱数表|確認番号表|ランダム表|карта кодов|כרטיס (קואורדינטות|קודים)|بطاقه (الاحداثيات|المصفوفه)|the (toa do|ma tran)/,
+    answer: /security question|secret question|challenge question|security answer|memorable answer|geheimfrage|sicherheitsfrage|pregunta (de seguridad|secreta)|respuesta secreta|pergunta (de seguranca|secreta)|question (secrete|de securite)|reponse secrete|resposta de seguranca|pertanyaan (keamanan|rahasia)|jawaban keamanan|秘密の質問|질문 ?답변|보안 ?질문|секретн\S* вопрос|контрольн\S* вопрос|密保|安全问题|安全問題|שאל(ת|ה) (אבטחה|סודית|אימות)|תשובה (סודית|לשאלת)|سؤال (الامان|الامن|سري)|السؤال (السري|الامني)|(اجابه|جواب) (سري(ه)?|سؤال الامان|السؤال السري)|cau hoi (bao mat|bi mat)|cau tra loi (bao mat|bi mat)/,
+    memorable: /memorable (word|information|info|data|name|place|date)|secret word|secret phrase|merkwort|palabra (secreta|clave memorable)|palavra (secreta|memoravel)|frase secreta|mot secret|phrase secrete|kata rahasia|frasa rahasia|合言葉|秘密の言葉|кодов\S* слово|секретн\S* слово|密语|暗语|מיל(ה|ת) (סוד(ית)?|קוד)|ביטוי סודי|(ال)?كلمه (ال)?تذكاريه|عباره سريه|معلومات تذكاريه|tu (ghi nho|bi mat)|cum tu bi mat/,
+    pin: /(^| )(pin|pins|pin code|pincode|mpin|tpin|ipin|passcode|pass code|passnumber|pass number|security number|secret code|code secret|code confidentiel|code personnel|codigo secreto|codigo pin|kode pin|geheimzahl|pin nummer|pin-nummer|online pin|banking pin)( |$)|暗証番号|暗証|ログイン暗証|핀 ?번호|пин|пин-код|pin码|pin碼|個人識別號碼|קוד סודי|קוד אישי|מספר סודי|(ال)?رقم (ال)?سري|رقم التعريف الشخصي|(ال)?رمز (ال)?سري|ma (pin|bi mat)( |$)/,
+    identifier: /(^| )(customer|client|member|membership|account|contract|access|company|employer|organi[sz]ation|tenant|workspace|school|district|branch|library card|crn|policy|subscriber|registration|personal|cif) ?(number|no|nr|num|id|code|identifier)( |$)|(^| )(customer|client) ?(id|number)|kundennummer|zugangsnummer|legitimations ?id|vertragsnummer|kontonummer|filiale|numero de (cliente|cuenta|contrato|socio|identificacion)|numero cliente|(numero|codigo|id) (do|da|de) (cliente|conta|contrato|empresa|assinante|associado)|(nomor|id) (pelanggan|rekening|kontrak|anggota|perusahaan)|identifiant client|numero (de |d.?)?(client|compte|contrat|adherent|abonne|membre)|お客さま番号|お客様番号|契約者番号|契約番号|店番号|支店番号|口座番号|고객 ?번호|이용자 ?번호|계좌 ?번호|номер (клиента|договора|счета|сч[её]та|карты клиента)|客户号|客户编号|客戶編號|客戶號碼|卡号|帐号|帳號|账号|מספר (ה)?(לקוח|חשבון|זהות|חבר|מנוי|עוסק|תיק|פוליסה)|תעודת זהות|(^| )ת(״| )?ז( |$)|קוד מזהה|رقم (ال)?(عميل|حساب|عضويه|عقد|هويه|مشترك|اشتراك|سجل المدني|اقامه|ملف)|(ال)?رقم (ال)?(وطني|مدني)|(ال)?هويه (ال)?وطنيه|so (tai khoan|hop dong|the thanh vien|hoi vien|dinh danh)|ma (khach hang|thanh vien|nhan vien|hop dong)|can cuoc( cong dan)?|(^| )(cccd|cmnd)( |$)/,
+    birthdate: /date of birth|birth ?date|birthday|(^| )dob( |$)|geburtsdatum|fecha de nacimiento|data de nascimento|tanggal lahir|date de naissance|生年月日|생년월일|дата рождения|出生日期|生日|תאריך (ה)?לידה|تاريخ (ال)?ميلاد|ngay (thang nam )?sinh/,
+    postcode: /post ?code|postal code|(^| )zip( code)?( |$)|(^| )plz( |$)|postleitzahl|codigo postal|(^| )cep( |$)|kode pos|code postal|郵便番号|우편 ?번호|почтов\S* индекс|邮编|邮政编码|郵遞區號|郵政編碼|מיקוד|(ال)?(رمز|رقم) (ال)?بريدي|ma buu (chinh|dien)/,
+    phone: /phone|mobile|cell|telefon|celular|nomor (ponsel|telepon|hp)|携帯|電話|전화|휴대폰|телефон|手机|手機|电话|טלפון|נייד|סלולרי|פלאפון|هاتف|جوال|محمول|موبايل|dien thoai|so di dong/,
+    password: /password|passwort|kennwort|contrasena|(^| )senha( |$)|kata sandi|mot de passe|パスワード|비밀번호|пароль|密码|密碼|סיסמ[האת]|كلمه (ال)?(مرور|سر)|mat khau/,
     // A box labelled for the user name that its attributes do not name.
-    username: /user ?name|user ?id|login id|log ?in name|(^| )e ?mail( |$)|email address|benutzername|anmeldename|nombre de usuario|(^| )usuario( |$)|nome de utilizador|nama pengguna|correo|identifiant|ユーザー ?id|ユーザー名|ログインid|아이디|사용자 ?이름|логин|имя пользователя|электронн\S* почт|用户名|使用者名稱|帳號名稱|邮箱|電子郵件/,
-    day: /(^| )(day|dd|tag|dia|hari|jour|日|일|день|日期)( |$)|bday day|dob day|birth day$/,
-    month: /(^| )(month|mm|monat|mes|bulan|mois|月|월|месяц)( |$)|bday month|dob month/,
-    year: /(^| )(year|yyyy|yy|jahr|ano|tahun|annee|年|년|год)( |$)|bday year|dob year/,
+    username: /user ?name|user ?id|login id|log ?in name|(^| )e ?mail( |$)|email address|benutzername|anmeldename|nombre de usuario|(^| )usuario( |$)|nome de utilizador|nama pengguna|correo|identifiant|nom d.?utilisateur|courriel|adresse electronique|ユーザー ?id|ユーザー名|ログインid|아이디|사용자 ?이름|логин|имя пользователя|электронн\S* почт|用户名|使用者名稱|帳號名稱|邮箱|電子郵件|שם (ה)?משתמש|קוד משתמש|דוא(״| )?ל|דואר אלקטרוני|אימייל|(^| )מייל( |$)|כתובת (ה)?מייל|اسم (ال)?مستخدم|(ال)?بريد (ال)?الكتروني|ايميل|اسم (ال)?دخول|معرف (ال)?مستخدم|ten (dang nhap|nguoi dung|tai khoan)|(^| )tai khoan( |$)/,
+    day: /(^| )(day|dd|tag|dia|hari|jour|日|일|день|日期)( |$)|bday day|dob day|birth day$|(^| )יום( |$)|(^| )(ال)?يوم( |$)|(^| )ngay( |$)/,
+    month: /(^| )(month|mm|monat|mes|bulan|mois|月|월|месяц)( |$)|bday month|dob month|(^| )חודש( |$)|(^| )(ال)?شهر( |$)|(^| )thang( |$)/,
+    year: /(^| )(year|yyyy|yy|jahr|ano|tahun|annee|年|년|год)( |$)|bday year|dob year|(^| )שנה( |$)|(^| )((ال)?سنه|(ال)?عام)( |$)|(^| )nam( |$)/,
   };
   // "The 2nd, 5th and last character", in the languages FSB speaks.
-  const POSITION = /(^| )\d{1,2}(st|nd|rd|th)( |$)|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|penultimate) (character|letter|digit|char)|(character|letter|digit|char)s? (no |number )?\d{1,2}( |$)|\d{1,2} (zeichen|stelle|ziffer|buchstabe)|(zeichen|stelle|ziffer|buchstabe) \d{1,2}( |$)|\d{1,2} ?文字目|\d{1,2} ?桁目|\d{1,2} ?번째|第 ?\d{1,2} ?位|\d{1,2} ?(й|я|ий) (символ|знак|цифр)|(символ|знак|цифра) \d{1,2}( |$)|(caractere?|digito|posicao|posicion|letra|karakter|digit|huruf) (ke )?\d{1,2}( |$)|\d{1,2}[ao] (caractere|digito|letra)/;
-  const LOGIN_WORDS = /log ?in|log ?on|sign ?in|signin|anmelden|einloggen|iniciar sesion|entrar|(^| )masuk( |$)|acceder|connexion|se connecter|accedi|ログイン|로그인|войти|вход|登录|登入|登錄|continue|continuar|(^| )lanjut(kan)?( |$)|next|weiter|siguiente|suivant|次へ|다음|далее|继续|下一步|verify|verificar|confirm/;
+  const POSITION = /(^| )\d{1,2}(st|nd|rd|th)( |$)|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|penultimate) (character|letter|digit|char)|(character|letter|digit|char)s? (no |number )?\d{1,2}( |$)|\d{1,2} (zeichen|stelle|ziffer|buchstabe)|(zeichen|stelle|ziffer|buchstabe) \d{1,2}( |$)|\d{1,2} ?文字目|\d{1,2} ?桁目|\d{1,2} ?번째|第 ?\d{1,2} ?位|\d{1,2} ?(й|я|ий) (символ|знак|цифр)|(символ|знак|цифра) \d{1,2}( |$)|(caractere?|digito|posicao|posicion|letra|karakter|digit|huruf|chiffre|lettre) (ke )?\d{1,2}( |$)|\d{1,2}[ao] (caractere|digito|letra)|\d{1,2} ?(e|er|eme) (caractere|chiffre|lettre)|(התו|הספרה|האות|תו|ספרה|אות) (ה |מספר )?\d{1,2}( |$)|(ال)?(حرف|خانه|رقم) (رقم )?\d{1,2}( |$)|(الحرف|الخانه|الرقم) (الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الاخير)|(ky tu|chu so|so) thu \d{1,2}( |$)/;
+  const LOGIN_WORDS = /log ?in|log ?on|sign ?in|signin|anmelden|einloggen|iniciar sesion|entrar|(^| )masuk( |$)|acceder|connexion|se connecter|s.?identifier|accedi|ログイン|로그인|войти|вход|登录|登入|登錄|continue|continuar|(^| )lanjut(kan)?( |$)|next|weiter|siguiente|suivant|次へ|다음|далее|继续|下一步|verify|verificar|confirm|כניסה|התחברות|(^| )התחבר(ו)?( |$)|היכנס(ו)?|(^| )המשך( |$)|(^| )הבא( |$)|(^| )אימות( |$)|(^| )אישור( |$)|تسجيل (ال)?دخول|(^| )(ال)?دخول( |$)|(^| )التالي( |$)|(^| )متابعه( |$)|(^| )(ال)?تحقق( |$)|(^| )تاكيد( |$)|dang nhap|(^| )tiep (tuc|theo)( |$)|(^| )xac (nhan|minh)( |$)/;
   const PERSON_TEXT = {
-    push_approval: /approve (the |this )?(sign ?in|login|request)|check your (phone|device|app)|tap (yes|approve)|confirm (it |the sign ?in )?(in|on|with) (your|the) .{0,20}app|number matching|aprove (o login|a solicitacao)|autorize (o acesso|o login)|setujui (login|permintaan)|periksa (ponsel|perangkat) anda|in der app (bestatigen|freigeben)|アプリで(承認|認証)|앱에서 (승인|인증)|подтвердите в приложении|在(手机|App).{0,6}(确认|批准)/,
-    card_reader: /pinsentry|card ?reader|chiptan|e ?dentifier|kartenleser|phototan|qr ?tan|digipass|secure ?key code|leitor de cartoes|pembaca kartu|カードリーダー|카드 ?리더기/,
-    passkey: /passkey|security key|use your (face|fingerprint|screen lock)|webauthn|windows hello|touch id|face id|chave de acesso|kunci sandi|パスキー|패스키|ключ доступа|通行密钥|通行金鑰/,
-    qr_code: /scan (the|this) (qr|code)|qr ?code|qr-code|codigo qr|kode qr|スキャン|二维码|二維碼|扫码|掃碼|qr 코드|스캔|отсканируйте|qr-код/,
+    push_approval: /approve (the |this )?(sign ?in|login|request)|check your (phone|device|app)|tap (yes|approve)|confirm (it |the sign ?in )?(in|on|with) (your|the) .{0,20}app|number matching|aprove (o login|a solicitacao)|autorize (o acesso|o login)|setujui (login|permintaan)|periksa (ponsel|perangkat) anda|in der app (bestatigen|freigeben)|(approuvez|validez|confirmez) (la connexion|la demande)|(validez|confirmez) (dans|sur|avec) (l.?application|votre (application|telephone))|アプリで(承認|認証)|앱에서 (승인|인증)|подтвердите в приложении|在(手机|App).{0,6}(确认|批准)|אשר(ו)? (את )?(הכניסה|ההתחברות|הבקשה) ב(אפליקציה|טלפון)|אישור באפליקציה|(وافق|اكد|الموافقه على|تاكيد) (طلب )?(تسجيل الدخول|الدخول|الطلب) (في|على|عبر|من) (التطبيق|هاتفك|جهازك)|تحقق من (هاتفك|جهازك)|(phe duyet|xac nhan) (dang nhap|yeu cau) (tren|trong|bang) (ung dung|dien thoai)|kiem tra dien thoai cua ban/,
+    card_reader: /pinsentry|card ?reader|chiptan|e ?dentifier|kartenleser|phototan|qr ?tan|digipass|secure ?key code|leitor de cartoes|lecteur de cartes?|pembaca kartu|カードリーダー|카드 ?리더기|קורא כרטיסים|قاري (ال)?بطاق(ات|ه)|dau doc the/,
+    passkey: /passkey|security key|use your (face|fingerprint|screen lock)|webauthn|windows hello|touch id|face id|chave de acesso|cle d.?acces|cle de securite|kunci sandi|パスキー|패스키|ключ доступа|通行密钥|通行金鑰|מפתח (גישה|אבטחה)|مفتاح (ال)?(مرور|امان)|khoa (truy cap|bao mat)/,
+    qr_code: /scan (the|this) (qr|code)|qr ?code|qr-code|codigo qr|code qr|scannez (le|ce) (qr|code)|kode qr|スキャン|二维码|二維碼|扫码|掃碼|qr 코드|스캔|отсканируйте|qr-код|סרק(ו)? את (הקוד|ה qr)|קוד qr|رمز (ال)?استجابه (ال)?سريعه|رمز qr|امسح (ال)?رمز|ma qr|quet ma/,
   };
 
   // ---- Small helpers -------------------------------------------------------
@@ -78,7 +82,8 @@
   function norm(text) {
     let value = String(text == null ? '' : text);
     try {
-      value = value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFKC');
+      value = value.normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '').normalize('NFKC')
+        .replace(/\u0649/g, '\u064a').replace(/\u0629/g, '\u0647').replace(/[\u0110\u0111]/g, 'd');
     } catch (error) { /* keep it as it is */ }
     return value.toLowerCase().replace(/[_\-.:/*()[\]{}|,;!"'`~<>@#$%^&=+\\]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
@@ -329,9 +334,13 @@
     if (auto.indexOf('bday-day') >= 0) return 'day';
     if (auto.indexOf('bday-month') >= 0) return 'month';
     if (auto.indexOf('bday-year') >= 0) return 'year';
-    if (WORDS.day.test(text)) return 'day';
-    if (WORDS.month.test(text)) return 'month';
-    if (WORDS.year.test(text)) return 'year';
+    // Vietnamese "ngay sinh" (date of birth) holds the word for day, and
+    // "ngay thang nam sinh" all three. A label the day, month and year boxes
+    // share must not name the part; their own name or id then does.
+    const words = text.replace(/(^| )ngay (thang nam )?sinh(?= |$)/g, ' ');
+    if (WORDS.day.test(words)) return 'day';
+    if (WORDS.month.test(words)) return 'month';
+    if (WORDS.year.test(words)) return 'year';
     if (tagOf(el) === 'select') {
       let count = 0;
       try { count = el.querySelectorAll('option').length; } catch (error) { count = 0; }

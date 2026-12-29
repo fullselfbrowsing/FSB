@@ -33,6 +33,7 @@
 'use strict';
 
 const express = require('express');
+const taskTokens = require('../telemetry/task-tokens');
 const crypto = require('crypto');
 const activeTracker = require('../telemetry/active-tracker');
 const {
@@ -192,14 +193,14 @@ function buildHeadlineJson(queries, nowMs = Date.now()) {
     active_history_complete: false,
     active_metric_semantics: 'reported_registry_count_v2',
     users_365d: rows.users_365d,
-    // Deprecated compatibility alias. Per-install rollups are retained for
-    // 365 days, so this is not a lifetime distinct-user count.
+    // Deprecated alias for users_365d.
     total_users: rows.total_users,
     agent_days_lifetime: rows.agent_days_lifetime,
     // Deprecated compatibility alias. It stays null because pre-v2 history is
     // corrupt and anonymous snapshots cannot count distinct lifetime agents.
     total_agents_lifetime: rows.total_agents_lifetime,
     agent_days_since_active_v2: rows.agent_days_since_active_v2,
+    session_tokens: taskTokens.headline(queries.db, nowMs),
     tokens_total_lifetime: rows.tokens_total_lifetime,
     tokens_24h: rows.tokens_24h,
     popular_mcp_clients,
@@ -224,6 +225,8 @@ function buildHeadlineJson(queries, nowMs = Date.now()) {
 function buildSeriesJson(queries) {
   const generatedAtMs = Date.now();
   const rows = queries.getPublicSeriesRows(generatedAtMs);
+  const sessionSeries = taskTokens.series(queries.db, generatedAtMs);
+  const taskDays = new Map(sessionSeries.map(p => [p.day_utc,p.session_tokens]));
   const mapRow = (r) => {
     const uniqueInstalls = Number(r.unique_installs) || 0;
     const reportingInstalls = Number(r.trusted_active_installs) || 0;
@@ -234,6 +237,7 @@ function buildSeriesJson(queries) {
     return {
       day_utc: r.day_utc,
       unique_installs: uniqueInstalls,
+      session_tokens: taskDays.get(r.day_utc) ?? 0,
       tokens: (r.tokens_in_sum || 0) + (r.tokens_out_sum || 0),
       // Deprecated ambiguous field. A daily sum of per-install maxima is not
       // concurrency, so consumers must use the explicitly named v2 field.
@@ -252,6 +256,7 @@ function buildSeriesJson(queries) {
     active_history_since: rows.active_history_since,
     active_history_complete: false,
     active_metric_semantics: 'sum_of_per_install_daily_peaks',
+    session_series: sessionSeries,
     d30:  rows.d30.map(mapRow),
     d90:  rows.d90.map(mapRow),
     d365: rows.d365.map(mapRow),
@@ -305,6 +310,67 @@ function makeHandler(routeKey, builder, memo) {
   };
 }
 
+function parsedCacheRow(row) {
+  try { return JSON.parse(row.payload); } catch { return null; }
+}
+
+function repoStarSnapshot(queries, now, minimumFetchedAt = 0) {
+  const summaryRow = queries.getGithubCachePayload('repo-summary');
+  if (
+    !summaryRow || summaryRow.fetchedAt <= 0 ||
+    summaryRow.fetchedAt < minimumFetchedAt ||
+    now - summaryRow.fetchedAt > GITHUB_CACHE_MAX_STALE_MS
+  ) {
+    return null;
+  }
+  const parsed = parsedCacheRow(summaryRow);
+  if (!parsed || !Number.isInteger(parsed.stargazers_count) || parsed.stargazers_count < 0) return null;
+  return { total: parsed.stargazers_count, fetchedAt: summaryRow.fetchedAt };
+}
+
+/**
+ * The last usable GitHub snapshot in its public form, or why there is none. The
+ * website's assistant reads it too (src/concierge/figures.js), so its numbers
+ * are the page's, under the same freshness rule.
+ *
+ * @param {Queries} queries
+ * @param {string}  endpointId - one of the poller's GITHUB_ENDPOINT_IDS
+ * @param {number}  now
+ * @returns {{payload: object, row: object, fetchedAt: number, ageMs: number} | {error: string, row: object|null}}
+ */
+function readGithubSnapshot(queries, endpointId, now) {
+  const { sanitizePublicPayload } = require('../telemetry/github-poller');
+  const row = queries.getGithubCachePayload(endpointId);
+  // Legacy star and commit arrays are reduced safely below and carry their own
+  // history_complete=false marker.
+  if (!row || !Number.isFinite(row.fetchedAt) || row.fetchedAt <= 0) return { error: 'cache pending', row };
+
+  // A repository summary may repair a legacy/incomplete star row, but an
+  // older summary must never overwrite a newer aggregate from a complete
+  // stargazer traversal.
+  const starSnapshot = endpointId === 'stars'
+    ? repoStarSnapshot(queries, now, row.isComplete ? row.fetchedAt : 0)
+    : null;
+  if (endpointId === 'stars' && !row.isComplete && !starSnapshot) return { error: 'cache incomplete', row };
+  const fetchedAt = starSnapshot ? Math.max(row.fetchedAt, starSnapshot.fetchedAt) : row.fetchedAt;
+  const newerCountOnlyStarSnapshot = Boolean(starSnapshot && starSnapshot.fetchedAt > row.fetchedAt);
+  const ageMs = Math.max(0, now - fetchedAt);
+  if (ageMs > GITHUB_CACHE_MAX_STALE_MS) return { error: 'cache stale', row };
+
+  const parsed = parsedCacheRow(row);
+  if (parsed === null) return { error: 'cache invalid', row };
+  try {
+    const payload = sanitizePublicPayload(endpointId, parsed, {
+      nowMs: fetchedAt,
+      repoTotal: starSnapshot ? starSnapshot.total : undefined,
+      historyComplete: row.isComplete && !newerCountOnlyStarSnapshot,
+    });
+    return { payload, row, fetchedAt, ageMs };
+  } catch {
+    return { error: 'cache invalid', row };
+  }
+}
+
 /**
  * Build the public-stats router.
  *
@@ -325,7 +391,7 @@ function createPublicStatsRouter(db, queries) {
   // Server-side GitHub stats cache route. The response is rebuilt through the
   // poller's public-payload sanitizer even for legacy database rows, so raw
   // GitHub identities and bulky nested objects can never be republished.
-  const { GITHUB_ENDPOINT_IDS, sanitizePublicPayload } = require('../telemetry/github-poller');
+  const { GITHUB_ENDPOINT_IDS } = require('../telemetry/github-poller');
   const GITHUB_ALLOW = new Set(GITHUB_ENDPOINT_IDS);
 
   function pendingResponse(res, endpointId, error, row, now) {
@@ -335,24 +401,6 @@ function createPublicStatsRouter(db, queries) {
       : 60;
     res.set('Retry-After', String(retrySeconds));
     return res.status(503).json({ error, endpoint_id: endpointId });
-  }
-
-  function parsedCacheRow(row) {
-    try { return JSON.parse(row.payload); } catch { return null; }
-  }
-
-  function repoStarSnapshot(now, minimumFetchedAt = 0) {
-    const summaryRow = queries.getGithubCachePayload('repo-summary');
-    if (
-      !summaryRow || summaryRow.fetchedAt <= 0 ||
-      summaryRow.fetchedAt < minimumFetchedAt ||
-      now - summaryRow.fetchedAt > GITHUB_CACHE_MAX_STALE_MS
-    ) {
-      return null;
-    }
-    const parsed = parsedCacheRow(summaryRow);
-    if (!parsed || !Number.isInteger(parsed.stargazers_count) || parsed.stargazers_count < 0) return null;
-    return { total: parsed.stargazers_count, fetchedAt: summaryRow.fetchedAt };
   }
 
   router.get('/github/:endpoint_id', (req, res) => {
@@ -370,54 +418,11 @@ function createPublicStatsRouter(db, queries) {
     let entry = memo.get(memoKey);
 
     if (!entry || entry.expiresAt <= now) {
-      // Rebuild from DB. If cache row is absent, this is a first-boot pending
-      // condition, not a missing API endpoint.
-      const row = queries.getGithubCachePayload(endpointId);
-      if (!row) {
-        return pendingResponse(res, endpointId, 'cache pending', null, now);
-      }
-
-      // Legacy star and commit arrays are reduced safely at response time and
-      // carry their own history_complete=false marker.
-      if (!Number.isFinite(row.fetchedAt) || row.fetchedAt <= 0) {
-        return pendingResponse(res, endpointId, 'cache pending', row, now);
-      }
-
-      // A repository summary may repair a legacy/incomplete star row, but an
-      // older summary must never overwrite a newer aggregate from a complete
-      // stargazer traversal.
-      const starSnapshot = endpointId === 'stars'
-        ? repoStarSnapshot(now, row.isComplete ? row.fetchedAt : 0)
-        : null;
-      if (endpointId === 'stars' && !row.isComplete && !starSnapshot) {
-        return pendingResponse(res, endpointId, 'cache incomplete', row, now);
-      }
-      const effectiveFetchedAt = starSnapshot
-        ? Math.max(row.fetchedAt, starSnapshot.fetchedAt)
-        : row.fetchedAt;
-      const newerCountOnlyStarSnapshot = endpointId === 'stars' && Boolean(
-        starSnapshot && starSnapshot.fetchedAt > row.fetchedAt
-      );
-      const ageMs = Math.max(0, now - effectiveFetchedAt);
-      if (ageMs > GITHUB_CACHE_MAX_STALE_MS) {
-        return pendingResponse(res, endpointId, 'cache stale', row, now);
-      }
-
-      const parsed = parsedCacheRow(row);
-      if (parsed === null) {
-        return pendingResponse(res, endpointId, 'cache invalid', row, now);
-      }
-
-      let publicPayload;
-      try {
-        publicPayload = sanitizePublicPayload(endpointId, parsed, {
-          nowMs: effectiveFetchedAt,
-          repoTotal: starSnapshot ? starSnapshot.total : undefined,
-          historyComplete: row.isComplete && !newerCountOnlyStarSnapshot,
-        });
-      } catch {
-        return pendingResponse(res, endpointId, 'cache invalid', row, now);
-      }
+      // Rebuild from DB. A row that is absent, incomplete or too old is a
+      // pending condition, not a missing API endpoint.
+      const snapshot = readGithubSnapshot(queries, endpointId, now);
+      if (snapshot.error) return pendingResponse(res, endpointId, snapshot.error, snapshot.row, now);
+      const { payload: publicPayload, row, fetchedAt: effectiveFetchedAt, ageMs } = snapshot;
 
       // LRU eviction (mirrors the existing makeHandler behavior).
       if (memo.size >= MEMO_MAX_ENTRIES) {
@@ -478,6 +483,7 @@ module.exports = createPublicStatsRouter;
 module.exports.createPublicStatsRouter = createPublicStatsRouter;
 module.exports.buildHeadlineJson = buildHeadlineJson;
 module.exports.buildSeriesJson = buildSeriesJson;
+module.exports.readGithubSnapshot = readGithubSnapshot;
 module.exports.etagFor = etagFor;
 module.exports.MEMO_TTL_MS = MEMO_TTL_MS;
 module.exports.GITHUB_CACHE_FRESH_MS = GITHUB_CACHE_FRESH_MS;

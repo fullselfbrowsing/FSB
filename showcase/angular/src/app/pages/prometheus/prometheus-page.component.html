@@ -26,60 +26,17 @@
     </nav>
 
     <main class="pr-main">
-      <span
-        class="pr-badge-wrap"
-        tabindex="0"
-        [attr.aria-describedby]="'prometheus-token-meter'"
-        (mouseenter)="openMeter()"
-        (mouseleave)="closeMeter()"
-        (focus)="openMeter()"
-        (blur)="closeMeter()"
-      >
-        <span class="pr-badge" i18n="@@prometheus.badge">
-          <span class="pr-dot"></span>
-          Development in progress
-        </span>
-        <span id="prometheus-token-meter" class="pr-meter" [class.show]="meterOpen" [attr.aria-hidden]="meterOpen ? null : 'true'">
-          <span class="pr-meter-inner">
-            <span class="pr-meter-num" [attr.translate]="'no'">{{ tokensFormatted }}</span>
-            <span class="pr-meter-label" i18n="@@prometheus.tokens.label">Tokens Burned</span>
-          </span>
-        </span>
+      <span class="pr-badge" i18n="@@prometheus.badge">
+        <span class="pr-dot"></span>
+        Archived
       </span>
 
       <h1 class="pr-word" i18n="@@prometheus.title">
         <span class="pro" [attr.translate]="'no'">Pro</span><span class="rest" [attr.translate]="'no'">metheus</span>
       </h1>
-      <p class="pr-sub" i18n="@@prometheus.subtitle">The Future of Autonomous Browsing</p>
+      <p class="pr-sub" i18n="@@prometheus.subtitle">The future of autonomous browsing, for about six months</p>
       <p class="pr-lead" i18n="@@prometheus.lead">
-        Prometheus brings the FSB browser harness into a native browser. Its MCP bridge connects agents to their own tabs, and the sidebar shows their actions against the live DOM.
-      </p>
-
-      <div class="pr-count" i18n-aria-label="@@prometheus.countdown.aria" aria-label="Time remaining until launch">
-        <div class="pr-unit">
-          <span class="pr-num"><span class="pr-digit" [class.is-glitch]="glitches.days" [attr.translate]="'no'">{{ days }}</span></span>
-          <span class="pr-unit-label" i18n="@@prometheus.countdown.days">Days</span>
-        </div>
-        <span class="pr-colon">:</span>
-        <div class="pr-unit">
-          <span class="pr-num"><span class="pr-digit" [class.is-glitch]="glitches.hours" [attr.translate]="'no'">{{ hours }}</span></span>
-          <span class="pr-unit-label" i18n="@@prometheus.countdown.hours">Hours</span>
-        </div>
-        <span class="pr-colon">:</span>
-        <div class="pr-unit">
-          <span class="pr-num"><span class="pr-digit" [class.is-glitch]="glitches.minutes" [attr.translate]="'no'">{{ minutes }}</span></span>
-          <span class="pr-unit-label" i18n="@@prometheus.countdown.minutes">Minutes</span>
-        </div>
-        <span class="pr-colon">:</span>
-        <div class="pr-unit">
-          <span class="pr-num"><span class="pr-digit pr-secs" [class.is-glitch]="glitches.seconds" [attr.translate]="'no'">{{ seconds }}</span></span>
-          <span class="pr-unit-label" i18n="@@prometheus.countdown.seconds">Seconds</span>
-        </div>
-      </div>
-
-      <p class="pr-approx" i18n="@@prometheus.approx">
-        <span class="pr-star">*</span>
-        Approximate. The launch window is closing in fast.
+        <span [attr.translate]="'no'">Prometheus</span> was a whole browser built for AI agents. Then the models got good enough to use the browser you already have. The code stays on <span [attr.translate]="'no'">GitHub</span>, and the work goes on in <span [attr.translate]="'no'">FSB</span>.
       </p>
       <p class="pr-footnote" i18n="@@prometheus.footnote">Browser actions with an audit trail</p>
     </main>

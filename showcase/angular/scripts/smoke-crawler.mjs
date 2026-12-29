@@ -48,7 +48,10 @@ async function fetchText(url, opts = {}) {
 const MARKETING_ASSERTIONS = [
   { path: '/',               titleSubstr: 'Full Self-Browsing', canonical: `${PROD_HOST}`,
     licensedSoftware: (node) => node['@type'] === 'SoftwareApplication' && node.name === 'FSB' },
+  { path: '/android',        titleSubstr: 'Android',            canonical: `${PROD_HOST}/android` },
   { path: '/about',          titleSubstr: 'About',              canonical: `${PROD_HOST}/about` },
+  { path: '/videos/nine-agents', titleSubstr: 'Nine agents', canonical: `${PROD_HOST}/videos/nine-agents` },
+  { path: '/videos/onboarding', titleSubstr: 'Connect Cursor', canonical: `${PROD_HOST}/videos/onboarding` },
   { path: '/support',        titleSubstr: 'Support',            canonical: `${PROD_HOST}/support` },
   { path: '/privacy',        titleSubstr: 'Privacy',            canonical: `${PROD_HOST}/privacy` },
   { path: '/release-notes',  titleSubstr: 'Release notes',      canonical: `${PROD_HOST}/release-notes` },
@@ -124,10 +127,14 @@ const AEO_MUST_CONTAIN = [
   LICENSE_URL,
   'Online-Mind2Web',
   'AI-reviewed result (277/300)',
+  'Heads up',
+  'Complimentary Credits',
 ];
 const AEO_MUST_NOT_CONTAIN = [
   'Watch FSB drive Google, search Amazon, and book travel autonomously.',
   'Claude Opus 4.7',
+  // Heads up replaced it in 1.1.0.
+  'side panel',
 ];
 
 function extractJsonLdNodes(html) {

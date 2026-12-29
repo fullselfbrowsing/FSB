@@ -240,6 +240,7 @@
       agentId: typeof entry.agentId === 'string' ? entry.agentId : '',
       tabId: Number(entry.tabId),
       task: entry.visualReason || 'FSB Automating',
+      visualReason: entry.visualReason || '',
       detail: '',
       version: Number.isSafeInteger(entry.version) && entry.version > 0 ? entry.version : 1,
       createdAt: Number.isFinite(entry.startedAt) ? Number(entry.startedAt) : lastUpdateAt,
@@ -308,6 +309,22 @@
   }
 
   /**
+   * Tell the page's bar that an agent works in the tab, or no longer does, for
+   * the mark on the tab's icon (utils/heads-up-controller.js outside). Never
+   * waited for: the mark is presentation only.
+   *
+   * @param {object} entry Lifecycle entry from storage.
+   * @param {boolean} working
+   */
+  function noteTabWork(entry, working) {
+    try {
+      var bar = global && global.fsbHeadsUp;
+      if (!bar || typeof bar.outside !== 'function') return;
+      Promise.resolve(bar.outside(Number(entry.tabId), entry.agentId, working)).catch(function () {});
+    } catch (_error) { /* presentation only */ }
+  }
+
+  /**
    * Trim and normalise a visual_reason string from caller input.
    * @param {*} raw
    * @returns {string} Trimmed string (possibly empty).
@@ -324,12 +341,18 @@
    *
    * @param {number} tabId Chrome tab id (finite positive integer).
    * @param {string} agentId v0.9.60 agent identity (agent_<uuid>).
-   * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean }.
+   * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean, broadcast?: boolean }.
+   *   broadcast: false keeps the entry and its timer and sends the page nothing. The
+   *   autopilot uses it: its loop sends the pill its own status.
+   * @param {object} [options] { awaitPage: false } answers once the session is stored and its
+   *   timer armed, without waiting for the page to acknowledge the overlay. The message to the
+   *   page has left by then; `told` on the result settles when the page answered or gave up.
+   *   A page that is still loading, or one a dialog blocks, takes up to 2.5 s to do either.
    * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated', alarmArmed, isCurrent } on success;
    *   isCurrent() synchronously fences capture against cleanup or newer ticks.
    *                            { ok: false, reason: string } on validation / state errors.
    */
-  async function recordVisualSessionTick(tabId, agentId, fields) {
+  async function recordVisualSessionTick(tabId, agentId, fields, options) {
     var numericTabId = Number(tabId);
     if (!Number.isFinite(numericTabId) || numericTabId <= 0) {
       return { ok: false, reason: 'invalid_tab_id' };
@@ -410,6 +433,7 @@
       if (!wrote) {
         return { ok: false, reason: 'storage_write_failed', isCurrent: isCurrent };
       }
+      if (!nextEntry.isFinal) noteTabWork(nextEntry, true);
 
       // Always re-arm the death timer: clear any prior alarm then create the new one.
       await clearAlarm(alarmName);
@@ -417,7 +441,11 @@
       return { ok: true, entry: nextEntry, action: existingEntry ? 'updated' : 'created', alarmArmed: armed, isCurrent: isCurrent };
     });
     // A slow page must not hold up cleanup or the next tick's state changes.
-    if (result.ok && result.isCurrent()) await broadcastRunningStatus(result.entry, result.isCurrent);
+    if (fields.broadcast !== false && result.ok && result.isCurrent()) {
+      var told = broadcastRunningStatus(result.entry, result.isCurrent);
+      if (options && options.awaitPage === false) result.told = told.catch(function () { return false; });
+      else await told;
+    }
     return result;
   }
 
@@ -431,6 +459,7 @@
     if (!skipBroadcast) await broadcastClearStatus(entry, reason);
     await deleteStorageEntry(storageKey);
     await clearAlarm(alarmName);
+    noteTabWork(entry, false);
 
     // This tab's page-recording track ends with its visual session.
     try {
@@ -448,6 +477,7 @@
     var remainingMs = deadlineAt - Date.now();
     if (Number.isFinite(remainingMs) && remainingMs > 0) {
       await createAlarm(alarmName, { when: deadlineAt });
+      if (entry.isFinal !== true) noteTabWork(entry, true);   // a worker that was restarted knows it again
       return { ok: true, action: 'rescheduled', entry: entry, remainingMs: remainingMs };
     }
 
@@ -470,9 +500,12 @@
    *   - Broadcasts the v0.9.36-compatible clear-status payload to the tab's
    *     content script (unless options.skipBroadcast is true).
    *   - Missing entry is a no-op (still clears the alarm for safety).
+   *   - options.agentId, when given, limits the clear to an entry that agent
+   *     owns. Another agent's entry is left alone (no-op), so a session ending
+   *     on a tab cannot take down an overlay a different agent is driving.
    *
    * @param {number} tabId
-   * @param {object} options { reason?: string, skipBroadcast?: boolean }
+   * @param {object} options { reason?: string, skipBroadcast?: boolean, agentId?: string }
    * @returns {Promise<object>} { ok: true, action: 'cleared'|'noop', entry?: object } on success;
    *                            { ok: false, reason: string } on validation errors.
    */
@@ -484,13 +517,23 @@
     }
 
     var opts = options || {};
-    // Invalidate before any await, including the clear-status broadcast.
-    captureEpochs.delete(storageKey);
     var reason = (typeof opts.reason === 'string' && opts.reason.trim().length > 0) ? opts.reason.trim() : 'timeout';
     var skipBroadcast = opts.skipBroadcast === true;
+    var ownerAgentId = (typeof opts.agentId === 'string' && opts.agentId.trim().length > 0) ? opts.agentId.trim() : null;
+    // Invalidate before any await, including the clear-status broadcast. A clear
+    // limited to one agent cannot know the owner yet, so it invalidates in the
+    // queue once the entry shows that agent owns it; it must not cancel ticks
+    // another agent has queued on this tab.
+    if (!ownerAgentId) captureEpochs.delete(storageKey);
 
     return mutateTab(storageKey, async function () {
       var entry = await readStorageEntry(storageKey);
+      if (ownerAgentId && entry) {
+        if (entry.agentId !== ownerAgentId) {
+          return { ok: true, action: 'noop', entry: entry };
+        }
+        captureEpochs.delete(storageKey);
+      }
       return clearStoredSession(storageKey, alarmName, entry, reason, skipBroadcast);
     });
   }
@@ -684,6 +727,55 @@
     return Object.assign({ ok: true }, counters);
   }
 
+  /**
+   * Re-send the running overlay to a tab whose page has just (re)loaded.
+   *
+   * recordVisualSessionTick broadcasts once, at tick time. A tick recorded by
+   * open_tab or navigate lands before the destination page has a content
+   * script, so that broadcast has nowhere to go and the overlay stays dark
+   * until the next action. background.js calls this when the tab finishes
+   * loading and when the page's content script reports ready.
+   *
+   * Behaviour:
+   *   - No entry: no-op.
+   *   - Elapsed or malformed deadline: clearVisualSession(tabId, { reason: 'timeout' }).
+   *   - isFinal entry: no-op. Its clear already ran or is about to; replaying
+   *     it would bring a finished overlay back.
+   *   - Otherwise broadcasts the running status. Storage and the death alarm are
+   *     left alone, so a page load never extends the 60 s window.
+   *
+   * @param {number} tabId
+   * @param {object} options { now?: number }
+   * @returns {Promise<object>} { ok: true, action: 'noop'|'cleared'|'replayed', entry? };
+   *                            { ok: false, reason: 'invalid_tab_id' }.
+   */
+  async function replayVisualSessionLifecycleForTab(tabId, options) {
+    var storageKey = storageKeyForTab(tabId);
+    if (!storageKey) {
+      return { ok: false, reason: 'invalid_tab_id' };
+    }
+
+    var entry = await readStorageEntry(storageKey);
+    if (!entry) {
+      return { ok: true, action: 'noop' };
+    }
+
+    var opts = options || {};
+    var now = Number.isFinite(opts.now) ? Number(opts.now) : Date.now();
+    var deadlineAt = Number(entry.deadlineAt);
+    if (!Number.isFinite(deadlineAt) || now >= deadlineAt) {
+      await clearVisualSession(tabId, { reason: 'timeout' });
+      return { ok: true, action: 'cleared', entry: entry };
+    }
+
+    if (entry.isFinal === true) {
+      return { ok: true, action: 'noop', entry: entry };
+    }
+
+    var sent = await broadcastRunningStatus(entry);
+    return { ok: true, action: sent ? 'replayed' : 'noop', entry: entry };
+  }
+
   // --- Module exports (mirrors v0.9.36 utils export pattern at mcp-visual-session.js:553-575) ---
 
   var exportsObj = {
@@ -695,7 +787,8 @@
     clearVisualSessionsForAgent: clearVisualSessionsForAgent,
     handleVisualSessionLifecycleTabRemoved: handleVisualSessionLifecycleTabRemoved,
     handleVisualSessionLifecycleAlarm: handleVisualSessionLifecycleAlarm,
-    restoreVisualSessionLifecyclesFromStorage: restoreVisualSessionLifecyclesFromStorage
+    restoreVisualSessionLifecyclesFromStorage: restoreVisualSessionLifecyclesFromStorage,
+    replayVisualSessionLifecycleForTab: replayVisualSessionLifecycleForTab
   };
 
   global.MCPVisualSessionLifecycleUtils = exportsObj;

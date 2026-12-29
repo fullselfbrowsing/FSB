@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="copy_34c70e4722">FSB - Onboarding</title>
-  <link rel="stylesheet" href="../assets/onboarding/fontawesome/css/all.min.css">
+  <link rel="stylesheet" href="../assets/vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="onboarding.css">
 </head>
 <body>
@@ -42,9 +42,14 @@
   </main>
   <!-- Load platform capabilities before the UI initializes. -->
   <script src="../utils/platform-adapter.js"></script>
+  <script src="../utils/enterprise-mode.js"></script>
   <script src="../utils/ui-locale.js"></script>
   <script src="../utils/copy-exact.js"></script>
   <script src="../ai/model-discovery.js"></script>
+  <script src="../utils/provider-keys.js"></script>
+  <script src="../lib/visualization/fsb-knowledge-data.js"></script>
+  <!-- The free trial: its model and its terms, for the provider step. -->
+  <script src="../utils/fsb-trial.js"></script>
   <script src="onboarding-depth.js"></script>
   <script src="onboarding.js"></script>
 </body>

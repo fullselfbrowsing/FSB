@@ -83,6 +83,8 @@ assert.doesNotMatch(providerSelects[0], /\bhidden\b|aria-hidden="true"|tabindex=
 assert.deepEqual(
   Array.from(providerSelects[0].matchAll(/<option\s+value="([^"]+)"/g), (match) => match[1]),
   [
+    // The FSB free trial leads the list since it became the default provider.
+    'fsb',
     'xai',
     'gemini',
     'openai',
@@ -93,7 +95,7 @@ assert.deepEqual(
     'claude-code',
     'grok-build'
   ],
-  'the seven API providers are followed by the two active local agents'
+  'the eight API providers are followed by the two active local agents'
 );
 assert.match(apiSection, /id="retiredAgentProviderNotice"[^>]*role="alert"[^>]*hidden/);
 assert.match(apiSection, /id="retiredAgentProviderNoticeText"/);

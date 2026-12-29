@@ -1,0 +1,43 @@
+{
+  "fixtureId": "compose-with-tags",
+  "framework": "Compose-with-testTags",
+  "viewport": {
+    "width": 1080,
+    "height": 2400
+  },
+  "projection": "# Compose\n> App: com.example.compose (Compose) | Activity: .Main | Keyboard: hidden | Viewport: 1080x2400\n\n## Main Content\ne1: button \"Submit\"",
+  "tokens": 36,
+  "token_method": "chars-div-4",
+  "token_label": "estimate",
+  "nodes": [
+    {
+      "windowId": 12,
+      "className": "android.widget.Button",
+      "resourceId": "com.example.compose:id/submit",
+      "text": "Submit",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": {
+        "left": 80,
+        "top": 400,
+        "right": 1000,
+        "bottom": 520
+      },
+      "children": [],
+      "isClickable": true,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "primaryKey": "12|com.example.compose:id/submit|android.widget.Button|submit",
+      "primaryHash": "316d820efaa4ced61bc70bd44871b0fc93c44a8c472b61c38b6956e13b7fc64b",
+      "eN": "e1"
+    }
+  ]
+}

@@ -100,6 +100,25 @@
   }
 
   /**
+   * The text of a label without the form controls inside it. A label that
+   * wraps a <select> would otherwise name it with every option's text, and a
+   * label around a <textarea> with the text it started with.
+   * @param {Element} label
+   * @returns {string}
+   */
+  function labelOwnText(label) {
+    let text = '';
+    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT, {
+      acceptNode: (textNode) => {
+        const control = textNode.parentElement && textNode.parentElement.closest('select, textarea, datalist');
+        return control && label.contains(control) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    while (walker.nextNode()) text += walker.currentNode.nodeValue;
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  /**
    * Compute accessible name following ARIA specification algorithm
    * Priority: aria-labelledby > aria-label > native label > contents > title/placeholder
    * @param {Element} node - The DOM element
@@ -122,13 +141,13 @@
     // 3. Native label association (for form controls)
     if (node.id) {
       const label = document.querySelector(`label[for="${node.id}"]`);
-      if (label) return { name: label.textContent?.trim(), source: 'label-for' };
+      if (label) return { name: labelOwnText(label), source: 'label-for' };
     }
 
     // Implicit label (wrapped in label element)
     const parentLabel = node.closest('label');
     if (parentLabel && parentLabel !== node) {
-      const labelText = parentLabel.textContent?.trim();
+      const labelText = labelOwnText(parentLabel);
       if (labelText) return { name: labelText, source: 'label-wrap' };
     }
 
@@ -446,6 +465,20 @@
       details.nativeDisabled = false;
     }
 
+    // #156: inner node of a disabled <button> (e.g. a text-matched <span>).
+    // :disabled only matches the control itself, so check the ancestor.
+    try {
+      const disabledButton = element.closest('button:disabled');
+      if (disabledButton && disabledButton !== element) {
+        details.ancestorNativeDisabled = true;
+        return {
+          passed: false,
+          reason: 'Ancestor button is disabled (native :disabled)',
+          details
+        };
+      }
+    } catch (e) { /* closest unsupported */ }
+
     // Check aria-disabled on element
     if (element.getAttribute('aria-disabled') === 'true') {
       details.ariaDisabled = true;
@@ -491,6 +524,83 @@
     };
   }
 
+  // A hidden document (any tab that is not the active one in its window) gets
+  // no animation frames and does not run smooth scrolls. Both are needed
+  // before an action on an element outside the viewport, so each has a
+  // fallback: a short timer stands in for the frame, and the scroll is instant.
+  const FRAME_FALLBACK_MS = 100;
+  const HIDDEN_FRAME_MS = 16;
+
+  function documentIsHidden() {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  }
+
+  /**
+   * Added to a "not visible" or "zero dimensions" failure when the whole tab
+   * is hidden. Pages often render or size content only while visible, so the
+   * hidden tab is usually the real cause, and re-reading the page will not
+   * change it. content/messaging.js finds this text in a failed action's error
+   * and gives the result the TAB_HIDDEN code.
+   */
+  const HIDDEN_TAB_NOTE = 'The tab is in the background (document.visibilityState is "hidden"), and pages often render or size content only while visible. Bring the tab forward with switch_tab active:true, then retry';
+
+  function hiddenTabNote() {
+    return documentIsHidden() ? '. ' + HIDDEN_TAB_NOTE : '';
+  }
+
+  /** 'instant' in a hidden document, where a smooth scroll never moves; otherwise 'smooth'. */
+  function scrollBehavior() {
+    return documentIsHidden() ? 'instant' : 'smooth';
+  }
+
+  /**
+   * Resolves once a scroll has finished: after 300 ms at the earliest, then as
+   * soon as the element has held its position over two 50 ms samples, and after
+   * maxMs at the latest. A smooth scroll over a long distance takes over a
+   * second, so a fixed 300 ms wait left the element still moving and the
+   * stability check that follows failed the action.
+   *
+   * Two still samples do not end the wait while the element is out of view: on
+   * a busy computer the glide begins late or stalls on its way, and the check
+   * that follows then found the element moving again. A second of stillness
+   * does, for an element that no scroll brings into view.
+   */
+  async function waitForScrollToSettle(element, maxMs = 2000) {
+    const startedAt = Date.now();
+    if (documentIsHidden()) {
+      // The scroll was instant, and a hidden page's timers wake once a second.
+      await new Promise(r => setTimeout(r, 300));
+      return;
+    }
+    const position = () => {
+      const rect = element.getBoundingClientRect();
+      return [rect.top, rect.left, rect.top + rect.height / 2, rect.left + rect.width / 2];
+    };
+    const inView = ([, , y, x]) => y >= 0 && y <= window.innerHeight && x >= 0 && x <= window.innerWidth;
+    let last = position();
+    let still = 0;
+    while (Date.now() - startedAt < maxMs) {
+      await new Promise(r => setTimeout(r, 50));
+      const now = position();
+      still = (Math.abs(now[0] - last[0]) < 1 && Math.abs(now[1] - last[1]) < 1) ? still + 1 : 0;
+      last = now;
+      if (still >= (inView(now) ? 2 : 20) && Date.now() - startedAt >= 300) return;
+    }
+  }
+
+  /** Run callback once: on the next animation frame, or after a short timer when no frame arrives. */
+  function afterNextFrame(callback) {
+    let done = false;
+    const run = () => {
+      if (done) return;
+      done = true;
+      callback();
+    };
+    const hidden = documentIsHidden();
+    if (!hidden && typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    setTimeout(run, hidden ? HIDDEN_FRAME_MS : FRAME_FALLBACK_MS);
+  }
+
   /**
    * Check if element position is stable (not animating)
    * @param {Element} element - The DOM element to check
@@ -512,7 +622,7 @@
     // Check position after one frame
     const checkAfterFrame = () => {
       return new Promise(resolve => {
-        requestAnimationFrame(() => {
+        afterNextFrame(() => {
           const newPosition = getPosition();
           const delta = {
             top: Math.abs(newPosition.top - initialPosition.top),
@@ -925,11 +1035,11 @@
       };
     }
 
-    // Need to scroll - use smooth scroll to center
-    element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    // Need to scroll to center: smooth when the page is visible, instant when it is hidden
+    element.scrollIntoView({ behavior: scrollBehavior(), block: 'center', inline: 'center' });
 
-    // Wait for scroll animation (300ms)
-    await new Promise(r => setTimeout(r, 300));
+    // Wait for the scroll to finish, however long the page animates it.
+    await waitForScrollToSettle(element);
 
     // Compensate for fixed/sticky headers: if element is behind a header, scroll to clear it
     const postScrollHeaderHeight = getStickyHeaderHeight();
@@ -998,7 +1108,11 @@
     checks.hasSize = rect.width > 0 && rect.height > 0;
 
     // Check 2: Not disabled
-    checks.notDisabled = !element.disabled && element.getAttribute('aria-disabled') !== 'true';
+    // #156: include disabled/aria-disabled ancestors so the fast path never
+    // approves a child of a disabled control.
+    let disabledAncestor = null;
+    try { disabledAncestor = element.closest('button:disabled, [aria-disabled="true"]'); } catch (e) { disabledAncestor = null; }
+    checks.notDisabled = !element.disabled && element.getAttribute('aria-disabled') !== 'true' && !disabledAncestor;
 
     // Check 3: Visible (computed style)
     const style = getComputedStyle(element);
@@ -1055,6 +1169,12 @@
    * Idempotent: safe to call multiple times on the same page.
    */
   async function dismissCookieConsent() {
+    // Inside a frame (#223) FSB does what it is asked by name and nothing of
+    // its own: a consent frame's buttons are in the outline, for the agent
+    // to choose from.
+    if (window !== window.top) {
+      return { dismissed: false, method: null, cmp: null, skipped: true, reason: 'inside a frame' };
+    }
     if (window.__FSB_COOKIE_DISMISSED__) {
       return { dismissed: false, method: null, cmp: null, skipped: true, reason: 'already dismissed on this page' };
     }
@@ -1271,8 +1391,9 @@
     result.checks.visible = visibleCheck;
     if (!visibleCheck.passed) {
       result.ready = false;
-      result.failureReason = visibleCheck.reason;
+      result.failureReason = visibleCheck.reason + hiddenTabNote();
       result.failureDetails = visibleCheck.details;
+      result.tabHidden = documentIsHidden();
       return result;
     }
 
@@ -1349,6 +1470,14 @@
       }
     }
 
+    // FSB's hover leaves the pointer on the element it hovered, so a menu that
+    // opens on hover stays open and can cover this target. Moving the pointer
+    // off closes such a menu.
+    if (!eventsCheck.passed && actionType !== 'hover' && typeof FSB.releaseParkedPointer === 'function'
+        && await FSB.releaseParkedPointer()) {
+      eventsCheck = checkElementReceivesEvents(element);
+    }
+
     result.checks.receivesEvents = eventsCheck;
     if (!eventsCheck.passed) {
       result.ready = false;
@@ -1393,6 +1522,8 @@
   FSB.checkElementVisibility = checkElementVisibility;
   FSB.checkElementEnabled = checkElementEnabled;
   FSB.checkElementStable = checkElementStable;
+  FSB.scrollBehavior = scrollBehavior;
+  FSB.HIDDEN_TAB_NOTE = HIDDEN_TAB_NOTE;
   FSB.detectCodeEditor = detectCodeEditor;
   FSB.checkElementReceivesEvents = checkElementReceivesEvents;
   FSB.checkElementEditable = checkElementEditable;

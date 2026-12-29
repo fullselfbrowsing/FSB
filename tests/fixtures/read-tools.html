@@ -1,0 +1,49 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Order: Blue Mug</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.4 sans-serif; }
+  #cover-host { position: relative; display: inline-block; }
+  #cover { position: absolute; inset: 0; background: rgb(255 255 255 / 0.9); }
+  .tall { height: 2400px; }
+</style>
+</head>
+<body>
+<!-- Shapes from the #204 and #208 reports: fields wrapped in their labels, a
+     rating drawn with empty icon elements, list items that open with a block,
+     and content below the first screen. The test loads FSB's content scripts
+     into this page; messages go straight to messaging.js's own listeners. -->
+<h1>Order: Blue Mug</h1>
+<label>Your name <input id="name"></label>
+<button id="place">Place order</button>
+<p id="status"></p>
+<p class="rating"><span><i class="icon-star"></i><i class="icon-star"></i><i class="icon-star"></i></span> <strong>3</strong> stars</p>
+<ol id="top-books">
+  <li><article><h3><a href="#a">Book A</a></h3><p class="price">10.00</p></article></li>
+  <li><article><h3><a href="#b">Book B</a></h3><p class="price">12.00</p></article></li>
+</ol>
+<span id="cover-host"><button id="covered">Covered action</button><span id="cover"></span></span>
+<div class="tall"></div>
+<ol id="below-books">
+  <li><article><h3><a href="#z">Book Z</a></h3><p class="price">99.00</p></article></li>
+</ol>
+<script>
+window.__fsbListeners = [];
+window.chrome = Object.assign(window.chrome || {}, {
+  runtime: {
+    id: "fixture", lastError: null,
+    onMessage: { addListener: fn => window.__fsbListeners.push(fn), removeListener() {} },
+    sendMessage: () => Promise.resolve(), getURL: p => p, getManifest: () => ({ version: "0" })
+  },
+  storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } }
+});
+window.__FSB_COOKIE_DISMISSED__ = true;
+window.placeClicks = 0;
+document.getElementById("place").addEventListener("click", () => {
+  window.placeClicks++;
+  document.getElementById("status").textContent = "Order placed";
+});
+window.fsbSend = request => new Promise(resolve => {
+  for (const listener of window.__fsbListeners) listener(request, { id: "fixture" }, resolve);
+});
+</script>
+</body></html>

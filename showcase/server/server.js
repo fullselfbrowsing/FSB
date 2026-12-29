@@ -19,8 +19,15 @@ const {
 } = require('./src/middleware/showcase-route-fallback');
 const { createStaticCachePolicy } = require('./src/middleware/static-cache-policy');
 const { createGlobalJsonParser } = require('./src/middleware/global-json-parser');
+const { createFailureDiagnosticsRouter } = require('./src/routes/failure-diagnostics');
 const { loadJevConfig } = require('./src/jev/config');
 const createJevRouter = require('./src/routes/jev');
+const { loadTrialConfig } = require('./src/trial/config');
+const createTrialRouter = require('./src/routes/trial');
+const { loadConciergeConfig } = require('./src/concierge/config');
+const { loadKnowledge } = require('./src/concierge/knowledge');
+const { createFigures } = require('./src/concierge/figures');
+const createConciergeRouter = require('./src/routes/concierge');
 const { LOCALES, SOURCE_LOCALE, LOCALE_SUBPATHS } = require('./src/utils/locale-constants');
 
 // Configuration
@@ -34,6 +41,17 @@ const queries = new Queries(db);
 // Phase 67 / D-04 -- Jev gateway config, read once after dotenv. Never throws;
 // an invalid config logs one fixed line naming variables only (D-05).
 const jevConfig = loadJevConfig(process.env, { log: console });
+// Free trial config, read once after dotenv the same way.
+const trialConfig = loadTrialConfig(process.env, { log: console });
+// The website assistant's config, read the same way. What it knows is built with the
+// site: in Docker beside this file, in a checkout in the site's own build output.
+const conciergeConfig = loadConciergeConfig(process.env, { log: console });
+const conciergeKnowledge = conciergeConfig.status === 'ok'
+  ? loadKnowledge([
+    path.join(__dirname, 'concierge-index.json'),
+    path.join(__dirname, '..', 'dist', 'showcase-angular', 'concierge-index.json'),
+  ], { log: console, figures: createFigures({ queries }) })
+  : null;
 
 // Express app
 const app = express();
@@ -92,7 +110,8 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
+  // The microphone is for the website's assistant (src/routes/concierge.js), and for no frame on a page.
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), interest-cohort=()');
   res.setHeader('Content-Security-Policy', SHOWCASE_CSP);
   next();
 });
@@ -103,6 +122,9 @@ app.use(cors({
   credentials: true
 }));
 app.use(createGlobalJsonParser());
+
+// Handle the entire diagnostics namespace before installing any request logger.
+app.use('/api/telemetry/failures', createFailureDiagnosticsRouter(db));
 
 // Request logging
 app.use((req, res, next) => {
@@ -148,6 +170,32 @@ app.use('/api/jev', createJevRouter({
   fetchImpl: (...args) => globalThis.fetch(...args),
   now: Date.now,
   log: console,
+}));
+
+// The FSB free trial (PUBLIC, no account): tasks and voice input for installs
+// without an API key of their own, on the server's OpenRouter key. Its own
+// capped raw-body parsers and error handler; disabled unless TRIAL_ENABLED and
+// a valid key. The global JSON parser skips /api/trial so nothing here reaches
+// the generic error handler.
+app.use('/api/trial', createTrialRouter({
+  db,
+  config: trialConfig,
+  fetchImpl: (...args) => globalThis.fetch(...args),
+  now: Date.now,
+  log: console,
+}));
+
+// The website assistant (PUBLIC, no auth, this website only). Its own parsers, 16 KB for a
+// question and 30 s for a recording, and its own error handler; disabled unless
+// CONCIERGE_ENABLED and a valid key.
+app.use('/api/concierge', createConciergeRouter({
+  db,
+  config: conciergeConfig,
+  knowledge: conciergeKnowledge,
+  fetchImpl: (...args) => globalThis.fetch(...args),
+  now: Date.now,
+  log: console,
+  production: process.env.NODE_ENV === 'production',
 }));
 
 // Serve showcase static files with cache headers
@@ -214,7 +262,10 @@ app.use(createAcceptLanguageMiddleware({
 // Match public page aliases before static files can serve duplicate documents.
 const marketingRoutes = new Set([
   '/',
+  '/android',
   '/about',
+  '/videos/nine-agents',
+  '/videos/onboarding',
   '/privacy',
   '/release-notes',
   '/support',
@@ -277,14 +328,20 @@ const NOT_FOUND_COPY = {
   'en': { title: 'Page not found', home: 'Go to the home page' },
   'es': { title: 'Página no encontrada', home: 'Ir a la página de inicio' },
   'de': { title: 'Seite nicht gefunden', home: 'Zur Startseite' },
+  'fr': { title: 'Page introuvable', home: "Aller à la page d'accueil" },
   'pt-BR': { title: 'Página não encontrada', home: 'Ir para a página inicial' },
   'id': { title: 'Halaman tidak ditemukan', home: 'Buka beranda' },
+  'vi': { title: 'Không tìm thấy trang', home: 'Về trang chủ' },
   'ru': { title: 'Страница не найдена', home: 'На главную' },
+  'he': { title: 'הדף לא נמצא', home: 'מעבר לדף הבית' },
+  'ar': { title: 'لم يتم العثور على الصفحة', home: 'الانتقال إلى الصفحة الرئيسية' },
   'ja': { title: 'ページが見つかりません', home: 'ホームページへ移動' },
   'ko': { title: '페이지를 찾을 수 없습니다', home: '홈페이지로 이동' },
   'zh-CN': { title: '未找到页面', home: '前往首页' },
   'zh-TW': { title: '找不到頁面', home: '前往首頁' },
 };
+// Languages written right to left; their 404 page sets dir="rtl".
+const RTL_LOCALES = new Set(['he', 'ar']);
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (ch) => (
@@ -305,7 +362,7 @@ app.use((req, res) => {
   // must not be remembered under a name that is otherwise kept forever.
   res.setHeader('Cache-Control', 'no-store');
   res.status(404).type('html').send(
-    `<!doctype html><html lang="${escapeHtml(copyLocale)}"><head><meta charset="utf-8">` +
+    `<!doctype html><html lang="${escapeHtml(copyLocale)}" dir="${RTL_LOCALES.has(copyLocale) ? 'rtl' : 'ltr'}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<meta name="robots" content="noindex"><title>${escapeHtml(copy.title)}</title></head>` +
     `<body style="margin:0;display:grid;place-items:center;min-height:100vh;` +

@@ -274,11 +274,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       this.logs = (this.logs || []).filter(log => !shouldRemove(log?.data?.sessionId));
       this.actionRecords = (this.actionRecords || []).filter(record => !shouldRemove(record?.sessionId));
 
-      if (removeAllSessionArtifacts) {
-        this._domSnapshots = {};
-      } else if (this._domSnapshots) {
-        ids.forEach(sessionId => delete this._domSnapshots[sessionId]);
-      }
     }
 
     // What the logger keeps (and get_logs and session reports read back)
@@ -329,13 +324,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       });
     }
 
-    logIteration(sessionId, iterationCount, domHash, stuckCounter) {
-      this.debug(`Iteration ${iterationCount}`, {
-        sessionId, iterationCount, domHash, stuckCounter,
-        isStuck: stuckCounter >= 3
-      });
-    }
-
     logAction(sessionId, action, result) {
       const level = result?.success ? 'info' : 'warn';
       this.log(level, `Action ${action.tool} ${result?.success ? 'succeeded' : 'failed'}`, {
@@ -344,222 +332,11 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       });
     }
 
-    logAIResponse(sessionId, reasoning, actions, taskComplete) {
-      this.info('AI response received', {
-        sessionId,
-        actionCount: actions?.length || 0,
-        actions: actions?.map(a => `${a.tool}(${JSON.stringify(a.params)})`),
-        taskComplete
-      });
-    }
-
-    logStuckDetection(sessionId, stuckCounter, lastActions) {
-      this.warn('Automation may be stuck', {
-        sessionId, stuckCounter,
-        lastActions: lastActions.slice(-5).map(a => ({
-          tool: a.tool, success: a.result?.success, error: a.result?.error
-        }))
-      });
-    }
-
     logSessionEnd(sessionId, status, totalActions, duration) {
       this.info('Automation session ended', {
         sessionId, status, totalActions,
         duration: `${duration}ms`,
         durationReadable: this.formatDuration(duration)
-      });
-    }
-
-    logFollowUpCommand(sessionId, task, commandCount) {
-      this.info('Follow-up command in conversation', {
-        sessionId,
-        task,
-        commandCount,
-        timestamp: new Date().toISOString()
-      });
-    }
-
-    logPrompt(sessionId, systemPrompt, userPrompt, iteration) {
-      this.debug('AI Prompt', {
-        sessionId, iteration, logType: 'prompt',
-        systemPrompt: systemPrompt ? systemPrompt.substring(0, 5000) : '',
-        userPrompt: userPrompt ? userPrompt.substring(0, 10000) : '',
-        systemPromptLength: systemPrompt?.length || 0,
-        userPromptLength: userPrompt?.length || 0
-      });
-    }
-
-    logRawResponse(sessionId, rawResponse, parseSuccess, iteration = null) {
-      this.debug('AI Raw Response', {
-        sessionId, iteration, logType: 'rawResponse',
-        rawResponse: rawResponse ? rawResponse.substring(0, 10000) : '',
-        rawResponseLength: rawResponse?.length || 0,
-        parseSuccess,
-        truncated: (rawResponse?.length || 0) > 10000
-      });
-    }
-
-    logReasoning(sessionId, reasoning, iteration = null) {
-      this.info('AI Reasoning', {
-        sessionId, iteration, logType: 'reasoning',
-        situationAnalysis: reasoning?.situationAnalysis || '',
-        goalAssessment: reasoning?.goalAssessment || '',
-        reasoning: reasoning?.reasoning || '',
-        confidence: reasoning?.confidence || 'unknown'
-      });
-    }
-
-    logDOMState(sessionId, domState, iteration) {
-      const elements = domState?.elements || [];
-
-      // Handle delta payloads where elements array is empty but _totalElements tracks the real count
-      let elementCount = elements.length;
-      let deltaInfo = null;
-      if (domState?._isDelta && domState?.type === 'delta') {
-        elementCount = domState._totalElements || 0;
-        const added = domState.changes?.added?.length || 0;
-        const removed = domState.changes?.removed?.length || 0;
-        const modified = domState.changes?.modified?.length || 0;
-        deltaInfo = `delta: +${added}/-${removed}/~${modified}`;
-      }
-
-      const elementSummary = elements.slice(0, 50).map(el => ({
-        type: el.type, id: el.id || '',
-        text: el.text ? el.text.substring(0, 50) : '',
-        selector: el.selectors?.[0] || ''
-      }));
-
-      this.debug(`DOM State: ${elementCount} elements${deltaInfo ? ` (${deltaInfo})` : ''}`, {
-        sessionId, iteration, logType: 'domState',
-        url: domState?.url || '', title: domState?.title || '',
-        elementCount,
-        isDelta: !!domState?._isDelta,
-        deltaInfo,
-        elementSummary,
-        pageState: domState?.pageContext?.pageState || null,
-        pageTypes: domState?.pageContext?.pageTypes || null
-      });
-
-      // Store full DOM snapshot separately for scrape data
-      this._storeDOMSnapshot(sessionId, iteration, domState);
-    }
-
-    _storeDOMSnapshot(sessionId, iteration, rawDomState) {
-      if (!rawDomState || !sessionId) return;
-      const domState = this._scrubSecrets(rawDomState);
-
-      // Skip delta payloads -- they don't contain full element arrays
-      if (domState._isDelta && domState.type === 'delta') return;
-
-      const elements = domState.elements || [];
-      if (elements.length === 0) return;
-
-      const url = domState.url || '';
-
-      // Initialize in-memory snapshot accumulator
-      if (!this._domSnapshots) this._domSnapshots = {};
-      if (!this._domSnapshots[sessionId]) this._domSnapshots[sessionId] = [];
-
-      // Deduplicate by URL: only store one snapshot per unique URL per session
-      const existingIndex = this._domSnapshots[sessionId].findIndex(s => s.url === url);
-      if (existingIndex !== -1) {
-        // Replace with newer snapshot for same URL
-        this._domSnapshots[sessionId].splice(existingIndex, 1);
-      }
-
-      // Clean elements: strip truly useless fields, cap text length
-      const cleanedElements = elements.map(el => {
-        const cleaned = { ...el };
-        // Remove fields useless for scraping
-        delete cleaned.visualProperties;
-        delete cleaned.isNew;
-        delete cleaned.cluster;
-        // Cap text to 500 chars (up from 50 in truncated logs, but not unlimited)
-        if (cleaned.text && cleaned.text.length > 500) {
-          cleaned.text = cleaned.text.substring(0, 500);
-        }
-        return cleaned;
-      });
-
-      const snapshot = {
-        url,
-        title: domState.title || '',
-        timestamp: Date.now(),
-        iteration,
-        elementCount: cleanedElements.length,
-        elements: cleanedElements,
-        htmlContext: domState.htmlContext || null,
-        pageContext: domState.pageContext || null,
-        scrollPosition: domState.scrollPosition || null,
-        viewport: domState.viewport || null
-      };
-
-      this._domSnapshots[sessionId].push(snapshot);
-
-      // Cap snapshots per session to prevent unbounded memory growth
-      const MAX_SNAPSHOTS_PER_SESSION = 30;
-      if (this._domSnapshots[sessionId].length > MAX_SNAPSHOTS_PER_SESSION) {
-        this._domSnapshots[sessionId].shift(); // Drop oldest
-      }
-    }
-
-    async getDOMSnapshots(sessionId) {
-      // First check in-memory accumulator
-      if (this._domSnapshots && this._domSnapshots[sessionId]) {
-        return this._domSnapshots[sessionId];
-      }
-      // Guard against invalidated extension context
-      if (!chrome.runtime?.id) return [];
-      // Then check persisted storage
-      try {
-        const stored = await chrome.storage.local.get('fsbDOMSnapshots');
-        const allSnapshots = stored.fsbDOMSnapshots || {};
-        return allSnapshots[sessionId] || [];
-      } catch (error) {
-        if (chrome.runtime?.id) {
-          console.error('[FSB Logger] Failed to load DOM snapshots:', error);
-        }
-        return [];
-      }
-    }
-
-    exportDOMSnapshots(sessionId, snapshots) {
-      if (!snapshots || snapshots.length === 0) return null;
-      return {
-        version: '1.0',
-        sessionId,
-        exportedAt: new Date().toISOString(),
-        pageCount: snapshots.length,
-        pages: snapshots.map(snap => ({
-          url: snap.url,
-          title: snap.title,
-          capturedAt: new Date(snap.timestamp).toISOString(),
-          iteration: snap.iteration,
-          elementCount: snap.elementCount,
-          elements: snap.elements,
-          htmlContext: snap.htmlContext,
-          pageContext: snap.pageContext,
-          scrollPosition: snap.scrollPosition,
-          viewport: snap.viewport
-        }))
-      };
-    }
-
-    logContentMessage(sessionId, direction, messageType, payload = null, result = null) {
-      this.debug('Content Script Message', {
-        sessionId, logType: 'contentMessage',
-        direction, messageType,
-        success: result?.success
-      });
-    }
-
-    logTokenUsage(sessionId, model, inputTokens, outputTokens, source, iteration = null) {
-      this.info('Token Usage', {
-        sessionId, iteration, logType: 'tokenUsage',
-        model: model || 'unknown',
-        inputTokens: inputTokens || 0,
-        outputTokens: outputTokens || 0,
-        totalTokens: (inputTokens || 0) + (outputTokens || 0)
       });
     }
 
@@ -622,10 +399,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       if (this.actionRecords.length > 500) {
         this.actionRecords = this.actionRecords.slice(-250);
       }
-    }
-
-    getSessionActionRecords(sessionId) {
-      return this.actionRecords.filter(r => r.sessionId === sessionId);
     }
 
     async getReplayData(sessionId) {
@@ -742,26 +515,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       });
     }
 
-    logQueue(sessionId, operation, details = {}) {
-      this.debug('Queue', {
-        sessionId, logType: 'queue', operation, ...details
-      });
-    }
-
-    logCache(sessionId, operation, key, details = {}) {
-      this.debug('Cache', {
-        sessionId, logType: 'cache', operation,
-        key: key ? key.substring(0, 100) : '', ...details
-      });
-    }
-
-    logValidation(sessionId, type, valid, details = {}) {
-      const level = valid ? 'debug' : 'warn';
-      this.log(level, 'Validation', {
-        sessionId, logType: 'validation', type, valid, ...details
-      });
-    }
-
     formatDuration(ms) {
       const seconds = Math.floor(ms / 1000);
       const minutes = Math.floor(seconds / 60);
@@ -798,6 +551,9 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
     async _persistLogsUnlocked() {
       // Guard against invalidated extension context (service worker killed mid-timer)
       if (!chrome.runtime?.id) return;
+      // A web page's script cannot write the extension's storage. Its log stays
+      // in the page's console; saved here, it replaced the worker's own.
+      if (globalThis.FsbPageStorage) return;
       try {
         const recentLogs = this.logs.slice(-AUTOMATION_LOGS_PERSISTED_TAIL);
         await chrome.storage.local.set({ automationLogs: recentLogs });
@@ -838,15 +594,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       return { url, filename: `fsb-automation-logs-${timestamp}.json` };
     }
 
-    generateReport(sessionId = null) {
-      const relevantLogs = sessionId ? this.getSessionLogs(sessionId) : this.logs;
-      return {
-        totalLogs: relevantLogs.length,
-        errors: relevantLogs.filter(l => l.level === 'error').length,
-        warnings: relevantLogs.filter(l => l.level === 'warn').length
-      };
-    }
-
     saveSession(sessionId, sessionData = {}) {
       return this.withSessionMutationLock(() => this._saveSessionUnlocked(sessionId, sessionData));
     }
@@ -862,12 +609,10 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
         const stored = await chrome.storage.local.get([
           'fsbSessionLogs',
           'fsbSessionIndex',
-          'fsbDOMSnapshots',
           'automationLogs'
         ]);
         const sessionStorage = stored.fsbSessionLogs || {};
         const sessionIndex = stored.fsbSessionIndex || [];
-        const allSnapshots = stored.fsbDOMSnapshots || {};
         const persistedAutomationLogs = Array.isArray(stored.automationLogs) ? stored.automationLogs : [];
 
         if (sessionStorage[sessionId]) {
@@ -970,6 +715,8 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
             nextStep: normalizedOutcome.nextStep,
             logs: filterPersistedSessionLogs(sessionLogs),
             replay: cloneReplayRecordForPersistence(sessionData.replay),
+            // Where a replay of it begins (utils/lattice-replay.js).
+            startUrl: globalThis.FsbLatticeReplay?.recordableStartUrl?.(sessionData.startUrl) || null,
             // Persist actionHistory for session replay (successful actions only, capped at 100)
             actionHistory: (sessionData.actionHistory || [])
               .filter(a => a.result?.success)
@@ -987,12 +734,9 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
 
         // Update index
         const savedSession = sessionStorage[sessionId];
-        const snapshotCount = (this._domSnapshots && this._domSnapshots[sessionId])
-          ? this._domSnapshots[sessionId].length : 0;
         const indexEntry = {
           id: sessionId, task: savedSession.task, startTime: savedSession.startTime,
           endTime: savedSession.endTime, status: savedSession.status, actionCount: savedSession.actionCount,
-          domSnapshotCount: snapshotCount,
           // Quick 260707-7id: source badge fields (entries predating this
           // change lack them and default to Autopilot in the UI)
           mode: savedSession.mode || 'autopilot',
@@ -1032,18 +776,11 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
         };
 
         if (evictedIds.size > 0) {
-          evictedIds.forEach(id => delete allSnapshots[id]);
-          nextStorage.fsbDOMSnapshots = allSnapshots;
           nextStorage.automationLogs = filterAutomationLogsBySession(persistedAutomationLogs, evictedIds);
         }
 
         await chrome.storage.local.set(nextStorage);
         if (evictedIds.size > 0) this._removeInMemorySessionArtifacts(evictedIds);
-
-        // Persist DOM snapshots to dedicated storage key
-        if (!evictedIds.has(sessionId)) {
-          await this._persistDOMSnapshots(sessionId, retainedSessionIndex);
-        }
 
         if (savedSession.mode === 'mcp-agent') {
           let retentionDays = 30;
@@ -1054,7 +791,7 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
           await this._pruneMcpSessionsUnlocked(retentionDays);
         }
 
-        console.log(`[FSB Logger] Session ${sessionId} saved with ${savedSession.logs?.length || 0} total logs, ${snapshotCount} DOM snapshots`);
+        console.log(`[FSB Logger] Session ${sessionId} saved with ${savedSession.logs?.length || 0} total logs`);
         return true;
       } catch (error) {
         if (chrome.runtime?.id) {
@@ -1111,12 +848,10 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
         const stored = await chrome.storage.local.get([
           'fsbSessionLogs',
           'fsbSessionIndex',
-          'fsbDOMSnapshots',
           'automationLogs'
         ]);
         const sessionStorage = stored.fsbSessionLogs || {};
         const sessionIndex = Array.isArray(stored.fsbSessionIndex) ? stored.fsbSessionIndex : [];
-        const allSnapshots = stored.fsbDOMSnapshots || {};
         const persistedAutomationLogs = Array.isArray(stored.automationLogs) ? stored.automationLogs : [];
         const indexById = new Map(sessionIndex.map(entry => [entry?.id, entry]));
         const candidateIds = new Set([...Object.keys(sessionStorage), ...indexById.keys()]);
@@ -1135,16 +870,12 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
 
         if (expiredIds.length === 0) return { removed: 0, ids: [] };
         const expiredSet = new Set(expiredIds);
-        for (const id of expiredIds) {
-          delete sessionStorage[id];
-          delete allSnapshots[id];
-        }
+        for (const id of expiredIds) delete sessionStorage[id];
         const retainedIndex = sessionIndex.filter(entry => !expiredSet.has(entry?.id));
         const retainedAutomationLogs = filterAutomationLogsBySession(persistedAutomationLogs, expiredSet);
         await chrome.storage.local.set({
           fsbSessionLogs: sessionStorage,
           fsbSessionIndex: retainedIndex,
-          fsbDOMSnapshots: allSnapshots,
           automationLogs: retainedAutomationLogs
         });
         // Keep the in-memory source of future debounced persists in sync so a
@@ -1156,48 +887,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
           console.error('[FSB Logger] Failed to prune MCP sessions:', error);
         }
         return { removed: 0, ids: [] };
-      }
-    }
-
-    async _persistDOMSnapshots(sessionId, sessionIndex) {
-      // Guard against invalidated extension context
-      if (!chrome.runtime?.id) return;
-      try {
-        const snapshots = (this._domSnapshots && this._domSnapshots[sessionId])
-          ? this._domSnapshots[sessionId] : [];
-        if (snapshots.length === 0) return;
-
-        const stored = await chrome.storage.local.get('fsbDOMSnapshots');
-        const allSnapshots = stored.fsbDOMSnapshots || {};
-
-        // Store snapshots for this session
-        allSnapshots[sessionId] = snapshots;
-
-        // Cleanup: cap at 20 sessions of snapshots (FIFO -- oldest deleted first)
-        const snapshotSessionIds = Object.keys(allSnapshots);
-        if (snapshotSessionIds.length > 20) {
-          // Use session index order to determine age; sessions not in index are oldest
-          const indexIds = new Set((sessionIndex || []).map(s => s.id));
-          // Sort: sessions in index come last (newest), sessions not in index first (oldest)
-          const sorted = snapshotSessionIds.sort((a, b) => {
-            const aInIndex = indexIds.has(a);
-            const bInIndex = indexIds.has(b);
-            if (aInIndex && !bInIndex) return 1;
-            if (!aInIndex && bInIndex) return -1;
-            return 0;
-          });
-          const toRemove = sorted.slice(0, snapshotSessionIds.length - 20);
-          toRemove.forEach(id => delete allSnapshots[id]);
-        }
-
-        await chrome.storage.local.set({ fsbDOMSnapshots: allSnapshots });
-
-        // Clear in-memory snapshots for this session after persisting
-        delete this._domSnapshots[sessionId];
-      } catch (error) {
-        if (chrome.runtime?.id) {
-          console.error('[FSB Logger] Failed to persist DOM snapshots:', error);
-        }
       }
     }
 
@@ -1240,21 +929,17 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
         const stored = await chrome.storage.local.get([
           'fsbSessionLogs',
           'fsbSessionIndex',
-          'fsbDOMSnapshots',
           'automationLogs'
         ]);
         const sessionStorage = stored.fsbSessionLogs || {};
         const sessionIndex = Array.isArray(stored.fsbSessionIndex) ? stored.fsbSessionIndex : [];
-        const allSnapshots = stored.fsbDOMSnapshots || {};
         const removedIds = new Set([sessionId]);
         delete sessionStorage[sessionId];
-        delete allSnapshots[sessionId];
         const updatedIndex = sessionIndex.filter(s => s.id !== sessionId);
         const retainedAutomationLogs = filterAutomationLogsBySession(stored.automationLogs, removedIds);
         await chrome.storage.local.set({
           fsbSessionLogs: sessionStorage,
           fsbSessionIndex: updatedIndex,
-          fsbDOMSnapshots: allSnapshots,
           automationLogs: retainedAutomationLogs
         });
         this._removeInMemorySessionArtifacts(removedIds);
@@ -1262,38 +947,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       } catch (error) {
         return false;
       }
-    }
-
-    async exportSession(sessionId) {
-      const session = await this.loadSession(sessionId);
-      if (!session) return `Session ${sessionId} not found.`;
-      const outcomeLabel = formatPersistedOutcomeLabel(session.outcome);
-      const lines = [];
-      lines.push('='.repeat(80));
-      lines.push('FSB Automation Session Report');
-      lines.push('='.repeat(80));
-      lines.push(`Session ID: ${session.id}`);
-      lines.push(`Task: ${session.task}`);
-      lines.push(`Started: ${new Date(session.startTime).toLocaleString()}`);
-      lines.push(`Ended: ${new Date(session.endTime).toLocaleString()}`);
-      lines.push(`Status: ${session.status.toUpperCase()}`);
-      lines.push(`Outcome: ${outcomeLabel.toUpperCase()}`);
-      if (session.outcomeDetails?.summary) lines.push(`Summary: ${session.outcomeDetails.summary}`);
-      if (session.outcomeDetails?.blocker) lines.push(`Blocker: ${session.outcomeDetails.blocker}`);
-      if (session.outcomeDetails?.nextStep) lines.push(`Next Step: ${session.outcomeDetails.nextStep}`);
-      if (session.error) lines.push(`Error: ${session.error}`);
-      lines.push(`Duration: ${this.formatDuration(session.endTime - session.startTime)}`);
-      lines.push(`Total Actions: ${session.actionCount}`);
-      lines.push('');
-      lines.push('SESSION LOGS');
-      lines.push('-'.repeat(80));
-      (session.logs || []).forEach(log => {
-        const time = new Date(log.timestamp).toLocaleTimeString();
-        lines.push(`[${time}] [${log.level.toUpperCase()}] ${log.message}`);
-      });
-      lines.push('');
-      lines.push(`Report generated: ${new Date().toLocaleString()}`);
-      return lines.join('\n');
     }
 
     clearAllSessions() {
@@ -1309,7 +962,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
         await chrome.storage.local.set({
           fsbSessionLogs: {},
           fsbSessionIndex: [],
-          fsbDOMSnapshots: {},
           automationLogs: retainedAutomationLogs
         });
         this._removeInMemorySessionArtifacts([], true);

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan, reading the QR, light | FSB for Android</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+@keyframes scan{from{transform:translateY(0)}to{transform:translateY(208.32px)}}.scan{animation:scan 1.8s linear infinite alternate}@media (prefers-reduced-motion:reduce){.scan{animation:none}}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#start">All screens</a><strong>Scan, reading the QR</strong><span>Splash and QR scan</span><a href="ScanLive.html">Dark version</a><a href="../screens/light/01%20Splash%20and%20QR%20scan/11%20Scan%20reading%20the%20QR.png">Picture</a></nav>
+<div id="screen">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 832px; overflow: hidden; display: flex; flex-direction: column; background: #fffdfb; color: #1f1a17; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px 24px">
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.6px">Scan pairing <span style="color: #af4016">QR</span></h1>
+    <p style="margin: 0; color: #675d57">The camera reads the pairing code from your computer.</p>
+    <a href="ReviewWifiLight.html" aria-label="Camera view" style="display: block">
+      <div style="position: relative; width: 336px; height: 336px; border-radius: 12px; overflow: hidden; background: #000000">
+        <img src="assets/qr-camera.webp" alt="Camera view: a computer terminal showing the pairing QR code" style="position: absolute; left: 0; top: 0; display: block; width: 336px; height: 336px">
+        <svg aria-hidden="true" width="336" height="336" viewBox="0 0 336 336" fill="none" style="display: block; position: relative"><path d="M90.72 53.76H53.76V90.72M245.28 53.76H282.24V90.72M90.72 282.24H53.76V245.28M245.28 282.24H282.24V245.28" stroke="#ffffff" stroke-width="3"/><path d="M53.76 63.84H282.24" stroke="#ff6b35" stroke-width="2" class="scan"/></svg>
+      </div>
+    </a>
+    <section style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+      <p style="margin: 0; font-family: 'Droid Sans Mono', monospace">IN YOUR TERMINAL</p>
+      <p style="margin: 0; font-family: 'Droid Sans Mono', monospace">fsb-mcp-server pair --phone</p>
+      <p style="margin: 0">Or ask your agent to pair a phone.</p>
+      <p style="margin: 0">The code expires in about 60 seconds.</p>
+    </section>
+    <a href="PairingLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Cancel</a>
+  </main>
+</div>
+</div>
+</body>
+</html>

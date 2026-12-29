@@ -532,6 +532,25 @@ async function runReplayRouteCase(dispatcher, groups) {
       'replay consent request preserves the selected recorded session');
     assert(request?.message?.includes('open automatically'),
       'replay consent response tells the MCP client not to ask for manual page opening');
+
+    // Safari has no offscreen document for the replay host: both routes
+    // answer at once, and neither the host nor the consent flow is asked.
+    const previousPlatform = global.FsbPlatform;
+    requestedSessionId = null;
+    global.FsbPlatform = { id: 'safari', caps: { offscreen: false } };
+    try {
+      for (const type of ['mcp:get-session-replay', 'mcp:replay-session']) {
+        const refused = await dispatcher.dispatchMcpMessageRoute({ type, payload: { sessionId: 'session-replay' } });
+        assert(refused?.success === false && refused?.errorCode === 'mcp_route_unavailable'
+          && refused?.reason === 'capability_unavailable' && refused?.feature === 'session replay'
+          && /get_session_detail/.test(refused?.recoveryHint || ''),
+        `${type} in Safari says at once that replay is unavailable and names get_session_detail`);
+      }
+      assert(requestedSessionId === null, 'a Safari replay request never reaches the consent flow');
+    } finally {
+      if (previousPlatform === undefined) delete global.FsbPlatform;
+      else global.FsbPlatform = previousPlatform;
+    }
   } finally {
     if (previousReplay === undefined) delete global.FsbLatticeReplay;
     else global.FsbLatticeReplay = previousReplay;
@@ -598,6 +617,75 @@ async function runTriggerOwnershipGateCase(dispatcher, groups) {
     } else {
       global.fsbTriggerDispatchToolRequest = previousDispatch;
     }
+  }
+}
+
+// A trigger that names no tab watches the agent's own tab: the only one it
+// owns, or none at all when it owns none or several and has not picked one.
+async function runTriggerOwnTabCase(dispatcher, groups) {
+  if (!dispatcher || !groups.includes('trigger')) return;
+
+  console.log('\n--- trigger without a tab watches the agent\'s own tab ---');
+
+  const previousRegistry = global.fsbAgentRegistryInstance;
+  const previousDispatch = global.fsbTriggerDispatchToolRequest;
+  const previousResolver = global.resolveAgentTabOrError;
+  const previousPeek = global.peekAgentTabId;
+  const resolverModule = require(path.join(repoRoot, 'extension', 'utils', 'agent-tab-resolver.js'));
+  global.resolveAgentTabOrError = resolverModule.resolveAgentTabOrError;
+
+  const owned = { agent_a: [77], agent_b: [], agent_c: [81, 82] };
+  global.fsbAgentRegistryInstance = {
+    hasAgent: (agentId) => Object.prototype.hasOwnProperty.call(owned, agentId),
+    getAgentTabs: (agentId) => (Object.prototype.hasOwnProperty.call(owned, agentId) ? owned[agentId].slice() : null),
+    getSelectedTabId: () => null,
+    isOwnedBy: (tabId, agentId) => (owned[agentId] || []).includes(tabId),
+    getOwner: (tabId) => Object.keys(owned).find((agentId) => owned[agentId].includes(tabId)) || null,
+    getTabMetadata: () => ({ incognito: false, windowId: 1 }),
+    getAgentWindowId: () => 1
+  };
+  const dispatched = [];
+  global.fsbTriggerDispatchToolRequest = async (tool, params, context) => {
+    dispatched.push({ tool, params, context });
+    return { success: true };
+  };
+  const arm = (agentId, extra = {}) => dispatcher.dispatchMcpMessageRoute({
+    type: 'mcp:trigger',
+    payload: { selector: '#price', condition: { kind: 'changed' }, agentId, ownershipToken: 'tok', ...extra }
+  });
+
+  try {
+    const one = await arm('agent_a');
+    assert(one?.success === true, 'mcp:trigger with no tab arms on the one tab the agent owns');
+    assert(dispatched.length === 1
+      && dispatched[0].params.target_tab_id === 77
+      && dispatched[0].params.tabId === 77
+      && dispatched[0].context.tabId === 77,
+      'mcp:trigger with no tab hands the owned tab to the arm and its context');
+
+    dispatched.length = 0;
+    const none = await arm('agent_b');
+    assert(none?.success === false && none?.errorCode === 'NO_OWNED_TAB',
+      'mcp:trigger with no tab and no owned tab answers NO_OWNED_TAB');
+    assert(dispatched.length === 0, 'mcp:trigger with no owned tab dispatches nothing');
+
+    const several = await arm('agent_c');
+    assert(several?.success === false && several?.errorCode === 'AMBIGUOUS_TAB',
+      'mcp:trigger with no tab and several unpicked tabs answers AMBIGUOUS_TAB');
+    assert(dispatched.length === 0, 'mcp:trigger with an ambiguous tab dispatches nothing');
+
+    const explicit = await arm('agent_c', { tab_id: 82 });
+    assert(explicit?.success === true && dispatched.length === 1 && dispatched[0].params.tabId === 82,
+      'mcp:trigger that names its tab keeps that tab');
+  } finally {
+    if (previousRegistry === undefined) delete global.fsbAgentRegistryInstance;
+    else global.fsbAgentRegistryInstance = previousRegistry;
+    if (previousDispatch === undefined) delete global.fsbTriggerDispatchToolRequest;
+    else global.fsbTriggerDispatchToolRequest = previousDispatch;
+    if (previousResolver === undefined) delete global.resolveAgentTabOrError;
+    else global.resolveAgentTabOrError = previousResolver;
+    if (previousPeek === undefined) delete global.peekAgentTabId;
+    else global.peekAgentTabId = previousPeek;
   }
 }
 
@@ -845,6 +933,7 @@ async function run() {
   await runObservabilityRedactionCase(dispatcher, groups);
   await runReplayRouteCase(dispatcher, groups);
   await runTriggerOwnershipGateCase(dispatcher, groups);
+  await runTriggerOwnTabCase(dispatcher, groups);
   await runTaskOutcomeRecorderCase(dispatcher, groups);
   await runVisualSessionTokenOwnershipCase(dispatcher, groups);
 

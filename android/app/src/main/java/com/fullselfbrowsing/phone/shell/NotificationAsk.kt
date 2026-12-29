@@ -1,0 +1,56 @@
+package com.fullselfbrowsing.phone.shell
+
+/**
+ * When FSB asks for the notification permission, which it does once at most, on Android 13 and later: only when the
+ * owner turns on a Notifications switch, the Settings tab's or the onboarding's Access step's ([askFromSettings]). FSB
+ * never asks on its own (D-14). The ask may run with the service on. The owner's tap in that dialog still pauses the
+ * agent, as any touch outside FSB's own screens does, and Resume agent continues it.
+ *
+ * The permission dialog belongs to the permission controller. Since quick task 261216-pn4 that is an ordinary app
+ * for the agent: it no longer stops the agent when it comes to the front, and every tap the agent makes there waits
+ * for the owner's approval on the phone.
+ *
+ * The dialog can stay up for a while: the owner can leave it unanswered, turn FSB on and come back to it. So while
+ * FSB's own ask is open ([ConsentActivity.awaitingNotificationPermission]), the service counts a device screen as
+ * visible and refuses agent requests, as it does for the camera ask, so the agent cannot tap the dialog. The ask counts
+ * as open from the launch until its answer, and for [OPEN_MS] at most, so a lost answer cannot keep agent requests
+ * refused (review WR-02). FSB counts as on in Accessibility ([serviceEnabled]) when its service is connected, and also
+ * when it is only enabled in Accessibility settings: right after a cold start the service can be enabled before
+ * `onServiceConnected` runs.
+ */
+internal object NotificationAsk {
+    /** The prefs file the flag lives in, the one HandsetState keeps. */
+    const val PREFS = "handset"
+    const val ASKED_KEY = "notificationsAsked"
+
+    /** The longest FSB's own ask counts as open: time to turn FSB on in Accessibility settings and come back. */
+    const val OPEN_MS = 10 * 60_000L
+
+    /**
+     * Whether a Notifications switch asks for the permission, rather than opening the app's notification settings: on
+     * Android 13 and later, not granted, and never asked. This ask may run with the service on. It is marked open
+     * before it starts ([ConsentActivity.awaitingNotificationPermission]), so agent requests are refused while it shows.
+     */
+    fun askFromSettings(sdk: Int, granted: Boolean, askedBefore: Boolean) = sdk >= 33 && !granted && !askedBefore
+
+    /**
+     * Whether an ask opened at [openedAt] is still open at [now], both in elapsed realtime. 0 means no ask is open.
+     * A clock that reads earlier than the opening, as after a reboot, closes it.
+     */
+    fun open(openedAt: Long, now: Long): Boolean = openedAt > 0L && now >= openedAt && now - openedAt < OPEN_MS
+
+    /**
+     * Whether [setting], the `ENABLED_ACCESSIBILITY_SERVICES` value, names the service class [cls] of package [pkg].
+     * Entries are colon-separated `package/class`, read as `ComponentName.unflattenFromString` reads them: a class
+     * that starts with a dot is relative to its package, and an entry with no class names nothing.
+     */
+    fun serviceEnabled(setting: String?, pkg: String, cls: String): Boolean =
+        setting.orEmpty().split(':').any { raw ->
+            val entry = raw.trim()
+            val slash = entry.indexOf('/')
+            if (slash < 0 || slash + 1 >= entry.length) return@any false
+            val owner = entry.substring(0, slash)
+            val name = entry.substring(slash + 1).let { if (it.startsWith('.')) owner + it else it }
+            owner == pkg && name == cls
+        }
+}

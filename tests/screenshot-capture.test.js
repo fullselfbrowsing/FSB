@@ -135,6 +135,28 @@ test('converts viewport-region coordinates and rejects out-of-bounds regions', a
   assert.deepEqual(pageRegion.metadata.css_rect, { x: 500, y: 700, width: 100, height: 50 });
 });
 
+test('captures the viewport when a 2x display scale puts it half a pixel past the page end', async () => {
+  // At a 2x scale Chromium scrolls in half CSS pixels, and the layout metrics
+  // can put the bottom of the viewport half a pixel below the rounded content
+  // size. The viewport is what the page shows, so it is still captured.
+  const metrics = {
+    cssVisualViewport: { pageX: 0, pageY: 1400.5, clientWidth: 800, clientHeight: 600 },
+    cssLayoutViewport: { pageX: 0, pageY: 1400.5, clientWidth: 800, clientHeight: 600 },
+    cssContentSize: { width: 800, height: 2000 },
+  };
+  const viewport = await captureEngine.capture({}, 7, harness({ metrics, outputWidth: 800, outputHeight: 600 }).options);
+  assert.equal(viewport.success, true);
+  assert.deepEqual(viewport.metadata.css_rect, { x: 0, y: 1400.5, width: 800, height: 600 });
+
+  // A region the caller chose is still held to the page.
+  const region = await captureEngine.capture(
+    { mode: 'region', coordinate_space: 'page', x: 0, y: 1950.5, width: 100, height: 50 },
+    7,
+    harness({ metrics, outputWidth: 100, outputHeight: 50 }).options,
+  );
+  assert.equal(region.code, 'SCREENSHOT_REGION_OUT_OF_BOUNDS');
+});
+
 test('captures a full page and can explicitly include FSB overlays', async () => {
   const fullHarness = harness();
   const full = await captureEngine.capture({ mode: 'full_page' }, 7, fullHarness.options);
@@ -255,6 +277,13 @@ test('external debugger contention is retryable and never force-detaches', async
   assert.equal(h.calls.some((call) => call[0] === 'detach'), false);
 });
 
+test('a frame of another extension is named as what keeps the capture out', async () => {
+  const attachError = Object.assign(new Error('Another browser extension has a frame.'), { code: 'FOREIGN_EXTENSION_FRAME' });
+  const result = await captureEngine.capture({}, 7, harness({ attachError }).options);
+  assert.deepEqual([result.success, result.code, result.error, result.retryable],
+    [false, 'FOREIGN_EXTENSION_FRAME', attachError.message, true]);
+});
+
 test('releases only an idle FSB-owned debugger after acquiring the lease', async () => {
   const h = harness();
   const events = [];
@@ -339,4 +368,185 @@ test('a retained capture timeout queues emulation restores while preserving the 
   assert.equal(h.calls.some(([method]) => method === 'Emulation.clearDeviceMetricsOverride'), true);
   assert.equal(h.calls.some(([method, params]) => method === 'Emulation.setTouchEmulationEnabled' && params.enabled === false), true);
   assert.equal(h.calls.some(([method]) => method === 'detach'), false);
+});
+
+test('overlays that screenshots hide do not lock their host with an important :host rule', () => {
+  // An !important declaration inside a shadow tree outranks every declaration
+  // outside it, the capture's inline display:none included, so an overlay whose
+  // :host rule is important shows in every screenshot.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../extension/content/visual-feedback.js'), 'utf8');
+  for (const role of ['viewport-glow-host', 'trigger-badge-host']) {
+    const start = source.indexOf(`markOverlayElement(document.createElement('div'), '${role}')`);
+    assert.ok(start >= 0, `${role} is created in visual-feedback.js`);
+    const hostRule = source.slice(start, start + 1200).match(/:host\s*\{[^}]*\}/);
+    assert.ok(hostRule, `${role} has its own :host rule`);
+    assert.doesNotMatch(hostRule[0], /!important/, `${role}: ${hostRule[0]}`);
+  }
+});
+
+// --- The default wait, ended early on a page at rest (#223) ----------------
+
+function settleArgs(calls) {
+  return calls.filter((call) => call[0] === 'script' && call[1] === 'settleScript').map((call) => call[2]);
+}
+
+test('the settle wait is the fixed one unless the caller asks for the adaptive one', async () => {
+  const plain = harness();
+  await captureEngine.capture({}, 7, plain.options);
+  assert.deepEqual(settleArgs(plain.calls), [[250]]);
+
+  const adaptive = harness();
+  await captureEngine.capture({}, 7, { ...adaptive.options, adaptiveSettle: true });
+  assert.deepEqual(settleArgs(adaptive.calls), [[250, true]]);
+});
+
+test('a wait the caller named is waited out in full', async () => {
+  const named = harness();
+  await captureEngine.capture({ wait_ms: 400 }, 7, { ...named.options, adaptiveSettle: true });
+  assert.deepEqual(settleArgs(named.calls), [[400]]);
+
+  const zero = harness();
+  await captureEngine.capture({ wait_ms: 0 }, 7, { ...zero.options, adaptiveSettle: true });
+  assert.deepEqual(settleArgs(zero.calls), [[0]]);
+});
+
+test('the built-in autopilot asks for the adaptive wait too', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+  const start = source.indexOf("case 'cdpCaptureScreenshot': {");
+  assert.ok(start >= 0, 'background.js answers cdpCaptureScreenshot');
+  const calls = source.slice(start, source.indexOf("case 'cdpClickAt': {", start)).match(/engine\.capture\([^;]*\);/g);
+  assert.deepEqual(calls, ['engine.capture(params || {}, tabId, { skipLease: true, adaptiveSettle: true });']);
+});
+
+// What holds a wait in these tests lets go by itself after 700 ms, so a wait
+// that lost its own limit fails its assertion and does not hang the run.
+const LETS_GO_MS = 700;
+
+// A page for settleScript: frames come at once, and the test says when the
+// DOM changes or the page scrolls, which images are loading and which
+// animations run.
+function settlePage({ images = [], animations = () => [] } = {}) {
+  let notify = null;
+  let scrolled = null;
+  const context = {
+    setTimeout, clearTimeout, Promise, Number,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    window: { innerWidth: 800, innerHeight: 600 },
+    document: {
+      visibilityState: 'visible',
+      documentElement: {},
+      images,
+      getAnimations: () => animations(),
+      addEventListener: (name, listener) => { if (name === 'scroll') scrolled = listener; },
+      removeEventListener: (name, listener) => { if (scrolled === listener) scrolled = null; },
+    },
+    MutationObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe() { notify = this.callback; }
+      disconnect() { notify = null; }
+    },
+  };
+  vm.createContext(context);
+  const settle = vm.runInContext(`(${captureEngine._test.settleScript.toString()})`, context);
+  return {
+    change: () => { if (notify) notify([]); },
+    scroll: () => { if (scrolled) scrolled(); },
+    watching: () => notify !== null || scrolled !== null,
+    async run(waitMs, adaptive) {
+      const startedAt = Date.now();
+      await settle(waitMs, adaptive);
+      return Date.now() - startedAt;
+    },
+  };
+}
+
+test('the fixed wait lasts as long as it says', async () => {
+  const page = settlePage();
+  const ms = await page.run(200);
+  assert.ok(ms >= 195, `waited ${ms} ms`);
+});
+
+test('the adaptive wait ends once a page at rest was quiet for 60 ms', async () => {
+  const page = settlePage();
+  const ms = await page.run(400, true);
+  assert.ok(ms >= 55 && ms < 200, `waited ${ms} ms`);
+  assert.equal(page.watching(), false, 'the observer is disconnected');
+});
+
+test('the adaptive wait follows a page that glides to where it was sent', async () => {
+  const page = settlePage();
+  const glide = setInterval(() => page.scroll(), 20);
+  setTimeout(() => clearInterval(glide), 100);
+  const ms = await page.run(400, true);
+  assert.ok(ms >= 120 && ms < 330, `waited ${ms} ms`);
+  assert.equal(page.watching(), false);
+});
+
+test('the adaptive wait follows a page that keeps changing, up to the wait it was given', async () => {
+  const page = settlePage();
+  const changes = setInterval(() => page.change(), 20);
+  const letGo = setTimeout(() => clearInterval(changes), LETS_GO_MS);
+  try {
+    const ms = await page.run(250, true);
+    assert.ok(ms >= 245 && ms < 400, `waited ${ms} ms`);
+  } finally {
+    clearInterval(changes);
+    clearTimeout(letGo);
+  }
+
+  const brief = settlePage();
+  const timer = setInterval(() => brief.change(), 20);
+  setTimeout(() => clearInterval(timer), 100);
+  const ms = await brief.run(400, true);
+  assert.ok(ms >= 120 && ms < 330, `waited ${ms} ms`);
+});
+
+test('the adaptive wait holds for an image that is loading where it will show', async () => {
+  const image = { complete: false, src: 'a.png', loading: 'eager', getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }) };
+  const page = settlePage({ images: [image] });
+  setTimeout(() => { image.complete = true; }, 120);
+  const ms = await page.run(400, true);
+  assert.ok(ms >= 115 && ms < 330, `waited ${ms} ms`);
+
+  // Never loaded: the wait it was given is the longest it lasts.
+  const slow = { complete: false, src: 'b.png', loading: 'eager', getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }) };
+  const stuck = settlePage({ images: [slow] });
+  const letGo = setTimeout(() => { slow.complete = true; }, LETS_GO_MS);
+  const capped = await stuck.run(200, true);
+  clearTimeout(letGo);
+  assert.ok(capped >= 195 && capped < 330, `waited ${capped} ms`);
+});
+
+test('a lazy image off screen, or an image with no source, does not hold the adaptive wait', async () => {
+  const page = settlePage({ images: [
+    { complete: false, src: 'far.png', loading: 'lazy', getBoundingClientRect: () => ({ top: 2000, bottom: 2100, left: 0, right: 100 }) },
+    { complete: false, src: '', currentSrc: '', loading: 'eager', getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }) },
+  ] });
+  const ms = await page.run(400, true);
+  assert.ok(ms < 200, `waited ${ms} ms`);
+
+  const near = { complete: false, src: 'near.png', loading: 'lazy', getBoundingClientRect: () => ({ top: 100, bottom: 200, left: 0, right: 100 }) };
+  const shown = settlePage({ images: [near] });
+  const letGo = setTimeout(() => { near.complete = true; }, LETS_GO_MS);
+  const held = await shown.run(200, true);
+  clearTimeout(letGo);
+  assert.ok(held >= 195 && held < 330, `waited ${held} ms`);
+});
+
+test('the adaptive wait holds for an animation that will end, not for one that never does', async () => {
+  let running = true;
+  const finite = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: 300 }) } };
+  const page = settlePage({ animations: () => (running ? [finite] : []) });
+  setTimeout(() => { running = false; }, 120);
+  const ms = await page.run(400, true);
+  assert.ok(ms >= 115 && ms < 330, `waited ${ms} ms`);
+
+  const endless = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: Infinity }) } };
+  const spinner = settlePage({ animations: () => [endless] });
+  const quick = await spinner.run(400, true);
+  assert.ok(quick < 200, `waited ${quick} ms`);
 });

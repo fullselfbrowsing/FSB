@@ -25,9 +25,7 @@ function readRepoFile() {
 }
 
 const backgroundSource = readRepoFile('extension', 'background.js');
-const stateEmitterSource = readRepoFile('extension', 'ai', 'state-emitter.js');
-const popupSource = readRepoFile('extension', 'ui', 'popup.js');
-const sidepanelSource = readRepoFile('extension', 'ui', 'sidepanel.js');
+const headsUpSource = readRepoFile('extension', 'utils', 'heads-up-controller.js');
 const adapterSource = readRepoFile('mcp', 'src', 'agent-providers', 'adapter.ts');
 const authoritySource = readRepoFile('mcp', 'src', 'agent-providers', 'effective-authority.ts');
 const runtimeFilesSource = readRepoFile('mcp', 'src', 'agent-providers', 'runtime-files.ts');
@@ -47,27 +45,24 @@ console.log('\n--- background contract cleanup tests ---');
 // asserts lock in the further-narrowed contract.
 assert(!backgroundSource.includes('emitter: sessionHooks.emitter'), 'background no longer passes sessionHooks.emitter into runAgentLoop');
 assert(!/new\s+SessionStateEmitter\s*\(/.test(backgroundSource), 'background no longer instantiates SessionStateEmitter');
-assert(backgroundSource.includes('createToolProgressHook(function'), 'tool progress hook is wired to a sendSessionStatus callback');
-assert(backgroundSource.includes('sendSessionStatus(tabId, statusData)'), 'progress hook callback delegates to sendSessionStatus');
-assert(backgroundSource.includes('function createSessionHooks(sessionId)'), 'createSessionHooks signature preserved');
+// The tool progress hook calls .emit on its argument, so a plain callback
+// made it throw on every tool call. With no emitter in the worker it is not
+// registered at all.
+assert(!/createToolProgressHook\s*\(/.test(backgroundSource), 'background does not register the tool progress hook without an emitter');
+// createSessionHooks built the old autopilot loop's hook pipeline; it went
+// with that loop (ai/agent-loop.js), and nothing passes hooks to the new one.
+assert(!backgroundSource.includes('function createSessionHooks('), 'background builds no hook pipeline for the autopilot');
 
 console.log('\n--- direct consumer boundary tests ---');
 
-// popup migrated off sessionStateEvent to dedicated statusUpdate /
-// automationComplete / automationError channels; sidepanel is still the only
-// direct sessionStateEvent consumer.
-assert(!popupSource.includes("case 'sessionStateEvent':"), 'popup no longer consumes sessionStateEvent directly');
-assert(popupSource.includes("case 'statusUpdate':") || popupSource.includes("case 'automationComplete':"), 'popup consumes statusUpdate / automationComplete channels');
-assert(sidepanelSource.includes("case 'sessionStateEvent':"), 'sidepanel still consumes sessionStateEvent');
+// The bar on the page hears a run's end on the worker's own lifecycle bus. The
+// side panel and the popup, which listened to runtime messages, are gone.
+assert(headsUpSource.includes('async function onLifecycle(detail)') && backgroundSource.includes('fsbHeadsUp.onLifecycle(event.detail)'), 'the bar takes the end of a run from the lifecycle bus');
+assert(!backgroundSource.includes('sessionStateEvent') && !headsUpSource.includes('sessionStateEvent'), 'nothing sends or reads sessionStateEvent');
 
-console.log('\n--- state-emitter documentation tests ---');
-
-assert(stateEmitterSource.includes('popup and sidepanel'), 'state-emitter docs name popup and sidepanel as direct consumers');
-assert(
-  stateEmitterSource.includes('Dashboard state') && stateEmitterSource.includes('uses separate status and relay channels.'),
-  'state-emitter docs explain dashboard state uses separate channels'
-);
-assert(!stateEmitterSource.includes('sidepanel, popup, and\ndashboard listeners receive delta updates without polling'), 'state-emitter no longer claims dashboard receives sessionStateEvent directly');
+// The state-emitter documentation tests read ai/state-emitter.js, which no
+// worker code loaded after SessionStateEmitter left background.js. It was
+// deleted with the old autopilot loop.
 
 console.log('\n--- direct runtime authority contracts ---');
 

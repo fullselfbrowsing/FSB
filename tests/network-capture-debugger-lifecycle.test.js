@@ -215,3 +215,56 @@ for (const inputHolds of [false, true]) {
     if (inputHolds) await h.keyboard.detachDebugger(TAB_ID);
   });
 }
+
+test('a capture and an action\'s request watch share the Network domain: the last to end switches it off', async () => {
+  const shared = async () => {
+    const h = createHarness({ owned: true });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../extension/utils/net-quiet.js'), 'utf8'), h.context);
+    await h.sessions.retain(TAB_ID);
+    await settle();
+    assert.equal(h.sessions.isReady(TAB_ID), true);
+    return { ...h, watch: () => h.context.FsbNetQuiet.watch(TAB_ID) };
+  };
+
+  // The action ends first: the capture goes on seeing the page's calls.
+  const first = await shared();
+  assert.equal((await first.start()).ok, true);
+  (await first.watch()).end();
+  await settle();
+  assert.equal(first.count('Network.disable'), 0);
+  first.capture.endSession('complete');
+  await settle();
+  assert.equal(first.count('Network.disable'), 1);
+
+  // The capture ends first: the action still hears its requests end.
+  const second = await shared();
+  assert.equal((await second.start()).ok, true);
+  const watch = await second.watch();
+  second.capture.endSession('complete');
+  await settle();
+  assert.equal(second.count('Network.disable'), 0);
+  watch.end();
+  await settle();
+  assert.equal(second.count('Network.disable'), 1);
+
+  // An action that ends while the capture is still switching the domain on.
+  const third = await shared();
+  const early = await third.watch();
+  const enabling = deferred();
+  const send = third.context.chrome.debugger.sendCommand;
+  third.context.chrome.debugger.sendCommand = async (target, method) => {
+    const answer = await send(target, method);
+    if (method === 'Network.enable') await enabling.promise;
+    return answer;
+  };
+  const starting = third.start();
+  await settle();
+  early.end();
+  await settle();
+  assert.equal(third.count('Network.disable'), 0);
+  enabling.resolve();
+  assert.equal((await starting).ok, true);
+  third.capture.endSession('complete');
+  await settle();
+  assert.equal(third.count('Network.disable'), 1);
+});

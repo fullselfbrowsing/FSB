@@ -225,8 +225,8 @@ const cleanupSource = (cleanupStart !== -1 && cleanupEnd > cleanupStart)
 }
 
 {
-  const src = read('extension/ai/agent-loop.js');
-  check(!src.includes('broadcastDashboardProgress'), 'agent-loop.js has no dashboard progress hook');
+  const files = ['extension/ai/agent-loop-pi.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js'];
+  check(files.every((rel) => !read(rel).includes('broadcastDashboardProgress')), 'the autopilot loop has no dashboard progress hook');
 }
 
 {
@@ -403,7 +403,7 @@ const optionsSource = read('extension/ui/options.js');
   const options = read('extension/ui/options.js');
   check(!options.includes('revealRetiredAgentsNote') && !options.includes('retired-agents'),
     'options.js has no scroll helper for the removed note');
-  const catalogs = ['en', 'es', 'de', 'pt_BR', 'id', 'ru', 'ja', 'ko', 'zh_CN', 'zh_TW'];
+  const catalogs = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
   const noteKeys = ['panel_75d0625c55', 'panel_d17d0cfd98', 'panel_5a694f4532', 'panel_6e34781c2f',
     'panel_e76c360683', 'panel_1a58d9154d', 'panel_582ba53e9e'];
   const stale = [];
@@ -542,8 +542,8 @@ function listFiles(rel, extensions) {
     'found: ' + retired.join(', '));
   check(!/dashboard-runtime-state|phantom-stream-viewer/.test(raw),
     'angular.json names neither retired script anywhere');
-  check(globs.includes('fsb-knowledge-data.js') && globs.includes('knowledge-graph.js'),
-    'angular.json still copies the knowledge-graph scripts');
+  check(globs.includes('knowledge-graph.js'),
+    'angular.json still copies the tested sites renderer');
 }
 
 {
@@ -559,18 +559,15 @@ function listFiles(rel, extensions) {
 
 {
   const privacy = read(ANGULAR_SRC + '/app/pages/privacy/privacy-page.component.html');
-  // The short current policy links to the dated account of the retired relay.
-  const archive = read(ANGULAR_SRC + '/app/pages/privacy/privacy-history-archive.component.html');
-  const notice = (privacy.match(/<p id="relay-non-persistence"[^>]*>([\s\S]*?)<\/p>/) || [])[1] || '';
-  check(/retired remote dashboard and its live-preview relay/.test(notice),
-    'the current policy identifies the remote dashboard and relay as retired');
-  check(notice.includes('href="privacy#november-30-remote-dashboard"') &&
-    archive.includes('id="november-30-remote-dashboard"'),
-    'the policy links directly to the archived remote dashboard disclosures');
-  const retirement = (archive.match(/<p i18n="@@privacy\.section\.phantomStream\.retired">([\s\S]*?)<\/p>/) || [])[1] || '';
+  // The older editions of the policy are off the page (December 26, 2026), so the current one says
+  // itself what became of the relay.
+  const notice = (privacy.match(/<h3 id="relay-non-persistence"[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || '';
+  check(/Remote Dashboard/.test(notice) && /PhantomStream/.test(notice),
+    'the current policy has a heading for the remote dashboard and its live preview');
+  const retirement = (privacy.match(/<p i18n="@@privacy\.current\.legacy">([\s\S]*?)<\/p>/) || [])[1] || '';
   check(/Retired after <span[^>]*>v0\.9\.95<\/span>/.test(retirement) &&
     /keepalive pings/.test(retirement),
-    'the archive identifies the last supported version and the handling of older connections');
+    'the current policy names the last version with the dashboard and the handling of older connections');
 }
 
 {
@@ -591,7 +588,7 @@ function listFiles(rel, extensions) {
   ];
   const catalogs = fs.readdirSync(path.join(ROOT, ANGULAR_SRC, 'locale'))
     .filter((name) => /^messages(\.[A-Za-z-]+)?\.xlf$/.test(name));
-  check(catalogs.length === 10, 'the showcase has its source catalog and 9 locale catalogs');
+  check(catalogs.length === 14, 'the showcase has its source catalog and 13 locale catalogs');
   for (const name of catalogs) {
     const xlf = read(ANGULAR_SRC + '/locale/' + name);
     const leftovers = removedIds.filter((id) => xlf.includes('trans-unit id="' + id + '"'));

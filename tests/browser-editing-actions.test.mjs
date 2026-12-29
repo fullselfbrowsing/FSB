@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { fsbRunGuardedPageScript, blockedPageScriptResult } from '../extension/ai/tool-executor.js';
 
 // Node 20 has no global WebSocket; reuse the mcp package's ws client there.
 const WebSocketClient = globalThis.WebSocket
@@ -241,14 +242,12 @@ test('recording playback recovers once per keyframe during forward clock updates
   }
 });
 
-test('recording playback advances while a stylesheet is pending, failed, or superseded', { skip: !chrome }, async t => {
-  const sheets = new Map();
+// Serves the extension's UI files over HTTP so the player page runs with real
+// IndexedDB. `route` can answer a request first by returning true.
+async function serveExtensionUi(t, route = () => false) {
   const server = createServer((req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');
-    if (pathname.startsWith('/held-')) {
-      sheets.set(pathname, res);
-      return;
-    }
+    if (route(pathname, res)) return;
     if (/^\/(?:ui|shared|utils|dist\/ui)\/[\w.-]+\.(?:js|css|html)$/.test(pathname)) {
       const file = new URL('../extension' + pathname, import.meta.url);
       if (existsSync(file)) {
@@ -261,7 +260,17 @@ test('recording playback advances while a stylesheet is pending, failed, or supe
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
-  const url = 'http://127.0.0.1:' + server.address().port + '/ui/recording-player.html?session=held';
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+test('recording playback advances while a stylesheet is pending, failed, or superseded', { skip: !chrome }, async t => {
+  const sheets = new Map();
+  const origin = await serveExtensionUi(t, (pathname, res) => {
+    if (!pathname.startsWith('/held-')) return false;
+    sheets.set(pathname, res);
+    return true;
+  });
+  const url = origin + '/ui/recording-player.html?session=held';
   const fixture = await openFixture('recording-player', url);
   const read = expression => evaluate(fixture.ws, expression);
   async function until(expression) {
@@ -329,6 +338,209 @@ test('recording playback advances while a stylesheet is pending, failed, or supe
   }
 });
 
+// Real IndexedDB: two keyframes that repeat a 100 KB stylesheet and all but one
+// line of 300 KB of markup keep those strings in the parts store, once each,
+// and play back whole. A database an older build left at version 2 still plays.
+test('recording playback reads keyframes from the parts store, and recordings stored before it', { skip: !chrome }, async t => {
+  const origin = await serveExtensionUi(t, (pathname, res) => {
+    if (pathname !== '/blank') return false;
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<main></main>');
+    return true;
+  });
+  const fixture = await openFixture('recording-player', origin + '/ui/recording-player.html?session=parts');
+  const read = expression => evaluate(fixture.ws, expression);
+  async function until(expression) {
+    for (let i = 0; i < 120; i++) {
+      // A navigation can take the page's context away between two checks.
+      if (await read(expression).catch(() => false)) return;
+      await sleep(50);
+    }
+    assert.fail('Timed out waiting for ' + expression);
+  }
+  async function playerReady(session) {
+    await until(`new URLSearchParams(location.search).get('session') === '${session}' &&
+      document.querySelector('#rpPlay')?.disabled === false`);
+    await read(`window.scrub = ms => { rpScrub.value = ms; rpScrub.dispatchEvent(new Event('input')); };
+      window.mirror = () => document.querySelector('.rp-track:not([hidden]) iframe')?.contentDocument;`);
+  }
+  // Two batches, one keyframe each, the way the recorder sends them.
+  async function seed() {
+    const store = FsbPageRecordingStore;
+    const { SNAPSHOT, MUTATIONS, SCROLL } = FsbRecordingPlayerKit.STREAM;
+    let css = '';
+    for (let i = 0; css.length < 100000; i++) css += '.rule-' + i + ' { margin: ' + (i % 17) + 'px }\n';
+    css += 'main { color: rgb(9, 8, 7) }';
+    let rows = '';
+    for (let i = 0; rows.length < 300000; i++) rows += 'Row ' + i + ' of the recorded page\n';
+    const fillers = [rows, rows.replace('Row 5000 ', 'Row 5000 (edited) ')];
+    await store.createRecording({ id: 'parts', historySessionId: 'parts', startedAt: 0 });
+    await store.upsertTrack('parts', { trackId: 'A', startedAt: 0 });
+    const raw = [];
+    const bytes = [];
+    for (const i of [0, 1]) {
+      const base = { streamSessionId: 'A', snapshotId: i + 1 };
+      const events = [
+        { t: i * 10000, type: SNAPSHOT, payload: {
+          ...base, viewportWidth: 800, viewportHeight: 500, nodeIds: ['target', 'filler', 'end'],
+          html: '<main>Keyframe ' + i + '</main><pre hidden>' + fillers[i] + '</pre><b>End ' + i + '</b>',
+          styleSources: [{ sourceId: 'sheet', scope: { kind: 'document' }, order: 0, cssText: css }]
+        } },
+        { t: i * 10000 + 300, type: MUTATIONS, payload: {
+          ...base, mutations: [{ op: 'text', nid: 'target', text: 'Updated ' + i }]
+        } }
+      ];
+      if (i) events.push({ t: 20000, type: SCROLL, payload: { ...base, scrollX: 0, scrollY: 0 } });
+      raw.push(JSON.stringify(events).length);
+      const result = await store.appendChunks('parts', [{ trackId: 'A', segment: 0, seq: i, keyframe: true, events }]);
+      bytes.push(result.bytes);
+    }
+    await store.finishRecording('parts', 20000);
+    localStorage.setItem('fsb-player-speed', '1');
+    return { raw, bytes, fillers: fillers.map(text => text.length) };
+  }
+  // Reads the rows as stored, past the store's own code.
+  async function stored() {
+    const done = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const db = await done(indexedDB.open('fsb-page-recordings'));
+    try {
+      const names = ['recordings', 'chunks', 'parts'];
+      const tx = db.transaction(names, 'readonly');
+      const [recordings, chunks, parts] = await Promise.all(names.map(name => done(tx.objectStore(name).getAll())));
+      const ids = value => Array.isArray(value?.$fsbParts) ? value.$fsbParts : null;
+      return {
+        version: db.version,
+        recordings: recordings.map(row => ({ id: row.id, bytes: row.bytes, rawBytes: row.rawBytes ?? null })),
+        chunks: chunks.map(row => {
+          const payload = row.events[0].payload;
+          return { enc: row.enc ?? null, html: ids(payload.html), htmlType: typeof payload.html,
+            css: ids(payload.styleSources?.[0]?.cssText) };
+        }),
+        parts: parts.map(part => part.id)
+      };
+    } finally {
+      db.close();
+    }
+  }
+  // What an older build left behind: the version 2 stores and one recording
+  // whose rows hold their strings whole.
+  async function legacy(stream) {
+    const done = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const request = indexedDB.open('fsb-page-recordings', 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      const recordings = db.createObjectStore('recordings', { keyPath: 'id' });
+      recordings.createIndex('byHistorySessionId', 'historySessionId');
+      recordings.createIndex('byCorrelation', 'correlation');
+      recordings.createIndex('byStatus', 'status');
+      recordings.createIndex('byEndedAt', 'endedAt');
+      const chunks = db.createObjectStore('chunks', { keyPath: ['recordingId', 'trackId', 'segment', 'seq'] });
+      chunks.createIndex('byRecording', 'recordingId');
+      chunks.createIndex('byKeyframe', ['recordingId', 'trackId', 'keyframeAt']);
+      db.createObjectStore('markers', { keyPath: ['recordingId', 't', 'mid'] }).createIndex('byRecording', 'recordingId');
+      db.createObjectStore('meta', { keyPath: 'key' });
+      db.createObjectStore('posters');
+    };
+    const db = await done(request);
+    const filler = 'A line from an older build\n'.repeat(600);
+    const base = { streamSessionId: 'L', snapshotId: 1 };
+    const events = [
+      { t: 0, type: stream.SNAPSHOT, payload: {
+        ...base, viewportWidth: 800, viewportHeight: 500, nodeIds: ['target', 'filler'],
+        html: '<main>Legacy page</main><pre hidden>' + filler + '</pre>'
+      } },
+      { t: 300, type: stream.MUTATIONS, payload: { ...base, mutations: [{ op: 'text', nid: 'target', text: 'Legacy updated' }] } },
+      { t: 5000, type: stream.SCROLL, payload: { ...base, scrollX: 0, scrollY: 0 } }
+    ];
+    const bytes = JSON.stringify(events).length;
+    const tx = db.transaction(['recordings', 'chunks', 'meta'], 'readwrite');
+    tx.objectStore('recordings').put({
+      id: 'legacy', correlation: '', driver: 'mcp', agentId: null, recordingRunId: null, historySessionId: 'legacy',
+      status: 'finished', truncated: false, startedAt: 0, endedAt: 5000, updatedAt: 5000, bytes, chunkCount: 1,
+      markerCount: 0, posterFrameKey: ['legacy', 'A', 0, 0],
+      tracks: { A: { trackId: 'A', tabId: null, logicalTab: null, startedAt: 0, endedAt: 5000, segments: 0 } }
+    });
+    tx.objectStore('chunks').put({
+      recordingId: 'legacy', trackId: 'A', segment: 0, seq: 0, t0: 0, t1: 5000, keyframe: true, keyframeAt: 0, bytes, events
+    });
+    tx.objectStore('meta').put({ key: 'totalBytes', value: bytes });
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    return { bytes, filler: filler.length };
+  }
+  try {
+    const seeded = await read('(' + seed + ')()');
+    const before = await read('(' + stored + ')()');
+    assert.equal(before.version, 3);
+    assert.deepEqual(before.recordings, [{ id: 'parts', bytes: seeded.bytes[1], rawBytes: seeded.raw[0] + seeded.raw[1] }]);
+    assert.deepEqual(before.chunks.map(chunk => chunk.enc), [1, 1]);
+    for (const chunk of before.chunks) {
+      assert.ok(chunk.html?.length > 1 && chunk.css?.length > 1, 'the markup and the stylesheet are stored as parts');
+    }
+    assert.deepEqual(before.chunks[1].css, before.chunks[0].css, 'the second keyframe names the stylesheet parts the first stored');
+    const named = new Set(before.chunks.flatMap(chunk => chunk.html.concat(chunk.css)));
+    assert.deepEqual(before.parts.slice().sort(), [...named].sort(), 'every part a keyframe names is stored, once');
+    assert.ok(seeded.bytes[1] - seeded.bytes[0] < seeded.raw[1] / 5, 'the second keyframe is charged for what it adds');
+
+    await cdp(fixture.ws, 'Page.reload');
+    await playerReady('parts');
+    for (const i of [0, 1]) {
+      await read('scrub(' + i * 10000 + '); rpPlay.click()');
+      await until(`mirror()?.querySelector('main')?.textContent === 'Updated ${i}' && Number(rpScrub.value) > ${i * 10000 + 300}`);
+      await read('rpPlay.click()');
+      const view = await read(`(() => {
+        const doc = mirror();
+        const text = doc.querySelector('pre').textContent;
+        return { color: doc.defaultView.getComputedStyle(doc.querySelector('main')).color, length: text.length,
+          edited: text.includes('Row 5000 (edited) '), end: doc.querySelector('b').textContent };
+      })()`);
+      assert.deepEqual(view, { color: 'rgb(9, 8, 7)', length: seeded.fillers[i], edited: i === 1, end: 'End ' + i });
+    }
+
+    await read("FsbPageRecordingStore.deleteRecordings(['parts']).then(() => true)");
+    const after = await read('(' + stored + ')()');
+    assert.deepEqual([after.recordings.length, after.chunks.length, after.parts.length], [0, 0, 0],
+      'deleting the recording removed its parts');
+
+    const stream = await read('FsbRecordingPlayerKit.STREAM');
+    // The store closes its own connection when the database is deleted.
+    await read(`new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('fsb-page-recordings');
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => reject(request.error);
+    })`);
+    await cdp(fixture.ws, 'Page.navigate', { url: origin + '/blank' });
+    await until("location.pathname === '/blank' && document.readyState === 'complete'");
+    const old = await read('(' + legacy + ')(' + JSON.stringify(stream) + ')');
+    await cdp(fixture.ws, 'Page.navigate', { url: origin + '/ui/recording-player.html?session=legacy' });
+    await playerReady('legacy');
+    await read('scrub(0)');
+    await until("mirror()?.querySelector('main')?.textContent === 'Legacy page'");
+    await read('rpPlay.click()');
+    await until("mirror()?.querySelector('main')?.textContent === 'Legacy updated' && Number(rpScrub.value) > 300");
+    await read('rpPlay.click()');
+    assert.equal(await read("mirror().querySelector('pre').textContent.length"), old.filler);
+    const upgraded = await read('(' + stored + ')()');
+    assert.deepEqual(upgraded, {
+      version: 3,
+      recordings: [{ id: 'legacy', bytes: old.bytes, rawBytes: null }],
+      chunks: [{ enc: null, html: null, htmlType: 'string', css: null }],
+      parts: []
+    });
+  } finally {
+    await fixture.close();
+  }
+});
+
 // Runs the extension's CDP text path against the fixture tab: the injected
 // target lookup goes through Runtime.evaluate, Input commands over the socket.
 function loadCdpTextInsertion(ws, edit = source => source) {
@@ -340,9 +552,13 @@ function loadCdpTextInsertion(ws, edit = source => source) {
     chrome: {
       tabs: { get: async () => ({ active: true, windowId: 1 }) },
       windows: { get: async () => ({ focused: true, state: 'normal' }) },
-      scripting: { executeScript: async ({ func, args }) => [{
-        result: await evaluate(ws, `(${func})(${args.map(arg => JSON.stringify(arg)).join(', ')})`)
-      }] },
+      // allFrames: the fixture's frames are same-origin, so each runs the function in its own window.
+      scripting: { executeScript: async ({ target, func, args = [] }) => {
+        const call = `(${func})(${args.map(arg => JSON.stringify(arg)).join(', ')})`;
+        if (!target.allFrames) return [{ result: await evaluate(ws, call) }];
+        return JSON.parse(await evaluate(ws, `JSON.stringify([window, ...Array.from(window)].map(frame => frame.eval(${JSON.stringify(call)})))`))
+          .map(result => ({ result }));
+      } },
       debugger: { sendCommand: (_target, method, params) => { input.push(method); return cdp(ws, method, params); } }
     },
     navigator: { platform: process.platform === 'darwin' ? 'MacIntel' : 'Linux x86_64', userAgent: '' },
@@ -397,6 +613,44 @@ test('appending to an editor focused inside a nested frame lands at its end',
       const result = await dispatch(1, ' world', 'end', null);
       assert.equal(result.success, true);
       assert.equal(await evaluate(ws, editorText), 'hello world');
+    } finally {
+      await close();
+    }
+  });
+
+test('text the autopilot was not given stays out of a password field, by selector, by caret and in a frame',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('nested-text-editor.html');
+    try {
+      const inFrame = 'document.querySelector("#editor").contentDocument';
+      for (let i = 0; i < 50 && await evaluate(ws, `${inFrame}?.body?.textContent`) !== 'hello'; i++) await sleep(100);
+      await evaluate(ws, `(() => {
+        document.body.insertAdjacentHTML('beforeend', '<input id="pw" type="password"><input id="dots" style="-webkit-text-security: disc"><input id="name">');
+        ${inFrame}.body.insertAdjacentHTML('beforeend', '<input id="pw" type="password">');
+      })()`);
+      const { dispatch, input } = loadCdpTextInsertion(ws);
+      const marked = { refuseSecret: true };
+      const values = () => evaluate(ws, `['#pw', '#dots', '#name'].map(css => document.querySelector(css).value).join('|') + '|' + ${inFrame}.querySelector('#pw').value`);
+      for (const css of ['#pw', '#dots']) {
+        assert.equal((await dispatch(1, 'admin', 'end', css, marked)).code, 'SECRET_NOT_GIVEN', css);
+        assert.equal(await evaluate(ws, 'document.activeElement.tagName'), 'BODY', 'and the field did not get the focus');
+        await evaluate(ws, `document.querySelector('${css}').focus()`);
+        assert.equal((await dispatch(1, 'admin', 'caret', null, marked)).code, 'SECRET_NOT_GIVEN', css + ' focused');
+        await evaluate(ws, 'document.activeElement.blur()');
+      }
+      await evaluate(ws, `${inFrame}.querySelector('#pw').focus()`);
+      assert.equal(await evaluate(ws, 'document.activeElement.tagName'), 'IFRAME');
+      for (const position of ['caret', 'end', 'replace_all']) {
+        assert.equal((await dispatch(1, 'admin', position, null, marked)).code, 'SECRET_NOT_GIVEN', 'in a frame, ' + position);
+      }
+      assert.deepEqual([await values(), input], ['|||', []], 'nothing was typed');
+      // The frame keeps its password field as its active element, and the focus is elsewhere.
+      assert.equal((await dispatch(1, 'Ada', 'caret', '#name', marked)).success, true);
+      assert.equal((await dispatch(1, ' L', 'caret', null, marked)).success, true);
+      await evaluate(ws, `${inFrame}.body.focus()`);
+      assert.equal((await dispatch(1, 'x', 'caret', null, marked)).success, true, 'an editor in a frame still takes text');
+      assert.equal((await dispatch(1, 'Tulip-42', 'end', '#pw', {})).success, true, 'unmarked text goes in');
+      assert.equal(await values(), 'Tulip-42||Ada L|');
     } finally {
       await close();
     }
@@ -625,6 +879,106 @@ test('Enter/Tab consumption, empty rich text, and refused editor CDP preserve tr
     } finally { await close(); }
   });
 
+// The page's keyboard requests run through the shipped KeyboardEmulator, whose
+// debugger commands go to this page, so the keys Chrome delivers are the
+// emulator's own. Only a trusted Enter submits a plain form.
+test('a plain form submits on press_enter and on press_key Enter', { skip: !chrome }, async () => {
+  const { ws, close } = await openFixture('enter-forms.html');
+  const require = createRequire(import.meta.url);
+  const emulatorPath = require.resolve('../extension/utils/keyboard-emulator.js');
+  const previousChrome = globalThis.chrome;
+  globalThis.chrome = { debugger: {
+    async attach() {}, async detach() {},
+    sendCommand: (_target, method, params) => cdp(ws, method, params)
+  } };
+  delete require.cache[emulatorPath];
+  const emulator = new (require(emulatorPath).KeyboardEmulator)();
+  const onBinding = async event => {
+    const message = JSON.parse(event.data);
+    if (message.method !== 'Runtime.bindingCalled' || message.params.name !== '__fsbKeyboard') return;
+    const { id, request } = JSON.parse(message.params.payload);
+    const result = request.action === 'keyboardDebuggerAction' && request.method === 'pressKey'
+      ? await emulator.pressKey(1, request.key, request.modifiers || {})
+      : { success: false, error: 'unexpected request' };
+    await evaluate(ws, `__fsbKeyboardReply(${id}, ${JSON.stringify({ success: result.success, result, error: result.error })})`);
+  };
+  ws.addEventListener('message', onBinding);
+  try {
+    await cdp(ws, 'Runtime.addBinding', { name: '__fsbKeyboard' });
+    const results = await evaluate(ws, `(async () => {
+      const pending = new Map();
+      let next = 0;
+      window.__fsbKeyboardReply = (id, response) => { pending.get(id)(response); pending.delete(id); };
+      const bridge = { runtime: { sendMessage: request => new Promise(resolve => {
+        const id = ++next; pending.set(id, resolve); __fsbKeyboard(JSON.stringify({ id, request }));
+      }) } };
+      const settle = () => new Promise(resolve => setTimeout(resolve, 300));
+      const out = {};
+      window.chrome = Object.assign(window.chrome || {}, bridge);
+      out.pressEnter = await FSB.tools.pressEnter({ selector: '#enter-field' });
+      await settle();
+      document.getElementById('key-field').focus();
+      out.pressKey = await FSB.tools.keyPress({ key: 'Enter', useDebuggerAPI: true });
+      await settle();
+      // Without the debugger path, Enter is simulated and the form stays unsent.
+      window.chrome = Object.assign(window.chrome, { runtime: {} });
+      out.simulated = await FSB.tools.pressEnter({ selector: '#plain-field' });
+      await settle();
+      out.submits = { ...window.submits };
+      return out;
+    })()`);
+    assert.equal(results.pressEnter.success, true, JSON.stringify(results.pressEnter));
+    assert.equal(results.pressEnter.isInsideForm, true);
+    assert.equal(results.pressEnter.warning, undefined);
+    assert.equal(results.pressKey.success, true, JSON.stringify(results.pressKey));
+    assert.equal(results.pressKey.method, 'debuggerAPI');
+    assert.deepEqual(results.submits, { 'enter-form': 1, 'key-form': 1, 'plain-form': 0 });
+    assert.equal(results.simulated.success, false);
+    assert.equal(results.simulated.outcome, 'unknown');
+    assert.match(results.simulated.warning, /simulated key event/);
+  } finally {
+    ws.removeEventListener('message', onBinding);
+    globalThis.chrome = previousChrome;
+    delete require.cache[emulatorPath];
+    await close();
+  }
+});
+
+test('with no trusted keys (Safari), Enter submits a form as the browser would', { skip: !chrome }, async () => {
+  const { ws, close } = await openFixture('enter-forms-safari.html');
+  try {
+    const results = await evaluate(ws, `(async () => {
+      // The service worker's answer in Safari, which has no chrome.debugger.
+      const refusal = { success: false, code: 'capability_unavailable',
+        error: 'capability_unavailable: chrome.debugger is not supported on this platform',
+        result: { success: false, code: 'capability_unavailable', keyDownDispatched: false } };
+      window.chrome = Object.assign(window.chrome || {}, { runtime: { sendMessage: async () => refusal } });
+      const settle = () => new Promise(resolve => setTimeout(resolve, 300));
+      const out = {};
+      for (const id of ['button-field', 'single-field', 'double-user', 'cancel-field']) {
+        out[id] = await FSB.tools.pressEnter({ selector: '#' + id });
+        await settle();
+      }
+      out.submits = { ...window.submits };
+      out.submitters = window.submitters.slice();
+      return out;
+    })()`);
+    assert.deepEqual(results.submits, { 'button-form': 1, 'single-form': 1, 'double-form': 0, 'cancel-form': 0 });
+    assert.deepEqual(results.submitters, ['button-go', null], 'the default button submits; a form without one submits itself');
+    for (const id of ['button-field', 'single-field']) {
+      assert.equal(results[id].success, true, JSON.stringify(results[id]));
+      assert.equal(results[id].warning, undefined, id);
+    }
+    for (const id of ['double-user', 'cancel-field']) {
+      assert.equal(results[id].success, false, id);
+      assert.equal(results[id].outcome, 'unknown', id);
+      assert.match(results[id].warning, /simulated key event/, id);
+    }
+  } finally {
+    await close();
+  }
+});
+
 test('shadow clicks pass real readiness and post-click failures never invite another click',
   { skip: !chrome }, async () => {
     const { ws, close } = await openFixture('shadow-components.html');
@@ -665,6 +1019,292 @@ test('shadow clicks pass real readiness and post-click failures never invite ano
       assert.equal(results.disconnected.clicks, 2);
     } finally { await close(); }
   });
+
+// GitHub-style CSP (script-src without 'unsafe-eval'): execute_js's page
+// function is refused at compile time and says so, and the debugger path
+// (background.js), driven over this test's own CDP socket, runs the code.
+test('execute_js runs code on a strict-CSP page through the debugger', { skip: !chrome }, async t => {
+  const server = createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.setHeader('Content-Security-Policy', "script-src 'self'");
+    res.end('<!doctype html><title>Strict page</title><p>Strict</p>');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const fixture = await openFixture('strict', `http://127.0.0.1:${server.address().port}/strict`);
+  try {
+    const refused = await evaluate(fixture.ws, `(${fsbRunGuardedPageScript})('return document.title', 'function')`);
+    assert.equal(refused.blockedByPolicy, true, JSON.stringify(refused));
+    assert.match(refused.error, /unsafe-eval/);
+
+    const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const helperStart = background.indexOf('const EXECUTE_JS_DEBUGGER_TIMEOUT_MS');
+    const helperEnd = background.indexOf('\n}\n', background.indexOf('async function evaluateExecuteJsWithDebugger(', helperStart)) + 3;
+    const context = vm.createContext({
+      chrome: { debugger: { sendCommand: (_target, method, params) => cdp(fixture.ws, method, params) } },
+      FsbCdpLease: { run: (_tabId, operation) => operation() },
+      FsbDebuggerSessions: { detach: async () => {} },
+      attachFsbDebugger: async () => {}, fsbRunGuardedPageScript, blockedPageScriptResult,
+      setTimeout, clearTimeout
+    });
+    context.globalThis = context;
+    vm.runInContext(`${background.slice(helperStart, helperEnd)}\nthis.run = evaluateExecuteJsWithDebugger;`, context);
+    const title = await context.run(1, 'return document.title');
+    assert.equal(title.success, true, JSON.stringify(title));
+    assert.equal(title.result, 'Strict page');
+    assert.equal((await context.run(1, 'return { n: document.querySelectorAll("p").length }')).result, '{"n":1}');
+    assert.match((await context.run(1, 'return 1 +')).error, /^SyntaxError/);
+    assert.equal((await context.run(1, 'throw new Error("x")')).error, 'x');
+  } finally {
+    await fixture.close();
+  }
+});
+
+// A plain selector or click text finds what sits inside an open shadow root
+// once the page itself has no match; closed roots stay out of reach of both.
+test('plain selectors and click text reach into open shadow roots',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('shadow-components.html');
+    try {
+      await shadowComponentResults(ws);
+      const results = await evaluate(ws, `(async () => {
+        const out = {};
+        out.type = await FSB.tools.type({ selector: '#inner', text: 'plain', clear_first: true });
+        out.typedInto = { open: innerField('open-field').value, closed: innerField('closed-field').value };
+        const addButton = (host, id, label) => {
+          const button = document.createElement('button');
+          button.id = id; button.textContent = label; button.setAttribute('aria-expanded', 'false');
+          button.clicks = 0;
+          button.addEventListener('click', () => { button.clicks++; button.setAttribute('aria-expanded', 'true'); });
+          chrome.dom.openOrClosedShadowRoot(document.querySelector(host)).append(button);
+          return button;
+        };
+        const open = addButton('open-field', 'apply', 'Apply coupon');
+        const closed = addButton('closed-field', 'secret', 'Closed action');
+        out.byText = await FSB.tools.click({ text: 'Apply coupon' });
+        out.textClicks = open.clicks;
+        open.setAttribute('aria-expanded', 'false');
+        out.bySelector = await FSB.tools.click({ selector: '#apply' });
+        out.selectorClicks = open.clicks;
+        out.closedText = await FSB.tools.click({ text: 'Closed action' });
+        out.closedSelector = await FSB.tools.click({ selector: '#secret' });
+        out.closedClicks = closed.clicks;
+        return out;
+      })()`);
+      assert.equal(results.type.success, true, results.type.error);
+      assert.equal(results.typedInto.open, 'plain', 'the first open root in page order');
+      assert.notEqual(results.typedInto.closed, 'plain');
+      assert.equal(results.byText.success, true, results.byText.error);
+      assert.equal(results.textClicks, 1);
+      assert.equal(results.bySelector.success, true, results.bySelector.error);
+      assert.equal(results.selectorClicks, 2);
+      assert.equal(results.closedText.success, false);
+      assert.equal(results.closedSelector.success, false);
+      assert.equal(results.closedClicks, 0);
+    } finally { await close(); }
+  });
+
+// The real readiness checks scroll each target into view first. After that
+// scroll an action keeps the node it found, looks a plain selector up again
+// only when that node left the page, and never re-targets a snapshot ref.
+test('actions keep their element after readiness scrolls the page, and refuse a ref whose node is gone',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('scroll-refetch.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const out = {};
+        const run = async (name, call) => {
+          await resetPage();
+          const result = await call();
+          out[name] = { result, events: events.slice(), scrollY: Math.round(scrollY) };
+        };
+        await run('clickText', () => FSB.tools.click({ text: 'Load more results' }));
+        await run('type', () => FSB.tools.type({ selector: '#name.fresh', text: 'Ada', clear_first: true }));
+        out.type.value = document.getElementById('name').value;
+        await run('select', () => FSB.tools.selectOption({ selector: '#size.fresh', value: 'm' }));
+        out.select.value = document.getElementById('size').value;
+        await run('check', () => FSB.tools.toggleCheckbox({ selector: '#agree.fresh', checked: true }));
+        out.check.checked = document.getElementById('agree').checked;
+        await run('focus', () => FSB.tools.focus({ selector: '#menu.fresh' }));
+        out.focus.active = document.activeElement.id;
+        await run('hover', () => FSB.tools.hover({ selector: '#menu.fresh' }));
+        await run('rightClick', () => FSB.tools.rightClick({ selector: '#menu.fresh' }));
+        await run('doubleClick', () => FSB.tools.doubleClick({ selector: '#menu.fresh' }));
+
+        const ready = FSB.smartEnsureReady;
+        try {
+          // A re-render replaced the node while readiness ran: the same
+          // selector finds its replacement, which gets the click.
+          await run('replaced', () => {
+            FSB.smartEnsureReady = async element => {
+              const fresh = element.cloneNode(true);
+              fresh.addEventListener('click', () => events.push('click:replacement'));
+              element.replaceWith(fresh);
+              return { ready: true, scrolled: true };
+            };
+            return FSB.tools.click({ selector: '#more' });
+          });
+          // A ref names one node. Its generated selector now finds the second
+          // row, which must not get the click.
+          await run('staleRef', () => {
+            FSB.smartEnsureReady = async element => { element.remove(); return { ready: true, scrolled: true }; };
+            return FSB.tools.click({ ref: 'e7', selector: '.row button' });
+          });
+          await run('staleRefType', () => FSB.tools.type({ ref: 'e8', selector: '#name', text: 'x' }));
+          // The node under a select_option selector is no longer a select.
+          await run('notSelect', () => {
+            FSB.smartEnsureReady = async element => {
+              const input = document.createElement('input'); input.id = element.id;
+              element.replaceWith(input);
+              return { ready: true, scrolled: true };
+            };
+            return FSB.tools.selectOption({ selector: '#size', value: 'm' });
+          });
+        } finally {
+          FSB.smartEnsureReady = ready;
+        }
+        return out;
+      })()`);
+
+      const scrolledFor = ['clickText', 'type', 'select', 'check', 'focus', 'hover', 'rightClick', 'doubleClick'];
+      for (const name of scrolledFor) {
+        const { result, scrollY } = results[name];
+        assert.equal(result.success, true, `${name}: ${result.error}`);
+        assert.ok(scrollY > 1000, `${name}: readiness scrolled the target into view`);
+      }
+      assert.deepEqual(results.clickText.events, ['click:more']);
+      assert.equal(results.clickText.result.scrolled, true);
+      assert.equal(results.type.value, 'Ada');
+      assert.equal(results.select.value, 'm');
+      assert.equal(results.check.checked, true);
+      assert.equal(results.focus.active, 'menu');
+      assert.ok(results.hover.events.includes('mouseover:menu'), JSON.stringify(results.hover.events));
+      assert.deepEqual(results.rightClick.events, ['contextmenu:menu']);
+      assert.deepEqual(results.doubleClick.events, ['dblclick:menu']);
+
+      assert.equal(results.replaced.result.success, true, results.replaced.result.error);
+      assert.deepEqual(results.replaced.events, ['click:replacement']);
+
+      assert.equal(results.staleRef.result.success, false);
+      assert.match(results.staleRef.result.error, /ref "e7" no longer names a node on the page/);
+      assert.deepEqual(results.staleRef.events, [], 'the other row was not clicked');
+      assert.equal(results.staleRefType.result.success, false);
+      assert.match(JSON.stringify(results.staleRefType.result), /ref \\"e8\\" no longer names a node on the page/);
+
+      assert.equal(results.notSelect.result.success, false);
+      assert.match(JSON.stringify(results.notSelect.result), /Select element not found with selector: #size/);
+    } finally { await close(); }
+  });
+
+test('select_option takes an option by its value or by the text a person sees, and says what it could not find',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('scroll-refetch.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const select = document.createElement('select');
+        select.id = 'pick';
+        select.innerHTML = '<option selected value="">Open this menu</option><option value="1">One</option>'
+          + '<option value="2">Two</option><option value="3">  Three\\n  of them </option>'
+          + '<option value="x" label="Four (label)">4</option><option value="two">Second</option><option>Five</option>'
+          + '<option value="6">Six&nbsp;seats</option>';
+        document.body.prepend(select);
+        let changes = 0;
+        select.addEventListener('change', () => { changes++; });
+        const pick = async (params, from = 0) => {
+          select.selectedIndex = from;
+          changes = 0;
+          const result = await FSB.tools.selectOption({ selector: '#pick', ...params });
+          return { success: result.success, option: result.success ? { value: result.value, text: result.selected } : null, already: result.alreadyInState === true,
+            error: result.error || null, index: select.selectedIndex, changes };
+        };
+        const long = document.createElement('select');
+        long.id = 'long';
+        for (let i = 1; i <= 25; i++) long.append(new Option('Item ' + i, 'item' + i));
+        document.body.prepend(long);
+        const out = {
+          value: await pick({ value: '2' }), text: await pick({ value: 'Two' }), loose: await pick({ value: ' ONE  ' }),
+          exact: await pick({ value: 'two' }), spaced: await pick({ value: 'Three of them' }), label: await pick({ value: 'four (LABEL)' }),
+          bare: await pick({ value: 'five' }), empty: await pick({ value: '' }, 2),
+          doubled: await pick({ value: 'Three  of  them' }), noBreak: await pick({ value: 'six seats' }),
+          byText: await pick({ text: 'One' }), textIsNoValue: await pick({ text: '2' }),
+          index: await pick({ index: 3 }), noIndex: await pick({ index: 9 }),
+          none: await pick({ value: 'Nine' }, 1), already: await pick({ value: 'One' }, 1)
+        };
+        out.long = (await FSB.tools.selectOption({ selector: '#long', value: 'Item 99' })).error;
+        out.longIndex = long.selectedIndex;
+        return out;
+      })()`);
+      const picked = (name, index, value, text) => assert.deepEqual(results[name],
+        { success: true, option: { value, text }, already: false, error: null, index, changes: 1 }, name);
+      picked('value', 2, '2', 'Two');
+      picked('text', 2, '2', 'Two');
+      picked('loose', 1, '1', 'One');
+      // An exact value comes before the same word in another case.
+      picked('exact', 5, 'two', 'Second');
+      picked('spaced', 3, '3', 'Three of them');
+      picked('label', 4, 'x', '4');
+      picked('bare', 6, 'Five', 'Five');
+      picked('empty', 0, '', 'Open this menu');
+      picked('doubled', 3, '3', 'Three of them');
+      picked('noBreak', 7, '6', 'Six\u00a0seats');
+      picked('byText', 1, '1', 'One');
+      picked('index', 3, '3', 'Three of them');
+      // Nothing matches: the select is as it was, and the answer lists what there is.
+      const options = 'Options: "Open this menu" (value ""), "One" (value "1"), "Two" (value "2"), '
+        + '"Three of them" (value "3"), "4" (value "x"), "Second" (value "two"), "Five", "Six\u00a0seats" (value "6").';
+      const refused = (name, asked, index) => assert.deepEqual(results[name],
+        { success: false, option: null, already: false, error: `No option matches ${asked}. ${options}`, index, changes: 0 }, name);
+      refused('none', '"Nine"', 1);
+      refused('textIsNoValue', '"2"', 0);
+      refused('noIndex', 'index 9', 0);
+      assert.deepEqual(results.already, { success: true, option: { value: '1', text: 'One' }, already: true, error: null, index: 1, changes: 0 });
+      assert.match(results.long, /^No option matches "Item 99"\. Options: "Item 1" \(value "item1"\), .*"Item 20" \(value "item20"\), and 5 more\.$/);
+      assert.equal(results.longIndex, 0);
+    } finally { await close(); }
+  });
+
+test("FSB's overlays count neither as the page's elements nor as its changes", { skip: !chrome }, async () => {
+  const dispatcher = readFileSync(new URL('../extension/ws/mcp-tool-dispatcher.js', import.meta.url), 'utf8');
+  const cut = (from, to) => dispatcher.slice(dispatcher.indexOf(from), dispatcher.indexOf(to));
+  const harvest = cut('function _fsbHarvestStartInPage(', '\n// Page-context harvest stop')
+    + cut('function _fsbHarvestStopInPage(', '\n// Wait for DOM-stable');
+  const { ws, close } = await openFixture('scroll-refetch.html');
+  try {
+    const result = await evaluate(ws, `(async () => {
+      ${harvest}
+      const count = () => FSB.captureActionState(null, 'click').elementCount;
+      const overlay = (attributes) => {
+        const host = document.createElement('div');
+        for (const [name, value] of Object.entries(attributes)) host.setAttribute(name, value);
+        host.innerHTML = '<span><b>FSB</b></span>';
+        document.documentElement.append(host);
+        return host;
+      };
+      const before = count();
+      _fsbHarvestStartInPage(null, 't', Infinity, true);
+      const hosts = [overlay({ id: 'fsb-action-glow-host', 'data-fsb-overlay': 'true' }), overlay({ 'data-fsb-overlay': 'vault-pill' }), overlay({ id: 'fsb-inspector-panel' })];
+      hosts[0].style.top = '4px';
+      hosts[1].querySelector('b').textContent = 'moved';
+      const withThem = count();
+      for (const host of hosts) host.remove();
+      const withoutThem = count();
+      const row = document.createElement('p');
+      row.id = 'row';
+      document.body.append(row);
+      // The observer's records arrive on a turn of their own.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const stop = _fsbHarvestStopInPage('t');
+      return { before, withThem, withoutThem, withRow: count(), mutations: stop.mutation_count,
+        nodes: stop.mutations.flatMap((entry) => [...entry.addedNodes, ...entry.removedNodes].map((node) => node._selector)) };
+    })()`);
+    assert.ok(result.before > 10);
+    assert.equal(result.withThem, result.before);
+    assert.equal(result.withoutThem, result.before);
+    assert.equal(result.withRow, result.before + 1);
+    assert.equal(result.mutations, 1);
+    assert.deepEqual(result.nodes, ['#row']);
+  } finally { await close(); }
+});
 
 test('native email and number inputs append at the end and replace with one insertion',
   { skip: !chrome }, async () => {
@@ -940,9 +1580,44 @@ test('drag_drop sees every kind of move, including inside shadow roots',
         on(targetList.querySelector('#three'), 'dragover', allow);
         on(targetList.querySelector('#three'), 'drop', () => later(() => targetList.append(document.createElement('i'))));
         out.shadowTargetSiblings = result(await drag('#card', 'flat-list >>> #three'));
+
+        // Columns that trade their content on drop and stay where they are, as on
+        // the-internet's drag_and_drop page. Agents often name the visible header.
+        const columns = () => {
+          stage('<div id="column-a" class="column" draggable="true"><header>A</header></div>' +
+            '<div id="column-b" class="column" draggable="true"><header>B</header></div>');
+          let picked = null;
+          for (const column of document.querySelectorAll('.column')) {
+            on(column, 'dragstart', event => { picked = column; event.dataTransfer.setData('text/html', column.innerHTML); });
+            on(column, 'dragover', allow);
+            on(column, 'drop', event => {
+              if (picked === column) return;
+              picked.innerHTML = column.innerHTML;
+              column.innerHTML = event.dataTransfer.getData('text/html');
+            });
+          }
+        };
+        const heads = () => [...document.querySelectorAll('.column header')].map(head => head.textContent).join('');
+        columns();
+        out.swap = { ...result(await drag('#column-a', '#column-b')), heads: heads() };
+        columns();
+        out.swapByHeader = { ...result(await drag('#column-a header', '#column-b')), heads: heads() };
+
+        stage('<div id="from" draggable="true" style="position:absolute;left:0;top:0;width:80px;height:40px">Task</div>' +
+          '<div id="to" style="position:absolute;left:0;top:100px;width:80px;height:40px"></div>');
+        on($('#to'), 'dragover', allow);
+        on($('#to'), 'drop', () => { $('#to').textContent = $('#from').textContent; $('#from').textContent = ''; });
+        out.handOver = { ...result(await drag('#from', '#to')), texts: [$('#from').textContent, $('#to').textContent] };
       `);
       assert.equal(results.parent.cardIn, 'items');
       assert.equal(results.ancestorMoved.cardIn, 'items');
+      assert.equal(results.swap.heads, 'BA', 'the columns traded their headers');
+      assert.equal(results.swapByHeader.heads, 'BA');
+      assert.deepEqual(results.handOver.texts, ['', 'Task']);
+      for (const name of ['swap', 'swapByHeader', 'handOver']) {
+        assert.equal(results[name].hadEffect, true, name);
+        assert.equal(results[name].seen.drop, 1, `${name} drops once`);
+      }
       for (const [name, value] of Object.entries(results)) {
         assert.equal(value.success, true, `${name}: ${value.error}`);
         assert.equal(value.method, 'html5_drag', name);
@@ -1052,6 +1727,18 @@ test('drag_drop never claims a move it did not see, and never invites a repeat o
         own.querySelector('#one').draggable = true;
         on($('#drop'), 'drop', () => { own.querySelector('#three').dataset.dropped = 'true'; });
         reacted.sourceShadow = result(await drag('flat-list >>> #one', '#drop'));
+        // None of these is a swap: one end changes, one end holds the other, or only
+        // flags change on both ends.
+        stage(source + '<div id="drop" ondragover="event.preventDefault()"></div>');
+        on($('#drop'), 'drop', () => { $('#drag').textContent = 'Picked'; });
+        reacted.sourceOnly = result(await drag('#drag', '#drop'));
+        stage('<div id="drop" ondragover="event.preventDefault()"><div id="drag" draggable="true">Drag</div><p id="note"></p></div>');
+        on($('#drop'), 'drop', () => { $('#drag').textContent = 'Dropped'; $('#note').textContent = 'Already in this column'; });
+        reacted.nested = result(await drag('#drag', '#drop'));
+        stage('<div id="a"><div id="drag" draggable="true" aria-grabbed="true">Drag</div></div>' +
+          '<div id="drop" aria-dropeffect="move" ondragover="event.preventDefault()"></div>');
+        on($('#drop'), 'drop', () => { $('#drag').setAttribute('aria-grabbed', 'false'); $('#drop').setAttribute('aria-dropeffect', 'none'); });
+        reacted.flagsOnly = result(await drag('#drag', '#drop'));
 
         stage(source + '<div id="drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();window.drops++">Drop</div>');
         unknown.memoryOnly = result(await drag('#drag', '#drop'));
@@ -1406,9 +2093,161 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
   }
 });
 
+// Chrome ends an extension's debugger session when a second extension opens a
+// frame on the page, as iCloud Passwords does under a login field, and gives it
+// no new one while the frame is there. The second extension here does the same:
+// each focus of the field brings a new list, and closing it only hides it.
+// Seen in CI on 2026-12-26: Chrome ends the session before the frame is there,
+// and one taken in that moment is granted and answers nothing later.
+test('MV3 a password manager\'s list does not keep FSB out of the tab it works in', { skip: !chrome }, async () => {
+  const fixture = await openFixture('nested-text-editor.html');
+  const server = createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html' });
+    response.end('<title>Sign in</title><input id="user"><button id="other">Other</button><script>onload = () => user.focus()</script>');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const folder = mkdtempSync(join(tmpdir(), 'fsb-second-extension-'));
+  let browserSocket, workerSocket;
+  try {
+    const extension = (name, manifest, files) => {
+      const path = join(folder, name);
+      mkdirSync(path);
+      writeFileSync(join(path, 'manifest.json'), JSON.stringify({ manifest_version: 3, name, version: '1.0', ...manifest }));
+      for (const [file, content] of Object.entries(files)) writeFileSync(join(path, file), content);
+      return path;
+    };
+    const utility = name => readFileSync(new URL('../extension/utils/' + name, import.meta.url), 'utf8');
+    const fsb = extension('fsb', {
+      permissions: ['debugger', 'scripting', 'tabs', 'storage'], host_permissions: ['<all_urls>'],
+      background: { service_worker: 'background.js' }
+    }, {
+      'background.js': `${['cdp-lease.js', 'visibility-lease.js', 'debugger-sessions.js'].map(utility).join('\n')}
+        const agentTabs = new Set();
+        globalThis.fsbAgentRegistryInstance = { getOwner: tabId => agentTabs.has(tabId) ? 'agent' : null };
+        const inPage = (tabId, func) => chrome.scripting.executeScript({ target: { tabId }, func })
+          .then(([answer]) => answer.result, () => 'no page yet');
+        globalThis.__uat = {
+          async open(url) {
+            const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
+            agentTabs.add(tab.id);
+            await FsbDebuggerSessions.retain(tab.id);
+            await chrome.tabs.update(tab.id, { url });
+            return tab.id;
+          },
+          // The list as the page has it, and whether FSB has its session.
+          state: async tabId => ({ ready: FsbDebuggerSessions.isReady(tabId), list: await inPage(tabId, () => {
+            const box = [...document.body.children].find(element => element.localName === 'div');
+            return !box ? 'none' : getComputedStyle(box).visibility;
+          }) }),
+          focus: (tabId, id) => chrome.scripting.executeScript({ target: { tabId }, args: [id], func: id => document.getElementById(id).focus() }),
+          ensure: tabId => FsbDebuggerSessions.ensure(tabId).then(refusal => refusal && refusal.code),
+          // Brings a new list and asks for the session in the moment Chrome ends it;
+          // with takeOver as when an agent takes the tab over just then.
+          async inThatMoment(tabId, takeOver) {
+            if (takeOver) agentTabs.delete(tabId);
+            const answer = new Promise(resolve => chrome.debugger.onDetach.addListener(function once() {
+              chrome.debugger.onDetach.removeListener(once);
+              resolve(takeOver ? FsbDebuggerSessions.retain(tabId).catch(() => {}) : __uat.ensure(tabId));
+            }));
+            await __uat.focus(tabId, 'other');
+            await __uat.focus(tabId, 'user');
+            await answer;
+            agentTabs.add(tabId);
+            return answer;
+          },
+          capture: tabId => chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot').then(shot => shot.data.length > 100, error => error.message)
+        };`
+    });
+    const passwords = extension('passwords', {
+      content_scripts: [{ matches: ['http://127.0.0.1/*'], js: ['content.js'], run_at: 'document_start' }],
+      web_accessible_resources: [{ matches: ['<all_urls>'], resources: ['list.html'] }]
+    }, {
+      'list.html': '<p>someone@example.com</p>',
+      'content.js': `let box;
+        const hide = () => { if (box) box.style.cssText = 'position:absolute;visibility:hidden;left:-9999px'; };
+        document.addEventListener('focusin', ({ target }) => {
+          if (target.id !== 'user') return hide();
+          box?.remove();
+          box = document.createElement('div');
+          box.style.cssText = 'position:absolute;left:0;top:40px';
+          const list = document.createElement('iframe');
+          list.src = chrome.runtime.getURL('list.html');
+          box.attachShadow({ mode: 'closed' }).append(list);
+          document.body.append(box);
+        });`
+    });
+    browserSocket = new WebSocketClient(fixture.browserDebuggerUrl);
+    await new Promise(resolve => browserSocket.addEventListener('open', resolve, { once: true }));
+    await cdp(browserSocket, 'Extensions.loadUnpacked', { path: passwords });
+    const { id } = await cdp(browserSocket, 'Extensions.loadUnpacked', { path: fsb });
+    // A page can take a while on a busy runner, so each state is waited for.
+    const until = async (read, wanted, what) => {
+      let last;
+      for (let i = 0; i < 100; i++) {
+        last = await read();
+        if (JSON.stringify(last) === JSON.stringify(wanted)) return;
+        await sleep(100);
+      }
+      assert.deepEqual(last, wanted, what);
+    };
+    let worker;
+    await until(async () => {
+      const targets = await (await fetch(`http://127.0.0.1:${fixture.port}/json`)).json();
+      worker = targets.find(target => target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${id}/`));
+      return !!worker;
+    }, true, 'the first extension\'s worker started');
+    workerSocket = new WebSocketClient(worker.webSocketDebuggerUrl);
+    await new Promise(resolve => workerSocket.addEventListener('open', resolve, { once: true }));
+    await until(() => evaluate(workerSocket, 'typeof __uat'), 'object', 'its script ran');
+    const uat = (name, ...args) => evaluate(workerSocket, `__uat.${name}(${args.map(value => JSON.stringify(value)).join(',')})`);
+
+    const tab = await uat('open', `http://127.0.0.1:${server.address().port}/`);
+    await until(() => uat('state', tab), { ready: false, list: 'visible' }, 'the list ends the session');
+    assert.notEqual(await uat('capture', tab), true, 'Chrome takes no command from FSB now');
+    assert.equal(await uat('ensure', tab), null);
+    assert.equal(await uat('capture', tab), true);
+    await sleep(500);
+    assert.deepEqual(await uat('state', tab), { ready: true, list: 'none' }, 'the field that kept the focus brings no new list');
+
+    // The password manager works on: a real focus brings its list again.
+    await uat('focus', tab, 'other');
+    await uat('focus', tab, 'user');
+    await until(() => uat('state', tab), { ready: false, list: 'visible' }, 'the list is back');
+    assert.equal(await uat('ensure', tab), null);
+
+    // And FSB acts in the moment the list is on its way.
+    assert.equal(await uat('inThatMoment', tab), null);
+    await sleep(500);
+    assert.deepEqual(await uat('state', tab), { ready: true, list: 'none' });
+    assert.equal(await uat('capture', tab), true);
+
+    // In front of the user a list that shows stays, and a closed one goes. A
+    // session taken over in that moment looks good until it is used.
+    await evaluate(workerSocket, `chrome.tabs.update(${tab}, { active: true })`);
+    for (const takeOver of [false, true]) {
+      assert.equal(await uat('inThatMoment', tab, takeOver), takeOver ? undefined : 'FOREIGN_EXTENSION_FRAME');
+      await until(async () => /different extension/.test(await uat('capture', tab)), true, 'the list is there');
+      assert.equal(await uat('ensure', tab), 'FOREIGN_EXTENSION_FRAME');
+      assert.deepEqual(await uat('state', tab), { ready: false, list: 'visible' });
+      await uat('focus', tab, 'other');
+      await until(() => uat('state', tab), { ready: false, list: 'hidden' }, 'the list is closed');
+      assert.equal(await uat('ensure', tab), null);
+      assert.equal(await uat('capture', tab), true);
+      assert.deepEqual(await uat('state', tab), { ready: true, list: 'none' });
+    }
+  } finally {
+    workerSocket?.close(); browserSocket?.close();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    await fixture.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 // Pointer capture, popover stacking and centered width transitions require a
-// real browser. Only the extension storage and Stop message are simulated.
-test('the live pill docks at six positions and saves only completed user drags', { skip: !chrome }, async () => {
+// real browser. Only the extension's storage, its worker and the text box's
+// frame are simulated.
+test('the live pill docks at six positions, opens into the bar and saves only completed user drags', { skip: !chrome }, async () => {
   const url = 'data:text/html,' + encodeURIComponent('<title>pill-placement</title><button>Page control</button>');
   const { ws, close } = await openFixture('pill-placement', url);
   const read = file => readFileSync(new URL('../extension/' + file, import.meta.url), 'utf8');
@@ -1432,15 +2271,20 @@ test('the live pill docks at six positions and saves only completed user drags',
             }
           }
         },
-        runtime: { sendMessage(message) { messages.push(message.action); } }
+        runtime: {
+          id: 'fixture',
+          getURL: file => 'https://fsb.invalid/' + file,
+          async sendMessage(message) { if (message.do !== 'token') messages.push(message.do || message.action); }
+        }
       };
       function choose(value) { changed({ fsbPillPosition: { newValue: value } }, 'local'); }
       ${read('utils/pill-position.js')}
       ${read('content/pill-placement.js')}
       ${read('content/visual-feedback.js')}
+      ${read('content/heads-up.js')}
       const pill = FSB.progressOverlay;
       pill.create();
-      pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Checking the page' }, stoppable: true });
+      pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Checking the page' } });
       const { area, dock, preview } = pill.placement;
     `);
     assert.equal(await evaluate(ws, 'area.hidden'), true, 'first paint waits for storage');
@@ -1463,8 +2307,9 @@ test('the live pill docks at six positions and saves only completed user drags',
     assert.ok(Math.abs(centered.left + centered.width / 2 - viewportWidth / 2) < 1, 'uneven safe insets keep the viewport midpoint');
     await evaluate(ws, "area.style.removeProperty('--pill-left');");
     await evaluate(ws, "choose('broken');");
-    assert.equal(await evaluate(ws, 'pill.placement.position'), 'top-right');
+    assert.equal(await evaluate(ws, 'pill.placement.position'), 'bottom-center');
 
+    await evaluate(ws, "choose('top-right');");
     const r = await rect();
     const x = r.x + 12, y = r.y + 16;
     await mouse('mousePressed', x, y);
@@ -1484,26 +2329,41 @@ test('the live pill docks at six positions and saves only completed user drags',
     assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
     assert.equal(await evaluate(ws, 'preview.hidden'), true);
 
-    const stopBounds = () => evaluate(ws, `(() => {
-      const button = pill.shadow.querySelector('.pl-stop').getBoundingClientRect();
+    // A press that is no drag opens the bar. The worker answers with its state.
+    const at = await rect();
+    await mouse('mousePressed', at.x + 12, at.y + 16);
+    await mouse('mouseReleased', at.x + 12, at.y + 16);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open']);
+    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left'], 'a press moves nothing');
+    await evaluate(ws, "FSB.headsUp.apply({ open: 'steer', field: true, running: true, own: true, steerable: true, canAsk: true })");
+    const buttons = () => evaluate(ws, `(() => {
       const body = pill.shadow.querySelector('.pl-body').getBoundingClientRect();
-      return {
-        button: button.toJSON(),
-        fits: button.top >= body.top && button.bottom <= body.bottom
-          && button.left >= body.left && button.right <= body.right
-      };
+      return ['send', 'stop', 'history', 'panel'].map(name => {
+        const r = pill.shadow.querySelector('.hu-' + name).getBoundingClientRect();
+        return { name, x: r.x, y: r.y, width: r.width, height: r.height,
+          inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+          clear: r.right <= body.left || r.left >= body.right, left: r.right <= body.left };
+      });
     })()`);
-    const expanded = await stopBounds();
-    assert.ok(expanded.fits && expanded.button.width >= 44 && expanded.button.height >= 44,
-      'the expanded pill keeps the full Stop target inside its body');
-    await evaluate(ws, 'pill._folded = true; pill._render();');
-    const { button: stop, fits } = await stopBounds();
-    assert.ok(fits && stop.width >= 44 && stop.height >= 44,
-      'the folded pill keeps the full Stop target inside its body');
+    for (const position of ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']) {
+      await evaluate(ws, `choose(${JSON.stringify(position)})`);
+      await sleep(50);
+      const all = await buttons();
+      for (const one of all) {
+        assert.ok(one.inView && one.clear && one.width === 44 && one.height === 44,
+          `${one.name} is a full 44px target beside the bar at ${position}: ${JSON.stringify(one)}`);
+      }
+      const side = position.split('-')[1];
+      assert.deepEqual(all.map(one => one.left), side === 'center' ? [false, false, true, true] : Array(4).fill(side === 'right'),
+        `the buttons are on the inner side at ${position}`);
+      assert.equal(new Set(all.map(one => Math.round(one.x))).size, 4, `no two buttons share a place at ${position}`);
+    }
+    const stop = (await buttons()).find(one => one.name === 'stop');
     await mouse('mousePressed', stop.x + stop.width / 2, stop.y + stop.height / 2);
     await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
-    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
-    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop']);
+    await evaluate(ws, "pill.shadow.querySelector('.hu-stop').click()");
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop'], 'a click made up by a script does nothing');
 
     // Use the service worker's actual routing wrapper around a native click
     // at Stop's coordinates. The document under the pill should receive it.
@@ -1526,20 +2386,55 @@ test('the live pill docks at six positions and saves only completed user drags',
       await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
     });
     assert.equal(await evaluate(ws, 'pageClicks'), 1);
-    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop']);
     await assert.rejects(route(1, 'cdpDrag', async () => { throw new Error('interrupted'); }), /interrupted/);
     assert.equal(await evaluate(ws, 'getComputedStyle(dock).pointerEvents'), 'auto');
 
-    await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 240, height: 600, deviceScaleFactor: 1, mobile: false });
+    // A click on the page itself closes the bar.
+    await mouse('mousePressed', 5, 300);
+    await mouse('mouseReleased', 5, 300);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop', 'close']);
+
+    // A page's modal dialog makes everything outside it dead to the mouse, so
+    // the bar moves into it, with its frames as they were, and back out again.
+    const pressStop = async () => {
+      const one = (await buttons()).find(({ name }) => name === 'stop');
+      await mouse('mousePressed', one.x + 22, one.y + 22);
+      await mouse('mouseReleased', one.x + 22, one.y + 22);
+    };
     await evaluate(ws, `
-      pill.update({
-        lifecycle: 'running', phase: 'acting', clientLabel: 'Antigravity',
-        display: { detail: 'Checking a narrow page' }, stoppable: true
-      });
+      messages.length = 0;
+      const frame = pill.shadow.querySelector('iframe');
+      let loads = 0;
+      frame.addEventListener('load', () => loads++);
+      const modal = document.body.appendChild(document.createElement('dialog'));
+      modal.append('Sign in');
+      modal.showModal();
     `);
-    const narrow = await stopBounds();
-    assert.ok(narrow.fits && narrow.button.width >= 44 && narrow.button.height >= 44,
-      'the Stop target remains fully visible beside a long name in a narrow viewport');
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === modal'), true, 'the bar is in the dialog');
+    await pressStop();
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stop'], 'Stop works over a modal dialog');
+    assert.equal(await evaluate(ws, "loads === 0 || !('moveBefore' in Element.prototype)"), true, 'the text box is not loaded again');
+    await evaluate(ws, 'modal.close()');
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === document.documentElement'), true, 'and it goes back');
+    await evaluate(ws, 'modal.showModal()');
+    await sleep(700);
+    await evaluate(ws, 'modal.remove()');
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === document.documentElement'), true, 'a dialog that goes does not take the bar with it');
+    await pressStop();
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stop', 'stop']);
+
+    await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 480, height: 600, deviceScaleFactor: 1, mobile: false });
+    for (const position of ['bottom-center', 'bottom-right']) {
+      await evaluate(ws, `choose(${JSON.stringify(position)}); pill._render();`);
+      await sleep(50);
+      for (const one of await buttons()) {
+        assert.ok(one.inView && one.clear && one.width === 44, `${one.name} stays in a narrow window at ${position}: ${JSON.stringify(one)}`);
+      }
+    }
   } finally {
     await close();
   }

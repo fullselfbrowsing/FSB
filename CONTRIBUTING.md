@@ -22,11 +22,24 @@ npm --prefix mcp run build
 
 [Showcase development](showcase/README.md#develop) covers the site and local serving. [MCP compatibility and releases](mcp/docs/releases.md) covers packaging and the independent version setters.
 
+### The Android app
+
+The app in [`android/`](android/README.md) builds with JDK 17 and the Android SDK (platform 36, build-tools 36.0.0). None of the commands above are needed for it:
+
+```sh
+cd android
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+[`android/AGENTS.md`](android/AGENTS.md) has its layout, version pins and design rules, and [Releasing](android/docs/releasing.md) covers its releases. They have their own tags, `android-v*`, apart from the extension's and the server's.
+
 ### Documentation
 
 Keep install instructions in the two quick starts and client-specific settings in the [packaged client guide](mcp/docs/clients.md). Update the [documentation index](docs/README.md) when moving a topic.
 
-The two READMEs share the showcase’s [install clients](showcase/angular/src/app/pages/home/install-widget.json), [pixel animation](showcase/angular/src/app/components/pixel-loader/pixel-sequence.json), provider glyphs, and FSB wordmark. Run `node scripts/build-readme-art.mjs` after changing those sources, the site palette, or benchmark data. It updates the SVGs, copyable client menus, score badge, and results table. Run `node scripts/build-benchmark-assets.mjs` to refresh the leaderboard chart. The screenshot gallery links its 760-pixel WebP previews to the original extension PNGs.
+The two READMEs share the showcase’s [install clients](showcase/angular/src/app/pages/home/install-widget.json), [pixel animation](showcase/angular/src/app/components/pixel-loader/pixel-sequence.json), provider glyphs, and FSB wordmark. Run `node scripts/build-readme-art.mjs` after changing those sources, the site palette, benchmark data, the blog posts, or `scripts/readme-i18n.json`. It updates the SVGs, copyable client menus, score and extension badges, and results table, and the language row, browser comparison, research callout, architecture chart and blog cards in every README. A new client in the install widget joins the picker's loop; its glyph must exist in `showcase/assets/providers/`. Run `node scripts/build-benchmark-assets.mjs` to refresh the leaderboard chart. After replacing a capture in `docs/assets/screenshots`, run `node scripts/build-readme-screens.mjs` (needs ImageMagick and libwebp) to rebuild the rotating screens.
+
+The root README also ships as `README.<code>.md` in the showcase's other nine languages. When you change README prose, make the same change in each translation. The parity test checks that their anchors, images, commands and links still match `README.md`.
 
 ## Before Opening a Pull Request
 

@@ -1,0 +1,40 @@
+<!doctype html><html><body>
+<!-- Every target sits below the first screen, so the real readiness checks
+     scroll before each action. Once the page has scrolled down it drops the
+     "fresh" class from its targets, as pages that track what was seen do, so
+     a selector that found a target stops matching it while the node stays. -->
+<div style="height:2400px">Top of the page</div>
+<button id="more" type="button" aria-expanded="false">Load more results</button>
+<input id="name" class="fresh" value="">
+<select id="size" class="fresh"><option value="s">Small</option><option value="m">Medium</option></select>
+<input id="agree" class="fresh" type="checkbox">
+<button id="menu" class="fresh" type="button">Menu</button>
+<div class="row"><button type="button">Remove</button></div>
+<div class="row"><button type="button">Remove</button></div>
+<div style="height:2400px"></div>
+<script>
+window.__FSB_COOKIE_DISMISSED__=true;
+window.events=[];
+for(const el of document.querySelectorAll('button,input,select')){
+  for(const type of ['click','contextmenu','dblclick','focus','mouseover'])el.addEventListener(type,e=>events.push(type+':'+(e.currentTarget.id||e.currentTarget.parentElement.className)));
+}
+// The button shows it opened, so the click has an effect to confirm.
+document.addEventListener('click',e=>e.target.closest?.('#more')?.setAttribute('aria-expanded','true'));
+addEventListener('scroll',()=>{if(scrollY>1000)for(const el of document.querySelectorAll('.fresh'))el.classList.remove('fresh');});
+window.resetPage=async()=>{
+  document.activeElement?.blur?.();
+  scrollTo(0,0);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  for(const id of ['name','size','agree','menu'])document.getElementById(id)?.classList.add('fresh');
+  document.getElementById('more')?.setAttribute('aria-expanded','false');
+  events.length=0;
+};
+</script>
+<script src="../../extension/content/init.js"></script>
+<script src="../../extension/content/utils.js"></script>
+<script src="../../extension/content/dom-state.js"></script>
+<script src="../../extension/content/selectors.js"></script>
+<script src="../../extension/content/accessibility.js"></script>
+<script>Object.assign(FSB,{isCanvasBasedEditor:()=>false,generateMessagingSelectors:()=>[]});Object.assign(FSB.logger,{logActionRecord(){},logActionExecution(){}});</script>
+<script src="../../extension/content/actions.js"></script>
+</body></html>

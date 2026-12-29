@@ -1,4 +1,4 @@
-/* Plane index on the right edge. Labels appear on hover or keyboard focus; the
+/* Plane index on the trailing edge (right, or left in a right-to-left page). Labels appear on hover or keyboard focus; the
    current plane's tick grows and turns orange (the engine sets .is-active). A
    finger sliding along it runs through the planes (the engine sets
    [data-sliding] meanwhile), so the browser is told not to scroll or zoom for a
@@ -9,7 +9,7 @@
   flex-direction: column;
   gap: 2px;
   position: fixed;
-  right: 28px;
+  inset-inline-end: 28px;
   top: 50%;
   touch-action: none;
   transform: translateY(-50%);
@@ -32,7 +32,8 @@
   letter-spacing: .14em;
   margin: 0;
   min-height: 40px;
-  padding: 0 0 0 12px;
+  padding-block: 0;
+  padding-inline: 12px 0;
   text-transform: uppercase;
 }
 
@@ -53,6 +54,11 @@
   transform: translateX(6px);
   transition: opacity .25s ease, transform .25s ease;
   white-space: nowrap;
+}
+
+/* The label slides in from the tick's side, which is the left in a right-to-left page. */
+:host-context([dir='rtl']) .fsb-depth-lbl {
+  transform: translateX(-6px);
 }
 
 .fsb-depth-tick {
@@ -102,8 +108,8 @@
 @media (max-width: 768px) {
   /* Out to the screen edge, where a thumb lands; the ticks stay where they were. */
   .fsb-depth-rail {
-    padding-right: 6px;
-    right: 0;
+    inset-inline-end: 0;
+    padding-inline-end: 6px;
   }
 
   .fsb-depth-go {
@@ -114,7 +120,7 @@
     display: none;
   }
 
-  /* The name shows left of the thumb, on a chip of its own so it reads over
+  /* The name shows on the inner side of the thumb, on a chip of its own so it reads over
      whatever the plane has there, and out of the rail's flow so the entries never
      shift under the finger. */
   .fsb-depth-rail[data-sliding] .fsb-depth-go.is-active .fsb-depth-lbl {
@@ -122,11 +128,11 @@
     border: 1px solid var(--border-hover);
     border-radius: var(--radius-sm);
     display: block;
-    margin-right: 6px;
+    inset-inline-end: 100%;
+    margin-inline-end: 6px;
     padding: 6px 10px;
     pointer-events: none;
     position: absolute;
-    right: 100%;
     top: 50%;
     transform: translateY(-50%);
     transition: none;

@@ -431,7 +431,7 @@ function makeMcpReplayApprovalHarness(options = {}) {
   let startupHandler = async (_request, _sender, respond) => {
     respond({ success: true });
   };
-  const calls = { storageSets: 0, storageRemoves: 0 };
+  const calls = { storageSets: 0, storageRemoves: 0, offers: [] };
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const context = {
     chrome: {
@@ -454,7 +454,15 @@ function makeMcpReplayApprovalHarness(options = {}) {
           }
         }
       },
-      runtime: { async sendMessage() {} }
+      runtime: { async sendMessage() {} },
+      tabs: { async query() { return [{ id: 7, url: options.front || 'https://example.com/' }]; } }
+    },
+    isRestrictedURL: (url) => /^chrome:/.test(url),
+    fsbHeadsUp: {
+      async offerReplay(tabId, approval) {
+        calls.offers.push({ tabId, requestId: approval.requestId });
+        return options.busy !== true;
+      }
     },
     crypto: { randomUUID() { return 'approval-' + nextRequestId++; } },
     async prepareSessionReplay(sessionId) {
@@ -538,6 +546,22 @@ test('concurrent MCP approval requests retain distinct manifests and coalesce du
   ]);
   assert.equal(results[0].requestId, results[1].requestId);
   assert.equal(duplicate.stored().length, 1);
+});
+
+test('an MCP replay request asks on the page the user is looking at', async () => {
+  const shown = makeMcpReplayApprovalHarness();
+  const first = await shown.request('source-a');
+  assert.deepEqual(shown.calls.offers, [{ tabId: 7, requestId: first.requestId }]);
+  assert.equal(first.status, 'approval_required');
+  assert.match(first.message, /on the page the user is looking at/);
+
+  // A page FSB cannot draw on is never asked; a busy one says no. Both wait.
+  const blocked = makeMcpReplayApprovalHarness({ front: 'chrome://extensions' });
+  assert.match((await blocked.request('source-a')).message, /when they click the FSB icon on a website/);
+  assert.equal(blocked.calls.offers.length, 0);
+  assert.equal(blocked.stored().length, 1);
+  const busy = makeMcpReplayApprovalHarness({ busy: true });
+  assert.match((await busy.request('source-a')).message, /when they click the FSB icon on a website/);
 });
 
 test('truncated recordings never create MCP replay approvals', async () => {

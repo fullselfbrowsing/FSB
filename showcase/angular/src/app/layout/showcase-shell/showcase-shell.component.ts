@@ -1,8 +1,8 @@
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, LOCALE_ID, OnDestroy, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
-import { FOOTER_POSTS } from '../../core/blog/blog-posts';
+import { AssistantBarComponent } from '../../core/assistant/assistant-bar.component';
 import { APP_VERSION } from '../../core/seo/version';
 import { ThemeService } from '../../core/theme.service';
 import { BrandFoldComponent } from '../brand-fold/brand-fold.component';
@@ -11,10 +11,11 @@ import { LanguagePickerComponent } from '../language-picker/language-picker.comp
 /* Pages drawn as planes along the z axis (layout/depth). Their routes carry
    `data: { depth: <key> }`; on them the shell swaps the top links for the nav cue
    at the bottom edge and leaves the footer to the page's closing plane. */
-export type DepthPageKey = 'home' | 'about' | 'privacy' | 'support';
+export type DepthPageKey = 'home' | 'android' | 'about' | 'privacy' | 'support';
 
 const DEPTH_PATHS: Readonly<Record<string, DepthPageKey>> = {
   '': 'home',
+  android: 'android',
   about: 'about',
   privacy: 'privacy',
   support: 'support',
@@ -24,12 +25,16 @@ const DEPTH_PATHS: Readonly<Record<string, DepthPageKey>> = {
 const SHELLLESS_PATHS: ReadonlySet<string> = new Set(['stats', 'lattice', 'concierge', 'phantom-stream', 'prometheus']);
 
 /* Nav cue entries, top to bottom. Its list opens upward from the bottom edge. */
-const CUE_ORDER: readonly string[] = ['home', 'about', 'privacy', 'support'];
+const CUE_ORDER: readonly string[] = ['home', 'android', 'about', 'privacy', 'support'];
+
+/* Where the website assistant stays away: a window as narrow as the shell's own phone
+   layout, and a phone held sideways, which is wider than that but short. */
+export const MOBILE = '(max-width: 768px), (hover: none) and (pointer: coarse) and (max-height: 500px)';
 
 @Component({
   selector: 'app-showcase-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, BrandFoldComponent, LanguagePickerComponent],
+  imports: [RouterLink, RouterLinkActive, AssistantBarComponent, BrandFoldComponent, LanguagePickerComponent],
   templateUrl: './showcase-shell.component.html',
   styleUrl: './showcase-shell.component.scss',
 })
@@ -45,7 +50,6 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
   private routeSub?: Subscription;
 
   readonly appVersion = APP_VERSION;
-  readonly footerPosts = FOOTER_POSTS;
   mobileMenuOpen = false;
   navScrolled = false;
   initialNavigationComplete = this.router.navigated;
@@ -55,6 +59,27 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
   shellless = shelllessForPath(this.location.path());
   depthPage: DepthPageKey | null = depthPageForPath(this.location.path());
   cueOpen = false;
+
+  /* The website assistant speaks English only. Its bar is a chunk of its own, loaded
+     on Support, and elsewhere once someone reaches for the brand in the nav. */
+  private readonly assistantSpeaks = /^en\b/.test(inject(LOCALE_ID));
+  readonly assistantWanted = signal(false);
+  readonly assistantSummons = signal(0);
+  /* True until the window is measured, or a page that opens on a phone would fetch the bar first. */
+  private readonly mobile = signal(true);
+  private mobileQuery?: MediaQueryList;
+  private readonly onMobileChange = (event: MediaQueryListEvent): void => this.mobile.set(event.matches);
+  /* Never on a phone: a window that becomes as narrow as one loses the bar again. */
+  readonly assistantHere = computed(() => this.assistantWanted() && !this.mobile());
+
+  constructor() {
+    afterNextRender(() => {
+      this.mobileQuery = window.matchMedia?.(MOBILE);
+      this.mobileQuery?.addEventListener('change', this.onMobileChange);
+      this.mobile.set(!!this.mobileQuery?.matches);
+      this.offerAssistant();
+    });
+  }
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen = !this.mobileMenuOpen;
@@ -88,11 +113,23 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
         this.updateShellMode();
         this.initialNavigationComplete = true;
         this.cueOpen = false;
+        this.offerAssistant();
       });
   }
 
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
+    this.mobileQuery?.removeEventListener('change', this.onMobileChange);
+  }
+
+  /* A finger on the brand is on its way to Home, so only a pointer or the keyboard calls. */
+  @HostListener('pointerover', ['$event'])
+  @HostListener('focusin', ['$event'])
+  onReach(event: Event): void {
+    if (!this.assistantSpeaks || (event as PointerEvent).pointerType === 'touch') return;
+    if (!(event.target as Element | null)?.closest?.('.nav-brand')) return;
+    this.assistantWanted.set(true);
+    this.assistantSummons.update((count) => count + 1);
   }
 
   @HostListener('window:scroll')
@@ -112,6 +149,10 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
     const target = event.target as Element | null;
     if (target?.closest?.('.fsb-navcue') && this.host.nativeElement.contains(target)) return;
     this.cueOpen = false;
+  }
+
+  private offerAssistant(): void {
+    if (this.assistantSpeaks && this.depthPage === 'support' && typeof window !== 'undefined') this.assistantWanted.set(true);
   }
 
   private updateShellMode(): void {

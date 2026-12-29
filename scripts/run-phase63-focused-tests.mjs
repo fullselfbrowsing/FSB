@@ -42,7 +42,7 @@ const COMPILED_COMMANDS = Object.freeze([
   Object.freeze(['node', 'tests/mcp-bridge-background-dispatch.test.js']),
   Object.freeze(['node', 'tests/mcp-diagnostics-status.test.js']),
   Object.freeze(['node', 'tests/mcp-install-platforms.test.js']),
-  Object.freeze(['node', 'tests/delegation-sidepanel-ui.test.js']),
+  Object.freeze(['node', 'tests/heads-up-frame.test.js']),
   Object.freeze(['node', 'tests/mcp-bridge-topology.test.js']),
   Object.freeze(['node', 'tests/mcp-version-parity.test.js']),
   Object.freeze(['node', 'tests/delegation-phase-contract.test.js']),

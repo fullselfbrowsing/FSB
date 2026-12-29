@@ -9,7 +9,7 @@ const { pickBestLocale, createAcceptLanguageMiddleware, parseCookieHeader } = re
   path.join(__dirname, '..', 'showcase', 'server', 'src', 'middleware', 'accept-language')
 );
 
-const SUPPORTED = ['es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const SUPPORTED = ['es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 let passed = 0;
 let failed = 0;
 
@@ -44,14 +44,19 @@ check('de-AT;q=0.9,en;q=0.5 -> de', 'de', pickBestLocale('de-AT;q=0.9,en;q=0.5',
 for (const [tag, locale] of [
   ['pt', 'pt-BR'], ['pt-PT', 'pt-BR'], ['pt-br', 'pt-BR'],
   ['in', 'id'], ['in-ID', 'id'], ['id-ID', 'id'], ['ms', null],
+  ['he', 'he'], ['he-IL', 'he'], ['iw', 'he'], ['iw-IL', 'he'], ['yi', null],
+  ['fr', 'fr'], ['fr-FR', 'fr'], ['fr-CA', 'fr'], ['fr-BE', 'fr'], ['fr-CH', 'fr'],
+  ['ar', 'ar'], ['ar-EG', 'ar'], ['ar-SA', 'ar'], ['ar-AE', 'ar'], ['ar-MA', 'ar'],
+  ['vi', 'vi'], ['vi-VN', 'vi'],
 ]) {
   check('locale negotiation: ' + tag, locale, pickBestLocale(tag, SUPPORTED));
 }
 check('Portuguese without a supported Brazilian locale has no match', null, pickBestLocale('pt', ['es', 'id']));
 check('legacy Indonesian without a supported Indonesian locale has no match', null, pickBestLocale('in-ID', ['es', 'pt-BR']));
 check('the dialect itself wins when supported', 'pt-PT', pickBestLocale('pt-pt', ['pt-BR', 'pt-PT']));
+check('legacy Hebrew without a supported Hebrew locale has no match', null, pickBestLocale('iw-IL', ['es', 'ru']));
 check('en-US,en;q=0.9 -> null (EN not in SUPPORTED list -> falls through; let middleware decide)', null, pickBestLocale('en-US,en;q=0.9', SUPPORTED));
-check('fr,it -> null', null, pickBestLocale('fr,it', SUPPORTED));
+check('it,nl -> null', null, pickBestLocale('it,nl', SUPPORTED));
 check('empty string -> null', null, pickBestLocale('', SUPPORTED));
 check('null -> null', null, pickBestLocale(null, SUPPORTED));
 check('undefined -> null', null, pickBestLocale(undefined, SUPPORTED));
@@ -140,7 +145,19 @@ check(
   mockReqRes('GET', '/', { 'accept-language': 'in-ID,pt-BR;q=0.8' })
 );
 
-for (const locale of ['pt-BR', 'id']) {
+check(
+  'GET / + Accept-Language iw-IL redirects to the canonical Hebrew locale',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/he' } },
+  mockReqRes('GET', '/', { 'accept-language': 'iw-IL,en;q=0.8' })
+);
+
+check(
+  'GET / + Accept-Language fr-CA redirects to French',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/fr' } },
+  mockReqRes('GET', '/', { 'accept-language': 'fr-CA,en;q=0.8' })
+);
+
+for (const locale of ['pt-BR', 'id', 'he', 'fr', 'ar', 'vi']) {
   check(
     'canonical locale cookie overrides language preference: ' + locale,
     { nextCalled: false, redirectArgs: { status: 302, location: '/' + locale } },
@@ -191,9 +208,9 @@ check(
 );
 
 check(
-  'GET / + Accept-Language fr,it -> next() (unsupported)',
+  'GET / + Accept-Language it,nl -> next() (unsupported)',
   { nextCalled: true, redirectArgs: null },
-  mockReqRes('GET', '/', { 'accept-language': 'fr,it' })
+  mockReqRes('GET', '/', { 'accept-language': 'it,nl' })
 );
 
 check(

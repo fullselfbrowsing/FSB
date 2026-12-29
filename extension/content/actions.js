@@ -53,6 +53,19 @@
       ? element.value : element.innerText);
   }
 
+  // Whether a field type_text filled can answer on its text: a plain input
+  // or textarea that holds exactly the text, with no Enter after it and no
+  // suggestion list it may open (waitForPageStability, settle 'confirmed').
+  function typedTextHolds(element, params, text, expected) {
+    if (!element || params.pressEnter || text !== expected) return false;
+    if (element.tagName !== 'INPUT' && element.tagName !== 'TEXTAREA') return false;
+    const opensList = element.getAttribute('role') === 'combobox' || element.type === 'search'
+      || element.getAttribute('list') !== null
+      || !['', 'none'].includes(element.getAttribute('aria-autocomplete') || '')
+      || !['', 'false'].includes(element.getAttribute('aria-haspopup') || '');
+    return !opensList;
+  }
+
   function selectEditableInsertion(element, replace) {
     const selection = window.getSelection();
     const range = document.createRange();
@@ -123,7 +136,7 @@ async function ensureCoordinatesVisible(docX, docY, width, height) {
     window.scrollTo({
       left: Math.max(0, docX - window.innerWidth / 2 + width / 2),
       top: Math.max(0, docY - window.innerHeight / 2 + height / 2),
-      behavior: 'smooth'
+      behavior: typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth'
     });
 
     // Wait for scroll animation to complete
@@ -330,23 +343,112 @@ function stateValue(elementState) {
   return secretStateValues.has(elementState) ? secretStateValues.get(elementState) : elementState.value;
 }
 
+// What carries a label: its text names what it does, not what the page holds.
+const LABELLED_CONTROLS = 'button, a, label, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"]';
+
+// What pages commonly mark a part that is still loading with: a state, a
+// class, or a short text that says so. In any language such a text often
+// trails off ("Chargement…"), as the label of a menu item does ("Open…").
+const LOADING_SIGNS = ['[aria-busy="true"]', '[role="progressbar"]',
+  ...['loading', 'loader', 'spin', 'skeleton', 'shimmer'].map((word) => `[class*="${word}" i]`)].join(', ');
+const LOADING_WORDS = /\b(?:loading|please wait|processing|fetching|updating)\b/i;
+const TRAILS_OFF = /^.{0,30}\p{L}\s?(?:…|\.{3})$/u;
+
+/** How many loading signs of the page show. */
+function countLoadingSigns() {
+  let count = 0;
+  const shows = (el) => !(typeof FSB.isFsbNode === 'function' && FSB.isFsbNode(el))
+    && (typeof el.checkVisibility === 'function'
+      ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+      : el.getClientRects().length > 0);
+  try {
+    for (const el of document.querySelectorAll(LOADING_SIGNS)) if (shows(el)) count++;
+    // The texts of a very long page are not all read: that takes too long.
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let i = 0; i < 20000 && texts.nextNode(); i++) {
+      if (texts.currentNode.length > 100) continue;
+      const text = texts.currentNode.data.trim();
+      const holder = texts.currentNode.parentElement;
+      if ((LOADING_WORDS.test(text) || (TRAILS_OFF.test(text) && !holder.closest(LABELLED_CONTROLS))) && shows(holder)) count++;
+    }
+  } catch (e) {
+    // A failed lookup must never break the action itself
+  }
+  return count;
+}
+
+// For fsbEffectReached, by action state: the page's words and elements less
+// those of the control that was acted on, and its loading signs. Kept apart
+// from the state itself, which action results carry back.
+const pageBesideControl = new WeakMap();
+
+function notePageBesideControl(state, element, actionType) {
+  // The inside of a button is its label, and that of a rich text field what
+  // was typed there; the inside of anything else is content.
+  let control = element && element.isConnected && typeof element.closest === 'function'
+    ? element.closest(LABELLED_CONTROLS) : null;
+  if (!control && element && element.isContentEditable && (actionType === 'type' || actionType === 'pressEnter')) {
+    control = element;
+    while (control.parentElement && control.parentElement.isContentEditable) control = control.parentElement;
+  }
+  // What starts to move from here on, the action set in motion (fsbPageMoves).
+  // Kept past the window for the change report's stop (ws/mcp-tool-dispatcher.js).
+  const settleWindow = FSB._mcpSettleWindow;
+  if (!settleWindow.before) FSB._mcpBefore = settleWindow.before = { control, clock: document.timeline.currentTime };
+  pageBesideControl.set(state, {
+    words: state.bodyTextLength - (control ? (control.innerText || '').length : 0),
+    elements: state.elementCount - (control && typeof control.querySelectorAll === 'function' ? control.querySelectorAll('*').length : 0),
+    loading: countLoadingSigns()
+  });
+}
+
 /**
  * Captures comprehensive state before/after an action for verification
  * @param {Element|null} element - The element being acted upon (null for page-level actions)
  * @param {string} actionType - Type of action being performed (click, type, etc.)
  * @returns {Object} State snapshot for comparison
  */
+// FNV-1a over the page text. A click whose only effect is a short text change
+// elsewhere on the page ("Cart: empty" to "Cart: Navy L") moves the length by
+// less than contentChanged's threshold; the hash still sees it.
+function pageTextHash(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
 function captureActionState(element, actionType) {
+  const bodyText = document.body?.innerText || '';
   // Global state - always captured
   const state = {
     timestamp: Date.now(),
     url: window.location.href,
-    bodyTextLength: document.body?.innerText?.length || 0,
-    elementCount: document.querySelectorAll('*').length,
+    bodyTextLength: bodyText.length,
+    bodyTextHash: pageTextHash(bodyText),
+    // Less FSB's own nodes, which come and go around an action.
+    elementCount: document.querySelectorAll('*').length
+      - (typeof FSB.countFsbNodes === 'function' ? FSB.countFsbNodes() : 0),
     activeElement: document.activeElement?.tagName || null,
     element: { exists: false },
-    relatedElements: []
+    relatedElements: [],
+    // When the page began to leave, once it has (content/lifecycle.js).
+    ...(FSB._unloadStartedAt ? { unloadStartedAt: FSB._unloadStartedAt } : {}),
+    ...(FSB._unloadStartedAt && typeof FSB.askedToLeave === 'function' && FSB.askedToLeave() ? { askedToLeave: true } : {})
   };
+
+  // The page's text and element counts leave shadow roots out, so a click
+  // that changes only a web component's content would look like it did
+  // nothing. The root the element sits in counts too.
+  if (element && element.isConnected && typeof element.getRootNode === 'function') {
+    const root = element.getRootNode();
+    if (root && root !== document && root.host) {
+      state.bodyTextLength += (root.textContent || '').length;
+      state.elementCount += root.querySelectorAll('*').length;
+    }
+  }
 
   // Element-specific state (if element provided)
   if (element && element.isConnected) {
@@ -410,6 +512,8 @@ function captureActionState(element, actionType) {
     }
   }
 
+  // Only adaptive waits ask for it (fsbEffectReached).
+  if (FSB._mcpSettleWindow && Number.isFinite(FSB._mcpSettleWindow.fullMs)) notePageBesideControl(state, element, actionType);
   return state;
 }
 
@@ -425,7 +529,8 @@ const EXPECTED_EFFECTS = {
     anyOf: ['urlChanged', 'contentChanged', 'elementCountChanged', 'ariaExpandedChanged',
             'focusChanged', 'classChanged', 'relatedVisibilityChanged', 'loadingDetected',
             'checkedChanged', 'controlStateChanged', 'ariaCheckedChanged', 'ariaPressedChanged',
-            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged'],
+            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged', 'pageTextChanged',
+            'navigationStarted'],
     timeout: 300
   },
   type: {
@@ -434,7 +539,7 @@ const EXPECTED_EFFECTS = {
   },
   selectOption: {
     required: ['selectedIndexChanged'],
-    anyOf: ['valueChanged'],
+    anyOf: ['valueChanged', 'navigationStarted'],
     timeout: 200
   },
   toggleCheckbox: {
@@ -442,7 +547,7 @@ const EXPECTED_EFFECTS = {
     timeout: 200
   },
   pressEnter: {
-    anyOf: ['urlChanged', 'elementCountChanged', 'contentChanged', 'focusChanged'],
+    anyOf: ['urlChanged', 'elementCountChanged', 'contentChanged', 'focusChanged', 'navigationStarted'],
     timeout: 1000
   },
   navigate: {
@@ -466,12 +571,22 @@ const EXPECTED_EFFECTS = {
  * @returns {Object} Object with boolean flags for each type of change
  */
 function detectChanges(preState, postState) {
+  // The page began to leave between the two captures.
+  const leaving = !!postState.unloadStartedAt && postState.unloadStartedAt !== preState.unloadStartedAt;
   const changes = {
     // Global changes
     urlChanged: preState.url !== postState.url,
     contentChanged: Math.abs(postState.bodyTextLength - preState.bodyTextLength) > 10,
+    // Any change to the page text, however short.
+    pageTextChanged: preState.bodyTextHash !== undefined && preState.bodyTextHash !== postState.bodyTextHash,
     elementCountChanged: Math.abs(postState.elementCount - preState.elementCount) > 2,
     focusChanged: preState.activeElement !== postState.activeElement,
+    // The new page is not there yet, so nothing else here says so.
+    navigationStarted: leaving && postState.askedToLeave !== true,
+    // It asked "Leave site?" first, and may have been told to stay. That
+    // proves nothing: the new page does, once it comes (the service worker
+    // waits for it, ws/mcp-tool-dispatcher.js runActionAcrossNavigation).
+    ...(leaving && postState.askedToLeave === true ? { askedToLeave: true } : {}),
     loadingDetected: !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]')
   };
 
@@ -602,11 +717,18 @@ function verifyActionEffect(preState, postState, actionType) {
   if (changes.urlChanged) {
     localChanges.push({ type: 'url_changed', detail: `URL changed: ${preState.url} -> ${postState.url}` });
   }
+  if (changes.navigationStarted) {
+    localChanges.push({ type: 'navigation_started', detail: 'The page began to leave for another one' });
+  }
+  if (changes.askedToLeave) {
+    localChanges.push({ type: 'asked_to_leave', detail: 'The page asked "Leave site?" before leaving' });
+  }
 
   // Build whatChanged summary
   if (localChanges.length > 0) {
     const types = localChanges.map(c => c.type);
-    if (types.includes('url_changed')) whatChanged = 'Navigation occurred';
+    if (types.includes('navigation_started')) whatChanged = 'Navigation started';
+    else if (types.includes('url_changed')) whatChanged = 'Navigation occurred';
     else if (types.includes('aria_expanded_changed')) whatChanged = 'Dropdown/section expanded or collapsed';
     else if (types.includes('global_ui_element')) whatChanged = 'Menu or dialog opened';
     else if (types.includes('related_appeared') || types.includes('related_visibility_changed')) whatChanged = 'Related element appeared or changed visibility';
@@ -854,76 +976,6 @@ function buildFailureReport(action, selector, element, error, diagnostic = null)
   return report;
 }
 
-/**
- * Heuristic fix engine: tries deterministic DOM-level fixes for common failure patterns.
- * Runs in content script (has DOM access). Called by background.js via HEURISTIC_FIX message.
- * @param {Object} failedAction - The action result that failed (with diagnostic)
- * @returns {Promise<Object>} { resolved: boolean, fix?: string }
- */
-async function runHeuristicFix(failedAction) {
-  const diagnostic = failedAction.diagnostic;
-  if (!diagnostic) return { resolved: false };
-
-  const failures = diagnostic.checks?.filter(c => !c.passed) || [];
-  const selector = failedAction.selector || failedAction.selectorTried;
-
-  for (const failure of failures) {
-    // Pattern: Element covered by overlay/modal -> try dismissing with Escape
-    if (failure.check === 'not_covered') {
-      try {
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        await waitForStability('click');
-        if (selector) {
-          const el = document.querySelector(selector);
-          if (el) {
-            const retryDiag = diagnoseElementFailure(selector, el);
-            const stillCovered = retryDiag.checks.find(c => c.check === 'not_covered' && !c.passed);
-            if (!stillCovered) {
-              return { resolved: true, fix: 'Dismissed overlay with Escape key' };
-            }
-          }
-        }
-      } catch (e) { /* continue to next pattern */ }
-    }
-
-    // Pattern: Element needs scroll into view
-    if (failure.check === 'in_viewport' && selector) {
-      try {
-        const el = document.querySelector(selector);
-        if (el) {
-          el.scrollIntoView({ behavior: 'instant', block: 'center' });
-          await waitForStability('scroll');
-          return { resolved: true, fix: 'Scrolled element into view' };
-        }
-      } catch (e) { /* continue */ }
-    }
-
-    // Pattern: Element inside collapsed container -> try expanding parent
-    if (failure.check === 'not_collapsed' && selector) {
-      try {
-        const el = document.querySelector(selector);
-        if (el) {
-          let parent = el.parentElement;
-          while (parent) {
-            if (parent.tagName === 'DETAILS' && !parent.open) {
-              parent.open = true;
-              return { resolved: true, fix: 'Expanded collapsed details element' };
-            }
-            if (parent.getAttribute('aria-expanded') === 'false') {
-              parent.click();
-              await waitForStability('click');
-              return { resolved: true, fix: 'Expanded collapsed accordion' };
-            }
-            parent = parent.parentElement;
-          }
-        }
-      } catch (e) { /* continue */ }
-    }
-  }
-
-  return { resolved: false };
-}
-
 // =============================================================================
 // DIAGNOSTIC MESSAGES AND ACTION RECORDING
 // =============================================================================
@@ -941,41 +993,6 @@ const DIAGNOSTIC_MESSAGES = {
       'Selector may be stale - page content may have changed',
       'Element may be inside an iframe or shadow DOM',
       'Try using a more specific or alternative selector'
-    ]
-  },
-  elementNotVisible: {
-    message: 'Element not visible',
-    getDetails: (context) => {
-      const style = context.style || {};
-      return `Element exists but is not visible: display=${style.display || 'unknown'}, visibility=${style.visibility || 'unknown'}, opacity=${style.opacity || 'unknown'}`;
-    },
-    suggestions: [
-      'Element may be hidden by CSS - check parent containers',
-      'Element may require scroll into view',
-      'Element may be covered by overlay or modal',
-      'Wait for animation to complete'
-    ]
-  },
-  elementDisabled: {
-    message: 'Element disabled',
-    getDetails: (context) => `Element has disabled=${context.disabled}, aria-disabled=${context.ariaDisabled || 'false'}`,
-    suggestions: [
-      'Wait for element to become enabled',
-      'Check if prerequisite actions are needed (form validation, etc.)',
-      'Fill required fields before interacting with this element'
-    ]
-  },
-  clickIntercepted: {
-    message: 'Click intercepted by overlay',
-    getDetails: (context) => {
-      const cover = context.coveringElement || {};
-      return `Click would hit ${cover.tagName || 'unknown'}.${typeof cover.className === 'string' ? cover.className : ''} instead of target`;
-    },
-    suggestions: [
-      'Close any modal or overlay first',
-      'Scroll to bring element into view',
-      'Wait for animation to complete',
-      'Try clicking the covering element to dismiss it'
     ]
   },
   noEffect: {
@@ -1107,14 +1124,6 @@ class ActionRecorder {
   }
 
   /**
-   * Sets the current session ID for all subsequent records
-   * @param {string} sessionId - The session ID to associate with records
-   */
-  setSession(sessionId) {
-    this.currentSessionId = sessionId;
-  }
-
-  /**
    * Records an action with full context
    * @param {string|null} actionId - Unique action ID (generated if not provided)
    * @param {string} tool - The tool/action name (e.g., 'click', 'type')
@@ -1163,14 +1172,6 @@ class ActionRecorder {
   }
 
   /**
-   * Returns all recorded actions
-   * @returns {Array} All action records
-   */
-  getRecords() {
-    return this.records;
-  }
-
-  /**
    * Clears all records
    */
   clear() {
@@ -1182,123 +1183,213 @@ class ActionRecorder {
 const actionRecorder = new ActionRecorder();
 
 /**
- * SPEED-01: Detects the outcome of an action to determine appropriate wait strategy
- * Classifies outcomes: navigation, network, majorDOMChange, minorDOMChange, elementStateChange, noChange
- * @param {Object} preState - State captured before action (from captureActionState)
- * @param {Object} postState - State captured after action (from captureActionState)
- * @param {Object} actionResult - Result from action handler (contains verification info)
- * @returns {Object} Outcome { type, confidence, details }
- */
-function detectActionOutcome(preState, postState, actionResult = {}) {
-  // Calculate deltas
-  const elementDelta = Math.abs((postState?.elementCount || 0) - (preState?.elementCount || 0));
-  const textDelta = Math.abs((postState?.bodyTextLength || 0) - (preState?.bodyTextLength || 0));
-
-  // Priority 1: Navigation detected (URL changed)
-  if (preState?.url && postState?.url && preState.url !== postState.url) {
-    return {
-      type: 'navigation',
-      confidence: 'HIGH',
-      details: {
-        fromUrl: preState.url,
-        toUrl: postState.url
-      }
-    };
-  }
-
-  // Priority 2: Network activity (actionResult indicates network or pending requests)
-  if (actionResult?.triggeredNetwork || (postState?.pendingRequests && postState.pendingRequests > 0)) {
-    return {
-      type: 'network',
-      confidence: 'HIGH',
-      details: {
-        triggeredNetwork: actionResult?.triggeredNetwork || false,
-        pendingRequests: postState?.pendingRequests || 0
-      }
-    };
-  }
-
-  // Priority 3: Major DOM change (significant element or text changes)
-  if (elementDelta > 10 || textDelta > 500) {
-    return {
-      type: 'majorDOMChange',
-      confidence: 'HIGH',
-      details: {
-        elementDelta,
-        textDelta
-      }
-    };
-  }
-
-  // Priority 4: Minor DOM change (any element or text change)
-  if (elementDelta > 0 || textDelta > 0) {
-    return {
-      type: 'minorDOMChange',
-      confidence: 'MEDIUM',
-      details: {
-        elementDelta,
-        textDelta
-      }
-    };
-  }
-
-  // Priority 5: Element state change (class, aria-expanded, etc.)
-  const changes = actionResult?.verification?.changes || {};
-  if (changes.classChanged || changes.ariaExpandedChanged ||
-      changes.ariaSelectedChanged || changes.ariaPressedChanged ||
-      changes.dataStateChanged || changes.openChanged) {
-    return {
-      type: 'elementStateChange',
-      confidence: 'HIGH',
-      details: {
-        classChanged: changes.classChanged,
-        ariaExpandedChanged: changes.ariaExpandedChanged,
-        ariaSelectedChanged: changes.ariaSelectedChanged,
-        ariaPressedChanged: changes.ariaPressedChanged
-      }
-    };
-  }
-
-  // Default: No detectable change
-  return {
-    type: 'noChange',
-    confidence: 'HIGH',
-    details: {
-      elementDelta,
-      textDelta,
-      reason: 'No detectable outcome from action'
-    }
-  };
-}
-
-/**
  * Waits for page stability - both DOM stable AND network quiet
  * Enhanced version of waitForDOMStable with proper network request tracking
  * @param {Object} options - Configuration options
  * @param {number} options.maxWait - Maximum wait time in ms (default: 5000)
  * @param {number} options.stableTime - DOM must be stable for this long in ms (default: 500)
  * @param {number} options.networkQuietTime - No network activity for this long in ms (default: 300)
+ * @param {string} [options.settle] - 'action' or 'confirmed' on the last wait
+ *   after an MCP action (see below); ignored when no settle window is open
  * @returns {Promise<Object>} Stability info { stable, timedOut, domStableFor, networkQuietFor, pendingRequests, waitTime }
  */
 async function waitForPageStability(options = {}) {
-  const {
+  let {
     maxWait = 5000,
     stableTime = 500,
     networkQuietTime = 300,
     uiReadySelector = null  // CSS selector -- if this element is enabled/visible, proceed even with pending network
   } = options;
 
+  // An MCP action's change report waits for the page to settle after the
+  // action. When the service worker sent the action a settle window
+  // (content/messaging.js keeps it on FSB._mcpSettleWindow), the action's
+  // last wait, tagged with `settle`, stands for that wait, and the report is
+  // taken as soon as the action answers (ws/mcp-tool-dispatcher.js
+  // wrapWithChangeReport). 'action' lasts at least the window, so a change
+  // that lands that long after the action is still seen. 'confirmed', for a
+  // control whose new state already holds, needs only 100 ms of quiet.
+  // Neither waits on the network clock: this script's world never sees the
+  // page's own requests, so that clock only adds a fixed floor.
+  // With adaptive waits (the window carries quietMs and fullMs) 'action' is
+  // short, and 'late' is the rest of the window for an action whose effect
+  // has not shown yet (fsbAwaitLateEffect): it ends early once the page has
+  // changed and gone quiet again. A page that was quiet when the wait before
+  // it ended has been quiet since then.
+  let minWait = 0;
+  let endOnChange = false;
+  const settleWindow = options.settle && typeof FSB !== 'undefined' && FSB ? FSB._mcpSettleWindow : null;
+  if (settleWindow && typeof settleWindow === 'object') {
+    settleWindow.consumed = true;
+    if (!Number.isFinite(settleWindow.startedAt)) settleWindow.startedAt = Date.now();
+    networkQuietTime = 0;
+    if (options.settle === 'confirmed') {
+      stableTime = Math.min(stableTime, 100);
+    } else if (options.settle === 'late') {
+      minWait = Math.min(Math.max(0, Number(options.minWait) || 0), maxWait);
+      endOnChange = true;
+    } else {
+      minWait = Math.min(Math.max(0, Number(settleWindow.minMs) || 0), maxWait);
+      // With adaptive waits the service worker watches the page's requests
+      // itself and asks only for a short quiet time here.
+      if (Number.isFinite(settleWindow.quietMs)) stableTime = Math.min(stableTime, settleWindow.quietMs);
+    }
+  }
+
+  // With adaptive waits the wait also lasts until what the action set in
+  // motion has come to rest, to the end of its window at most: transitions
+  // and animations (fsbPageMoves), a style that a script changes frame by
+  // frame, and a page that glides.
+  const restsBy = settleWindow && options.settle !== 'confirmed' && Number.isFinite(settleWindow.fullMs)
+    ? settleWindow.startedAt + settleWindow.fullMs : 0;
+  const restMs = 40;
+  let lastMotion = 0;
+  const noteScroll = () => { lastMotion = Date.now(); };
+
+  // A hidden page in Safari runs a timer on time only while it is nested
+  // fewer than five deep: a timer set during a timer's callback, or during
+  // the promise jobs that callback starts, is one level deeper, and an
+  // interval goes one level deeper on each tick. A timer nested deeper fires
+  // on a grid that widens the longer the tab stays hidden, so the 50 ms
+  // check below stalls after about 200 ms, and a click that waits 450 ms
+  // used to answer only from the safety timer, after two seconds. So the
+  // check also runs from one-shot timers: one armed for the earliest moment
+  // the wait can end (re-armed when the page changes) and one at maxWait.
+  // In a hidden page the wait also starts and ends on a fresh task
+  // (fsbNextTask), so its timers and the caller's next ones start at the
+  // first level again. A visible page checks every 50 ms as before.
+  if (fsbDocumentHidden()) await fsbNextTask();
+
   const startTime = Date.now();
-  let lastDOMChange = Date.now();
+  let lastDOMChange = endOnChange && Number.isFinite(settleWindow.quietSince) ? settleWindow.quietSince : Date.now();
   let lastNetworkActivity = Date.now();
   let pendingRequestCount = 0;
   let domChangeCount = 0;
   let networkRequestCount = 0;
 
+  let finished = false;
+  let resolveWait = null;
+  let checkInterval = null;
+  let wakeTimer = null;
+  let wakeAt = 0;
+  let deadlineTimer = null;
+  let safetyTimer = null;
+
   // Store original functions
   const originalFetch = window.fetch;
   const originalXHROpen = XMLHttpRequest.prototype.open;
   const originalXHRSend = XMLHttpRequest.prototype.send;
+
+  const restore = () => {
+    window.fetch = originalFetch;
+    XMLHttpRequest.prototype.open = originalXHROpen;
+    XMLHttpRequest.prototype.send = originalXHRSend;
+  };
+
+  // Ends the wait once, whichever timer sees it first.
+  const finish = (result) => {
+    if (finished) return;
+    finished = true;
+    if (settleWindow) settleWindow.quietSince = lastDOMChange;
+    if (restsBy) document.removeEventListener('scroll', noteScroll, true);
+    clearInterval(checkInterval);
+    if (wakeTimer !== null) clearTimeout(wakeTimer);
+    clearTimeout(deadlineTimer);
+    clearTimeout(safetyTimer);
+    observer.disconnect();
+    restore();
+    if (fsbDocumentHidden()) fsbNextTask().then(() => resolveWait(result));
+    else resolveWait(result);
+  };
+
+  const check = (atDeadline) => {
+    if (finished) return;
+    const now = Date.now();
+    const totalTime = now - startTime;
+    const domStableFor = now - lastDOMChange;
+    const networkQuietFor = now - lastNetworkActivity;
+
+    // Check if both DOM and network are stable
+    const isDOMStable = domStableFor >= stableTime;
+    const isNetworkQuiet = networkQuietFor >= networkQuietTime && pendingRequestCount === 0;
+    const windowOpen = totalTime < minWait && !(endOnChange && domChangeCount > 0);
+    let isStable = isDOMStable && isNetworkQuiet && !windowOpen;
+    if (isStable && now < restsBy) {
+      if (fsbPageMoves(settleWindow.before)) lastMotion = now;
+      isStable = now - lastMotion >= restMs;
+    }
+    const hasTimedOut = atDeadline || totalTime >= maxWait;
+
+    // UI-ready override: if the target element is interactable, proceed even if network isn't quiet
+    if (uiReadySelector && isDOMStable && !isStable && !windowOpen) {
+      try {
+        const readyEl = document.querySelector(uiReadySelector);
+        if (readyEl) {
+          const isReady = !readyEl.disabled &&
+            readyEl.getAttribute('aria-disabled') !== 'true' &&
+            getComputedStyle(readyEl).pointerEvents !== 'none' &&
+            readyEl.getBoundingClientRect().width > 0;
+          if (isReady) {
+            finish({
+              stable: true,
+              timedOut: false,
+              domStableFor,
+              networkQuietFor,
+              pendingRequests: pendingRequestCount,
+              waitTime: totalTime,
+              domChangeCount,
+              networkRequestCount,
+              reason: 'ui_ready'
+            });
+            return;
+          }
+        }
+      } catch (e) { /* uiReadySelector check failed, fall through to normal logic */ }
+    }
+
+    if (isStable || hasTimedOut) {
+      // Log for debugging
+      if (logger && FSB.sessionId) {
+        logger.logTiming(FSB.sessionId, 'WAIT', 'page_stability', totalTime, {
+          domChanges: domChangeCount,
+          networkRequests: networkRequestCount,
+          pendingRequests: pendingRequestCount,
+          stable: isStable
+        });
+      }
+
+      finish({
+        stable: isStable,
+        timedOut: hasTimedOut && !isStable,
+        domStableFor,
+        networkQuietFor,
+        pendingRequests: pendingRequestCount,
+        waitTime: totalTime,
+        domChangeCount,
+        networkRequestCount,
+        reason: isStable ? 'stable' : (hasTimedOut ? 'timeout' : 'pending')
+      });
+    }
+  };
+
+  // Arms the one-shot check for the earliest moment the wait can end: the
+  // settle window has passed and both clocks have been quiet long enough.
+  // A request in flight arms nothing; its end arms the check again.
+  const armWake = () => {
+    if (finished || pendingRequestCount > 0) return;
+    const windowEndsAt = endOnChange && domChangeCount > 0 ? startTime : startTime + minWait;
+    const at = Math.max(windowEndsAt, lastDOMChange + stableTime, lastNetworkActivity + networkQuietTime, lastMotion + restMs);
+    if (wakeTimer !== null) {
+      if (at === wakeAt) return;
+      clearTimeout(wakeTimer);
+    }
+    wakeAt = at;
+    wakeTimer = setTimeout(() => {
+      wakeTimer = null;
+      check(false);
+      armWake();
+    }, Math.max(1, at - Date.now()));
+  };
 
   // Track fetch requests with proper completion tracking
   window.fetch = function(...args) {
@@ -1308,6 +1399,7 @@ async function waitForPageStability(options = {}) {
     return originalFetch.apply(this, args).finally(() => {
       pendingRequestCount--;
       lastNetworkActivity = Date.now();
+      armWake();
     });
   };
 
@@ -1315,6 +1407,7 @@ async function waitForPageStability(options = {}) {
   XMLHttpRequest.prototype.open = function(...args) {
     networkRequestCount++;
     lastNetworkActivity = Date.now();
+    armWake();
     return originalXHROpen.apply(this, args);
   };
 
@@ -1326,6 +1419,7 @@ async function waitForPageStability(options = {}) {
     this.addEventListener('loadend', () => {
       pendingRequestCount--;
       lastNetworkActivity = Date.now();
+      armWake();
     }, { once: true });
 
     return originalXHRSend.apply(this, args);
@@ -1335,6 +1429,10 @@ async function waitForPageStability(options = {}) {
   const observer = new MutationObserver((mutations) => {
     // Filter out trivial changes (loading indicators, etc.)
     const significantMutations = mutations.filter(mutation => {
+      if (restsBy && mutation.attributeName === 'style') {
+        if (besideControl(mutation.target, settleWindow.before || {})) lastMotion = Date.now();
+        return false;
+      }
       if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
         const target = mutation.target;
         if (target.classList && (
@@ -1351,6 +1449,7 @@ async function waitForPageStability(options = {}) {
     if (significantMutations.length > 0) {
       domChangeCount += significantMutations.length;
       lastDOMChange = Date.now();
+      armWake();
     }
   });
 
@@ -1361,100 +1460,19 @@ async function waitForPageStability(options = {}) {
       attributes: true,
       attributeOldValue: false,
       characterData: true,
-      attributeFilter: ['class', 'id', 'data-state', 'aria-expanded', 'aria-hidden', 'aria-selected']
+      attributeFilter: ['class', 'id', 'data-state', 'aria-expanded', 'aria-hidden', 'aria-selected', ...(restsBy ? ['style'] : [])]
     });
+    if (restsBy) document.addEventListener('scroll', noteScroll, { capture: true, passive: true });
 
     return await new Promise((resolve) => {
-      const checkInterval = setInterval(() => {
-        const now = Date.now();
-        const totalTime = now - startTime;
-        const domStableFor = now - lastDOMChange;
-        const networkQuietFor = now - lastNetworkActivity;
-
-        // Check if both DOM and network are stable
-        const isDOMStable = domStableFor >= stableTime;
-        const isNetworkQuiet = networkQuietFor >= networkQuietTime && pendingRequestCount === 0;
-        const isStable = isDOMStable && isNetworkQuiet;
-        const hasTimedOut = totalTime >= maxWait;
-
-        // UI-ready override: if the target element is interactable, proceed even if network isn't quiet
-        if (uiReadySelector && isDOMStable && !isStable) {
-          try {
-            const readyEl = document.querySelector(uiReadySelector);
-            if (readyEl) {
-              const isReady = !readyEl.disabled &&
-                readyEl.getAttribute('aria-disabled') !== 'true' &&
-                getComputedStyle(readyEl).pointerEvents !== 'none' &&
-                readyEl.getBoundingClientRect().width > 0;
-              if (isReady) {
-                clearInterval(checkInterval);
-                observer.disconnect();
-                window.fetch = originalFetch;
-                XMLHttpRequest.prototype.open = originalXHROpen;
-                XMLHttpRequest.prototype.send = originalXHRSend;
-                resolve({
-                  stable: true,
-                  timedOut: false,
-                  domStableFor,
-                  networkQuietFor,
-                  pendingRequests: pendingRequestCount,
-                  waitTime: totalTime,
-                  domChangeCount,
-                  networkRequestCount,
-                  reason: 'ui_ready'
-                });
-                return;
-              }
-            }
-          } catch (e) { /* uiReadySelector check failed, fall through to normal logic */ }
-        }
-
-        if (isStable || hasTimedOut) {
-          clearInterval(checkInterval);
-          observer.disconnect();
-
-          // Restore original functions
-          window.fetch = originalFetch;
-          XMLHttpRequest.prototype.open = originalXHROpen;
-          XMLHttpRequest.prototype.send = originalXHRSend;
-
-          const result = {
-            stable: isStable,
-            timedOut: hasTimedOut && !isStable,
-            domStableFor,
-            networkQuietFor,
-            pendingRequests: pendingRequestCount,
-            waitTime: totalTime,
-            domChangeCount,
-            networkRequestCount,
-            reason: isStable ? 'stable' : (hasTimedOut ? 'timeout' : 'pending')
-          };
-
-          // Log for debugging
-          if (logger && FSB.sessionId) {
-            logger.logTiming(FSB.sessionId, 'WAIT', 'page_stability', totalTime, {
-              domChanges: domChangeCount,
-              networkRequests: networkRequestCount,
-              pendingRequests: pendingRequestCount,
-              stable: isStable
-            });
-          }
-
-          resolve(result);
-        }
-      }, 50);
+      resolveWait = resolve;
+      checkInterval = setInterval(() => check(false), 50);
+      armWake();
+      deadlineTimer = setTimeout(() => check(true), maxWait);
 
       // Safety timeout
-      setTimeout(() => {
-        clearInterval(checkInterval);
-        observer.disconnect();
-
-        // Restore original functions
-        window.fetch = originalFetch;
-        XMLHttpRequest.prototype.open = originalXHROpen;
-        XMLHttpRequest.prototype.send = originalXHRSend;
-
-        resolve({
+      safetyTimer = setTimeout(() => {
+        finish({
           stable: false,
           timedOut: true,
           domStableFor: Date.now() - lastDOMChange,
@@ -1469,10 +1487,10 @@ async function waitForPageStability(options = {}) {
     });
   } catch (error) {
     // Ensure restoration on error
+    finished = true;
     observer.disconnect();
-    window.fetch = originalFetch;
-    XMLHttpRequest.prototype.open = originalXHROpen;
-    XMLHttpRequest.prototype.send = originalXHRSend;
+    if (restsBy) document.removeEventListener('scroll', noteScroll, true);
+    restore();
 
     return {
       stable: false,
@@ -1484,9 +1502,196 @@ async function waitForPageStability(options = {}) {
   }
 }
 
+// Whether a node is the page's, beside the control an action is on.
+function besideControl(node, before) {
+  return !!node && !(before.control && before.control.contains(node))
+    && !(typeof FSB.isFsbNode === 'function' && FSB.isFsbNode(node));
+}
+
+/**
+ * Whether a transition or an animation that began with an action still runs:
+ * a dialog that fades in, a drawer, a fold. Neither the DOM nor a request
+ * says when it ends. Until then a page may ignore the next click (Bootstrap
+ * does), and a picture shows it half way. `before` is what the action's
+ * window noted, { clock, control }. What moves on the control itself (a
+ * ripple, a chevron), what never ends, and a change of colour do not count.
+ */
+function fsbPageMoves(before) {
+  if (!before || typeof document.getAnimations !== 'function') return false;
+  try {
+    return document.getAnimations().some((animation) => animation.playState === 'running'
+      && (animation.startTime === null || animation.startTime > before.clock)
+      && !/color|shadow|outline|fill|stroke|background/.test(animation.transitionProperty || '')
+      && !!animation.effect && Number.isFinite(animation.effect.getComputedTiming().endTime)
+      && besideControl(animation.effect.target, before));
+  } catch (e) {
+    return false;
+  }
+}
+
+/** Whether this document is hidden (a background tab or a minimised window). */
+function fsbDocumentHidden() {
+  return typeof document !== 'undefined' && !!document && document.visibilityState === 'hidden';
+}
+
+/**
+ * Resolves on a new task, posted through a MessageChannel. A hidden page
+ * throttles deeply nested timers (see waitForPageStability), and a message
+ * task is not a timer, so timers set after it start at the first nesting
+ * level again. Without MessageChannel it resolves at once.
+ */
+function fsbNextTask() {
+  if (typeof MessageChannel !== 'function') return Promise.resolve();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+
+/**
+ * For an action that has waited out its last wait and does not see its effect.
+ * With adaptive waits that wait is short, so the effect may still be on its
+ * way (a request's answer, a timer). This waits for the page to change and go
+ * quiet again, or for the end of the window an action waits without adaptive
+ * waits (fullMs, counted from the first wait), and resolves true: judge again.
+ * It resolves false at once when there is nothing left to wait for (no
+ * adaptive window, or the window has passed), so a caller loops on it:
+ *
+ *   while (!seen && await fsbAwaitLateEffect()) seen = judge();
+ *
+ * An action whose effect shows answers early; one that reports no effect has
+ * looked for as long as it did before. What counts as showing is up to
+ * fsbEffectReached.
+ */
+async function fsbAwaitLateEffect() {
+  const settleWindow = typeof FSB !== 'undefined' && FSB ? FSB._mcpSettleWindow : null;
+  if (!settleWindow || typeof settleWindow !== 'object') return false;
+  const fullMs = Number(settleWindow.fullMs);
+  const startedAt = Number(settleWindow.startedAt);
+  if (!Number.isFinite(fullMs) || !Number.isFinite(startedAt)) return false;
+  const left = startedAt + fullMs - Date.now();
+  if (left <= 0) return false;
+  const quietMs = Number.isFinite(settleWindow.quietMs) ? settleWindow.quietMs : 200;
+  await waitForPageStability({
+    // A page that keeps changing ends the wait a second after the action,
+    // as it ends an action's wait without adaptive waits.
+    maxWait: Math.max(left, startedAt + 1000 - Date.now()),
+    stableTime: quietMs,
+    minWait: left,
+    settle: 'late'
+  });
+  return true;
+}
+
+/**
+ * Whether what an action did has reached the page, so that with adaptive
+ * waits it may answer before its window ends. A sign on the control itself (a
+ * class, focus, a pressed, selected or expanded state, "Save" that now says
+ * "Saving") is often only the first half: the content follows from a timer, a
+ * socket or the end of a transition, and no request announces it. A loading
+ * sign that was not there before says the same. An action that has seen no
+ * more than that looks on (fsbAwaitLateEffect).
+ */
+function fsbEffectReached(preState, postState, changes) {
+  if (!changes) return false;
+  if (changes.navigationStarted) return true;
+  const before = pageBesideControl.get(preState);
+  const after = pageBesideControl.get(postState);
+  if (!before || !after) {
+    return !!(changes.contentChanged || changes.elementCountChanged || changes.relatedVisibilityChanged);
+  }
+  if (after.loading > before.loading) return false;
+  // As much as detectChanges asks for.
+  if (Math.abs(after.words - before.words) > 10 || Math.abs(after.elements - before.elements) > 2) return true;
+  // A part beside the control that shows now, or is gone. One whose height or
+  // opacity has changed may still be opening, or fading out for another.
+  return (postState.relatedElements || []).some((now, i) => {
+    const then = (preState.relatedElements || [])[i];
+    return !!then && then.tagName === now.tagName
+      && (then.display !== now.display || then.visibility !== now.visibility || then.ariaHidden !== now.ariaHidden);
+  });
+}
+
+/**
+ * For an action that does not judge its effect itself: after its last wait,
+ * looks on until the effect has reached the page or the window has passed.
+ * preState is the state from before the action, or null without a window.
+ */
+async function fsbAwaitEffect(preState, element, actionType) {
+  if (!preState) return;
+  for (;;) {
+    const postState = captureActionState(element, actionType);
+    if (fsbEffectReached(preState, postState, detectChanges(preState, postState))) return;
+    if (!(await fsbAwaitLateEffect())) return;
+  }
+}
+
+// A browser glides over this many pixels within the 450 ms an action used to
+// wait (Chrome: the root of the distance, in sixtieths of a second). Over a
+// long page it glides for a second and a half.
+const GLIDE_PIXELS = 700;
+
+/**
+ * Resolves once the element has come to rest after a scroll, after maxMs at
+ * the latest. A glide changes nothing in the DOM, so waitForPageStability
+ * takes a page in the middle of one for a quiet page.
+ */
+async function fsbAwaitScrollEnd(element, maxMs = 1000) {
+  if (fsbDocumentHidden()) return;
+  const position = () => {
+    const rect = element.getBoundingClientRect();
+    return [rect.top, rect.left];
+  };
+  const startedAt = Date.now();
+  let last = position();
+  let moved = false;
+  let still = 0;
+  // Two still samples, for a glide that has not begun; one once it has moved.
+  while (still < (moved ? 1 : 2) && Date.now() - startedAt < maxMs) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const now = position();
+    if (now.every((value, i) => Math.abs(value - last[i]) < 1)) still++;
+    else { still = 0; moved = true; }
+    last = now;
+  }
+}
+
 // =============================================================================
 // END ACTION VERIFICATION UTILITIES
 // =============================================================================
+
+// check_box on an element with a checked state but no `checked` to set: a
+// switch or box the page draws itself, which keeps it in aria-checked, or the
+// label of a box the page hides. A click is what changes these.
+const CLICKED_BOX_SELECTOR = '[role="checkbox"], [role="switch"], [role="radio"], [role="menuitemcheckbox"], [role="menuitemradio"]';
+
+// Whether such an element is checked; null when it is not one.
+function clickedBoxState(element) {
+  const control = element && element.localName === 'label' ? element.control : null;
+  if (control && (control.type === 'checkbox' || control.type === 'radio')) return control.checked;
+  if (!element || typeof element.matches !== 'function' || !element.matches(CLICKED_BOX_SELECTOR)) return null;
+  return element.getAttribute('aria-checked') === 'true';
+}
+
+async function toggleByClick(element, selector, wasChecked) {
+  const clicked = await tools.click({ selector });
+  if (clicked.success === false && !clicked.mayHaveExecuted) {
+    return buildFailureReport('toggleCheckbox', selector, element, clicked.error || 'The click did not reach the element');
+  }
+  // The page may have drawn it anew.
+  const state = () => clickedBoxState(element.isConnected ? element : FSB.querySelectorWithShadow(selector));
+  let checked = state();
+  while (checked === wasChecked && await fsbAwaitLateEffect()) checked = state();
+  if (checked === null || checked === wasChecked) {
+    const error = checked === null ? 'It was clicked, and is no longer on the page.' : `It was clicked, but it is still ${wasChecked ? 'checked' : 'unchecked'}.`;
+    return { ...buildFailureReport('toggleCheckbox', selector, element, error), outcome: 'unknown', mayHaveExecuted: true };
+  }
+  return { success: true, checked, selector, hadEffect: true, verification: { verified: true, reason: `It is now ${checked ? 'checked' : 'unchecked'}.`, changes: clicked.verification?.changes } };
+}
 
 /**
  * Generic ARIA binary state pre-check.
@@ -1589,26 +1794,228 @@ async function waitForStability(profile = 'click', overrides = {}) {
   return waitForPageStability({ ...base, ...overrides });
 }
 
+// What a person presses. A click handler the page added by script shows only in
+// the pointer, so an element with that pointer counts too (textMatchRank).
+const PRESSABLE = 'a, button, summary, label, select, option, [onclick], [role="button"], [role="link"], [role="tab"], '
+  + '[role="option"], [role="combobox"], [role="checkbox"], [role="radio"], [role="switch"], [role="treeitem"], [role^="menuitem"]';
+
+// What a node is drawn in: the slot a web component shows it in, else its
+// parent, and past a shadow root the component that has it.
+const drawnIn = (node) => node.assignedSlot || node.parentNode || node.host;
+
+// A label without its case, line breaks and trimmings: "Next \u203a" and
+// "More..." read as next and more.
+function plainLabel(value) {
+  const line = String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return line.replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '') || line;
+}
+
 /**
- * Find the submit button within a form element using priority-ordered selectors.
- * Priority: button[type=submit] > input[type=submit] > last non-reset button > input[type=image]
- * @param {HTMLFormElement} formElement - The form to search within
- * @returns {HTMLElement|null} The submit button or null if not found
+ * How well an element that contains `words` answers a click on them:
+ * 0 a control with nothing but them on it, 1 a whole part of what is on a
+ * control (the title on a card), 2 a control with them in a longer label,
+ * 3 other text that is nothing but them, 4 a longer text.
+ * @param {Element} element
+ * @param {string} words - as plainLabel() writes them
+ * @param {(node: Element) => string} label - what a node shows, written so too
+ * @returns {number}
  */
-function findSubmitButton(formElement) {
-  if (!formElement) return null;
-  // Priority 1: explicit submit buttons
-  const explicitSubmit = formElement.querySelector('button[type="submit"], input[type="submit"]');
-  if (explicitSubmit && !explicitSubmit.disabled) return explicitSubmit;
-  // Priority 2: last non-reset, non-button-type button (common pattern)
-  const buttons = formElement.querySelectorAll('button:not([type="reset"]):not([type="button"])');
-  for (let i = buttons.length - 1; i >= 0; i--) {
-    if (!buttons[i].disabled) return buttons[i];
+function textMatchRank(element, words, label) {
+  let control = null;
+  let node = (element.shadowRoot && [...element.childNodes].find((child) => child.assignedSlot)) || element;
+  for (; node && node !== document.body && !control; node = drawnIn(node)) {
+    if (node.nodeType === Node.ELEMENT_NODE && node.matches(PRESSABLE)) control = node;
   }
-  // Priority 3: input[type=image] (rare submit variant)
-  const imageSubmit = formElement.querySelector('input[type="image"]');
-  if (imageSubmit && !imageSubmit.disabled) return imageSubmit;
-  return null;
+  if (!control && window.getComputedStyle(element).cursor === 'pointer') control = element;
+  const whole = label(element) === words;
+  if (!control) return whole ? 3 : 4;
+  // A closed dropdown can hold the words in an option it does not show.
+  if (control.tagName === 'SELECT' && !label(control).includes(words)) return 4;
+  if (label(control) === words) return 0;
+  return whole ? 1 : 2;
+}
+
+/**
+ * What a person sees of a page right now, by hit tests. A click presses a
+ * covered element all the same, so with a dialog open the choice between two
+ * matches must not fall on the one behind it.
+ * @returns {{shown: (element: Element) => boolean, behind: (element: Element) => boolean}}
+ */
+function pageSight() {
+  const { innerWidth: width, innerHeight: height } = window;
+  // A canvas editor's layers lie over its own controls (checkElementReceivesEvents).
+  const layered = !!(FSB.isCanvasBasedEditor && FSB.isCanvasBasedEditor());
+  const showsAt = (element, x, y) => {
+    const hit = FSB.deepElementFromPoint(x, y);
+    return !!hit && (FSB.isFsbElement(hit) || FSB.composedContains(element, hit) || FSB.composedContains(hit, element));
+  };
+  const shown = (element) => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    return x >= 0 && x < width && y >= 0 && y < height && (layered || showsAt(element, x, y));
+  };
+
+  // The innermost node that fills all four corners of the window: the page's
+  // own frame, or the backdrop of a dialog over it.
+  let front;
+  const findFront = () => {
+    let common = null;
+    for (const [x, y] of [[0.03, 0.03], [0.97, 0.03], [0.03, 0.97], [0.97, 0.97]]) {
+      const chain = [];
+      for (let node = FSB.deepElementFromPoint(width * x, height * y); node; node = drawnIn(node)) chain.push(node);
+      common = common ? common.filter((node) => chain.includes(node)) : chain;
+    }
+    return common[0] || null;
+  };
+  // Whether the part of a node inside the window is covered; null without one.
+  const covered = (node) => {
+    const rect = node.getBoundingClientRect();
+    const left = Math.max(rect.left, 0);
+    const top = Math.max(rect.top, 0);
+    const wide = Math.min(rect.right, width) - left;
+    const high = Math.min(rect.bottom, height) - top;
+    if (wide < 1 || high < 1) return null;
+    return ![[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]
+      .some(([x, y]) => showsAt(node, left + wide * x, top + high * y));
+  };
+  // An element far down the page is behind a dialog when the part of the page
+  // it belongs to is. A button under a cookie banner is behind nothing: the
+  // page still shows in the corners, and scrolling brings the button out.
+  const known = new Map();
+  const behind = (element) => {
+    if (layered) return false;
+    if (front === undefined) front = findFront();
+    if (!front || FSB.composedContains(front, element)) return false;
+    for (let node = element; node && node !== document.body; node = drawnIn(node)) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      if (!known.has(node)) known.set(node, covered(node));
+      if (known.get(node) !== null) return known.get(node);
+    }
+    return false;
+  };
+  return { shown, behind };
+}
+
+/**
+ * Find the element whose rendered text contains `text`. Only the innermost
+ * matches with a size count. What an open dialog covers comes last. A control
+ * comes before plain text and a whole label before part of one (textMatchRank);
+ * among equals the first one in view, else the first on the page. The content
+ * of an open shadow root counts where its host sits; closed roots stay private
+ * to their page.
+ * @param {string} text
+ * @returns {{element: Element|null, candidateCount: number}}
+ */
+function findVisibleElementByText(text) {
+  const searchText = String(text || '').toLowerCase();
+  const candidates = [];
+  if (!searchText || !document.body) return { element: null, candidateCount: 0 };
+
+  // innerText is the text as drawn. It is empty for SVG text and for a part of
+  // the page Chrome has not laid out yet (content-visibility: auto); there the
+  // element's own text stands in. Text in a hidden child never counts.
+  // Found live: a closed search box still held its suggestions, so it matched
+  // the words just searched for and took the click meant for the first result.
+  const shownText = (node) => {
+    if (node.innerText) return node.innerText;
+    let own = '';
+    for (const child of node.childNodes) if (child.nodeType === Node.TEXT_NODE) own += child.data;
+    return own;
+  };
+
+  const MAX_SHADOW_DEPTH = 8;
+  const collect = (scope, depth) => {
+    const descends = (node) => depth < MAX_SHADOW_DEPTH && !!node.shadowRoot
+      && !(typeof FSB.isFsbElement === 'function' && FSB.isFsbElement(node));
+    // TreeWalker visits elements in page order. A match is recorded as it is
+    // visited; the walker returns only hosts, whose roots are searched before
+    // the walk moves past them.
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (node) => {
+        // Skip invisible containers early
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+          return NodeFilter.FILTER_REJECT; // Skip node and its children
+        }
+        if (shownText(node).toLowerCase().includes(searchText)) candidates.push(node);
+        return descends(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      }
+    });
+    let host;
+    while ((host = walker.nextNode())) {
+      collect(host.shadowRoot, depth + 1);
+    }
+  };
+  collect(document.body, 0);
+
+  // The most specific matches, in page order: the innermost element around each
+  // occurrence of the text. Matches inside an element follow it directly, so
+  // the next one tells whether it is innermost.
+  const holds = (outer, inner) => {
+    for (let node = inner; node; node = node.parentNode || node.host) if (node === outer) return true;
+    return false;
+  };
+  const sized = candidates
+    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+    .filter(({ rect }) => rect.width > 0 && rect.height > 0);
+  const innermost = sized.filter(({ element }, i) => i + 1 === sized.length || !holds(element, sized[i + 1].element));
+  // Found live: the first match on screen was a sentence, "click logout below",
+  // above the Logout button, and for "More" a story titled "... any more". And
+  // with "Delete" on every row, the first one was behind the open question
+  // whether to delete.
+  let match = innermost[0];
+  if (innermost.length > 1) {
+    const labels = new Map();
+    const label = (node) => {
+      if (!labels.has(node)) labels.set(node, plainLabel(node.tagName === 'SELECT' ? node.selectedOptions[0]?.text : shownText(node)));
+      return labels.get(node);
+    };
+    const words = plainLabel(searchText);
+    const sight = pageSight();
+    let best = Infinity;
+    for (const candidate of innermost) {
+      const rank = textMatchRank(candidate.element, words, label);
+      // Found live: the last match on a page of results sat 8,000 px down, and
+      // the click scrolled all the way there past the one the user could see.
+      // So ranks 0 and 1 are equals here: the title on a card in view beats the
+      // same words on a link far away.
+      const seen = sight.shown(candidate.element);
+      const place = (!seen && sight.behind(candidate.element) ? 1000 : 0) + Math.max(rank, 1) * 100 + (seen ? 0 : 10) + rank;
+      if (place < best) {
+        best = place;
+        match = candidate;
+      }
+    }
+  }
+  return { element: match ? match.element : null, candidateCount: candidates.length };
+}
+
+/**
+ * The element to act on after readiness scrolled the page. Scrolling moves
+ * nodes and does not replace them, so the node already found stays the target
+ * while it is in the page. A snapshot ref names one node and is never
+ * re-targeted. Anything else is looked up again with `reresolve`.
+ * @param {Element|null} element
+ * @param {Object} params
+ * @param {function(): (Element|null)} reresolve
+ * @returns {{element: Element|null, error?: string}}
+ */
+function refetchAfterScroll(element, params, reresolve) {
+  if (element && element.isConnected) return { element };
+  if (params && params.ref) {
+    return {
+      element: null,
+      error: `Element became stale after scrolling: ref "${params.ref}" no longer names a node on the page. Take a new snapshot and use its refs.`
+    };
+  }
+  let again = null;
+  try {
+    again = reresolve();
+  } catch (_error) {
+    again = null;
+  }
+  return again ? { element: again } : { element: null, error: 'Element became stale after scrolling' };
 }
 
 /**
@@ -1663,6 +2070,64 @@ function detectSiteSearchInput() {
   }
 
   return null;
+}
+
+const SIMULATED_ENTER_WARNING = 'Enter was sent as a simulated key event, which pages can ignore: a form does not submit on it.';
+
+// The element holds the focus, looking through open shadow roots.
+function holdsFocus(element) {
+  let active = document.activeElement;
+  while (active && active !== element && active.shadowRoot && active.shadowRoot.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active === element;
+}
+
+/**
+ * Press Enter on a focused element as a person would. Only a trusted Enter
+ * submits a form implicitly or activates the focused control, so the key goes
+ * through the debugger, as press_key sends it. Where that cannot happen (no
+ * extension messaging, a subframe, an element that cannot take the focus, or
+ * a background tab whose page FSB does not keep visible), one simulated Enter
+ * is sent instead and the result carries a warning. The caller focuses the
+ * element first.
+ *
+ * @returns {Promise<Object>} { trusted, warning? } once Enter was sent, or
+ *   { unknown } holding a result to return as it is: the key may or may not
+ *   have reached the page.
+ */
+async function sendEnterKey(element) {
+  const simulate = (warning) => {
+    element.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
+    }));
+    element.dispatchEvent(new KeyboardEvent('keyup', {
+      key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
+    }));
+    return { trusted: false, warning };
+  };
+  let topFrame = false;
+  try { topFrame = window.top === window; } catch (_) { topFrame = false; }
+  const canSendTrusted = topFrame && holdsFocus(element)
+    && typeof chrome !== 'undefined' && !!chrome.runtime && typeof chrome.runtime.sendMessage === 'function'
+    && typeof tools !== 'undefined' && typeof tools.keyPress === 'function';
+  if (!canSendTrusted) return simulate(SIMULATED_ENTER_WARNING);
+  const result = await tools.keyPress({ key: 'Enter', useDebuggerAPI: true });
+  if (result && result.success === true) {
+    if (result.method === 'debuggerAPI') return { trusted: true };
+    // When the debugger refused, keyPress already sent the simulated events.
+    // Where the browser has no trusted keys (Safari), it also carried out
+    // what Enter does: a form submitted, or a control clicked.
+    if (result.defaultAction === 'submit' || result.defaultAction === 'click') {
+      return { trusted: false, defaultAction: result.defaultAction };
+    }
+    return { trusted: false, warning: SIMULATED_ENTER_WARNING };
+  }
+  if (result && (result.outcome === 'unknown' || result.mayHaveExecuted === true)) return { unknown: result };
+  if (result && result.code === 'TAB_NOT_FOREGROUND') {
+    return simulate(`${SIMULATED_ENTER_WARNING} ${result.error || ''}`.trim());
+  }
+  return simulate(SIMULATED_ENTER_WARNING);
 }
 
 // Google Sheets signed-in-tab UI transport. Pure range/value shaping lives in
@@ -2236,6 +2701,53 @@ async function sheetsRenameSpreadsheet(title) {
   } catch (_error) { /* legacy rename remains best-effort */ }
 }
 
+const SELECT_OPTIONS_LISTED = 20;
+
+/**
+ * The option of a select that select_option means. `value` may be the
+ * option's value or the text a person sees, `text` the text alone; the exact
+ * match wins, and spaces and case are ignored only when there is none.
+ * @param {HTMLSelectElement} select
+ * @param {Object} params - value, index or text, the first of them given
+ * @returns {{ option: HTMLOptionElement|null, index: number, asked: string }}
+ */
+function findSelectOption(select, params) {
+  const options = Array.from(select.options);
+  const found = (option, asked) => ({ option: option || null, index: option ? options.indexOf(option) : -1, asked });
+  if (params.value === undefined && params.index !== undefined) {
+    return found(options[Number(params.index)], `index ${params.index}`);
+  }
+  const raw = String(params.value !== undefined ? params.value : params.text);
+  const readings = [(option) => option.text, (option) => option.label];
+  if (params.value !== undefined) readings.unshift((option) => option.value);
+  const trimmed = (text) => String(text ?? '').trim();
+  const folded = (text) => trimmed(text).replace(/\s+/g, ' ').toLowerCase();
+  for (const same of [
+    (text) => text === raw,
+    (text) => trimmed(text) === trimmed(raw),
+    (text) => folded(text) === folded(raw)
+  ]) {
+    for (const read of readings) {
+      const option = options.find((candidate) => same(read(candidate)));
+      if (option) return found(option, `"${raw}"`);
+    }
+  }
+  return found(null, `"${raw}"`);
+}
+
+/** The options of a select as an agent can ask for them, the first 20. */
+function listSelectOptions(select) {
+  const options = Array.from(select.options);
+  const listed = options.slice(0, SELECT_OPTIONS_LISTED).map((option) => {
+    const text = String(option.text ?? '').trim().substring(0, 80);
+    const value = String(option.value ?? '').substring(0, 80);
+    return value === text ? `"${text}"` : `"${text}" (value "${value}")`;
+  });
+  if (listed.length === 0) return 'The dropdown has no options.';
+  const more = options.length - listed.length;
+  return `Options: ${listed.join(', ')}${more > 0 ? `, and ${more} more` : ''}.`;
+}
+
 // Tool functions for browser automation
 const tools = {
   // Scroll the page - supports direction ("up"/"down") or raw amount
@@ -2247,7 +2759,9 @@ const tools = {
     } else {
       amount = params.amount || 300;
     }
-    window.scrollBy(0, amount);
+    // Instant also where the page's CSS asks for smooth scrolling: the answer
+    // says where the page is, and a glide would still be on its way there.
+    window.scrollBy({ top: amount, behavior: 'instant' });
     await waitForStability('scroll');
     const pageHeight = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
     const maxScroll = pageHeight - window.innerHeight;
@@ -2264,15 +2778,15 @@ const tools = {
 
   // Scroll to top of page
   scrollToTop: async () => {
-    window.scrollTo(0, 0);
-    await waitForStability('scroll');
-    return { success: true, scrollY: 0, atTop: true };
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    await waitForStability('scroll', { settle: 'action' });
+    return { success: true, scrollY: window.scrollY, atTop: window.scrollY <= 0 };
   },
 
   // Scroll to bottom of page
   scrollToBottom: async () => {
-    window.scrollTo(0, document.body.scrollHeight);
-    await waitForStability('scroll');
+    window.scrollTo({ top: document.body.scrollHeight, left: 0, behavior: 'instant' });
+    await waitForStability('scroll', { settle: 'action' });
     return { success: true, scrollY: window.scrollY, atBottom: true };
   },
 
@@ -2283,8 +2797,15 @@ const tools = {
     const element = document.querySelector(selector);
     if (!element) return { success: false, error: `Element not found: ${selector}` };
     const position = params.position || 'center';
-    element.scrollIntoView({ behavior: 'smooth', block: position === 'center' ? 'center' : 'start' });
-    await waitForStability('scroll');
+    const from = element.getBoundingClientRect();
+    const distance = position === 'center' ? from.top + from.height / 2 - window.innerHeight / 2 : from.top;
+    element.scrollIntoView({
+      // A glide the answer can wait out; further away, a jump.
+      behavior: Math.abs(distance) > GLIDE_PIXELS ? 'instant'
+        : typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth',
+      block: position === 'center' ? 'center' : 'start'
+    });
+    await Promise.all([fsbAwaitScrollEnd(element), waitForStability('scroll', { settle: 'action' })]);
     const rect = element.getBoundingClientRect();
     const inViewport = rect.top >= 0 && rect.bottom <= window.innerHeight;
     return { success: true, scrollY: window.scrollY, elementInViewport: inViewport };
@@ -2317,68 +2838,15 @@ const tools = {
     // This handles dynamic apps (LinkedIn/Ember, Facebook/React) where IDs
     // regenerate and CSS classes are shared across list items.
     if (params.text && typeof params.text === 'string') {
-      const searchText = params.text.toLowerCase();
-      const candidates = [];
-
-      // Use TreeWalker for efficient traversal of all elements
-      const walker = document.createTreeWalker(
-        document.body,
-        NodeFilter.SHOW_ELEMENT,
-        {
-          acceptNode: (node) => {
-            // Skip invisible containers early
-            const style = window.getComputedStyle(node);
-            if (style.display === 'none' || style.visibility === 'hidden') {
-              return NodeFilter.FILTER_REJECT; // Skip node and its children
-            }
-            // Check if this element's own text content matches
-            // Use innerText (rendered text only) for accuracy
-            const nodeText = (node.innerText || node.textContent || '').toLowerCase();
-            if (nodeText.includes(searchText)) {
-              return NodeFilter.FILTER_ACCEPT;
-            }
-            return NodeFilter.FILTER_SKIP; // Skip node but check children
-          }
-        }
-      );
-
-      let node;
-      while ((node = walker.nextNode())) {
-        candidates.push(node);
-      }
-
-      // Find the most specific match: prefer the deepest (most nested) element
-      // whose text matches, as it is closest to the actual text content.
-      // Filter for visibility: non-zero dimensions.
-      let textMatchElement = null;
-      for (let i = candidates.length - 1; i >= 0; i--) {
-        const el = candidates[i];
-        const rect = el.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          textMatchElement = el;
-          break;
-        }
-      }
-
-      // D-05: If no "deepest visible" found, fall back to first visible match
-      if (!textMatchElement) {
-        for (const el of candidates) {
-          const rect = el.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0) {
-            textMatchElement = el;
-            break;
-          }
-        }
-      }
+      const textSearch = findVisibleElementByText(params.text);
+      const textMatchElement = textSearch.element;
 
       if (textMatchElement) {
         // Found element by text -- skip the selector cascade and proceed
-        // directly to the readiness/click logic below.
+        // directly to the readiness/click logic below. The marker below only
+        // reports how the element was found; it is never queried.
         element = textMatchElement;
         selectorUsed = `[text-match: "${params.text}"]`;
-        // Cache element for potential re-use
-        const textSelector = `[text-match-${Date.now()}]`;
-        FSB.elementCache?.set(textSelector, element);
       } else {
         // No visible element matches the text
         actionRecorder.record(null, 'click', params, {
@@ -2394,10 +2862,10 @@ const tools = {
         });
         return {
           success: false,
-          error: `No visible element found containing text "${params.text}". ${candidates.length} hidden/zero-dimension elements matched. Try scrolling the page or using a CSS selector instead.`,
+          error: `No visible element found containing text "${params.text}". ${textSearch.candidateCount} hidden/zero-dimension elements matched. Try scrolling the page or using a CSS selector instead.`,
           tool: 'click',
           textSearched: params.text,
-          hiddenMatches: candidates.length
+          hiddenMatches: textSearch.candidateCount
         };
       }
     }
@@ -2484,13 +2952,15 @@ const tools = {
             if (!element.isConnected) {
               return buildFailureReport('click', selectorUsed, null, 'Element no longer in DOM');
             }
-            if (selectorUsed && !selectorUsed.startsWith('[text-match:') &&
+            if (selectorUsed && !selectorUsed.startsWith('[text-match:') && !params.ref &&
                 FSB.querySelectorWithShadow(selectorUsed) !== element) {
               return buildFailureReport('click', selectorUsed, null, 'Selector changed before click');
             }
+            const preState = FSB._mcpSettleWindow ? captureActionState(element, 'click') : null;
             clickDispatched = true;
             element.click();
-            await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+            await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
+            await fsbAwaitEffect(preState, element, 'click');
             return {
               success: true,
               clicked: params.selector,
@@ -2524,9 +2994,13 @@ const tools = {
 
     // Re-fetch element after scroll (may have become stale)
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(selectorUsed);
+      const foundByText = !!selectorUsed && selectorUsed.startsWith('[text-match:');
+      const refetched = refetchAfterScroll(element, params, () => (foundByText
+        ? findVisibleElementByText(params.text).element
+        : FSB.querySelectorWithShadow(selectorUsed)));
+      element = refetched.element;
       if (!element) {
-        return buildFailureReport('click', params.selector, null, 'Element became stale after scrolling');
+        return buildFailureReport('click', params.selector, null, refetched.error);
       }
     }
 
@@ -2538,7 +3012,9 @@ const tools = {
       if (!element.isConnected) {
         return buildFailureReport('click', params.selector, null, 'Element no longer in DOM');
       }
-      if (selectorUsed && !selectorUsed.startsWith('[text-match:') &&
+      // A ref names one node, so a different first match for its generated
+      // selector says nothing about it.
+      if (selectorUsed && !selectorUsed.startsWith('[text-match:') && !params.ref &&
           FSB.querySelectorWithShadow(selectorUsed) !== element) {
         return buildFailureReport('click', selectorUsed, null, 'Selector changed before click');
       }
@@ -2606,11 +3082,17 @@ const tools = {
       element.dispatchEvent(new MouseEvent('click', mouseEventInit));
 
       // VERIFY-04: Wait for page stability (REPLACE fixed 300ms with dynamic stability detection)
-      await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+      await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
 
       // VERIFY-04: Capture post-state and verify using SHARED utilities
-      const postState = captureActionState(element, 'click');
-      const verification = verifyActionEffect(preState, postState, 'click');
+      let postState;
+      let verification;
+      let hadEffect;
+      // Judged again while the effect, or its second half, may still be on its
+      // way (adaptive waits, fsbEffectReached); once, as before, without them.
+      do {
+      postState = captureActionState(element, 'click');
+      verification = verifyActionEffect(preState, postState, 'click');
 
       // Check for loading indicators (not captured by standard verification)
       const loadingDetected = !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]');
@@ -2639,7 +3121,7 @@ const tools = {
         element.classList.contains('mat-mdc-select') ||
         element.classList.contains('mat-mdc-autocomplete-trigger') ||
         (element.getAttribute('role') === 'combobox' && element.tagName.startsWith('MAT-'));
-      const hadEffect = isCanvasTarget
+      hadEffect = isCanvasTarget
         ? true
         : isAngularCombobox
           ? (verification.changes?.ariaExpandedChanged || verification.changes?.classChanged ||
@@ -2647,10 +3129,12 @@ const tools = {
           : isCheckableElement
             ? (verification.changes?.checkedChanged || verification.changes?.ariaExpandedChanged || verification.verified)
             : isAnchorElement
-              ? (verification.changes?.urlChanged || verification.changes?.contentChanged ||
+              ? (verification.changes?.urlChanged || verification.changes?.navigationStarted ||
+                 verification.changes?.contentChanged ||
                  verification.changes?.elementCountChanged || verification.changes?.ariaExpandedChanged ||
                  verification.changes?.relatedVisibilityChanged || loadingDetected || toggledState || false)
               : (verification.verified || loadingDetected);
+      } while (!(hadEffect && fsbEffectReached(preState, postState, verification.changes)) && await fsbAwaitLateEffect());
 
       // CRITICAL FIX: Return success=false when click has no effect
       // This prevents AI from continuing after failed clicks
@@ -2731,166 +3215,6 @@ const tools = {
     }
   },
 
-  // Click on search result links (Google, Bing, DuckDuckGo, etc.)
-  clickSearchResult: async (params) => {
-    logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'start', params);
-
-    // Detect "no results" pages before attempting to click
-    const noResultsDetected = FSB.detectSearchNoResults();
-    if (noResultsDetected) {
-      logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'no_results_page', { message: noResultsDetected });
-      return {
-        success: false,
-        error: `Search returned no results: ${noResultsDetected}`,
-        noResults: true,
-        suggestion: 'Try a different search query with fewer or different keywords'
-      };
-    }
-
-    // Common selectors for search result links across different search engines
-    // NOTE: Modern Google uses "a > h3" structure (link contains heading), not "h3 > a"
-    const searchResultSelectors = [
-      // Google search results - MODERN STRUCTURE (link contains heading)
-      'a[href] h3',                     // Link contains H3 heading (current Google structure)
-      'a[href] h2',                     // Link contains H2 heading
-      '.yuRUbf a',                      // Current Google result container
-      '.g a[href]:not([href*="google"])', // Result links (not Google's own links)
-      '#search a[jsname]',              // Google's JS-rendered results (only within search container)
-
-      // Google search results - LEGACY STRUCTURE (heading contains link)
-      'h3 a',                           // Older Google: H3 contains link
-      '.rc .r a',                       // Older Google format
-
-      // Bing search results
-      '.b_algo h2 a',                   // Bing main results
-      '.b_title a',                     // Bing title links
-
-      // DuckDuckGo results
-      '.result__a',                     // DuckDuckGo results
-      '.result__title a',               // DuckDuckGo title links
-
-      // Generic patterns - handles various search engines
-      '[role="listitem"] a[href]',     // Accessible list-based results
-      '[data-testid*="result"] a',     // Test ID patterns
-      '.search-result a',               // Generic search result class
-      '.result a',                      // Generic result class
-      'article a[href]',                // Article-based results
-
-      // If specific text is provided, try to match it
-      params.text ? `a:contains("${params.text}")` : null,
-      params.domain ? `a[href*="${params.domain}"]` : null
-    ].filter(Boolean);
-
-    // Try primary selector if provided
-    if (params.selector) {
-      const element = FSB.querySelectorWithShadow(params.selector);
-      if (element && element.tagName === 'A') {
-        element.click();
-        return {
-          success: true,
-          clicked: params.selector,
-          href: element.href,
-          text: element.textContent?.trim().substring(0, 100)
-        };
-      }
-    }
-
-    // Try to find the nth result if index is specified
-    if (params.index !== undefined) {
-      // Include both modern (a > h3) and legacy (h3 > a) patterns for maximum compatibility
-      const allResults = document.querySelectorAll('a[href] h3, h3 a, .yuRUbf a, .b_algo h2 a, .result__a');
-      if (allResults[params.index]) {
-        const result = allResults[params.index];
-        result.click();
-        return {
-          success: true,
-          clicked: `Result #${params.index + 1}`,
-          href: result.href,
-          text: result.textContent?.trim().substring(0, 100)
-        };
-      }
-    }
-
-    // CRITICAL FIX: Improved search result click logic
-    // Try each selector to find a clickable result
-    for (const selector of searchResultSelectors) {
-      try {
-        const elements = document.querySelectorAll(selector);
-
-        // FIXED: Better filtering logic - don't filter out legitimate nested Google links
-        const visibleLinks = Array.from(elements).filter(el => {
-          if (el.tagName !== 'A') return false;
-          const rect = el.getBoundingClientRect();
-          const isVisible = rect.width > 0 && rect.height > 0;
-          const hasHref = el.href && !el.href.includes('javascript:');
-
-          // FIXED: Only filter out actual Google search page links, not legitimate result links
-          // Allow links that are search results even if they contain google.com
-          const isSearchPageLink = el.href.includes('google.com/search?') ||
-                                   el.href.includes('google.com/url?');
-          const notSearchLink = !isSearchPageLink;
-
-          return isVisible && hasHref && notSearchLink;
-        });
-
-        if (visibleLinks.length > 0) {
-          // Click the first visible result or one matching the domain/text
-          let targetLink = visibleLinks[0];
-
-          // IMPROVED: Better domain matching with priority
-          if (params.domain) {
-            const domainMatch = visibleLinks.find(link => {
-              const linkDomain = new URL(link.href).hostname.toLowerCase();
-              const searchDomain = params.domain.toLowerCase();
-              return linkDomain.includes(searchDomain) || searchDomain.includes(linkDomain);
-            });
-            if (domainMatch) {
-              targetLink = domainMatch;
-              logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'domain_match', { domain: params.domain, href: targetLink.href });
-            }
-          }
-
-          // IMPROVED: Better text matching - check both link text and parent heading
-          if (params.text) {
-            const textMatch = visibleLinks.find(link => {
-              const linkText = link.textContent?.toLowerCase() || '';
-              const parentText = link.closest('h3, h2, h1')?.textContent?.toLowerCase() || '';
-              const searchText = params.text.toLowerCase();
-              return linkText.includes(searchText) || parentText.includes(searchText);
-            });
-            if (textMatch) {
-              targetLink = textMatch;
-              logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'text_match', { text: params.text, href: targetLink.href });
-            }
-          }
-
-          // FIXED: Use actual click instead of navigation
-          targetLink.click();
-          logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'clicked', { href: targetLink.href });
-
-          return {
-            success: true,
-            clicked: selector,
-            href: targetLink.href,
-            text: targetLink.textContent?.trim().substring(0, 100),
-            totalResults: visibleLinks.length,
-            matchMethod: params.domain ? 'domain' : params.text ? 'text' : 'first'
-          };
-        }
-      } catch (e) {
-        logger.debug('Selector failed for search result', { sessionId: FSB.sessionId, selector, error: e.message });
-      }
-    }
-
-    // REMOVED: Navigation fallback - force proper clicking instead
-    // If we get here, no results were found - return proper error
-
-    return {
-      success: false,
-      error: 'No search results found to click',
-      suggestion: 'Make sure search results are loaded or try a different search query'
-    };
-  },
   // Type text into an input
   type: async (params) => {
     const startTime = Date.now();
@@ -2930,9 +3254,10 @@ const tools = {
 
       // Re-fetch element after potential scroll (may have become stale)
       if (readiness.scrolled) {
-        element = FSB.querySelectorWithShadow(currentSelector);
+        const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(currentSelector));
+        element = refetched.element;
         if (!element) {
-          lastAttemptError = 'Element became stale after scrolling';
+          lastAttemptError = refetched.error;
           continue; // Try next selector
         }
       }
@@ -2944,6 +3269,14 @@ const tools = {
           continue;
         }
         element = editingTarget;
+      }
+
+      // The autopilot marks text its task does not give (ai/loop-tools.js
+      // dispatch), and a password field refuses it, so a made-up password is
+      // never typed. MCP clients do not send the mark.
+      if (params.refuseSecret === true && typeof FSB.isSecretField === 'function' && FSB.isSecretField(element)) {
+        return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
+          error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };
       }
 
       logger.logActionExecution(FSB.sessionId, 'type', 'element_ready', { tagName: element.tagName, scrolled: readiness.scrolled });
@@ -3515,12 +3848,21 @@ const tools = {
         };
       }
 
-      // Wait for page stability before capturing post-state
-      await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+      // Wait for page stability before capturing post-state. A plain field
+      // that still holds exactly the text answers on that; a recipient chip,
+      // a suggestion list or an Enter may still change the page, so they keep
+      // the full window until it does (adaptive waits, fsbEffectReached).
+      const textHolds = !(isRecipientField && looksLikeEmail)
+        && typedTextHolds(element, params, finalCheck, expectedValue);
+      await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: textHolds ? 'confirmed' : 'action' });
 
       // Capture post-state for verification
-      const postState = captureActionState(element, 'type');
-      const verification = verifyActionEffect(preState, postState, 'type');
+      let postState;
+      let verification;
+      do {
+        postState = captureActionState(element, 'type');
+        verification = verifyActionEffect(preState, postState, 'type');
+      } while (!textHolds && !fsbEffectReached(preState, postState, verification.changes) && await fsbAwaitLateEffect());
       lastVerification = verification;
 
       if (!verification.verified) {
@@ -3780,37 +4122,57 @@ const tools = {
         }
 
         if (readiness.scrolled) {
-          element = FSB.querySelectorWithShadow(currentSelector);
+          const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(currentSelector));
+          element = refetched.element;
           if (!element) {
-            lastAttemptError = 'Element became stale after scrolling';
+            lastAttemptError = refetched.error;
             continue;
           }
         }
 
         const isInsideForm = !!element.closest('form');
         const preState = captureActionState(element, 'pressEnter');
+        const preUrl = window.location.href;
+        const preValue = typeof element.value === 'string' ? element.value : '';
+        let submitSeen = false;
+        const noteSubmit = () => { submitSeen = true; };
+        document.addEventListener('submit', noteSubmit, true);
 
-        element.focus();
+        let enter;
+        let verification;
+        let submitted;
+        // The listener stays until the Enter has been judged for the last time:
+        // a form that checks its fields first may submit during a later wait.
+        try {
+          element.focus();
+          enter = await sendEnterKey(element);
+          if (enter.unknown) return enter.unknown;
+          await waitForPageStability({ maxWait: 2000, stableTime: 300, settle: 'action' });
 
-        const enterDownEvent = new KeyboardEvent('keydown', {
-          key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-          bubbles: true, cancelable: true
-        });
-        element.dispatchEvent(enterDownEvent);
+          // Judged again while a form's sign of the Enter, or what the Enter
+          // does to the page, may still be on its way (adaptive waits,
+          // fsbEffectReached); once, as before, without.
+          let postState;
+          do {
+            postState = captureActionState(element, 'pressEnter');
+            verification = verifyActionEffect(preState, postState, 'pressEnter');
+            lastVerification = verification;
 
-        const enterUpEvent = new KeyboardEvent('keyup', {
-          key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-          bubbles: true, cancelable: true
-        });
-        element.dispatchEvent(enterUpEvent);
-
-        await waitForPageStability({ maxWait: 2000, stableTime: 300 });
-
-        const postState = captureActionState(element, 'pressEnter');
-        const verification = verifyActionEffect(preState, postState, 'pressEnter');
-        lastVerification = verification;
-
-        if (!verification.verified && isInsideForm) {
+            // Inside a form only the form's own signs confirm the Enter: a submit
+            // event, a new URL, the page leaving, the field gone from the page,
+            // or its value cleared. Focus moving, or the page changing somewhere
+            // else, does not. Nor does a submit that "Leave site?" may have
+            // stopped.
+            submitted = (submitSeen && verification.changes?.askedToLeave !== true) || window.location.href !== preUrl
+              || verification.changes?.navigationStarted === true || !element.isConnected
+              || (preValue !== '' && element.value === '');
+          } while (!((!isInsideForm || submitted) && fsbEffectReached(preState, postState, verification.changes))
+            && await fsbAwaitLateEffect());
+        } finally {
+          document.removeEventListener('submit', noteSubmit, true);
+        }
+        const warning = enter.warning ? { warning: enter.warning } : {};
+        if (isInsideForm && !submitted) {
           return {
             success: false,
             outcome: 'unknown',
@@ -3819,9 +4181,11 @@ const tools = {
             selector: currentSelector,
             hadEffect: false,
             error: 'Enter was dispatched but submission could not be confirmed. Inspect the page before retrying.',
-            verification
+            verification,
+            ...warning
           };
         }
+        const hadEffect = isInsideForm || verification.verified;
 
         actionRecorder.record(null, 'pressEnter', params, {
           selectorTried: params.selector,
@@ -3831,7 +4195,7 @@ const tools = {
           coordinatesUsed: null,
           coordinateSource: null,
           success: true,
-          hadEffect: verification.verified,
+          hadEffect,
           effectDetails: verification.changes,
           duration: Date.now() - startTime
         });
@@ -3842,13 +4206,14 @@ const tools = {
           selector: currentSelector,
           selectorIndex: selectorIndex,
           usedFallback: selectorIndex > 0,
-          hadEffect: verification.verified,
+          hadEffect,
           isInsideForm: isInsideForm,
           verification: {
             verified: verification.verified,
             reason: verification.reason,
             changes: verification.changes
-          }
+          },
+          ...warning
         };
       } catch (error) {
         lastAttemptError = error.message;
@@ -3986,21 +4351,46 @@ const tools = {
       // Wait 200ms for autocomplete to populate
       await new Promise(resolve => setTimeout(resolve, 200));
 
+      // Some pages swap their search box for a new one once it takes the
+      // focus (Wikipedia mounts its typeahead box that way) and move the focus
+      // to the new box. Find the box again, and put the query in it when the
+      // page did not carry the query over.
+      let field = searchInput;
+      if (searchInput.isConnected === false) {
+        const replacement = detectSiteSearchInput();
+        if (replacement && replacement.element !== searchInput) {
+          field = replacement.element;
+          if (field.value !== params.query) {
+            field.value = params.query;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          field.focus();
+        }
+      }
+
       // Capture pre-submit state for verifying effect
       const preUrl = window.location.href;
 
-      // Submit via Enter keydown + keyup
-      const enterDown = new KeyboardEvent('keydown', {
-        key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-        bubbles: true, cancelable: true
-      });
-      const enterUp = new KeyboardEvent('keyup', {
-        key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-        bubbles: true, cancelable: true
-      });
+      // Submit with Enter, pressed as a person presses it where the page
+      // allows (sendEnterKey); without that helper, one simulated Enter.
       submissionAttempted = true;
-      searchInput.dispatchEvent(enterDown);
-      searchInput.dispatchEvent(enterUp);
+      let warning = {};
+      if (typeof sendEnterKey === 'function') {
+        const enter = await sendEnterKey(field);
+        if (enter.unknown) {
+          return { ...enter.unknown, query: params.query, searchInputSelector: matchedSelector, tier };
+        }
+        if (enter.warning) warning = { warning: enter.warning };
+      } else {
+        field.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
+          bubbles: true, cancelable: true
+        }));
+        field.dispatchEvent(new KeyboardEvent('keyup', {
+          key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
+          bubbles: true, cancelable: true
+        }));
+      }
 
       // Wait for page stability after submit
       await waitForPageStability({ maxWait: 3000, stableTime: 500 });
@@ -4008,7 +4398,7 @@ const tools = {
       if (window.location.href === preUrl) {
         return { success: false, outcome: 'unknown', mayHaveExecuted: true,
           error: 'Search submission may have executed. Inspect the page before retrying.',
-          query: params.query, searchInputSelector: matchedSelector, tier };
+          query: params.query, searchInputSelector: matchedSelector, tier, ...warning };
       }
 
       return {
@@ -4017,7 +4407,8 @@ const tools = {
         method: 'site-search',
         searchInputSelector: matchedSelector,
         tier,
-        url: window.location.href
+        url: window.location.href,
+        ...warning
       };
     } catch (error) {
       if (submissionAttempted) {
@@ -4036,10 +4427,16 @@ const tools = {
     const startTime = Date.now();
 
     return new Promise((resolve) => {
-      const checkInterval = setInterval(() => {
+      let done = false;
+      let checkInterval = null;
+      let deadline = null;
+      const check = (atDeadline) => {
+        if (done) return;
         const element = FSB.querySelectorWithShadow(selector);
-        if (element || Date.now() - startTime > timeout) {
+        if (element || atDeadline || Date.now() - startTime > timeout) {
+          done = true;
           clearInterval(checkInterval);
+          clearTimeout(deadline);
           resolve({
             success: !!element,
             found: !!element,
@@ -4047,100 +4444,14 @@ const tools = {
             waitTime: Date.now() - startTime
           });
         }
-      }, 100);
+      };
+      checkInterval = setInterval(() => check(false), 100);
+      // A hidden Safari page can stall the interval (waitForPageStability);
+      // this one-shot check still ends the wait at its timeout.
+      deadline = setTimeout(() => check(true), timeout);
     });
   },
 
-  // Verify if a message was successfully sent by checking DOM changes
-  verifyMessageSent: async (params) => {
-    const { timeout = 5000, messageText = '' } = params;
-    const startTime = Date.now();
-
-    try {
-      const indicators = [
-        () => {
-          const messages = document.querySelectorAll([
-            '[data-testid*="message"]', '.message', '.chat-message', '.msg-',
-            '[aria-label*="message"]', '.conversation-message', '.dm-message',
-            '.tweet-text', '.msg-form__sent-confirm', '.message-in', '.copyable-text'
-          ].join(', '));
-
-          if (messageText) {
-            return Array.from(messages).some(msg =>
-              msg.textContent?.includes(messageText.substring(0, 20))
-            );
-          } else {
-            const currentCount = messages.length;
-            const previousCount = window.fsb_lastMessageCount || 0;
-            window.fsb_lastMessageCount = currentCount;
-            return currentCount > previousCount;
-          }
-        },
-        () => {
-          const inputs = document.querySelectorAll([
-            '[contenteditable="true"]', 'textarea', 'input[type="text"]',
-            '.message-input', '.compose-input'
-          ].join(', '));
-          return Array.from(inputs).some(input => {
-            const content = input.textContent || input.value || '';
-            return content.trim() === '';
-          });
-        },
-        () => {
-          const confirmations = document.querySelectorAll([
-            '.sent-confirmation', '.message-sent', '.delivery-confirmation',
-            '[aria-label*="sent"]', '.success-indicator', '.checkmark'
-          ].join(', '));
-          return confirmations.length > 0 &&
-                 Array.from(confirmations).some(el => el.offsetParent !== null);
-        },
-        () => {
-          const sendButtons = document.querySelectorAll([
-            '[aria-label*="send"]', 'button[type="submit"]',
-            '.send-button', '.submit-button', '[data-testid*="send"]'
-          ].join(', '));
-          return Array.from(sendButtons).some(button =>
-            button.disabled ||
-            button.classList.contains('loading') ||
-            button.classList.contains('sent') ||
-            button.textContent?.toLowerCase().includes('sent')
-          );
-        }
-      ];
-
-      while (Date.now() - startTime < timeout) {
-        for (let i = 0; i < indicators.length; i++) {
-          try {
-            if (indicators[i]()) {
-              return {
-                success: true,
-                verified: true,
-                method: `indicator_${i + 1}`,
-                waitTime: Date.now() - startTime
-              };
-            }
-          } catch (error) {
-            // Ignore individual indicator errors
-          }
-        }
-        await new Promise(resolve => setTimeout(resolve, 200));
-      }
-
-      return {
-        success: true,
-        verified: false,
-        waitTime: Date.now() - startTime,
-        note: 'Could not verify message sending, but no errors occurred'
-      };
-
-    } catch (error) {
-      return {
-        success: false,
-        error: error.message,
-        waitTime: Date.now() - startTime
-      };
-    }
-  },
   waitForDOMStable: async (params) => {
     const { timeout = 5000, stableTime = 500 } = params;
     const startTime = Date.now();
@@ -4194,16 +4505,24 @@ const tools = {
         attributeFilter: ['class', 'id', 'data-*', 'aria-*']
       });
 
-      const checkInterval = setInterval(() => {
+      let done = false;
+      let checkInterval = null;
+      let deadline = null;
+      let safety = null;
+      const check = (atDeadline) => {
+        if (done) return;
         const now = Date.now();
         const timeSinceLastChange = now - lastChangeTime;
         const totalTime = now - startTime;
 
         const isStable = timeSinceLastChange >= stableTime;
-        const hasTimedOut = totalTime >= timeout;
+        const hasTimedOut = atDeadline || totalTime >= timeout;
 
         if (isStable || hasTimedOut) {
+          done = true;
           clearInterval(checkInterval);
+          clearTimeout(deadline);
+          clearTimeout(safety);
           observer.disconnect();
 
           window.fetch = originalFetch;
@@ -4223,10 +4542,17 @@ const tools = {
           logger.logDOMOperation(FSB.sessionId, 'stability_check', result);
           resolve(result);
         }
-      }, 50);
+      };
+      checkInterval = setInterval(() => check(false), 50);
+      // A hidden Safari page can stall the interval (waitForPageStability);
+      // this one-shot check still ends the wait at its timeout.
+      deadline = setTimeout(() => check(true), timeout);
 
-      setTimeout(() => {
+      safety = setTimeout(() => {
+        if (done) return;
+        done = true;
         clearInterval(checkInterval);
+        clearTimeout(deadline);
         observer.disconnect();
         window.fetch = originalFetch;
         XMLHttpRequest.prototype.open = originalXHROpen;
@@ -4242,67 +4568,6 @@ const tools = {
         });
       }, timeout + 1000);
     });
-  },
-
-  // Detect loading indicators
-  detectLoadingState: (params) => {
-    const detectStart = Date.now();
-    const loadingPatterns = [
-      '.loading', '.loader', '.spinner', '.progress', '.loading-spinner',
-      '.load-more', '.is-loading', '.in-progress', '.pending',
-      'div[class*="loading"]', 'div[class*="loader"]', 'div[class*="spinner"]',
-      'div[class*="progress"]', '[aria-busy="true"]',
-      '.MuiCircularProgress-root', '.ant-spin', '.el-loading-mask',
-      '[data-loading="true"]', '[data-state="loading"]'
-    ];
-
-    for (const pattern of loadingPatterns) {
-      const elements = document.querySelectorAll(pattern);
-      for (const element of elements) {
-        const rect = element.getBoundingClientRect();
-        const isVisible = rect.width > 0 && rect.height > 0 &&
-                         window.getComputedStyle(element).display !== 'none' &&
-                         window.getComputedStyle(element).visibility !== 'hidden';
-
-        if (isVisible) {
-          const result = {
-            loading: true,
-            indicator: pattern,
-            element: {
-              tag: element.tagName,
-              class: FSB.getClassName(element),
-              id: element.id
-            }
-          };
-          logger.logTiming(FSB.sessionId, 'WAIT', 'loading_detect', Date.now() - detectStart, { loading: true, indicator: pattern });
-          return result;
-        }
-      }
-    }
-
-    const loadingTexts = ['loading', 'please wait', 'processing', 'fetching', 'updating'];
-    const textElements = document.querySelectorAll('*');
-
-    for (const element of textElements) {
-      const text = element.textContent?.toLowerCase() || '';
-      if (loadingTexts.some(loadingText => text.includes(loadingText))) {
-        const rect = element.getBoundingClientRect();
-        const isVisible = rect.width > 0 && rect.height > 0;
-
-        if (isVisible && element.children.length === 0) {
-          const result = {
-            loading: true,
-            indicator: 'text',
-            text: element.textContent?.trim().substring(0, 50)
-          };
-          logger.logTiming(FSB.sessionId, 'WAIT', 'loading_detect', Date.now() - detectStart, { loading: true, indicator: 'text' });
-          return result;
-        }
-      }
-    }
-
-    logger.logTiming(FSB.sessionId, 'WAIT', 'loading_detect', Date.now() - detectStart, { loading: false });
-    return { loading: false };
   },
 
   // Right click on element
@@ -4321,10 +4586,11 @@ const tools = {
     }
 
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(params.selector);
+      const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(params.selector));
+      element = refetched.element;
       if (!element) {
-        actionRecorder.record(null, 'rightClick', params, { selectorTried: params.selector, elementFound: false, success: false, error: 'Element became stale after scrolling', diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
-        return { success: false, error: 'Element became stale after scrolling', selector: params.selector };
+        actionRecorder.record(null, 'rightClick', params, { selectorTried: params.selector, elementFound: false, success: false, error: refetched.error, diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
+        return { success: false, error: refetched.error, selector: params.selector };
       }
     }
 
@@ -4355,10 +4621,11 @@ const tools = {
     }
 
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(params.selector);
+      const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(params.selector));
+      element = refetched.element;
       if (!element) {
-        actionRecorder.record(null, 'doubleClick', params, { selectorTried: params.selector, elementFound: false, success: false, error: 'Element became stale after scrolling', diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
-        return { success: false, error: 'Element became stale after scrolling', selector: params.selector };
+        actionRecorder.record(null, 'doubleClick', params, { selectorTried: params.selector, elementFound: false, success: false, error: refetched.error, diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
+        return { success: false, error: refetched.error, selector: params.selector };
       }
     }
 
@@ -4383,6 +4650,8 @@ const tools = {
     // plain success.
     let cdpAttempted = false;
     let cdpError = null;
+    // The browser has no trusted keys at all (Safari: no chrome.debugger).
+    let trustedUnavailable = false;
 
     if (useDebuggerAPI) {
       cdpAttempted = true;
@@ -4408,6 +4677,8 @@ const tools = {
           }
           if (response?.code === 'TAB_NOT_FOREGROUND') return { ...response,
             outcome: 'failed', mayHaveExecuted: false };
+          trustedUnavailable = response?.code === 'capability_unavailable'
+            || response?.result?.code === 'capability_unavailable';
           cdpError = (response && response.error) || 'debugger API returned failure';
           logger.logRecovery(FSB.sessionId, 'debugger_api_failed', 'dom_events_fallback', 'started', { error: response.error });
         }
@@ -4422,22 +4693,45 @@ const tools = {
       }
     }
 
-    const target = selector ? document.querySelector(selector) : document.activeElement;
+    const target = selector
+      ? document.querySelector(selector)
+      : (_fsbDeepActiveElement() || document.activeElement);
     if (!target) {
       return { success: false, error: 'No target element' };
     }
 
     target.focus();
 
-    const keyEvent = new KeyboardEvent('keydown', {
-      key, code: key, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true
-    });
+    // The default action applies only where the key lands: the target, or a
+    // field inside it that took the focus. A selector naming a node that
+    // cannot take focus must not delete text in some other field.
+    const focused = _fsbDeepActiveElement();
+    let focusInTarget = false;
+    for (let node = focused; node && !focusInTarget; node = _fsbComposedParent(node)) {
+      focusInTarget = node === target;
+    }
+
+    // Legacy keyCode/which ride along for handlers that still read them.
+    const keyInit = { key, code: key, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true, composed: true };
+    const keyEvent = _fsbKeyEvent('keydown', keyInit);
     target.dispatchEvent(keyEvent);
 
-    const keyUpEvent = new KeyboardEvent('keyup', {
-      key, code: key, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true
-    });
-    target.dispatchEvent(keyUpEvent);
+    // Untrusted key events do nothing by themselves, so Backspace, Delete and
+    // Tab are carried out here when the page left them alone. Enter only where
+    // the browser has no trusted keys at all, and without Shift.
+    let defaultAction = null;
+    if (focusInTarget && !keyEvent.defaultPrevented && !ctrlKey && !metaKey && !altKey) {
+      try {
+        defaultAction = _fsbKeyDefaultAction(key, focused, { shiftKey, enter: trustedUnavailable && !shiftKey });
+      } catch (_e) {
+        defaultAction = null;
+      }
+    }
+
+    // After Tab the keyup belongs to the newly focused element, as with a real press.
+    const movedFocus = defaultAction === 'focus-next' || defaultAction === 'focus-previous';
+    const upTarget = movedFocus ? (_fsbDeepActiveElement() || target) : target;
+    upTarget.dispatchEvent(_fsbKeyEvent('keyup', keyInit));
 
     // Synthetic KeyboardEvents are untrusted (isTrusted:false) and are a NO-OP inside
     // cross-origin iframes (e.g. the Stripe CVC frame). Surface honest signals so the
@@ -4458,6 +4752,7 @@ const tools = {
       key,
       method: 'domEvents',
       trusted: false,
+      defaultAction,
       target: selector || 'activeElement',
       modifiers: { ctrlKey, shiftKey, altKey, metaKey }
     };
@@ -4758,10 +5053,11 @@ const tools = {
     }
 
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(params.selector);
+      const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(params.selector));
+      element = refetched.element;
       if (!element) {
-        actionRecorder.record(null, 'focus', params, { selectorTried: params.selector, elementFound: false, success: false, error: 'Element became stale after scrolling', diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
-        return { success: false, error: 'Element became stale after scrolling', selector: params.selector };
+        actionRecorder.record(null, 'focus', params, { selectorTried: params.selector, elementFound: false, success: false, error: refetched.error, diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
+        return { success: false, error: refetched.error, selector: params.selector };
       }
     }
 
@@ -4809,19 +5105,50 @@ const tools = {
     }
 
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(params.selector);
+      const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(params.selector));
+      element = refetched.element;
       if (!element) {
-        actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, elementFound: false, success: false, error: 'Element became stale after scrolling', diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
-        return { success: false, error: 'Element became stale after scrolling', selector: params.selector };
+        actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, elementFound: false, success: false, error: refetched.error, diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
+        return { success: false, error: refetched.error, selector: params.selector };
       }
     }
 
     const rect = element.getBoundingClientRect();
-    element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
-    element.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, cancelable: true, view: window, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    // CSS :hover follows only real pointer input, so the pointer moves onto the
+    // element through the debugger. Its coordinates belong to the top frame's
+    // viewport, so inside a frame, or when native input is unavailable, the
+    // element gets mouse events instead.
+    let method = 'synthetic_events';
+    let nativeUnavailable = 'the element is inside a frame';
+    if (window === window.top) {
+      try {
+        const moved = await chrome.runtime.sendMessage({ action: 'cdpMouseMove', x, y });
+        if (moved && moved.success) {
+          method = 'native_pointer';
+          FSB.hoverParkedOn = element;
+        } else {
+          nativeUnavailable = (moved && moved.error) || 'no response from the background';
+        }
+      } catch (error) {
+        nativeUnavailable = error.message;
+      }
+    }
+    if (method === 'synthetic_events') {
+      element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
+      element.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
+    }
+    const hoverApplied = element.matches(':hover');
 
-    actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, duration: Date.now() - startTime });
-    return { success: true, hovering: params.selector, scrolled: readiness.scrolled };
+    actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, effectDetails: { method, hoverApplied }, duration: Date.now() - startTime });
+    const result = { success: true, hovering: params.selector, scrolled: readiness.scrolled, method };
+    if (!hoverApplied) {
+      result.warning = method === 'native_pointer'
+        ? 'The pointer is on the element, but the page reports no :hover state for it. Another element may be on top of it.'
+        : `Hover was simulated with mouse events because native input was unavailable (${nativeUnavailable}), so CSS :hover styles, such as menus that open on hover, do not apply.`;
+    }
+    return result;
   },
 
   // Select dropdown option with verification
@@ -4829,7 +5156,6 @@ const tools = {
     const startTime = Date.now();
     const selectors = params.selectors || [params.selector];
     let lastAttemptError = null;
-    let lastVerification = null;
 
     for (let selectorIndex = 0; selectorIndex < selectors.length; selectorIndex++) {
       const currentSelector = selectors[selectorIndex];
@@ -4839,24 +5165,65 @@ const tools = {
 
         const readiness = await FSB.smartEnsureReady(element, 'selectOption');
         if (!readiness.ready) { lastAttemptError = `Element not ready: ${readiness.failureReason}`; continue; }
-        if (readiness.scrolled) { element = FSB.querySelectorWithShadow(currentSelector); if (!element) { lastAttemptError = 'Element became stale after scrolling'; continue; } }
+        if (readiness.scrolled) {
+          const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(currentSelector));
+          element = refetched.element;
+          if (!element) { lastAttemptError = refetched.error; continue; }
+          if (element.tagName !== 'SELECT') { lastAttemptError = `Select element not found with selector: ${currentSelector}`; continue; }
+        }
+
+        // The option is found before the select is touched: setting a value it
+        // does not have leaves a select with nothing selected.
+        const { option, index, asked } = findSelectOption(element, params);
+        if (!option) { lastAttemptError = `No option matches ${asked}. ${listSelectOptions(element)}`; continue; }
+        const wanted = { value: option.value, text: String(option.text ?? '').trim() };
+        const shows = (select) => {
+          const chosen = select.options ? select.options[select.selectedIndex] : null;
+          return !!chosen && chosen.value === wanted.value && String(chosen.text ?? '').trim() === wanted.text;
+        };
+        const answer = { selected: wanted.text, value: wanted.value, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0 };
+        // Choosing the option a dropdown already shows changes nothing, and
+        // fires nothing, for a person too.
+        if (element.selectedIndex === index) {
+          return { success: true, ...answer, alreadyInState: true, message: `"${wanted.text}" was already selected.` };
+        }
 
         const preState = captureActionState(element, 'selectOption');
-
-        if (params.value !== undefined) { element.value = params.value; }
-        else if (params.index !== undefined) { element.selectedIndex = params.index; }
-        else if (params.text !== undefined) { const option = Array.from(element.options).find(opt => opt.text === params.text); if (option) { option.selected = true; } }
-
+        element.selectedIndex = index;
+        element.dispatchEvent(new Event('input', { bubbles: true }));
         element.dispatchEvent(new Event('change', { bubbles: true }));
-        await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+        // A select that shows the asked-for option answers on that
+        // (waitForPageStability, settle); a list the change reloads shows in
+        // the next read.
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: shows(element) ? 'confirmed' : 'action' });
 
-        const postState = captureActionState(element, 'selectOption');
-        const verification = verifyActionEffect(preState, postState, 'selectOption');
-        lastVerification = verification;
-        if (!verification.verified) { lastAttemptError = `Selection had no verified effect: ${verification.reason}`; continue; }
+        let verification;
+        let current;
+        let refused;
+        // A page that keeps the choice itself may take it back at first and
+        // show it once it has gone through, so a refusal is judged again
+        // within the window (adaptive waits, fsbAwaitLateEffect).
+        do {
+          const postState = captureActionState(element, 'selectOption');
+          verification = verifyActionEffect(preState, postState, 'selectOption');
+          // A page that draws the dropdown anew has the one that counts now.
+          current = element;
+          if (element.isConnected === false) {
+            const redrawn = FSB.querySelectorWithShadow(currentSelector);
+            if (redrawn && redrawn.tagName === 'SELECT') current = redrawn;
+          }
+          // A menu that opens a page may go back to its first entry as it does.
+          refused = !shows(current) && !verification.changes?.navigationStarted;
+        } while (refused && await fsbAwaitLateEffect());
+        if (refused) {
+          const chosen = current.options ? current.options[current.selectedIndex] : null;
+          const error = `"${wanted.text}" was selected, but the page changed the dropdown: it now shows ${chosen ? `"${String(chosen.text ?? '').trim()}"` : 'no option'}.`;
+          actionRecorder.record(null, 'selectOption', params, { selectorTried: selectors[0], selectorUsed: currentSelector, elementFound: true, elementDetails: captureElementDetails(element), success: false, outcome: 'unknown', mayHaveExecuted: true, error, verification, duration: Date.now() - startTime });
+          return { ...buildFailureReport('selectOption', currentSelector, current, error), outcome: 'unknown', mayHaveExecuted: true };
+        }
 
         actionRecorder.record(null, 'selectOption', params, { selectorTried: selectors[0], selectorUsed: currentSelector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, verification: verification, duration: Date.now() - startTime });
-        return { success: true, selected: params.value || params.text || params.index, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0, hadEffect: true, verification: { verified: verification.verified, reason: verification.reason, changes: verification.changes } };
+        return { success: true, ...answer, hadEffect: true, verification: { verified: true, reason: verification.verified ? verification.reason : 'The dropdown shows the option.', changes: verification.changes } };
       } catch (error) { lastAttemptError = error.message; }
     }
 
@@ -4875,6 +5242,11 @@ const tools = {
       const currentSelector = selectors[selectorIndex];
       try {
         let element = FSB.querySelectorWithShadow(currentSelector);
+        const wasChecked = element && element.type !== 'checkbox' && element.type !== 'radio' ? clickedBoxState(element) : null;
+        if (wasChecked !== null) {
+          if (params.checked === wasChecked) return { success: true, action: 'toggleCheckbox', alreadyInState: true, checked: wasChecked, selector: currentSelector };
+          return await toggleByClick(element, currentSelector, wasChecked);
+        }
         if (!element || (element.type !== 'checkbox' && element.type !== 'radio')) { lastAttemptError = `Checkbox/radio element not found with selector: ${currentSelector}`; continue; }
 
         // Binary state pre-check: skip if already in target state
@@ -4895,15 +5267,27 @@ const tools = {
 
         const readiness = await FSB.smartEnsureReady(element, 'toggleCheckbox');
         if (!readiness.ready) { lastAttemptError = `Element not ready: ${readiness.failureReason}`; continue; }
-        if (readiness.scrolled) { element = FSB.querySelectorWithShadow(currentSelector); if (!element) { lastAttemptError = 'Element became stale after scrolling'; continue; } }
+        if (readiness.scrolled) {
+          const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(currentSelector));
+          element = refetched.element;
+          if (!element) { lastAttemptError = refetched.error; continue; }
+          if (element.type !== 'checkbox' && element.type !== 'radio') { lastAttemptError = `Checkbox/radio element not found with selector: ${currentSelector}`; continue; }
+        }
 
         const preState = captureActionState(element, 'toggleCheckbox');
         if (params.checked !== undefined) { element.checked = params.checked; } else { element.checked = !element.checked; }
+        const checkedAs = element.checked;
         element.dispatchEvent(new Event('change', { bubbles: true }));
-        await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+        // A box that keeps the state it was given answers on that
+        // (waitForPageStability, settle).
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: element.checked === checkedAs ? 'confirmed' : 'action' });
 
-        const postState = captureActionState(element, 'toggleCheckbox');
-        const verification = verifyActionEffect(preState, postState, 'toggleCheckbox');
+        let verification;
+        // As for a dropdown: the page may take the state back at first.
+        do {
+          const postState = captureActionState(element, 'toggleCheckbox');
+          verification = verifyActionEffect(preState, postState, 'toggleCheckbox');
+        } while (!verification.verified && await fsbAwaitLateEffect());
         lastVerification = verification;
         if (!verification.verified) { lastAttemptError = `Toggle had no verified effect: ${verification.reason}`; continue; }
 
@@ -4930,43 +5314,15 @@ const tools = {
     return { success: false, error: 'Element not found' };
   },
 
-  readPage: (params) => {
+  // The built-in agent's read_page: what an MCP client gets
+  // (content/messaging.js readPageAnswer), without the cookie step and with
+  // the small parts outside the main content.
+  readPage: async (params) => {
     try {
-      const fullMode = params.full === true;
-      const selectorArg = params.selector || null;
-      const root = selectorArg ? document.querySelector(selectorArg) : document.body;
-
-      if (selectorArg && !root) {
-        return { success: false, error: 'Selector not found: ' + selectorArg };
-      }
-
-      const text = FSB.extractPageText(root || document.body, {
-        viewportOnly: !fullMode,
-        format: 'markdown-lite'
-      });
-
-      if (!text || text.trim().length === 0) {
-        return { success: true, text: '[No readable text content on page]', charCount: 0 };
-      }
-      return { success: true, text, charCount: text.length };
+      return await FSB.readPageAnswer(params, { shortParts: true });
     } catch (err) {
       return { success: false, error: 'readPage failed: ' + err.message };
     }
-  },
-
-  getEditorContent: (params) => {
-    const viewLines = document.querySelector('.view-lines');
-    if (viewLines) { const lines = viewLines.querySelectorAll('.view-line'); const content = Array.from(lines).map(line => line.textContent).join('\n'); return { success: true, content, method: 'monacoViewLines', lineCount: lines.length }; }
-    const editorSelector = params?.selector || '[role="textbox"]';
-    const editor = document.querySelector(editorSelector);
-    if (editor) { const content = editor.innerText || editor.textContent || ''; return { success: true, content, method: 'contenteditable', lineCount: content.split('\n').length }; }
-    const cmContent = document.querySelector('.cm-content');
-    if (cmContent) { const content = cmContent.innerText || cmContent.textContent || ''; return { success: true, content, method: 'codeMirror', lineCount: content.split('\n').length }; }
-    const aceContent = document.querySelector('.ace_text-layer');
-    if (aceContent) { const content = aceContent.innerText || aceContent.textContent || ''; return { success: true, content, method: 'aceEditor', lineCount: content.split('\n').length }; }
-    const codeTextarea = document.querySelector('.monaco-editor textarea, .CodeMirror textarea, .ace_editor textarea');
-    if (codeTextarea && codeTextarea.value) { return { success: true, content: codeTextarea.value, method: 'editorTextarea', lineCount: codeTextarea.value.split('\n').length }; }
-    return { success: false, error: 'No code editor content found on page' };
   },
 
   getAttribute: (params) => {
@@ -4995,13 +5351,20 @@ const tools = {
     return { success: false, error: 'Element not found' };
   },
 
-  clearInput: (params) => {
+  clearInput: async (params) => {
     const startTime = Date.now();
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA')) {
       element.value = '';
       element.dispatchEvent(new Event('input', { bubbles: true }));
       element.dispatchEvent(new Event('change', { bubbles: true }));
+      // Only for an MCP action, whose change report would wait here anyway:
+      // an emptied field answers on that (waitForPageStability, settle).
+      // Other callers never waited here and still do not.
+      if (FSB._mcpSettleWindow) {
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: element.value === '' ? 'confirmed' : 'action' });
+        while (element.value !== '' && await fsbAwaitLateEffect()) { /* the page may empty it a moment later */ }
+      }
       actionRecorder.record(null, 'clearInput', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, duration: Date.now() - startTime });
       return { success: true, cleared: params.selector };
     }
@@ -5042,23 +5405,6 @@ const tools = {
     try { const response = await chrome.runtime.sendMessage({ action: 'waitForTabLoad', tabId: tabId, timeout: timeout }); if (response.success) { return { success: true, tabId: tabId, loaded: true, url: response.url, loadTime: response.loadTime }; } else { return { success: false, error: response.error || 'Tab failed to load within timeout' }; } } catch (error) { return { success: false, error: `Failed to communicate with background script: ${error.message}` }; }
   },
 
-  // Game controls helper
-  gameControl: async (params) => {
-    const { action } = params;
-    const gameKeyMap = { 'start': 'Enter', 'enter': 'Enter', 'up': 'ArrowUp', 'down': 'ArrowDown', 'left': 'ArrowLeft', 'right': 'ArrowRight', 'fire': ' ', 'shoot': ' ', 'jump': ' ', 'thrust': 'ArrowUp', 'hyperspace': 'Shift', 'pause': 'Escape' };
-    const key = gameKeyMap[action.toLowerCase()] || action;
-    const gameTargets = ['canvas', 'iframe[src*="game"]', 'div[id*="game"]', 'div[class*="game"]', 'body'];
-    let targetElement = null;
-    for (const selector of gameTargets) { targetElement = document.querySelector(selector); if (targetElement) break; }
-    if (targetElement && targetElement !== document.body) { targetElement.focus(); await waitForStability('light'); }
-    const result = await tools.keyPress({ key: key, useDebuggerAPI: true });
-    return { success: result.success, action: action, key: key, targetElement: targetElement ? targetElement.tagName : 'body', gameControlUsed: true, result: result };
-  },
-
-  arrowUp: async (params = {}) => { return await tools.keyPress({ key: 'ArrowUp', useDebuggerAPI: true, ...params }); },
-  arrowDown: async (params = {}) => { return await tools.keyPress({ key: 'ArrowDown', useDebuggerAPI: true, ...params }); },
-  arrowLeft: async (params = {}) => { return await tools.keyPress({ key: 'ArrowLeft', useDebuggerAPI: true, ...params }); },
-  arrowRight: async (params = {}) => { return await tools.keyPress({ key: 'ArrowRight', useDebuggerAPI: true, ...params }); },
 
   // Fixed Google Sheets signed-in-tab operation surface used by the capability
   // session adapter. It intentionally accepts operation keys, never requests.
@@ -5236,6 +5582,12 @@ const tools = {
       };
     }
 
+    // Whether node is element or inside it, across shadow roots
+    const within = (node, element) => {
+      for (let n = node; n; n = n.parentNode || n.host) if (n === element) return true;
+      return false;
+    };
+
     function sourceMoved(before, after) {
       // Source moved to another parent, even if no count changed
       if (before.sourceParent !== after.sourceParent) return true;
@@ -5315,11 +5667,19 @@ const tools = {
           if (dropAllowed) {
             // Handlers run inside dispatchEvent, so changes read this early came from
             // the drop rather than the page's own timers. Class and style changes are
-            // usually hover cleanup, so they prove nothing.
+            // usually hover cleanup, so they prove nothing. A page that swaps or hands
+            // over content changes what both ends hold and moves neither. That counts
+            // only when neither end holds the other, and only for content, because
+            // pages reset aria and data flags on both ends when a drag ends.
             let pageChanged = false;
+            const ends = within(tracked, target) || within(target, tracked) ? [] : [tracked, target];
+            const changedEnds = new Set();
             const noteChanges = (records) => {
-              pageChanged ||= records.some(record => record.type !== 'attributes' ||
-                !['class', 'style'].includes(record.attributeName));
+              for (const record of records) {
+                const content = record.type !== 'attributes';
+                if (content || !['class', 'style'].includes(record.attributeName)) pageChanged = true;
+                if (content) for (const end of ends) if (within(record.target, end)) changedEnds.add(end);
+              }
             };
             const watcher = new MutationObserver(noteChanges);
             for (const root of new Set([document, source.getRootNode(), target.getRootNode()])) {
@@ -5337,6 +5697,7 @@ const tools = {
 
             const after = snapshotState();
             if (detectChange(before, after)) return html5Moved();
+            if (explicitDrag && changedEnds.size === 2) return html5Moved();
             if (explicitDrag && pageChanged) {
               logger.log('info', 'dragdrop delivered: page reacted without moving the element', { sessionId: FSB.sessionId, method: 'html5_drag' });
               return {
@@ -5498,6 +5859,7 @@ const tools = {
 
       // Small delay to let dropzone libraries process dragenter/dragover
       await new Promise(resolve => setTimeout(resolve, 100));
+      const preState = FSB._mcpSettleWindow ? captureActionState(element, 'dropfile') : null;
 
       // 3. drop -- the actual file drop event
       const dropEvent = new DragEvent('drop', {
@@ -5515,7 +5877,8 @@ const tools = {
       }));
 
       // Wait for the dropzone to process the file
-      await waitForStability('dropfile');
+      await waitForStability('dropfile', { settle: 'action' });
+      await fsbAwaitEffect(preState, element, 'dropfile');
 
       // Check for success indicators: file name appearing in DOM, progress bar, upload status
       const dropzoneText = element.textContent || element.innerText || '';
@@ -5798,6 +6161,38 @@ const tools = {
     };
   };
 
+  /**
+   * A native hover leaves the pointer on the element it hovered, as a user's
+   * would, so a menu that opens on hover stays open for a click inside it. When
+   * such a menu covers the target of a later action, readiness calls this to
+   * move the pointer to a corner of the viewport outside the hovered element.
+   * @returns {Promise<boolean>} Whether the pointer moved
+   */
+  async function releaseParkedPointer() {
+    const parked = FSB.hoverParkedOn;
+    if (!parked) return false;
+    FSB.hoverParkedOn = null;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const corners = [[2, height - 2], [2, 2], [width - 2, height - 2], [width - 2, 2]];
+    const resting = corners.find(([x, y]) => {
+      const hit = FSB.pageElementFromPoint(x, y);
+      if (!hit) return true;
+      if (hit === parked || parked.contains(hit)) return false;
+      return !(hit.closest && hit.closest('[data-fsb-overlay]'));
+    });
+    if (!resting) return false;
+    try {
+      const moved = await chrome.runtime.sendMessage({ action: 'cdpMouseMove', x: resting[0], y: resting[1] });
+      if (!moved || !moved.success) return false;
+    } catch (_error) {
+      return false;
+    }
+    // A menu that closes on mouseleave often waits a moment before it does.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return true;
+  }
+
   tools.cdpClickAt = async (params) => {
     const { x, y, shiftKey, ctrlKey, altKey } = params;
     if (typeof x !== 'number' || typeof y !== 'number') {
@@ -5906,6 +6301,788 @@ const tools = {
     } catch (e) {
       return { success: false, error: `CDP mouseWheel failed: ${e.message}` };
     }
+  };
+
+  // =========================================================================
+  // DOM POINTER/WHEEL FALLBACKS (Safari port)
+  //
+  // Safari Web Extensions have no chrome.debugger, so the seven _route:'cdp'
+  // tools above have no trusted-input path. These are their DOM equivalents,
+  // selected by ai/tool-executor.js when FsbPlatform.caps.trustedInput is
+  // false (the mapping lives in utils/platform-adapter.js CDP_DOM_FALLBACKS).
+  //
+  // Every one returns the SAME honest degradation shape that tools.keyPress
+  // already uses -- trusted:false, degraded:true -- because synthetic events
+  // carry isTrusted:false. Sites that gate on event.isTrusted, native HTML5
+  // file-drop targets, and canvas apps reading getCoalescedEvents() will not
+  // respond to these. That is reported, never masked as a plain success.
+  // =========================================================================
+
+  const FSB_UNTRUSTED_NOTE = 'chrome.debugger unavailable on this platform; dispatched untrusted DOM events';
+
+  function _fsbDegraded(base) {
+    return Object.assign({}, base, { trusted: false, degraded: true, cdpError: FSB_UNTRUSTED_NOTE });
+  }
+
+  // The element that really holds focus. document.activeElement stops at a
+  // shadow host, so the walk steps into open shadow roots the way holdsFocus
+  // does. Null when nothing past the page itself is focused.
+  function _fsbDeepActiveElement() {
+    let active = document.activeElement;
+    while (active && active.shadowRoot && active.shadowRoot.activeElement) {
+      active = active.shadowRoot.activeElement;
+    }
+    if (!active || active === document.body || active === document.documentElement) return null;
+    return active;
+  }
+
+  function _fsbCheckPoint(x, y) {
+    if (typeof x !== 'number' || typeof y !== 'number') {
+      return 'x and y coordinates required (viewport-relative numbers)';
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (x < 0 || y < 0 || x > vw || y > vh) {
+      return `Coordinates (${x}, ${y}) outside viewport bounds (${vw}x${vh}). Use values within 0-${vw} for x and 0-${vh} for y.`;
+    }
+    return null;
+  }
+
+  // elementFromPoint stops at a shadow host, so descend open shadow roots to
+  // reach the element a real click would actually land on. Start from the page
+  // element under the point: the status pill takes pointer events for human
+  // drags, and an agent's click goes to what lies beneath it.
+  function _fsbHitTest(x, y) {
+    let el = typeof FSB.pageElementFromPoint === 'function'
+      ? FSB.pageElementFromPoint(x, y)
+      : document.elementFromPoint(x, y);
+    let guard = 0;
+    while (el && el.shadowRoot && typeof el.shadowRoot.elementFromPoint === 'function' && guard < 10) {
+      const inner = el.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === el) break;
+      el = inner;
+      guard += 1;
+    }
+    return el;
+  }
+
+  function _fsbPointerInit(x, y, extra) {
+    return Object.assign({
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: window,
+      clientX: x,
+      clientY: y,
+      screenX: x + (window.screenX || 0),
+      screenY: y + (window.screenY || 0),
+      button: 0,
+      buttons: 1,
+      detail: 1
+    }, extra || {});
+  }
+
+  function _fsbEventCtor(type) {
+    if (type.indexOf('pointer') === 0) return window.PointerEvent || window.MouseEvent;
+    return window.MouseEvent;
+  }
+
+  // Returns the types whose event the page cancelled with preventDefault().
+  function _fsbDispatchSeq(el, types, x, y, extra) {
+    const prevented = [];
+    for (const type of types) {
+      // buttons is a bitmask of currently-held buttons: 0 once released.
+      const released = (type === 'pointerup' || type === 'mouseup' || type === 'click' || type === 'dblclick');
+      const init = _fsbPointerInit(x, y, Object.assign({ buttons: released ? 0 : 1 }, extra || {}));
+      const Ctor = _fsbEventCtor(type);
+      try {
+        if (el.dispatchEvent(new Ctor(type, init)) === false) prevented.push(type);
+      } catch (_e) {
+        // PointerEvent is unavailable in a few embedded contexts; MouseEvent
+        // alone is still better than aborting the whole sequence.
+        try { el.dispatchEvent(new MouseEvent(type.replace(/^pointer/, 'mouse'), init)); } catch (_e2) { /* give up on this type */ }
+      }
+    }
+    return prevented;
+  }
+
+  // The parent as rendered. _fsbHitTest descends into open shadow roots, and
+  // parentElement stops at one, so the walk has to step from a shadow root to
+  // its host, and from slotted content into the slot that lays it out.
+  function _fsbComposedParent(node) {
+    if (node.assignedSlot) return node.assignedSlot;
+    if (node.parentElement) return node.parentElement;
+    const parent = node.parentNode;
+    return parent && parent.nodeType === 11 && parent.host ? parent.host : null;
+  }
+
+  function _fsbDraggableAncestor(el) {
+    for (let node = el; node; node = _fsbComposedParent(node)) {
+      if (node === document.body || node === document.documentElement) return null;
+      if (node.draggable === true
+          || (typeof node.getAttribute === 'function' && node.getAttribute('draggable') === 'true')) {
+        return node;
+      }
+    }
+    return null;
+  }
+
+  // Whether a box can still scroll by `delta` on one axis: it scrolls on that
+  // axis, overflows on it, and is not already at the edge the delta points to.
+  function _fsbCanScrollAxis(overflow, position, viewSize, contentSize, delta) {
+    if (overflow !== 'auto' && overflow !== 'scroll') return false;
+    if (!(contentSize > viewSize)) return false;
+    return delta > 0 ? position + viewSize < contentSize - 1 : position > 0;
+  }
+
+  // The box a real wheel at this point would scroll: the nearest ancestor that
+  // can still move on an axis the wheel moves on. A horizontal strip under a
+  // vertical wheel, or a list already at its end, hands the scroll on to the
+  // box around it, as the browser's own scroll chaining does.
+  function _fsbScrollableAncestor(el, deltaX, deltaY) {
+    const dx = Number(deltaX) || 0;
+    const dy = Number(deltaY) || 0;
+    let node = el;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const style = window.getComputedStyle(node);
+      const canY = dy !== 0
+        && _fsbCanScrollAxis(style.overflowY, node.scrollTop, node.clientHeight, node.scrollHeight, dy);
+      const canX = dx !== 0
+        && _fsbCanScrollAxis(style.overflowX, node.scrollLeft, node.clientWidth, node.scrollWidth, dx);
+      if (canY || canX) return node;
+      node = _fsbComposedParent(node);
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+
+  function _fsbDescribe(el) {
+    if (!el) return null;
+    const id = el.id ? '#' + el.id : '';
+    return '<' + (el.tagName || '?').toLowerCase() + id + '>';
+  }
+
+  function _fsbMods(params) {
+    return {
+      shiftKey: !!params.shiftKey,
+      ctrlKey: !!params.ctrlKey,
+      altKey: !!params.altKey,
+      metaKey: !!params.metaKey
+    };
+  }
+
+  function _fsbHasAttr(node, name) {
+    return typeof node.hasAttribute === 'function' && node.hasAttribute(name);
+  }
+
+  // The element a real mousedown on `el` would focus, or null when the click
+  // lands on nothing focusable. A press on a disabled control never gets here
+  // (_fsbDisabledAt).
+  function _fsbClickFocusTarget(el) {
+    let node = el;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (node.isContentEditable) {
+        // Only the editing host, the outermost editable element, takes focus.
+        let host = node;
+        let up = _fsbComposedParent(host);
+        while (up && up.isContentEditable) {
+          host = up;
+          up = _fsbComposedParent(host);
+        }
+        return host;
+      }
+      const tag = node.tagName;
+      const focusable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON'
+        || tag === 'IFRAME' || (tag === 'A' && _fsbHasAttr(node, 'href')) || _fsbHasAttr(node, 'tabindex');
+      if (focusable) return node;
+      node = _fsbComposedParent(node);
+    }
+    return null;
+  }
+
+  // A real mousedown moves focus to the focusable element under the pointer,
+  // or off the current one when there is none. An untrusted mousedown has no
+  // default action, so without this a click into a field leaves focus where it
+  // was and the typing that follows goes nowhere.
+  function _fsbFocusForClick(el) {
+    const target = _fsbClickFocusTarget(el);
+    if (target) {
+      if (document.activeElement !== target) {
+        try { target.focus({ preventScroll: true }); } catch (_e) { /* not focusable after all */ }
+      }
+      return;
+    }
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement && typeof active.blur === 'function') {
+      active.blur();
+    }
+  }
+
+  // The disabled form control a press at `el` lands on, or null. A real press
+  // there does nothing: the browser gives a disabled control, and what is
+  // inside one, no mouse events. An event dispatched from here has no such
+  // rule and would reach the page's own listeners, so none is sent.
+  const _FSB_CONTROLS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'OPTION', 'OPTGROUP']);
+  function _fsbDisabledControl(el) {
+    for (let node = el; node && node !== document.body && node !== document.documentElement; node = _fsbComposedParent(node)) {
+      if (!_FSB_CONTROLS.has(node.tagName)) continue;
+      const off = typeof node.matches === 'function' ? node.matches(':disabled') : node.disabled === true;
+      if (off) return node;
+    }
+    return null;
+  }
+
+  function _fsbDisabledAt(el, x, y) {
+    const control = _fsbDisabledControl(el);
+    if (!control) return null;
+    return { success: false, disabled: true, x, y, target: _fsbDescribe(control), error: `Nothing was pressed: ${_fsbDescribe(control)} at (${x}, ${y}) is disabled.` };
+  }
+
+  tools.pointerClickAt = async (params) => {
+    const bad = _fsbCheckPoint(params.x, params.y);
+    if (bad) return { success: false, error: bad };
+    const { x, y } = params;
+    const el = _fsbHitTest(x, y);
+    if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+    const off = _fsbDisabledAt(el, x, y);
+    if (off) return off;
+
+    const mods = _fsbMods(params);
+    // The dispatched `click` already runs onclick handlers and activation
+    // behaviour (checkbox toggle, link follow). Do NOT follow it with
+    // el.click(): that is just as untrusted, so it reaches nothing new and a
+    // second click undoes every toggle.
+    const prevented = _fsbDispatchSeq(el, ['pointerover', 'pointerenter', 'pointermove', 'pointerdown', 'mousedown'], x, y, mods);
+    // Focus moves between mousedown and mouseup, and a page that cancels the
+    // mousedown keeps it where it is (custom dropdowns rely on that).
+    if (prevented.indexOf('mousedown') === -1) _fsbFocusForClick(el);
+    _fsbDispatchSeq(el, ['pointerup', 'mouseup', 'click'], x, y, mods);
+    await waitForStability('click');
+    return _fsbDegraded({ success: true, method: 'domPointerEvents', x, y, target: _fsbDescribe(el), modifiers: mods });
+  };
+
+  tools.pointerDoubleClickAt = async (params) => {
+    const bad = _fsbCheckPoint(params.x, params.y);
+    if (bad) return { success: false, error: bad };
+    const { x, y } = params;
+    const el = _fsbHitTest(x, y);
+    if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+    const off = _fsbDisabledAt(el, x, y);
+    if (off) return off;
+
+    const mods = _fsbMods(params);
+    _fsbDispatchSeq(el, ['pointerover', 'pointermove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { ...mods, detail: 1 });
+    _fsbDispatchSeq(el, ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { ...mods, detail: 2 });
+    _fsbDispatchSeq(el, ['dblclick'], x, y, { ...mods, detail: 2 });
+    await waitForStability('click');
+    return _fsbDegraded({ success: true, method: 'domPointerEvents', x, y, target: _fsbDescribe(el) });
+  };
+
+  tools.pointerClickAndHoldAt = async (params) => {
+    const bad = _fsbCheckPoint(params.x, params.y);
+    if (bad) return { success: false, error: bad };
+    const { x, y } = params;
+    const holdMs = typeof params.holdMs === 'number' ? params.holdMs : 5000;
+    const el = _fsbHitTest(x, y);
+    if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+    const off = _fsbDisabledAt(el, x, y);
+    if (off) return off;
+
+    _fsbDispatchSeq(el, ['pointerover', 'pointermove', 'pointerdown', 'mousedown'], x, y);
+    await new Promise((resolve) => setTimeout(resolve, holdMs));
+    _fsbDispatchSeq(el, ['pointerup', 'mouseup', 'click'], x, y);
+    return _fsbDegraded({ success: true, method: 'domPointerEvents', x, y, holdMs, target: _fsbDescribe(el) });
+  };
+
+  // HTML5 drag-and-drop does NOT observe pointer events at all -- it is a
+  // separate event family driven by the native drag source. So when the origin
+  // element is draggable we must fire the drag sequence too, with a shared
+  // DataTransfer so the drop target can read what the source set.
+  async function _fsbPointerDragImpl(params, easing, label) {
+    const { startX, startY, endX, endY } = params;
+    for (const [n, v] of [['startX', startX], ['startY', startY], ['endX', endX], ['endY', endY]]) {
+      if (typeof v !== 'number') return { success: false, error: `${n} required (viewport-relative number)` };
+    }
+    const badStart = _fsbCheckPoint(startX, startY);
+    if (badStart) return { success: false, error: badStart };
+    const badEnd = _fsbCheckPoint(endX, endY);
+    if (badEnd) return { success: false, error: badEnd };
+
+    const steps = Math.max(2, Math.min(200, typeof params.steps === 'number' ? params.steps : 20));
+    const source = _fsbHitTest(startX, startY);
+    if (!source) return { success: false, error: `No element at (${startX}, ${startY})` };
+
+    const mods = _fsbMods(params);
+    // A browser starts an HTML5 drag from the nearest draggable ancestor of
+    // the pressed point, and the hit test usually lands on a label or icon
+    // inside the draggable card rather than on the card itself.
+    const dragSource = _fsbDraggableAncestor(source);
+    const isDraggable = dragSource !== null;
+    let dt = null;
+    if (isDraggable && typeof DataTransfer === 'function') {
+      try { dt = new DataTransfer(); } catch (_e) { dt = null; }
+    }
+
+    function fireDrag(el, type, x, y) {
+      if (!isDraggable) return;
+      try {
+        const init = _fsbPointerInit(x, y, { dataTransfer: dt });
+        el.dispatchEvent(new DragEvent(type, init));
+      } catch (_e) { /* DragEvent unsupported here; pointer events already fired */ }
+    }
+
+    _fsbDispatchSeq(source, ['pointerover', 'pointermove', 'pointerdown', 'mousedown'], startX, startY, mods);
+    fireDrag(dragSource, 'dragstart', startX, startY);
+
+    let last = source;
+    for (let i = 1; i <= steps; i += 1) {
+      const t = easing(i / steps);
+      const px = startX + (endX - startX) * t;
+      const py = startY + (endY - startY) * t;
+      const over = _fsbHitTest(px, py) || last;
+      _fsbDispatchSeq(over, ['pointermove', 'mousemove'], px, py, mods);
+      fireDrag(dragSource, 'drag', px, py);
+      if (over !== last) fireDrag(over, 'dragenter', px, py);
+      fireDrag(over, 'dragover', px, py);
+      last = over;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    const target = _fsbHitTest(endX, endY) || last;
+    fireDrag(target, 'drop', endX, endY);
+    _fsbDispatchSeq(target, ['pointerup', 'mouseup'], endX, endY, mods);
+    fireDrag(dragSource, 'dragend', endX, endY);
+    await waitForStability('click');
+
+    return _fsbDegraded({
+      success: true,
+      method: label,
+      startX, startY, endX, endY, steps,
+      html5Drag: isDraggable,
+      target: _fsbDescribe(target)
+    });
+  }
+
+  tools.pointerDrag = async (params) => _fsbPointerDragImpl(params, (t) => t, 'domPointerEvents');
+
+  tools.pointerDragVariableSpeed = async (params) => {
+    // easeInOutQuad: slow start, fast middle, slow finish.
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    const steps = typeof params.steps === 'number' ? params.steps : 30;
+    return _fsbPointerDragImpl(Object.assign({}, params, { steps }), ease, 'domPointerEventsVariableSpeed');
+  };
+
+  tools.wheelScrollAt = async (params) => {
+    const bad = _fsbCheckPoint(params.x, params.y);
+    if (bad) return { success: false, error: bad };
+    const { x, y } = params;
+    const deltaX = typeof params.deltaX === 'number' ? params.deltaX : 0;
+    const deltaY = typeof params.deltaY === 'number' ? params.deltaY : -120;
+    const el = _fsbHitTest(x, y);
+    if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+
+    // An untrusted WheelEvent does NOT scroll anything -- the browser only
+    // scrolls on a real user wheel. So dispatch the event for listener parity
+    // (infinite-scroll handlers, custom zoom) and then perform the actual
+    // scroll programmatically unless a listener consumed the wheel tick with
+    // preventDefault(). dispatchEvent() returns false in that case.
+    let shouldScroll = true;
+    try {
+      shouldScroll = el.dispatchEvent(new WheelEvent('wheel', _fsbPointerInit(x, y, {
+        deltaX, deltaY, deltaMode: 0, buttons: 0
+      }))) !== false;
+    } catch (_e) { /* WheelEvent unsupported; the scrollBy below still applies */ }
+
+    const scroller = _fsbScrollableAncestor(el, deltaX, deltaY);
+    const beforeTop = scroller.scrollTop;
+    const beforeLeft = scroller.scrollLeft;
+    if (shouldScroll) {
+      scroller.scrollBy({ top: deltaY, left: deltaX, behavior: 'auto' });
+    }
+    await waitForStability('scroll');
+
+    return _fsbDegraded({
+      success: true,
+      method: 'domWheelEvent',
+      x, y, deltaX, deltaY,
+      scroller: _fsbDescribe(scroller),
+      scrolled: { top: scroller.scrollTop - beforeTop, left: scroller.scrollLeft - beforeLeft },
+      target: _fsbDescribe(el)
+    });
+  };
+
+  // Put the selection where an insert at `position` belongs, as
+  // prepareCdpTextTarget does for the CDP path: all of the field for
+  // replace_all, its end for end. False when it cannot be placed: email and
+  // number inputs throw on setSelectionRange.
+  function _fsbPlaceSelection(el, position, isFormField) {
+    try {
+      if (isFormField) {
+        if (typeof el.setSelectionRange !== 'function') return false;
+        const length = (el.value || '').length;
+        el.setSelectionRange(position === 'end' ? length : 0, length);
+        return true;
+      }
+      const selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
+      if (!selection || typeof document.createRange !== 'function') return false;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      if (position === 'end') range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  tools.domInsertTextAt = async (params) => {
+    const text = typeof params.text === 'string' ? params.text : '';
+    // insert_text's `position` (caret | end | replace_all), defaulting to the
+    // caret the way cdpInsertText does. clearFirst is the older spelling of
+    // replace_all; it stays opt-in, so an insert never wipes a field unasked.
+    const position = params.position != null
+      ? params.position
+      : (params.clearFirst === true ? 'replace_all' : 'caret');
+    if (!['caret', 'end', 'replace_all'].includes(position)) {
+      return { success: false, error: 'Invalid insertion position' };
+    }
+    let el = null;
+
+    if (params.selector) {
+      el = FSB.elementCache.get(params.selector) || document.querySelector(params.selector);
+      if (!el) return { success: false, error: `Element not found: ${params.selector}` };
+    } else {
+      el = _fsbDeepActiveElement();
+      if (!el) {
+        return { success: false, error: 'No focused element and no selector provided' };
+      }
+    }
+
+    // Refuse before changing focus or selection: the value fallback must not
+    // bypass a field's editing restrictions when execCommand refuses it.
+    if (!_fsbIsEditable(el) || (typeof el.matches === 'function' && el.matches(':disabled'))) {
+      return { success: false, error: 'Target is not editable', target: _fsbDescribe(el) };
+    }
+    // As in type above: a password field refuses text the autopilot's task
+    // does not give. Chrome checks it in background.js prepareCdpTextTarget.
+    if (params.refuseSecret === true && typeof FSB.isSecretField === 'function' && FSB.isSecretField(el)) {
+      return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
+        error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };
+    }
+    try { el.focus(); } catch (_e) { /* already focused or not focusable */ }
+
+    const isFormField = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
+    // With the selection over the whole field, insertText below replaces it in
+    // one edit; collapsed at the end, it appends.
+    const placed = position === 'caret' || _fsbPlaceSelection(el, position, isFormField);
+    if (!placed && position === 'replace_all') {
+      if (isFormField) {
+        el.value = '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        try {
+          document.execCommand('selectAll', false, null);
+          document.execCommand('delete', false, null);
+        } catch (_e) { /* contenteditable without execCommand support */ }
+      }
+    }
+
+    // execCommand('insertText') is what makes rich editors (Slack, Notion,
+    // Google Docs) see a real edit rather than a value assignment. It is
+    // deprecated but still the only in-page path that fires the right
+    // composition/input events. Fall back to direct assignment. An end the
+    // selection could not reach goes straight to the assignment, since the
+    // caret could be anywhere in the field.
+    let inserted = false;
+    if (placed || position !== 'end') {
+      try {
+        inserted = document.execCommand('insertText', false, text);
+      } catch (_e) {
+        inserted = false;
+      }
+    }
+    if (!inserted && isFormField) {
+      el.value = position === 'replace_all' ? text : (el.value || '') + text;
+      inserted = true;
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitForStability('type');
+
+    if (!inserted) {
+      return { success: false, error: 'insertText was rejected and the element is not a form field', target: _fsbDescribe(el) };
+    }
+    return _fsbDegraded({
+      success: true,
+      method: 'domInsertText',
+      textLength: text.length,
+      position,
+      clearFirst: position === 'replace_all',
+      target: _fsbDescribe(el)
+    });
+  };
+
+  function _fsbIsEditable(el) {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    if (el.disabled || el.readOnly) return false;
+    if (el.tagName === 'TEXTAREA') return true;
+    if (el.tagName !== 'INPUT') return false;
+    return /^(text|search|url|tel|email|password|number)$/.test(String(el.type || 'text').toLowerCase());
+  }
+
+  function _fsbTabbables() {
+    const list = document.querySelectorAll(
+      'a[href], button, input, select, textarea, iframe, [tabindex], [contenteditable=""], [contenteditable="true"]'
+    );
+    return Array.prototype.filter.call(list, (el) =>
+      !el.disabled && el.tabIndex >= 0 && String(el.type || '').toLowerCase() !== 'hidden'
+      && (typeof el.getClientRects !== 'function' || el.getClientRects().length > 0));
+  }
+
+  // What the browser would do for a key the page left alone, for keyPress's
+  // untrusted fallback. Untrusted key events have no default action, so
+  // Backspace in a text field deletes nothing unless it is done here. Enter is
+  // carried out only when mods.enter says the browser has no trusted keys
+  // (Safari, _fsbEnterDefaultAction); in Chrome a simulated Enter stays a bare
+  // event, and sendEnterKey reports that rather than guessing. Arrow keys are
+  // left out: moving a caret by hand behaves differently in every kind of
+  // control.
+  function _fsbKeyDefaultAction(key, el, mods) {
+    if (key === 'Enter') return mods && mods.enter === true ? _fsbEnterDefaultAction(el) : null;
+    if (key === 'Backspace' || key === 'Delete') {
+      if (!_fsbIsEditable(el)) return null;
+      const command = key === 'Backspace' ? 'delete' : 'forwardDelete';
+      return document.execCommand(command, false, null) ? command : null;
+    }
+    if (key === 'Tab') {
+      const list = _fsbTabbables();
+      if (list.length === 0) return null;
+      _fsbTabNeighbour(list, el, mods.shiftKey === true).focus();
+      return mods.shiftKey ? 'focus-previous' : 'focus-next';
+    }
+    return null;
+  }
+
+  // Input types of one line of text: Enter in one submits its form, and two
+  // or more of them stop a form without a submit button from submitting on
+  // Enter (HTML, "implicit submission").
+  const FSB_IMPLICIT_SUBMIT_TYPES = /^(text|search|url|tel|email|password|date|month|week|time|datetime-local|number)$/;
+
+  function _fsbIsSubmitButton(el) {
+    if (!el) return false;
+    if (el.tagName === 'BUTTON') return String(el.type || 'submit').toLowerCase() === 'submit';
+    return el.tagName === 'INPUT' && /^(submit|image)$/.test(String(el.type || '').toLowerCase());
+  }
+
+  // The form's controls in document order. form.elements leaves out image
+  // buttons, which can still be its default button.
+  function _fsbFormControls(form) {
+    const controls = Array.prototype.slice.call(form.elements || []);
+    const images = typeof form.querySelectorAll === 'function'
+      ? Array.prototype.slice.call(form.querySelectorAll('input[type="image"]')) : [];
+    const FOLLOWING = 4; // Node.DOCUMENT_POSITION_FOLLOWING
+    let added = false;
+    for (const image of images) {
+      if (controls.indexOf(image) < 0) { controls.push(image); added = true; }
+    }
+    if (added) controls.sort((a, b) => (a === b ? 0 : (a.compareDocumentPosition(b) & FOLLOWING ? -1 : 1)));
+    return controls;
+  }
+
+  // Enter as the browser carries it out, for Safari, which has no trusted
+  // keys. In a field of one line it submits the form: the form's first
+  // submit button is clicked, and nothing happens when that button is
+  // disabled; a form with no submit button submits only when it has no other
+  // such field. On a focused button, link or summary it clicks. A text area
+  // and editable text are left alone: inserting a line by hand behaves
+  // differently in every editor. Returns 'submit', 'click' or null.
+  function _fsbEnterDefaultAction(el) {
+    if (!el || el.disabled) return null;
+    const tag = el.tagName;
+    if (tag === 'INPUT') {
+      const type = String(el.type || 'text').toLowerCase();
+      if (/^(submit|image|button|reset)$/.test(type)) {
+        el.click();
+        return 'click';
+      }
+      if (!FSB_IMPLICIT_SUBMIT_TYPES.test(type) || el.readOnly) return null;
+      const form = el.form;
+      if (!form) return null;
+      const controls = _fsbFormControls(form);
+      const defaultButton = controls.find(_fsbIsSubmitButton);
+      if (defaultButton) {
+        if (defaultButton.disabled) return null;
+        defaultButton.click();
+        return 'submit';
+      }
+      const fields = controls.filter((control) => control.tagName === 'INPUT'
+        && FSB_IMPLICIT_SUBMIT_TYPES.test(String(control.type || 'text').toLowerCase()));
+      if (fields.length > 1 || typeof form.requestSubmit !== 'function') return null;
+      form.requestSubmit();
+      return 'submit';
+    }
+    if (tag === 'BUTTON' || tag === 'SUMMARY'
+        || (tag === 'A' && typeof el.hasAttribute === 'function' && el.hasAttribute('href'))) {
+      el.click();
+      return 'click';
+    }
+    return null;
+  }
+
+  // Where Tab, or Shift+Tab, goes from `el` in the page's tab order, wrapping
+  // at either end. The page's list misses a field inside a shadow root, which
+  // takes the place of the nearest host above it that is listed, and a focused
+  // element that Tab skips, such as a modal's tabindex="-1" container. Either
+  // way, what is still unlisted takes its place from document order, measured
+  // from the outermost host, so Tab goes to the next listed element after it
+  // rather than back to the top of the page.
+  function _fsbTabNeighbour(list, el, backwards) {
+    const PRECEDING = 2; // Node.DOCUMENT_POSITION_PRECEDING
+    const FOLLOWING = 4; // Node.DOCUMENT_POSITION_FOLLOWING
+    let anchor = el;
+    let root = anchor && typeof anchor.getRootNode === 'function' ? anchor.getRootNode() : null;
+    while (list.indexOf(anchor) < 0 && root && root.host) {
+      anchor = root.host;
+      root = typeof anchor.getRootNode === 'function' ? anchor.getRootNode() : null;
+    }
+    const at = list.indexOf(anchor);
+    if (at >= 0) {
+      return backwards ? list[(at <= 0 ? list.length : at) - 1] : list[(at + 1) % list.length];
+    }
+    if (anchor && typeof anchor.compareDocumentPosition === 'function') {
+      if (backwards) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (anchor.compareDocumentPosition(list[i]) & PRECEDING) return list[i];
+        }
+      } else {
+        for (let i = 0; i < list.length; i++) {
+          if (anchor.compareDocumentPosition(list[i]) & FOLLOWING) return list[i];
+        }
+      }
+    }
+    return backwards ? list[list.length - 1] : list[0];
+  }
+
+  // Legacy keyCode/which values. A synthetic KeyboardEvent carries 0 unless it
+  // is given one, and pages still test e.keyCode === 13 or e.which === 27.
+  const FSB_LEGACY_KEY_CODES = {
+    Backspace: 8, Tab: 9, Enter: 13, Shift: 16, Control: 17, Alt: 18, Pause: 19,
+    CapsLock: 20, Escape: 27, Esc: 27, ' ': 32, Spacebar: 32, PageUp: 33, PageDown: 34,
+    End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40,
+    Insert: 45, Delete: 46, Meta: 91, ContextMenu: 93
+  };
+
+  function _fsbLegacyKeyCode(key) {
+    if (typeof key !== 'string') return 0;
+    if (Object.prototype.hasOwnProperty.call(FSB_LEGACY_KEY_CODES, key)) return FSB_LEGACY_KEY_CODES[key];
+    const fn = /^F([1-9]|1[0-2])$/.exec(key);
+    if (fn) return 111 + Number(fn[1]);
+    if (key.length === 1 && /[a-z0-9]/i.test(key)) return key.toUpperCase().charCodeAt(0);
+    return 0;
+  }
+
+  // A synthetic KeyboardEvent for keyPress's fallback, carrying the legacy
+  // keyCode/which. An engine that ignores those members of the init
+  // dictionary still reports 0, so the value is pinned on the event itself.
+  function _fsbKeyEvent(type, init) {
+    const keyCode = _fsbLegacyKeyCode(init.key);
+    const event = new window.KeyboardEvent(type, Object.assign({}, init, { keyCode, which: keyCode }));
+    if (keyCode && event.keyCode !== keyCode) {
+      try {
+        Object.defineProperty(event, 'keyCode', { get: () => keyCode });
+        Object.defineProperty(event, 'which', { get: () => keyCode });
+      } catch (_e) { /* the event keeps its own values */ }
+    }
+    return event;
+  }
+
+  // =========================================================================
+  // SAFARI upload_file: set a real File on an <input type="file"> from bytes.
+  //
+  // Chrome uses CDP DOM.setFileInputFiles, which hands the browser process an
+  // absolute path. Safari has no CDP, so the container app reads the bytes (only
+  // inside a user-granted folder) and they arrive here as base64.
+  //
+  // input.files is read-only, but it is settable from a DataTransfer's FileList
+  // -- that is the one supported in-page route, and sites that read
+  // input.files see a genuine File. Sites that gate on event.isTrusted will not
+  // be satisfied, which is why the result reports trusted:false.
+  // =========================================================================
+  tools.domSetFileInput = async (params) => {
+    const { selector, name, mime, dataB64 } = params || {};
+    if (typeof selector !== 'string' || !selector.trim()) {
+      return { success: false, error: 'domSetFileInput requires a selector' };
+    }
+    if (typeof dataB64 !== 'string') {
+      return { success: false, error: 'domSetFileInput requires base64 file data' };
+    }
+    if (typeof DataTransfer !== 'function' || typeof File !== 'function') {
+      return { success: false, error: 'this browser cannot construct a FileList (no DataTransfer/File)' };
+    }
+
+    let el = FSB.elementCache.get(selector) || document.querySelector(selector);
+    if (!el) return { success: false, error: `Element not found: ${selector}` };
+
+    // Mirror the CDP path: accept a styled dropzone or <label> that wraps a
+    // hidden input, not just the input itself.
+    let input = (el.tagName === 'INPUT' && String(el.type).toLowerCase() === 'file') ? el : null;
+    if (!input) input = el.querySelector('input[type="file"]');
+    if (!input) {
+      return {
+        success: false,
+        error: `selector did not resolve to an <input type="file"> (or a container holding one): ${selector}`
+      };
+    }
+
+    // Validate the charset explicitly. Browser atob() does throw on malformed
+    // input, but relying on that leaves the behaviour at the mercy of the host's
+    // atob implementation (Node's Buffer, for instance, silently discards
+    // invalid characters and would hand us corrupt bytes).
+    if (dataB64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(dataB64)) {
+      return { success: false, error: 'file data was not valid base64' };
+    }
+
+    let bytes;
+    try {
+      const bin = atob(dataB64);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    } catch (_e) {
+      return { success: false, error: 'file data was not valid base64' };
+    }
+
+    const fileName = (typeof name === 'string' && name) ? name : 'upload';
+    const fileType = (typeof mime === 'string' && mime) ? mime : 'application/octet-stream';
+
+    try {
+      const file = new File([bytes], fileName, { type: fileType });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      if (input.files.length !== 1) {
+        return { success: false, error: 'assigning input.files did not take effect' };
+      }
+    } catch (err) {
+      return { success: false, error: 'could not set input.files: ' + (err && err.message ? err.message : String(err)) };
+    }
+
+    // Frameworks listen for one or the other; fire both.
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitForStability('click');
+
+    return _fsbDegraded({
+      success: true,
+      method: 'domSetFileInput',
+      selector,
+      file: fileName,
+      size: bytes.length,
+      hadEffect: true
+    });
   };
 
   // =========================================================================
@@ -6485,6 +7662,7 @@ const tools = {
   };
 
   FSB.clickAtCoordinates = clickAtCoordinates;
+  FSB.releaseParkedPointer = releaseParkedPointer;
   FSB.captureActionState = captureActionState;
   FSB.EXPECTED_EFFECTS = EXPECTED_EFFECTS;
   FSB.detectChanges = detectChanges;
@@ -6493,17 +7671,16 @@ const tools = {
   FSB.generateDiagnostic = generateDiagnostic;
   FSB.diagnoseElementFailure = diagnoseElementFailure;
   FSB.buildFailureReport = buildFailureReport;
-  FSB.runHeuristicFix = runHeuristicFix;
   FSB.checkBinaryState = checkBinaryState;
   FSB.captureElementDetails = captureElementDetails;
   FSB.ActionRecorder = ActionRecorder;
   FSB.actionRecorder = actionRecorder;
-  FSB.detectActionOutcome = detectActionOutcome;
   FSB.waitForPageStability = waitForPageStability;
   FSB.waitForStability = waitForStability;
+  FSB.countLoadingSigns = countLoadingSigns;
+  FSB.pageMoves = fsbPageMoves;
   FSB.STABILITY_PROFILES = STABILITY_PROFILES;
   FSB.detectSiteSearchInput = detectSiteSearchInput;
-  FSB.findSubmitButton = findSubmitButton;
   FSB.tools = tools;
 
   window.FSB._modules['actions'] = { loaded: true, timestamp: Date.now() };

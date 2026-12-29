@@ -1,197 +1,284 @@
 # Graphify semantic-extraction manifest
 
-Full, exact per-chunk file lists for every subagent dispatch. Each chunk/wave gets one Agent tool call (general-purpose subagent) using the prompt template in .claude/skills/graphify/references/extraction-spec.md, substituting FILE_LIST/CHUNK_NUM/TOTAL_CHUNKS/CHUNK_PATH as shown.
+File lists for each subagent in the 2026-12-26 refresh (built at commit 0272d80d3). Each chunk went to one general-purpose subagent with the prompt template in the graphify skill's references/extraction-spec.md.
 
-`.planning` is EXCLUDED from this run (planning/process docs, not project content) - code graph is sufficient there.
+Left out of this pass: `.planning` and `android/.planning` (planning notes), `android/design` mock pages, design-system specimen pages, translated READMEs, licence texts, test fixtures, dark duplicates of screenshots, and plain icons. Where these are Markdown, their headings are still in the graph from the code pass.
 
-## Doc chunks (19 total)
-
-### Doc chunk 1/19 - .context (1/5 in dir, 22 files)
-CHUNK_NUM=1 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_001.json
+## Chunk 1/18 (15 files)
 ```
-.context/attachments/18bn64/Review request.md
-.context/attachments/1r0yaT/Review request.md
-.context/attachments/4cmb8d/Review request.md
-.context/attachments/60A9lH/Review request.md
-.context/attachments/6gcPpC/Review request.md
-.context/attachments/6lAGYu/Review request.md
-.context/attachments/74fqJS/Review request.md
-.context/attachments/92Djp6/Review request.md
-.context/attachments/9XhigS/Review request.md
-.context/attachments/AOYasX/pasted_text_2026-06-30_15-50-06.txt
-.context/attachments/BgXDQR/Review request.md
-.context/attachments/BvIH8T/Review request.md
-.context/attachments/D0D7xi/pasted_text_2026-06-23_20-32-27.txt
-.context/attachments/DJQHNv/Review request.md
-.context/attachments/FtWfCI/Review request.md
-.context/attachments/GMXLCM/Review request.md
-.context/attachments/IGlQ85/Review request.md
-.context/attachments/JS4t6P/Review request.md
-.context/attachments/KOD5t8/Review request.md
-.context/attachments/KQsfVT/Review request.md
-.context/attachments/Kj25Er/Review request.md
-.context/attachments/MAoCsP/Review request.md
+.github/pull_request_template.md
+AGENTS.md
+CHANGELOG.md
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+DESIGN.md
+GEMINI.md
+README.md
+Research/README.md
+docs/LEGAL.md
+docs/README.md
+docs/claude-plugin-submission.md
+docs/google-sheets-api.md
+docs/mcp-custom-icons.md
+docs/vault-login-types.md
 ```
 
-### Doc chunk 2/19 - .context (2/5 in dir, 22 files)
-CHUNK_NUM=2 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_002.json
+## Chunk 2/18 (24 files)
 ```
-.context/attachments/NnQYCV/Review request.md
-.context/attachments/QSI8Pl/pasted_text_2026-06-23_20-32-52.txt
-.context/attachments/QciJ9n/Review request.md
-.context/attachments/TZrDXH/Review request.md
-.context/attachments/UzRL8e/Review request.md
-.context/attachments/bS56ZS/Review request.md
-.context/attachments/cwtlsq/Review request.md
-.context/attachments/f5d2IF/Review request.md
-.context/attachments/h506pI/Review request.md
-.context/attachments/ks5Ti0/Review request.md
-.context/attachments/lyQXIA/Review request.md
-.context/attachments/pye4qF/Review request.md
-.context/attachments/qIwqrI/Review request.md
-.context/attachments/v2YFZz/Review request.md
-.context/attachments/wJ6sO2/Review request.md
-.context/attachments/wpmZCR/Review request.md
-.context/attachments/x0Rgve/Review request.md
-.context/chrome-code-colors-verify/Default/Extensions/ghbmnnjooekpmoecnnnilnnbdlolhkhi/1.107.1_0/offscreendocument.html
-.context/chrome-phantom-sticky-plan/Default/Extensions/ghbmnnjooekpmoecnnnilnnbdlolhkhi/1.107.1_0/offscreendocument.html
-.context/chrome-phantom-sticky-verify/Default/Extensions/ghbmnnjooekpmoecnnnilnnbdlolhkhi/1.107.1_0/offscreendocument.html
-.context/chrome-phantom-stream-final/Default/Extensions/ghbmnnjooekpmoecnnnilnnbdlolhkhi/1.107.1_0/offscreendocument.html
-.context/chrome-phantom-stream-final/Default/Extensions/nmmhkkegccagdldgiimedpiccmgmieda/1.0.0.6_0/html/craw_window.html
-```
-
-### Doc chunk 3/19 - .context (3/5 in dir, 22 files)
-CHUNK_NUM=3 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_003.json
-```
-.context/chrome-phantom-stream-measure/Default/Extensions/ghbmnnjooekpmoecnnnilnnbdlolhkhi/1.107.1_0/offscreendocument.html
-.context/chrome-phantom-stream-reduced/Default/Extensions/ghbmnnjooekpmoecnnnilnnbdlolhkhi/1.107.1_0/offscreendocument.html
-.context/chrome-phantom-stream-tabs/Default/Extensions/ghbmnnjooekpmoecnnnilnnbdlolhkhi/1.107.1_0/offscreendocument.html
-.context/chrome-phantom-stream/Default/Extensions/ghbmnnjooekpmoecnnnilnnbdlolhkhi/1.107.1_0/offscreendocument.html
-.context/chrome-phantom-stream/Default/Extensions/nmmhkkegccagdldgiimedpiccmgmieda/1.0.0.6_0/html/craw_window.html
-.context/plans/agents-masonry-card-polish.md
-.context/plans/agents-support-stats-reference-parity-plan.md
-.context/plans/build-lattice-standalone-reference-page.md
-.context/plans/build-phantomstream-standalone-reference-page.md
-.context/plans/build-prometheus-standalone-page.md
-.context/plans/capability-call-overlay-implementation-plan.md
-.context/plans/carefully-planned-patches-for-the-branch-review-fi.md
-.context/plans/control-panel-redesign-1-1-port.md
-.context/plans/control-panel-redesign-refinement-pass.md
-.context/plans/custom-first-run-onboarding-for-fsb-extension.md
-.context/plans/fix-code-snippet-syntax-colors.md
-.context/plans/fix-footer-x-icon-rendering.md
-.context/plans/fix-onboarding-mcp-copy-command-fan-menu-doesn-t-a.md
-.context/plans/fix-phantomstream-sticky-side-panels.md
-.context/plans/fix-refresh-poll-race-and-lattice-receipt-duplicat.md
-.context/plans/fix-review-follow-ups-denylist-tests-showcase-rout.md
-.context/plans/fix-site-maps-globe-land-opacity.md
+design-system/decisions/0000-decision-record-template.md
+design-system/decisions/0001-record-design-decisions-here.md
+design-system/decisions/0002-three-palettes-one-brand-orange.md
+design-system/decisions/0003-overlay-accent-ff8c00.md
+design-system/decisions/0004-type-system-font-poppins-wordmark-space-mono.md
+design-system/decisions/0005-font-awesome-icons-no-emoji.md
+design-system/decisions/0006-overlays-in-shadow-dom-top-layer.md
+design-system/decisions/0007-depth-pages-on-phones.md
+design-system/decisions/0008-status-pill-replaces-progress-card.md
+design-system/decisions/0009-secret-input-in-extension-frame.md
+design-system/decisions/0010-mirror-tokens-until-generated.md
+design-system/decisions/0011-product-dark-is-near-black.md
+design-system/decisions/0012-platform-mono-for-technical-text.md
+design-system/decisions/0013-name-values-before-changing-them.md
+design-system/decisions/0014-product-status-colours-one-per-role.md
+design-system/decisions/0015-status-colours-soften-in-dark-mode.md
+design-system/decisions/0016-indigo-folds-into-brand-orange.md
+design-system/decisions/0017-side-panel-uses-core-dark-surfaces.md
+design-system/decisions/0018-brand-orange-transparencies-four-steps.md
+design-system/decisions/0019-name-keepass-as-a-format.md
+design-system/decisions/0020-vault-page-show-after-pin.md
+design-system/decisions/0021-filled-secrets-hidden-by-value.md
+design-system/decisions/0022-pin-digit-boxes-and-set-up-vault.md
+design-system/decisions/0023-home-brand-fold-and-agents-merge.md
 ```
 
-### Doc chunk 4/19 - .context (4/5 in dir, 22 files)
-CHUNK_NUM=4 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_004.json
+## Chunk 3/18 (24 files)
 ```
-.context/plans/fix-sitemap-drift-and-locale-navigation.md
-.context/plans/fix-the-four-review-findings.md
-.context/plans/flatten-agents-power-and-prompt-cards.md
-.context/plans/flatten-agents-use-case-cards.md
-.context/plans/flip-capability-consent-to-default-opt-out-fully-o.md
-.context/plans/home-fsb-comparison-wordmark-polish.md
-.context/plans/patch-18-medium-review-findings.md
-.context/plans/patch-capturing-form-trigger-events.md
-.context/plans/patch-fix-all-12-high-severity-findings-on-automat.md
-.context/plans/patch-mcp-trigger-disconnect-recovery.md
-.context/plans/patch-plan-align-sensitive-consent-ui-with-fully-o.md
-.context/plans/patch-plan-update-notion-capability-runtime.md
-.context/plans/patch-review-findings.md
-.context/plans/patch-t1-backing-metadata.md
-.context/plans/patch-the-three-confirmed-review-findings.md
-.context/plans/patch-trigger-observer-review-findings.md
-.context/plans/patches-for-code-review-findings-automation-branch.md
-.context/plans/privacy-policy-api-capabilities-clarification.md
-.context/plans/privacy-policy-cleanup-phantomstream-disclosure.md
-.context/plans/quick-fix-review-findings.md
-.context/plans/ram-based-agent-concurrency-default.md
-.context/plans/readme-audit-update-stale-capability-catalog-claim.md
-```
-
-### Doc chunk 5/19 - .context (5/5 in dir, 18 files)
-CHUNK_NUM=5 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_005.json
-```
-.context/plans/readme-documentation-update.md
-.context/plans/release-notes-readme-updates-for-the-v0-9-90-beta-.md
-.context/plans/remove-agents-install-section.md
-.context/plans/resolve-agent-sunset-test-failures.md
-.context/plans/retool-t1a-same-origin-read-capability-wave.md
-.context/plans/revert-release-version-metadata-to-0-9-90.md
-.context/plans/roll-back-mcp-to-0-10-0-align-straggler-versions-t.md
-.context/plans/sync-hotloaded-desktop-extension.md
-.context/plans/theme-toggle-audit-fix-manual-toggle-only-in-advan.md
-.context/plans/update-privacy-policy-and-archive-march-snapshot.md
-.context/plans/validation-gate-repair-plan.md
-.context/plans/worldwide-ip-region-dataset-state-level-fit-on-the.md
-.context/review-findings-scratch.md
-.context/todos.md
-.context/uat-excluded-milestone-audit-2026-06-09.md
-.context/uat-verification-closeout.md
-.context/upload-uat/index.html
-.context/upload-uat/sample-upload.txt
+design-system/decisions/0024-browser-harness-copy.md
+design-system/decisions/0025-readme-wordmark-and-showcase-motion.md
+design-system/decisions/0026-plugin-directory-icon.md
+design-system/decisions/0027-session-recordings-show-overlays.md
+design-system/decisions/0028-control-panel-site-knowledge-graph.md
+design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md
+design-system/decisions/0030-pill-placement.md
+design-system/decisions/0031-login-fields-beyond-the-password.md
+design-system/decisions/0032-brazilian-portuguese-and-indonesian.md
+design-system/decisions/0033-plugin-directory-icon-is-the-rounded-app-icon.md
+design-system/decisions/0034-french.md
+design-system/decisions/0035-arabic.md
+design-system/decisions/0036-vietnamese.md
+design-system/decisions/0037-hebrew-and-right-to-left-layout.md
+design-system/decisions/0038-readme-languages-rotating-screens-and-live-badges.md
+design-system/decisions/0039-tested-sites.md
+design-system/decisions/0040-tested-site-names.md
+design-system/decisions/0041-depth-navigation-brand-fold.md
+design-system/decisions/0042-readme-logo-fold.md
+design-system/decisions/0043-toolbar-icon-follows-the-effective-theme.md
+design-system/decisions/0044-safari-lifts-the-black-tile-where-fsb-cannot-act.md
+design-system/decisions/0045-mac-app-icon-is-the-dark-logo-on-apples-tile.md
+design-system/decisions/0046-safari-toolbar-icon-carries-its-colour-in-a-rim.md
+design-system/decisions/0047-safari-settings-icon-uses-the-coloured-rim.md
 ```
 
-### Doc chunk 6/19 - extension (1/2 in dir, 22 files)
-CHUNK_NUM=6 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_006.json
+## Chunk 4/18 (22 files)
+```
+design-system/decisions/0048-release-notes-give-rough-speed-ups.md
+design-system/decisions/0049-release-notes-give-measured-times.md
+design-system/decisions/0050-pill-starts-at-the-bottom-center.md
+design-system/decisions/0051-autopilot-back-on-in-chrome.md
+design-system/decisions/0052-composer-stays-live-during-a-pi-run.md
+design-system/decisions/0053-fsb-hosted-voice-transcription.md
+design-system/decisions/0054-heads-up-replaces-the-side-panel.md
+design-system/decisions/0055-icon-opens-the-search-homepage.md
+design-system/decisions/0056-the-autopilots-tab-comes-forward-and-glows.md
+design-system/decisions/0057-the-mic-comes-back-inside-heads-up.md
+design-system/decisions/0058-voice-mode-keeps-listening.md
+design-system/decisions/0059-a-spoken-task-that-only-does-something-shows-no-card.md
+design-system/decisions/0060-the-autopilot-closes-tabs-signs-in-and-changes-settings.md
+design-system/decisions/0061-a-spoken-task-answers-in-a-few-words.md
+design-system/decisions/0062-the-autopilot-waits-when-the-browser-asks.md
+design-system/decisions/0063-safari-gets-the-autopilot.md
+design-system/decisions/0064-the-tab-glow-is-the-sites-icon-in-orange.md
+design-system/decisions/0065-an-outside-agents-tab-glows-too.md
+design-system/decisions/0066-safaris-bar-gets-the-mic.md
+design-system/decisions/0067-the-website-answers-questions.md
+design-system/decisions/0068-the-android-app-has-a-page-and-phones-start-there.md
+design-system/decisions/0069-enterprise-mode-turns-the-autopilot-off.md
+```
+
+## Chunk 5/18 (36 files)
+```
+design-system/README.md
+design-system/components/README.md
+design-system/components/brand/FsbMark.prompt.md
+design-system/components/brand/VersionTag.prompt.md
+design-system/components/core/Badge.prompt.md
+design-system/components/core/Button.prompt.md
+design-system/components/core/Card.prompt.md
+design-system/components/core/SectionHeader.prompt.md
+design-system/components/core/StatBlock.prompt.md
+design-system/components/feedback/Toast.prompt.md
+design-system/components/forms/Checkbox.prompt.md
+design-system/components/forms/Field.prompt.md
+design-system/components/forms/Input.prompt.md
+design-system/components/forms/SearchField.prompt.md
+design-system/components/forms/Select.prompt.md
+design-system/components/forms/Textarea.prompt.md
+design-system/components/forms/Toggle.prompt.md
+design-system/components/navigation/Footer.prompt.md
+design-system/components/navigation/NavBar.prompt.md
+design-system/foundations/accessibility.md
+design-system/foundations/brand.md
+design-system/foundations/color.md
+design-system/foundations/elevation.md
+design-system/foundations/iconography.md
+design-system/foundations/motion.md
+design-system/foundations/spacing-layout.md
+design-system/foundations/typography.md
+design-system/foundations/voice-and-copy.md
+design-system/sources.md
+design-system/surfaces/control-panel.md
+design-system/surfaces/heads-up.md
+design-system/surfaces/onboarding.md
+design-system/surfaces/overlays.md
+design-system/surfaces/showcase.md
+design-system/surfaces/vault.md
+design-system/ui_kits/showcase/README.md
+```
+
+## Chunk 6/18 (18 files)
+```
+android/AGENTS.md
+android/README.md
+android/design/DESIGN.md
+android/design/PROVENANCE.md
+android/design/decisions/0002-three-palettes-one-brand-orange.md
+android/design/decisions/0003-overlay-accent-ff8c00.md
+android/design/decisions/0008-status-pill-replaces-progress-card.md
+android/design/decisions/0011-product-dark-is-near-black.md
+android/design/decisions/0012-platform-mono-for-technical-text.md
+android/design/decisions/0014-product-status-colours-one-per-role.md
+android/design/decisions/0015-status-colours-soften-in-dark-mode.md
+android/design/decisions/0018-brand-orange-transparencies-four-steps.md
+android/design/decisions/0023-home-brand-fold-and-agents-merge.md
+android/docs/android-distribution.md
+android/docs/phone-capabilities.md
+android/docs/releasing.md
+android/spike/MEASUREMENTS.md
+android/spike/README.md
+```
+
+## Chunk 7/18 (1 files)
+```
+android/DEVICE-GAP.md
+```
+
+## Chunk 8/18 (7 files)
+```
+mcp/CHANGELOG.md
+mcp/README.md
+mcp/docs/android.md
+mcp/docs/browser-tools.md
+mcp/docs/clients.md
+mcp/docs/releases.md
+mcp/docs/runtime.md
+```
+
+## Chunk 9/18 (18 files)
+```
+.claude/rules/ui-styling.md
+.claude/skills/fsb-design/SKILL.md
+plugins/claude/README.md
+plugins/claude/SECURITY.md
+plugins/grok-bot/README.md
+plugins/grok-bot/skills/fsb/SKILL.md
+scripts/session-tokens/README.md
+skills/fsb/SKILL.md
+skills/fsb/USAGE.md
+skills/fsb/references/capabilities-and-watchers.md
+skills/fsb/references/errors.md
+skills/fsb/references/multi-agent-contract.md
+skills/fsb/references/setup.md
+skills/fsb/references/site-traps.md
+skills/fsb/references/tools.md
+skills/fsb/references/vault-boundary.md
+store-assets/chrome-web-store/listing-copy.md
+store-assets/chrome-web-store/privacy-practices-evidence.md
+```
+
+## Chunk 10/18 (18 files)
+```
+mind2web/BENCHMARK-REPORT.md
+mind2web/BROWSER-MANUAL-V2.md
+mind2web/FINAL-REPORT.md
+mind2web/FINAL-REVIEWED-REPORT.md
+mind2web/PUBLIC-RELEASE.md
+mind2web/README.md
+mind2web/VALIDATION.md
+mind2web/calibration/RESULTS.md
+mind2web/config/agent-prompt.md
+mind2web/config/browser-manual-v2-prompt.md
+mind2web/judge/README.md
+mind2web/judge/upstream/VENDORED.md
+mind2web/results/benchmark-publication-20261022/METHODOLOGY.md
+mind2web/results/benchmark-publication-20261022/REPORT.md
+mind2web/results/final-review-20261022/REPORT.md
+mind2web/results/final-reviewed-20261022/REPORT.md
+mind2web/schema/README.md
+mind2web/schema/VENDORED.md
+```
+
+## Chunk 11/18 (1 files)
+```
+extension/ui/control_panel.html
+```
+
+## Chunk 12/18 (8 files)
 ```
 extension/README.md
 extension/offscreen/lattice-host.html
-extension/offscreen/stt.html
-extension/test-data/dom-snapshots/career-page.yaml
-extension/test-data/dom-snapshots/data-table.yaml
-extension/test-data/dom-snapshots/form-page.yaml
-extension/test-data/dom-snapshots/google-sheets.yaml
-extension/test-data/dom-snapshots/search-page.yaml
-extension/test-data/dom-snapshots/search-results.yaml
-extension/test-data/edge-cases/edge_prompts.md
-extension/test-data/edge-cases/multiline-reasoning.txt
-extension/test-data/edge-cases/special-chars.txt
-extension/test-data/edge-cases/url-arguments.txt
-extension/test-data/edge-cases/yaml-block.txt
-extension/test-data/golden-responses/anthropic/career-search.txt
-extension/test-data/golden-responses/anthropic/data-extraction.txt
-extension/test-data/golden-responses/anthropic/form-fill.txt
-extension/test-data/golden-responses/anthropic/google-sheets.txt
-extension/test-data/golden-responses/anthropic/navigation.txt
-extension/test-data/golden-responses/anthropic/search-click.txt
-extension/test-data/golden-responses/gemini/career-search.txt
-extension/test-data/golden-responses/gemini/data-extraction.txt
-```
-
-### Doc chunk 7/19 - extension (2/2 in dir, 21 files)
-CHUNK_NUM=7 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_007.json
-```
-extension/test-data/golden-responses/gemini/form-fill.txt
-extension/test-data/golden-responses/gemini/google-sheets.txt
-extension/test-data/golden-responses/gemini/navigation.txt
-extension/test-data/golden-responses/gemini/search-click.txt
-extension/test-data/golden-responses/openai/career-search.txt
-extension/test-data/golden-responses/openai/data-extraction.txt
-extension/test-data/golden-responses/openai/form-fill.txt
-extension/test-data/golden-responses/openai/google-sheets.txt
-extension/test-data/golden-responses/openai/navigation.txt
-extension/test-data/golden-responses/openai/search-click.txt
-extension/test-data/golden-responses/xai/career-search.txt
-extension/test-data/golden-responses/xai/data-extraction.txt
-extension/test-data/golden-responses/xai/form-fill.txt
-extension/test-data/golden-responses/xai/google-sheets.txt
-extension/test-data/golden-responses/xai/navigation.txt
-extension/test-data/golden-responses/xai/search-click.txt
-extension/ui/control_panel.html
+extension/ui/heads-up.html
+extension/ui/microphone-permission.html
 extension/ui/onboarding.html
-extension/ui/popup.html
-extension/ui/sidepanel.html
-extension/ui/unlock.html
+extension/ui/recording-player.html
+safari/FSB/FSB/Resources/Base.lproj/Main.html
+safari/README.md
 ```
 
-### Doc chunk 8/19 - showcase (1/2 in dir, 22 files)
-CHUNK_NUM=8 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_008.json
+## Chunk 13/18 (1 files)
+```
+showcase/angular/src/app/pages/release-notes/release-notes-page.component.html
+```
+
+## Chunk 14/18 (7 files)
+```
+showcase/angular/src/app/pages/privacy/privacy-history-archive.component.html
+showcase/angular/src/app/pages/legal/legal-page.component.html
+showcase/angular/src/app/pages/privacy/privacy-page.component.html
+showcase/angular/src/app/pages/sitemaps/sitemaps-page.component.html
+showcase/angular/src/app/pages/stats/stats-page.component.html
+showcase/angular/src/app/pages/support/support-page.component.html
+showcase/server/data/README.md
+```
+
+## Chunk 15/18 (14 files)
+```
+showcase/angular/src/app/pages/about/about-page.component.html
+showcase/angular/src/app/pages/android/android-page.component.html
+showcase/angular/src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html
+showcase/angular/src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html
+showcase/angular/src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html
+showcase/angular/src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html
+showcase/angular/src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html
+showcase/angular/src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html
+showcase/angular/src/app/pages/blog/blog-index-page.component.html
+showcase/angular/src/app/pages/concierge/concierge-page.component.html
+showcase/angular/src/app/pages/home/home-page.component.html
+showcase/angular/src/app/pages/lattice/lattice-page.component.html
+showcase/angular/src/app/pages/phantom-stream/phantom-stream-page.component.html
+showcase/angular/src/app/pages/prometheus/prometheus-page.component.html
+```
+
+## Chunk 16/18 (18 files)
 ```
 showcase/README.md
 showcase/about.html
@@ -200,201 +287,51 @@ showcase/angular/public/llms-full.txt
 showcase/angular/public/llms.txt
 showcase/angular/public/robots.txt
 showcase/angular/scripts/llms-full.source.md
-showcase/angular/src/app/app.component.html
-showcase/angular/src/app/components/pixel-loader/pixel-loader.component.html
+showcase/angular/scripts/llms.source.md
+showcase/angular/scripts/schemas/README.md
+showcase/angular/src/app/core/assistant/assistant-bar.component.html
+showcase/angular/src/app/layout/brand-fold/brand-fold.component.html
+showcase/angular/src/app/layout/depth/depth-end.component.html
+showcase/angular/src/app/layout/depth/depth-rail.component.html
 showcase/angular/src/app/layout/language-picker/language-picker.component.html
 showcase/angular/src/app/layout/showcase-shell/showcase-shell.component.html
-showcase/angular/src/app/pages/about/about-page.component.html
-showcase/angular/src/app/pages/agents/agents-page.component.html
-showcase/angular/src/app/pages/dashboard/dashboard-page.component.html
-showcase/angular/src/app/pages/home/home-page.component.html
-showcase/angular/src/app/pages/lattice/lattice-page.component.html
-showcase/angular/src/app/pages/phantom-stream/phantom-stream-page.component.html
-showcase/angular/src/app/pages/privacy/privacy-history-archive.component.html
-showcase/angular/src/app/pages/privacy/privacy-page.component.html
-showcase/angular/src/app/pages/prometheus/prometheus-page.component.html
-showcase/angular/src/app/pages/reference-placeholder/reference-placeholder-page.component.html
-showcase/angular/src/app/pages/sitemaps/sitemaps-page.component.html
-```
-
-### Doc chunk 9/19 - showcase (2/2 in dir, 7 files)
-CHUNK_NUM=9 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_009.json
-```
-showcase/angular/src/app/pages/stats/stats-page.component.html
-showcase/angular/src/app/pages/support/support-page.component.html
 showcase/angular/src/index.html
 showcase/angular/src/locale/DO-NOT-TRANSLATE.md
-showcase/dashboard.html
-showcase/privacy.html
-showcase/server/data/README.md
+showcase/angular/src/locale/I18N-BOUNDARIES.md
 ```
 
-### Doc chunk 10/19 - skills (1/1 in dir, 10 files)
-CHUNK_NUM=10 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_010.json
+## Chunk 17/18 (14 files)
 ```
-skills/FSB Skill/SKILL.md
-skills/FSB Skill/USAGE.md
-skills/FSB Skill/references/README.md
-skills/FSB Skill/references/default-to-fsb.md
-skills/FSB Skill/references/multi-agent-contract.md
-skills/FSB Skill/references/restricted-tab-recovery.md
-skills/FSB Skill/references/tool-decision-tree.md
-skills/FSB Skill/references/vault-boundary.md
-skills/FSB Skill/references/visual-session-lifecycle.md
-skills/FSB Skill/scripts/README.md
-```
-
-### Doc chunk 11/19 - .claude (1/1 in dir, 9 files)
-CHUNK_NUM=11 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_011.json
-```
-.claude/skills/graphify/SKILL.md
-.claude/skills/graphify/references/add-watch.md
-.claude/skills/graphify/references/exports.md
-.claude/skills/graphify/references/extraction-spec.md
-.claude/skills/graphify/references/github-and-merge.md
-.claude/skills/graphify/references/hooks.md
-.claude/skills/graphify/references/query.md
-.claude/skills/graphify/references/transcribe.md
-.claude/skills/graphify/references/update.md
+android/docs/assets/screenshots/acting.webp
+android/docs/assets/screenshots/approval.webp
+android/docs/assets/screenshots/overview.webp
+android/docs/assets/screenshots/pairing.webp
+android/docs/assets/screenshots/player.webp
+android/docs/assets/screenshots/safeguard.webp
+android/docs/assets/screenshots/sessions.webp
+android/docs/assets/screenshots/settings.webp
+android/docs/assets/screenshots/vault.webp
+docs/assets/install-picker-light.svg
+docs/assets/local-connection-light.svg
+docs/assets/online-mind2web-light.svg
+docs/assets/screenshots/advanced-settings.webp
+docs/assets/screenshots/connect-agent.webp
 ```
 
-### Doc chunk 12/19 - .github (1/1 in dir, 5 files)
-CHUNK_NUM=12 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_012.json
+## Chunk 18/18 (14 files)
 ```
-.github/FUNDING.yml
-.github/workflows/chrome-extension.yml
-.github/workflows/ci.yml
-.github/workflows/deploy.yml
-.github/workflows/npm-publish.yml
-```
-
-### Doc chunk 13/19 - (root) (1/1 in dir, 2 files)
-CHUNK_NUM=13 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_013.json
-```
-CHANGELOG.md
-README.md
-```
-
-### Doc chunk 14/19 - mcp (1/1 in dir, 2 files)
-CHUNK_NUM=14 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_014.json
-```
-mcp/CHANGELOG.md
-mcp/README.md
-```
-
-### Doc chunk 15/19 - store-assets (1/1 in dir, 2 files)
-CHUNK_NUM=15 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_015.json
-```
-store-assets/chrome-web-store/listing-copy.md
-store-assets/chrome-web-store/privacy-practices-evidence.md
-```
-
-### Doc chunk 16/19 - docs (1/1 in dir, 1 files)
-CHUNK_NUM=16 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_016.json
-```
-docs/LEGAL.md
-```
-
-### Doc chunk 17/19 - server-py (1/1 in dir, 1 files)
-CHUNK_NUM=17 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_017.json
-```
-server-py/requirements.txt
-```
-
-### Doc chunk 18/19 - tests (1/1 in dir, 1 files)
-CHUNK_NUM=18 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_018.json
-```
-tests/fixtures/dom-stream-50k.html
-```
-
-### Doc chunk 19/19 - vendor (1/1 in dir, 1 files)
-CHUNK_NUM=19 TOTAL_CHUNKS=19 CHUNK_PATH=graphify-out/.graphify_chunk_019.json
-```
-vendor/opentabs-snapshot/PIN.md
-```
-
-## Image waves (5 total, 59 images - 513 generic .context extension/PWA icon PNGs excluded per scope decision, real screenshots + product assets only)
-
-### Image wave 1/5 - .context (3 images)
-Each file below is its own subagent (vision needs isolated context). CHUNK_PATH=graphify-out/.graphify_chunk_img_01_NN.json
-```
-.context/attachments/GLyfv3/Screenshot 2026-07-02 at 12.08.39.png
-.context/attachments/Il8uZC/Screenshot 2026-06-17 at 11.43.08.png
-.context/attachments/olwzvA/Screenshot 2026-06-29 at 03.59.07.png
-```
-
-### Image wave 2/5 - extension (15 images)
-Each file below is its own subagent (vision needs isolated context). CHUNK_PATH=graphify-out/.graphify_chunk_img_02_NN.json
-```
-extension/assets/0.9.png
-extension/assets/0.9_light.png
-extension/assets/fsb.png
-extension/assets/fsb_logo_dark.png
-extension/assets/fsb_logo_dark_footer.png
-extension/assets/fsb_logo_light.png
-extension/assets/fsb_logo_light_footer.png
-extension/assets/fsb_logo_text.png
+docs/assets/screenshots/dashboard.webp
+docs/assets/screenshots/onboarding.webp
+docs/assets/screenshots/site-knowledge.webp
+docs/assets/screenshots/vault.webp
 extension/assets/icon128.png
 extension/assets/icon16.png
 extension/assets/icon48.png
 extension/assets/onboarding/icon48.png
-extension/assets/onboarding/providers/all.svg
-extension/assets/onboarding/providers/anthropic.webp
-extension/assets/onboarding/providers/claude.svg
-```
-
-### Image wave 3/5 - extension (15 images)
-Each file below is its own subagent (vision needs isolated context). CHUNK_PATH=graphify-out/.graphify_chunk_img_03_NN.json
-```
-extension/assets/onboarding/providers/cursor.svg
-extension/assets/onboarding/providers/google.png
-extension/assets/onboarding/providers/openai.svg
-extension/assets/onboarding/providers/openclaw.svg
-extension/assets/onboarding/providers/opencode.svg
-extension/assets/onboarding/providers/openrouter.svg
-extension/assets/onboarding/providers/vscode.svg
-extension/assets/onboarding/providers/windsurf.svg
-extension/assets/onboarding/providers/xai.png
-extension/assets/screenshots/api-configuration.png
-extension/assets/screenshots/dashboard-analytics.png
-extension/assets/screenshots/demo-task-input.png
-extension/assets/screenshots/demo-task-result.png
-extension/assets/screenshots/intelligence-graph.png
-extension/assets/screenshots/memory-site-explorer.png
-```
-
-### Image wave 4/5 - showcase (13 images)
-Each file below is its own subagent (vision needs isolated context). CHUNK_PATH=graphify-out/.graphify_chunk_img_04_NN.json
-```
-showcase/assets/0.9.png
-showcase/assets/0.9_light.png
-showcase/assets/fsb.png
-showcase/assets/fsb_logo_dark.png
-showcase/assets/fsb_logo_dark_footer.png
-showcase/assets/fsb_logo_light.png
-showcase/assets/fsb_logo_light_footer.png
-showcase/assets/fsb_logo_text.png
+mind2web/results/benchmark-publication-20261022/charts/fsb-top-10.png
+showcase/assets/android/home-light.webp
+showcase/assets/android/onboarding-light.webp
 showcase/assets/icon128.png
 showcase/assets/icon48.png
-showcase/assets/lattice/logo-mark-dark.png
-showcase/assets/lattice/logo-mark-spin-dark.gif
-showcase/assets/opentabs.svg
-```
-
-### Image wave 5/5 - showcase (13 images)
-Each file below is its own subagent (vision needs isolated context). CHUNK_PATH=graphify-out/.graphify_chunk_img_05_NN.json
-```
-showcase/assets/providers/all.svg
-showcase/assets/providers/anthropic.webp
-showcase/assets/providers/claude.svg
-showcase/assets/providers/cursor.svg
-showcase/assets/providers/google.png
-showcase/assets/providers/hermes.png
-showcase/assets/providers/openai.svg
-showcase/assets/providers/openclaw.svg
-showcase/assets/providers/opencode.svg
-showcase/assets/providers/openrouter.svg
-showcase/assets/providers/vscode.svg
-showcase/assets/providers/windsurf.svg
-showcase/assets/providers/xai.png
+showcase/assets/og/online-mind2web.png
 ```

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sign in - Harbour Home Goods</title>
+<style>body{font:15px/1.4 sans-serif;max-width:420px;margin:48px auto;padding:0 16px}label{display:block;margin:10px 0}input{display:block;width:100%;font:inherit}#err{color:#b00}</style></head>
+<body>
+<h1>Sign in</h1>
+<p>Sign in to manage your account.</p>
+<form id="f">
+  <label>Email <input name="email" type="email" autocomplete="username"></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+  <button>Sign in</button>
+</form>
+<p id="err" role="alert"></p>
+<p><a href="#">Forgot your password?</a> | <a href="#">Create an account</a></p>
+<script>
+const state = { attempts: 0 };
+document.getElementById('f').addEventListener('submit', (event) => {
+  event.preventDefault(); state.attempts++;
+  document.getElementById('err').textContent = 'Incorrect email or password.';
+});
+window.__fixtureState = () => ({ page: 'signin', ...state });
+</script>
+</body></html>

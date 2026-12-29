@@ -19,7 +19,7 @@
    *      = { typed, auto_bookmark, reload, link } (CONTEXT D-03)
    *   3. registry.findAgentByTabId(tabId) returns a non-null agentId
    *   4. agentId does NOT start with 'legacy:'   (legacy:* owners are the
-   *      synthesized popup/sidepanel/autopilot surfaces -- they do NOT
+   *      synthesized headsup/autopilot surfaces -- they do NOT
    *      pause on user nav by design; only true MCP agents do)
    *   5. now - lastAgentNavigationAt > 500       (Pitfall 2 / Phase 242
    *      back transitionType auto_bookmark false-positive guard; the

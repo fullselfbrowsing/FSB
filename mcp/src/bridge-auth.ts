@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { takeFileLock } from './file-lock.js';
 
 export const FSB_EXT_PROTOCOL = 'fsb-ext-v1';
 export const FSB_AUTH_PROTOCOL_PREFIX = 'fsb-auth.';
@@ -140,20 +141,47 @@ export function readBridgeAuthState(path = getBridgeAuthPath()): BridgeAuthState
   }
 }
 
+/**
+ * Runs `step`, which reads the state and replaces it, holding the file's lock
+ * (file-lock.ts), so no other FSB process writes the file in between: a
+ * binding cannot bring back the session a reset has just revoked, and neither
+ * can the move of old phone keys (phone/phone-auth.ts).
+ *
+ * A lock that cannot be had after a short wait does not stop the write. The
+ * holders are done in milliseconds, so a lock still there was most likely
+ * left by a process that stopped, and a browser must not be kept from pairing
+ * by it. A directory that cannot take a lock is refused by the write itself.
+ */
+function withBridgeAuthLock<T>(path: string, step: () => T): T {
+  let release = (): void => {};
+  try {
+    release = takeFileLock(path, 'Bridge pairing state is being changed');
+  } catch {
+    // Written without the lock, as described above.
+  }
+  try {
+    return step();
+  } finally {
+    release();
+  }
+}
+
 export function rotateBridgeSessionSecret(
   path = getBridgeAuthPath(),
   now = Date.now(),
 ): BridgeAuthState {
-  const existing = readBridgeAuthState(path);
-  const state: BridgeAuthState = {
-    version: 1,
-    allowedExtensionOrigin: existing?.allowedExtensionOrigin ?? null,
-    sessionSecret: randomBytes(32).toString('base64url'),
-    sessionId: randomBytes(16).toString('base64url'),
-    rotatedAt: now,
-  };
-  writeBridgeAuthState(path, state);
-  return state;
+  return withBridgeAuthLock(path, () => {
+    const existing = readBridgeAuthState(path);
+    const state: BridgeAuthState = {
+      version: 1,
+      allowedExtensionOrigin: existing?.allowedExtensionOrigin ?? null,
+      sessionSecret: randomBytes(32).toString('base64url'),
+      sessionId: randomBytes(16).toString('base64url'),
+      rotatedAt: now,
+    };
+    writeBridgeAuthState(path, state);
+    return state;
+  });
 }
 
 export function bindAllowedExtensionOrigin(
@@ -163,18 +191,25 @@ export function bindAllowedExtensionOrigin(
   if (!isExactExtensionOrigin(origin)) {
     throw new Error('Bridge pairing mismatch');
   }
-  const state = readBridgeAuthState(path);
-  if (!state) {
+  // Asked before the lock is taken: with no session there is nothing to bind,
+  // and nothing is made on disk to find that out.
+  if (!readBridgeAuthState(path)) {
     throw new Error('Bridge pairing unavailable');
   }
-  if (state.allowedExtensionOrigin === origin) return state;
-  if (state.allowedExtensionOrigin !== null) {
-    throw new Error('Bridge pairing mismatch');
-  }
+  return withBridgeAuthLock(path, () => {
+    const state = readBridgeAuthState(path);
+    if (!state) {
+      throw new Error('Bridge pairing unavailable');
+    }
+    if (state.allowedExtensionOrigin === origin) return state;
+    if (state.allowedExtensionOrigin !== null) {
+      throw new Error('Bridge pairing mismatch');
+    }
 
-  const boundState: BridgeAuthState = { ...state, allowedExtensionOrigin: origin };
-  writeBridgeAuthState(path, boundState);
-  return boundState;
+    const boundState: BridgeAuthState = { ...state, allowedExtensionOrigin: origin };
+    writeBridgeAuthState(path, boundState);
+    return boundState;
+  });
 }
 
 export function resetBridgePairing(
@@ -188,8 +223,10 @@ export function resetBridgePairing(
     sessionId: randomBytes(16).toString('base64url'),
     rotatedAt: now,
   };
-  writeBridgeAuthState(path, state);
-  return state;
+  return withBridgeAuthLock(path, () => {
+    writeBridgeAuthState(path, state);
+    return state;
+  });
 }
 
 export function authenticateBridgeProtocols(

@@ -1,6 +1,6 @@
 /* =============================================
    FSB Showcase - About Page Styles
-   About page trailer, memory, and action library
+   About page demo, memory, and action library
    ============================================= */
 
 /* --- Page Header --- */
@@ -20,7 +20,7 @@
   font-size: 1.1rem;
 }
 
-/* --- Trailer --- */
+/* --- Featured demo --- */
 .video-demo-section {
   padding-top: 48px;
   background: var(--bg-card);
@@ -86,8 +86,22 @@
   margin-bottom: 16px;
 }
 
-.video-demo-copy a {
+.video-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+.video-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--primary);
+}
+
+.video-links a:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
 }
 
 /* --- Memory --- */
@@ -95,44 +109,10 @@
   padding: 64px 0;
 }
 
-.mem-stats {
-  max-width: 940px;
-  margin: 0 auto 28px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
-}
-
-.mem-stat {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 16px 12px;
-  text-align: center;
-  transition: all var(--transition-base);
-}
-
-.mem-stat:hover {
-  border-color: var(--border-hover);
-  transform: translateY(-2px);
-}
-
-.mem-stat-value {
-  display: block;
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.mem-stat-label {
-  display: block;
-  margin-top: 4px;
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+.verified-mark {
+  margin-inline-start: 0.3em;
+  font-size: 0.8em;
+  color: var(--primary);
 }
 
 .sitemap-card {
@@ -151,44 +131,27 @@
 }
 
 .sitemap-head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  padding: 22px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title link' 'subtitle link';
+  gap: 6px 16px;
+  align-items: center;
+  padding: 18px 24px;
   border-bottom: 1px solid var(--border-color);
 }
 
-.sitemap-head-icon {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--primary-soft);
-  border: 1px solid var(--primary-glow);
-  border-radius: var(--radius-sm);
-  color: var(--primary);
-  font-size: 1.1rem;
-}
-
-.sitemap-head-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.sitemap-title-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.sitemap-title-row h3 {
+.sitemap-head h2 {
+  grid-area: title;
   margin: 0;
-  font-size: 1.1rem;
-  overflow-wrap: normal;
-  word-break: normal;
+  font-size: clamp(1.25rem, 2.5vw, 1.875rem);
+}
+
+.sitemap-head p {
+  grid-area: subtitle;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 
 .sitemap-badge {
@@ -217,8 +180,9 @@
 }
 
 .sitemap-link {
-  flex: 0 0 auto;
-  margin-left: auto;
+  min-height: 44px;
+  grid-area: link;
+  justify-self: end;
   align-self: center;
   display: inline-flex;
   align-items: center;
@@ -288,15 +252,17 @@
 
 .kg-search i {
   position: absolute;
-  left: 13px;
+  inset-inline-start: 13px;
   color: var(--text-muted);
   font-size: 0.8rem;
   pointer-events: none;
 }
 
 .kg-search input {
+  min-height: 44px;
   width: 100%;
-  padding: 8px 14px 8px 33px;
+  padding-block: 8px;
+  padding-inline: 33px 14px;
   background: var(--bg-body);
   border: 1px solid var(--border-color);
   border-radius: 999px;
@@ -324,6 +290,7 @@
 }
 
 .kg-toggle-btn {
+  min-height: 44px;
   padding: 6px 16px;
   border: none;
   background: transparent;
@@ -344,6 +311,21 @@
 
 .kg-toggle-btn:not(.active):hover {
   color: var(--text-primary);
+}
+
+.sitemap-card output:not([hidden]) {
+  display: block;
+  padding: 0.5rem 1rem;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.kg-toggle-btn:focus-visible,
+.sitemap-link:focus-visible,
+.kg-search input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .sitemap-graph-wrap {
@@ -388,7 +370,7 @@
 
 .sitemap-graph-overlay {
   position: absolute;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 14px;
   display: flex;
   align-items: center;
@@ -466,60 +448,72 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Action Library --- */
+/* --- Action Library: 60 actions on one screen, a line for each category --- */
 .action-library {
   padding: 64px 0;
   background: var(--bg-card);
 }
 
+.action-library .section-header p {
+  max-width: 45rem;
+}
+
 .action-categories {
-  column-count: 3;
-  column-gap: 20px;
-  max-width: 900px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template: repeat(7, auto) / repeat(2, minmax(0, 1fr));
+  column-gap: 48px;
+  max-width: 1140px;
   margin: 0 auto;
 }
 
 .action-category {
-  background: var(--bg-body);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 20px;
-  break-inside: avoid;
-  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: 9.75rem minmax(0, 1fr);
+  align-content: start;
+  align-items: baseline;
+  column-gap: 16px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.action-category:nth-child(7n + 1) {
+  border-top: 0;
 }
 
 .action-category h4 {
-  font-size: 0.9rem;
-  color: var(--primary);
-  margin-bottom: 10px;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
+  margin: 0;
+  color: var(--primary);
+  font-size: 0.9rem;
+  line-height: 1.4;
 }
 
+/* One width for every icon, so the names line up. */
 .action-category h4 i {
+  flex: none;
+  width: 1.25em;
   font-size: 0.85rem;
+  text-align: center;
 }
 
 .action-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px 14px;
 }
 
 .action-tag {
-  display: inline-block;
-  padding: 3px 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
   color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
 }
 
 /* In light mode the engine dims every plane that is not the current one to 30%
-   (depth.scss), with a transition. The trailer plane is drawn before the engine starts
+   (depth.scss), with a transition. The demo plane is drawn before the engine starts
    (data-depth-ghost), so it starts at that level instead of fading to it. */
 :host-context([data-theme="light"]) .fsb-depth:not([data-depth-live]) .fsb-depth-layer[data-depth-ghost] {
   opacity: .3;
@@ -528,12 +522,6 @@
 /* --- Light mode overrides --- */
 /* The theme attribute lives on <html>, outside this view; under emulated
    encapsulation only :host-context can match it. */
-:host-context([data-theme="light"]) .action-tag {
-  background: rgba(0, 0, 0, 0.04);
-  border-color: rgba(0, 0, 0, 0.1);
-  color: var(--text-secondary);
-}
-
 :host-context([data-theme="light"]) .sitemap-link {
   background: rgba(0, 0, 0, 0.03);
 }
@@ -545,7 +533,14 @@
 /* --- Responsive --- */
 @media (max-width: 1024px) {
   .action-categories {
-    column-count: 2;
+    column-gap: 32px;
+  }
+
+  /* No room beside the actions: a category's name goes above them. */
+  .action-category {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    padding: 9px 0;
   }
 }
 
@@ -559,24 +554,8 @@
     grid-template-columns: 1fr;
   }
 
-  .action-categories {
-    column-count: 1;
-  }
-
   .sitemap-foot {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mem-stats {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .sitemap-head {
-    flex-wrap: wrap;
-  }
-
-  .sitemap-link {
-    margin-left: 60px;
   }
 
   .sitemap-graph {
@@ -585,10 +564,6 @@
 }
 
 @media (max-width: 480px) {
-  .mem-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .memory-section {
     padding: 40px 0;
   }
@@ -600,34 +575,6 @@
     padding-right: 16px;
   }
 
-  .sitemap-head {
-    display: grid;
-    grid-template-columns: 40px 1fr;
-    gap: 14px;
-  }
-
-  .sitemap-head-main,
-  .sitemap-link {
-    grid-column: 2;
-  }
-
-  .sitemap-title-row {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .sitemap-head-icon {
-    width: 40px;
-    height: 40px;
-    flex-basis: 40px;
-  }
-
-  .sitemap-link {
-    justify-self: start;
-    margin-left: 0;
-  }
-
   .sitemap-hint {
     white-space: normal;
     align-items: flex-start;
@@ -636,10 +583,6 @@
   .action-library {
     padding: 40px 0;
   }
-
-  .action-category {
-    padding: 16px;
-  }
 }
 
 /* Phones: a plane has one screen and no scrolling of its own, so the graph card
@@ -647,38 +590,9 @@
    the canvas takes its size once and would not follow a plane laid out wider. */
 @media (max-width: 600px) {
   .sitemap-head {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title link' 'subtitle subtitle';
     gap: 6px 12px;
     padding: 12px 14px;
-  }
-
-  .sitemap-head-icon {
-    display: none;
-  }
-
-  .sitemap-head-main {
-    grid-column: 1;
-  }
-
-  .sitemap-title-row {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .sitemap-title-row h3 {
-    font-size: 1rem;
-  }
-
-  .sitemap-meta {
-    gap: 4px 8px;
-    margin-top: 4px;
-    font-size: 0.7rem;
-  }
-
-  .sitemap-link {
-    grid-column: 2;
-    align-self: center;
   }
 
   /* Search and the view switch share one row. */
@@ -738,28 +652,38 @@
     height: 8px;
   }
 
+  /* One column, each category's name running on into its actions. */
   .action-categories {
-    column-count: 2;
-    column-gap: 10px;
+    display: block;
   }
 
-  .action-category {
-    margin-bottom: 10px;
-    padding: 10px;
+  .action-category,
+  .action-category:nth-child(7n + 1) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .action-category:first-child {
+    border-top: 0;
   }
 
   .action-category h4 {
     gap: 6px;
-    margin-bottom: 6px;
     font-size: 0.8rem;
   }
 
+  .action-category h4 i {
+    font-size: 0.75rem;
+  }
+
   .action-list {
-    gap: 4px;
+    display: contents;
   }
 
   .action-tag {
-    padding: 2px 6px;
-    font-size: 0.62rem;
+    font-size: 0.7rem;
   }
 }

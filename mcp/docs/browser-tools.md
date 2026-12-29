@@ -20,8 +20,7 @@ For most browser work, start read-only and then choose the smallest mutating too
 
 - Use `read_page` when text is enough.
 - Use `get_dom_snapshot` when selectors, inputs, forms, buttons, and refs matter.
-- Use `get_page_snapshot` when an agent needs a compact planning view.
-- Use `get_site_guide` when a site has known workflow quirks or selectors.
+- Use `get_page_snapshot` when an agent needs a compact planning view. With `format: "outline"` it is one line per element that can be acted on.
 - Use `execute_js` for robust DOM reads and simple DOM-triggered actions.
 - Use native tools such as `type_text`, `press_key`, `click`, and `drag` when frameworks need real events.
 - Use coordinate tools for canvas, maps, overlays, and controls that do not expose useful DOM selectors.
@@ -153,7 +152,7 @@ To keep one client in one profile without the agent choosing, set the variable i
 - A session keeps a separate agent identity, and separate tab ownership, in each browser it uses. Tab IDs are numbers that belong to one browser.
 - `stop_task` and `get_task_status` go to the browser running the session's task, and `stop_trigger` and `get_trigger_status` to the browser the trigger was armed in, without moving the session there.
 - Reading a tab in another browser does not move the session either. After `read_page` with a tab from another profile, a call that names no tab stays in the browser the session was in. `list_tabs` with `browser` set does move it, so MCP clients see `list_tabs` as a tool that is not read-only.
-- A delegated agent run starts in the profile whose side panel started it, for every provider.
+- A delegated agent run starts in the profile whose user started it, for every provider.
 
 | Error | Meaning | What to do |
 |-------|---------|------------|
@@ -165,6 +164,7 @@ To keep one client in one profile without the agent choosing, set the variable i
 
 - Two profiles of one extension connect with the same `Origin`, so the hub waits for each socket's first state frame, which carries the install ID. Every extension since 0.9.92 sends it as soon as it connects: 76 to 134 ms on a cold Chromium start, 327 ms with every CPU core busy.
 - A socket that has not sent one after 4 seconds is attached as an older build, named after its extension ID (`chrome-legacy-badgafnf`). Such a build's profiles cannot be told apart, so only one of them attaches, as before. A current build that somehow misses the 4 seconds keeps that name until it reconnects.
+- Safari is given 30 seconds, because a Safari extension that Safari has just started can send its first state frame later than 4 seconds after it connects. The frame goes out again with every 25-second keepalive, so 30 seconds covers a first one that was lost too. A Safari socket that sends none in that time is attached as `safari-legacy`.
 - A second socket from an install that is already attached is refused unless it is paired, in which case it replaces the first. Another profile is another install and is never displaced.
 - Every attached Chromium browser runs the same extension ID. A second ID (a development build beside the store build, or any other extension that opens the socket) is turned away while the first is attached, as it was when the hub held one extension. Without this, any extension in the browser could attach beside FSB and be handed the calls that name no browser. Safari's `Origin` is random, so one Safari install attaches at a time.
 - A name stays with its install for the life of the server process and is never given to another.
@@ -240,6 +240,12 @@ Use `go_back` and `go_forward`. Both are ownership-gated, run on background tabs
 
 Most tools execute on background tabs without stealing focus. Tools that genuinely require focus opt in via the per-tool `_forceForeground` flag in `extension/ai/tool-definitions.js`. As of `0.8.0`, only `switch_tab` opts in. The dispatcher gate lives in both `extension/ws/mcp-tool-dispatcher.js` (`handleSwitchTabRoute`) and `extension/ai/tool-executor.js` (`case 'switch_tab'`).
 
+### JavaScript dialogs
+
+An `alert()`, `confirm()`, `prompt()` or "Leave site?" dialog holds its page: nothing runs there, FSB's reads included, until it is answered, and Chrome waits for the answer even in a background tab. An action that opens one returns as soon as it opens, with the dialog's type and text under `dialog` and in `change_report.dialogs_opened`. A `navigate`, `refresh`, `go_back` or `go_forward` held by "Leave site?" fails with `DIALOG_OPEN`: the navigation has not happened yet.
+
+While a dialog is open, the next call answers it. `press_key` with Enter accepts it (OK, or Leave) and with Escape dismisses it (Cancel, or Stay); `press_enter` accepts it; `insert_text` gives a prompt its reply, which Enter then submits. `close_tab` closes the tab, even one whose page asks "Leave site?". Any other call that reaches the page fails at once with `DIALOG_OPEN`, and its recovery hint names these answers. FSB never answers a dialog on its own.
+
 ---
 
 ## Tools
@@ -257,8 +263,9 @@ Most tools execute on background tabs without stealing focus. Tools that genuine
 | Vault | 4 | `list_credentials`, `fill_credential`, `list_payment_methods`, `use_payment_method` |
 | Settings | 1 | `settings` |
 | Browsers and profiles | 1 | `list_browsers` |
+| Android phones | 1 | `pair_phone` |
 
-`fsb-mcp-server` registers 71 tools.
+`fsb-mcp-server` registers 72 tools.
 
 ### Autopilot (3)
 
@@ -268,7 +275,7 @@ Most tools execute on background tabs without stealing focus. Tools that genuine
 | `stop_task` | Cancel the active automation task. |
 | `get_task_status` | Check task progress, phase, and ETA. |
 
-A browser running FSB MCP-only (Safari, and Chrome from extension 0.9.99 until the rewritten autopilot ships) refuses `run_task` with `capability_unavailable` and the advice to use the direct tools. `stop_task` and `get_task_status` then report no running task.
+A browser running FSB MCP-only (Chrome with extension 0.9.99 or 1.0.0) refuses `run_task` with `capability_unavailable` and the advice to use the direct tools. So does Safari in every version: only its own user starts the autopilot there. `stop_task` and `get_task_status` then report no running task.
 
 ### Trigger Watchers (4)
 
@@ -297,18 +304,19 @@ Notes:
 - `type_text` is preferred over setting `.value` manually for React, Angular, Vue, and similar controlled inputs.
 - `select_option` only targets native `<select>` elements; use click patterns for custom dropdowns.
 - `fill_sheet` can take longer than normal tools and uses a longer timeout.
+- `close_tab` refuses the active tab unless the call passes `allow_active: true`.
 - `upload_file(selector, file_path, tab_id?)` sets an absolute local disk path on a real `<input type="file">`, including inputs hidden behind styled dropzones. It uses a sensitive-path denylist and audit record; use `drop_file` for synthetic drag/drop cases or pure drag-only zones without a file input.
 
 ### Read Only (8)
 
 | Tool | Purpose |
 |------|---------|
-| `read_page` | Read visible page text. |
+| `read_page` | Read the main content on screen as text. `full: true` reads the whole page; `scope: "all"` adds navigation, header, footer and sidebars. |
 | `get_text` | Read text from a selected element. |
 | `get_attribute` | Read an attribute from a selected element. |
 | `get_dom_snapshot` | Get structured DOM elements, refs, selectors, and forms. |
-| `get_page_snapshot` | Get a compact page snapshot for agent planning. |
-| `get_site_guide` | Retrieve site-specific automation guidance. |
+| `get_page_snapshot` | Get a compact page snapshot for agent planning. `format: "outline"` lists one line per element that can be acted on, with `find`, `within`, `diff`, `max_items`, `links` and `scope`. |
+| `get_site_guide` | Reserved lookup. Returns a null guide for every domain. |
 | `list_tabs` | List open tabs. With `browser` set, also makes that browser the session's own. |
 | `read_sheet` | Read spreadsheet ranges. |
 
@@ -344,7 +352,7 @@ The screenshot excludes browser chrome and the desktop. FSB overlays are hidden 
 | `list_sessions` | List past automation sessions. |
 | `get_session_detail` | Inspect a specific session. |
 | `get_session_replay` | Inspect the verified, receipt-free replay manifest, logical tabs, and step risks. |
-| `replay_session` | Request one exact-manifest approval in the FSB side panel; FSB opens the recorded tabs automatically after approval. |
+| `replay_session` | Request one exact-manifest approval in a card FSB shows on the page; FSB opens the recorded tabs automatically after approval. |
 | `get_logs` | Read recent or session-scoped logs. |
 | `search_memory` | Search FSB memory for relevant past experience. |
 | `get_memory_stats` | Inspect memory counts and storage usage. |
@@ -378,6 +386,14 @@ Writes use the same storage keys and rules as the Control Panel, so autopilot, `
 
 `list_browsers` is answered by the MCP server and is not part of the extension's tool registry. To work in a browser, pass its `browser` value to `open_tab`, `list_tabs`, or `run_task`. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
 
+### Android Phones (1)
+
+| Tool | Purpose |
+|------|---------|
+| `pair_phone` | Show a single-use code that pairs an Android phone over the same Wi-Fi or the USB cable. |
+
+`pair_phone` is answered by the MCP server and needs no browser. A paired phone is then an entry in `list_browsers`, and most of the tools above work on it. See [Android phones](android.md) for the app, pairing, and what each tool does there.
+
 ### Tool Count Contract
 
 The public count is intentionally based on registered MCP handlers, not every internal helper in the extension. The extension's canonical registry also contains task-lifecycle signals and internal context tools used by the browser runtime. This reference covers the tool surface an MCP client can call. `tests/mcp-version-parity.test.js` counts the tools the built server registers and fails when any published count disagrees.
@@ -395,7 +411,7 @@ The public count is intentionally based on registered MCP handlers, not every in
 - **After a fill.** FSB removes every value it filled from what its tools return and from screenshots it takes, by matching the value itself, until the tab closes or the vault is reset; the page and its scripts can still read what is typed into it, and a script could transform a value before returning it. A password, one-time code, card number, or security code FSB filled reads as `[hidden]` in tool results (snapshots, `read_page`, `get_text`, `get_attribute`, `execute_js`, the `change_report` action tools return, `run_task` output, session replays, and `get_logs`), whichever field holds it by then, a field the page's Show password button swapped in or a copy the page made included. A value of 6 characters or more is also found inside longer text, card numbers written with spaces or hyphens included. A shorter one, such as a security code or a short PIN, is hidden where it stands alone (a whole value, in quotes, or a JSON value), not where a script writes it into longer text (`cvc: 737` in an `execute_js` result), so prices and quantities stay readable. Before each `capture_screenshot` of a page on the origin a value was filled on, fields and page text holding it (a card preview beside the fields, for example) are drawn as dots and put back exactly as they were right after; FSB sends a filled value only into pages of that origin, and a page FSB cannot reach to do that gets no screenshot. `set_attribute` will not change the `type`, `style`, or `value` attribute of a field holding one (`vault_field_protected`), and `select_text_range` returns `[hidden]` as its selection when the element it selected in shows one, whatever piece the offsets pick. FSB keeps these values only in memory, until the tab closes or the vault is reset, whether or not the page still shows them, so a value a page takes away and shows again (Back to a checkout, a step that redraws the card fields, a field that shows the last four until it is focused) stays hidden. Not covered: a filled value the user or an agent edited (an agent's own `press_key` or `type_text` that deletes or adds a character leaves the rest readable), a code split over one-digit boxes, a short value a script writes into longer text, a value a script changed before returning it, a value the page draws where FSB does not look, such as an image or a canvas, and, in screenshots, a value shown on a page of another origin than the one it was filled on.
 - **What results carry.** Logins: `id`, `title`, `domain`, `domains`, `username`, `hasOneTimeCode`, and `group`. Cards: `id`, `title`, `cardBrand`, `last4`, `cardholderName`, `expiryMonth`, and `expiryYearLast2`. A fill reports which fields it filled (`username`, `password`, `one-time-code`, `pin`, `identifier`, `memorable`, `answer`, `birthdate`, `postcode`, `field`), the sign-in `step`, any `unfilled` fields and `needsPerson` steps, and, when the user typed part of it, `by: "you"`, `typed`, and whether it was `saved`. A one-time code is computed inside the extension at fill time; call `fill_credential` again on a two-factor code page. No result carries a password, one-time code, PIN, card number, or security code. Every vault error keeps its code and gets its own advice, which ends: "Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text."
 
-**Protocol and older versions.** This server sends `vaultProtocol: 2` with `fill_credential` and `use_payment_method` to tell the extension it waits long enough for the sheet. `fsb-mcp-server` 0.11.5 sends no `vaultProtocol` and stops waiting for a fill after 15 seconds, so FSB extension 0.9.99 opens no sheet for such a request. A login answers at once: a locked vault fails with `vault_locked`, and a site with nothing saved fails with `credential_not_found`. A card fill needs `payment_method_id` and waits, up to two minutes, for the user to approve it in FSB's side panel, which must be open. FSB extension 0.9.95 answers this server from its own PIN vault, asks nothing on the page, and needs `payment_method_id`; its plain-text errors are mapped to the same codes and advice.
+**Protocol and older versions.** This server sends `vaultProtocol: 2` with `fill_credential` and `use_payment_method` to tell the extension it waits long enough for the sheet. `fsb-mcp-server` 0.11.5 sends no `vaultProtocol` and stops waiting for a fill after 15 seconds, so FSB extension 0.9.99 opens no sheet for such a request. A login answers at once: a locked vault fails with `vault_locked`, and a site with nothing saved fails with `credential_not_found`. A card fill needs `payment_method_id` and waits, up to two minutes, for the user to approve it in FSB's side panel, which must be open, or in the control panel, which newer extensions open for it. FSB extension 0.9.95 answers this server from its own PIN vault, asks nothing on the page, and needs `payment_method_id`; its plain-text errors are mapped to the same codes and advice.
 
 ## Resources and prompts
 

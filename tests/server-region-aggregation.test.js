@@ -635,9 +635,7 @@ check('REGION_K_FLOOR is the HARD k>=5 (not the relaxed mcp floor of 2)', REGION
   db.close();
 }
 
-// The 365d census uses the same day window as users_365d: a rollup that has
-// aged past retention but not yet been deleted by the hourly tick must not
-// count on the globe.
+// The census and users_365d use the same reporting window, even with older rollups in storage.
 {
   const db = new Database(':memory:');
   initializeDatabase(db);
@@ -648,7 +646,7 @@ check('REGION_K_FLOOR is the HARD k>=5 (not the relaxed mcp floor of 2)', REGION
     queries.upsertRollupDailyV3.run(nextUuid(), dayKey(365), 1, 1, 0, 0, 1, 'US-CA', 'ipv4');
   }
   let headline = buildHeadlineJson(queries, NOW);
-  check('window: expired-but-undeleted rollups do not count in the 365d census',
+  check('window: older rollups do not count in the 365d census',
     headline.users_365d === 0 && headline.users_by_region_365d.length === 0,
     `users_365d=${headline.users_365d} census=${JSON.stringify(headline.users_by_region_365d)}`);
 
@@ -656,7 +654,7 @@ check('REGION_K_FLOOR is the HARD k>=5 (not the relaxed mcp floor of 2)', REGION
     queries.upsertRollupDailyV3.run(nextUuid(), dayKey(364), 1, 1, 0, 0, 1, 'US-NY', 'ipv4');
   }
   headline = buildHeadlineJson(queries, NOW);
-  check('window: the oldest retained day (today-364) still counts',
+  check('window: the first day in the reporting window (today-364) still counts',
     headline.users_365d === 6
       && headline.users_by_region_365d.length === 1
       && headline.users_by_region_365d[0].label === 'US-NY'

@@ -1,0 +1,6 @@
+/* The page around a screen. The screen itself is styled in its own file. */
+body { margin: 0; padding: 24px 0; background: #1b1b1d; }
+#screen { width: fit-content; margin: 0 auto; }
+.fsb-bar { position: fixed; left: 24px; top: 24px; display: flex; flex-direction: column; gap: 6px; width: 190px; font: 400 14px/20px Roboto, Arial, sans-serif; color: #a7abb3; }
+.fsb-bar strong { font-weight: 600; color: #f4f4f5; } .fsb-bar a { color: #ff8a5c; padding: 4px 0; } .fsb-bar a:hover, .fsb-bar a:focus-visible { color: #ffb08f; text-decoration: underline; }
+@media (max-width: 860px) { .fsb-bar { position: static; flex-flow: row wrap; align-items: center; gap: 4px 16px; width: auto; max-width: 384px; margin: 0 auto 16px; padding: 0 16px; } }

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help, light | FSB for Android settings</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.r{-webkit-tap-highlight-color:transparent;transition:background .15s}
+a.r:active,button.r:active{background:rgba(41,29,20,0.06)}
+a:focus-visible,button:focus-visible{outline:2px solid #af4016;outline-offset:-2px;border-radius:10px}
+.sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:24px;border-radius:12px;border:1.5px solid #8b7f77;background:#f5f0eb;transition:background .2s,border-color .2s}
+.sw i{position:absolute;left:1.5px;top:1.5px;width:18px;height:18px;border-radius:50%;background:#8b7f77;transition:transform .2s,background .2s}
+[aria-checked=true]>.sw{background:#af4016;border-color:#af4016}
+[aria-checked=true]>.sw i{transform:translateX(20px);background:#ffffff}
+.one{color:#675d57;transition:color .2s}
+.one[aria-checked=true]{color:#873811}
+.ck{opacity:0;transform:scale(.6);transition:opacity .16s,transform .16s}
+[aria-checked=true]>.ck{opacity:1;transform:none}
+.ph{box-sizing:border-box;position:relative;display:block;width:88px;height:112px;border-radius:15px;border:1.5px solid rgba(41,29,20,0.2);background:#ffffff;transition:border-color .2s}
+.ph svg{position:absolute;inset:0}
+.ph .in{opacity:.38;transition:opacity .2s}
+.one[aria-checked=true] .ph{border-color:#ff6b35}
+.one[aria-checked=true] .ph .in{opacity:1}
+@keyframes pen{from{-webkit-mask-position:0 0;mask-position:0 0}to{-webkit-mask-position:322px 0;mask-position:322px 0}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}
+@keyframes hush{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#settings">All screens</a><strong>Help</strong><span>Settings</span><a href="Help.html">Dark version</a><a href="../screens/light/01%20Settings/09%20Help.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 1585px; overflow: hidden; display: flex; flex-direction: column; background: #fffdfb; color: #1f1a17; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main aria-label="Settings" style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 24px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <header style="display: flex; align-items: center; justify-content: space-between; height: 34px">
+        <a class="r" href="SettingsLight.html" aria-label="Back" style="flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-left: -19px; border-radius: 24px">
+          <svg aria-hidden="true" width="10.6" height="17" viewBox="0 0 320 512" fill="#1f1a17" style="flex: none; display: block"><path d="M9 233Q0 243 0 256Q0 269 9 279L201 471Q211 480 224 480Q237 480 247 471Q256 461 256 448Q256 435 247 425L77 256L247 87Q256 77 256 64Q256 51 247 41Q237 32 224 32Q211 32 201 41L9 233Z"/></svg>
+        </a>
+        <div style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e"></span><span style="font-size: 13px; line-height: 24px; color: #675d57">Bound</span></div>
+      </header>
+      <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.2px">Help</h1>
+    </div>
+    <section>
+      <div style="border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+        <a class="r" href="https://full-selfbrowsing.com" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M157 385 126 354 157 385 126 354Q113 340 118 322Q123 308 130 288H24Q10 288 3 276Q-3 264 3 252L56 163Q77 129 118 128H200Q204 122 207 117Q249 57 299 31Q349 5 398 1Q447 -2 484 5Q502 10 507 28Q514 65 511 114Q507 163 481 213Q455 263 395 305Q390 308 384 312V394Q383 435 349 456L260 509Q248 515 236 509Q224 502 224 488V381Q203 388 188 393Q170 398 157 385ZM384 168Q407 167 419 148Q429 128 419 108Q407 89 384 88Q361 89 349 108Q339 128 349 148Q361 167 384 168Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Getting started</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Learn the basics</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M512 96Q511 122 496 152Q480 182 461 209Q441 235 427 251Q421 258 413 256H320Q306 256 297 265Q288 274 288 288Q288 302 297 311Q306 320 320 320H416Q457 321 484 348Q511 375 512 416Q511 457 484 484Q457 511 416 512H140Q153 497 170 475Q179 463 189 448H416Q430 448 439 439Q448 430 448 416Q448 402 439 393Q430 384 416 384H320Q279 383 252 356Q225 329 224 288Q225 247 252 220Q279 193 320 192H360Q344 168 332 143Q321 118 320 96Q321 55 348 28Q375 1 416 0Q457 1 484 28Q511 55 512 96ZM117 489Q111 496 107 500L105 502Q95 509 85 500Q72 486 52 461Q32 436 16 407Q1 378 0 352Q1 311 28 284Q55 257 96 256Q137 257 164 284Q191 311 192 352Q191 375 179 401Q166 426 149 450Q132 472 118 488L117 489ZM128 352Q128 338 119 329Q110 320 96 320Q82 320 73 329Q64 338 64 352Q64 366 73 375Q82 384 96 384Q110 384 119 375Q128 366 128 352ZM416 128Q430 128 439 119Q448 110 448 96Q448 82 439 73Q430 64 416 64Q402 64 393 73Q384 82 384 96Q384 110 393 119Q402 128 416 128Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Guided setup</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Pair this phone again</span>
+          </span>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/support" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M367 413Q319 447 256 448Q193 447 145 413L203 355Q227 368 256 368Q285 368 309 355L367 413ZM458 413Q510 347 512 256Q510 165 458 99Q471 77 455 57Q435 41 413 54Q347 2 256 0Q165 2 99 54Q77 40 57 57Q41 77 54 99Q2 165 0 256Q2 347 54 413Q40 435 57 455Q77 471 99 458Q165 510 256 512Q347 510 413 458Q435 472 455 455Q471 435 458 413ZM412 367 354 309 412 367 354 309Q368 285 368 256Q368 227 354 203L412 145Q447 193 448 256Q447 319 413 367ZM367 100 309 158 367 100 309 158Q285 144 256 144Q227 144 203 158L145 100Q193 65 256 64Q319 65 367 100ZM158 309 100 367 158 309 100 367Q65 319 64 256Q65 193 100 145L158 203Q144 227 144 256Q144 285 158 309ZM208 256Q209 229 232 214Q256 202 280 214Q303 229 304 256Q303 283 280 298Q256 310 232 298Q209 283 208 256Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Support &amp; FAQ</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Fix common issues</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+      </div>
+    </section>
+    <section>
+      <h2 style="margin: 4px 16px 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #af4016">Project</h2>
+      <div style="border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+        <a class="r" href="https://github.com/fullselfbrowsing/FSB-for-Android" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="22.5" height="18" viewBox="0 0 640 512" fill="#675d57" style="flex: none; display: block"><path d="M393 1Q380 -2 368 4Q357 10 353 23L225 471Q222 484 228 496Q234 507 247 511Q260 514 272 508Q283 502 287 489L415 41Q418 28 412 16Q406 5 393 1ZM473 121Q464 131 464 144Q464 157 473 167L563 256L473 345Q464 355 464 368Q464 381 473 391Q483 400 496 400Q509 400 519 391L631 279Q640 269 640 256Q640 243 631 233L519 121Q509 112 496 112Q483 112 473 121ZM167 121Q157 112 144 112Q131 112 121 121L9 233Q0 243 0 256Q0 269 9 279L121 391Q131 400 144 400Q157 400 167 391Q176 381 176 368Q176 355 167 345L77 256L167 167Q176 157 176 144Q176 131 167 121Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Source code</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">View the code and contribute</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://github.com/fullselfbrowsing/FSB-for-Android/issues" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M256 0Q297 1 324 28Q351 55 352 96V100Q352 112 344 120Q336 128 324 128H189Q176 128 168 120Q160 112 160 100V96Q161 55 188 28Q215 1 256 0ZM41 105Q51 96 64 96Q77 96 87 105L151 169Q152 170 153 171Q153 171 153 172Q174 160 200 160H312Q338 160 360 172Q360 170 361 169L425 105Q435 96 448 96Q461 96 471 105Q480 115 480 128Q480 141 471 151L407 215Q406 216 405 217Q414 235 416 256H480Q494 256 503 265Q512 274 512 288Q512 302 503 311Q494 320 480 320H416Q416 357 401 389Q404 391 407 393L471 457Q480 467 480 480Q480 493 471 503Q461 512 448 512Q435 512 425 503L362 440Q325 473 272 479V240Q271 225 256 224Q241 225 240 240V479Q187 473 150 440L87 503Q77 512 64 512Q51 512 41 503Q32 493 32 480Q32 467 41 457L105 393Q108 391 111 389Q96 357 96 320H32Q18 320 9 311Q0 302 0 288Q0 274 9 265Q18 256 32 256H96Q98 235 107 217Q106 216 105 215L41 151Q32 141 32 128Q32 115 41 105Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Issues</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Report bugs and request features</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/release-notes" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M75 75 41 41 75 75 41 41Q29 30 15 36Q1 41 0 58V168Q2 190 24 192H134Q151 191 156 177Q162 163 151 151L120 120Q174 66 256 64Q338 66 392 120Q446 174 448 256Q446 338 392 392Q338 446 256 448Q194 447 146 414Q135 406 122 408Q110 411 102 422Q94 433 96 445Q99 458 110 466Q173 511 256 512Q328 511 385 477Q443 443 477 385Q511 328 512 256Q511 184 477 127Q443 69 385 35Q328 1 256 0Q203 0 156 20Q110 40 75 75ZM256 128Q234 130 232 152V256Q232 266 239 273L311 345Q328 359 345 345Q359 328 345 311L280 246V152Q278 130 256 128Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Release notes</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">What’s new in each release</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/stats" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M64 64Q64 50 55 41Q46 32 32 32Q18 32 9 41Q0 50 0 64V400Q1 434 23 457Q46 479 80 480H480Q494 480 503 471Q512 462 512 448Q512 434 503 425Q494 416 480 416H80Q65 415 64 400V64ZM471 151Q480 141 480 128Q480 115 471 105Q461 96 448 96Q435 96 425 105L320 211L263 153Q253 144 240 144Q227 144 217 153L105 265Q96 275 96 288Q96 301 105 311Q115 320 128 320Q141 320 151 311L240 221L297 279Q307 288 320 288Q333 288 343 279L471 151Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Stats</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Live adoption and usage numbers</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M319 9Q309 0 296 0Q283 0 273 9L153 129Q144 139 144 152Q144 165 153 175L169 191Q179 200 192 200Q205 200 215 191L219 187L325 293L321 297Q312 307 312 320Q312 333 321 343L337 359Q347 368 360 368Q373 368 383 359L503 239Q512 229 512 216Q512 203 503 193L487 177Q477 168 464 168Q451 168 441 177L437 181L331 75L335 71Q344 61 344 48Q344 35 335 25L319 9ZM167 297Q157 288 144 288Q131 288 121 297L9 409Q0 419 0 432Q0 445 9 455L57 503Q67 512 80 512Q93 512 103 503L215 391Q224 381 224 368Q224 355 215 345L213 344L272 285L227 240L168 299L167 297Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">License</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Open source under MIT</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+      </div>
+    </section>
+    <section>
+      <h2 style="margin: 4px 16px 2px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #af4016">Research</h2>
+      <p style="margin: 0 16px 8px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">The other projects we are building</p>
+      <div style="border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+        <a class="r" href="https://full-selfbrowsing.com/lattice" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="25" height="25" viewBox="0 0 32 32" style="display: block"><defs><radialGradient id="f32-halo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#1f1a17" stop-opacity="0.22"/><stop offset="55%" stop-color="#1f1a17" stop-opacity="0.077"/><stop offset="100%" stop-color="#1f1a17" stop-opacity="0"/></radialGradient></defs><g fill="none" stroke="#1f1a17" stroke-linecap="round"><line x1="10.77" y1="19.02" x2="16.00" y2="16.00" stroke-width="0.75" stroke-opacity="0.377"/><line x1="16.00" y1="16.00" x2="16.00" y2="9.97" stroke-width="0.75" stroke-opacity="0.377"/><line x1="16.00" y1="16.00" x2="21.23" y2="19.02" stroke-width="0.75" stroke-opacity="0.377"/><line x1="5.55" y1="22.03" x2="10.77" y2="19.02" stroke-width="0.85" stroke-opacity="0.490"/><line x1="10.77" y1="19.02" x2="10.77" y2="12.98" stroke-width="0.85" stroke-opacity="0.490"/><line x1="10.77" y1="19.02" x2="16.00" y2="22.03" stroke-width="0.85" stroke-opacity="0.490"/><line x1="16.00" y1="22.03" x2="21.23" y2="19.02" stroke-width="0.85" stroke-opacity="0.490"/><line x1="10.77" y1="12.98" x2="16.00" y2="9.97" stroke-width="0.85" stroke-opacity="0.490"/><line x1="21.23" y1="19.02" x2="21.23" y2="12.98" stroke-width="0.85" stroke-opacity="0.490"/><line x1="21.23" y1="19.02" x2="26.45" y2="22.03" stroke-width="0.85" stroke-opacity="0.490"/><line x1="16.00" y1="9.97" x2="16.00" y2="3.93" stroke-width="0.85" stroke-opacity="0.490"/><line x1="16.00" y1="9.97" x2="21.23" y2="12.98" stroke-width="0.85" stroke-opacity="0.490"/><line x1="5.55" y1="22.03" x2="5.55" y2="16.00" stroke-width="0.95" stroke-opacity="0.603"/><line x1="5.55" y1="22.03" x2="10.77" y2="25.05" stroke-width="0.95" stroke-opacity="0.603"/><line x1="10.77" y1="25.05" x2="16.00" y2="22.03" stroke-width="0.95" stroke-opacity="0.603"/><line x1="5.55" y1="16.00" x2="10.77" y2="12.98" stroke-width="0.95" stroke-opacity="0.603"/><line x1="16.00" y1="22.03" x2="21.23" y2="25.05" stroke-width="0.95" stroke-opacity="0.603"/><line x1="21.23" y1="25.05" x2="26.45" y2="22.03" stroke-width="0.95" stroke-opacity="0.603"/><line x1="10.77" y1="12.98" x2="10.77" y2="6.95" stroke-width="0.95" stroke-opacity="0.603"/><line x1="10.77" y1="6.95" x2="16.00" y2="3.93" stroke-width="0.95" stroke-opacity="0.603"/><line x1="26.45" y1="22.03" x2="26.45" y2="16.00" stroke-width="0.95" stroke-opacity="0.603"/><line x1="21.23" y1="12.98" x2="21.23" y2="6.95" stroke-width="0.95" stroke-opacity="0.603"/><line x1="21.23" y1="12.98" x2="26.45" y2="16.00" stroke-width="0.95" stroke-opacity="0.603"/><line x1="16.00" y1="3.93" x2="21.23" y2="6.95" stroke-width="0.95" stroke-opacity="0.603"/><line x1="10.77" y1="25.05" x2="10.77" y2="19.02" stroke-width="1.05" stroke-opacity="0.717"/><line x1="10.77" y1="25.05" x2="16.00" y2="28.07" stroke-width="1.05" stroke-opacity="0.717"/><line x1="16.00" y1="28.07" x2="21.23" y2="25.05" stroke-width="1.05" stroke-opacity="0.717"/><line x1="5.55" y1="16.00" x2="5.55" y2="9.97" stroke-width="1.05" stroke-opacity="0.717"/><line x1="5.55" y1="16.00" x2="10.77" y2="19.02" stroke-width="1.05" stroke-opacity="0.717"/><line x1="5.55" y1="9.97" x2="10.77" y2="6.95" stroke-width="1.05" stroke-opacity="0.717"/><line x1="21.23" y1="25.05" x2="21.23" y2="19.02" stroke-width="1.05" stroke-opacity="0.717"/><line x1="21.23" y1="19.02" x2="26.45" y2="16.00" stroke-width="1.05" stroke-opacity="0.717"/><line x1="10.77" y1="6.95" x2="16.00" y2="9.97" stroke-width="1.05" stroke-opacity="0.717"/><line x1="16.00" y1="9.97" x2="21.23" y2="6.95" stroke-width="1.05" stroke-opacity="0.717"/><line x1="26.45" y1="16.00" x2="26.45" y2="9.97" stroke-width="1.05" stroke-opacity="0.717"/><line x1="21.23" y1="6.95" x2="26.45" y2="9.97" stroke-width="1.05" stroke-opacity="0.717"/><line x1="16.00" y1="28.07" x2="16.00" y2="22.03" stroke-width="1.15" stroke-opacity="0.830"/><line x1="10.77" y1="19.02" x2="10.77" y2="12.98" stroke-width="1.15" stroke-opacity="0.830"/><line x1="10.77" y1="19.02" x2="16.00" y2="22.03" stroke-width="1.15" stroke-opacity="0.830"/><line x1="16.00" y1="22.03" x2="21.23" y2="19.02" stroke-width="1.15" stroke-opacity="0.830"/><line x1="5.55" y1="9.97" x2="10.77" y2="12.98" stroke-width="1.15" stroke-opacity="0.830"/><line x1="10.77" y1="12.98" x2="16.00" y2="9.97" stroke-width="1.15" stroke-opacity="0.830"/><line x1="21.23" y1="19.02" x2="21.23" y2="12.98" stroke-width="1.15" stroke-opacity="0.830"/><line x1="16.00" y1="9.97" x2="21.23" y2="12.98" stroke-width="1.15" stroke-opacity="0.830"/><line x1="21.23" y1="12.98" x2="26.45" y2="9.97" stroke-width="1.15" stroke-opacity="0.830"/><line x1="16.00" y1="22.03" x2="16.00" y2="16.00" stroke-width="1.25" stroke-opacity="0.943"/><line x1="10.77" y1="12.98" x2="16.00" y2="16.00" stroke-width="1.25" stroke-opacity="0.943"/><line x1="16.00" y1="16.00" x2="21.23" y2="12.98" stroke-width="1.25" stroke-opacity="0.943"/></g><g><circle cx="16.00" cy="16.00" r="4.08" fill="url(#f32-halo)"/><circle cx="10.77" cy="19.02" r="4.76" fill="url(#f32-halo)"/><circle cx="21.23" cy="19.02" r="4.76" fill="url(#f32-halo)"/><circle cx="16.00" cy="9.97" r="4.76" fill="url(#f32-halo)"/><circle cx="5.55" cy="22.03" r="5.44" fill="url(#f32-halo)"/><circle cx="16.00" cy="22.03" r="5.44" fill="url(#f32-halo)"/><circle cx="10.77" cy="12.98" r="5.44" fill="url(#f32-halo)"/><circle cx="26.45" cy="22.03" r="5.44" fill="url(#f32-halo)"/><circle cx="21.23" cy="12.98" r="5.44" fill="url(#f32-halo)"/><circle cx="16.00" cy="3.93" r="5.44" fill="url(#f32-halo)"/><circle cx="10.77" cy="25.05" r="6.12" fill="url(#f32-halo)"/><circle cx="5.55" cy="16.00" r="6.12" fill="url(#f32-halo)"/><circle cx="21.23" cy="25.05" r="6.12" fill="url(#f32-halo)"/><circle cx="10.77" cy="6.95" r="6.12" fill="url(#f32-halo)"/><circle cx="26.45" cy="16.00" r="6.12" fill="url(#f32-halo)"/><circle cx="21.23" cy="6.95" r="6.12" fill="url(#f32-halo)"/><circle cx="16.00" cy="28.07" r="6.80" fill="url(#f32-halo)"/><circle cx="10.77" cy="19.02" r="6.80" fill="url(#f32-halo)"/><circle cx="5.55" cy="9.97" r="6.80" fill="url(#f32-halo)"/><circle cx="21.23" cy="19.02" r="6.80" fill="url(#f32-halo)"/><circle cx="16.00" cy="9.97" r="6.80" fill="url(#f32-halo)"/><circle cx="26.45" cy="9.97" r="6.80" fill="url(#f32-halo)"/><circle cx="16.00" cy="22.03" r="7.48" fill="url(#f32-halo)"/><circle cx="10.77" cy="12.98" r="7.48" fill="url(#f32-halo)"/><circle cx="21.23" cy="12.98" r="7.48" fill="url(#f32-halo)"/><circle cx="16.00" cy="16.00" r="8.16" fill="url(#f32-halo)"/><circle cx="16.00" cy="16.00" r="1.20" fill="#1f1a17" fill-opacity="0.550"/><circle cx="10.77" cy="19.02" r="1.40" fill="#1f1a17" fill-opacity="0.625"/><circle cx="21.23" cy="19.02" r="1.40" fill="#1f1a17" fill-opacity="0.625"/><circle cx="16.00" cy="9.97" r="1.40" fill="#1f1a17" fill-opacity="0.625"/><circle cx="5.55" cy="22.03" r="1.60" fill="#1f1a17" fill-opacity="0.700"/><circle cx="16.00" cy="22.03" r="1.60" fill="#1f1a17" fill-opacity="0.700"/><circle cx="10.77" cy="12.98" r="1.60" fill="#1f1a17" fill-opacity="0.700"/><circle cx="26.45" cy="22.03" r="1.60" fill="#1f1a17" fill-opacity="0.700"/><circle cx="21.23" cy="12.98" r="1.60" fill="#1f1a17" fill-opacity="0.700"/><circle cx="16.00" cy="3.93" r="1.60" fill="#1f1a17" fill-opacity="0.700"/><circle cx="10.77" cy="25.05" r="1.80" fill="#1f1a17" fill-opacity="0.775"/><circle cx="5.55" cy="16.00" r="1.80" fill="#1f1a17" fill-opacity="0.775"/><circle cx="21.23" cy="25.05" r="1.80" fill="#1f1a17" fill-opacity="0.775"/><circle cx="10.77" cy="6.95" r="1.80" fill="#1f1a17" fill-opacity="0.775"/><circle cx="26.45" cy="16.00" r="1.80" fill="#1f1a17" fill-opacity="0.775"/><circle cx="21.23" cy="6.95" r="1.80" fill="#1f1a17" fill-opacity="0.775"/><circle cx="16.00" cy="28.07" r="2.00" fill="#1f1a17" fill-opacity="0.850"/><circle cx="10.77" cy="19.02" r="2.00" fill="#1f1a17" fill-opacity="0.850"/><circle cx="5.55" cy="9.97" r="2.00" fill="#1f1a17" fill-opacity="0.850"/><circle cx="21.23" cy="19.02" r="2.00" fill="#1f1a17" fill-opacity="0.850"/><circle cx="16.00" cy="9.97" r="2.00" fill="#1f1a17" fill-opacity="0.850"/><circle cx="26.45" cy="9.97" r="2.00" fill="#1f1a17" fill-opacity="0.850"/><circle cx="16.00" cy="22.03" r="2.20" fill="#1f1a17" fill-opacity="0.925"/><circle cx="10.77" cy="12.98" r="2.20" fill="#1f1a17" fill-opacity="0.925"/><circle cx="21.23" cy="12.98" r="2.20" fill="#1f1a17" fill-opacity="0.925"/><circle cx="16.00" cy="16.00" r="2.40" fill="#1f1a17" fill-opacity="1.000"/></g></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Lattice</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Routes AI requests across providers and runs tools</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/concierge" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="25" height="13" viewBox="0 0 1540 800" style="display: block"><g fill="#af4016"><path d="M389 709Q509 709 591.0 653.0Q673 597 711 496H659Q629 576 559.5 622.5Q490 669 389 669Q308 669 242.0 630.5Q176 592 138.0 519.5Q100 447 100 350Q100 254 138.0 182.5Q176 111 242.0 72.0Q308 33 389 33Q490 33 559.5 79.5Q629 126 659 206H711Q673 105 591.0 49.0Q509 -7 389 -7Q294 -7 217.5 38.5Q141 84 97.5 165.5Q54 247 54 350Q54 454 97.5 535.5Q141 617 217.5 663.0Q294 709 389 709Z" transform="translate(0 780) scale(1 -1)"/><g transform="translate(770 15.294118) scale(7.647059)"><circle cx="50" cy="50" r="35" fill="none" stroke="#af4016" stroke-width="26" stroke-dasharray="182 38"/><rect x="60" y="37" width="37" height="26"/></g></g></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Concierge</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Typed, consent-checked actions that web apps publish for agents</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/phantom-stream" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="25" height="25" viewBox="0 0 32 32" fill="none" stroke="#af4016" stroke-width="1.7" style="display: block"><g stroke="#675d57"><rect x="9.5" y="1.5" width="21" height="13" rx="2" stroke-dasharray="2 1.5"/><path d="M10 6h20 M13 10h7"/></g><rect x="1.5" y="17.5" width="21" height="13" rx="2"/><path d="M2 22h20 M5 26h7"/><path d="m15.5 17.5 1.5-3" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">PhantomStream</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Mirrors a live tab from DOM snapshots instead of video</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/prometheus" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px"><span style="font-family: Poppins, sans-serif; font-size: 15px; line-height: 16px; letter-spacing: -0.3px; color: #1f1a17"><span style="font-weight: 100">P</span><span style="font-weight: 900">M</span></span></span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Prometheus</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">A native browser built for AI agents</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+      </div>
+    </section>
+    <section>
+      <h2 style="margin: 4px 16px 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #af4016">Blog</h2>
+      <div style="border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+        <a class="r" href="https://full-selfbrowsing.com/blog/action-receipts" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M416 208Q415 278 376 331L503 457Q512 467 512 480Q512 493 503 503Q493 512 480 512Q467 512 457 503L331 376Q278 415 208 416Q120 414 61 355Q2 296 0 208Q2 120 61 61Q120 2 208 0Q296 2 355 61Q414 120 416 208ZM208 352Q247 352 280 333Q313 314 333 280Q352 246 352 208Q352 170 333 136Q313 102 280 83Q247 64 208 64Q169 64 136 83Q103 102 83 136Q64 170 64 208Q64 246 83 280Q103 314 136 333Q169 352 208 352Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Independent research</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/blog/webwright-real-sessions" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M512 96Q511 122 496 152Q480 182 461 209Q441 235 427 251Q421 258 413 256H320Q306 256 297 265Q288 274 288 288Q288 302 297 311Q306 320 320 320H416Q457 321 484 348Q511 375 512 416Q511 457 484 484Q457 511 416 512H140Q153 497 170 475Q179 463 189 448H416Q430 448 439 439Q448 430 448 416Q448 402 439 393Q430 384 416 384H320Q279 383 252 356Q225 329 224 288Q225 247 252 220Q279 193 320 192H360Q344 168 332 143Q321 118 320 96Q321 55 348 28Q375 1 416 0Q457 1 484 28Q511 55 512 96ZM117 489Q111 496 107 500L105 502Q95 509 85 500Q72 486 52 461Q32 436 16 407Q1 378 0 352Q1 311 28 284Q55 257 96 256Q137 257 164 284Q191 311 192 352Q191 375 179 401Q166 426 149 450Q132 472 118 488L117 489ZM128 352Q128 338 119 329Q110 320 96 320Q82 320 73 329Q64 338 64 352Q64 366 73 375Q82 384 96 384Q110 384 119 375Q128 366 128 352ZM416 128Q430 128 439 119Q448 110 448 96Q448 82 439 73Q430 64 416 64Q402 64 393 73Q384 82 384 96Q384 110 393 119Q402 128 416 128Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Webwright</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/blog/grok-bot-benchmark" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="15.8" height="18" viewBox="0 0 448 512" fill="#675d57" style="flex: none; display: block"><path d="M160 80Q161 60 174 46Q188 33 208 32H240Q260 33 274 46Q287 60 288 80V432Q287 452 274 466Q260 479 240 480H208Q188 479 174 466Q161 452 160 432V80ZM0 272Q1 252 14 238Q28 225 48 224H80Q100 225 114 238Q127 252 128 272V432Q127 452 114 466Q100 479 80 480H48Q28 479 14 466Q1 452 0 432V272ZM368 96H400H368H400Q420 97 434 110Q447 124 448 144V432Q447 452 434 466Q420 479 400 480H368Q348 479 334 466Q321 452 320 432V144Q321 124 334 110Q348 97 368 96Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Grok Bot</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <a class="r" href="https://full-selfbrowsing.com/blog" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M96 96Q97 69 115 51Q133 33 160 32H448Q475 33 493 51Q511 69 512 96V416Q511 443 493 461Q475 479 448 480H80Q46 479 23 457Q1 434 0 400V128Q0 114 9 105Q18 96 32 96Q46 96 55 105Q64 114 64 128V400Q65 415 80 416Q95 415 96 400V96ZM160 120V200V120V200Q162 222 184 224H296Q318 222 320 200V120Q318 98 296 96H184Q162 98 160 120ZM368 112Q369 127 384 128H432Q447 127 448 112Q447 97 432 96H384Q369 97 368 112ZM368 208Q369 223 384 224H432Q447 223 448 208Q447 193 432 192H384Q369 193 368 208ZM160 304Q161 319 176 320H432Q447 319 448 304Q447 289 432 288H176Q161 289 160 304ZM160 400Q161 415 176 416H432Q447 415 448 400Q447 385 432 384H176Q161 385 160 400Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">All posts</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+      </div>
+    </section>
+    <section>
+      <h2 style="margin: 4px 16px 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #af4016">Community</h2>
+      <div style="border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+        <a class="r" href="https://x.com/fsb0804" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M256 64Q174 66 120 120Q66 174 64 256Q66 338 120 392Q174 446 256 448Q270 448 279 457Q288 466 288 480Q288 494 279 503Q270 512 256 512Q184 511 127 477Q69 443 35 385Q1 328 0 256Q1 184 35 127Q69 69 127 35Q184 1 256 0Q328 1 385 35Q443 69 477 127Q511 184 512 256V288Q511 329 484 356Q457 383 416 384Q371 383 343 350Q307 383 256 384Q202 383 165 347Q129 310 128 256Q129 202 165 165Q202 129 256 128Q299 129 331 152Q339 144 352 144Q366 144 375 153Q384 162 384 176V256V288Q384 302 393 311Q402 320 416 320Q430 320 439 311Q448 302 448 288V256Q446 174 392 120Q338 66 256 64ZM320 256Q319 220 288 201Q256 183 224 201Q193 220 192 256Q193 292 224 311Q256 329 288 311Q319 292 320 256Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">X</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Follow along for updates</span>
+          </span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="#675d57" style="flex: none; display: block"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></svg>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(41,29,20,0.09)"></div>
+        <div role="link" aria-disabled="true" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; opacity: 0.5">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="22.5" height="18" viewBox="0 0 640 512" fill="#675d57" style="flex: none; display: block"><path d="M208 352Q296 350 355 300Q414 251 416 176Q414 101 355 52Q296 2 208 0Q120 2 61 52Q2 101 0 176Q1 235 40 279Q34 294 25 304Q18 313 12 318Q9 321 8 322Q7 323 7 323H6Q6 323 6 323Q6 323 6 323Q-2 330 1 341Q5 351 16 352Q50 351 78 340Q92 334 103 328Q150 351 208 352ZM448 176Q445 262 384 318Q322 374 232 383Q251 440 305 475Q359 511 432 512Q490 511 537 488Q548 494 562 500Q590 511 624 512Q635 511 639 501Q642 490 633 483Q633 483 633 483Q633 483 633 483Q633 483 633 483Q633 483 633 483Q633 483 633 482Q632 482 632 482Q631 481 628 478Q622 473 615 464Q606 453 600 439Q639 395 640 336Q638 265 584 216Q530 167 447 160Q448 168 448 176Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Discord</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Temporarily unavailable</span>
+          </span>
+        </div>
+      </div>
+    </section>
+  </main>
+  <nav style="flex: none; display: flex; gap: 8px; height: 80px; background: #ffffff">
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-4H4z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Overview</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.6px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Sessions</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.4px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Safeguard</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 50px; height: 24px; border-radius: 12px">
+        <svg aria-hidden="true" width="18" height="16" viewBox="0 0 576 512" fill="#675d57"><path d="M64 0C28.7 0 0 28.7 0 64L0 416c0 35.3 28.7 64 64 64l16 0 16 32 64 0 16-32 224 0 16 32 64 0 16-32 16 0c35.3 0 64-28.7 64-64l0-352c0-35.3-28.7-64-64-64L64 0zM224 320a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm0-240a160 160 0 1 1 0 320 160 160 0 1 1 0-320zM480 221.3L480 336c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-114.7c-18.6-6.6-32-24.4-32-45.3c0-26.5 21.5-48 48-48s48 21.5 48 48c0 20.9-13.4 38.7-32 45.3z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Vault</span>
+    </a>
+    <a href="SettingsLight.html" aria-current="page" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; background: #ffe6d9">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#873811" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #625b71">Settings</span>
+    </a>
+  </nav>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+class Component extends DCLogic {
+state = {};
+renderVals() {
+const s = this.state, is = {}, on = {}, go = {}, at = {}, open = {};
+for (const k of []) { on[k] = s[k]; is[k] = String(s[k]); go[k] = () => this.setState({ [k]: !this.state[k] }); }
+for (const [k, all] of Object.entries({})) {
+at[k] = all.indexOf(s[k]) * 100; open[k] = s.menu === k; go['open_' + k] = () => this.setState({ menu: k });
+all.forEach((v, i) => { is[k + i] = String(s[k] === v); go[k + i] = () => this.setState({ [k]: v, menu: '' }); });
+}
+go.close = () => this.setState({ menu: '' });
+return { is, on, go, at, open, ms: s.ms, ...s };
+}
+}
+runScreen(Component);
+</script>
+</body>
+</html>

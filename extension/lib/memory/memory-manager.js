@@ -2,7 +2,6 @@
  * Main API orchestrating all memory layer components.
  *
  * Provides:
- *   - add(sessionData, context) -- extract memories, check for conflicts, store
  *   - search(query, filters, options) -- retrieve relevant memories
  *   - update(id, data) / delete(id) -- modify/remove
  *   - consolidate() -- merge duplicates, cleanup stale entries
@@ -13,88 +12,7 @@ class MemoryManager {
   constructor() {
     this._storage = memoryStorage;
     this._retriever = memoryRetriever;
-    this._extractor = typeof memoryExtractor !== 'undefined' ? memoryExtractor : null;
-    this._consolidator = null; // Lazy-loaded in Phase 4
-  }
-
-  /**
-   * Extract and store memories from a completed session.
-   * Non-blocking, fire-and-forget safe.
-   * @param {Object} session - Session object from background.js
-   * @param {Object} context - { domain, provider, ... }
-   * @returns {Promise<Object[]>} Stored memories
-   */
-  async add(session, context = {}) {
-    try {
-      // Extract memories via AI
-      const extracted = await this._extractor.extract(session, context);
-
-      if (extracted.length === 0) {
-        console.log('[MemoryManager] No memories extracted from session');
-        return [];
-      }
-
-      const stored = [];
-      for (const memory of extracted) {
-        // Run consolidation if available (Phase 4)
-        if (this._consolidator) {
-          const operation = await this._consolidator.resolve(memory);
-          if (operation.action === 'NOOP') continue;
-          if (operation.action === 'UPDATE' && operation.targetId) {
-            // Use pre-merged data from consolidator if available (task memory merges),
-            // otherwise fall back to simple overwrite (existing behavior for non-task types)
-            const updateData = operation.mergedData || {
-              text: memory.text,
-              metadata: memory.metadata,
-              typeData: memory.typeData
-            };
-            await this._storage.update(operation.targetId, updateData);
-            stored.push(memory);
-            continue;
-          }
-          if (operation.action === 'DELETE' && operation.targetId) {
-            await this._storage.delete(operation.targetId);
-            // Still add the new one
-          }
-          // action === 'ADD' falls through
-        }
-
-        const success = await this._storage.add(memory);
-        if (success) {
-          stored.push(memory);
-        }
-      }
-
-      console.log(`[MemoryManager] Stored ${stored.length}/${extracted.length} memories from session`);
-
-      // Fire async AI enrichment (store-first, enrich-second)
-      if (this._extractor?.enrich) {
-        for (const memory of stored) {
-          // Task memories ALWAYS get enriched (per CONTEXT.md: no "Refine with AI" button)
-          if (memory.type === 'task') {
-            this._enrichAsync(memory).catch(err =>
-              console.warn('[MemoryManager] Async enrichment failed:', err.message)
-            );
-          }
-        }
-        // Non-task memories still respect autoAnalyze setting
-        const autoAnalyze = await this._getAutoAnalyzeSetting();
-        if (autoAnalyze) {
-          for (const memory of stored) {
-            if (memory.type !== 'task') {
-              this._enrichAsync(memory).catch(err =>
-                console.warn('[MemoryManager] Async enrichment failed:', err.message)
-              );
-            }
-          }
-        }
-      }
-
-      return stored;
-    } catch (error) {
-      console.error('[MemoryManager] Failed to add memories:', error.message);
-      return [];
-    }
+    this._consolidator = null; // set by memory-consolidator.js
   }
 
   /**
@@ -185,43 +103,6 @@ class MemoryManager {
     }
 
     return { merged: 0, deleted, total: memories.length - deleted };
-  }
-
-  /**
-   * Asynchronously enrich a single memory with AI analysis.
-   * Updates the stored memory with aiAnalysis data if enrichment succeeds.
-   * This method is fire-and-forget; failures are caught by the caller.
-   * @param {Object} memory - The memory object to enrich
-   */
-  async _enrichAsync(memory) {
-    const analysis = await this._extractor.enrich(memory, {});
-    if (analysis) {
-      await this._storage.update(memory.id, {
-        aiAnalysis: analysis,
-        metadata: {
-          ...memory.metadata,
-          aiEnriched: true,
-          enrichedAt: Date.now()
-        }
-      });
-      console.log(`[MemoryManager] Enriched memory ${memory.id} with AI analysis`);
-    }
-  }
-
-  /**
-   * Read the autoAnalyzeMemories setting from chrome.storage.local.
-   * Defaults to true if the setting is not present.
-   * @returns {Promise<boolean>}
-   */
-  async _getAutoAnalyzeSetting() {
-    try {
-      const result = await chrome.storage.local.get('autoAnalyzeMemories');
-      // Default to true if not set
-      return result.autoAnalyzeMemories !== false;
-    } catch (error) {
-      console.warn('[MemoryManager] Failed to read autoAnalyzeMemories setting:', error.message);
-      return true;
-    }
   }
 
   /**

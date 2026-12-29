@@ -1,0 +1,24 @@
+<!doctype html><html><body>
+<!-- Forms for an Enter with no trusted key path (Safari): FSB carries out the
+     browser's implicit submission itself. They post into the frame, so the
+     page itself stays and can report what happened. -->
+<iframe name="sink" title="Form results"></iframe>
+<form id="button-form" action="about:blank" target="sink"><input id="button-field" name="q" value="mug"><button id="button-go">Go</button></form>
+<form id="single-form" action="about:blank" target="sink"><input id="single-field" name="q" value="cup"><input type="checkbox" name="safe"></form>
+<form id="double-form" action="about:blank" target="sink"><input id="double-user" name="user" value="ann"><input id="double-pass" name="pass" type="password" value="x"></form>
+<form id="cancel-form" action="about:blank" target="sink"><input id="cancel-field" name="q" value="jug"><button>Go</button></form>
+<script>
+window.submits = { 'button-form': 0, 'single-form': 0, 'double-form': 0, 'cancel-form': 0 };
+window.submitters = [];
+for (const id of Object.keys(window.submits)) {
+  document.getElementById(id).addEventListener('submit', (event) => {
+    window.submits[id]++;
+    window.submitters.push(event.submitter ? event.submitter.id || event.submitter.tagName : null);
+  });
+}
+document.getElementById('cancel-field').addEventListener('keydown', (event) => { if (event.key === 'Enter') event.preventDefault(); });
+window.FSB={sessionId:'fixture',_modules:{},logger:{logActionExecution(){},debug(){},warn(){},error(){},logActionRecord(){},logRecovery(){}},querySelectorWithShadow:s=>document.querySelector(s),smartEnsureReady:async()=>({ready:true,scrolled:false}),isCanvasBasedEditor:()=>false,detectCodeEditor:()=>({isCodeEditor:false}),getClassName:e=>e.className||'',generateMessagingSelectors:()=>[]};
+</script>
+<script src="../../extension/content/utils.js"></script>
+<script src="../../extension/content/actions.js"></script>
+</body></html>

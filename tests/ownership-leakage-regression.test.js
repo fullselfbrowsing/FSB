@@ -1,17 +1,23 @@
 'use strict';
 
+/**
+ * Who holds a tab: the page's Stop and Take control end an outside agent's use
+ * of that tab and of no other, and an agent's new tabs stay its own.
+ *
+ * Run: node tests/ownership-leakage-regression.test.js
+ */
+
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SIDE_PANEL_PATH = path.resolve(__dirname, '../extension/ui/sidepanel.js');
 const BACKGROUND_PATH = path.resolve(__dirname, '../extension/background.js');
-const AGENT_LOOP_PATH = path.resolve(__dirname, '../extension/ai/agent-loop.js');
+// The autopilot's tool layer (replaced ai/agent-loop.js).
+const AGENT_LOOP_PATH = path.resolve(__dirname, '../extension/ai/loop-tools.js');
 const MCP_BRIDGE_PATH = path.resolve(__dirname, '../extension/ws/mcp-bridge-client.js');
 const REGISTRY_PATH = require.resolve('../extension/utils/agent-registry.js');
 
-const sidepanelSource = fs.readFileSync(SIDE_PANEL_PATH, 'utf8');
 const backgroundSource = fs.readFileSync(BACKGROUND_PATH, 'utf8');
 const agentLoopSource = fs.readFileSync(AGENT_LOOP_PATH, 'utf8');
 const mcpBridgeSource = fs.readFileSync(MCP_BRIDGE_PATH, 'utf8');
@@ -32,180 +38,6 @@ function extractNamedFunction(source, name) {
   throw new Error('Unbalanced function: ' + name);
 }
 
-function extractAfterAnchor(source, anchor) {
-  const start = source.indexOf(anchor);
-  if (start < 0) throw new Error('Anchor not found: ' + anchor);
-  const brace = source.indexOf('{', start);
-  let depth = 1;
-  for (let index = brace + 1; index < source.length; index++) {
-    if (source[index] === '{') depth += 1;
-    else if (source[index] === '}') {
-      depth -= 1;
-      if (depth === 0) return source.slice(brace + 1, index);
-    }
-  }
-  throw new Error('Unbalanced anchor: ' + anchor);
-}
-
-function makeClassList() {
-  const values = new Set();
-  return {
-    add(...names) { names.forEach((name) => values.add(name)); },
-    remove(...names) { names.forEach((name) => values.delete(name)); },
-    contains(name) { return values.has(name); }
-  };
-}
-
-async function testExactUnownedRefresh() {
-  const OwnerChip = require('../extension/ui/owner-chip.js');
-  let queryCalls = 0;
-  const lockCalls = [];
-  const context = {
-    MY_SURFACE: 'legacy:sidepanel',
-    FSBOwnerChip: OwnerChip,
-    statusText: { textContent: 'Ready' },
-    statusDot: { classList: makeClassList() },
-    chatInput: { title: '', removeAttribute() {} },
-    _headerBaseStatusLabel: 'Ready',
-    _headerBaseStatusTone: '',
-    _ownerStatusRefreshGeneration: 0,
-    _activeTabSurfaceSyncGeneration: 1,
-    _chatLockedByOwnerChip: true,
-    chrome: {
-      tabs: {
-        async get(tabId) { return { id: tabId, windowId: 1, active: true }; },
-        async query() { queryCalls += 1; return [{ id: 10, windowId: 1, active: true }]; }
-      },
-      storage: {
-        session: {
-          async get() {
-            return {
-              fsbAgentRegistry: { v: 1, records: { agent_a: { tabIds: [10] } } }
-            };
-          }
-        }
-      }
-    },
-    applyInputLockout(value) { lockCalls.push(value); },
-    updateSendButtonState() {},
-    console: { warn() {} }
-  };
-  vm.createContext(context);
-  vm.runInContext(extractNamedFunction(sidepanelSource, 'refreshActiveTabOwnership'), context);
-
-  const result = await context.refreshActiveTabOwnership(20, 1);
-  assert.strictEqual(result.verified, true);
-  assert.strictEqual(result.tabId, 20);
-  assert.strictEqual(result.foreignOwned, false);
-  assert.strictEqual(queryCalls, 0, 'exact activation tab bypasses a stale active-tab query');
-  assert.strictEqual(context.statusText.textContent, 'Ready');
-  assert.strictEqual(context._chatLockedByOwnerChip, false);
-  assert.strictEqual(lockCalls.at(-1), false, 'verified unowned tab unlocks the composer');
-}
-
-async function testOwnershipReadFailureIsFailSafe() {
-  const OwnerChip = require('../extension/ui/owner-chip.js');
-  const lockCalls = [];
-  const warnings = [];
-  const context = {
-    MY_SURFACE: 'legacy:sidepanel',
-    FSBOwnerChip: OwnerChip,
-    statusText: { textContent: 'Working' },
-    statusDot: { classList: makeClassList() },
-    chatInput: { title: 'Disabled while automation is working on this tab', removeAttribute() {} },
-    _headerBaseStatusLabel: 'Working',
-    _headerBaseStatusTone: 'running',
-    _ownerStatusRefreshGeneration: 0,
-    _activeTabSurfaceSyncGeneration: 1,
-    _chatLockedByOwnerChip: true,
-    chrome: {
-      tabs: { async get(tabId) { return { id: tabId, windowId: 1, active: true }; } },
-      storage: { session: { async get() { throw new Error('storage unavailable'); } } }
-    },
-    applyInputLockout(value) { lockCalls.push(value); },
-    updateSendButtonState() {},
-    console: { warn(...args) { warnings.push(args); } }
-  };
-  vm.createContext(context);
-  vm.runInContext(extractNamedFunction(sidepanelSource, 'refreshActiveTabOwnership'), context);
-
-  const result = await context.refreshActiveTabOwnership(20, 1);
-  assert.strictEqual(result.verified, false);
-  assert.strictEqual(context.statusText.textContent, 'Working');
-  assert.strictEqual(context._chatLockedByOwnerChip, true);
-  assert.deepStrictEqual(lockCalls, [], 'failed storage read is not proof that the tab is unowned');
-  assert.strictEqual(warnings.length, 1, 'ownership read failure emits a diagnostic');
-}
-
-async function testUnifiedSyncAndRace() {
-  const calls = { query: 0, owner: [], swap: [], status: [], idle: [], running: [], hydrate: 0 };
-  const context = {
-    _activeTabSurfaceSyncGeneration: 0,
-    _delegationHydrationGeneration: 0,
-    _activeTabIdSnapshot: 10,
-    _chatLockedByOwnerChip: true,
-    conversationId: 'conv_10',
-    chatMessages: { innerHTML: 'old' },
-    chrome: {
-      tabs: { async query() { calls.query += 1; return [{ id: 10 }]; } },
-      runtime: {
-        async sendMessage(request) {
-          calls.status.push(request.activeTabId);
-          return { activeSessions: 0, currentSessionId: null, currentStartTime: null };
-        }
-      }
-    },
-    _persistTabStatusIntent() {},
-    async refreshActiveTabOwnership(tabId) {
-      calls.owner.push(tabId);
-      return { verified: true, tabId, ownerAgentId: null, foreignOwned: false };
-    },
-    async swapToTabConversation(tabId) { calls.swap.push(tabId); return true; },
-    _getTabRunningEntry() { return { isRunning: false, sessionId: null }; },
-    setRunningState(tabId) { calls.running.push(tabId); },
-    setIdleState(tabId) { calls.idle.push(tabId); },
-    _restoreTabStatusIntent() {},
-    async _hydrateDelegationForSelectedConversation() { calls.hydrate += 1; },
-    applyInputLockout() {},
-    console: { warn() {} }
-  };
-  vm.createContext(context);
-  vm.runInContext(extractNamedFunction(sidepanelSource, 'syncActiveTabSurface'), context);
-
-  assert.strictEqual(await context.syncActiveTabSurface(20, 1), true);
-  assert.strictEqual(calls.query, 0, 'explicit activation never re-queries the old active tab');
-  assert.deepStrictEqual(calls.owner, [20]);
-  assert.deepStrictEqual(calls.swap, [20]);
-  assert.deepStrictEqual(calls.status, [20], 'live running state is resolved for the exact synchronized tab');
-  assert.deepStrictEqual(calls.idle, [20]);
-  assert.strictEqual(context._activeTabIdSnapshot, 20);
-  assert.strictEqual(calls.hydrate, 1);
-
-  let resolveOld;
-  calls.swap.length = 0;
-  context.refreshActiveTabOwnership = async (tabId) => {
-    if (tabId === 30) return new Promise((resolve) => { resolveOld = resolve; });
-    return { verified: true, tabId, ownerAgentId: null, foreignOwned: false };
-  };
-  const oldSync = context.syncActiveTabSurface(30, 1);
-  await new Promise((resolve) => setImmediate(resolve));
-  const newSync = context.syncActiveTabSurface(40, 1);
-  assert.strictEqual(await newSync, true);
-  resolveOld({ verified: true, tabId: 30, ownerAgentId: 'agent_old', foreignOwned: true });
-  assert.strictEqual(await oldSync, false);
-  assert.strictEqual(context._activeTabIdSnapshot, 40);
-  assert.deepStrictEqual(calls.swap, [40], 'older async ownership result cannot swap or relock the newer tab');
-}
-
-async function testVisibilityRecovery() {
-  const body = extractAfterAnchor(sidepanelSource, "document.addEventListener('visibilitychange', async () => {");
-  let syncCalls = 0;
-  const run = new Function('document', 'syncActiveTabSurface', 'return (async function() {' + body + '})();');
-  await run({ hidden: false }, async () => { syncCalls += 1; });
-  await run({ hidden: true }, async () => { syncCalls += 1; });
-  assert.strictEqual(syncCalls, 1, 'only visible restoration triggers active-tab synchronization');
-}
-
 function createStorageArea() {
   const store = {};
   return {
@@ -218,112 +50,112 @@ function createStorageArea() {
   };
 }
 
-async function testTakeControl() {
-  const tabState = new Map([
-    [20, { id: 20, windowId: 1, active: true }],
-    [21, { id: 21, windowId: 1, active: false }],
-    [30, { id: 30, windowId: 1, active: true }],
-    [40, { id: 40, windowId: 1, active: true }]
-  ]);
-  const chromeMock = {
-    runtime: {
-      id: 'ownership-leakage-test',
-      getURL: (value) => 'chrome-extension://ownership-leakage-test/' + value
-    },
-    storage: {
-      session: createStorageArea(),
-      local: createStorageArea(),
-      onChanged: { addListener() {} }
-    },
-    tabs: {
-      async get(tabId) {
-        const tab = tabState.get(tabId);
-        if (!tab) throw new Error('missing tab');
-        return Object.assign({ incognito: false }, tab);
-      }
-    }
+async function testStopOutsideAgent() {
+  globalThis.chrome = {
+    runtime: { id: 'ownership-leakage-test', getURL: (value) => 'chrome-extension://ownership-leakage-test/' + value },
+    storage: { session: createStorageArea(), local: createStorageArea(), onChanged: { addListener() {} } },
+    tabs: { async get(tabId) { return { id: tabId, windowId: 1, active: true, incognito: false }; } }
   };
-  globalThis.chrome = chromeMock;
   delete require.cache[REGISTRY_PATH];
   const { AgentRegistry } = require(REGISTRY_PATH);
   const registry = new AgentRegistry();
   registry.setCap(8);
-  const A = (await registry.registerAgent()).agentId;
-  const firstBinding = await registry.bindTab(A, 20);
-  await registry.bindTab(A, 21);
 
   const events = [];
+  const rested = [];   // whose motion the toolbar icon was told to end
+  const pills = new Map();
   const context = {
-    chrome: chromeMock,
+    fsbActionIcon: { endActivity: (owner) => { rested.push(owner); } },
+    chrome: globalThis.chrome,
+    FsbHeadsUp: { PAGE: 'ui/heads-up.html' },
     fsbAgentRegistryInstance: registry,
+    fsbDelegationControllerInstance: { getSnapshot: () => ({ terminal: context.delegationOver ? { code: 'completed' } : null }) },
     activeSessions: new Map(),
-    handleStopAutomation(_request, _sender, respond) { events.push('stop'); respond({ success: true }); },
-    console: { warn() {} }
+    mcpVisualSessionManager: {
+      getTokenForTab: (tabId) => (pills.has(tabId) ? 'pill_' + tabId : null),
+      getSession: (token) => pills.get(Number(token.slice(5)))
+    },
+    MCPVisualSessionLifecycleUtils: { async clearVisualSession(tabId, { reason }) { events.push('kept pill ' + tabId + ' ' + reason); await globalThis.chrome.storage.session.remove('mcpVisualSession:' + tabId); } },
+    async clearMcpVisualSession(token) { events.push('pill'); pills.delete(Number(token.slice(5))); },
+    async fsbHandleDelegationCommand(command) { events.push(command.type + ' ' + command.delegationId); return { ok: context.delegationStops === true }; },
+    handleStopAutomation(request, sender, respond) {
+      events.push('stop');
+      assert.strictEqual(sender.url, globalThis.chrome.runtime.getURL('ui/heads-up.html'));
+      context.activeSessions.delete(request.sessionId);
+      respond({ success: context.sessionStops !== false });
+    }
   };
+  context.globalThis = context;
   vm.createContext(context);
-  ['fsbTakeTabControlHasExactRequest', 'fsbTakeTabControlSenderTrusted', 'fsbTakeTabControlContextMatches', 'fsbStopLocalAutomationForTakeControl', 'handleTakeTabControl']
+  ['fsbStopLocalAutomationForTakeControl', 'fsbDelegationOwning', 'fsbStopOutsideAgent', 'fsbOutsidePill', 'fsbHeadsUpForeignOwner']
     .forEach((name) => vm.runInContext(extractNamedFunction(backgroundSource, name), context));
+  const release = registry.releaseTab.bind(registry);
+  registry.releaseTab = async (tabId) => { events.push('release'); return release(tabId); };
+  const said = () => events.splice(0);
+  const foreign = async (tabId) => JSON.parse(JSON.stringify(await context.fsbHeadsUpForeignOwner(tabId)));
 
-  const trustedSender = {
-    id: chromeMock.runtime.id,
-    url: chromeMock.runtime.getURL('ui/sidepanel.html')
-  };
+  assert.strictEqual(await context.fsbStopOutsideAgent(20), false, 'nothing to stop in a free tab');
+  assert.strictEqual(await foreign(20), null);
 
-  const untrusted = await context.handleTakeTabControl({
-    action: 'takeTabControl', tabId: 20, windowId: 1, expectedOwnerAgentId: A
-  }, { id: chromeMock.runtime.id, url: chromeMock.runtime.getURL('content/messaging.js'), tab: { id: 20 } });
-  assert.strictEqual(untrusted.code, 'stale_context');
-  assert.strictEqual(registry.getOwner(20), A, 'content-script callers cannot release ownership');
-
-  const released = await context.handleTakeTabControl({
-    action: 'takeTabControl', tabId: 20, windowId: 1, expectedOwnerAgentId: A
-  }, trustedSender);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(released)),
-    { success: true, code: 'released', released: true });
+  const A = (await registry.registerAgent()).agentId;
+  const binding = await registry.bindTab(A, 20);
+  await registry.bindTab(A, 21);
+  await globalThis.chrome.storage.session.set({ fsbAgentClientLabels: { [A]: 'Claude' } });
+  pills.set(20, { clientLabel: 'Claude Code', lifecycle: 'running' });
+  assert.deepStrictEqual(await foreign(20), { agentId: A, label: 'Claude', working: true, delegationId: null });
+  assert.deepStrictEqual(await foreign(21), { agentId: A, label: 'Claude', working: false, delegationId: null });
+  assert.strictEqual(await context.fsbStopOutsideAgent(20), true);
+  assert.deepStrictEqual(said(), ['release', 'pill']);
+  assert.deepStrictEqual(rested.splice(0), [A], 'the toolbar icon rests with the agent the user stopped');
   assert.strictEqual(registry.getOwner(20), null);
-  assert.strictEqual(registry.getOwner(21), A, 'takeover releases only the active tab');
-  assert.strictEqual(registry.isOwnedBy(20, A, firstBinding.ownershipToken), false,
-    'the released tab rejects its old ownership token');
+  assert.strictEqual(registry.getOwner(21), A, 'only this tab is released');
+  assert.strictEqual(registry.isOwnedBy(20, A, binding.ownershipToken), false, 'the old ownership token is void');
 
+  // FSB's own surfaces are not outside agents.
+  await registry.getOrRegisterLegacyAgent('headsup');
+  await registry.bindTab('legacy:headsup', 22);
+  assert.strictEqual(await foreign(22), null);
+
+  // Most clients open no session of their own: FSB keeps one between their calls.
+  const kept = (tabId, over) => globalThis.chrome.storage.session.set({ ['mcpVisualSession:' + tabId]: Object.assign({ tabId, agentId: A, client: 'Codex', driver: 'mcp', isFinal: false, deadlineAt: Date.now() + 60000 }, over) });
+  await kept(21);
+  assert.deepStrictEqual(await foreign(21), { agentId: A, label: 'Claude', working: true, delegationId: null });
+  await kept(21, { deadlineAt: Date.now() - 1 });
+  assert.strictEqual((await foreign(21)).working, false, 'an agent that has gone quiet is not at work');
+  await kept(21);
+  assert.strictEqual(await context.fsbStopOutsideAgent(21), true);
+  assert.deepStrictEqual(said(), ['release', 'kept pill 21 user_stopped']);
+  await kept(22, { agentId: 'legacy:headsup', driver: 'autopilot' });
+  assert.strictEqual(await foreign(22), null, 'the session FSB keeps for its own run is not another agent');
+
+  // An agent whose autopilot run works in the tab: the run ends first.
   const B = (await registry.registerAgent()).agentId;
   await registry.bindTab(B, 30);
-  const stale = await context.handleTakeTabControl({
-    action: 'takeTabControl', tabId: 30, windowId: 2, expectedOwnerAgentId: B
-  }, trustedSender);
-  assert.strictEqual(stale.code, 'stale_context');
-  assert.strictEqual(registry.getOwner(30), B, 'stale window request makes no ownership change');
-
-  const originalMappings = registry.listDelegationMappings.bind(registry);
-  registry.listDelegationMappings = () => [{ delegationId: 'Delegation_test_12345678', agentId: B }];
-  const protectedResult = await context.handleTakeTabControl({
-    action: 'takeTabControl', tabId: 30, windowId: 1, expectedOwnerAgentId: B
-  }, trustedSender);
-  assert.strictEqual(protectedResult.code, 'protected_delegation');
-  assert.strictEqual(registry.getOwner(30), B);
-  registry.listDelegationMappings = originalMappings;
+  context.activeSessions.set('session_1', { agentId: B, tabId: 30, status: 'running' });
+  assert.strictEqual(await context.fsbStopOutsideAgent(30), true);
+  assert.deepStrictEqual(said(), ['stop', 'release'], 'its run ends before the tab is released');
+  assert.strictEqual(registry.hasAgent(B), false, 'an agent without tabs is forgotten');
 
   const C = (await registry.registerAgent()).agentId;
-  const lastBinding = await registry.bindTab(C, 40);
-  context.activeSessions.set('session_local', { agentId: C, tabId: 40, status: 'running' });
-  context.handleStopAutomation = (_request, _sender, respond) => {
-    events.push('stop');
-    context.activeSessions.delete('session_local');
-    respond({ success: true });
-  };
-  const originalRelease = registry.releaseTab.bind(registry);
-  registry.releaseTab = async (tabId) => {
-    events.push('release');
-    return originalRelease(tabId);
-  };
-  const localResult = await context.handleTakeTabControl({
-    action: 'takeTabControl', tabId: 40, windowId: 1, expectedOwnerAgentId: C
-  }, trustedSender);
-  assert.strictEqual(localResult.success, true);
-  assert.deepStrictEqual(events.slice(-2), ['stop', 'release'],
-    'local automation settles through the stop lifecycle before ownership release');
-  assert.strictEqual(registry.hasAgent(C), false, 'releasing the last unprotected tab removes the agent record');
-  assert.strictEqual(registry.isOwnedBy(40, C, lastBinding.ownershipToken), false,
-    'the last released tab rejects its old ownership token');
+  await registry.bindTab(C, 40);
+  context.activeSessions.set('session_2', { agentId: C, tabId: 40, status: 'running' });
+  context.sessionStops = false;
+  rested.length = 0;
+  assert.strictEqual(await context.fsbStopOutsideAgent(40), false, 'a run that does not stop keeps its tab');
+  assert.strictEqual(registry.getOwner(40), C);
+  assert.deepStrictEqual(rested, [], 'and the icon goes on for it');
+  said();
+
+  // A run handed to a coding agent is stopped as a whole, never tab by tab.
+  registry.listDelegationMappings = () => [{ delegationId: 'Delegation_test_12345678', agentId: C }];
+  assert.strictEqual((await foreign(40)).delegationId, 'Delegation_test_12345678');
+  assert.strictEqual(await context.fsbStopOutsideAgent(40), false);
+  assert.strictEqual(registry.getOwner(40), C, 'a stop that is not confirmed releases nothing');
+  context.delegationStops = true;
+  assert.strictEqual(await context.fsbStopOutsideAgent(40), true);
+  assert.deepStrictEqual(said(), ['FSB_DELEGATION_STOP Delegation_test_12345678', 'FSB_DELEGATION_STOP Delegation_test_12345678']);
+  context.delegationOver = true;
+  assert.strictEqual((await foreign(40)).delegationId, null, 'a run that is over is no longer the holder');
 
   delete globalThis.chrome;
 }
@@ -331,18 +163,16 @@ async function testTakeControl() {
 function testActionWiring() {
   assert(backgroundSource.includes("importScripts('utils/agent-tab-spawn-provenance.js')"));
   assert(mcpBridgeSource.includes('provenance.run({ agentId, openerTabId: tabId }, rawExecuteFn)'));
-  assert(agentLoopSource.includes('spawnProvenance.begin({'));
-  assert(agentLoopSource.includes('openTabRegistry.bindTab(openTabAgentId, newTabId)'));
+  // The run is told which tabs its own calls opened: runs started from the bar share one agent.
+  // So is what brings the run's tab forward (utils/run-attention.js): a tab the run's
+  // click opened comes to the front by the browser's doing, not the user's.
+  assert(agentLoopSource.includes('provenance.begin({ agentId: session.agentId, openerTabId: tabId, opened: (id) => { run.spawned.add(id); if (attention) attention.spawned(run.sessionId, id); } })'));
+  assert(agentLoopSource.includes('bound = await reg.bindTab(session.agentId, target);'));
   assert(backgroundSource.includes('sessionData.agentId = resolvedAgentId'));
-  assert(sidepanelSource.includes("action: 'getStatus',\n          activeTabId: incomingTabId"));
 }
 
 (async () => {
-  await testExactUnownedRefresh();
-  await testOwnershipReadFailureIsFailSafe();
-  await testUnifiedSyncAndRace();
-  await testVisibilityRecovery();
-  await testTakeControl();
+  await testStopOutsideAgent();
   testActionWiring();
   console.log('PASS ownership leakage regression');
 })().catch((error) => {

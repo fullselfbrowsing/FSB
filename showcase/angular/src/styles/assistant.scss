@@ -1,0 +1,31 @@
+/* =============================================
+   What the website assistant does to the page (core/assistant)
+   ============================================= */
+
+/* The colour of its mark. It is read here and not on the thing itself, because the
+   PhantomStream page has a --primary of its own, in blue. The Concierge page, which is
+   this orange itself, sets another one. */
+:root {
+  --fsb-shown: var(--primary);
+}
+
+/* The thing it is showing, for a few seconds. */
+.fsb-shown {
+  border-radius: 6px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--fsb-shown) 16%, transparent), 0 0 28px color-mix(in srgb, var(--fsb-shown) 34%, transparent) !important;
+  outline: 2px solid var(--fsb-shown) !important;
+  outline-offset: 3px;
+  transition: outline-color .3s ease, box-shadow .3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsb-shown {
+    transition: none;
+  }
+}
+
+/* An answer that opens on Support comes to rest above the chat bar and its card. The
+   engine reads this padding (keepInView() in depth-engine.ts); it moves nothing by itself. */
+body:has(#fsb-support-concierge) .fsb-depth-layer[data-depth-over] {
+  padding-bottom: 200px;
+}

@@ -1,8 +1,8 @@
 /**
- * KnowledgeGraph -- Consolidated 3D mind map of FSB's built-in site knowledge
+ * KnowledgeGraph -- 3D map of sites where FSB has completed a task
  *
  * Pure Canvas with 3D projection. No external dependencies.
- * Renders all built-in site-guide categories and sites as a single rotating 3D graph.
+ * Renders tested categories and sites as a single rotating 3D graph.
  *
  * Public API:
  *   KnowledgeGraph.render(container, options)   - Create canvas, build data, start animation
@@ -21,58 +21,12 @@ if (typeof window !== 'undefined' && !window.KnowledgeGraph) {
 const KnowledgeGraph = (function () {
   'use strict';
 
-  // ---------------------------------------------------------------
-  // Color palette (same 12 as SiteGraph)
-  // ---------------------------------------------------------------
-  var COLORS = [
-    '#4285f4', '#34a853', '#ea4335', '#fbbc04',
-    '#8b5cf6', '#06b6d4', '#ec4899', '#f97316',
-    '#14b8a6', '#a855f7', '#0891b2', '#d946ef'
-  ];
-
-  // Softer palette for dark mode -- same hues, muted/lighter to glow on dark backgrounds
-  var COLORS_DARK = [
-    '#5b9bf5', '#4ec973', '#f07068', '#f5d058',
-    '#a78bfa', '#38d0e8', '#f472b6', '#fb923c',
-    '#3dd6c4', '#c084fc', '#22b8cf', '#e879f9'
-  ];
-
-  // The order of window.__FSB_CATEGORIES (fsb-knowledge-data.js), which the
-  // category legends list: a category's colour is its index here, so the two
-  // must match (tests/about-knowledge-categories-parity.test.js).
-  var CATEGORY_ORDER = [
-    'E-Commerce & Shopping',
-    'Social Media',
-    'Finance & Trading',
-    'Travel & Booking',
-    'Email Platforms',
-    'Coding Platforms',
-    'Career & Job Search',
-    'Gaming Platforms',
-    'Productivity Tools',
-    'Design & Whiteboard',
-    'Games',
-    'Media',
-    'Music',
-    'News',
-    'Productivity',
-    'Reference',
-    'Sports',
-    'Maps & Navigation',
-    'Utilities'
-  ];
-
   // Task-discovered site color (teal/cyan -- distinct from built-in categories)
   var TASK_SITE_COLOR = '#0d9488';
   var TASK_SITE_COLOR_DARK = '#2dd4bf';
 
   function categoryLabel(name) {
     var labels = window.__FSB_CATEGORY_LABELS || {};
-    return labels[name] || name;
-  }
-
-  function siteLabel(name) {
-    var labels = window.__FSB_SITE_LABELS || {};
     return labels[name] || name;
   }
 
@@ -94,9 +48,7 @@ const KnowledgeGraph = (function () {
   // Data consolidation -- free-floating sites, color-coded by category
   // ---------------------------------------------------------------
   function buildKnowledgeGraphData(detailLevel) {
-    if (typeof getSiteGuidesByCategory !== 'function') return { nodes: [], links: [] };
-
-    var grouped = getSiteGuidesByCategory();
+    var categories = window.FSB_TESTED_SITES || [];
     var nodes = [];
     var links = [];
 
@@ -112,22 +64,17 @@ const KnowledgeGraph = (function () {
 
     // Category order (drives color + layout). Overview shows categories;
     // Full Detail expands each category out to its actual sites.
-    var orderedCats = CATEGORY_ORDER.filter(function (c) { return grouped[c]; });
-    var extraCats = Object.keys(grouped).filter(function (c) { return CATEGORY_ORDER.indexOf(c) === -1; });
-    var allCats = orderedCats.concat(extraCats);
-
     var R_CAT = 180;   // category sphere radius
     var R_SITE = 350;  // site shell radius
     var goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    var nCat = allCats.length;
+    var nCat = categories.length;
     var expanded = detailLevel === 'full';
 
     for (var ci = 0; ci < nCat; ci++) {
-      var catName = allCats[ci];
+      var category = categories[ci];
+      var catName = category.name;
       var localizedCatName = categoryLabel(catName);
-      var guides = grouped[catName] || [];
-      var colorIdx = ci % COLORS.length;
-      var catColor = COLORS[colorIdx];
+      var sites = category.sites;
 
       // Category node placed on inner sphere via golden-angle spiral
       var cTheta = goldenAngle * ci;
@@ -140,22 +87,19 @@ const KnowledgeGraph = (function () {
       nodes.push({
         id: catId,
         label: localizedCatName,
-        fullLabel: [localizedCatName].concat(guides.map(function (g) { return siteLabel(g.site || ''); })).join(' '),
+        fullLabel: [localizedCatName].concat(sites.map(siteSearchText)).join(' '),
         depth: 1,
         type: 'site',
         isCat: true,
-        color: catColor,
-        colorIndex: colorIdx,
+        color: category.color,
+        colorDark: category.colorDark,
         categoryName: localizedCatName,
-        siteCount: guides.length,
-        selectorCount: 0,
-        workflowCount: 0,
-        warningCount: 0,
+        siteCount: sites.length,
         x3d: ccx, y3d: ccy, z3d: ccz
       });
       links.push({ source: 'root', target: catId });
 
-      if (!expanded || guides.length === 0) continue;
+      if (!expanded || sites.length === 0) continue;
 
       // Expanded: scatter this category's sites in a cap around the
       // category's outward direction so they branch off their parent.
@@ -164,12 +108,11 @@ const KnowledgeGraph = (function () {
       if (vecLen(perp1) < 0.01) perp1 = crossProduct(dir, { x: 1, y: 0, z: 0 });
       perp1 = normalize(perp1);
       var perp2 = normalize(crossProduct(dir, perp1));
-      var k = guides.length;
+      var k = sites.length;
       var capR = Math.min(165, 30 + k * 7);
 
       for (var si = 0; si < k; si++) {
-        var g = guides[si];
-        var localizedSiteName = siteLabel(g.site || graphCopy('unknown', 0, 'Unknown'));
+        var site = sites[si];
         var a = goldenAngle * si;
         var rr = capR * Math.sqrt((si + 0.5) / k);
         var ox = (perp1.x * Math.cos(a) + perp2.x * Math.sin(a)) * rr;
@@ -181,16 +124,14 @@ const KnowledgeGraph = (function () {
 
         nodes.push({
           id: 'site:' + ci + ':' + si,
-          label: localizedSiteName,
-          fullLabel: [localizedSiteName, localizedCatName].join(' '),
+          label: siteLabel(site),
+          fullLabel: siteSearchText(site),
           depth: 2,
           type: 'site',
-          color: catColor,
-          colorIndex: colorIdx,
+          color: category.color,
+          colorDark: category.colorDark,
           categoryName: localizedCatName,
-          selectorCount: g.selectors ? Object.keys(g.selectors).length : 0,
-          workflowCount: g.workflows ? Object.keys(g.workflows).length : 0,
-          warningCount: g.warnings ? g.warnings.length : 0,
+          evidence: site,
           x3d: sx, y3d: sy, z3d: sz
         });
         links.push({ source: catId, target: 'site:' + ci + ':' + si });
@@ -522,9 +463,7 @@ const KnowledgeGraph = (function () {
   }
 
   function resolveColor(node, isDark) {
-    if (node.colorIndex !== undefined) {
-      return isDark ? COLORS_DARK[node.colorIndex] : COLORS[node.colorIndex];
-    }
+    if (isDark && node.colorDark) return node.colorDark;
     return node.color || '#94a3b8';
   }
 
@@ -836,6 +775,47 @@ const KnowledgeGraph = (function () {
     }
   }
 
+  function exampleText(site) {
+    return site.exampleKey ? graphCopy(site.exampleKey, 0, site.example) : site.example;
+  }
+
+  function siteLabel(site) {
+    return site.displayName || site.host;
+  }
+
+  function siteSearchText(site) {
+    return [site.displayName, site.host, exampleText(site), site.subject].join(' ');
+  }
+
+  function evidenceHtml(site) {
+    var source = site.attempted
+      ? graphCopy('benchmarkTasks', 0, 'Benchmark tasks completed') + ' ' + site.passed + '/' + site.attempted
+      : graphCopy('session', 0, 'Recorded session');
+    // Benchmark task prompts are quoted in their original language.
+    var lang = site.attempted ? ' lang="en"' : '';
+    var label = siteLabel(site);
+    var heading = label.toLowerCase() === site.host
+      ? '<strong dir="ltr">' + escapeHtml(site.host) + '</strong>'
+      : '<strong dir="auto">' + escapeHtml(label) + '</strong><br><bdi dir="ltr">' + escapeHtml(site.host) + '</bdi>';
+    return heading + ' · ' + escapeHtml(source)
+      + '<br><span' + lang + ' dir="auto">' + escapeHtml(exampleText(site)) + '</span>'
+      + (site.subject ? ' · <span lang="en" dir="auto">' + escapeHtml(site.subject) + '</span>' : '');
+  }
+
+  function updateSearchEvidence(state) {
+    if (!state.evidenceOutput) return;
+    var q = state.highlightQuery.toLowerCase();
+    var sites = (window.FSB_TESTED_SITES || []).flatMap(function (group) { return group.sites; });
+    var matches = q ? sites.filter(function (site) {
+      return siteSearchText(site).toLowerCase().includes(q);
+    }) : [];
+    var site = matches.find(function (site) { return site.host === q; })
+      || matches.find(function (site) { return siteLabel(site).toLowerCase() === q; })
+      || (matches.length === 1 && matches[0]);
+    state.evidenceOutput.innerHTML = site ? evidenceHtml(site) : '';
+    state.evidenceOutput.hidden = !site;
+  }
+
   function showTooltip(state, node, e) {
     var tooltip = state.tooltip;
     if (!tooltip) return;
@@ -844,18 +824,8 @@ const KnowledgeGraph = (function () {
     if (node.isCat) {
       html = '<strong>' + escapeHtml(node.label) + '</strong>';
       html += '<br><span style="opacity:0.7">' + escapeHtml(graphCopy('siteCount', node.siteCount || 0, (node.siteCount || 0) + ' sites')) + '</span>';
-    } else if (node.type === 'site' || node.type === 'task-site') {
-      html = '<strong>' + escapeHtml(node.label) + '</strong>';
-      if (node.categoryName) html += '<br><span style="opacity:0.6">' + escapeHtml(node.categoryName) + '</span>';
-      var meta = [];
-      if (node.selectorCount > 0) meta.push(graphCopy('selectorCount', node.selectorCount, node.selectorCount + ' selectors'));
-      if (node.workflowCount > 0) meta.push(graphCopy('workflowCount', node.workflowCount, node.workflowCount + ' workflows'));
-      if (node.warningCount > 0) meta.push(graphCopy('warningCount', node.warningCount, node.warningCount + ' warnings'));
-      if (node.type === 'task-site') meta.push(graphCopy('taskDiscovered', 0, 'task-discovered'));
-      if (meta.length > 0) html += '<br>' + escapeHtml(meta.join(' | '));
-    } else if (node.type === 'detail') {
-      html = '<strong>' + escapeHtml(node.label) + '</strong>';
-      html += '<br><span style="opacity:0.7">' + (node.detailType || 'detail') + '</span>';
+    } else if (node.evidence) {
+      html = evidenceHtml(node.evidence);
     }
 
     tooltip.innerHTML = html;
@@ -867,8 +837,8 @@ const KnowledgeGraph = (function () {
     var ly = (e.clientY - containerRect.top) * ks;
     var tx = lx + 14;
     var ty = ly - 12;
-    if (tx + 280 > state.container.clientWidth) tx = lx - 290;
-    if (ty < 0) ty = 10;
+    if (tx + tooltip.offsetWidth > state.container.clientWidth) tx = Math.max(0, lx - tooltip.offsetWidth - 14);
+    ty = Math.max(0, Math.min(ty, state.container.clientHeight - tooltip.offsetHeight));
     tooltip.style.left = tx + 'px';
     tooltip.style.top = ty + 'px';
   }
@@ -949,9 +919,17 @@ const KnowledgeGraph = (function () {
       animId: null,
       projected: [],
       tooltip: tooltip,
+      evidenceOutput: opts.evidenceOutput,
       highlightQuery: ''
     };
 
+    if (opts.siteList) {
+      var sites = (window.FSB_TESTED_SITES || []).flatMap(function (category) { return category.sites; });
+      sites.sort(function (a, b) { return siteLabel(a).localeCompare(siteLabel(b)); });
+      opts.siteList.replaceChildren(...sites.map(function (site) {
+        return new Option(site.host, siteLabel(site));
+      }));
+    }
     _state = state;
     container._knowledgeGraphState = state;
 
@@ -992,6 +970,7 @@ const KnowledgeGraph = (function () {
     var data = buildKnowledgeGraphData(_state.detailLevel);
     _state.nodes = data.nodes;
     _state.links = data.links;
+    updateSearchEvidence(_state);
     requestStillFrame(_state);
   }
 
@@ -1013,6 +992,7 @@ const KnowledgeGraph = (function () {
   function highlight(query) {
     if (!_state) return;
     _state.highlightQuery = (query || '').trim();
+    updateSearchEvidence(_state);
     requestStillFrame(_state);
   }
 

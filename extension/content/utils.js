@@ -98,7 +98,10 @@
   function isFsbElement(el) {
     if (!el) return false;
     if (FSB_HOST_IDS.has(el.id)) return true;
-    if (el.hasAttribute?.('data-fsb-id')) return true;
+    // data-fsb-id is not a marker for FSB's own UI: get_dom_snapshot stamps it
+    // on the page elements it reports. Treating it as one hid every reported
+    // element from later page snapshots and read_page, and let a stamped page
+    // overlay pass the obstruction checks.
     // Walk up to check if any ancestor is an FSB host
     if (el.closest) {
       for (const id of FSB_HOST_IDS) {
@@ -109,6 +112,25 @@
     const root = el.getRootNode?.();
     if (root && root !== document && root.host && FSB_HOST_IDS.has(root.host.id)) return true;
     return false;
+  }
+
+  // The nodes FSB puts on a page: every overlay host carries data-fsb-overlay,
+  // the element inspector's have an id of their own. An action compares the
+  // page before and after itself, and an overlay that comes or goes between
+  // the two (all of them go as the page unloads) is no change of the page's.
+  const FSB_OWN_ROOTS = ['[data-fsb-overlay]', ...Array.from(FSB_HOST_IDS, (id) => `#${id}`)];
+  const FSB_OWN_ROOT_SELECTOR = FSB_OWN_ROOTS.join(', ');
+  const FSB_OWN_NODE_SELECTOR = FSB_OWN_ROOTS.map((root) => `${root}, ${root} *`).join(', ');
+
+  /** How many of the document's elements are FSB's own. */
+  function countFsbNodes() {
+    return document.querySelectorAll(FSB_OWN_NODE_SELECTOR).length;
+  }
+
+  /** Whether a node is one of them, or sat in one that has left the page. */
+  function isFsbNode(node) {
+    const element = node && node.nodeType !== 1 ? node.parentElement : node;
+    return !!(element && typeof element.closest === 'function' && element.closest(FSB_OWN_ROOT_SELECTOR));
   }
 
   /**
@@ -357,6 +379,8 @@
   FSB.findElementByNormalizedAriaLabel = findElementByNormalizedAriaLabel;
   FSB.FSB_HOST_IDS = FSB_HOST_IDS;
   FSB.isFsbElement = isFsbElement;
+  FSB.countFsbNodes = countFsbNodes;
+  FSB.isFsbNode = isFsbNode;
   FSB.openOrClosedShadowRoot = openOrClosedShadowRoot;
   FSB.pageElementFromPoint = pageElementFromPoint;
   FSB.deepElementFromPoint = deepElementFromPoint;

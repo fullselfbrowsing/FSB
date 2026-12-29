@@ -1,8 +1,8 @@
 # Do Not Translate -- showcase/angular i18n
 
 This list is the authoritative source of terms that MUST NOT be translated when
-preparing the per-locale XLIFF targets (messages.es.xlf, .de.xlf, .pt-BR.xlf,
-.id.xlf, .ru.xlf, .ja.xlf, .ko.xlf, .zh-CN.xlf, .zh-TW.xlf). When any of these appear inside a translatable
+preparing the per-locale XLIFF targets (messages.es.xlf, .de.xlf, .fr.xlf, .pt-BR.xlf,
+.id.xlf, .vi.xlf, .ru.xlf, .he.xlf, .ar.xlf, .ja.xlf, .ko.xlf, .zh-CN.xlf, .zh-TW.xlf). When any of these appear inside a translatable
 string, they are wrapped in `<span translate="no">...</span>` in the source HTML
 so the XLIFF extractor preserves them as `<x>` placeholders the translator must
 keep verbatim.
@@ -35,6 +35,7 @@ whole element only when all of its content is genuinely invariant.
 - AI
 - Anthropic
 - Antigravity
+- Autopilot Returns (the name of release 1.1.0)
 - Brave
 - CDP
 - Chrome
@@ -71,6 +72,7 @@ whole element only when all of its content is genuinely invariant.
 - ESM
 - Firefox
 - FSB
+- FSB for Android
 - Full Self-Browsing
 - Full Self Browsing
 - GDPR
@@ -85,6 +87,7 @@ whole element only when all of its content is genuinely invariant.
 - Grok Bot
 - Grok Build
 - Grok Code Fast
+- Heads up
 - Hermes
 - Issues
 - JavaScript
@@ -117,6 +120,7 @@ whole element only when all of its content is genuinely invariant.
 - Opera
 - Operator
 - PhantomStream
+- Pi
 - Playwright
 - Project Mariner
 - Prometheus
@@ -125,6 +129,7 @@ whole element only when all of its content is genuinely invariant.
 - Remote Dashboard
 - Safari
 - SDK
+- Skydive
 - Standard Schema
 - SuperGrok
 - Svelte

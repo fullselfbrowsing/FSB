@@ -25,9 +25,13 @@
         "locales": {
           "es":    { "translation": "src/locale/messages.es.xlf",    "subPath": "es" },
           "de":    { "translation": "src/locale/messages.de.xlf",    "subPath": "de" },
+          "fr":    { "translation": "src/locale/messages.fr.xlf",    "subPath": "fr" },
           "pt-BR": { "translation": "src/locale/messages.pt-BR.xlf", "subPath": "pt-BR" },
           "id":    { "translation": "src/locale/messages.id.xlf",    "subPath": "id" },
+          "vi":    { "translation": "src/locale/messages.vi.xlf",    "subPath": "vi" },
           "ru":    { "translation": "src/locale/messages.ru.xlf",    "subPath": "ru" },
+          "he":    { "translation": "src/locale/messages.he.xlf",    "subPath": "he" },
+          "ar":    { "translation": "src/locale/messages.ar.xlf",    "subPath": "ar" },
           "ja":    { "translation": "src/locale/messages.ja.xlf",    "subPath": "ja" },
           "ko": { "translation": "src/locale/messages.ko.xlf", "subPath": "ko" },
           "zh-CN": { "translation": "src/locale/messages.zh-CN.xlf", "subPath": "zh-CN" },
@@ -61,11 +65,6 @@
                 "output": "assets"
               },
               {
-                "glob": "fsb-knowledge-data.js",
-                "input": "../js",
-                "output": "assets"
-              },
-              {
                 "glob": "knowledge-graph.js",
                 "input": "../js",
                 "output": "assets"
@@ -75,7 +74,9 @@
               "src/styles/icons/icons.generated.css",
               "src/styles/fsb-wordmark.css",
               "src/styles.scss",
-              "src/styles/depth.scss"
+              "src/styles/depth.scss",
+              "src/styles/phone.scss",
+              "src/styles/assistant.scss"
             ],
             "server": "src/main.server.ts",
             "security": {
@@ -158,7 +159,9 @@
               "src/styles/icons/icons.generated.css",
               "src/styles/fsb-wordmark.css",
               "src/styles.scss",
-              "src/styles/depth.scss"
+              "src/styles/depth.scss",
+              "src/styles/phone.scss",
+              "src/styles/assistant.scss"
             ]
           }
         }

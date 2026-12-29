@@ -1,0 +1,43 @@
+{
+  "fixtureId": "flutter-empty",
+  "framework": "Flutter-empty",
+  "viewport": {
+    "width": 1080,
+    "height": 2400
+  },
+  "projection": "# Flutter\n> App: com.example.flutter (Flutter) | Activity: .Main | Keyboard: hidden | Viewport: 1080x2400\n\n## Main Content",
+  "tokens": 31,
+  "token_method": "chars-div-4",
+  "token_label": "estimate",
+  "nodes": [
+    {
+      "windowId": 14,
+      "className": "io.flutter.embedding.android.FlutterView",
+      "resourceId": "",
+      "text": "",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": {
+        "left": 0,
+        "top": 0,
+        "right": 1080,
+        "bottom": 2400
+      },
+      "children": [],
+      "isClickable": false,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "primaryKey": "14||io.flutter.embedding.android.FlutterView|",
+      "primaryHash": "424dfc55081ae07234b81814a4f71b2945ece7e783c5d02be74b7cae8dc5b586",
+      "eN": "e1"
+    }
+  ]
+}

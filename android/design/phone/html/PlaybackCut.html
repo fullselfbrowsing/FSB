@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cut short, dark | FSB for Android</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#sessions">All screens</a><strong>Cut short</strong><span>Sessions and playback</span><a href="PlaybackCutLight.html">Light version</a><a href="../screens/dark/06%20Sessions%20and%20playback/10%20Cut%20short.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 832px; overflow: hidden; display: flex; flex-direction: column; background: #000000; color: #f1f5f9; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px">
+    <div style="display: flex; align-items: center; gap: 0">
+      <div style="flex: 1">
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: 0">Session playback</h1>
+        <p style="margin: 0; font-size: 13px; color: #94a3b8">Dec 21, 1:02 AM · Clock</p>
+      </div>
+      <a href="Sessions.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; align-self: auto; min-width: 58px; height: 48px; margin: 0; padding: 0 12px; border: 0; border-radius: 24px; background: transparent; color: #ff6b35; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Back</a>
+    </div>
+    <p style="margin: 0; color: #94a3b8">This recording was cut short because it reached its size limit.</p>
+    <div style="position: relative; box-sizing: border-box; height: 344px; padding: 0 24px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #141414">
+      <div style="position: relative; flex: none; width: 151.38px; height: 328px; overflow: hidden">
+        <img src="assets/session-still.webp" alt="Recorded still: a timer set to 10 minutes" style="display: block; width: 151.38px; height: 328px">
+        <div style="position: absolute; inset: 0; box-shadow: inset 0 0 32.7px rgba(255,140,0,0.34), inset 0 0 65.4px rgba(245,158,11,0.17)"></div>
+      </div>
+      <div style="flex: none; width: 48px; height: 48px; position: absolute; top: 8px; right: 8px">
+        <sc-if value="{{ v.idle }}" hint-placeholder-val="{{ true }}"><button type="button" aria-label="Save to gallery" onClick="{{ v.start }}" style="flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: transparent">
+  <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f1f5f9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M12 4v11M7.5 11l4.5 4.5L16.5 11M5 19.5h14"/></svg>
+</button></sc-if>
+        <sc-if value="{{ v.busy }}" hint-placeholder-val="{{ false }}"><div role="img" aria-label="Saving" style="display: flex; align-items: center; justify-content: center; width: 48px; height: 48px">
+  <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f1f5f9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><circle cx="12" cy="12" r="9" stroke-width="2.4" opacity="0.25"/><circle cx="12" cy="12" r="9" stroke="#ff6b35" stroke-width="2.4" pathLength="100" transform="rotate(-90 12 12)" style="stroke-dasharray: {{ v.pct }} 100"/></svg>
+</div></sc-if>
+        <sc-if value="{{ v.done }}" hint-placeholder-val="{{ false }}"><div role="img" aria-label="Saved" style="display: flex; align-items: center; justify-content: center; width: 48px; height: 48px">
+  <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ff6b35" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+</div></sc-if>
+      </div>
+      <a href="PlaybackFull.html" aria-label="Full screen" style="flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: transparent; position: absolute; bottom: 8px; right: 8px">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f1f5f9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/></svg>
+      </a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <div style="font-family: 'Droid Sans Mono', monospace; font-size: 12px; letter-spacing: 0.41px; color: #94a3b8">Agent</div>
+      <div>Session start</div>
+      <div style="font-family: 'Droid Sans Mono', monospace; font-size: 13px; color: #94a3b8">at 0:00</div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0">
+      <a href="PlaybackStart.html" aria-label="Previous action" style="flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: transparent">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f1f5f9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 5.5v13M18 5.5v13l-9.5-6.5z"/></svg>
+      </a>
+      <a href="PlaybackPlaying.html" aria-label="Play" style="flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: transparent">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f1f5f9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+      </a>
+      <a href="Playback.html" aria-label="Next action" style="flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: transparent">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f1f5f9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 5.5v13M6 5.5v13l9.5-6.5z"/></svg>
+      </a>
+      <div style="flex: 1"></div>
+      <div style="font-family: 'Droid Sans Mono', monospace; font-size: 13px; white-space: nowrap">0:00 / 0:05</div>
+    </div>
+    <div style="position: relative; height: 44px; margin: 2px 0">
+      <svg aria-hidden="true" width="336" height="44" viewBox="0 0 336 44" style="display: block; overflow: visible"><path d="M2 22H334" stroke="rgba(255,255,255,0.08)" stroke-width="4" stroke-linecap="round"/><path d="M24.8 10V18" stroke="#94a3b8" stroke-width="2"/><path d="M116.5 10V18" stroke="#94a3b8" stroke-width="2"/><path d="M208 10V18" stroke="#94a3b8" stroke-width="2"/><rect x="0" y="0" width="4" height="44" rx="2" fill="#ff6b35"/></svg>
+      <input type="range" min="0" max="100" aria-label="Seek" style="position: absolute; inset: 0; width: 100%; height: 44px; margin: 0; opacity: 0">
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px; margin: 8px 0">
+      <button type="button" aria-pressed="false" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; min-width: 60.5px; padding: 0 15px; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; background: transparent; color: #94a3b8; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">0.5×</button>
+      <button type="button" aria-pressed="true" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; min-width: 48.5px; padding: 0 16px; border: 0; border-radius: 8px; background: #32251e; color: #ffb49a; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">1×</button>
+      <button type="button" aria-pressed="false" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; min-width: 48.5px; padding: 0 15px; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; background: transparent; color: #94a3b8; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">2×</button>
+      <button type="button" aria-pressed="false" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; min-width: 48.5px; padding: 0 15px; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; background: transparent; color: #94a3b8; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">4×</button>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #94a3b8">Playback is look-only: nothing here can tap, type or send on this phone.</p>
+  </main>
+  <sc-if value="{{ v.open }}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 3; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: 48px; padding: 4px 4px 4px 16px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; background: #262626; color: #f8fafc; font-size: 14px; line-height: 20px; letter-spacing: 0.2px; box-shadow: 0 6px 20px rgba(0,0,0,0.35)">
+  <span style="flex: 1">{{ v.note }}</span>
+  <button type="button" onClick="{{ v.go }}" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; align-self: auto; min-width: 58px; height: 40px; margin: 4px 0; padding: 0 12px; border: 0; border-radius: 24px; background: transparent; color: #ff6b35; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">{{ v.act }}</button>
+</div></sc-if>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+class Component extends DCLogic {
+state = { save: null };
+renderVals() {
+const v = this.state.save, busy = typeof v === 'number', stop = () => { clearInterval(this.tick); clearTimeout(this.wait); }, close = () => { stop(); this.setState({ save: null }); };
+const start = () => { stop(); this.setState({ save: 0 }); this.tick = setInterval(() => { const n = this.state.save + 4; if (n < 100) return this.setState({ save: n }); stop(); this.setState({ save: 'done' }); this.wait = setTimeout(close, 5000); }, 90); };
+return { v: { idle: !busy && v !== 'done', busy, done: v === 'done', pct: busy ? v : 0, open: v !== null, start,
+note: busy ? 'Saving video… ' + v + '%' : v === 'failed' ? 'Could not save the video. Free up some space.' : 'Saved to gallery', act: busy ? 'Cancel' : v === 'failed' ? 'Try again' : 'Open', go: v === 'failed' ? start : close } };
+}
+componentWillUnmount() { clearInterval(this.tick); clearTimeout(this.wait); }
+}
+runScreen(Component);
+</script>
+</body>
+</html>

@@ -1220,6 +1220,19 @@ test('disabling recording permanently degrades every open recording run', async 
   );
 });
 
+test('Enterprise mode finalizes open journals and refuses late content for the closed run', async () => {
+  setup();
+  const before = entry();
+  const opened = await journal.recordDispatch(before);
+  const stopped = await journal.degradeOpenRuns('enterprise_mode');
+  assert.deepEqual(stopped.ids, [opened.sessionId]);
+  const after = await journal.recordDispatch({ ...before, recordingCallId: 'late-after-enterprise' });
+  assert.equal(after.recorded, false);
+  const detail = await allDetail(opened.sessionId);
+  assert.equal(detail.session.status, 'stopped');
+  assert.deepEqual(detail.events.filter(e => e.kind === 'tool.call').map(e => e.metadata.tool), [before.tool]);
+});
+
 test('source appends invalidate replay seals and stale seal writes are rejected', async () => {
   setup();
   const opened = await journal.recordDispatch(entry({

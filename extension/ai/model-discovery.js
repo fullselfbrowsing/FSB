@@ -14,8 +14,7 @@
  *   - Chrome MV3 service worker (importScripts) -> attaches to globalThis
  *   - Node test runner (require)               -> exports via module.exports
  *
- * GUARD-01: This module does not touch ai-integration.js / ai-providers.js /
- *           options.js / popup.js / sidepanel.js. Plans 02 + 03 wire it in.
+ * GUARD-01: This module does not touch options.js.
  * GUARD-02: All network IO goes through globalThis.fetch so tests can mock it.
  */
 
@@ -33,6 +32,9 @@
   // surfaces immediately in CI.
   // ---------------------------------------------------------------------------
   const FALLBACK_MODELS = Object.freeze({
+    fsb: [
+      { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash', description: 'The model of Complimentary Credits' }
+    ],
     xai: [
       { id: 'grok-4-1-fast', name: 'Grok 4.1 Fast', description: 'High-speed with reasoning, 2M context (Recommended)' },
       { id: 'grok-4-1-fast-non-reasoning', name: 'Grok 4.1 Fast Non-Reasoning', description: 'Without reasoning for faster responses' },
@@ -188,6 +190,14 @@
         if (/embedding|aqa|imagen/i.test(m.id)) return false;
         return true;
       }
+    },
+
+    // The FSB free trial (utils/fsb-trial.js): one model, known here, so no
+    // request is made and no key is asked for.
+    fsb: {
+      requiresApiKey: false,
+      cacheable: false,
+      fixed: () => FALLBACK_MODELS.fsb.map((model) => ({ id: model.id, displayName: model.name }))
     },
 
     // OpenRouter: Bearer auth (key recommended for personalized list).
@@ -377,6 +387,10 @@
         message: 'API key required for provider: ' + provider,
         provider
       };
+    }
+
+    if (typeof cfg.fixed === 'function') {
+      return { ok: true, models: cfg.fixed(), source: 'fixed', provider };
     }
 
     const cacheable = cfg.cacheable !== false;

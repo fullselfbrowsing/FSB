@@ -6,111 +6,11 @@
   const FSB = window.FSB;
   const logger = FSB.logger;
 
-  // ============================================================================
-  // DIRECT LOGIN HANDLER (Passwords Beta)
-  // ============================================================================
-
-  async function executeDirectLogin({ usernameSelector, passwordSelector, submitSelector, username, password }) {
-    let filledUsername = false;
-    let filledPassword = false;
-
-    function findElement(selector) {
-      if (!selector) return null;
-      try {
-        return document.querySelector(selector);
-      } catch {
-        return null;
-      }
-    }
-
-    function setInputValue(el, value) {
-      if (!el || !value) return false;
-      el.focus();
-      el.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
-
-      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype, 'value'
-      )?.set;
-
-      if (nativeInputValueSetter) {
-        nativeInputValueSetter.call(el, value);
-      } else {
-        el.value = value;
-      }
-
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
-      el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
-      el.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
-      return true;
-    }
-
-    // Fill username
-    if (usernameSelector && username) {
-      const usernameEl = findElement(usernameSelector);
-      if (usernameEl) {
-        filledUsername = setInputValue(usernameEl, username);
-      } else {
-        const fallbackSelectors = [
-          'input[type="email"]',
-          'input[name="email"]',
-          'input[name="username"]',
-          'input[name="login"]',
-          'input[type="text"][autocomplete="username"]',
-          'input[type="text"][autocomplete*="user"]',
-          'input[type="text"][name*="user"]',
-          'input[type="text"][name*="login"]'
-        ];
-        for (const sel of fallbackSelectors) {
-          const el = document.querySelector(sel);
-          if (el && el.offsetParent !== null) {
-            filledUsername = setInputValue(el, username);
-            if (filledUsername) break;
-          }
-        }
-      }
-    }
-
-    // Fill password
-    if (passwordSelector && password) {
-      const passwordEl = findElement(passwordSelector);
-      if (passwordEl) {
-        filledPassword = setInputValue(passwordEl, password);
-      } else {
-        const el = document.querySelector('input[type="password"]');
-        if (el && el.offsetParent !== null) {
-          filledPassword = setInputValue(el, password);
-        }
-      }
-    }
-
-    // Click submit button
-    if (submitSelector || filledUsername || filledPassword) {
-      await new Promise(r => setTimeout(r, 200));
-
-      const submitEl = findElement(submitSelector);
-      if (submitEl) {
-        submitEl.click();
-      } else {
-        const fallbackSubmit = [
-          'button[type="submit"]',
-          'input[type="submit"]',
-          'button[name="login"]',
-          'button[name="submit"]'
-        ];
-        for (const sel of fallbackSubmit) {
-          const el = document.querySelector(sel);
-          if (el && el.offsetParent !== null) {
-            el.click();
-            break;
-          }
-        }
-      }
-    }
-
-    return { success: true, filledUsername, filledPassword };
-  }
+  // In a frame (the page outline reads frames when asked to), the signals of
+  // the page stay with the top document: the background keeps one port and
+  // one ready state for a tab, and takes a DOM-change notice as the tab's.
+  let inFrame = false;
+  try { inFrame = window !== window.top; } catch (_) { inFrame = true; }
 
   // ============================================================================
   // DOM MUTATION OBSERVER
@@ -190,7 +90,7 @@
 
   // Start observing - with null check for fast-loading pages
   if (document.body) {
-    observer.observe(document.body, {
+    if (!inFrame) observer.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true
@@ -203,7 +103,7 @@
     logger.logInit('mutation_observer', 'waiting', { reason: 'document.body not ready' });
     const startObserver = () => {
       if (document.body) {
-        observer.observe(document.body, {
+        if (!inFrame) observer.observe(document.body, {
           childList: true,
           subtree: true,
           attributes: true
@@ -227,7 +127,7 @@
   // ============================================================================
 
   // Google-specific SPA navigation detection
-  if (window.location.hostname.includes('google.com')) {
+  if (!inFrame && window.location.hostname.includes('google.com')) {
     const originalPushState = history.pushState;
     history.pushState = function(...args) {
       originalPushState.apply(this, args);
@@ -304,6 +204,7 @@
   const MAX_RECONNECT_ATTEMPTS = 5;
 
   function establishBackgroundConnection() {
+    if (inFrame) return;
     logger.debug('[FSB Content] establishBackgroundConnection called');
 
     // Check if extension context is still valid
@@ -334,7 +235,8 @@
         // Clean up lingering overlays
         try {
           FSB.viewportGlow.destroy();
-          FSB.progressOverlay.destroy();
+          // The bar outlives a worker that went to sleep; its frames reconnect.
+          if (!FSB.headsUp?.up()) FSB.progressOverlay.destroy();
           FSB.actionGlowOverlay.destroy();
           if (FSB._overlayWatchdogTimer) {
             clearTimeout(FSB._overlayWatchdogTimer);
@@ -396,8 +298,31 @@
   // On restore, pageshow fires with event.persisted=true. We reset the port
   // and reconnect immediately, bypassing the onDisconnect exponential backoff.
 
+  // When this page last began to leave for another one. An action that finds
+  // it set while it ran answers from a page that is on its way out
+  // (content/actions.js detectChanges, content/messaging.js _fsbUnloading).
+  // It can stay set on a page that stays: a link that turned out to be a
+  // download, a "Leave site?" answered with stay. So it is compared with the
+  // time an action began, never read as "leaving now". Main frame only: a
+  // frame that goes is not the tab's navigation.
+  if (!inFrame) {
+    window.addEventListener('beforeunload', (event) => {
+      FSB._unloadStartedAt = Date.now();
+      FSB._unloadEvent = event || null;
+    });
+    // Whether the page asked the browser to ask "Leave site?" as it last began
+    // to leave. Read from the event afterwards, when every listener of the
+    // page has had it. What was answered cannot be seen from here.
+    FSB.askedToLeave = () => {
+      const event = FSB._unloadEvent;
+      return !!event && (event.defaultPrevented === true || !!event.returnValue);
+    };
+  }
+
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
+      FSB._unloadStartedAt = 0;
+      FSB._unloadEvent = null;
       logger.info('[FSB Content] BF cache restore detected via pageshow', {
         url: window.location.href,
         hadPort: !!backgroundPort,
@@ -430,6 +355,7 @@
   // Signal to background script that content script is fully initialized and ready
   logger.debug('[FSB Content] About to start sendReadySignal IIFE');
   (async function sendReadySignal() {
+    if (inFrame) return;
     logger.debug('[FSB Content] sendReadySignal started');
 
     // Strategy 1: Port-based connection
@@ -477,7 +403,6 @@
   // EXPORT TO NAMESPACE
   // ============================================================================
 
-  FSB.executeDirectLogin = executeDirectLogin;
   FSB.establishBackgroundConnection = establishBackgroundConnection;
 
   window.FSB._modules['lifecycle'] = { loaded: true, timestamp: Date.now() };

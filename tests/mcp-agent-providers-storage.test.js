@@ -881,8 +881,9 @@ async function main() {
       assert.equal(Object.prototype.hasOwnProperty.call(merged, providerId), false,
         `snapshot-only compatibility does not create the ${providerId} API row`);
     }
+    // The fallback is the FSB free trial ('fsb') since it became the default provider.
     assert.deepEqual(providersPanel.getRecommendation(merged), {
-      providerKind: 'api', providerId: 'xai', reason: 'fallback'
+      providerKind: 'api', providerId: 'fsb', reason: 'fallback'
     }, 'compatibility-only rows do not influence the provider recommendation');
     assert.equal(
       merged['claude-code'].compatibility.checkedAt + providers.COMPATIBILITY_MAX_AGE_MS,

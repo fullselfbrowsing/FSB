@@ -78,6 +78,11 @@ async function main() {
     const named = 'const PILL_CSS = `\n.pl-body { background: #000000; }\n`;\nstyle.textContent = PILL_CSS;';
     const pill = tokenMap('[s] { --t: #000000; /* .pl-body background */ }', '[s]', lexCss, scopeKey);
     check('a stylesheet held in a named constant is read', verify.checkOverlayTokens(pill, named, 'fx.js').length === 0, verify.checkOverlayTokens(pill, named, 'fx.js').join('; '));
+    const accent = tokenMap('[s] { --fsb-ov-t: #ff8c00; /* .glow.on --c1 */ }', '[s]', lexCss, scopeKey);
+    const copy = (value, name) => verify.checkOverlayTokens(accent, js, 'fx.js', `:root { --accent: ${value}; /* design-literal-ok: ${name} */ }`);
+    check('a frame copy that matches its token passes', copy('#ff8c00', '--fsb-ov-t').length === 0, copy('#ff8c00', '--fsb-ov-t').join('; '));
+    check('a frame copy that differs from its token fails', copy('#ff6b35', '--fsb-ov-t').length === 1, 'no error');
+    check('a frame copy of no token fails', copy('#ff8c00', '--fsb-ov-x').length === 1, 'no error');
   }
 
   console.log('\n--- DESIGN.md front matter ---');

@@ -284,6 +284,14 @@ async function main() {
     assert.equal(captured.manifest.steps[4].replay.availability, 'unsupported');
     assert.deepEqual(captured.counts, { total: 5, executable: 3, approvalRequired: 2, blocked: 2 });
   });
+  check('a change to FSB\'s settings is never run again', () => {
+    assert.strictEqual(replayHelpers.classifyReplayEntry({ tool: 'settings', arguments: { key: 'debugMode', value: 'true' }, success: true }).risk, 'inspect-only');
+  });
+  check('the autopilot\'s close_tab, which names other tabs, is never run again', () => {
+    const closed = (params) => replayHelpers.classifyReplayEntry({ tool: 'close_tab', arguments: params, success: true });
+    assert.deepEqual([closed({ tabIds: [12, 15] }).availability, closed({ tabIds: [12] }).risk], ['unsupported', 'inspect-only']);
+    assert.equal(closed({}).availability, 'approval-per-step');
+  });
   const multiTabCapture = replayHelpers.createReplayRecord({
     sessionId: 'session_multitab_manifest',
     task: 'Research across several tabs',
@@ -430,6 +438,23 @@ async function main() {
     assert.equal(missingStart.manifest.startUrlState, 'missing');
     assert.equal(missingStart.manifest.steps[0].replay.availability, 'needs-input');
     assert.equal(missingStart.counts.executable, 0);
+  });
+  check('an autopilot session replays from the page it started on, unless the address holds a secret', () => {
+    const from = (startUrl) => replayHelpers.createLegacyReplayRecord({
+      id: 'autopilot_1', task: 'Order one', status: 'completed', startUrl,
+      actionHistory: [{ tool: 'type_text', params: { selector: '#name', text: 'Ada' }, result: { success: true }, timestamp: 1 }]
+    });
+    const url = 'https://shop.example/form?item=4';
+    assert.equal(replayHelpers.recordableStartUrl(url), url);
+    assert.equal(from(url).manifest.startUrlState, 'ready');
+    assert.deepEqual([from(url).counts.executable, from(url).manifest.steps[0].replay.availability], [1, 'approval-once']);
+    for (const none of [null, undefined, 'chrome://newtab/', 'about:blank', 'https://ada:pw@shop.example/', 'https://shop.example/cb?access_token=abc123']) {
+      assert.equal(replayHelpers.recordableStartUrl(none), null, String(none));
+    }
+    const background = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+    const logger = fs.readFileSync(path.join(__dirname, '..', 'extension', 'utils', 'automation-logger.js'), 'utf8');
+    assert.match(background, /startUrl: tabInfo\.url \|\| null,/);
+    assert.match(logger, /startUrl: globalThis\.FsbLatticeReplay\?\.recordableStartUrl\?\.\(sessionData\.startUrl\) \|\| null,/);
   });
   check('live replay never uses Lattice rerunLive', () => {
     const background = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');

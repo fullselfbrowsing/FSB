@@ -49,7 +49,8 @@ export function jsonLdNodes(html) {
   return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(match => attributes(match[1]).type === 'application/ld+json')
     .flatMap(match => {
-      const node = JSON.parse(match[2]);
+      // Fold whitespace in string values, as visibleText() does for catalog values.
+      const node = JSON.parse(match[2], (key, value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value));
       return Array.isArray(node) ? node : node['@graph'] || [node];
     });
 }
@@ -68,7 +69,10 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
   const url = localeUrl(locale, PAGES[page], subpaths);
   const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]));
   const links = [...html.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
-  const meta = key => one(metas.filter(tag => tag.name === key || tag.property === key), `${label}: ${key}`).content;
+  // Fold whitespace as visibleText() does for catalog values, so a no-break space
+  // (French "FSB : …", "92,3 %") compares equal to the folded catalog text.
+  const meta = key => one(metas.filter(tag => tag.name === key || tag.property === key), `${label}: ${key}`).content
+    .replace(/\s+/g, ' ').trim();
   const title = expected(`${page}.meta.title`);
   const description = expected(`${page}.meta.description`);
   assert.equal(visibleText(one([...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)], `${label}: title`)[1]), title, `${label}: localized title`);
@@ -149,11 +153,18 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
     assert.equal(dataset.description, expected('home.schema.benchmark.description'), `${label}: benchmark description`);
     assert.equal(dataset.about?.['@id'], software['@id'], `${label}: benchmark is about the software`);
     assert.equal(software.subjectOf?.['@id'], dataset['@id'], `${label}: software links its benchmark`);
-  } else if (page === 'about') {
+  } else if (page === 'about' || PAGES[page].startsWith('videos/')) {
     const video = one(graph.filter(node => node['@type'] === 'VideoObject'), `${label}: video`);
-    assert.ok(video['@id'].startsWith(`${HOST}/about#demo-`), `${label}: stable video identity`);
-    assert.equal(video.name, expected('about.schema.trailer.name'), `${label}: localized video name`);
-    assert.equal(video.description, expected('about.schema.trailer.description'), `${label}: localized video description`);
+    const id = page === 'about' ? 'nineAgents' : page;
+    assert.ok(video['@id'].startsWith(`${HOST}/${PAGES[id]}#demo-`), `${label}: stable video identity`);
+    assert.equal(video.name, expected(`${id}.meta.title`), `${label}: localized video name`);
+    assert.equal(video.description, expected(`${id}.meta.description`), `${label}: localized video description`);
+    if (page !== 'about') {
+      assert.equal(context.mainEntity?.['@id'], video['@id'], `${label}: watch page identifies its video`);
+      assert.equal(meta('og:video'), video.embedUrl, `${label}: social player`);
+      assert.equal(meta('og:image'), video.thumbnailUrl, `${label}: social preview`);
+      assert.equal(meta('twitter:image'), video.thumbnailUrl, `${label}: Twitter preview`);
+    }
   } else if (page === 'support') {
     const questions = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)]
       .filter(match => (attributes(match[1]).class || '').split(/\s+/).includes('faq-question')).map(match => visibleText(match[2]));

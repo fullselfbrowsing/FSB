@@ -628,7 +628,7 @@
   font-size: 0.74rem;
   font-weight: 700;
   gap: 6px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .lat-rrow {
@@ -663,7 +663,7 @@
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  text-align: right;
+  text-align: end;
   word-break: break-all;
 }
 

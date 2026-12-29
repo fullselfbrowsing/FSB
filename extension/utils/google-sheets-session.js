@@ -63,11 +63,6 @@
           return '%' + character.charCodeAt(0).toString(16).toUpperCase();
         });
       }
-      function addParam(list, key, value) {
-        if (value !== undefined && value !== null && value !== '') {
-          list.push(encode(key) + '=' + encode(value));
-        }
-      }
       function statusFromFailure(failure) {
         var status = Number(failure && failure.status);
         if (!isFinite(status)) { status = Number(failure && failure.result && failure.result.error && failure.result.error.code); }

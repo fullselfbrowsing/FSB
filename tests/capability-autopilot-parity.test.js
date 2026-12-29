@@ -41,8 +41,20 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // tests/capability-mcp-surface.test.js:58-59 / tool-definitions-parity.test.js:52.
 // The two out-of-registry capability tools must NOT have moved this.
 // Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
+// The site guide and memory descriptions now reflect the empty lookup.
+// Rolled again after the Safari 1.0.0 device run: execute_js now leads with reading and says what a
+// strict CSP does in Chrome and Safari, click says which text match it takes, and list_tabs, switch_tab,
+// close_tab and trigger describe orphanTabs and tab_id resolution.
+// Rolled when that run met the rewritten autopilot: click says it takes the first text match in view, else the first on the page.
+// Rolled for #223: read_page takes scope and says what it reads, and the text many tools share (tab
+// ownership, tab_id, the visual-session fields) is a few words, with the rules in mcp/src/server.ts.
+// Rolled again for #223: navigate and open_tab take wait_until (when to answer), and execute_js takes
+// report (ask for the change report).
+// Rolled again for #223: get_page_snapshot takes format (the outline) and what the outline can be
+// asked: find, within, diff, max_items, links and scope.
+// Rolled for the order of text matches: click takes a control before plain text, a whole label before part of one, and what a dialog covers last.
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '172306938aa28968c5e6ace992011e2c53cc82694625969b2a8f3c576aa91846';
+  'fefc5f0d66bec51f38a2b184816e115b908053031be2417e73889e2014ab5708';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors capability-mcp-surface.test.js:63).
@@ -85,11 +97,10 @@ function registryHash(tools) {
 async function run() {
   // -------------------------------------------------------------------------
   // (3) Anti-Pattern 1 guard (INV-01) -- runs GREEN today.
-  // The two capability tools must NEVER be in TOOL_REGISTRY: getPublicTools()
-  // (agent-loop.js) maps the registry plus the two autopilot-only vault tools
-  // (tool-definitions.js AUTOPILOT_VAULT_TOOLS), so for these tools
-  // registry-membership is the gate on LLM visibility. Out-of-registry => not
-  // LLM-listed => the frozen non-trigger hash is unmoved.
+  // The two capability tools must NEVER be in TOOL_REGISTRY, so the MCP
+  // surface and the frozen non-trigger hash stay unmoved. The autopilot
+  // (ai/loop-tools.js, which replaced getPublicTools in agent-loop.js)
+  // declares them to its model from its own list, not from the registry.
   // -------------------------------------------------------------------------
   console.log('\n--- (3) capability tools OUT of TOOL_REGISTRY + frozen hash unmoved (INV-01) ---');
 

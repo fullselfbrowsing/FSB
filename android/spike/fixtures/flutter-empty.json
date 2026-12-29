@@ -1,0 +1,32 @@
+{
+  "id": "flutter-empty",
+  "framework": "Flutter-empty",
+  "packageName": "com.example.flutter",
+  "appLabel": "Flutter",
+  "activity": ".Main",
+  "windowId": 14,
+  "viewport": { "width": 1080, "height": 2400 },
+  "nodes": [
+    {
+      "windowId": 14,
+      "className": "io.flutter.embedding.android.FlutterView",
+      "resourceId": "",
+      "text": "",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": { "left": 0, "top": 0, "right": 1080, "bottom": 2400 },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "children": []
+    }
+  ]
+}

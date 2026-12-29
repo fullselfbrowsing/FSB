@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FSB perf: late changes</title>
+</head>
+<body>
+<!-- scripts/perf/mcp-bench.mjs: a click whose change lands a set time after it, or never. -->
+<main>
+<h1>Late changes</h1>
+<p><button id="still">Do nothing</button></p>
+<p><button id="now" data-delay="0">Change at once</button></p>
+<p><button id="at150" data-delay="150">Change after 150 ms</button></p>
+<p><button id="at400" data-delay="400">Change after 400 ms</button></p>
+<p><button id="at800" data-delay="800">Change after 800 ms</button></p>
+<ul id="log"></ul>
+</main>
+<script>
+  const log = document.getElementById('log');
+  let clicks = 0;
+  const change = (delay, click) => {
+    const item = document.createElement('li');
+    item.textContent = (delay ? 'Changed after ' + delay + ' ms' : 'Changed at once') + ', click ' + click;
+    log.append(item);
+  };
+  for (const button of document.querySelectorAll('button[data-delay]')) {
+    button.addEventListener('click', () => {
+      const delay = Number(button.dataset.delay);
+      const click = ++clicks;
+      if (delay) setTimeout(() => change(delay, click), delay);
+      else change(0, click);
+    });
+  }
+</script>
+</body>
+</html>

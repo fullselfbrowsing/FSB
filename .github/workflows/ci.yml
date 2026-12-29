@@ -3,8 +3,8 @@ name: ci
 on:
   pull_request:
     branches: [main]
-  push:
-    branches-ignore: [main]
+  # A push comes in through branch-ci.yml, and only when no pull request has the commit tested.
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
@@ -36,6 +36,26 @@ jobs:
         run: sudo sysctl -w kernel.core_pattern=core
       - name: Phase 65 agent provider contract (sole Linux root invocation)
         run: npm test
+
+  # Plants one bug at a time in the autopilot and checks that its tests notice. Each bug takes a
+  # whole run of those tests, so the list is split over several machines. It grows with the
+  # autopilot: when a part takes longer than the extension job, add a part here.
+  autopilot-faults:
+    name: autopilot faults (${{ matrix.part }} of ${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install root deps (the scripted model is pi-ai's)
+        run: npm install --no-audit --no-fund
+      - name: Plant this part of the faults
+        run: npm run test:autopilot-faults -- --part ${{ matrix.part }}/${{ strategy.job-total }}
 
   mcp-smoke:
     name: mcp (build + smoke)
@@ -176,6 +196,7 @@ jobs:
       - name: Install the Ubuntu package's keepassxc-cli
         run: |
           sudo apt-get update
+          sudo apt-get install -y --no-install-recommends faketime
           sudo apt-get install -y --no-install-recommends keepassxc-minimal \
             || sudo apt-get install -y --no-install-recommends keepassxc
           keepassxc-cli --version
@@ -201,7 +222,18 @@ jobs:
       - name: Vault files open in KeePassXC, and KeePassXC files open in the vault
         # --expect-version fails the run if the wrapper reaches some other
         # keepassxc-cli instead of the AppImage's own.
-        run: node scripts/kdbx-interop-check.mjs --cli keepassxc-cli --cli "$KEEPASSXC_CLI_280" --expect-version 2.8.0
+        run: |
+          # KeePassXC 2.7.10 stamps each entry's custom data as it reads it.
+          # Both inputs to a merge need the same wall time for equality checks.
+          cat > "$RUNNER_TEMP/distro-keepassxc-cli" <<'SH'
+          #!/bin/sh
+          if [ "$1" = merge ]; then
+            exec faketime --exclude-monotonic -f "$(date '+%Y-%m-%d %H:%M:%S')" keepassxc-cli "$@"
+          fi
+          exec keepassxc-cli "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/distro-keepassxc-cli"
+          node scripts/kdbx-interop-check.mjs --cli "$RUNNER_TEMP/distro-keepassxc-cli" --cli "$KEEPASSXC_CLI_280" --expect-version 2.8.0
       - name: KeePassXC 2.8.0 computes the vault's one-time codes
         run: KEEPASSXC_CLI="$KEEPASSXC_CLI_280" node tests/vault-keepassxc-cli.test.js
 
@@ -250,14 +282,56 @@ jobs:
         run: npm --prefix showcase/angular run verify:marketing-i18n-seo
       - name: Verify prerendered pages carry hydration data
         run: npm --prefix showcase/angular run verify:hydration
+      - name: Verify the website assistant's index finds the answers to common questions
+        run: npm --prefix showcase/angular run verify:concierge-index
       - name: Verify per-locale gzipped bundle budget (CI-05)
         run: node showcase/angular/scripts/verify-bundle-budgets.mjs
       # Crawler smoke (smoke:crawler) hits production by default; it lives in
       # 216-HUMAN-UAT.md and runs post-deploy, not in CI.
 
+  # The app takes minutes to build, so it runs only for a change to it or to a file its tests read.
+  # android-app.yml lists the same paths for main.
+  changes:
+    name: changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.paths.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Does the Android app have to be built?
+        id: paths
+        shell: bash
+        run: |
+          git diff --name-only --no-renames origin/main...HEAD > "$RUNNER_TEMP/changed.txt"
+          android=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -v '^android/\.planning/' "$RUNNER_TEMP/changed.txt" \
+            | grep -E '^(android/|mcp/(src|data|ai|test)/|extension/ai/tool-definitions\.js$|showcase/server/src/trial/|\.github/workflows/(ci|android-app|android-build)\.yml$)'; then
+            android=true
+          fi
+          echo "android=$android" | tee -a "$GITHUB_OUTPUT"
+
+  android:
+    name: android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android-build.yml
+
   all-green:
     name: all-green
-    needs: [extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop]
+    needs: [extension, autopilot-faults, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop, changes, android]
+    # Always runs: a failed job would otherwise skip this one, and GitHub counts a skipped required check as passed.
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: echo "All required CI checks passed."
+      - name: Every job passed, and only the Android app was skipped, if any
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'to_entries | all(.value.result == "success" or (.key == "android" and .value.result == "skipped"))' <<< "$NEEDS" > /dev/null \
+            || { echo "::error::A required job did not pass."; exit 1; }
+          echo "All required CI checks passed."

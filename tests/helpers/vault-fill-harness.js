@@ -6,7 +6,7 @@
  * APIs with a cheap Argon2) and the real fill layer
  * (extension/vault/vault-fill.js) in one service-worker-shaped context
  * (tests/helpers/vault-sw-context.js), with a fake tab, content script,
- * status pill, sheet frame and side panel around them. Timers and the
+ * status pill, sheet frame and Control Panel around them. Timers and the
  * vault's clock follow one test clock.
  *
  * makeHarness(options) returns the harness; see its comment. Used by
@@ -71,8 +71,9 @@ async function idle() {
  *   local         chrome.storage.local to start with;
  *   fixture       FSB 0.9.95 storage to seed (tests/fixtures/legacy-vault);
  *   sheetShown    whether the pill can show the sheet (default true);
- *   sidePanel     'open' (shows the card prompt and waits for answer()),
- *                 or 'closed' (no answer; the default);
+ *   panel         'open' (an older server's card fill shows its prompt in the
+ *                 Control Panel, which waits for approve() or decline(); the
+ *                 default), or 'fails' (the Control Panel does not open);
  *   fillReply(params, tool)  the content script's answer to a fill;
  *   scanReply(params)  its answer to scanLoginFields, the read fill_credential
  *                 makes first (content/login-fields.js). The default answers
@@ -149,36 +150,50 @@ function makeHarness(options) {
     },
   };
 
-  // ---- the side panel ----
-  const runtimeListeners = [];
+  // ---- the Control Panel, which approves an older server's card fill ----
+  const PANEL_TAB = 77;
+  const VAULT_PAGE = { id: chrome.runtime.id, url: origin + '/ui/control_panel.html', origin, tab: { id: PANEL_TAB }, frameId: 0 };
   const prompts = [];
-  chrome.runtime.onMessage = {
-    addListener(fn) { runtimeListeners.push(fn); },
-    removeListener(fn) {
-      const at = runtimeListeners.indexOf(fn);
-      if (at >= 0) runtimeListeners.splice(at, 1);
-    },
-  };
+  let panelPort = null;
+  // A page connects its 'fsb-card-approval' port, as Chrome delivers it.
+  function connectPanel(sender) {
+    const listeners = [];
+    const gone = [];
+    const port = {
+      name: 'fsb-card-approval', sender: sender || VAULT_PAGE, closed: false,
+      onMessage: { addListener: (fn) => listeners.push(fn) },
+      onDisconnect: { addListener: (fn) => gone.push(fn) },
+      postMessage: (message) => prompts.push(plain(message)),
+      disconnect() { port.closed = true; },
+      answer: (message) => listeners.slice().forEach((fn) => fn(plain(message))),
+      leave: () => gone.slice().forEach((fn) => fn()),
+    };
+    fill.servePaymentApprovalPort(port);
+    return port;
+  }
   const baseSend = chrome.runtime.sendMessage.bind(chrome.runtime);
   chrome.runtime.sendMessage = (message) => {
-    if (message && message.action === 'paymentFillConfirmation') {
-      prompts.push(plain(message));
-      if (opts.sidePanel === 'open') return Promise.resolve({ shown: true });
-      return Promise.reject(new Error('Could not establish connection. Receiving end does not exist.'));
+    if (message && message.action === 'fsbCardApprovalReady') {
+      panelPort = connectPanel();
+      return Promise.resolve();
     }
     return baseSend(message);
   };
-  const SIDE_PANEL = { id: chrome.runtime.id, url: origin + '/ui/sidepanel.html', origin };
-  // A runtime message as Chrome delivers it to the worker's listeners.
-  function deliver(message, sender) {
-    const replies = [];
-    for (const listener of runtimeListeners.slice()) listener(message, sender || SIDE_PANEL, (reply) => replies.push(plain(reply)));
-    return replies;
+  swContext.FsbPlatform = {
+    async openControlPanel() {
+      if (opts.panel === 'fails') throw new Error('No window');
+      return { id: PANEL_TAB };
+    },
+  };
+  // Fill card counts from 700 ms on; the buttons echo the prompt they are on.
+  async function approve(message) {
+    await advance(700);
+    panelPort.answer(Object.assign({ requestId: prompts[prompts.length - 1].requestId, approved: true }, message || {}));
+    await idle();
   }
-  function answer(action, overrides) {
-    const prompt = prompts[prompts.length - 1];
-    return deliver(Object.assign({ action, requestId: prompt.requestId, paymentMethodId: prompt.paymentMethodId }, (overrides && overrides.message) || {}),
-      overrides && overrides.sender);
+  async function decline() {
+    panelPort.answer({ requestId: prompts[prompts.length - 1].requestId, approved: false });
+    await idle();
   }
 
   // ---- the vault ----
@@ -338,7 +353,7 @@ function makeHarness(options) {
     TAB,
     PIN,
     SHEET_URL,
-    SIDE_PANEL,
+    VAULT_PAGE,
     setPayments,
     origin,
     clock,
@@ -358,8 +373,10 @@ function makeHarness(options) {
     opened,
     timers,
     advance,
-    deliver,
-    answer,
+    connectPanel,
+    approve,
+    decline,
+    panelPort: () => panelPort,
     send,
     hooks,
     openSheet,

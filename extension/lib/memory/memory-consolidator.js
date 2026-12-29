@@ -1,190 +1,15 @@
 /**
- * Mem0-inspired conflict resolution for FSB Memory Layer
- *
- * For each new memory, finds similar existing ones via retriever and determines:
- *   - ADD: Genuinely new information
- *   - UPDATE: Complementary to an existing memory (merge)
- *   - DELETE: Contradicts/supersedes an existing memory
- *   - NOOP: Duplicate of an existing memory
- *
- * Also handles periodic cleanup of stale entries.
+ * Clean-up of the memory store: removes entries nobody has read in 90 days and
+ * merges duplicates.
  */
 
 class MemoryConsolidator {
-  constructor(storage, retriever) {
+  constructor(storage) {
     this._storage = storage || memoryStorage;
-    this._retriever = retriever || memoryRetriever;
-
-    // Similarity threshold for considering two memories related
-    this._similarityThreshold = 0.6;
 
     // Stale memory criteria
     this._staleAgeDays = 90;
     this._staleMinAccesses = 2;
-  }
-
-  /**
-   * Resolve how a new memory should be stored relative to existing memories
-   * @param {Object} newMemory - The candidate memory to add
-   * @returns {Promise<{ action: string, targetId?: string, reason: string, mergedData?: Object }>}
-   */
-  async resolve(newMemory) {
-    try {
-      // Find similar existing memories
-      const similar = await this._retriever.search(
-        newMemory.text,
-        {
-          domain: newMemory.metadata?.domain,
-          type: newMemory.type
-        },
-        { topN: 3, minScore: this._similarityThreshold }
-      );
-
-      if (similar.length === 0) {
-        return { action: 'ADD', reason: 'no similar memories found' };
-      }
-
-      // Special handling for task type: match by domain + task description similarity
-      if (newMemory.type === 'task') {
-        const domain = newMemory.metadata?.domain;
-        const taskDesc = newMemory.typeData?.session?.task || '';
-
-        // Filter to task memories on the same domain
-        const domainTaskMatches = similar.filter(
-          s => s.type === 'task' && s.metadata?.domain === domain
-        );
-
-        for (const match of domainTaskMatches) {
-          const existingTask = match.typeData?.session?.task || '';
-          const taskSim = this._textSimilarity(taskDesc, existingTask);
-
-          if (taskSim >= 0.7) {
-            // Repeat run of same task on same domain -- merge
-            const mergedData = this._mergeTaskData(match, newMemory);
-            return {
-              action: 'UPDATE',
-              targetId: match.id,
-              reason: `merging repeat task run on ${domain}`,
-              mergedData
-            };
-          }
-        }
-
-        // No task match found -- fall through to standard similarity logic
-        // (which may still ADD for genuinely different tasks)
-        if (domainTaskMatches.length > 0) {
-          return { action: 'ADD', reason: 'different task on same domain' };
-        }
-      }
-
-      const bestMatch = similar[0];
-      const similarity = bestMatch._searchScore || 0;
-
-      // High similarity: likely duplicate or update
-      if (similarity >= 0.85) {
-        return this._resolveHighSimilarity(newMemory, bestMatch);
-      }
-
-      // Medium similarity: might be complementary
-      if (similarity >= this._similarityThreshold) {
-        return this._resolveMediumSimilarity(newMemory, bestMatch);
-      }
-
-      return { action: 'ADD', reason: 'similarity below threshold' };
-    } catch (error) {
-      console.error('[MemoryConsolidator] Resolve failed:', error.message);
-      return { action: 'ADD', reason: 'resolve error, defaulting to ADD' };
-    }
-  }
-
-  /**
-   * Handle high similarity (>=0.85): likely duplicate or direct update
-   */
-  _resolveHighSimilarity(newMemory, existing) {
-    // Same type and very similar text: NOOP (duplicate)
-    if (newMemory.type === existing.type) {
-      const textSimilarity = this._textSimilarity(newMemory.text, existing.text);
-      if (textSimilarity >= 0.9) {
-        return {
-          action: 'NOOP',
-          targetId: existing.id,
-          reason: 'duplicate memory (text similarity >= 0.9)'
-        };
-      }
-    }
-
-    // Task memories: merge with pre-built data
-    if (newMemory.type === 'task' && existing.type === 'task') {
-      const mergedData = this._mergeTaskData(existing, newMemory);
-      return {
-        action: 'UPDATE',
-        targetId: existing.id,
-        reason: `merging repeat task run on ${existing.metadata?.domain || 'unknown'}`,
-        mergedData
-      };
-    }
-
-    // For procedural memories, update with newer success rate
-    if (newMemory.type === 'procedural' && existing.type === 'procedural') {
-      return {
-        action: 'UPDATE',
-        targetId: existing.id,
-        reason: 'updating procedural memory with latest run data'
-      };
-    }
-
-    // Default for high similarity: update existing
-    return {
-      action: 'UPDATE',
-      targetId: existing.id,
-      reason: 'high similarity, merging into existing memory'
-    };
-  }
-
-  /**
-   * Handle medium similarity (0.6-0.85): might be complementary
-   */
-  _resolveMediumSimilarity(newMemory, existing) {
-    // Different types are always additive
-    if (newMemory.type !== existing.type) {
-      return { action: 'ADD', reason: 'different memory types, both valuable' };
-    }
-
-    // Task memories: check task description similarity on same domain
-    if (newMemory.type === 'task' && existing.type === 'task') {
-      const sameDomain = newMemory.metadata?.domain === existing.metadata?.domain;
-      if (sameDomain) {
-        const taskSim = this._textSimilarity(
-          newMemory.typeData?.session?.task || '',
-          existing.typeData?.session?.task || ''
-        );
-        if (taskSim >= 0.7) {
-          const mergedData = this._mergeTaskData(existing, newMemory);
-          return {
-            action: 'UPDATE',
-            targetId: existing.id,
-            reason: `merging repeat task run on ${existing.metadata?.domain || 'unknown'}`,
-            mergedData
-          };
-        }
-      }
-      return { action: 'ADD', reason: 'different task, adding as separate memory' };
-    }
-
-    // Semantic memories about the same domain: check for contradiction
-    if (newMemory.type === 'semantic' && existing.type === 'semantic') {
-      // If the new memory explicitly contradicts the old one
-      if (newMemory.typeData?.contradicts === existing.id) {
-        return {
-          action: 'DELETE',
-          targetId: existing.id,
-          reason: 'new semantic memory contradicts existing one'
-        };
-      }
-    }
-
-    // Default: add as new (complementary information)
-    return { action: 'ADD', reason: 'medium similarity, adding as complementary' };
   }
 
   /**
@@ -285,7 +110,6 @@ class MemoryConsolidator {
 
   /**
    * Merge two task memories into a single combined record.
-   * Used by resolve (high/medium similarity) and consolidateAll for dedup.
    * @param {Object} existing - The older stored task memory
    * @param {Object} newMemory - The newer incoming task memory
    * @returns {Object} { text, metadata, typeData } ready for storage.update()

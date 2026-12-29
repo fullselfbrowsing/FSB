@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding, live, dark | FSB for Android onboarding</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.ob{--primary:#ff6b35;--tint:#ff8c42;--faint:rgba(255,107,53,0.08);--soft:rgba(255,107,53,0.12);--shine:rgba(255,107,53,0.24);--strong:rgba(255,107,53,0.4);--mono:'Droid Sans Mono',monospace;--bg:#000000;--card:#0a0a0a;--raised:#141414;--ink:#f1f5f9;--second:#94a3b8;--muted:#7b8ba2;--line:rgba(255,255,255,0.08);--edge:rgba(255,255,255,0.15);--hot:#ff6b35;--ok:#22c55e;--bad:#f87171;--lift:0 4px 16px rgba(0,0,0,0.5);--far:0 8px 32px rgba(0,0,0,0.6);--halo:0 0 20px rgba(255,107,53,0.15);--ghost:rgba(241,245,249,0.1);--rail:#64748b;--sbg:#121318;--sink:#e3e2e9;--ssoft:#c5c6d0;--shot:#b0c6ff;--sbox:#1a1b20;--srule:rgba(255,255,255,0.12);--sicon:#94aae4;--soff:#38393f;--smenu:#2a2b31}
+.ob{position:relative;box-sizing:border-box;width:384px;height:832px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Roboto,sans-serif;font-size:16px;line-height:24px}
+:where(.ob *){box-sizing:border-box}
+:where(.ob button){margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:inherit;cursor:pointer}
+.glow{position:absolute;inset:-14% -10%;background:radial-gradient(ellipse 62% 41% at 50% 14%,var(--soft),transparent 70%);pointer-events:none}
+.bloom{position:absolute;left:50%;top:50%;z-index:1;width:860px;height:860px;border-radius:50%;background:radial-gradient(closest-side,var(--shine),var(--faint) 42%,transparent 72%);opacity:0;transform:translate(-50%,-50%) scale(0.3);pointer-events:none}
+.top{position:absolute;z-index:3;left:0;right:0;top:0;height:58px;padding:24px 24px 0;display:flex;align-items:center;gap:14px;pointer-events:none}
+.mark{display:inline-flex;align-items:baseline;font-family:Poppins,sans-serif;font-size:24px;line-height:1;letter-spacing:-0.02em;color:var(--ink)}
+.mark .f{font-weight:100}
+.mark .s{font-weight:900}
+.mark .b{height:0.74em;width:auto;margin-left:0.01em;fill:currentColor}
+.tag{margin-left:auto;margin-right:-0.16em;font-family:var(--mono);font-size:11px;line-height:16px;letter-spacing:0.16em;color:var(--muted)}
+.stage{position:absolute;inset:0;z-index:2;overflow:hidden}
+.layer{position:absolute;inset:0;padding:68px 36px 74px 24px;display:flex}
+.layer.mid{padding-left:36px}
+.fit{width:100%;transform-origin:50% 50%}
+.col{display:flex;flex-direction:column;min-height:690px}
+.body{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+.body.high{justify-content:flex-start;padding-top:27px}
+
+.h1{margin:0 0 16px;font-size:32px;line-height:38px;font-weight:800;letter-spacing:-0.035em;text-align:center}
+.hl{background:linear-gradient(135deg,var(--primary),var(--tint));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin:0;font-size:15.5px;line-height:24px;color:var(--second);text-wrap:pretty}
+.mid .sub{text-align:center;text-wrap:balance}
+.end .sub{text-wrap:balance}
+.eyebrow{margin:0 0 12px;font-family:var(--mono);font-size:11.5px;line-height:16px;letter-spacing:0.14em;color:var(--hot)}
+.h2{margin:0 0 10px;font-size:30px;line-height:34px;font-weight:800;letter-spacing:-0.03em;text-wrap:balance}
+.nav{display:flex;gap:10px;margin-top:20px}
+.back{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:var(--second)}
+.go{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:9px;height:52px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--tint));box-shadow:0 4px 14px var(--shine);font-size:16.5px;line-height:24px;font-weight:600;color:#ffffff}
+.go.wait{border:1px solid var(--line);background:var(--raised);box-shadow:none;color:var(--second)}
+.go.wait svg{color:var(--primary)}
+.go.done{border:1px solid var(--ok);background:transparent;box-shadow:none;color:var(--ok)}
+.skip{display:flex;align-items:center;justify-content:center;width:100%;height:44px;margin-top:4px;font-size:13.5px;line-height:20px;color:var(--muted)}
+
+.bar{display:flex;align-items:center;border:1px solid var(--line);border-radius:14px;background:var(--raised);box-shadow:var(--lift),0 0 30px var(--faint)}
+.ask{gap:13px;margin-top:10px;padding:14px 14px 15px 15px}
+.mm{flex:none;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:11px;background:var(--soft);font-family:var(--mono);font-size:14px;line-height:1;color:var(--hot)}
+.saying{display:block;min-width:0}
+.who{display:block;font-family:var(--mono);font-size:12px;line-height:16px;white-space:pre;color:var(--hot)}
+.words{display:block;margin-top:1px;font-size:19px;line-height:26px;font-weight:700;letter-spacing:-0.01em;white-space:nowrap;color:var(--ink)}
+.note{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;font-size:12.5px;line-height:18px;color:var(--muted)}
+.note svg{flex:none;margin-top:2px;color:var(--primary)}
+.lnk{font-weight:600;color:var(--hot)}
+
+.set{margin-top:20px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--raised)}
+.crumb{display:flex;align-items:center;gap:8px;height:32px;margin-bottom:6px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:12px;line-height:16px;color:var(--muted)}
+.srow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 10px;border-radius:11px}
+.srow.hl{background:var(--faint)}
+.appic{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;border:1px solid var(--edge);border-radius:10px;background:#000000}
+.appic .mark{font-size:14.5px;color:#ffffff}
+.appic.none{border:1px solid var(--line);background:transparent}
+.two{flex:1 1 auto;min-width:0;display:block}
+.two b{display:block;font-size:14.5px;line-height:20px;font-weight:600;color:var(--ink)}
+.two>span{display:block;font-size:12.5px;line-height:17px;color:var(--muted)}
+.two code{font-family:var(--mono);font-size:12px;white-space:nowrap}
+.dim .two b{color:var(--muted);font-weight:500}
+.sw{position:relative;flex:none;display:block;width:48px;height:28px;border:2px solid var(--rail);border-radius:14px;background:transparent}
+.sw i{position:absolute;left:4px;top:4px;display:block;width:16px;height:16px;border-radius:50%;background:var(--rail)}
+.sw.on{border-color:var(--primary);background:var(--primary)}
+.sw.on i{background:#ffffff;transform:translateX(20px) scale(1.25)}
+.sw.hint{border-color:var(--primary)}
+.sw.hint i{background:var(--primary)}
+.dim .sw{opacity:0.4}
+.msg{display:flex;align-items:center;gap:8px;min-height:20px;margin:12px 0 0;font-size:13px;line-height:20px;color:var(--muted)}
+.msg svg{flex:none}
+.say{min-height:32px}
+.foot{min-height:48px}
+.msg.ok{color:var(--ok)}
+.msg.bad{color:var(--bad)}
+.dash{display:flex;align-items:flex-start;gap:11px;margin-top:14px;padding:12px 14px;border:1px dashed var(--strong);border-radius:12px;background:var(--faint);font-size:13px;line-height:19px;color:var(--second)}
+.dash svg{flex:none;margin-top:2px;color:var(--primary)}
+.dash b{font-weight:600;color:var(--ink)}
+.dash .in{display:inline;margin:0 3px;vertical-align:-2px;color:var(--ink)}
+.tog{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin-top:10px;padding:9px 12px 9px 14px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.tog>svg{flex:none;color:var(--primary)}
+
+.finder{position:relative;height:286px;margin-top:14px;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:#050506}
+.finder .ghost{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(241,245,249,0.16)}
+.finder .off{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 64px;font-size:13px;line-height:19px;text-align:center;color:#94a3b8}
+.cam{position:absolute;left:calc(50% - 207px);top:-36px;display:block;width:380px;height:380px;max-width:none}
+.c{position:absolute;width:30px;height:30px;border:0 solid #ffffff}
+.c.a{left:calc(50% - 106px);top:36px;border-top-width:3px;border-left-width:3px;border-top-left-radius:6px}
+.c.d{left:calc(50% + 76px);top:36px;border-top-width:3px;border-right-width:3px;border-top-right-radius:6px}
+.c.e{left:calc(50% + 76px);top:218px;border-bottom-width:3px;border-right-width:3px;border-bottom-right-radius:6px}
+.c.g{left:calc(50% - 106px);top:218px;border-bottom-width:3px;border-left-width:3px;border-bottom-left-radius:6px}
+.finder.sel{border-color:var(--primary)}
+.finder.sel .c{border-color:#22c55e}
+.finder.sel .c.a{transform:translate(1px,14px) rotate(-4deg)}
+.finder.sel .c.d{transform:translate(-11px,-5px) rotate(-4deg)}
+.finder.sel .c.e{transform:translate(3px,-10px) rotate(-3deg)}
+.finder.sel .c.g{transform:translate(8px,2px) rotate(-3deg)}
+.beam{position:absolute;left:calc(50% - 104px);top:41px;width:208px;height:2px;border-radius:2px;background:var(--primary);box-shadow:0 0 12px var(--primary),0 0 26px var(--strong)}
+
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 34px auto 34px minmax(0,1fr);align-items:start;margin-top:20px;padding:20px 10px 15px;border:1px solid var(--line);border-radius:16px;background-color:var(--card);background-image:radial-gradient(circle,var(--ghost) 1px,transparent 1.2px);background-size:14px 14px}
+.node{display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0;text-align:center;font-family:var(--mono);font-size:11px;line-height:15px;color:var(--second)}
+.nbox{display:flex;align-items:center;justify-content:center;width:56px;height:52px;border:1px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink)}
+.node.core{color:var(--hot)}
+.node.core .nbox{width:66px;border:2px solid var(--primary);box-shadow:var(--halo)}
+.node.core.cut{color:var(--bad)}
+.node.core.cut .nbox{border-color:var(--bad);box-shadow:none}
+.nbox .mark{font-size:20px}
+.wire{height:2px;margin:25px 0 0 -13px;background-image:linear-gradient(90deg,var(--rail) 50%,transparent 50%);background-size:10px 2px;opacity:0.7}
+.wire.live{background-image:linear-gradient(90deg,var(--primary) 50%,transparent 50%);opacity:1}
+.node+.wire~.wire{margin:25px -13px 0 0}
+.facts{display:flex;flex-direction:column;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.fact{display:flex;align-items:flex-start;gap:12px;padding:11px 12px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.tile{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;background:var(--soft);color:var(--primary)}
+.fact .two span{margin-top:1px;line-height:18px;color:var(--second)}
+.feats{display:flex;flex-direction:column;gap:20px;width:max-content;margin:34px auto 0;padding:0;list-style:none}
+.feat{display:flex;align-items:center;gap:15px}
+.feat .tile{width:42px;height:42px;border-radius:12px}
+.feat .two b{font-size:15.5px;line-height:21px}
+.feat .two>span{margin-top:1px;font-size:13.5px;line-height:19px;color:var(--second)}
+
+.layer.end{padding:68px 36px 116px}
+.end .col{min-height:648px}
+.end .body{align-items:center;text-align:center;padding-bottom:62px}
+.badge{display:flex;align-items:center;justify-content:center;width:60px;height:60px;margin-bottom:22px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--tint));box-shadow:0 0 0 8px var(--soft),var(--halo);color:#ffffff}
+.badge.later{background:var(--raised);box-shadow:0 0 0 8px var(--ghost);color:var(--second)}
+.end .h2{margin-bottom:12px;font-size:38px;line-height:42px}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px;width:100%;margin-top:32px}
+.gl{font-size:11px;line-height:14px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted)}
+.gline{display:block;width:24px;height:1.5px;margin:10px auto 11px;border-radius:2px;background:var(--primary)}
+.gv{display:flex;align-items:center;justify-content:center;gap:7px;font-size:16px;line-height:22px;color:var(--ink)}
+.gv.m{font-family:var(--mono);font-size:14px}
+.gv svg{color:var(--ok)}
+.cta{display:flex;width:100%;margin-top:34px}
+.more{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 0 0;font-size:13.5px;line-height:20px;color:var(--second)}
+.more svg{flex:none;color:var(--primary)}
+.vast{position:absolute;left:0;right:0;bottom:-72px;z-index:0;display:flex;justify-content:center;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,#000 22%,transparent 74%);mask-image:linear-gradient(to bottom,#000 22%,transparent 74%)}
+.vast .halo{position:absolute;left:50%;top:0;width:360px;height:80%;transform:translateX(-50%);background:radial-gradient(closest-side,var(--shine),transparent);opacity:0.5}
+.vast .mark{position:relative;font-size:224px;color:color-mix(in srgb,var(--ink) 10%,transparent)}
+.vast.live .mark{color:color-mix(in srgb,var(--primary) 36%,transparent)}
+.vast.live .halo{opacity:1}
+.meta{position:absolute;left:0;right:0;bottom:28px;z-index:1;display:flex;justify-content:center}
+.meta .v{margin-right:-0.3em;white-space:nowrap;font-family:var(--mono);font-size:12px;line-height:16px;letter-spacing:0.3em;color:var(--second)}
+
+.rail{position:absolute;right:0;top:50%;z-index:30;display:flex;flex-direction:column;align-items:flex-end;transform:translateY(-50%)}
+.tk{position:relative;display:flex;align-items:center;justify-content:flex-end;width:44px;height:44px;padding:0 6px 0 0}
+.tick{display:block;width:10px;height:2px;border-radius:2px;background:var(--rail);opacity:0.4}
+.tk.past .tick{opacity:0.9}
+.tk.now .tick{width:18px;background:var(--primary);opacity:1}
+.lbl{position:absolute;right:100%;top:50%;margin-right:2px;padding:7px 11px;border:1px solid var(--edge);border-radius:8px;background:var(--card);box-shadow:var(--lift);font-family:var(--mono);font-size:12px;line-height:16px;letter-spacing:0.1em;text-transform:uppercase;white-space:nowrap;transform:translateY(-50%);pointer-events:none;color:var(--ink)}
+.cue{position:absolute;left:50%;bottom:14px;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;height:44px;min-width:120px;transform:translateX(-50%);pointer-events:none;color:color-mix(in srgb,var(--hot) calc(var(--cue,0) * 100%),var(--muted))}
+.cue.nudge{color:var(--hot)}
+.cue.away{opacity:0}
+.ct{display:block;font-size:11px;line-height:14px;font-weight:600;letter-spacing:0.2em;text-transform:uppercase;white-space:nowrap;transform:translateY(calc(var(--cue,0) * -2px))}
+.cl{display:block;position:relative;width:84px;height:1.5px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--rail) 38%,transparent);transform:translateY(calc(var(--cue,0) * -6px))}
+.cf{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--primary)}
+.toast{position:absolute;left:50%;bottom:14px;z-index:60;display:flex;align-items:center;gap:10px;padding:11px 20px;border:1px solid var(--primary);border-radius:999px;background:var(--raised);box-shadow:var(--far),var(--halo);font-size:14px;line-height:20px;white-space:nowrap;transform:translateX(-50%)}
+.toast svg{color:var(--primary)}
+
+.sys{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;background:var(--sbg);color:var(--sink);letter-spacing:0}
+.sbar{display:flex;align-items:center;justify-content:space-between;height:56px;margin-top:24px;padding:0 8px}
+.ib{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:24px}
+.stitle{margin:36px 24px 20px;font-size:36px;line-height:44px;font-weight:400}
+.scat{padding:18px 24px 8px;font-size:14px;line-height:20px;font-weight:500;color:var(--shot)}
+.sitem{display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:12px 24px}
+.sitem.shut{opacity:0.45}
+.sic{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--soff);color:var(--sink)}
+.sic.fsb{background:#000000}
+.sic .mark{font-size:14px;color:#ffffff}
+.st{display:block;min-width:0;flex:1 1 auto}
+.st b{display:block;font-size:20px;line-height:26px;font-weight:400}
+.st>span{display:block;font-size:14px;line-height:20px;color:var(--ssoft)}
+.use{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:76px;margin:4px 16px 8px;padding:0 22px;border-radius:28px;background:#d9e2ff;font-size:20px;line-height:26px;color:#1a1b20}
+.m3{position:relative;flex:none;display:block;width:52px;height:32px;border:2px solid #74757f;border-radius:16px;background:#e3e2e9}
+.m3 i{position:absolute;left:6px;top:6px;display:block;width:16px;height:16px;border-radius:50%;background:#74757f}
+.m3.on{border-color:#475d92;background:#475d92}
+.m3.on i{left:22px;top:2px;width:24px;height:24px;background:#ffffff}
+.shint{margin:0;padding:14px 24px;font-size:14px;line-height:20px;color:var(--ssoft)}
+.dim2{position:absolute;inset:0;z-index:72;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6)}
+.dlg{width:320px;border-radius:28px;overflow:hidden;background:var(--sbox);color:var(--sink);letter-spacing:0}
+.dlg h3{margin:0;font-size:20px;line-height:26px;font-weight:500;text-align:center}
+.dlg p{margin:0;font-size:16px;line-height:22px}
+.warn{display:flex;gap:12px;margin-bottom:20px}
+.warn svg{flex:none;margin-top:3px;color:var(--sicon)}
+.warn b{display:block;font-size:16px;line-height:22px;font-weight:400}
+.warn span{display:block;font-size:14px;line-height:20px;color:var(--ssoft)}
+.db{display:flex;align-items:center;justify-content:center;width:100%;height:56px;border-top:1px solid var(--srule);font-size:14px;line-height:20px;font-weight:500;color:var(--shot)}
+.pb{display:flex;align-items:center;justify-content:center;width:100%;height:56px;margin:2px 0;border-radius:4px;background:#d9e2ff;font-size:14px;line-height:20px;font-weight:500;color:#1a1b20}
+.tb{display:flex;align-items:center;justify-content:center;height:48px;padding:0 12px;border-radius:24px;font-size:14px;line-height:20px;font-weight:500;color:var(--shot)}
+.menu{position:absolute;right:12px;top:36px;z-index:74;min-width:224px;padding:8px 0;border-radius:16px;background:var(--smenu);box-shadow:0 4px 18px rgba(0,0,0,0.35)}
+.mi{display:flex;align-items:center;width:100%;height:48px;padding:0 18px;font-size:16px;line-height:24px}
+.duo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 16px 12px}
+.duo span{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 4px 12px;border-radius:18px;background:var(--soff);font-size:14px;line-height:20px;font-weight:500;color:var(--sink)}
+
+.glow{animation:obGlow 16s ease-in-out infinite}
+.beam{animation:obBeam 1.8s ease-in-out infinite alternate}
+.wire.live{animation:obWire 600ms linear infinite}
+.sw.hint{animation:obPulse 1.9s ease-in-out infinite}
+.spin{animation:obSpin 1s linear infinite}
+@keyframes obGlow{0%,100%{transform:scale(1) translate(0,0);opacity:1}33%{transform:scale(1.08) translate(2%,-3%);opacity:.85}66%{transform:scale(.95) translate(-2%,2%);opacity:.9}}
+@keyframes obBeam{from{transform:translateY(0)}to{transform:translateY(200px)}}
+@keyframes obWire{to{background-position:10px 0}}
+@keyframes obPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,107,53,.45)}50%{box-shadow:0 0 0 8px rgba(255,107,53,0)}}
+@keyframes obSpin{to{transform:rotate(360deg)}}
+
+.stage{outline:none;touch-action:none}.rail{touch-action:none}
+.glow{translate:calc((var(--prog,0) - .5) * 16%) 0;transition:translate 1.6s cubic-bezier(0.16,1,0.3,1)}
+.sw,.sw i,.back,.go,.c,.finder,.tick,.nbox{transition:background-color .25s ease,border-color .25s ease,color .15s ease,transform .25s ease,width .3s ease,opacity .25s ease,box-shadow .25s ease}
+.cam{filter:blur(7px);transform:scale(1.14);transition:filter .7s ease .15s,transform 1.1s cubic-bezier(0.16,1,0.3,1)}
+.cam.sharp{filter:none;transform:scale(1)}
+.cf{transition:width .7s cubic-bezier(0.16,1,0.3,1)}
+.vast .mark{transition:color 1.4s ease}.vast .halo{transition:opacity 1.4s ease}
+.cue{transition:opacity .2s ease}
+.toast{animation:obToast .25s ease both}
+.sys,.dim2{animation:obFade .22s ease both}
+.mm.glitch{animation:obGlitch 560ms steps(12,end)}
+.finder.no{animation:obRecoil .55s cubic-bezier(.3,.6,.3,1)}
+.flow.yes{animation:obAccept .5s cubic-bezier(.3,.6,.3,1)}
+.ob[data-theme=light] .layer{transition:opacity .35s ease}.ob[data-theme=light] .layer[inert]{opacity:.3}
+.layer[inert]{pointer-events:none}
+.ob button:focus-visible,.ob a:focus-visible,.stage:focus-visible{outline:2px solid #ff6b35;outline-offset:2px}
+.stage:focus-visible{outline-offset:-4px}
+.ob.held{user-select:none;-webkit-user-select:none}
+@keyframes obToast{from{opacity:0;transform:translateX(-50%) translateY(16px)}}
+@keyframes obFade{from{opacity:0;transform:translateY(12px)}}
+@keyframes obGlitch{0%,100%{transform:none;opacity:1;filter:none}15%{transform:translate(1px,-1px) scale(1.12);opacity:.7;filter:blur(.6px)}30%{transform:translate(-1px,1px) scale(.9);opacity:.45;filter:blur(1.6px)}45%{transform:translate(1px,0) scale(1.15);opacity:.35;filter:blur(2.2px)}60%{transform:translate(-1px,-1px) scale(.92);opacity:.6;filter:blur(1.4px)}75%{transform:translate(0,1px) scale(1.06);opacity:.8;filter:blur(.8px)}}
+@keyframes obRecoil{22%{transform:perspective(700px) translate3d(-9px,0,-64px)}48%{transform:perspective(700px) translate3d(7px,0,-28px)}72%{transform:perspective(700px) translate3d(-3px,0,-8px)}}
+@keyframes obAccept{45%{transform:perspective(700px) translateZ(30px)}}
+@media (prefers-reduced-motion:reduce){.ob *{animation:none!important;transition-duration:.01s!important}.bloom{display:none}}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#steps">All screens</a><strong>Onboarding, live</strong><span>Onboarding</span><a href="LiveLight.html">Light version</a><a href="../screens/dark/01%20Onboarding/01%20Onboarding%20live.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div ref="{{ root }}" class="ob" data-theme="dark" style="width: 384px; height: 832px">
+<div class="glow" aria-hidden="true"></div>
+<div class="bloom" aria-hidden="true"></div>
+<header class="top"><span class="mark" role="img" aria-label="FSB"><span class="f">F</span><span class="s">S</span><svg class="b" aria-hidden="true" viewBox="-3 -3 78 103"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span><span class="tag">Onboarding</span></header>
+<main class="stage" tabindex="0" aria-label="FSB onboarding. Swipe or use the arrow keys to move between steps." onKeyDown="{{ key }}">
+<section class="layer mid" data-step="welcome" aria-label="Welcome">
+<div class="fit">
+<div class="col">
+<div class="body">
+<h1 class="h1" data-di="0">The future of <span class="hl">autonomous</span> browsing.</h1>
+<p class="sub" data-di="0.3">You made the right call. Your agents are about to get the best phone of their lifetime.</p>
+<ul class="feats">
+<li class="feat" data-di="0.5"><span class="tile"><svg aria-hidden="true" width="16.6" height="19" viewBox="0 0 448 512" fill="currentColor"><path d="M349 45Q358 22 339 6Q318 -7 299 8L43 232Q27 247 34 267Q43 287 64 288H176L99 467Q90 490 109 506Q130 519 149 504L405 280Q421 265 414 245Q406 225 384 224H273L349 45Z"></path></svg></span><span class="two"><b>Uses your apps for you</b><span>Taps, types and uses app shortcuts.</span></span></li>
+<li class="feat" data-di="0.58"><span class="tile"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM369 209 241 337 369 209 241 337Q224 351 207 337L143 273Q129 256 143 239Q160 225 177 239L224 286L335 175Q352 161 369 175Q383 192 369 209Z"></path></svg></span><span class="two"><b>Asks you first</b><span>Before it sends, buys or deletes.</span></span></li>
+<li class="feat" data-di="0.66"><span class="tile"><svg aria-hidden="true" width="14.3" height="19" viewBox="0 0 384 512" fill="currentColor"><path d="M96 0Q82 0 73 9Q64 18 64 32V128H128V32Q128 18 119 9Q110 0 96 0ZM288 0Q274 0 265 9Q256 18 256 32V128H320V32Q320 18 311 9Q302 0 288 0ZM32 160Q18 160 9 169Q0 178 0 192Q0 206 9 215Q18 224 32 224V256Q33 315 69 358Q104 401 160 413V480Q160 494 169 503Q178 512 192 512Q206 512 215 503Q224 494 224 480V413Q280 401 315 358Q351 315 352 256V224Q366 224 375 215Q384 206 384 192Q384 178 375 169Q366 160 352 160H32Z"></path></svg></span><span class="two"><b>Works with your agent</b><span>Claude Code, Codex, Cursor and more.</span></span></li>
+</ul>
+</div>
+<div class="nav"><button type="button" class="go" data-di="0.8" data-door="primary" onClick="{{ next }}">Get started <svg aria-hidden="true" width="12.3" height="14" viewBox="0 0 448 512" fill="currentColor"><path d="M439 279Q448 269 448 256Q448 243 439 233L279 73Q269 64 256 64Q243 64 233 73Q224 83 224 96Q224 109 233 119L339 224H32Q18 224 9 233Q0 242 0 256Q0 270 9 279Q18 288 32 288H339L233 393Q224 403 224 416Q224 429 233 439Q243 448 256 448Q269 448 279 439L439 279Z"></path></svg></button></div>
+<button type="button" class="skip" data-di="0.9" onClick="{{ skip }}">Skip setup for now</button>
+</div>
+</div>
+</section>
+<section class="layer" data-step="access" aria-label="Turn on FSB">
+<div class="fit">
+<div class="col">
+<div class="body high">
+<div class="eyebrow" data-di="0">This Phone / Accessibility</div>
+<h2 class="h2" data-di="0.08">Turn on FSB</h2>
+<p class="sub" data-di="0.2">One switch in Android’s settings lets FSB read the screen and tap for your agent. Nothing runs until you pair.</p>
+<div class="set" data-di="0.38">
+<div class="crumb"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 512 512" fill="currentColor"><path d="M496 167Q500 181 490 191L446 231Q448 243 448 256Q448 269 446 281L490 321Q500 331 496 345Q489 363 480 380L475 388Q465 404 453 419Q443 430 429 426L373 408Q353 424 329 433L317 491Q313 505 298 508Q278 512 256 512Q234 512 213 508Q199 505 195 491L183 433Q159 424 139 408L83 426Q69 430 59 419Q46 404 37 388L32 380Q23 363 16 346Q12 331 22 321L66 282Q64 269 64 256Q64 243 66 231L22 191Q12 181 16 167Q23 149 32 132L37 124Q46 108 59 93Q69 82 83 86L139 104Q159 88 183 78L195 21Q199 7 214 4Q234 0 256 0Q278 0 299 4Q313 7 317 21L329 78Q353 88 373 104L429 86Q443 82 453 93Q466 108 476 124L480 132Q489 149 496 167ZM256 336Q301 335 325 296Q347 256 325 216Q301 177 256 176Q211 177 187 216Q165 256 187 296Q211 335 256 336Z"></path></svg><span>Settings</span><svg aria-hidden="true" width="5.6" height="9" viewBox="0 0 320 512" fill="currentColor"><path d="M311 233Q320 243 320 256Q320 269 311 279L119 471Q109 480 96 480Q83 480 73 471Q64 461 64 448Q64 435 73 425L243 256L73 87Q64 77 64 64Q64 51 73 41Q83 32 96 32Q109 32 119 41L311 233Z"></path></svg><span>Accessibility</span></div>
+<button type="button" class="srow hl" role="switch" aria-checked="{{ on }}" aria-label="Full Self Browsing" onClick="{{ openAndroid }}"><span class="appic"><span class="mark" aria-hidden="true"><span class="f">F</span><span class="s">S</span><svg class="b" aria-hidden="true" viewBox="-3 -3 78 103"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span></span><span class="two"><b>Full Self Browsing</b><span>{{ onOff }}</span></span><span class="{{ swOn }}"><i></i></span></button>
+<div class="srow dim"><span class="appic none"></span><span class="two"><b>Other app</b><span>Off</span></span><span class="sw"><i></i></span></div>
+</div>
+<div data-di="0.46">
+<sc-if value="{{ off }}" hint-placeholder-val="{{ true }}"><p class="msg">Android asks you to confirm. Choose Allow.</p></sc-if>
+<sc-if value="{{ on }}" hint-placeholder-val="{{ false }}"><p class="msg ok"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM369 209 241 337 369 209 241 337Q224 351 207 337L143 273Q129 256 143 239Q160 225 177 239L224 286L335 175Q352 161 369 175Q383 192 369 209Z"></path></svg>FSB is on</p></sc-if>
+</div>
+<sc-if value="{{ off }}" hint-placeholder-val="{{ true }}"><div class="dash" data-di="0.55"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM216 336H240H216H240V272H216Q194 270 192 248Q194 226 216 224H264Q286 226 288 248V336H296Q318 338 320 360Q318 382 296 384H216Q194 382 192 360Q194 338 216 336ZM256 128Q270 128 279 137Q288 146 288 160Q288 174 279 183Q270 192 256 192Q242 192 233 183Q224 174 224 160Q224 146 233 137Q242 128 256 128Z"></path></svg><span><b>Switch blocked?</b> Open <button type="button" class="lnk" onClick="{{ openInfo }}">App info</button>, tap <svg aria-hidden="true" width="3.3" height="13" viewBox="0 0 128 512" fill="currentColor" class="in"><path d="M64 360Q32 361 16 388Q0 416 16 444Q32 471 64 472Q96 471 112 444Q128 416 112 388Q96 361 64 360ZM64 200Q32 201 16 228Q0 256 16 284Q32 311 64 312Q96 311 112 284Q128 256 112 228Q96 201 64 200ZM120 96Q119 64 92 48Q64 32 36 48Q9 64 8 96Q9 128 36 144Q64 160 92 144Q119 128 120 96Z"></path></svg> and choose Allow restricted settings.</span></div></sc-if>
+<button type="button" class="tog" data-di="0.62" role="switch" aria-checked="{{ notes }}" aria-label="Notifications" onClick="{{ askNotes }}"><svg aria-hidden="true" width="15.8" height="18" viewBox="0 0 448 512" fill="currentColor"><path d="M224 0Q210 0 201 9Q192 18 192 32V51Q136 63 101 106Q65 149 64 208V227Q63 299 16 354L8 363Q-5 378 3 397Q12 415 32 416H416Q436 415 445 397Q453 378 440 363L433 354Q385 300 384 227V208Q383 149 347 106Q312 63 256 51V32Q256 18 247 9Q238 0 224 0ZM269 493Q288 474 288 448H224H160Q160 474 179 493Q198 512 224 512Q250 512 269 493Z"></path></svg><span class="two"><b>Notifications</b><span>A Kill button while your agent works</span></span><span class="{{ swNotes }}"><i></i></span></button>
+</div>
+<div class="nav"><button type="button" class="back" data-di="0.7" aria-label="Back" onClick="{{ back }}"><svg aria-hidden="true" width="14" height="16" viewBox="0 0 448 512" fill="currentColor"><path d="M9 233Q0 243 0 256Q0 269 9 279L169 439Q179 448 192 448Q205 448 215 439Q224 429 224 416Q224 403 215 393L109 288H416Q430 288 439 279Q448 270 448 256Q448 242 439 233Q430 224 416 224H109L215 119Q224 109 224 96Q224 83 215 73Q205 64 192 64Q179 64 169 73L9 233Z"></path></svg></button><sc-if value="{{ off }}" hint-placeholder-val="{{ true }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ openAndroid }}">Open settings <svg aria-hidden="true" width="13" height="13" viewBox="0 0 512 512" fill="currentColor"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"></path></svg></button></sc-if><sc-if value="{{ on }}" hint-placeholder-val="{{ false }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ next }}">Continue <svg aria-hidden="true" width="12.3" height="14" viewBox="0 0 448 512" fill="currentColor"><path d="M439 279Q448 269 448 256Q448 243 439 233L279 73Q269 64 256 64Q243 64 233 73Q224 83 224 96Q224 109 233 119L339 224H32Q18 224 9 233Q0 242 0 256Q0 270 9 279Q18 288 32 288H339L233 393Q224 403 224 416Q224 429 233 439Q243 448 256 448Q269 448 279 439L439 279Z"></path></svg></button></sc-if></div>
+<button type="button" class="skip" data-di="0.8" onClick="{{ skip }}">Skip setup for now</button>
+</div>
+</div>
+</section>
+<section class="layer" data-step="scan" aria-label="Just ask your agent">
+<div class="fit">
+<div class="col">
+<div class="body high">
+<div class="eyebrow" data-di="0">Almost There</div>
+<h2 class="h2" data-di="0.08">Just ask your agent</h2>
+<div class="bar ask" data-di="0.2"><span class="{{ glyph }}" aria-hidden="true">{{ mono }}</span><span class="saying"><span class="who" aria-hidden="true">{{ who }}</span><span class="words">“Pair my phone’s FSB”</span></span></div>
+<p class="note" data-di="0.3"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM216 336H240H216H240V272H216Q194 270 192 248Q194 226 216 224H264Q286 226 288 248V336H296Q318 338 320 360Q318 382 296 384H216Q194 382 192 360Q194 338 216 336ZM256 128Q270 128 279 137Q288 146 288 160Q288 174 279 183Q270 192 256 192Q242 192 233 183Q224 174 224 160Q224 146 233 137Q242 128 256 128Z"></path></svg><span>Both devices should be on the same network or connected with USB.</span></p>
+<div class="{{ finder }}" data-di="0.42" data-door="always">
+<sc-if value="{{ cam }}" hint-placeholder-val="{{ false }}"><img class="{{ camera }}" src="assets/agent-qr-code.webp" alt="A computer screen where an agent shows FSB’s pairing code"></sc-if>
+<sc-if value="{{ ghost }}" hint-placeholder-val="{{ true }}"><span class="ghost"><svg aria-hidden="true" width="80.5" height="92" viewBox="0 0 448 512" fill="currentColor"><path d="M0 80Q1 60 14 46Q28 33 48 32H144Q164 33 178 46Q191 60 192 80V176Q191 196 178 210Q164 223 144 224H48Q28 223 14 210Q1 196 0 176V80ZM64 96V160V96V160H128V96H64ZM0 336Q1 316 14 302Q28 289 48 288H144Q164 289 178 302Q191 316 192 336V432Q191 452 178 466Q164 479 144 480H48Q28 479 14 466Q1 452 0 432V336ZM64 352V416V352V416H128V352H64ZM304 32H400H304H400Q420 33 434 46Q447 60 448 80V176Q447 196 434 210Q420 223 400 224H304Q284 223 270 210Q257 196 256 176V80Q257 60 270 46Q284 33 304 32ZM384 96H320H384H320V160H384V96ZM256 304Q257 289 272 288H336Q351 289 352 304Q353 319 368 320H400Q415 319 416 304Q417 289 432 288Q447 289 448 304V400Q447 415 432 416H368Q353 415 352 400Q351 385 336 384Q321 385 320 400V464Q319 479 304 480H272Q257 479 256 464V304ZM368 480Q353 479 352 464Q353 449 368 448Q383 449 384 464Q383 479 368 480ZM432 480Q417 479 416 464Q417 449 432 448Q447 449 448 464Q447 479 432 480Z"></path></svg></span></sc-if>
+<sc-if value="{{ noCam }}" hint-placeholder-val="{{ false }}"><span class="off"><svg aria-hidden="true" width="32.5" height="26" viewBox="0 0 640 512" fill="currentColor"><path d="M39 5Q20 -7 5 9Q-7 28 9 43L601 507Q620 519 635 503Q647 484 631 469L544 401L558 411Q574 420 591 412Q607 403 608 384V128Q607 109 591 100Q574 91 558 101L462 165L448 175V192V320V326L416 301V128Q415 101 397 83Q379 65 352 64H114L39 5ZM407 417 32 122 407 417 32 122Q32 125 32 128V384Q33 411 51 429Q69 447 96 448H352Q389 446 407 417Z"></path></svg><span>FSB can’t see the code. Allow the camera to scan it.</span></span></sc-if>
+<sc-if value="{{ camShut }}" hint-placeholder-val="{{ false }}"><span class="off"><svg aria-hidden="true" width="32.5" height="26" viewBox="0 0 640 512" fill="currentColor"><path d="M39 5Q20 -7 5 9Q-7 28 9 43L601 507Q620 519 635 503Q647 484 631 469L544 401L558 411Q574 420 591 412Q607 403 608 384V128Q607 109 591 100Q574 91 558 101L462 165L448 175V192V320V326L416 301V128Q415 101 397 83Q379 65 352 64H114L39 5ZM407 417 32 122 407 417 32 122Q32 125 32 128V384Q33 411 51 429Q69 447 96 448H352Q389 446 407 417Z"></path></svg><span>FSB can’t see the code. Turn on Camera in its permissions.</span></span></sc-if>
+<span class="c a"></span><span class="c d"></span><span class="c e"></span><span class="c g"></span>
+<sc-if value="{{ beam }}" hint-placeholder-val="{{ false }}"><span class="beam"></span></sc-if>
+</div>
+<div class="say" data-di="0.55">
+<sc-if value="{{ scanWait }}" hint-placeholder-val="{{ true }}"><p class="msg">Then scan the code it shows you.</p></sc-if>
+<sc-if value="{{ scanLook }}" hint-placeholder-val="{{ false }}"><p class="msg">Point the camera at the code.</p></sc-if>
+<sc-if value="{{ scanBad }}" hint-placeholder-val="{{ false }}"><p class="msg bad"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM175 175Q192 161 209 175L256 222L303 175Q320 161 337 175Q351 192 337 209L290 256L337 303Q351 320 337 337Q320 351 303 337L256 290L209 337Q192 351 175 337Q161 320 175 303L222 256L175 209Q161 192 175 175Z"></path></svg>This code doesn’t work. Ask for a new one.</p></sc-if>
+<sc-if value="{{ scanFail }}" hint-placeholder-val="{{ false }}"><p class="msg bad"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM175 175Q192 161 209 175L256 222L303 175Q320 161 337 175Q351 192 337 209L290 256L337 303Q351 320 337 337Q320 351 303 337L256 290L209 337Q192 351 175 337Q161 320 175 303L222 256L175 209Q161 192 175 175Z"></path></svg>Could not start the camera.</p></sc-if>
+</div>
+</div>
+<div class="nav"><button type="button" class="back" data-di="0.7" aria-label="Back" onClick="{{ back }}"><svg aria-hidden="true" width="14" height="16" viewBox="0 0 448 512" fill="currentColor"><path d="M9 233Q0 243 0 256Q0 269 9 279L169 439Q179 448 192 448Q205 448 215 439Q224 429 224 416Q224 403 215 393L109 288H416Q430 288 439 279Q448 270 448 256Q448 242 439 233Q430 224 416 224H109L215 119Q224 109 224 96Q224 83 215 73Q205 64 192 64Q179 64 169 73L9 233Z"></path></svg></button><sc-if value="{{ mayScan }}" hint-placeholder-val="{{ true }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ scan }}"><svg aria-hidden="true" width="14" height="16" viewBox="0 0 448 512" fill="currentColor"><path d="M0 80Q1 60 14 46Q28 33 48 32H144Q164 33 178 46Q191 60 192 80V176Q191 196 178 210Q164 223 144 224H48Q28 223 14 210Q1 196 0 176V80ZM64 96V160V96V160H128V96H64ZM0 336Q1 316 14 302Q28 289 48 288H144Q164 289 178 302Q191 316 192 336V432Q191 452 178 466Q164 479 144 480H48Q28 479 14 466Q1 452 0 432V336ZM64 352V416V352V416H128V352H64ZM304 32H400H304H400Q420 33 434 46Q447 60 448 80V176Q447 196 434 210Q420 223 400 224H304Q284 223 270 210Q257 196 256 176V80Q257 60 270 46Q284 33 304 32ZM384 96H320H384H320V160H384V96ZM256 304Q257 289 272 288H336Q351 289 352 304Q353 319 368 320H400Q415 319 416 304Q417 289 432 288Q447 289 448 304V400Q447 415 432 416H368Q353 415 352 400Q351 385 336 384Q321 385 320 400V464Q319 479 304 480H272Q257 479 256 464V304ZM368 480Q353 479 352 464Q353 449 368 448Q383 449 384 464Q383 479 368 480ZM432 480Q417 479 416 464Q417 449 432 448Q447 449 448 464Q447 479 432 480Z"></path></svg>Scan code</button></sc-if><sc-if value="{{ looking }}" hint-placeholder-val="{{ false }}"><button type="button" class="go wait" data-di="0.75" data-door="primary" onClick="{{ scan }}" disabled="{{ true }}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 512 512" fill="currentColor" class="spin"><path d="M304 48Q303 21 280 6Q256 -6 232 6Q209 21 208 48Q209 75 232 90Q256 102 280 90Q303 75 304 48ZM304 464Q303 437 280 422Q256 410 232 422Q209 437 208 464Q209 491 232 506Q256 518 280 506Q303 491 304 464ZM48 304Q75 303 90 280Q102 256 90 232Q75 209 48 208Q21 209 6 232Q-6 256 6 280Q21 303 48 304ZM512 256Q511 229 488 214Q464 202 440 214Q417 229 416 256Q417 283 440 298Q464 310 488 298Q511 283 512 256ZM143 437Q162 417 155 391Q147 365 121 357Q95 350 75 369Q56 389 63 415Q70 442 97 449Q123 456 143 437ZM143 143Q163 123 156 96Q149 69 122 61Q95 55 75 75Q56 95 63 121Q70 147 97 155Q123 162 143 143ZM369 437Q389 456 415 449Q442 442 449 415Q456 389 437 369Q417 350 391 357Q365 365 357 391Q350 417 369 437Z"></path></svg>Looking for a code</button></sc-if><sc-if value="{{ scanOk }}" hint-placeholder-val="{{ false }}"><button type="button" class="go done" data-di="0.75" data-door="primary" onClick="{{ next }}"><svg aria-hidden="true" width="13.1" height="15" viewBox="0 0 448 512" fill="currentColor"><path d="M439 105Q448 115 448 128Q448 141 439 151L183 407Q173 416 160 416Q147 416 137 407L9 279Q0 269 0 256Q0 243 9 233Q19 224 32 224Q45 224 55 233L160 339L393 105Q403 96 416 96Q429 96 439 105Z"></path></svg>Code read</button></sc-if><sc-if value="{{ scanBad }}" hint-placeholder-val="{{ false }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ scan }}">Scan again</button></sc-if><sc-if value="{{ scanFail }}" hint-placeholder-val="{{ false }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ scan }}">Try again</button></sc-if><sc-if value="{{ noCam }}" hint-placeholder-val="{{ false }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ scan }}">Allow camera</button></sc-if><sc-if value="{{ camShut }}" hint-placeholder-val="{{ false }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ scan }}">Open settings <svg aria-hidden="true" width="13" height="13" viewBox="0 0 512 512" fill="currentColor"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"></path></svg></button></sc-if></div>
+<button type="button" class="skip" data-di="0.8" onClick="{{ skip }}">Skip setup for now</button>
+</div>
+</div>
+</section>
+<section class="layer" data-step="allow" aria-label="Pair with this computer?">
+<div class="fit">
+<div class="col">
+<div class="body">
+<sc-if value="{{ asking }}" hint-placeholder-val="{{ true }}"><div class="eyebrow" data-di="0">Code Scanned / {{ link }}</div>
+<h2 class="h2" data-di="0.08">Pair with this computer?</h2>
+<p class="sub" data-di="0.16">{{ check }}</p></sc-if>
+<sc-if value="{{ lost }}" hint-placeholder-val="{{ false }}"><div class="eyebrow" data-di="0">Not Paired / Wi-Fi</div>
+<h2 class="h2" data-di="0.08">Can’t find the computer</h2>
+<p class="sub" data-di="0.16">Check these, then ask for a new code.</p></sc-if>
+<div class="{{ flow }}" data-di="0.3" data-door="always">
+<div class="node"><span class="nbox"><svg aria-hidden="true" width="27.5" height="22" viewBox="0 0 640 512" fill="currentColor"><path d="M128 32Q101 33 83 51Q65 69 64 96V352H128V96H512V352H576V96Q575 69 557 51Q539 33 512 32H128ZM19 384Q2 386 0 403Q1 436 23 458Q44 479 77 480H563Q596 479 618 458Q639 436 640 403Q638 386 621 384H19Z"></path></svg></span><span>{{ computer }}</span></div>
+<span class="{{ wire }}"></span>
+<div class="{{ core }}"><span class="nbox"><span class="mark" role="img" aria-label="FSB"><span class="f">F</span><span class="s">S</span><svg class="b" aria-hidden="true" viewBox="-3 -3 78 103"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span></span><span>{{ says }}</span></div>
+<span class="{{ wire }}"></span>
+<div class="node"><span class="nbox"><svg aria-hidden="true" width="16.5" height="22" viewBox="0 0 384 512" fill="currentColor"><path d="M16 64Q17 37 35 19Q53 1 80 0H304Q331 1 349 19Q367 37 368 64V448Q367 475 349 493Q331 511 304 512H80Q53 511 35 493Q17 475 16 448V64ZM224 448Q224 434 215 425Q206 416 192 416Q178 416 169 425Q160 434 160 448Q160 462 169 471Q178 480 192 480Q206 480 215 471Q224 462 224 448ZM304 64H80H304H80V384H304V64Z"></path></svg></span><span>This phone</span></div>
+</div>
+<sc-if value="{{ asking }}" hint-placeholder-val="{{ true }}"><ul class="facts">
+<li class="fact" data-di="0.42"><span class="tile"><svg aria-hidden="true" width="14.9" height="17" viewBox="0 0 448 512" fill="currentColor"><path d="M128 40Q128 23 140 12Q151 0 168 0Q185 0 196 12Q208 23 208 40V188Q221 176 240 176Q273 178 285 207Q299 193 320 192Q339 192 353 205Q366 217 368 236Q381 224 400 224Q420 225 434 238Q447 252 448 272V320V336V384Q447 438 411 475Q374 511 320 512H304H240H235Q227 512 220 511Q178 507 142 486Q106 466 80 432L8 336Q-2 322 0 306Q3 291 16 280Q30 270 46 272Q61 275 72 288L128 363V40ZM240 304Q239 289 224 288Q209 289 208 304V400Q209 415 224 416Q239 415 240 400V304ZM288 288Q273 289 272 304V400Q273 415 288 416Q303 415 304 400V304Q303 289 288 288ZM368 304Q367 289 352 288Q337 289 336 304V400Q337 415 352 416Q367 415 368 400V304Z"></path></svg></span><span class="two"><b>Reads the screen and taps</b><span>In every app but authenticator apps. Change that in Safeguard.</span></span></li>
+<li class="fact" data-di="0.49"><span class="tile"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 512 512" fill="currentColor"><path d="M256 0Q326 1 384 34Q442 68 478 128Q512 189 512 256Q512 323 478 384Q442 444 384 478Q326 511 256 512Q186 511 128 478Q70 444 34 384Q0 323 0 256Q0 189 34 128Q70 68 128 34Q186 1 256 0ZM232 120V256V120V256Q232 269 243 276L339 340Q358 351 372 333Q383 314 365 300L280 243V120Q278 98 256 96Q234 98 232 120Z"></path></svg></span><span class="two"><b>Lasts 60 days</b><span>Or until you unpair it.</span></span></li>
+<li class="fact" data-di="0.56"><span class="tile"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 512 512" fill="currentColor"><path d="M288 32Q288 18 279 9Q270 0 256 0Q242 0 233 9Q224 18 224 32V256Q224 270 233 279Q242 288 256 288Q270 288 279 279Q288 270 288 256V32ZM144 121Q154 112 155 99Q156 86 148 76Q139 65 126 64Q113 63 103 71Q62 105 39 152Q16 200 16 256Q17 323 49 377Q81 431 135 463Q189 495 256 496Q323 495 377 463Q431 431 463 377Q495 323 496 256Q496 200 473 152Q449 105 409 71Q399 63 386 64Q373 65 364 75Q356 86 357 99Q358 112 368 121Q398 145 415 180Q432 215 432 256Q430 331 380 380Q331 430 256 432Q181 430 131 380Q82 331 80 256Q80 215 97 180Q114 145 143 121Z"></path></svg></span><span class="two"><b>Stops when you say so</b><span>Press volume down three times, or tap Kill in the notification.</span></span></li>
+</ul></sc-if>
+<sc-if value="{{ lost }}" hint-placeholder-val="{{ false }}"><ul class="facts">
+<li class="fact" data-di="0.42"><span class="tile"><svg aria-hidden="true" width="18.8" height="15" viewBox="0 0 640 512" fill="currentColor"><path d="M54 203Q106 153 174 125Q242 96 320 96Q398 96 466 125Q534 153 586 203Q596 212 609 212Q621 212 631 202Q640 192 640 179Q640 166 630 157Q569 98 490 65Q411 33 320 32Q229 33 150 65Q71 98 10 157Q0 166 0 179Q0 192 9 202Q19 212 31 212Q44 212 54 203ZM320 256Q407 258 468 312Q479 321 491 320Q504 319 513 309Q522 299 521 286Q521 273 511 264Q472 230 424 211Q375 192 320 192Q265 192 216 211Q168 230 130 264Q120 273 119 286Q118 299 127 309Q136 319 149 320Q161 321 172 312Q233 258 320 256ZM384 416Q383 380 352 361Q320 343 288 361Q257 380 256 416Q257 452 288 471Q320 489 352 471Q383 452 384 416Z"></path></svg></span><span class="two"><b>Share one network</b><span>Put this phone and the computer on the same Wi-Fi.</span></span></li>
+<li class="fact" data-di="0.49"><span class="tile"><svg aria-hidden="true" width="12.8" height="17" viewBox="0 0 384 512" fill="currentColor"><path d="M96 0Q82 0 73 9Q64 18 64 32V128H128V32Q128 18 119 9Q110 0 96 0ZM288 0Q274 0 265 9Q256 18 256 32V128H320V32Q320 18 311 9Q302 0 288 0ZM32 160Q18 160 9 169Q0 178 0 192Q0 206 9 215Q18 224 32 224V256Q33 315 69 358Q104 401 160 413V480Q160 494 169 503Q178 512 192 512Q206 512 215 503Q224 494 224 480V413Q280 401 315 358Q351 315 352 256V224Q366 224 375 215Q384 206 384 192Q384 178 375 169Q366 160 352 160H32Z"></path></svg></span><span class="two"><b>Or connect with USB</b><span>Best on guest or work Wi-Fi. Ask your agent to pair over USB.</span></span></li>
+<li class="fact" data-di="0.56"><span class="tile"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 512 512" fill="currentColor"><path d="M256 0Q263 0 269 3L458 83Q475 90 485 105Q496 120 496 140Q497 191 479 260Q461 329 414 394Q368 460 282 503Q256 515 230 503Q144 460 98 394Q51 329 33 260Q15 191 16 140Q16 120 27 105Q37 90 54 83L243 3Q249 0 256 0ZM256 67V445V67V445Q324 410 363 356Q401 302 417 245Q432 187 432 141L256 67Q256 67 256 67Q256 67 256 67Z"></path></svg></span><span class="two"><b>Check the firewall</b><span>If your computer asks, let <code>node</code> accept connections.</span></span></li>
+</ul></sc-if>
+<div class="say" data-di="0.63">
+<sc-if value="{{ ticking }}" hint-placeholder-val="{{ true }}"><p class="msg"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 512 512" fill="currentColor"><path d="M464 256Q464 313 436 360Q409 407 360 436Q311 464 256 464Q201 464 152 436Q103 407 76 360Q48 313 48 256Q48 199 76 152Q103 105 152 76Q201 48 256 48Q311 48 360 76Q409 105 436 152Q464 199 464 256ZM0 256Q1 326 34 384Q68 442 128 478Q189 512 256 512Q323 512 384 478Q444 442 478 384Q511 326 512 256Q511 186 478 128Q444 70 384 34Q323 0 256 0Q189 0 128 34Q68 70 34 128Q1 186 0 256ZM232 120V256V120V256Q232 269 243 276L339 340Q358 351 372 333Q383 314 365 300L280 243V120Q278 98 256 96Q234 98 232 120Z"></path></svg><span>Code expires in {{ clock }}</span></p></sc-if>
+<sc-if value="{{ pairing }}" hint-placeholder-val="{{ false }}"><p class="msg">Pairing request sent.</p></sc-if>
+<sc-if value="{{ expired }}" hint-placeholder-val="{{ false }}"><p class="msg bad"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM175 175Q192 161 209 175L256 222L303 175Q320 161 337 175Q351 192 337 209L290 256L337 303Q351 320 337 337Q320 351 303 337L256 290L209 337Q192 351 175 337Q161 320 175 303L222 256L175 209Q161 192 175 175Z"></path></svg>This code expired. Ask for a new one.</p></sc-if>
+</div>
+</div>
+<div class="nav"><button type="button" class="back" data-di="0.7" aria-label="Back" onClick="{{ back }}"><svg aria-hidden="true" width="14" height="16" viewBox="0 0 448 512" fill="currentColor"><path d="M9 233Q0 243 0 256Q0 269 9 279L169 439Q179 448 192 448Q205 448 215 439Q224 429 224 416Q224 403 215 393L109 288H416Q430 288 439 279Q448 270 448 256Q448 242 439 233Q430 224 416 224H109L215 119Q224 109 224 96Q224 83 215 73Q205 64 192 64Q179 64 169 73L9 233Z"></path></svg></button><sc-if value="{{ ticking }}" hint-placeholder-val="{{ true }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ allow }}">Allow pairing</button></sc-if><sc-if value="{{ pairing }}" hint-placeholder-val="{{ false }}"><button type="button" class="go wait" data-di="0.75" data-door="primary" onClick="{{ allow }}" disabled="{{ true }}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 512 512" fill="currentColor" class="spin"><path d="M304 48Q303 21 280 6Q256 -6 232 6Q209 21 208 48Q209 75 232 90Q256 102 280 90Q303 75 304 48ZM304 464Q303 437 280 422Q256 410 232 422Q209 437 208 464Q209 491 232 506Q256 518 280 506Q303 491 304 464ZM48 304Q75 303 90 280Q102 256 90 232Q75 209 48 208Q21 209 6 232Q-6 256 6 280Q21 303 48 304ZM512 256Q511 229 488 214Q464 202 440 214Q417 229 416 256Q417 283 440 298Q464 310 488 298Q511 283 512 256ZM143 437Q162 417 155 391Q147 365 121 357Q95 350 75 369Q56 389 63 415Q70 442 97 449Q123 456 143 437ZM143 143Q163 123 156 96Q149 69 122 61Q95 55 75 75Q56 95 63 121Q70 147 97 155Q123 162 143 143ZM369 437Q389 456 415 449Q442 442 449 415Q456 389 437 369Q417 350 391 357Q365 365 357 391Q350 417 369 437Z"></path></svg>Pairing</button></sc-if><sc-if value="{{ paired }}" hint-placeholder-val="{{ false }}"><button type="button" class="go done" data-di="0.75" data-door="primary" onClick="{{ next }}"><svg aria-hidden="true" width="13.1" height="15" viewBox="0 0 448 512" fill="currentColor"><path d="M439 105Q448 115 448 128Q448 141 439 151L183 407Q173 416 160 416Q147 416 137 407L9 279Q0 269 0 256Q0 243 9 233Q19 224 32 224Q45 224 55 233L160 339L393 105Q403 96 416 96Q429 96 439 105Z"></path></svg>Paired</button></sc-if><sc-if value="{{ expired }}" hint-placeholder-val="{{ false }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ back }}">Scan a fresh code</button></sc-if><sc-if value="{{ lost }}" hint-placeholder-val="{{ false }}"><button type="button" class="go" data-di="0.75" data-door="primary" onClick="{{ back }}">Scan a fresh code</button></sc-if></div>
+<div class="foot" data-di="0.8"><sc-if value="{{ deciding }}" hint-placeholder-val="{{ true }}"><button type="button" class="skip" onClick="{{ back }}">Don’t pair</button></sc-if><sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}"><button type="button" class="skip" onClick="{{ skip }}">Skip setup for now</button></sc-if></div>
+</div>
+</div>
+</section>
+<section class="layer end" data-step="done" aria-label="You’re all set.">
+<div class="fit">
+<div class="col">
+<div class="body">
+<sc-if value="{{ set }}" hint-placeholder-val="{{ true }}"><span class="badge" data-di="0"><svg aria-hidden="true" width="21" height="24" viewBox="0 0 448 512" fill="currentColor"><path d="M439 105Q448 115 448 128Q448 141 439 151L183 407Q173 416 160 416Q147 416 137 407L9 279Q0 269 0 256Q0 243 9 233Q19 224 32 224Q45 224 55 233L160 339L393 105Q403 96 416 96Q429 96 439 105Z"></path></svg></span>
+<h2 class="h2" data-di="0.1">You’re all set.</h2>
+<p class="sub" data-di="0.2">FSB is ready. Here’s your setup. Change anything later in Settings.</p>
+<div class="groups">
+<div data-di="0.3"><div class="gl">Connection</div><span class="gline" aria-hidden="true"></span><div class="gv">{{ link }}</div></div>
+<div data-di="0.37"><div class="gl">Computer</div><span class="gline" aria-hidden="true"></span><div class="gv m">{{ computer }}</div></div>
+<div data-di="0.44"><div class="gl">Access</div><span class="gline" aria-hidden="true"></span><div class="gv"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM369 209 241 337 369 209 241 337Q224 351 207 337L143 273Q129 256 143 239Q160 225 177 239L224 286L335 175Q352 161 369 175Q383 192 369 209Z"></path></svg>Granted</div></div>
+<div data-di="0.51"><div class="gl">Paired until</div><span class="gline" aria-hidden="true"></span><div class="gv">Feb 19</div></div>
+</div></sc-if>
+<sc-if value="{{ skipped }}" hint-placeholder-val="{{ false }}"><span class="badge later" data-di="0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 512 512" fill="currentColor"><path d="M53 441Q37 453 18 445Q1 436 0 416V96Q1 76 18 67Q37 59 53 71L224 214V256V298L53 441ZM256 352V256V352V256V128V96Q257 76 274 67Q293 59 309 71L501 231Q512 241 512 256Q512 271 501 281L309 441Q293 453 274 445Q257 436 256 416V352Z"></path></svg></span>
+<h2 class="h2" data-di="0.1">Set up later.</h2>
+<p class="sub" data-di="0.2">Your agent can’t use this phone yet. Tap Pair on Overview when you’re ready.</p>
+<div class="groups">
+<div data-di="0.3"><div class="gl">Computer</div><span class="gline" aria-hidden="true"></span><div class="gv">Not paired</div></div>
+<div data-di="0.37"><div class="gl">Access</div><span class="gline" aria-hidden="true"></span><div class="gv">{{ granted }}</div></div>
+</div></sc-if>
+<div class="cta"><sc-if value="{{ closed }}" hint-placeholder-val="{{ true }}"><button type="button" class="go" data-di="0.55" data-door="primary" onClick="{{ explore }}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM307 325 162 381 307 325 162 381Q147 385 137 375Q127 365 131 350L187 205Q192 192 205 187L350 131Q365 127 375 137Q385 147 381 162L325 307Q320 320 307 325ZM288 256Q288 242 279 233Q270 224 256 224Q242 224 233 233Q224 242 224 256Q224 270 233 279Q242 288 256 288Q270 288 279 279Q288 270 288 256Z"></path></svg>Explore FSB</button></sc-if><sc-if value="{{ opened }}" hint-placeholder-val="{{ false }}"><button type="button" class="go done" data-di="0.55" onClick="{{ explore }}"><svg aria-hidden="true" width="13.1" height="15" viewBox="0 0 448 512" fill="currentColor"><path d="M439 105Q448 115 448 128Q448 141 439 151L183 407Q173 416 160 416Q147 416 137 407L9 279Q0 269 0 256Q0 243 9 233Q19 224 32 224Q45 224 55 233L160 339L393 105Q403 96 416 96Q429 96 439 105Z"></path></svg>FSB is running</button></sc-if></div>
+<div data-di="0.62"><sc-if value="{{ set }}" hint-placeholder-val="{{ true }}"><p class="more"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 512 512" fill="currentColor"><path d="M512 240Q511 298 477 345Q443 392 385 420Q328 447 256 448Q200 448 152 430Q133 444 98 461Q60 478 16 480Q6 480 1 470Q-2 460 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453V452Q5 452 5 452Q5 452 6 451Q8 449 11 445Q18 438 26 424Q43 398 48 361Q1 309 0 240Q1 182 35 135Q69 88 127 60Q184 33 256 32Q328 33 385 60Q443 88 477 135Q511 182 512 240Z"></path></svg>Now ask your agent to use your phone.</p></sc-if></div>
+</div>
+</div>
+</div>
+<div class="{{ vast }}" aria-hidden="true" data-di="0.7"><span class="halo"></span><span class="mark"><span class="f">F</span><span class="s">S</span><svg class="b" viewBox="-3 -3 78 103"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span></div>
+<div class="meta" data-di="0.5"><span class="v" role="img" aria-label="Version 0.1.0"><svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="0.8" style="margin-right: 6px"><path d="M0.6 1.2H7.2L3.9 7.6z"></path></svg>0.1.0</span></div>
+</section>
+</main>
+<nav class="rail" aria-label="Onboarding steps">
+<button type="button" class="{{ rail.welcome.cls }}" aria-label="{{ rail.welcome.say }}" aria-current="{{ rail.welcome.now }}" disabled="{{ rail.welcome.shut }}" onClick="{{ rail.welcome.go }}"><sc-if value="{{ rail.welcome.named }}" hint-placeholder-val="{{ false }}"><span class="lbl">Welcome</span></sc-if><span class="tick" aria-hidden="true"></span></button>
+<button type="button" class="{{ rail.access.cls }}" aria-label="{{ rail.access.say }}" aria-current="{{ rail.access.now }}" disabled="{{ rail.access.shut }}" onClick="{{ rail.access.go }}"><sc-if value="{{ rail.access.named }}" hint-placeholder-val="{{ false }}"><span class="lbl">Access</span></sc-if><span class="tick" aria-hidden="true"></span></button>
+<button type="button" class="{{ rail.scan.cls }}" aria-label="{{ rail.scan.say }}" aria-current="{{ rail.scan.now }}" disabled="{{ rail.scan.shut }}" onClick="{{ rail.scan.go }}"><sc-if value="{{ rail.scan.named }}" hint-placeholder-val="{{ false }}"><span class="lbl">Pair</span></sc-if><span class="tick" aria-hidden="true"></span></button>
+<button type="button" class="{{ rail.allow.cls }}" aria-label="{{ rail.allow.say }}" aria-current="{{ rail.allow.now }}" disabled="{{ rail.allow.shut }}" onClick="{{ rail.allow.go }}"><sc-if value="{{ rail.allow.named }}" hint-placeholder-val="{{ false }}"><span class="lbl">Allow</span></sc-if><span class="tick" aria-hidden="true"></span></button>
+<button type="button" class="{{ rail.done.cls }}" aria-label="{{ rail.done.say }}" aria-current="{{ rail.done.now }}" disabled="{{ rail.done.shut }}" onClick="{{ rail.done.go }}"><sc-if value="{{ rail.done.named }}" hint-placeholder-val="{{ false }}"><span class="lbl">Done</span></sc-if><span class="tick" aria-hidden="true"></span></button>
+</nav>
+<div class="{{ cue }}" aria-hidden="true"><span class="ct">{{ here }}</span><span class="cl"><span class="cf" style="width: {{ far }}"></span></span></div>
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}"><div class="toast" role="status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM369 209 241 337 369 209 241 337Q224 351 207 337L143 273Q129 256 143 239Q160 225 177 239L224 286L335 175Q352 161 369 175Q383 192 369 209Z"></path></svg><span>{{ toast }}</span></div></sc-if>
+<sc-if value="{{ sys.list }}" hint-placeholder-val="{{ false }}"><div class="sys" role="dialog" aria-label="Android settings, Accessibility">
+<div class="sbar"><button type="button" class="ib" aria-label="Back" onClick="{{ closeAndroid }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg></button></div>
+<h2 class="stitle">Accessibility</h2>
+<div class="scat">Downloaded apps</div>
+<button type="button" class="{{ sitem }}" onClick="{{ openService }}"><span class="sic fsb"><span class="mark" aria-hidden="true"><span class="f">F</span><span class="s">S</span><svg class="b" aria-hidden="true" viewBox="-3 -3 78 103"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span></span><span class="st"><b>Full Self Browsing</b><span>{{ listed }}</span></span></button>
+<div class="scat">Screen reader</div>
+<div class="sitem"><span class="sic"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"></path></svg></span><span class="st"><b>TalkBack</b><span>Off</span></span></div>
+<div class="scat">Display</div>
+<div class="sitem"><span class="sic"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5h10v2M8 5v13M14 12v-1.5h7V12M17.5 10.5V18"></path></svg></span><span class="st"><b>Display size and text</b></span></div>
+<div class="sitem"><span class="sic"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"></path></svg></span><span class="st"><b>Color and motion</b></span></div>
+<div class="sitem"><span class="sic"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20.5 20.5M8 10.5h5M10.5 8v5"></path></svg></span><span class="st"><b>Magnification</b><span>Off</span></span></div>
+</div></sc-if>
+<sc-if value="{{ sys.service }}" hint-placeholder-val="{{ false }}"><div class="sys" role="dialog" aria-label="Android settings, Full Self Browsing">
+<div class="sbar"><button type="button" class="ib" aria-label="Back" onClick="{{ closeAndroid }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg></button></div>
+<h2 class="stitle">Full Self Browsing</h2>
+<button type="button" class="use" role="switch" aria-checked="{{ on }}" onClick="{{ flip }}"><span>Use Full Self Browsing</span><span class="{{ m3 }}"><i></i></span></button>
+<div class="scat">Options</div>
+<div class="sitem"><span class="st"><b>Full Self Browsing shortcut</b><span>Off</span></span></div>
+<p class="shint">Lets a nearby coding agent read the screen and perform the gestures you allow.</p>
+</div></sc-if>
+<sc-if value="{{ sys.info }}" hint-placeholder-val="{{ false }}"><div class="sys" role="dialog" aria-label="Android settings, App info">
+<div class="sbar"><button type="button" class="ib" aria-label="Back" onClick="{{ closeAndroid }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg></button><button type="button" class="ib" aria-label="More options"><svg aria-hidden="true" width="4.5" height="18" viewBox="0 0 128 512" fill="currentColor"><path d="M64 360Q32 361 16 388Q0 416 16 444Q32 471 64 472Q96 471 112 444Q128 416 112 388Q96 361 64 360ZM64 200Q32 201 16 228Q0 256 16 284Q32 311 64 312Q96 311 112 284Q128 256 112 228Q96 201 64 200ZM120 96Q119 64 92 48Q64 32 36 48Q9 64 8 96Q9 128 36 144Q64 160 92 144Q119 128 120 96Z"></path></svg></button></div>
+<div class="menu" role="menu"><button type="button" role="menuitem" class="mi" onClick="{{ unblock }}">Allow restricted settings</button></div>
+<h2 class="stitle">App info</h2>
+<div class="sitem"><span class="sic fsb"><span class="mark" aria-hidden="true"><span class="f">F</span><span class="s">S</span><svg class="b" aria-hidden="true" viewBox="-3 -3 78 103"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span></span><span class="st"><b>Full Self Browsing</b></span></div>
+<div class="duo"><span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"></path></svg>Open</span><span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg>Uninstall</span><span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3zM12 10v4M12 17v.01"></path></svg>Force stop</span></div>
+<div class="sitem"><span class="st"><b>Notifications</b><span>Off</span></span></div>
+<div class="sitem"><span class="st"><b>Permissions</b><span>No permissions granted</span></span></div>
+</div></sc-if>
+<sc-if value="{{ sys.ask }}" hint-placeholder-val="{{ false }}"><div class="dim2"><section class="dlg" role="alertdialog" aria-label="Allow Full Self Browsing to have full control of your device?">
+<div style="padding: 16px 24px 4px">
+<div style="display: flex; justify-content: center; margin-bottom: 16px"><span class="sic fsb"><span class="mark" aria-hidden="true"><span class="f">F</span><span class="s">S</span><svg class="b" aria-hidden="true" viewBox="-3 -3 78 103"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span></span></div>
+<h3>Allow Full Self Browsing to have full control of your device?</h3>
+<p style="margin: 16px 0 24px">Full control is appropriate for apps that help you with accessibility needs, but not for most apps.</p>
+<div class="warn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg><span><b>View and control screen</b><span>It can read all content on the screen and display content over other apps.</span></span></div>
+<div class="warn"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 512 512" fill="currentColor"><path d="M288 32Q288 18 279 9Q270 0 256 0Q242 0 233 9Q224 18 224 32V240Q223 255 208 256Q193 255 192 240V64Q192 50 183 41Q174 32 160 32Q146 32 137 41Q128 50 128 64V336Q128 338 128 341L68 283Q55 272 39 272Q23 272 11 284Q0 297 0 313Q0 329 12 341L125 448Q192 511 285 512H304Q379 510 428 460Q478 411 480 336V128Q480 114 471 105Q462 96 448 96Q434 96 425 105Q416 114 416 128V240Q415 255 400 256Q385 255 384 240V64Q384 50 375 41Q366 32 352 32Q338 32 329 41Q320 50 320 64V240Q319 255 304 256Q289 255 288 240V32Z"></path></svg><span><b>View and perform actions</b><span>It can track your interactions with an app or a hardware sensor, and interact with apps on your behalf.</span></span></div>
+</div>
+<button type="button" class="db" onClick="{{ grant }}">Allow</button>
+<button type="button" class="db" onClick="{{ deny }}">Deny</button>
+</section></div></sc-if>
+<sc-if value="{{ sys.blocked }}" hint-placeholder-val="{{ false }}"><div class="dim2"><section class="dlg" role="alertdialog" aria-label="Restricted setting" style="padding: 24px 24px 18px">
+<h3 style="font-size: 24px; line-height: 32px; font-weight: 400; text-align: left">Restricted setting</h3>
+<p style="margin: 16px 0 20px; font-size: 14px; line-height: 20px">For your security, this setting is currently unavailable.</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px"><button type="button" class="tb" onClick="{{ closeAndroid }}">Learn more</button><button type="button" class="tb" onClick="{{ closeAndroid }}">OK</button></div>
+</section></div></sc-if>
+<sc-if value="{{ sys.camera }}" hint-placeholder-val="{{ false }}"><div class="dim2"><section class="dlg" role="alertdialog" aria-label="Allow Full Self Browsing to take pictures and record video?" style="padding: 24px 24px 22px">
+<div style="display: flex; justify-content: center; margin-bottom: 12px; color: var(--sicon)"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h3.4L9 5h6l1.6 2.5H20A1.5 1.5 0 0 1 21.5 9v8.5A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5zM12 16.6a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2z"></path></svg></div>
+<h3 style="margin-bottom: 22px; font-weight: 400">Allow <b style="font-weight: 700">Full Self Browsing</b> to take pictures and record video?</h3>
+<button type="button" class="pb" style="border-radius: 12px 12px 4px 4px" onClick="{{ camYes }}">While using the app</button>
+<button type="button" class="pb" onClick="{{ camYes }}">Only this time</button>
+<button type="button" class="pb" style="border-radius: 4px 4px 12px 12px" onClick="{{ camNo }}">Don’t allow</button>
+</section></div></sc-if>
+<sc-if value="{{ sys.notes }}" hint-placeholder-val="{{ false }}"><div class="dim2"><section class="dlg" role="alertdialog" aria-label="Allow Full Self Browsing to send you notifications?" style="padding: 24px 24px 22px">
+<div style="display: flex; justify-content: center; margin-bottom: 12px; color: var(--sicon)"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17v-6a6 6 0 0 1 12 0v6M4 17h16M12 5V3.2M10 20.3a2 2 0 0 0 4 0"></path></svg></div>
+<h3 style="margin-bottom: 22px; font-weight: 400">Allow <b style="font-weight: 700">Full Self Browsing</b> to send you notifications?</h3>
+<button type="button" class="pb" style="border-radius: 12px 12px 4px 4px" onClick="{{ notesYes }}">Allow</button>
+<button type="button" class="pb" style="border-radius: 4px 4px 12px 12px" onClick="{{ notesNo }}">Don’t allow</button>
+</section></div></sc-if>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+/* The camera, from the extension's onboarding-depth.js. Every step is a plane on the z axis: the step in focus rests at
+   distance 0, later ones wait behind it, earlier ones have flown past. Moving on dives through what you pressed or
+   scanned; going back runs the same flight in reverse. A swipe drags the camera, half the screen per step, and a finger
+   sliding along the step rail runs through the steps, as on the showcase. */
+function camera(root, comp) {
+const stage = root.querySelector('.stage'), cueEl = root.querySelector('.cue'), bloom = root.querySelector('.bloom'), bar = root.querySelector('.rail');
+const P = 1200, BASE = 0.12, T_FWD = 594, T_BACK = 522, SPREAD = 188, now = () => performance.now(), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const inOut = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, out = u => 1 - Math.pow(1 - u, 3);
+const layers = [...stage.querySelectorAll('.layer')].map((el, i) => ({ el, i, to: i, on: null, door: null }));
+let items = [], parents = [], geo = [], W = 0, H = 0, g = 0, gDir = 0, running = false, raf = 0, last = 0, alive = true, holding = false, cueWas = -1, flight = null, press = null, hand = null, slid = null, dragged = 0;
+const vp = { x: 0, y: 0, tx: 0, ty: 0 }, goal = L => L.to - g, current = () => layers.find(L => L.to === 0), itemOf = el => items.find(it => it.el.contains(el));
+
+// keep an element's own transitions, drop the ones that would smear the flight
+function strip(el) {
+const st = el.style; st.transitionProperty = ''; const cs = getComputedStyle(el), cut = v => v.split(/,(?![^(]*\))/).map(x => x.trim()), names = cut(cs.transitionProperty), D = cut(cs.transitionDuration), F = cut(cs.transitionTimingFunction), keep = names.map((n, j) => [n, D[j % D.length], F[j % F.length]]).filter(([n]) => !['opacity', 'filter', 'translate', 'visibility', 'none', 'all'].includes(n));
+st.transition = keep.length ? keep.map(k => k.join(' ')).join(', ') : 'none';
+}
+function track() {
+const added = []; items = items.filter(it => it.el.isConnected);
+for (const L of layers) for (const el of L.el.querySelectorAll('[data-di]')) if (!items.some(it => it.el === el)) { const it = { el, L, k: clamp(parseFloat(el.dataset.di) || 0, 0, 1), p: goal(L), was: '', tw: null, door: false }; items.push(it); added.push(it); }
+return added;
+}
+function layout() {
+if (!alive) return; W = stage.clientWidth; H = stage.clientHeight; track();
+const up = [...new Set(items.map(it => it.el.parentElement))]; for (const el of parents) if (!up.includes(el)) { el.style.perspective = ''; el.style.perspectiveOrigin = ''; }
+parents = up; const s = stage.getBoundingClientRect(), k = s.width / W || 1;
+geo = parents.map(el => { const r = el.getBoundingClientRect(); el.style.perspective = P + 'px'; return { el, x: (r.left - s.left) / k, y: (r.top - s.top) / k, was: '' }; });
+origins(); for (const it of items) { it.was = ''; apply(it); }
+}
+// every plane shares one vanishing point: the middle of the screen, or what is being flown through
+function origins() {
+const cx = W / 2 + vp.x, cy = H / 2 + vp.y;
+for (const q of geo) { const v = (cx - q.x).toFixed(1) + 'px ' + (cy - q.y).toFixed(1) + 'px'; if (v !== q.was) { q.was = v; q.el.style.perspectiveOrigin = v; } }
+bloom.style.left = cx.toFixed(1) + 'px'; bloom.style.top = cy.toFixed(1) + 'px';
+}
+const zOf = it => comp.calm ? 0 : it.p >= 0 ? -it.p * 900 : it.door ? Math.min(-it.p * 1500, 1000) : Math.min(-it.p * 820, 760);
+function apply(it) {
+const d = it.p, z = zOf(it), st = it.el.style; let o = 1, b = 0, sat = 1;
+if (comp.calm) o = clamp(1 - Math.abs(d) * 1.6, 0, 1);
+else if (d >= 0) { o = d < 1 ? 1 - d * 0.91 : Math.max(0, 0.09 - (d - 1) * 0.18); b = Math.min(d * 12, 16); sat = 1 - Math.min(d, 1) * 0.7; }
+else if (it.door) { o = clamp(1 - (-d - 0.25) / 0.5, 0, 1); b = Math.min(-d * 10, 8); }
+else { o = Math.max(0, 1 + d * 1.55); b = Math.min(-d * 14, 12); }
+const rest = Math.abs(d) < 0.0005, key = rest ? 'rest' : z.toFixed(1) + '|' + o.toFixed(3) + '|' + b.toFixed(2);
+if (key === it.was) return; it.was = key;
+if (rest) { st.translate = ''; st.opacity = ''; st.filter = ''; st.visibility = ''; st.willChange = ''; return; }
+st.willChange = 'translate, opacity, filter'; st.translate = z ? '0 0 ' + z.toFixed(1) + 'px' : ''; st.opacity = o.toFixed(3);
+st.filter = b > 0.05 ? 'blur(' + b.toFixed(2) + 'px)' + (sat < 0.99 ? ' saturate(' + sat.toFixed(2) + ')' : '') : ''; st.visibility = o < 0.004 ? 'hidden' : '';
+}
+// planes flown past sit in front, planes still ahead behind; only the one in focus can be used
+function sync() {
+for (const L of layers) { const on = L.to === 0; L.el.style.zIndex = on ? '3' : L.to < 0 ? '4' : L.to < 1.5 ? '2' : '1'; if (L.on === on) continue; L.on = on; L.el.toggleAttribute('inert', !on); if (on) L.el.removeAttribute('aria-hidden'); else L.el.setAttribute('aria-hidden', 'true'); }
+}
+// the cue lifts and warms, and light blooms at the vanishing point, while a plane is on its way in
+function cue() {
+const L = current(); let lead = null, v = 0; if (L && !comp.calm) { for (const it of items) if (it.L === L && (!lead || it.k < lead.k)) lead = it; if (lead) v = Math.sin(Math.PI * clamp(Math.abs(lead.p), 0, 1)); }
+v = Math.round(v * 1000) / 1000; if (v === cueWas) return; cueWas = v; cueEl.style.setProperty('--cue', String(v)); bloom.style.opacity = v.toFixed(3); bloom.style.transform = 'translate(-50%, -50%) scale(' + (0.3 + v * 0.9).toFixed(3) + ')';
+}
+// where an element rests on its plane, whatever stage of a flight it is in
+function centre(el) {
+const it = itemOf(el), r = el.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = s.width / W || 1; if (!r.width) return null;
+const x = (r.left + r.width / 2 - s.left) / k - W / 2, y = (r.top + r.height / 2 - s.top) / k - H / 2, f = (P - (it ? zOf(it) : 0)) / P; return { x: vp.x + (x - vp.x) * f, y: vp.y + (y - vp.y) * f };
+}
+const aim = d => { vp.tx = d ? clamp(d.x, -W * 0.42, W * 0.42) : 0; vp.ty = d ? clamp(d.y, -H * 0.42, H * 0.42) : 0; };
+function leave(L) { const el = L.el.querySelector('.sel[data-door="always"]') || (press && now() - press.t < 1600 && press.el.isConnected && L.el.contains(press.el) ? press.el : null), c = el ? centre(el) : null; L.door = c ? { ...c, el } : null; return L.door; }
+function land() { if (flight && flight.door) { flight.door.door = false; flight.door.was = ''; apply(flight.door); } flight = null; aim(null); }
+function frame(t) {
+const dt = clamp(t - last, 0, 64) || 16.67; last = t; let moving = false; const dx = vp.tx - vp.x, dy = vp.ty - vp.y;
+if (dx || dy) { if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) { vp.x = vp.tx; vp.y = vp.ty; } else { const k = 1 - Math.pow(1 - 0.265, dt / 16.67); vp.x += dx * k; vp.y += dy * k; moving = true; } origins(); }
+for (const it of items) {
+if (it.tw) { const tw = it.tw, u = (t - tw.t0) / tw.dur; if (u >= 1) { it.p = tw.to; it.tw = null; } else { if (u > 0) it.p = tw.from + (tw.to - tw.from) * tw.ease(u); moving = true; } }
+else { const to = goal(it.L), f = 1 - Math.pow(1 - (comp.calm ? 0.3 : BASE / (1 + it.k * 0.9)), dt / 16.67); it.p += (to - it.p) * f; if (Math.abs(to - it.p) < 0.0005) it.p = to; else moving = true; }
+apply(it);
+}
+cue(); if (!moving && flight) { land(); moving = vp.x !== vp.tx || vp.y !== vp.ty; }
+if (moving) raf = requestAnimationFrame(frame); else running = false;
+}
+function kick() { if (running || !alive) return; running = true; last = now(); raf = requestAnimationFrame(frame); }
+/* One curve for every element, set off one after another in the order it sits on the plane: the plane being left peels
+   away first, the way out goes last, and the next plane follows it through. */
+function fly(from, to, dir, soft) {
+if (flight && flight.door) { flight.door.door = false; flight.door.was = ''; }
+const hops = from ? Math.abs(from.to) : 1, dur = soft ? 406 : (dir < 0 ? T_BACK : T_FWD) + clamp(hops - 1, 0, 3) * 109, spread = soft ? 80 : SPREAD, ease = soft ? out : inOut;
+const door = dir > 0 && from ? (soft && from.door && gDir > 0 ? from.door : leave(from)) : dir < 0 && to && to.door && to.door.el.isConnected ? to.door : null, t = now();
+aim(door); const way = door ? itemOf(door.el) : null; if (way) { way.door = true; way.was = ''; }
+for (const it of items) {
+const end = goal(it.L); if (Math.abs(end - it.p) < 0.0005) { it.p = end; it.tw = null; continue; }
+const k = dir < 0 ? 1 - it.k : it.k, going = dir < 0 ? it.p > -0.001 : it.p < 0.001, delay = it === way ? spread * (dir < 0 ? 0.4 : 0.55) : going ? k * spread * 0.55 : spread * 0.4 + k * spread * 0.8;
+it.tw = { from: it.p, to: end, t0: t + delay, dur, ease };
+}
+flight = { door: way };
+}
+function set(at, instant) {
+const from = current(), soft = Math.abs(g) > 0.02, dir = from ? Math.sign(at - from.i) : 0; for (const L of layers) L.to = L.i - at; g = 0; holding = false;
+if (instant || !dir) { for (const it of items) { it.tw = null; it.p = goal(it.L); it.was = ''; apply(it); } }
+else if (comp.calm) for (const it of items) it.tw = null; else fly(from, current(), dir, soft);
+gDir = 0; sync(); kick();
+}
+
+// ---- a finger, or the mouse, on the stage ----
+function grab() {
+if (!holding) { for (const it of items) it.tw = null; holding = true; }
+const dir = g > 0.02 ? 1 : g < -0.02 ? -1 : 0; if (dir === gDir || comp.calm) return; gDir = dir; const L = current();
+if (!dir) aim(null); else if (dir > 0) aim(comp.may(1) ? leave(L) : null); else { const back = layers[L.i - 1]; aim(back && back.door && back.door.el.isConnected ? back.door : null); }
+}
+function settle() {
+if (!holding) return; holding = false; const dir = g > 0.1 ? 1 : g < -0.1 ? -1 : 0;
+if (dir && comp.may(dir)) { comp.tap(); if (dir > 0) comp.next(); else comp.back(); return; }
+if (dir > 0) comp.next(); g = 0; gDir = 0; aim(null); kick();
+}
+const busy = () => comp.state.android, Y = e => (e.touches ? e.touches[0] : e).clientY;
+function down(e) { if ((e.touches && e.touches.length !== 1) || e.button > 0 || busy()) { hand = null; return; } hand = { y: Y(e), on: false }; }
+function move(e) {
+if (slid) { slide(e); return; } if (!hand) return; let dy = hand.y - Y(e);
+if (!hand.on) { if (Math.abs(dy) < 7) return; hand.on = true; hand.y = Y(e); dy = 0; root.classList.add('held'); }
+if (e.cancelable) e.preventDefault(); g = clamp(dy / (stage.getBoundingClientRect().height * 0.5), comp.may(-1) ? -1 : -0.15, comp.may(1) ? 1 : 0.15); grab(); kick();
+}
+function up() { if (slid) { if (slid.on) dragged = now(); slid = null; comp.slideTo(''); } if (!hand) return; const on = hand.on; hand = null; if (on) { dragged = now(); root.classList.remove('held'); settle(); } }
+function onRail(e) { if (e.button > 0 || busy()) return; slid = { y: Y(e), on: false }; }
+function slide(e) { const y = Y(e); if (!slid.on && Math.abs(y - slid.y) < 7) return; slid.on = true; if (e.cancelable) e.preventDefault(); const r = bar.getBoundingClientRect(); comp.slideTo(layers[clamp(Math.floor((y - r.top) / r.height * layers.length), 0, layers.length - 1)].el.dataset.step); }
+const click = e => { if (now() - dragged < 250) { e.preventDefault(); e.stopPropagation(); return; } const el = e.target.closest && e.target.closest('button, a'); if (el && stage.contains(el)) press = { el, t: now() }; };
+const on = [[stage, 'touchstart', down], [stage, 'mousedown', down], [bar, 'touchstart', onRail], [bar, 'mousedown', onRail], [window, 'touchmove', move], [window, 'mousemove', move], [window, 'touchend', up], [window, 'touchcancel', up], [window, 'mouseup', up], [root, 'click', click]];
+for (const [el, name, f] of on) el.addEventListener(name, f, { passive: false, capture: name === 'click' });
+let again = 0; const relay = () => { clearTimeout(again); again = setTimeout(() => { if (!alive) return; for (const it of items) strip(it.el); layout(); kick(); }, 60); };
+const seen = new MutationObserver(() => { for (const it of track()) { strip(it.el); apply(it); } relay(); }); seen.observe(stage, { childList: true, subtree: true });
+const sized = new ResizeObserver(layout); sized.observe(stage); for (const L of layers) sized.observe(L.el.firstElementChild);
+track(); for (const it of items) strip(it.el); layout(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(relay);
+return { set, stop() { alive = false; cancelAnimationFrame(raf); clearTimeout(again); seen.disconnect(); sized.disconnect(); for (const [el, name, f] of on) el.removeEventListener(name, f, { capture: name === 'click' }); } };
+}
+// The five steps, in the order the planes sit on the z axis.
+const STEPS = ['welcome', 'access', 'scan', 'allow', 'done'];
+const NAMES = { welcome: 'Welcome', access: 'Access', scan: 'Pair', allow: 'Allow', done: 'Done' };
+const AGENTS = [['Claude Code', 'CC'], ['Claude Desktop', 'CD'], ['Cursor', 'Cu'], ['VS Code', 'VS'], ['Antigravity', 'Ag'], ['Codex', 'Cx'], ['Gemini CLI', 'Ge'], ['OpenCode', 'Oc'], ['Cline', 'Cl']];
+const NUDGE = { access: 'Turn on FSB to continue', scan: 'Scan a code to continue', allow: 'Allow pairing to continue' };
+
+class Component extends DCLogic {
+state = { step: 'welcome', agent: 0, who: 'Claude Code', glitch: false, on: false, notes: false, android: '', scan: 'idle', sharp: false, left: 52, pair: 'idle', usb: false, skipped: false, opened: false, toast: '', nudge: '', slide: '' };
+
+// ---- where the wizard may go ----
+needs(step, s = this.state) { return step === 'access' ? !s.on : step === 'scan' ? s.scan !== 'found' : step === 'allow' ? s.pair !== 'done' : false; }
+may(dir) { const i = STEPS.indexOf(this.state.step); return dir < 0 ? i > 0 : i < STEPS.length - 1 && !this.needs(this.state.step); }
+reach(step) {
+const at = STEPS.indexOf(this.state.step), to = STEPS.indexOf(step);
+if (to <= at) return to < at;
+for (let i = at; i < to; i++) if (this.needs(STEPS[i])) return false;
+return true;
+}
+go(step, extra = {}) {
+if (step === this.state.step) return;
+if (step === 'scan' && this.state.scan !== 'found') extra = { scan: 'idle', ...extra };
+if (this.state.step === 'allow' && step === 'scan') extra = { scan: 'idle', pair: 'idle', left: 52, ...extra };
+this.setState({ step, nudge: '', ...extra });
+if (this.view) { this.view.set(STEPS.indexOf(step)); this.el.style.setProperty('--prog', String(STEPS.indexOf(step) / (STEPS.length - 1))); }
+}
+next() { if (this.may(1)) this.go(STEPS[STEPS.indexOf(this.state.step) + 1], { skipped: false }); else this.say(NUDGE[this.state.step]); }
+back() { if (this.may(-1)) this.go(this.state.skipped ? 'welcome' : STEPS[STEPS.indexOf(this.state.step) - 1], { skipped: false }); }
+say(nudge) { if (!nudge) return; clearTimeout(this.t1); this.setState({ nudge }); this.t1 = setTimeout(() => this.setState({ nudge: '' }), 2200); }
+tell(toast) { clearTimeout(this.t2); this.setState({ toast }); this.t2 = setTimeout(() => this.setState({ toast: '' }), 2600); }
+
+// ---- step by step ----
+/** The name scrambles into the next agent's, as the extension's install command does. */
+roll(to) {
+const name = AGENTS[to][0], letters = 'abcdefghijklmnopqrstuvwxyz0123456789-_/', start = performance.now();
+clearInterval(this.t4); this.setState({ agent: to, glitch: true });
+this.t4 = setInterval(() => {
+const gone = performance.now() - start;
+if (gone >= 560) { clearInterval(this.t4); this.setState({ who: name, glitch: false }); return; }
+this.setState({ who: [...name].map((c, i) => c === ' ' || gone >= ((i + 1) / name.length) * 460 ? c : letters[Math.floor(Math.random() * letters.length)]).join('') });
+}, 34);
+}
+scanNow() {
+if (!this.allowed) { this.setState({ android: 'camera' }); return; }
+clearTimeout(this.t5); clearTimeout(this.t7); this.setState({ scan: 'live', sharp: false, android: '' }); this.t7 = setTimeout(() => this.setState({ sharp: true }), 90);
+this.t5 = setTimeout(() => { if (this.state.step !== 'scan' || this.state.scan !== 'live') return; this.setState({ scan: 'found', pair: 'idle', left: 47 }); this.tap(); this.t5 = setTimeout(() => { if (this.state.step === 'scan' && this.state.scan === 'found') this.next(); }, 900); }, 2100);
+}
+pairNow() {
+this.setState({ pair: 'busy' }); clearTimeout(this.t5);
+this.t5 = setTimeout(() => { if (this.state.pair !== 'busy') return; this.setState({ pair: 'done' }); this.tap(); this.t5 = setTimeout(() => { if (this.state.step === 'allow' && this.state.pair === 'done') this.next(); }, 900); }, 1500);
+}
+tap() { try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* only a hint */ } }
+
+renderVals() {
+const s = this.state, at = STEPS.indexOf(s.step), a = AGENTS[s.agent], rail = {}, set = v => () => this.setState(v), sw = (on, hint) => 'sw' + (on ? ' on' : hint ? ' hint' : '');
+STEPS.forEach((id, i) => {
+const now = i === at, can = this.reach(id) && !s.skipped;
+rail[id] = { cls: 'tk' + (now ? ' now' : i < at && !s.skipped ? ' past' : ''), now: now ? 'step' : undefined, shut: !now && !can, named: s.slide === id, say: now ? `${NAMES[id]}, step ${i + 1} of ${STEPS.length}` : can ? (i < at ? 'Back to ' : 'Go to ') + NAMES[id] : NAMES[id] + ', not reached yet', go: () => { if (this.reach(id)) this.go(id); } };
+});
+return {
+root: e => { this.el = e; }, key: e => this.onKey(e),
+here: s.nudge || (s.step === 'welcome' ? 'Begin' : NAMES[s.step]), far: Math.round(at / (STEPS.length - 1) * 100) + '%', cue: 'cue' + (s.nudge ? ' nudge' : '') + (s.toast || s.step === 'done' ? ' away' : ''), rail, toast: s.toast,
+next: () => this.next(), back: () => this.back(), skip: () => this.go('done', { skipped: true }),
+who: s.who, mono: a[1], glyph: 'mm' + (s.glitch ? ' glitch' : ''),
+on: s.on, off: !s.on, onOff: s.on ? 'On' : 'Off', granted: s.on ? 'Granted' : 'Off', swOn: sw(s.on, true), notes: s.notes, swNotes: sw(s.notes), m3: 'm3' + (s.on ? ' on' : ''),
+listed: s.android === 'blocked' ? 'Controlled by Restricted Setting' : s.on ? 'On' : 'Off', sitem: 'sitem' + (s.android === 'blocked' ? ' shut' : ''),
+sys: { list: s.android === 'list' || s.android === 'blocked', service: s.android === 'service' || s.android === 'ask', ask: s.android === 'ask', info: s.android === 'info', blocked: s.android === 'blocked', camera: s.android === 'camera', notes: s.android === 'notes' },
+openAndroid: set({ android: 'list' }), openService: set({ android: 'service' }), openInfo: set({ android: 'info' }), closeAndroid: set({ android: '' }), unblock: () => { this.setState({ android: '' }); this.tell('Restricted settings allowed'); },
+flip: () => this.setState(s.on ? { on: false } : { android: 'ask' }), deny: set({ android: 'service' }), grant: () => { this.setState({ on: true, android: 'service' }); clearTimeout(this.t6); this.t6 = setTimeout(() => this.setState({ android: '' }), 700); },
+askNotes: () => this.setState(s.notes ? { notes: false } : { android: 'notes' }), notesYes: set({ notes: true, android: '' }), notesNo: set({ android: '' }),
+finder: 'finder' + (s.scan === 'found' ? ' sel' : s.scan === 'bad' ? ' no' : ''), cam: ['live', 'found', 'bad'].includes(s.scan), camera: 'cam' + (s.scan === 'live' && !s.sharp ? '' : ' sharp'), ghost: s.scan === 'idle' || s.scan === 'fail', noCam: s.scan === 'off', camShut: s.scan === 'shut', beam: s.scan === 'live',
+scanWait: ['idle', 'off', 'shut'].includes(s.scan), scanLook: s.scan === 'live', scanOk: s.scan === 'found', scanBad: s.scan === 'bad', scanFail: s.scan === 'fail', mayScan: s.scan === 'idle', looking: s.scan === 'live',
+scan: () => { this.allowed = this.allowed || this.state.scan === 'bad' || this.state.scan === 'fail'; this.scanNow(); }, camYes: () => { this.allowed = true; this.scanNow(); }, camNo: set({ android: '', scan: 'off' }),
+link: s.usb ? 'USB' : 'Wi-Fi', computer: s.usb ? 'Computer' : '192.168.1.24', core: 'node core' + (s.pair === 'lost' ? ' cut' : ''), says: s.pair === 'done' ? 'Paired' : s.pair === 'lost' ? 'No answer' : s.usb ? 'over USB' : 'over Wi-Fi', check: s.usb ? 'It’s the one on the other end of the cable.' : 'Check that it’s your computer’s address.',
+flow: 'flow' + (s.pair === 'done' ? ' sel yes' : ''), wire: 'wire' + (s.pair === 'busy' || s.pair === 'done' ? ' live' : ''), ticking: s.pair === 'idle', pairing: s.pair === 'busy', paired: s.pair === 'done', expired: s.pair === 'expired', lost: s.pair === 'lost', asking: s.pair !== 'lost', deciding: s.pair === 'idle' || s.pair === 'busy', failed: s.pair === 'expired' || s.pair === 'lost', clock: '0:' + String(s.left).padStart(2, '0'), allow: () => this.pairNow(),
+set: !s.skipped, skipped: s.skipped, closed: !s.opened, opened: s.opened, vast: 'vast' + (s.opened ? ' live' : ''), explore: set({ opened: true }),
+};
+}
+// ---- the camera ----
+onKey(e) {
+const own = /^(BUTTON|A|INPUT)$/.test(e.target.tagName), k = e.key; if (e.altKey || e.ctrlKey || e.metaKey || this.state.android) return;
+if (k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !own && !e.shiftKey)) this.next(); else if (k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && !own)) this.back(); else return;
+e.preventDefault();
+}
+slideTo(id) { if (id === this.state.slide) return; this.setState({ slide: id }); if (id && id !== this.state.step && this.reach(id) && !this.state.skipped) { this.tap(); this.go(id); } }
+componentDidMount() {
+if (!this.el || window.OB_STILL) return;
+const q = matchMedia('(prefers-reduced-motion: reduce)'); this.calm = q.matches; this.quiet = () => { this.calm = q.matches; }; this.media = q; q.addEventListener('change', this.quiet);
+this.view = camera(this.el, this); this.view.set(STEPS.indexOf(this.state.step), true);
+this.tick = setInterval(() => {
+const s = this.state;
+if (s.step === 'allow' && s.pair === 'idle') this.setState(s.left > 0 ? { left: s.left - 1 } : { pair: 'expired', scan: 'idle' });
+}, 1000);
+this.turn = setInterval(() => { const s = this.state; if (s.step === 'scan' && s.scan === 'idle' && !s.glitch && !this.calm) this.roll((s.agent + 1) % AGENTS.length); }, 1800);
+}
+componentWillUnmount() { for (const t of [this.t1, this.t2, this.t5, this.t6, this.t7]) clearTimeout(t); for (const t of [this.t4, this.tick, this.turn]) clearInterval(t); if (this.view) this.view.stop(); if (this.media) this.media.removeEventListener('change', this.quiet); }
+}
+runScreen(Component);
+</script>
+</body>
+</html>

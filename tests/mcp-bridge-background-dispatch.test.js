@@ -3524,7 +3524,7 @@ function runSourceContractCase() {
   assert(bootSource.includes('runtimeEvent.view.terminal')
       && bootSource.includes('runtimeEvent.view.delegationId')
       && !bootSource.includes('runtimeEvent.snapshot')
-      && bootSource.includes('chrome.runtime.sendMessage(runtimeEvent)'),
+      && bootSource.includes('fsbHeadsUp.onDelegation(runtimeEvent.view)'),
     'background bookkeeping and fanout consume only the bounded runtime view');
   const reconcileSource = delegationComposition.slice(
     delegationComposition.indexOf('async function fsbReconcileDelegationSnapshots(controller, snapshots) {'),
@@ -3584,8 +3584,7 @@ function runSourceContractCase() {
   const authorityBranch = legacyStart.indexOf('authoritativeProvider = await fsbReadAuthoritativeProviderConfig()');
   assert(authorityBranch >= 0, 'legacy start reloads background-authoritative provider config');
   for (const mutation of [
-    'chrome.sidePanel.setOptions', 'conversationSessions.has', 'chrome.tabs.get',
-    'activeSessions.set', 'runAgentLoop'
+    'chrome.tabs.get', 'activeSessions.set', 'FsbPiLoop.run('
   ]) {
     assert(authorityBranch < legacyStart.indexOf(mutation),
       `agent provider branch precedes ${mutation}`);

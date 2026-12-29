@@ -30,7 +30,9 @@
   function firstSentence(text) {
     if (!text) return '';
     var str = String(text).trim();
-    var match = str.match(/^[^.!?]+[.!?]/);
+    // A sentence ends at a mark with a space or nothing after it, so a name
+    // like youtube.com or version 1.2 stays whole.
+    var match = str.match(/^[\s\S]*?[^.!?\s][.!?]+(?=\s|$)/);
     var sentence = match ? match[0].trim() : str;
     if (sentence.length > 60) {
       sentence = sentence.substring(0, 57) + '...';
@@ -196,6 +198,12 @@
     var rawTitle = display.title;
     var rawSubtitle = display.subtitle;
     var rawDetail = display.detail;
+    // visual_reason: what the agent says the action is for. It is shown as
+    // written; only other text goes through sanitizeActionText, which turns a
+    // line that starts with a tool's name into a stock phrase.
+    var reason = rawDetail === undefined && statusData && typeof statusData.visualReason === 'string'
+      ? statusData.visualReason.trim()
+      : '';
 
     if (rawTitle === undefined) {
       rawTitle = (statusData && statusData.taskSummary)
@@ -211,7 +219,9 @@
       rawSubtitle = (taskSummary && taskName && taskSummary !== taskName) ? taskName : '';
     }
 
-    if (rawDetail === undefined) {
+    if (reason) {
+      rawDetail = reason;
+    } else if (rawDetail === undefined) {
       // D-08: Prefer _lastActionSummary (AI-generated human text) over statusText
       var sessionSummary = (session && session._lastActionSummary) || null;
       rawDetail = sessionSummary
@@ -219,10 +229,13 @@
         || getDefaultDetail(normalizedPhase, result);
     }
 
+    // FSB's own lines come whole; an agent's or a model's is cut to one sentence.
+    var words = sanitizeOverlayText(rawDetail, 120);
+    var sentence = statusData && statusData.whole === true ? words : firstSentence(words);
     return {
       title: sanitizeOverlayText(rawTitle, 50) || 'FSB Automating',
       subtitle: sanitizeOverlayText(rawSubtitle, 60),
-      detail: sanitizeActionText(firstSentence(sanitizeOverlayText(rawDetail, 120))) || getDefaultDetail(normalizedPhase, result)
+      detail: (reason ? sentence : sanitizeActionText(sentence)) || getDefaultDetail(normalizedPhase, result)
     };
   }
 
@@ -287,48 +300,6 @@
   }
 
   // D-02: ETA removed from overlay in Phase 168. Elapsed time replaces it in Phase 169.
-  function computeMultiSiteProgress(session) {
-    var ms = session && session.multiSite;
-    var companies = (ms && (ms.companyList || ms.companies)) || [];
-    var total = companies.length;
-    if (!total) {
-      return { mode: 'indeterminate', percent: null, label: 'Searching', eta: null };
-    }
-
-    var completed = Math.max(0, Math.min(total, ms.currentIndex || 0));
-    var current = Math.min(total, completed + 1);
-    return {
-      mode: 'determinate',
-      percent: clampOverlayPercent((completed / total) * 100),
-      label: current + '/' + total + ' companies',
-      eta: null
-    };
-  }
-
-  function computeSheetsProgress(session) {
-    var sd = session && session.sheetsData;
-    if (!sd) {
-      return { mode: 'indeterminate', percent: null, label: 'Writing', eta: null };
-    }
-
-    if (sd.formattingPhase && !sd.formattingComplete) {
-      return { mode: 'indeterminate', percent: null, label: 'Formatting', eta: null };
-    }
-
-    if (sd.formattingComplete) {
-      return { mode: 'determinate', percent: 100, label: 'Formatted', eta: null };
-    }
-
-    var totalRows = Math.max(1, sd.totalRows || 1);
-    var rowsWritten = Math.max(0, Math.min(totalRows, sd.rowsWritten || 0));
-    return {
-      mode: 'determinate',
-      percent: clampOverlayPercent((rowsWritten / totalRows) * 100),
-      label: rowsWritten + '/' + totalRows + ' rows',
-      eta: null
-    };
-  }
-
   function normalizeExplicitProgress(progress) {
     if (!progress || typeof progress !== 'object') return null;
     var mode = progress.mode === 'determinate' ? 'determinate' : 'indeterminate';
@@ -370,14 +341,6 @@
         label: humanizePhaseWithSuffix(normalizedPhase),
         eta: null
       };
-    }
-
-    if (session && session.multiSite) {
-      return computeMultiSiteProgress(session);
-    }
-
-    if (session && session.sheetsData) {
-      return computeSheetsProgress(session);
     }
 
     if (lifecycle === 'final') {
@@ -452,7 +415,6 @@
     var guarded = !!(statusData && statusData.guarded);
     var capability = buildCapabilityDisplay(statusData || {});
     var replay = buildReplayControl(statusData || {});
-    var stoppable = !!(statusData && statusData.stoppable);
 
     return {
       ...(sessionToken ? { sessionToken: sessionToken } : {}),
@@ -471,8 +433,7 @@
       },
       guarded: guarded,
       ...(capability ? { capability: capability } : {}),
-      ...(replay ? { replay: replay } : {}),
-      stoppable: stoppable
+      ...(replay ? { replay: replay } : {})
     };
   }
 

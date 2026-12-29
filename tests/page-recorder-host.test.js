@@ -111,7 +111,8 @@ let clock = 1_800_000_000_000;
 
 function setup(options) {
   const opts = options || {};
-  store._setBackendForTests(store._createMemoryBackend());
+  const backend = store._createMemoryBackend();
+  store._setBackendForTests(backend);
   store._resetLimitsForTests();
   host._test.reset();
   const chrome = makeChrome();
@@ -136,8 +137,14 @@ function setup(options) {
     journal: () => ({ hasSession: async (id) => existing.has(id) }),
     logger: () => ({ loadSession: async () => null })
   });
+  if (opts.enterprisePolicy) {
+    const policyScript = require.resolve('../extension/utils/enterprise-mode.js');
+    const context = { chrome };
+    require('node:vm').runInNewContext(require('node:fs').readFileSync(policyScript, 'utf8'), context);
+    globalThis.FsbEnterpriseMode = context.FsbEnterpriseMode;
+  }
   host.init();
-  return { chrome, legacy, existing };
+  return { chrome, legacy, existing, backend };
 }
 
 async function connect(chrome, tabId, documentId, hello) {
@@ -206,6 +213,37 @@ test('the first MCP action starts a track, injects, and streams chunks with acks
   const actionStart = markers.find((m) => m.kind === 'action-start');
   assert.equal(actionStart.data.label, 'Clicking "…"');
   assert.ok(port.received.some((m) => m.type === 'mark' && m.kind === 'action-start'));
+});
+
+test('Enterprise mode stops a live page capture, preserves its prefix, and rejects a late batch', async t => {
+  t.after(() => { delete globalThis.FsbEnterpriseMode; });
+  const { chrome } = setup({ enterprisePolicy: true });
+  const input = { driver: 'mcp', agentId: 'A', tabId: 5, recordingRunId: 'active-run' };
+  const { port, start } = await startTrack(chrome, input);
+  await chrome.storage.local.set({ fsbEnterpriseMode: true });
+  await port.send({ type: 'batch', seq: 1, recordingId: start.recordingId, chunks: [keyframeChunk(1, clock)] });
+  const recording = await store.getRecording(start.recordingId);
+  assert.equal(recording.endReason, 'enterprise-mode');
+  assert.equal(recording.chunkCount, 1);
+  assert.ok(port.received.some(message => message.type === 'stop'));
+  await host.noteActionStart({ driver: 'autopilot', sessionId: 'another-session', tabId: 7 });
+  assert.equal(chrome._injections.length, 1);
+  await chrome.storage.local.set({ fsbEnterpriseMode: false });
+  await tick();
+  const resumed = await startTrack(chrome, { ...input, recordingRunId: 'new-run' });
+  assert.notEqual(resumed.start.recordingId, start.recordingId);
+});
+
+test('a disconnected recorder cannot deliver a buffered batch across a privacy boundary', async t => {
+  t.after(() => { delete globalThis.FsbEnterpriseMode; });
+  const { chrome } = setup({ enterprisePolicy: true });
+  const { port, start } = await startTrack(chrome, { driver: 'mcp', agentId: 'A', tabId: 5, recordingRunId: 'R' });
+  port.disconnect();
+  await chrome.storage.local.set({ fsbEnterpriseMode: true });
+  await chrome.storage.local.set({ fsbEnterpriseMode: false });
+  await port.send({ type: 'batch', seq: 1, recordingId: start.recordingId, chunks: [keyframeChunk(1, clock)] });
+  assert.equal((await store.getRecording(start.recordingId)).chunkCount, 1);
+  assert.ok(!port.received.some(message => message.type === 'ack' && message.seq === 1));
 });
 
 test('duplicate batches are acked without writing twice', async () => {
@@ -834,6 +872,40 @@ test('secrets FSB filled into a tab never reach its recording', async () => {
     const markers = await store.readMarkers(start.recordingId);
     assert.ok(!JSON.stringify(markers).includes(PASSWORD), 'markers are scrubbed too');
     assert.ok(markers.some((m) => m.kind === 'progress' && m.data.label === 'Typed [hidden]'));
+  } finally {
+    host._test.setDeps({ secrets: () => null });
+  }
+});
+
+// A snapshot this long is stored in parts (utils/page-recording-store.js), so
+// the scrub must have run before the store cuts and hashes it.
+test('a secret inside a snapshot stored in parts is hidden, and the batch is still acknowledged', async () => {
+  const PASSWORD = 'Sup3r-Secret-Passw0rd!';
+  const { chrome, backend } = setup();
+  const registry = secretRegistry();
+  host._test.setDeps({ secrets: () => registry });
+  try {
+    const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 7, agentId: 'A', recordingRunId: 'R-vault-parts', actionId: 'c1', tool: 'fill_credential' });
+    registry.note(7, [PASSWORD]);
+    const filler = '<ul>' + Array.from({ length: 500 }, (_, i) => '<li>Item ' + i + '</li>').join('') + '</ul>';
+    const html = '<form><input name="pw" value="' + PASSWORD + '"><p>Signed in with ' + PASSWORD + '</p></form>' + filler;
+    assert.ok(html.length >= 8192, 'an 8 KiB snapshot');
+    const events = [{ t: clock, type: 'ext:dom-snapshot', payload: { html, nodeIds: ['1', '2'], streamSessionId: 'stream_1', snapshotId: 2 } }];
+    const bytes = JSON.stringify(events).length;
+    await port.send({
+      type: 'batch', seq: 1, recordingId: start.recordingId, bytes,
+      chunks: [{ trackId: 'ignored', segment: 99, seq: 1, t0: clock, t1: clock, keyframe: true, bytes, events }]
+    });
+    for (let i = 0; i < 100 && !port.received.some((m) => m.type === 'ack' && m.seq === 1); i++) await tick(5);
+    assert.ok(port.received.some((m) => m.type === 'ack' && m.seq === 1), 'the batch is acknowledged');
+    const parts = Array.from(backend._state.parts.values());
+    assert.ok(parts.length > 0, 'the snapshot went to the parts store');
+    assert.ok(!JSON.stringify(parts).includes(PASSWORD), 'no part holds the secret');
+    const chunks = await store.readTrackChunks(start.recordingId, 'primary');
+    const snapshot = chunks[1].events[0].payload;
+    assert.ok(!snapshot.html.includes(PASSWORD), 'the read-back snapshot does not hold it either');
+    assert.ok(snapshot.html.includes('[hidden]') && snapshot.html.endsWith(filler));
+    assert.ok(!JSON.stringify(chunks).includes(PASSWORD));
   } finally {
     host._test.setDeps({ secrets: () => null });
   }

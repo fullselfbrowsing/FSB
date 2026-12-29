@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>FSB perf: inside the frame</title>
+<style>body { font: 15px/1.4 sans-serif; margin: 8px; } iframe { width: 300px; height: 70px; border: 1px solid #ccc; }</style>
+</head>
+<body>
+<h2>Card details</h2>
+<p>FRAME-SECRET-42</p>
+<label>Code <input id="code" name="code"></label>
+<label><input type="checkbox" id="save"> Save this card</label>
+<button id="send">Send code</button>
+<button id="next">Next step</button>
+<button id="close">Close</button>
+<p id="out"></p>
+<div id="nested"></div>
+<script>
+  document.getElementById('send').addEventListener('click', () => {
+    const value = document.getElementById('code').value;
+    document.getElementById('out').textContent = 'The code was sent: ' + value;
+    parent.postMessage({ sent: value }, '*');
+  });
+  // Next step loads another document into this frame; Close asks the page to
+  // take the frame away. Either ends this document before a script in it can
+  // say what its click did.
+  document.getElementById('next').addEventListener('click', () => { location.href = 'frame-leaf.html'; });
+  document.getElementById('close').addEventListener('click', () => { parent.postMessage({ close: true }, '*'); });
+  // depth=2 puts one more frame inside this one, back on the first origin.
+  const depth = Number(new URLSearchParams(location.search).get('depth') || '1');
+  if (depth > 1) {
+    const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+    const frame = document.createElement('iframe');
+    frame.title = 'Receipt';
+    frame.src = location.protocol + '//' + other + ':' + location.port + '/frame-leaf.html';
+    document.getElementById('nested').append(frame);
+  }
+</script>
+</body></html>

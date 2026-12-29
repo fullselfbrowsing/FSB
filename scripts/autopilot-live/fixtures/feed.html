@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Team updates</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}article{border-bottom:1px solid #ddd;padding:24px 0;min-height:120px}.tag{color:#555}#more{padding:24px;text-align:center;color:#777}</style></head>
+<body>
+<h1>Team updates</h1>
+<p>Newest first. More posts load as you scroll.</p>
+<div id="feed"></div>
+<div id="more">Loading more...</div>
+<script>
+const topics = ['Kitchen range photos', 'Warehouse move', 'Holiday rota', 'Supplier visit', 'Store layout', 'Training day', 'Website copy', 'Ferry stall', 'Inventory count', 'Garden range'];
+const releases = { 3: 'Release 4.2: faster checkout', 14: 'Release 4.1: gift cards', 22: 'Release 4.0: new product pages', 31: 'Release 3.9: saved baskets', 38: 'Release 3.8: store pickup' };
+const posts = [];
+for (let i = 1; i <= 40; i++) {
+  posts.push(releases[i] ? { title: releases[i], tag: '#release' } : { title: topics[i % topics.length] + ' (update ' + i + ')', tag: i % 3 ? '#team' : '#stores' });
+}
+let shown = 0;
+function more() {
+  const next = posts.slice(shown, shown + 10);
+  shown += next.length;
+  document.getElementById('feed').insertAdjacentHTML('beforeend', next.map((p) => '<article><h2>' + p.title + '</h2><p class="tag">' + p.tag + '</p><p>Posted by the team.</p></article>').join(''));
+  if (shown >= posts.length) document.getElementById('more').textContent = 'You have reached the end.';
+}
+more();
+new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting) && shown < posts.length) setTimeout(more, 300); }).observe(document.getElementById('more'));
+window.__fixtureState = () => ({ loaded: shown, total: posts.length });
+</script>
+</body></html>

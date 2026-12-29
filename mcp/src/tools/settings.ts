@@ -137,9 +137,9 @@ function failure(result: BridgeResult): SettingsToolResult {
  * constraints, or write one by key (Phase 66.1, SET-01/SET-02).
  *
  * SECURITY: registered directly with server.tool(), never through
- * TOOL_REGISTRY, so the frozen EXPECTED_NON_TRIGGER_REGISTRY_HASH and the
- * autopilot tool list stay unchanged and only MCP clients get the tool (D-02,
- * SC5). Reads and writes skip the TaskQueue and go straight to the bridge
+ * TOOL_REGISTRY, so the frozen EXPECTED_NON_TRIGGER_REGISTRY_HASH stays
+ * unchanged (D-02, SC5). The autopilot has a settings tool of its own
+ * (extension/ai/loop-tools.js) over the same extension routes. Reads and writes skip the TaskQueue and go straight to the bridge
  * through sendAgentScopedBridgeMessage, like stop_task, so the extension
  * receives agentId for its client label, journal correlation and the
  * delegated-run write refusal (D-05, D-20). `key` is free-form: the extension's

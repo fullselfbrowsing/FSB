@@ -99,94 +99,6 @@
     return bucket ? Array.from(bucket.attachments.values()) : [];
   }
 
-  function label(attachment) {
-    const dimensions = attachment.width && attachment.height
-      ? ` (${attachment.width}x${attachment.height} PNG)`
-      : '';
-    return `Screenshot ${attachment.captureId}${dimensions}`;
-  }
-
-  function deepClone(value) {
-    return JSON.parse(JSON.stringify(value));
-  }
-
-  function attachForProvider(messages, attachments, provider, model) {
-    const outbound = deepClone(messages || []);
-    if (!Array.isArray(attachments) || attachments.length === 0) return outbound;
-
-    if (provider === 'anthropic') {
-      for (const attachment of attachments) {
-        for (const message of outbound) {
-          if (!Array.isArray(message.content)) continue;
-          const block = message.content.find((item) => item && item.type === 'tool_result'
-            && item.tool_use_id === attachment.callId);
-          if (!block) continue;
-          const prior = typeof block.content === 'string'
-            ? block.content
-            : JSON.stringify(block.content || '');
-          block.content = [
-            { type: 'text', text: `${prior}\n${label(attachment)}` },
-            {
-              type: 'image',
-              source: { type: 'base64', media_type: attachment.mimeType, data: attachment.data }
-            }
-          ];
-          break;
-        }
-      }
-      return outbound;
-    }
-
-    if (provider === 'gemini') {
-      const gemini3 = /(?:^|[^0-9])gemini[-_. ]?3(?:[^0-9]|$)/i.test(model || '');
-      for (const attachment of attachments) {
-        let matched = false;
-        for (const message of outbound) {
-          if (!Array.isArray(message.parts)) continue;
-          const index = message.parts.findIndex((part) => part && part.functionResponse
-            && (part.functionResponse.id === attachment.callId
-              || (!part.functionResponse.id && part.functionResponse.name === 'capture_screenshot')));
-          if (index < 0) continue;
-          if (gemini3) {
-            const response = message.parts[index].functionResponse;
-            response.parts = [
-              { inlineData: { mimeType: attachment.mimeType, data: attachment.data } }
-            ];
-          } else {
-            message.parts.splice(index + 1, 0, {
-              inlineData: { mimeType: attachment.mimeType, data: attachment.data }
-            });
-          }
-          matched = true;
-          break;
-        }
-        if (!matched) {
-          outbound.push({
-            role: 'user',
-            parts: [
-              { text: label(attachment) },
-              { inlineData: { mimeType: attachment.mimeType, data: attachment.data } }
-            ]
-          });
-        }
-      }
-      return outbound;
-    }
-
-    const content = [];
-    for (const attachment of attachments) {
-      content.push({ type: 'text', text: label(attachment) });
-      content.push({
-        type: 'image_url',
-        image_url: { url: `data:${attachment.mimeType};base64,${attachment.data}`, detail: 'auto' }
-      });
-    }
-    // Appending after every paired role=tool result preserves OpenAI's strict
-    // tool-call/result ordering for multiple calls in a single turn.
-    outbound.push({ role: 'user', content });
-    return outbound;
-  }
-
   function visitAndUpdate(value, ids, status, code, message) {
     let changed = false;
     if (typeof value === 'string') {
@@ -329,7 +241,6 @@
     canCapture,
     storeToolResult,
     pending,
-    attachForProvider,
     markDelivered,
     markRejected,
     discard,

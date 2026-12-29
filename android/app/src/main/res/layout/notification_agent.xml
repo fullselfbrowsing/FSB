@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The agent notification on one line: its state, Resume agent while the agent waits for the owner, the voice autopilot's
+     waveform or its stop, then a red Kill button. Android draws the icon and the frame. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/agent_state"
+        style="@android:style/TextAppearance.Material.Notification.Title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="12dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textAlignment="viewStart"
+        android:textSize="15sp"
+        android:textFontWeight="600" />
+
+    <!-- Each touch area is the row's whole height, taller than the button drawn inside it. -->
+    <FrameLayout
+        android:id="@+id/agent_resume"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginEnd="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/agent_resume_label"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_gravity="center"
+            android:background="@drawable/notification_resume"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:textColor="#141110"
+            android:textSize="14sp"
+            android:textFontWeight="600" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/agent_voice"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="2dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/agent_voice_icon"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="center"
+            android:background="@drawable/notification_voice"
+            android:importantForAccessibility="no"
+            android:padding="8dp"
+            android:src="@drawable/ic_waveform" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/agent_kill"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp">
+
+        <TextView
+            android:id="@+id/agent_kill_label"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_gravity="center"
+            android:background="@drawable/notification_kill"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:textColor="#ffffff"
+            android:textSize="14sp"
+            android:textFontWeight="600" />
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FSB perf: many elements</title>
+</head>
+<body>
+<!-- scripts/perf/mcp-bench.mjs: ?n= interactive elements (default 1000), the same on every load. -->
+<main>
+<h1>Many elements</h1>
+<p><label>Filter <input id="filter" autocomplete="off"></label></p>
+<div id="rows"></div>
+</main>
+<script>
+  const requested = Number(new URLSearchParams(location.search).get('n'));
+  const total = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 20000) : 1000;
+  const rows = document.getElementById('rows');
+  const fragment = document.createDocumentFragment();
+  for (let i = 0; i < total; i += 2) {
+    const row = document.createElement('section');
+    const heading = document.createElement('h2');
+    heading.textContent = 'Item ' + i;
+    const text = document.createElement('p');
+    text.textContent = 'Row ' + i + ' of ' + total + ', with a button and a link.';
+    const button = document.createElement('button');
+    button.textContent = 'Open item ' + i;
+    const link = document.createElement('a');
+    link.href = '#item-' + i;
+    link.textContent = 'Details for item ' + i;
+    row.append(heading, text, button);
+    if (i + 1 < total) row.append(' ', link);
+    fragment.append(row);
+  }
+  rows.append(fragment);
+</script>
+</body>
+</html>

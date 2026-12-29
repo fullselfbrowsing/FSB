@@ -2,7 +2,7 @@
 
 ## Title
 
-FSB v0.9.99
+FSB v1.1.0
 
 ## Summary
 
@@ -53,21 +53,28 @@ Leave blank unless you have a YouTube demo video ready.
 
 ## Data Collection
 
-FSB v0.9.69 collects opt-out anonymous usage telemetry so the project can publish aggregate adoption metrics (total installs, active sessions, token throughput) at https://full-selfbrowsing.com/stats. Telemetry never touches the pages you browse and can be disabled in one click from the Control Panel.
+FSB collects opt-out anonymous usage telemetry so the project can publish aggregate adoption metrics (total installs, active sessions, token throughput) at https://full-selfbrowsing.com/stats. Telemetry never touches the pages you browse and can be disabled in one click from the Control Panel.
 
 What FSB collects:
 
 - A random per-install UUID stored locally as `fsbInstallUuid` in `chrome.storage.local` (generated client-side, never tied to user identity).
 - The name of the MCP client used (Claude Code, Cursor, Codex, …) — drawn from a fixed allowlist.
 - The name of the model used (grok-4-fast, claude-opus-4, …) — drawn from a fixed allowlist.
-- Aggregate input/output token counts per session.
+- Browser-call token estimates and separate whole-task token reports. Each task report includes a random receipt ID, completion minute, client, tool-use category, and measured or estimated tokens. Estimates include a model version and range. Measured reports include cache hits when available.
 - A count of active FSB agents on the install (an integer).
+
+Share failure diagnostics is on by default in Advanced Settings. It sends counts of failures by extension version, operation, cause and recovery status, sometimes including how a target was selected. Reports exclude identifiers, browsing history, transcripts, selectors, tool inputs and raw errors. Turning off usage reporting also stops diagnostics. FSB keeps only daily diagnostic counts for 90 days. The hosting provider, Fly.io, may retain client IPs in sampled troubleshooting traces for up to 60 days.
+
+Complimentary Credits:
+
+A new install can run tasks and voice input without an API key, on FSB's account at OpenRouter, for a limited time and amount of use. With Complimentary Credits, your instructions, the page content a task needs, the model's answers and what you say to the mic pass through FSB's server to OpenRouter, which runs the models. FSB's server stores and logs none of it. It keeps a hash of a random credits ID (`fsbTrialId`, made in your browser and separate from the telemetry ID), when the credits started, how much is used and how many requests were made, for 400 days. To limit new credits per network it keeps a count next to a hash of the request IP with a daily-rotating salt, for two days, never next to a credits ID. OpenRouter receives the content without your credits ID or IP address. With an API key of your own, none of this reaches FSB's servers: your browser talks to your provider directly.
 
 What FSB does NOT collect:
 
 - Page URLs, hostnames, or browsing history.
-- Prompts, instructions, task descriptions, or any natural-language text sent to the model provider.
-- Page DOM, screenshots, page content, or AI responses.
+- Prompts, instructions, task descriptions, or any natural-language text sent to the model provider. With Complimentary Credits they pass through FSB's server and are not kept.
+- Page DOM, screenshots, page content, or AI responses. With Complimentary Credits the page content a task needs and the answers pass through FSB's server and are not kept.
+- Audio from the mic or its transcript. With Complimentary Credits they pass through FSB's server and are not kept.
 - Plaintext IP addresses (the server hashes the request IP with a daily-rotating salt for rate limiting and discards it).
 - Names, usernames, account handles, or any free-form identity fields.
 - Email addresses, phone numbers, or contact information.
@@ -75,8 +82,8 @@ What FSB does NOT collect:
 
 Retention:
 
-- Raw events: 7 days.
-- Daily rollups (one row per install per day): 365 days.
+- Raw events and completion minutes expire after seven days. Day-level task receipts are retained for corrections and erased with the installation ID.
+- We keep daily totals for each installation, including its approximate region, indefinitely unless you request erasure for that installation.
 - Global aggregates (one row per day, no per-install dimension): indefinite, so historical charts on `/stats` remain stable.
 
 Opt-out path:

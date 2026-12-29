@@ -198,6 +198,32 @@ const REC = require(REC_PATH);
   ok(result2 && result2.entry && result2.entry.version === 1,
     'Part 2.7 -- new lifecycle entry starts at version 1');
 
+  // --- Part 2b: a tick that leaves the pill alone (6 PASS) --------
+  // The autopilot's loop sends the pill its own status, so its ticks keep the
+  // entry and the death timer and send the page nothing.
+  console.log('\n--- Part 2b: broadcast: false ---');
+  var sent2b = [];
+  var origSend2b = global.sendSessionStatus;
+  global.sendSessionStatus = async function(tabId, status) { sent2b.push([tabId, status]); };
+  var quiet = await LC.recordVisualSessionTick(124, 'agent_test_p2b', {
+    client: 'Autopilot', visualReason: 'Opening the first result', driver: 'autopilot', broadcast: false
+  });
+  var quietStored = (await chromeMock.storage.session.get('mcpVisualSession:124'))['mcpVisualSession:124'];
+  ok(quiet && quiet.ok === true && quietStored && quietStored.visualReason === 'Opening the first result',
+    'Part 2b.1 -- a broadcast: false tick stores the entry with its reason');
+  ok(quietStored && quietStored.broadcast === undefined,
+    'Part 2b.2 -- the option is not stored with the entry');
+  ok(chromeMock.alarms._all().some(function(a) { return a.name === 'mcpVisualDeath:124'; }),
+    'Part 2b.3 -- and arms the death-timer alarm');
+  ok(sent2b.length === 0,
+    'Part 2b.4 -- and sends the page nothing');
+  await LC.recordVisualSessionTick(125, 'agent_test_p2b_mcp', { client: 'Claude', visualReason: 'Click the first result' });
+  ok(sent2b.length === 1 && sent2b[0][0] === 125,
+    'Part 2b.5 -- an MCP tick still sends the status itself');
+  ok(sent2b.length === 1 && sent2b[0][1].visualReason === 'Click the first result' && sent2b[0][1].statusText === 'Click the first result',
+    'Part 2b.6 -- marked as the agent\'s reason, so the pill shows it as written');
+  global.sendSessionStatus = origSend2b;
+
   // --- Part 3: Restore-on-wake backward compat (3 PASS) -----------
   console.log('\n--- Part 3: Restore-path backward compat (FINT-16) ---');
   // Pre-seed a pre-Phase-10-shape entry (no driver field) at tab 456.
@@ -381,38 +407,9 @@ const REC = require(REC_PATH);
   // --- Part 9 -- INV byte-freeze regression (FINT-16/17/18 + INV-04 + INV-06; 7 PASS) ---
   console.log('\n--- Part 9: INV byte-freeze regression (FINT-16/17/18 + INV-04 + INV-06) ---');
   var fs = require('fs');
-  var agentLoopSrc = fs.readFileSync('extension/ai/agent-loop.js', 'utf8');
-  var setTimeoutCount = (agentLoopSrc.match(/setTimeout/g) || []).length;
-  ok(setTimeoutCount === 8,
-     'Part 9.1 -- INV-04 grep -c "setTimeout" extension/ai/agent-loop.js === 8 (actual: ' + setTimeoutCount + ')');
-
-  var iterCount = (agentLoopSrc.match(/session\._nextIterationTimer\s*=\s*setTimeout/g) || []).length;
-  ok(iterCount === 4,
-     'Part 9.2 -- INV-04 4 deferred-iterator schedule patterns intact (actual: ' + iterCount + ')');
-
-  // Awk-scan equivalent: walk source line-by-line; find each setTimeout(function...) lambda;
-  // scan its body until matching `}, N)` close; assert NO recordVisualSessionTick or recordDispatch
-  // token within any lambda body.
-  var agentLoopLines = agentLoopSrc.split('\n');
-  var visualTickInLambda = false;
-  var dispatchInLambda = false;
-  for (var li = 0; li < agentLoopLines.length; li++) {
-    if (/setTimeout\(function/.test(agentLoopLines[li])) {
-      for (var lj = li; lj < Math.min(li + 80, agentLoopLines.length); lj++) {
-        if (agentLoopLines[lj].indexOf('recordVisualSessionTick') !== -1) {
-          visualTickInLambda = true; break;
-        }
-        if (agentLoopLines[lj].indexOf('recordDispatch') !== -1) {
-          dispatchInLambda = true; break;
-        }
-        if (/^\s*}, \d+\)/.test(agentLoopLines[lj])) break;
-      }
-    }
-  }
-  ok(visualTickInLambda === false,
-     'Part 9.3 -- awk-scan: ZERO recordVisualSessionTick inside any setTimeout lambda body');
-  ok(dispatchInLambda === false,
-     'Part 9.4 -- awk-scan: ZERO recordDispatch inside any setTimeout lambda body');
+  // Parts 9.1-9.4 held ai/agent-loop.js to its setTimeout-chained iterator
+  // (INV-04). That loop is gone and INV-04 is superseded (see
+  // .planning/research/autopilot-harness/DECISIONS.md).
 
   var latticePinSrc = fs.readFileSync('.planning/LATTICE-PIN.md', 'utf8');
   var publicPin = validatePublicLatticePin(process.cwd());

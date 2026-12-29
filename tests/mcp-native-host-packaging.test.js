@@ -43,6 +43,7 @@ const knownSections = new Set([
 
 const bundledProductionDependencies = Object.freeze([
   '@modelcontextprotocol/sdk',
+  'qrcode',
   'smol-toml',
   'strip-json-comments',
   'ws',
@@ -52,6 +53,7 @@ const bundledProductionDependencies = Object.freeze([
 
 const exactProductionDependencies = Object.freeze({
   '@modelcontextprotocol/sdk': '1.32.2',
+  qrcode: '1.5.4',
   'smol-toml': '1.9.1',
   'strip-json-comments': '5.0.3',
   ws: '8.23.0',
@@ -1075,8 +1077,9 @@ function testWorkflowContracts() {
     /runtime-payload:/,
     /ubuntu-latest, macos-latest/,
     /mcp-native-host-packaging\.test\.js --section workflow-and-pack/,
-    // all-green waits for every job, the vault's KeePassXC interop job included.
-    /needs: \[extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop\]/,
+    // all-green waits for every job, the planted faults, the vault's KeePassXC interop job and the Android app included,
+    // and runs whatever they did, so that a failed one cannot skip it.
+    /needs: \[extension, autopilot-faults, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop, changes, android\]\n(?: +#.*\n)* +if: always\(\)\n/,
   ]) {
     assert.match(ciSource, pattern);
   }

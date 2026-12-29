@@ -10,7 +10,6 @@ export interface BlogPost {
   readonly path: string;
   readonly published: string;
   readonly readingMinutes: number;
-  readonly shortLabel: () => string;
   readonly kicker: () => string;
   readonly title: () => string;
   readonly dek: () => string;
@@ -33,6 +32,3 @@ export const BLOG_POSTS: readonly BlogPost[] = [
   ...EDITORIAL_POSTS,
   GROK_POST,
 ];
-
-export const FOOTER_POST_COUNT = 3;
-export const FOOTER_POSTS = BLOG_POSTS.slice(0, FOOTER_POST_COUNT);

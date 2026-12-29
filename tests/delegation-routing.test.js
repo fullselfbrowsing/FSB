@@ -10,11 +10,11 @@ const enginePath = path.join(repoRoot, 'extension', 'ai', 'engine-config.js');
 const configPath = path.join(repoRoot, 'extension', 'config', 'config.js');
 const delegationProvidersPath = path.join(repoRoot, 'extension', 'utils', 'delegation-providers.js');
 const preflightPath = path.join(repoRoot, 'extension', 'utils', 'delegation-preflight.js');
-const sidepanelPath = path.join(repoRoot, 'extension', 'ui', 'sidepanel.js');
+const headsUpPath = path.join(repoRoot, 'extension', 'utils', 'heads-up-controller.js');
 const backgroundPath = path.join(repoRoot, 'extension', 'background.js');
 const delegationProvidersSource = fs.readFileSync(delegationProvidersPath, 'utf8');
 const preflightSource = fs.readFileSync(preflightPath, 'utf8');
-const sidepanelSource = fs.readFileSync(sidepanelPath, 'utf8');
+const headsUpSource = fs.readFileSync(headsUpPath, 'utf8');
 const backgroundSource = fs.readFileSync(backgroundPath, 'utf8');
 const SECTION_ARGUMENT_INDEX = process.argv.indexOf('--section');
 const SELECTED_SECTION = SECTION_ARGUMENT_INDEX === -1
@@ -212,13 +212,13 @@ function runCodexRetirementPreflightContract() {
 
 function sentDelegationRequestSource(messageType) {
   const marker = `type: '${messageType}'`;
-  const markerIndex = sidepanelSource.indexOf(marker);
+  const markerIndex = headsUpSource.indexOf(marker);
   assert.notEqual(markerIndex, -1, `${messageType} request exists`);
-  const startIndex = sidepanelSource.lastIndexOf('_sendDelegationCommand({', markerIndex);
-  const endIndex = sidepanelSource.indexOf('});', markerIndex);
+  const startIndex = headsUpSource.lastIndexOf('deps.dispatch({', markerIndex);
+  const endIndex = headsUpSource.indexOf('})', markerIndex);
   assert.notEqual(startIndex, -1, `${messageType} request has a send boundary`);
   assert.notEqual(endIndex, -1, `${messageType} request has a closing boundary`);
-  return sidepanelSource.slice(startIndex, endIndex + 3);
+  return headsUpSource.slice(startIndex, endIndex + 2);
 }
 
 function runImmediateStartIdentityContract() {
@@ -235,12 +235,12 @@ function runImmediateStartIdentityContract() {
   assert.match(
     delegatedStart,
     /fsbDelegationHasExactKeys\(request, \['challengeId', 'task', 'type'\]\)/,
-    'side-panel start input remains exact and provider-free'
+    'the start command remains exact and provider-free'
   );
   assert.doesNotMatch(
     delegatedStart,
     /request\.(?:acceptedIdentity|providerId|adapterId|providerLabel|profileVersion|authState|billingKind|compatibility)/,
-    'side-panel request fields never become provider or identity authority'
+    'request fields never become provider or identity authority'
   );
   assert.match(
     delegatedStart,
@@ -302,7 +302,7 @@ function runImmediateStartIdentityContract() {
     assert.doesNotMatch(
       sentDelegationRequestSource(messageType),
       forbiddenRequestAuthority,
-      `${messageType} side-panel request remains intent-only`
+      `${messageType} request from the bar remains intent-only`
     );
   }
 }
@@ -322,9 +322,9 @@ async function main() {
   const legacyModes = {
     autopilot: {
       name: 'autopilot',
-      description: 'User-initiated automation from popup or sidepanel',
+      description: 'User-initiated automation from the bar on the page',
       safetyLimits: { maxIterations: 500, costLimit: 2, timeLimit: 600000 },
-      uiFeedbackChannel: 'popup-sidepanel',
+      uiFeedbackChannel: 'page-bar',
       animatedHighlights: true
     },
     'mcp-manual': {
@@ -360,7 +360,7 @@ async function main() {
     name: 'delegated',
     description: 'Local agent provider driving FSB browser tools',
     safetyLimits: { wallClockMs: 2700000, eventSilenceMs: 120000 },
-    uiFeedbackChannel: 'popup-sidepanel',
+    uiFeedbackChannel: 'page-bar',
     animatedHighlights: true
   });
   assert.equal(
@@ -530,7 +530,9 @@ async function main() {
   }, 'future UI fixture pins the approved safety scope and confirmation restore promise');
   assert.doesNotMatch(JSON.stringify(futureConsentUiContract), /\b(?:faster|free|unlimited)\b/i);
 
-  const apiProviders = ['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'];
+  // The settings' own list, so that a provider people can pick is never refused as they send a task.
+  const apiProviders = require(configPath).FsbSettingsSchema.PROVIDERS;
+  assert.ok(apiProviders.includes('fsb') && apiProviders.length >= 8, 'the settings offer Complimentary Credits and the seven others');
   for (const modelProvider of apiProviders) {
     for (const agentProviderId of ['', 'claude-code', 'codex', 'opencode']) {
       const input = {

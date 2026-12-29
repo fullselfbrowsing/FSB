@@ -24,7 +24,10 @@ const providers = require(helperPath);
 const optionsSource = fs.readFileSync(optionsPath, 'utf8');
 const universalProviderSource = fs.readFileSync(universalProviderPath, 'utf8');
 
+// 'fsb' is the FSB free trial: first in the list, and what an install that
+// saved no provider reads as.
 const apiIds = [
+  'fsb',
   'xai',
   'gemini',
   'openai',
@@ -69,7 +72,7 @@ for (const providerId of ['', 'cursor', 'gemini-cli', '__proto__', null, undefin
 
 assert.deepEqual(providers.normalizeSettings({}), {
   providerKind: 'api',
-  modelProvider: 'xai',
+  modelProvider: 'fsb',
   agentProviderId: '',
   requiresProviderReselection: false,
   retiredAgentProviderId: ''

@@ -2,13 +2,14 @@
   "published": "2026-12-02",
   "readingMinutes": 5,
   "sources": {
-    "primary": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/extension/manifest.json",
+    "primary": "https://github.com/fullselfbrowsing/FSB/blob/0c5c21550/extension/manifest.json",
     "architecture": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/mcp/README.md#architecture",
     "playwright": "https://playwright.dev/docs/browser-contexts",
     "cdp": "https://developer.chrome.com/blog/remote-debugging-port",
     "fuse": "https://github.com/fusengine/fuse-browser/blob/main/ROADMAP.md",
     "banner": "https://github.com/BannerBye/BannerBye/blob/HEAD/src/lib/cmp/trustarc.ts",
-    "webbrain": "https://github.com/webbrain-one/webbrain/pull/67"
+    "webbrain": "https://github.com/webbrain-one/webbrain/pull/67",
+    "hermes": "https://github.com/ivcained/surp-router/blob/a9cc408f1e55cbeab14d469c16c1de6e135f5ccb/features_page.py#L228-L231"
   },
   "permissions": [
     "activeTab",
@@ -17,13 +18,13 @@
     "unlimitedStorage",
     "tabs",
     "windows",
-    "sidePanel",
     "debugger",
     "webNavigation",
     "alarms",
     "clipboardWrite",
     "offscreen",
     "nativeMessaging",
+    "search",
     "system.memory",
     "<all_urls>"
   ],

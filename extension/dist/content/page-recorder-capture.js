@@ -1294,7 +1294,7 @@
           });
         }
       }
-      if (!cssText && !href) {
+      if (!cssText && !href && fallback) {
         cssText = sanitizeCssTextForSource(fallbackCssForScope(root));
         ownerKind = "fallback";
         fallback = { reason: "computed-fallback" };
@@ -1340,23 +1340,6 @@
         var source = sourceFromStyleSheetEntry(entries[i], scope, i, doc, root);
         sources.push(source);
         registerStyleSource(source, entries[i], doc, root);
-      }
-      if (!sources.length) {
-        var fallback = {
-          sourceId: makeStyleSourceId(scope, 0, "fallback", ""),
-          scope: cloneStyleScope(scope),
-          ownerKind: "fallback",
-          order: 0,
-          href: null,
-          media: "",
-          disabled: false,
-          cssText: sanitizeCssTextForSource(fallbackCssForScope(root)),
-          fallback: { reason: "computed-fallback" },
-          approxBytes: 0
-        };
-        fallback.approxBytes = wireByteLength(fallback.cssText || "");
-        sources.push(fallback);
-        registerStyleSource(fallback, null, doc, root);
       }
       styleScopeRoots.set(styleScopeKey(scope), { doc, root, scope: cloneStyleScope(scope) });
       return { sources, strategy: buildStyleStrategy("cssom", sources) };
@@ -2617,8 +2600,41 @@
         return Infinity;
       }
     }
-    function sidecarWireLength(value) {
-      return wireByteLength(value);
+    var LISTED_PARTS = ["shadowRoots", "frames", "stylesheets", "inlineStyles", "styleSources", "media"];
+    function createPayloadMeter() {
+      var entryLengths = /* @__PURE__ */ new Map();
+      var valueLengths = /* @__PURE__ */ new Map();
+      function entryLength(entry) {
+        if (!entryLengths.has(entry)) {
+          entryLengths.set(entry, wireByteLength(entry) || 4);
+        }
+        return entryLengths.get(entry);
+      }
+      function valueLength(key, value) {
+        if (LISTED_PARTS.indexOf(key) !== -1 && Array.isArray(value)) {
+          var listLength = 2 + Math.max(0, value.length - 1);
+          for (var i = 0; i < value.length; i++) listLength += entryLength(value[i]);
+          return listLength;
+        }
+        var known = valueLengths.get(key);
+        if (!known || known.value !== value) {
+          known = { value, length: wireByteLength(value) };
+          valueLengths.set(key, known);
+        }
+        return known.length;
+      }
+      function payloadLength(payload) {
+        var length = 1;
+        Object.keys(payload).forEach(function(key) {
+          var bytes = valueLength(key, payload[key]);
+          if (bytes) length += key.length + 4 + bytes;
+        });
+        return length;
+      }
+      return { entry: entryLength, payload: payloadLength };
+    }
+    function cloneWireLength(html, nodeIds) {
+      return wireByteLength(html) + wireByteLength(nodeIds) - 4;
     }
     function findCloneElementByNid(root, cloneToNid, nid) {
       if (!root || !cloneToNid || nid === void 0 || nid === null) return null;
@@ -2629,16 +2645,18 @@
       }
       return null;
     }
-    function markCloneNidTruncated(root, cloneToNid, nid, truncatedNodeIds) {
-      var cloneEl = findCloneElementByNid(root, cloneToNid, nid);
-      if (!cloneEl) return false;
+    function truncateCloneElement(cloneEl, cloneToNid, truncatedNodeIds) {
+      if (!cloneEl || !cloneEl.parentNode || !cloneToNid.get(cloneEl)) return null;
+      var htmlLength = wireByteLength(cloneEl.outerHTML);
+      var nodeIds = buildNodeIdSidecar(cloneEl, cloneToNid, false);
       var placeholder = replaceWithTruncatedPlaceholder(cloneEl, cloneToNid);
-      if (!placeholder) return false;
-      var placeholderNid = cloneToNid.get(placeholder) || nid;
-      if (placeholderNid && truncatedNodeIds && typeof truncatedNodeIds.add === "function") {
-        truncatedNodeIds.add(String(placeholderNid));
-      }
-      return true;
+      truncatedNodeIds.add(String(cloneToNid.get(placeholder)));
+      return {
+        nodeIds,
+        htmlBytes: htmlLength - wireByteLength(placeholder.outerHTML),
+        // Each id leaves with one comma; the array keeps its brackets.
+        nodeIdBytes: nodeIds.length ? wireByteLength(nodeIds) - 1 : 0
+      };
     }
     function truncatedPayloadForNid(doc, nid) {
       var placeholder = createTruncatedPlaceholder(doc || document);
@@ -2656,8 +2674,12 @@
       var keptShadowRoots = Array.isArray(shadowRoots) ? shadowRoots.slice() : [];
       var keptFrames = Array.isArray(frames) ? frames.slice() : [];
       var removed = 0;
+      var meter = createPayloadMeter();
+      var cloneLength = cloneWireLength(base.html, base.nodeIds);
       function currentWireLength() {
-        return wireByteLength(Object.assign({}, base, {
+        return cloneLength + meter.payload(Object.assign({}, base, {
+          html: "",
+          nodeIds: [],
           shadowRoots: keptShadowRoots,
           frames: keptFrames
         }));
@@ -2667,7 +2689,7 @@
         var largestIndex = -1;
         var largestLength = -1;
         for (var s = 0; s < keptShadowRoots.length; s++) {
-          var shadowLength = sidecarWireLength(keptShadowRoots[s]);
+          var shadowLength = meter.entry(keptShadowRoots[s]);
           if (shadowLength > largestLength) {
             largestLength = shadowLength;
             largestKind = "shadow";
@@ -2675,7 +2697,7 @@
           }
         }
         for (var f = 0; f < keptFrames.length; f++) {
-          var frameLength = sidecarWireLength(keptFrames[f]);
+          var frameLength = meter.entry(keptFrames[f]);
           if (frameLength > largestLength) {
             largestLength = frameLength;
             largestKind = "frame";
@@ -2692,10 +2714,17 @@
         } else {
           break;
         }
-        markCloneNidTruncated(clone, cloneToNid, ownerNid, truncatedNodeIds);
+        var saved = truncateCloneElement(
+          findCloneElementByNid(clone, cloneToNid, ownerNid),
+          cloneToNid,
+          truncatedNodeIds
+        );
+        if (saved) cloneLength -= saved.htmlBytes + saved.nodeIdBytes;
         removed++;
         base.truncated = true;
         base.missingDescendants = (base.missingDescendants || 0) + 1;
+      }
+      if (removed) {
         base.html = clone && clone.innerHTML ? clone.innerHTML : base.html;
         base.nodeIds = buildNodeIdSidecar(clone, cloneToNid, false);
       }
@@ -2729,58 +2758,72 @@
       if (Array.isArray(next.media)) {
         next.media = next.media.slice();
       }
-      while (wireByteLength(next) > snapshotBudgetBytes && next.inlineStyles.length) {
+      var meter = createPayloadMeter();
+      while (meter.payload(next) > snapshotBudgetBytes && next.inlineStyles.length) {
         next.inlineStyles.pop();
         markSnapshotPayloadTruncated(next);
       }
-      while (wireByteLength(next) > snapshotBudgetBytes && next.stylesheets.length) {
+      while (meter.payload(next) > snapshotBudgetBytes && next.stylesheets.length) {
         next.stylesheets.pop();
         markSnapshotPayloadTruncated(next);
       }
-      while (wireByteLength(next) > snapshotBudgetBytes && Array.isArray(next.styleSources) && next.styleSources.length) {
+      while (meter.payload(next) > snapshotBudgetBytes && Array.isArray(next.styleSources) && next.styleSources.length) {
         next.styleSources.pop();
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > snapshotBudgetBytes && next.htmlStyle) {
+      if (meter.payload(next) > snapshotBudgetBytes && next.htmlStyle) {
         next.htmlStyle = "";
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > snapshotBudgetBytes && next.bodyStyle) {
+      if (meter.payload(next) > snapshotBudgetBytes && next.bodyStyle) {
         next.bodyStyle = "";
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > snapshotBudgetBytes && Object.keys(next.htmlAttrs).length) {
+      if (meter.payload(next) > snapshotBudgetBytes && Object.keys(next.htmlAttrs).length) {
         next.htmlAttrs = {};
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > snapshotBudgetBytes && Object.keys(next.bodyAttrs).length) {
+      if (meter.payload(next) > snapshotBudgetBytes && Object.keys(next.bodyAttrs).length) {
         next.bodyAttrs = {};
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > snapshotBudgetBytes && next.title) {
+      if (meter.payload(next) > snapshotBudgetBytes && next.title) {
         next.title = "";
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > snapshotBudgetBytes && next.url) {
+      if (meter.payload(next) > snapshotBudgetBytes && next.url) {
         next.url = "";
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > snapshotBudgetBytes && clone && cloneToNid) {
+      if (meter.payload(next) > snapshotBudgetBytes && clone && cloneToNid) {
         var cloneEls = cloneElementsWithNodeIds(clone, cloneToNid);
-        for (var i = cloneEls.length - 1; i >= 0 && wireByteLength(next) > snapshotBudgetBytes; i--) {
-          var nid = cloneToNid.get(cloneEls[i]);
-          if (markCloneNidTruncated(clone, cloneToNid, nid, truncatedNodeIds)) {
-            next.html = clone.innerHTML || "";
-            next.nodeIds = buildNodeIdSidecar(clone, cloneToNid, false);
-            next.shadowRoots = collectShadowRootPayloads(document.body, next.nodeIds, truncatedNodeIds);
-            next.frames = collectFramePayloads(document.body, cloneToNid, truncatedNodeIds);
-            pruneMediaToNodeIds(next);
+        var cloneLength = cloneWireLength(next.html, next.nodeIds);
+        var hasSidecars = next.shadowRoots.length > 0 || next.frames.length > 0;
+        var liveNodeIds = new Set(next.nodeIds.map(String));
+        var currentWireLength = function() {
+          return cloneLength + meter.payload(Object.assign({}, next, { html: "", nodeIds: [] }));
+        };
+        for (var i = cloneEls.length - 1; i >= 0 && currentWireLength() > snapshotBudgetBytes; i--) {
+          var saved = truncateCloneElement(cloneEls[i], cloneToNid, truncatedNodeIds);
+          if (saved) {
+            cloneLength -= saved.htmlBytes + saved.nodeIdBytes;
+            if (hasSidecars) {
+              next.nodeIds = buildNodeIdSidecar(clone, cloneToNid, false);
+              next.shadowRoots = collectShadowRootPayloads(document.body, next.nodeIds, truncatedNodeIds);
+              next.frames = collectFramePayloads(document.body, cloneToNid, truncatedNodeIds);
+            }
+            saved.nodeIds.forEach(function(nid) {
+              liveNodeIds.delete(String(nid));
+            });
+            keepMediaIn(next, liveNodeIds);
             next.missingDescendants = (next.missingDescendants || 0) + 1;
             markSnapshotPayloadTruncated(next);
           }
         }
+        next.html = clone.innerHTML || "";
+        next.nodeIds = buildNodeIdSidecar(clone, cloneToNid, false);
       }
-      if (wireByteLength(next) > messageLimitBytes) {
+      if (meter.payload(next) > messageLimitBytes) {
         next.html = "";
         next.nodeIds = [];
         next.shadowRoots = [];
@@ -2805,8 +2848,12 @@
       var ids = Array.isArray(payload.nodeIds) ? payload.nodeIds : [];
       var live = /* @__PURE__ */ new Set();
       for (var i = 0; i < ids.length; i++) live.add(String(ids[i]));
+      keepMediaIn(payload, live);
+    }
+    function keepMediaIn(payload, liveNodeIds) {
+      if (!payload || !Array.isArray(payload.media)) return;
       payload.media = payload.media.filter(function(m) {
-        return m && live.has(String(m.nid));
+        return m && liveNodeIds.has(String(m.nid));
       });
     }
     var TOKEN_PARAM_DENYLIST = {
@@ -3441,18 +3488,16 @@
             }
           }
         }
-        html = clone.innerHTML;
-        if (wireByteLength(html) > snapshotBudgetBytes) {
+        var htmlLength = wireByteLength(clone.innerHTML);
+        if (htmlLength > snapshotBudgetBytes) {
           var cloneEls2 = cloneElementsWithNodeIds(clone, cloneToNid);
-          for (var u = cloneEls2.length - 1; u >= 0 && wireByteLength(clone.innerHTML) > snapshotBudgetBytes; u--) {
-            var placeholder2 = replaceWithTruncatedPlaceholder(cloneEls2[u], cloneToNid);
-            if (placeholder2) {
-              var placeholderNid2 = cloneToNid.get(placeholder2);
-              if (placeholderNid2) truncatedNodeIds.add(String(placeholderNid2));
+          for (var u = cloneEls2.length - 1; u >= 0 && htmlLength > snapshotBudgetBytes; u--) {
+            var saved2 = truncateCloneElement(cloneEls2[u], cloneToNid, truncatedNodeIds);
+            if (saved2) {
+              htmlLength -= saved2.htmlBytes;
               missingDescendants++;
             }
           }
-          html = clone.innerHTML;
         }
       }
       html = clone.innerHTML;
@@ -4014,6 +4059,8 @@
     }
     function sendMutationDiffs(diffs, options) {
       var chunk = [];
+      var chunkLength = 0;
+      var emptyLength = wireByteLength(mutationPayloadForBudget([], options));
       for (var i = 0; i < diffs.length; i++) {
         var originalDiff = diffs[i];
         var diff = boundMutationDiffForBudget(originalDiff, options);
@@ -4025,20 +4072,19 @@
           }
           continue;
         }
-        var singlePayload = mutationPayloadForBudget([diff], options);
-        if (wireByteLength(singlePayload) > messageLimitBytes) {
+        var diffLength = wireByteLength(diff);
+        if (emptyLength + diffLength > messageLimitBytes) {
           logger.warn("[DOM Stream] mutation diff dropped over budget", {
             op: diff && diff.op ? diff.op : ""
           });
           continue;
         }
-        var nextChunk = chunk.concat([diff]);
-        if (chunk.length && wireByteLength(mutationPayloadForBudget(nextChunk, options)) > messageLimitBytes) {
+        if (chunk.length && chunkLength + 1 + diffLength > messageLimitBytes) {
           safeSend(STREAM.MUTATIONS, mutationPayloadForBudget(chunk, options));
-          chunk = [diff];
-        } else {
-          chunk = nextChunk;
+          chunk = [];
         }
+        chunkLength = chunk.length ? chunkLength + 1 + diffLength : emptyLength + diffLength;
+        chunk.push(diff);
       }
       if (chunk.length) {
         safeSend(STREAM.MUTATIONS, mutationPayloadForBudget(chunk, options));

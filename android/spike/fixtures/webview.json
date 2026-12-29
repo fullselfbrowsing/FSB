@@ -1,0 +1,54 @@
+{
+  "id": "webview",
+  "framework": "WebView",
+  "packageName": "com.example.web",
+  "appLabel": "Web",
+  "activity": ".Main",
+  "windowId": 15,
+  "viewport": { "width": 1080, "height": 2400 },
+  "nodes": [
+    {
+      "windowId": 15,
+      "className": "android.webkit.WebView",
+      "resourceId": "",
+      "text": "",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": { "left": 0, "top": 0, "right": 1080, "bottom": 2400 },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "children": [
+        {
+          "windowId": 15,
+          "className": "android.widget.EditText",
+          "resourceId": "com.example.web:id/email",
+          "text": "Email",
+          "contentDescription": "",
+          "uniqueId": "chromium-7",
+          "boundsInScreen": { "left": 40, "top": 300, "right": 1000, "bottom": 420 },
+          "isClickable": true,
+          "isLongClickable": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isPassword": false,
+          "isScrollable": false,
+          "isSelected": false,
+          "isVisibleToUser": true,
+          "children": []
+        }
+      ]
+    }
+  ]
+}

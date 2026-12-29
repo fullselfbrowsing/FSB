@@ -15,7 +15,9 @@ import type { BrowserKind, BrowserRosterEntry } from './types.js';
 
 export const BROWSER_KEY_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
-const BROWSER_KINDS: readonly BrowserKind[] = ['chrome', 'safari'];
+const BROWSER_KINDS: readonly BrowserKind[] = ['chrome', 'safari', 'android'];
+// Every phone's key starts with this, as every key starts with its kind.
+const PHONE_KEY_PREFIX = 'android-';
 const INSTALL_ID_MIN_LENGTH = 8;
 // How much of an install id a key shows, shortest first. A longer one is used
 // only when a shorter one already names a different install.
@@ -23,7 +25,21 @@ const KEY_ID_LENGTHS = [8, 12, 16, 24] as const;
 const KEY_SUFFIX_LIMIT = 9;
 
 export function isBrowserKind(value: unknown): value is BrowserKind {
-  return value === 'chrome' || value === 'safari';
+  return value === 'chrome' || value === 'safari' || value === 'android';
+}
+
+/**
+ * What a caller is told when it names no browser and only phones are
+ * attached. A phone is never chosen for such a call (pickDefaultBrowser), so
+ * the caller has to name it.
+ */
+export const PHONE_ONLY_HINT = 'Only a phone is connected, and a phone is never chosen for a call that names no browser. '
+  + 'Call list_tabs or open_tab with browser: "android" to work on the phone.';
+
+/** Whether something is attached and every key of it is a phone's. */
+export function onlyPhonesConnected(connectedBrowsers: readonly string[]): boolean {
+  return connectedBrowsers.length > 0
+    && connectedBrowsers.every((key) => key.startsWith(PHONE_KEY_PREFIX));
 }
 
 /**
@@ -164,6 +180,14 @@ export function lastFocusedBrowser(roster: readonly BrowserRosterEntry[]): strin
  * another profile.
  */
 export function pickDefaultBrowser(roster: readonly BrowserRosterEntry[]): string | null {
+  // A phone is never the default. It is left out before the pick, so with
+  // only phones attached there is no default at all. (Making a phone the
+  // default when it is alone would be a change to this one line.)
+  return pickAmong(roster.filter((entry) => entry.kind !== 'android'));
+}
+
+/** The pick itself, among the entries it is given. A kind's own list goes through here. */
+function pickAmong(roster: readonly BrowserRosterEntry[]): string | null {
   if (roster.length === 0) return null;
   const chromium = roster.filter((entry) => entry.kind === 'chrome');
   const ofKind = chromium.length > 0 ? chromium : roster;
@@ -207,7 +231,9 @@ export function matchBrowser(
   if (!BROWSER_KINDS.includes(name as BrowserKind)) return null;
   const own = currentOfKind(name, current);
   if (own) return roster.some((entry) => entry.key === own) ? own : null;
-  return pickDefaultBrowser(roster.filter((entry) => entry.kind === name));
+  // The pick among that kind alone, so "android" finds a phone although a
+  // phone is never the default.
+  return pickAmong(roster.filter((entry) => entry.kind === name));
 }
 
 export function resolveBrowser(call: BrowserCall): BrowserRoute {
@@ -300,7 +326,13 @@ export function resolveBrowser(call: BrowserCall): BrowserRoute {
   if (configured) return decided(configured);
 
   // 5. Nothing ties the call to a browser.
-  return { ok: true, browser: pickDefaultBrowser(call.roster) };
+  const chosen = pickDefaultBrowser(call.roster);
+  // Something is attached and none of it can be the default: only phones.
+  // The call is refused here and told what is attached, so nothing is sent.
+  if (chosen === null) {
+    return { ok: false, code: 'BROWSER_NOT_CONNECTED', browser: null, connectedBrowsers: connected };
+  }
+  return { ok: true, browser: chosen };
 }
 
 // The query parameter of the HTTP MCP endpoint that names the browser a
@@ -328,6 +360,7 @@ export function browserRouteFailure(route: Extract<BrowserRoute, { ok: false }>)
   };
   if (route.tabId !== undefined) failure.tabId = route.tabId;
   if (route.candidates) failure.candidates = route.candidates;
+  if (route.browser === null && onlyPhonesConnected(route.connectedBrowsers)) failure.hint = PHONE_ONLY_HINT;
   return failure;
 }
 
@@ -342,8 +375,11 @@ export function tabIdsIn(result: Record<string, unknown> | null | undefined): nu
   add(result.activeTabId);
   const tab = result.tab;
   if (tab && typeof tab === 'object') add((tab as Record<string, unknown>).id);
-  if (Array.isArray(result.tabs)) {
-    for (const entry of result.tabs.slice(0, 2000)) {
+  // orphanTabs: tabs another agent opened and left, which list_tabs offers
+  // for close_tab or a takeover. A later call on one goes to the same browser.
+  for (const list of [result.tabs, result.orphanTabs]) {
+    if (!Array.isArray(list)) continue;
+    for (const entry of list.slice(0, 2000)) {
       if (!entry || typeof entry !== 'object') continue;
       add((entry as Record<string, unknown>).id);
       add((entry as Record<string, unknown>).tabId);

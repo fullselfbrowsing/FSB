@@ -18,6 +18,7 @@ import {
   AfterRenderRef,
   Component,
   ElementRef,
+  HostListener,
   InjectionToken,
   Injector,
   LOCALE_ID,
@@ -32,6 +33,7 @@ import {
 import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Title, Meta } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import type { ScriptableChartContext } from 'chart.js';
 import { Subscription } from 'rxjs';
 
 import { clearPublicHead } from '../../core/seo/locale-seo';
@@ -44,6 +46,8 @@ import {
   GitHubStarsStats,
   StatsViewId,
 } from '../../core/stats/github-stats.types';
+import { ChartRange, DAY, point, tokenChartPoints } from '../../core/stats/chart-range';
+import { ChartExplorerComponent, chartNotePlugin, chartResizePlugin } from './chart-explorer.component';
 import { FSBTelemetryService } from '../../core/stats/fsb-telemetry.service';
 import {
   DatasetState as FSBDatasetState,
@@ -102,18 +106,10 @@ interface AccessibleDatum {
   value: string;
 }
 
-// Redesigned fan-picker tab item -- `dy` is a vertical arc offset (px) so the
-// non-active tabs read as a fanned-out arc rather than a flat list.
-interface FanItem {
-  id: AnyViewId;
-  label: string;
-  dy: number;
-}
-
 @Component({
   selector: 'app-stats-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, LanguagePickerComponent],
+  imports: [CommonModule, RouterLink, LanguagePickerComponent, ChartExplorerComponent],
   templateUrl: './stats-page.component.html',
   styleUrl: './stats-page.component.scss',
 })
@@ -150,16 +146,8 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   private sourceStates: StatsSourceStateMap = initialStatsSourceStates();
   private chartLibraryState: 'loading' | 'ready' | 'error' = 'loading';
 
-  // Fan-picker UI state (redesign) -- fanOpen drives the hover-expanded side
-  // menus, tabPulse is a brief "pop" on the newly-selected center pill, and
-  // frozenView keeps the fan's split stable while it collapses so it doesn't
-  // visibly reshuffle to the new selection's neighbors mid-fade.
-  fanOpen = false;
-  tabPulse = false;
-  private frozenView: AnyViewId | null = null;
-  private tabsHoverTimer?: ReturnType<typeof setTimeout>;
-  private tabsCloseTimer?: ReturnType<typeof setTimeout>;
-  private pulseTimer?: ReturnType<typeof setTimeout>;
+  @ViewChild('viewPicker') private viewPicker?: ElementRef<HTMLElement>;
+  pickerOpen = false;
 
   // Latest dataset snapshots, populated from subject subscriptions. We keep
   // these as fields (not signals) because the redraw cycle is driven by
@@ -171,6 +159,51 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   // reads `fsbHeadline` getter for the live headline row above the chart card.
   private latestFsbHeadline: FSBTelemetryHeadline | null = null;
   private latestFsbSeries: FSBTelemetrySeries | null = null;
+
+  @ViewChild(ChartExplorerComponent) private explorer?: ChartExplorerComponent;
+  private readonly ranges = {
+    'stars-cumulative': new ChartRange(),
+    'commits-cumulative': new ChartRange(),
+    'fsb-tokens': new ChartRange(30, DAY),
+  };
+
+  get lineRange() {
+    const view = this.selectedView;
+    return view === 'stars-cumulative' || view === 'commits-cumulative' || view === 'fsb-tokens'
+      ? this.ranges[view] : undefined;
+  }
+
+  private sessionSummary: FSBTelemetryHeadline['session_tokens'];
+
+  // Live totals and recent task days must reconcile independently of the
+  // browser-call archive, which is used only for earlier chart dates.
+  private verifiedSessionTokens(summary: FSBTelemetryHeadline['session_tokens']) {
+    if (summary?.version !== 1 || !summary.since) return;
+    const { cumulative, last_24h, d30, since } = summary;
+    if (!Array.isArray(d30) || !d30.length || d30.length > 30) return;
+    const count = (value: number) => Number.isSafeInteger(value) && value >= 0;
+    for (const bucket of [cumulative, last_24h]) {
+      if (!bucket || !count(bucket.tokens)) return;
+      for (const group of [bucket.by_client, bucket.by_task_type, bucket.by_source]) {
+        if (!group || typeof group !== 'object' || Array.isArray(group)) return;
+        const values = Object.values(group);
+        if (!values.every(count) || values.reduce((sum, n) => sum + n, 0) !== bucket.tokens) return;
+      }
+    }
+    if (last_24h.tokens > cumulative.tokens) return;
+    let total = 0;
+    let previous = '';
+    for (const point of d30) {
+      if (!point || !count(point.session_tokens) || !/^\d{4}-\d{2}-\d{2}$/.test(point.day_utc) ||
+          point.day_utc <= previous || point.day_utc < since) return;
+      const date = new Date(point.day_utc);
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== point.day_utc) return;
+      previous = point.day_utc;
+      total += point.session_tokens;
+    }
+    if (total > cumulative.tokens || (d30[0].day_utc === since && total !== cumulative.tokens)) return;
+    return summary;
+  }
 
   get fsbHeadline(): FSBTelemetryHeadline | null {
     return this.latestFsbHeadline;
@@ -260,6 +293,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       case 'commits-cumulative':
         return $localize`:@@stats.chart.commits.aria:Cumulative repository commits over time`;
       case 'fsb-tokens':
+        if (!this.lineRange?.initial) return this.activeViewLabel;
         return $localize`:@@stats.chart.tokens.aria:FSB token usage over the last 30 days`;
       case 'fsb-popular-mcp':
         return $localize`:@@stats.chart.mcp.aria:Share of tracked MCP clients`;
@@ -268,31 +302,26 @@ export class StatsPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  // A cursor move does not change the visible dates. Reuse their formatted
+  // values instead of reformatting hundreds of points on every pointer event.
+  private accessibleLine?: { points: ChartRange['visible']; rows: AccessibleDatum[] };
+
   get accessibleChartData(): readonly AccessibleDatum[] {
-    switch (this.selectedView) {
-      case 'stars-cumulative':
-        return (this.latestStars?.history ?? []).map((point) => ({
-          label: point.day_utc,
-          value: this.fmtNum(point.total),
-        }));
-      case 'commits-cumulative':
-        return (this.latestCommits?.history ?? []).map((point) => ({
-          label: point.day_utc,
-          value: this.fmtNum(point.total),
-        }));
-      case 'fsb-tokens':
-        return (this.latestFsbSeries?.d30 ?? []).map((point) => ({
-          label: point.day_utc,
-          value: this.fmtBig(point.tokens),
-        }));
-      case 'fsb-popular-mcp':
-        return (this.latestFsbHeadline?.popular_mcp_clients ?? []).map((item) => ({
-          label: this.displayLabel(item.label),
-          value: this.fmtNum(item.uniq),
-        }));
-      default:
-        return [];
+    const range = this.lineRange;
+    if (range) {
+      if (this.accessibleLine?.points === range.visible) return this.accessibleLine.rows;
+      const rows = range.visible.map(({ x, y, note }) => ({
+        label: new Date(x).toISOString().slice(0, 10),
+        value: this.fmtNum(y) + (note ? ' · ' + note : ''),
+      }));
+      this.accessibleLine = {points: range.visible, rows};
+      return rows;
     }
+    if (this.selectedView !== 'fsb-popular-mcp') return [];
+    return (this.latestFsbHeadline?.popular_mcp_clients ?? []).map((item) => ({
+      label: this.displayLabel(item.label),
+      value: this.fmtNum(item.uniq),
+    }));
   }
 
   // The server emits geographic identifiers ('DE', 'US-CA', 'US-CA/San Jose')
@@ -361,8 +390,11 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       }
       case 'fsb-tokens':
         return [
-          { label: $localize`:@@stats.metric.tokensLifetime:tokens`, value: this.fmtBig(headline?.tokens_total_lifetime ?? 0) },
-          { label: $localize`:@@stats.metric.tokens24h:tokens (24h)`, value: this.fmtBig(headline?.tokens_24h ?? 0) },
+          {
+            label: $localize`:@@stats.metric.tokensLifetime:tokens`,
+            value: this.sessionSummary ? this.fmtBig(this.sessionSummary.cumulative.tokens) : '—',
+          },
+          { label: $localize`:@@stats.metric.tokens24h:tokens (24h)`, value: this.formattedFsbTokens },
         ];
       case 'fsb-popular-mcp': {
         const list = headline?.popular_mcp_clients ?? [];
@@ -398,7 +430,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   }
 
   get formattedFsbTokens(): string {
-    return this.fmtBig(this.latestFsbHeadline?.tokens_24h ?? 0);
+    return this.sessionSummary ? this.fmtBig(this.sessionSummary.last_24h.tokens) : '—';
   }
 
   get activeViewLabel(): string {
@@ -431,12 +463,8 @@ export class StatsPageComponent implements OnInit, OnDestroy {
     return this.latestFsbHeadline?.popular_regions ?? [];
   }
 
-  get fanItemsLeft(): readonly FanItem[] {
-    return this.computeFanSplit().left;
-  }
-
-  get fanItemsRight(): readonly FanItem[] {
-    return this.computeFanSplit().right;
+  get otherViews(): readonly ViewOption[] {
+    return this.views.filter(view => view.id !== this.selectedView);
   }
 
   // Chart.js Chart class -- captured from the dynamic import inside
@@ -522,67 +550,54 @@ export class StatsPageComponent implements OnInit, OnDestroy {
     this.stopGlobe?.();
     this.stopGlobe = undefined;
     this.cancelPendingViewRedraw();
-    clearTimeout(this.tabsHoverTimer);
-    clearTimeout(this.tabsCloseTimer);
-    clearTimeout(this.pulseTimer);
     this.meta.removeTag('name="robots"');
   }
 
   setView(id: AnyViewId): void {
-    clearTimeout(this.tabsHoverTimer);
-    clearTimeout(this.tabsCloseTimer);
-    clearTimeout(this.pulseTimer);
-    if (this.selectedView === id) {
-      // Re-selecting the active view is only reachable from the collapsing
-      // fan while frozenView is set; the pulseTimer just cleared above was
-      // due to reset that state, so reset it here or the fan stays keyed on
-      // the stale frozenView until the next real view change.
-      this.fanOpen = false;
-      this.tabPulse = false;
-      this.frozenView = null;
-      return;
-    }
+    this.pickerOpen = false;
+    if (this.selectedView === id) return;
     this.clearChartRenderError(id);
-    this.frozenView = this.selectedView;
     this.selectedView = id;
-    this.fanOpen = false;
-    this.tabPulse = true;
-    this.pulseTimer = setTimeout(() => {
-      this.tabPulse = false;
-      this.frozenView = null;
-    }, 360);
-    // Defer one frame so Angular can apply the active globe/tab classes before
-    // canvas measurements run.
     this.scheduleViewRedraw();
   }
 
-  selectFanView(id: AnyViewId): void {
+  selectView(id: AnyViewId): void {
+    // Move focus before Angular removes the selected option from the list.
+    if (!this.focusIsElsewhere()) this.activeViewButton?.nativeElement.focus({ preventScroll: true });
     this.setView(id);
-    // Keyboard activation otherwise leaves focus on a fan item that becomes
-    // visibility:hidden as soon as setView() collapses the disclosure.
-    this.activeViewButton?.nativeElement.focus();
   }
 
-  onTabsEnter(): void {
-    clearTimeout(this.tabsCloseTimer);
-    clearTimeout(this.tabsHoverTimer);
-    this.tabsHoverTimer = setTimeout(() => {
-      this.fanOpen = true;
-    }, 100);
+  onPickerHover(event: PointerEvent): void {
+    if (event.pointerType === 'touch') return;
+    if (event.type === 'pointerenter') this.pickerOpen = true;
+    else if (!this.viewPicker?.nativeElement.querySelector(':focus-visible')) this.pickerOpen = false;
   }
 
-  onTabsLeave(): void {
-    clearTimeout(this.tabsHoverTimer);
-    clearTimeout(this.tabsCloseTimer);
-    this.tabsCloseTimer = setTimeout(() => {
-      this.fanOpen = false;
-    }, 250);
+  onPickerFocus(): void {
+    if (this.activeViewButton?.nativeElement.matches(':focus-visible')) this.pickerOpen = true;
   }
 
-  onTabsToggle(): void {
-    clearTimeout(this.tabsHoverTimer);
-    clearTimeout(this.tabsCloseTimer);
-    this.fanOpen = !this.fanOpen;
+  togglePicker(event: MouseEvent): void {
+    // A mouse click follows pointerenter. Keep the list visible under the pointer.
+    this.pickerOpen = (event as PointerEvent).pointerType === 'mouse' || !this.pickerOpen;
+  }
+
+  onPickerBlur(event: FocusEvent): void {
+    if (!this.viewPicker?.nativeElement.contains(event.relatedTarget as Node | null)) this.pickerOpen = false;
+  }
+
+  @HostListener('document:pointerdown', ['$event'])
+  onOutsidePress(event: PointerEvent): void {
+    if (this.pickerOpen && !this.viewPicker?.nativeElement.contains(event.target as Node)) this.pickerOpen = false;
+  }
+
+  @HostListener('document:keydown.escape')
+  closePicker(): void {
+    if (!this.pickerOpen) return;
+    if (this.viewPicker?.nativeElement.contains(this.doc.activeElement)) {
+      this.activeViewButton?.nativeElement.focus({ preventScroll: true });
+    }
+    this.pickerOpen = false;
   }
 
   onViewPickerKeydown(event: KeyboardEvent): void {
@@ -603,54 +618,15 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       case 'End':
         next = this.views.length - 1;
         break;
-      case 'Escape':
-        this.fanOpen = false;
-        event.preventDefault();
-        return;
       default:
         return;
     }
     event.preventDefault();
-    this.setView(this.views[next].id);
-    this.activeViewButton?.nativeElement.focus();
-  }
-
-  trackByView(_index: number, opt: ViewOption): string {
-    return opt.id;
+    this.selectView(this.views[next].id);
   }
 
   trackByMetric(index: number, metric: TabMetric): string {
     return `${metric.label}:${index}`;
-  }
-
-  // Balanced circular split: walks outward from the active view in both
-  // directions so both fans stay even regardless of which of the 5
-  // views is active, instead of dumping everything on one side when the
-  // active tab sits at either end of the list. Keyed on frozenView while a
-  // selection is collapsing so the folding list keeps its old tiles rather
-  // than reshuffling to the new selection's neighbors mid-fade.
-  private computeFanSplit(): { left: readonly FanItem[]; right: readonly FanItem[] } {
-    const activeId = this.frozenView ?? this.selectedView;
-    const idx = this.views.findIndex((v) => v.id === activeId);
-    const n = this.views.length;
-    const leftViews: ViewOption[] = [];
-    const rightViews: ViewOption[] = [];
-    for (let d = 1; d <= Math.floor(n / 2); d += 1) {
-      const rightIdx = (idx + d) % n;
-      const leftIdx = (((idx - d) % n) + n) % n;
-      rightViews.push(this.views[rightIdx]);
-      if (leftIdx !== rightIdx) leftViews.push(this.views[leftIdx]);
-    }
-    const maxLen = Math.max(leftViews.length, rightViews.length, 1);
-    const toFanItems = (list: ViewOption[]): FanItem[] =>
-      list.map((v, i) => this.fanItem(v, maxLen > 1 ? i / (maxLen - 1) : 0));
-    return { left: toFanItems(leftViews), right: toFanItems(rightViews) };
-  }
-
-  private fanItem(v: ViewOption, t: number): FanItem {
-    const ANGLE = Math.PI * 0.42;
-    const ARC = 20;
-    return { id: v.id, label: v.label, dy: -Math.round((1 - Math.cos(t * ANGLE)) * ARC) };
   }
 
   private fmtNum(value: number): string {
@@ -717,6 +693,8 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   private onFsbHeadlineUpdate(state: FSBDatasetState<FSBTelemetryHeadline>): void {
     if (state.kind === 'ready') {
       this.latestFsbHeadline = state.data;
+      this.sessionSummary = this.verifiedSessionTokens(state.data.session_tokens);
+      this.refreshTokenRange();
       this.onSourceState(
         'fsb-active',
         activeSnapshotDatasetState(state.data, state.availability)
@@ -731,10 +709,15 @@ export class StatsPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  private refreshTokenRange(): void {
+    const note = $localize`:@@stats.tokens.changeover:Token counts expanded from browser calls to whole tasks.`;
+    this.ranges['fsb-tokens'].setData(tokenChartPoints(this.sessionSummary, this.latestFsbSeries, note));
+  }
+
   private onFsbSeriesUpdate(state: FSBDatasetState<FSBTelemetrySeries>): void {
-    if (state.kind === 'ready') {
-      this.latestFsbSeries = state.data;
-    }
+    this.latestFsbSeries = state.kind === 'ready' ? state.data : null;
+    this.refreshTokenRange();
+    if (this.selectedView === 'fsb-tokens' && this.isViewRenderable) this.scheduleViewRedraw();
     this.onSourceState(
       'fsb-series',
       state.kind === 'ready' ? aggregateDatasetState(state.data, state.availability) : state
@@ -743,13 +726,12 @@ export class StatsPageComponent implements OnInit, OnDestroy {
 
   private onSourceUpdate(key: 'stars' | 'commits', state: DatasetState<unknown>): void {
     if (state.kind === 'ready') {
-    switch (key) {
-      case 'stars':
-          this.latestStars = state.data as GitHubStarsStats;
-        break;
-      case 'commits':
-          this.latestCommits = state.data as GitHubCommitsStats;
-        break;
+      if (key === 'stars') {
+        this.latestStars = state.data as GitHubStarsStats;
+        this.ranges['stars-cumulative'].setData(this.latestStars.history.map(p => point(p.day_utc, p.total)));
+      } else {
+        this.latestCommits = state.data as GitHubCommitsStats;
+        this.ranges['commits-cumulative'].setData(this.latestCommits.history.map(p => point(p.day_utc, p.total)));
       }
     }
     this.onSourceState(key, state);
@@ -861,6 +843,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       const config = this.buildChartConfig();
       if (!config) return;
       this.chartInstance = new this.ChartCtor(canvas, config);
+      this.explorer?.connect(this.chartInstance);
       this.clearChartRenderError(this.selectedView);
     } catch (err) {
       console.warn('[stats-page] chart render failed', err);
@@ -924,13 +907,20 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       }).format(numeric);
     };
     const animation = this.prefersReducedMotion ? false : { duration: 400 };
+    const range = this.lineRange;
     const lineOpts = {
       responsive: true,
       maintainAspectRatio: false,
       animation,
       parsing: false,
+      // Reserve the controls from the first frame. Narrow cards show dates
+      // above the timeline, so recompute the bottom inset on resize.
+      layout: {
+        padding: ({ chart }: ScriptableChartContext) =>
+          range?.extent ? { top: 44, bottom: chart.width <= 740 ? 56 : 44 } : 0,
+      },
       plugins: {
-        legend: { labels: { color: tokens.text } },
+        legend: { display: !range?.extent, labels: { color: tokens.text } },
         tooltip: {
           enabled: true,
           callbacks: {
@@ -942,9 +932,11 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       scales: {
         x: {
           type: 'linear',
+          min: range?.extent ? range.start : undefined,
+          max: range?.extent ? range.end : undefined,
           ticks: {
             color: tokens.muted,
-            maxTicksLimit: 8,
+            maxTicksLimit: range?.extent ? Math.min(8, 1 + range.span / DAY) : 8,
             callback: (value: unknown) => formatDate(value),
           },
           grid: { color: tokens.border },
@@ -965,82 +957,33 @@ export class StatsPageComponent implements OnInit, OnDestroy {
         tooltip: { enabled: true },
       },
     };
-    const point = (day: string, value: number): { x: number; y: number } => ({
-      x: Date.parse(`${day}T00:00:00Z`),
-      y: value,
-    });
-
+    if (range) {
+      const isTokens = this.selectedView === 'fsb-tokens';
+      const label = this.selectedView === 'stars-cumulative'
+        ? $localize`:@@stats.chart.cumulativeStars.legend:Cumulative stars`
+        : this.selectedView === 'commits-cumulative'
+          ? $localize`:@@stats.chart.cumulativeCommits.legend:Cumulative commits`
+          : $localize`:@@SHOWCASE_STATS_FSB_CHART_TOKENS_LEGEND:Tokens (last 30 days)`;
+      return {
+        type: 'line',
+        plugins: [...(isTokens ? [chartNotePlugin(range, tokens.primary)] : []), chartResizePlugin(() => this.explorer?.realign())],
+        data: {
+          datasets: [{
+            label,
+            data: range.drawn,
+            spanGaps: isTokens ? DAY : false,
+            borderColor: tokens.primary,
+            backgroundColor: tokens.primarySoft,
+            fill: true,
+            tension: 0.2,
+            pointRadius: range.drawn.length === 1 ? 3 : 0,
+            pointHitRadius: 8,
+          }],
+        },
+        options: lineOpts,
+      };
+    }
     switch (this.selectedView) {
-      case 'stars-cumulative': {
-        const series = this.latestStars?.history ?? [];
-        return {
-          type: 'line',
-          data: {
-            datasets: [
-              {
-                label: $localize`:@@stats.chart.cumulativeStars.legend:Cumulative stars`,
-                data: series.map((p) => point(p.day_utc, p.total)),
-                borderColor: tokens.primary,
-                backgroundColor: tokens.primarySoft,
-                fill: true,
-                tension: 0.2,
-                pointRadius: 0,
-                pointHitRadius: 8,
-              },
-            ],
-          },
-          options: lineOpts,
-        };
-      }
-      case 'commits-cumulative': {
-        const series = this.latestCommits?.history ?? [];
-        return {
-          type: 'line',
-          data: {
-            datasets: [
-              {
-                label: $localize`:@@stats.chart.cumulativeCommits.legend:Cumulative commits`,
-                data: series.map((p) => point(p.day_utc, p.total)),
-                borderColor: tokens.primary,
-                backgroundColor: tokens.primarySoft,
-                fill: true,
-                tension: 0.2,
-                pointRadius: 0,
-                pointHitRadius: 8,
-              },
-            ],
-          },
-          options: lineOpts,
-        };
-      }
-      // -----------------------------------------------------------------
-      // Phase 274 / STATS-01 -- FSB telemetry chart views. Each renders an
-      // empty axis when the data hasn't arrived yet so Chart.js never
-      // crashes on null inputs. fsb-active-now has no arm here -- it's
-      // rendered as the region globe (redrawChart() returns before reaching
-      // buildChartConfig for that view).
-      // -----------------------------------------------------------------
-      case 'fsb-tokens': {
-        const pts = this.latestFsbSeries?.d30 ?? [];
-        return {
-          type: 'line',
-          data: {
-            datasets: [
-              {
-                label: $localize`:@@SHOWCASE_STATS_FSB_CHART_TOKENS_LEGEND:Tokens (last 30 days)`,
-                data: pts.map((p) => point(p.day_utc, p.tokens)),
-                borderColor: tokens.primary,
-                backgroundColor: tokens.primarySoft,
-                fill: true,
-                tension: 0.2,
-                pointRadius: 0,
-                pointHitRadius: 8,
-              },
-            ],
-          },
-          options: lineOpts,
-        };
-      }
       case 'fsb-popular-mcp': {
         const list = this.latestFsbHeadline?.popular_mcp_clients ?? [];
         if (list.length === 0) return null;
@@ -1109,6 +1052,17 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       chart.tooltip?.setActiveElements(active, { x: 0, y: 0 });
       chart.update();
     } catch { /* a chart torn down mid-hover has nothing to highlight */ }
+  }
+
+  /** A view by its place in the list. The site's assistant opens views by it (core/assistant/assistant-pointer.ts). */
+  viewNumber(id: AnyViewId): number {
+    return this.views.findIndex((view) => view.id === id);
+  }
+
+  /** The assistant switches views while the visitor is in its text box, and must not pull them out. */
+  private focusIsElsewhere(): boolean {
+    const focused = this.doc.activeElement;
+    return focused !== null && focused !== this.doc.body && !this.viewPicker?.nativeElement.contains(focused);
   }
 }
 

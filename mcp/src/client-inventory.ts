@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import type { WebSocketBridge } from './bridge.js';
+import { isPhoneBrowser } from './phone/adapt.js';
 import { PLATFORMS, resolvePlatformTarget } from './platforms.js';
 import type { PlatformRegistry, PlatformTarget } from './platforms.js';
 
@@ -180,6 +181,13 @@ export async function pushMcpClientInventory(bridge: WebSocketBridge): Promise<v
     const browsers: Array<string | null> = Array.isArray(roster) && roster.length > 0
       ? roster.map((entry) => String((entry as { key: unknown }).key))
       : [null];
+    // A phone is not told which MCP clients this computer has. Its keys are
+    // taken out, and with only phones attached the push is the unnamed one,
+    // which reaches no phone.
+    for (let index = browsers.length - 1; index >= 0; index -= 1) {
+      if (isPhoneBrowser(browsers[index])) browsers.splice(index, 1);
+    }
+    if (browsers.length === 0) browsers.push(null);
     const pushes = await Promise.allSettled(browsers.map((browser) => bridge.sendAndWait(
       browser
         ? { type: 'system:client-inventory', payload: { platforms }, browser }

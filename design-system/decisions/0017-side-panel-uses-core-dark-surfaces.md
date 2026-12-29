@@ -25,5 +25,5 @@ Chosen option 1, by the owner.
 
 ## Evidence
 
-- [extension/ui/sidepanel.css](../../extension/ui/sidepanel.css) and [popup.css](../../extension/ui/popup.css) `[data-theme="dark"]`
+- `extension/ui/sidepanel.css` and `popup.css` `[data-theme="dark"]`
 - [extension/shared/fsb-ui-core.css](../../extension/shared/fsb-ui-core.css) `[data-theme="dark"]`

@@ -13,7 +13,9 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const bridge = read('extension/ws/mcp-bridge-client.js');
-const agentLoop = read('extension/ai/agent-loop.js');
+// The autopilot loop: its core and its tool layer.
+const agentLoop = read('extension/ai/agent-loop-pi.js');
+const loopTools = read('extension/ai/loop-tools.js');
 const background = read('extension/background.js');
 
 function functionBody(source, signature) {
@@ -255,7 +257,10 @@ test('page reinjection does not replay a superseded running overlay', async () =
   let injectionStarted;
   const injecting = new Promise(resolve => { injectionStarted = resolve; });
   let deliveries = 0;
-  const sendSessionStatus = vm.runInNewContext(background.slice(start, end) + '\nsendSessionStatus', {
+  // Its send goes through fsbSendToMainFrame (after sendMessageWithRetry).
+  const helpersAt = background.indexOf('async function fsbSendToMainFrame(');
+  const helpers = background.slice(helpersAt, background.indexOf('\n// Domain keyword map: ordered array', helpersAt));
+  const sendSessionStatus = vm.runInNewContext(background.slice(start, end) + '\n' + helpers + '\nsendSessionStatus', {
     chrome: { tabs: { async sendMessage() {
       deliveries += 1;
       if (deliveries === 1) throw new Error('content script unavailable');
@@ -263,6 +268,8 @@ test('page reinjection does not replay a superseded running overlay', async () =
     ensureContentScriptInjected() {
       return new Promise(resolve => { resumeInjection = resolve; injectionStarted(); });
     },
+    // The page has reported in, so the first send is a real probe.
+    contentScriptAbsentTabs: new Set(),
     setTimeout() {}
   });
   let current = true;
@@ -314,19 +321,69 @@ test('cleanup waits for an in-flight storage write and revokes queued ticks', as
   assert.equal(alarms.size, 0, 'a delayed write cannot resurrect the alarm');
 });
 
+test('a clear limited to one agent leaves another agent\'s queued ticks current', async () => {
+  async function run(clearingAgent) {
+    const session = new Map();
+    const alarms = new Map();
+    let release;
+    let entered;
+    const paused = new Promise(resolve => { entered = resolve; });
+    const gate = new Promise(resolve => { release = resolve; });
+    const ctx = {
+      chrome: {
+        storage: { session: {
+          async get(key) { return { [key]: session.get(key) }; },
+          async set(values) { entered(); await gate; Object.entries(values).forEach(([k, v]) => session.set(k, v)); },
+          async remove(key) { session.delete(key); }
+        } },
+        alarms: {
+          async create(name, value) { alarms.set(name, value); },
+          async clear(name) { alarms.delete(name); return true; }
+        }
+      },
+      MCPVisualSessionUtils: require('../extension/utils/mcp-visual-session.js'),
+      console
+    };
+    vm.createContext(ctx);
+    vm.runInContext(read('extension/utils/mcp-visual-session-lifecycle.js'), ctx);
+    const lc = ctx.MCPVisualSessionLifecycleUtils;
+    const fields = { client: 'Codex', visualReason: 'Clicking Continue' };
+    const writing = lc.recordVisualSessionTick(5, 'B', fields);
+    await paused;
+    const queued = lc.recordVisualSessionTick(5, 'B', fields);
+    const clearing = lc.clearVisualSession(5, { skipBroadcast: true, agentId: clearingAgent });
+    release();
+    const [, second, cleared] = await Promise.all([writing, queued, clearing]);
+    return { second, cleared, session, alarms };
+  }
+
+  const foreign = await run('A');
+  assert.equal(foreign.cleared.action, 'noop', 'agent A does not own the tab');
+  assert.equal(foreign.second.ok, true, 'B\'s tick queued behind the write still lands');
+  assert.equal(foreign.second.isCurrent(), true, 'and keeps its capture permit');
+  assert.equal(foreign.session.get('mcpVisualSession:5').agentId, 'B');
+  assert.equal(foreign.alarms.size, 1);
+
+  const owner = await run('B');
+  assert.equal(owner.cleared.action, 'cleared');
+  assert.equal(owner.second.isCurrent(), false, 'the owner\'s clear revokes the permit');
+  assert.equal(owner.session.size, 0);
+  assert.equal(owner.alarms.size, 0);
+});
+
 test('the Autopilot loop notes each tool call around execution and finalizes after the last frame', () => {
-  const startAt = agentLoop.indexOf("driver: 'autopilot',");
-  const executeAt = agentLoop.indexOf('result = await _executeTool(call.name, call.args, actionOpenerTabId, {');
-  assert.ok(startAt !== -1 && executeAt !== -1 && startAt < executeAt, 'noteActionStart runs before _executeTool');
-  // Re-pinned when the end moved to the tab its start used. It used to run for
-  // every tool call on session.tabId, so report_progress noted ends with no
-  // start, and open_tab / switch_tab noted theirs on the tab they moved to.
-  assert.match(agentLoop, /var call = toolCalls\[ci\];\s*var result;\s*(?:\/\/[^\n]*\n\s*)*var pageRecordingTabId = null;/,
-    'each tool call starts with no recorded start tab');
-  const markAt = agentLoop.indexOf('pageRecordingTabId = actionOpenerTabId;');
-  assert.ok(startAt < markAt && markAt < executeAt, 'the start tab is noted after noteActionStart, before _executeTool');
-  assert.match(agentLoop, /toolResults\.push\(\{ callId: call\.id, name: call\.name, result: result \}\);\s*(?:\/\/[^\n]*\n\s*)*if \(globalThis\.FsbPageRecorderHost && pageRecordingTabId !== null\) \{\s*try \{\s*globalThis\.FsbPageRecorderHost\.noteActionEnd\(\{\s*tabId: pageRecordingTabId,/);
-  assert.match(agentLoop, /await sleep\(900\);[\s\S]{0,300}finalizeAutopilotSession\(sid\)/);
+  // tests/agent-loop-pi-e2e.test.js runs this ("each action is marked in the page
+  // recording, which ends with the run"); these pins keep the order readable.
+  const startAt = loopTools.indexOf('const recording = await recordStart(run, call, tabId);');
+  const executeAt = loopTools.indexOf('left = await bounded(run, () => dispatch(run, call, tabId, () => waiting, open.signal), LIMITS.callMs);');
+  assert.ok(startAt !== -1 && executeAt !== -1 && startAt < executeAt, 'noteActionStart runs before the call is dispatched');
+  assert.match(loopTools, /recorder\.noteActionStart\(\{\s*driver: 'autopilot',/, 'the start names the autopilot driver');
+  // The end is noted on the tab the call started on, also when the run stops mid-call.
+  assert.match(loopTools, /if \(left\.stopped\) \{\s*if \(recording\) recordEnd\(run, call, tabId, null\);/);
+  const endAt = loopTools.indexOf('if (recording) recordEnd(run, call, tabId, raw);');
+  assert.ok(executeAt < endAt && endAt < loopTools.indexOf('const landed = session.tabId;'), 'the end is noted on the start tab, before the run follows a tab change');
+  assert.match(agentLoop, /await sleep\(LIMITS\.finalOverlayMs\);[^\n]*\n\s*await Tools\.endRecording\(sessionId\);/);
+  assert.match(agentLoop, /finalOverlayMs: 900/);
 });
 
 test('the service worker loads the recorder and follows history deletes and session cleanup', () => {

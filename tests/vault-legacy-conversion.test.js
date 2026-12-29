@@ -410,7 +410,6 @@ async function checkPortReports() {
   const origin = 'chrome-extension://' + extension;
   const senders = {
     vaultPage: { id: extension, url: origin + '/ui/control_panel.html#vault', origin, tab: { id: 4 }, frameId: 0 },
-    sidePanel: { id: extension, url: origin + '/ui/sidepanel.html', origin },
   };
   const portCall = async (sender, op, args) => {
     const posted = [];
@@ -426,10 +425,10 @@ async function checkPortReports() {
     for (let i = 0; i < 4000 && posted.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 1));
     return posted[0];
   };
-  const unlocked = await portCall(senders.sidePanel, 'unlock', { pin: MIXED.secret });
+  const unlocked = await portCall(senders.vaultPage, 'unlock', { pin: MIXED.secret });
   const keys = MIXED.expected.unreadableKeys;
   check(unlocked.ok && unlocked.created === true && sameJson(unlocked.converted, { logins: 6, cards: 2 }),
-    'the side panel unlock converts the earlier vault');
+    'unlocking converts the earlier vault');
   check(unlocked.unreadable === keys.length && unlocked.notConverted === 0,
     'and is told how many entries did not open, as a count');
   const text = JSON.stringify(unlocked);

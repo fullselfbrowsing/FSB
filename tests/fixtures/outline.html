@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Outline shop</title>
+<style>
+  body { margin: 0; font: 16px/1.4 sans-serif; }
+  .tall { height: 2400px; }
+  .unseen { opacity: 0; position: absolute; }
+  .dot { display: inline-block; width: 12px; height: 12px; }
+</style>
+</head>
+<body>
+<!-- The shapes the page outline has to tell apart (#223): a header with a
+     search box and links, navigation, a main area with a form, controls that
+     only a label or an icon names, plain elements made clickable, a sidebar,
+     a footer and a modal dialog. The test loads FSB's content scripts into
+     this page; messages go straight to messaging.js's own listeners. -->
+<header>
+  <a href="/">Corner Shop</a>
+  <input type="search" aria-label="Search the shop">
+  <button id="cart">Cart (2)</button>
+  <a href="/account">Account</a>
+</header>
+<nav><a href="/sale">Sale</a> <a href="/new">New in</a> <a href="/mugs">Mugs</a></nav>
+<main>
+  <h1>Checkout</h1>
+  <h2>Shipping</h2>
+  <form id="ship" onsubmit="return false">
+    <label>Full name <input id="name" required></label>
+    <label>Country <select id="country"><option>Norway</option><option selected>Portugal</option></select></label>
+    <label for="day">Delivery day</label><input id="day" type="date">
+    <input class="unseen" type="checkbox" id="gift" checked><label for="gift" id="gift-label">Gift wrap</label>
+    <fieldset><legend>Speed</legend>
+      <label><input type="radio" name="speed" value="slow" checked> Standard</label>
+      <label><input type="radio" name="speed" value="fast"> Express</label>
+    </fieldset>
+    <input id="pin" type="password" value="hunter2" aria-label="Card PIN">
+    <input name="coupon">
+    <button type="button" id="apply" disabled>Apply</button>
+    <input type="submit" value="Place order">
+  </form>
+  <h2>Your basket</h2>
+  <div id="card" onclick="window.cardClicks = (window.cardClicks || 0) + 1"><a href="#mug">Blue mug</a></div>
+  <div id="bare" onclick="window.bareClicks = (window.bareClicks || 0) + 1; this.classList.add('done')">Remove all</div>
+  <a href="/help"><img alt="Help" width="16" height="16" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="></a>
+  <a href="/terms" id="nameless"><span class="dot"></span></a>
+  <details><summary>Delivery notes</summary><button id="inside">Add a note</button></details>
+  <h2>Nothing to act on</h2>
+  <p>Only text under this heading.</p>
+  <div class="tall"></div>
+  <h2>Far below</h2>
+  <button id="far">Back to top</button>
+</main>
+<aside><a href="/blog">From the blog</a></aside>
+<footer><a href="/privacy">Privacy</a> <a href="/contact">Contact us</a></footer>
+<dialog id="confirm" aria-label="Remove the mug?"><button id="yes">Remove</button><button id="no">Keep</button></dialog>
+<script>
+window.__fsbListeners = [];
+window.chrome = Object.assign(window.chrome || {}, {
+  runtime: {
+    id: "fixture", lastError: null,
+    onMessage: { addListener: fn => window.__fsbListeners.push(fn), removeListener() {} },
+    sendMessage: () => Promise.resolve(), getURL: p => p, getManifest: () => ({ version: "0" })
+  },
+  storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } }
+});
+window.__FSB_COOKIE_DISMISSED__ = true;
+window.fsbSend = request => new Promise(resolve => {
+  for (const listener of window.__fsbListeners) listener(request, { id: "fixture" }, resolve);
+});
+</script>
+</body></html>

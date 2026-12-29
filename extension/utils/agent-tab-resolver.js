@@ -44,13 +44,16 @@
    * @param {boolean} [options.allowUnownedClaim] Permit a recovery caller to
    *                           continue with a tab that has no owner. This does
    *                           not permit cross-agent access.
+   * @param {boolean} [options.allowOrphanTarget] Permit close_tab to target an
+   *                           orphan: a tab an agent opened and then left.
+   *                           Tabs the user opened are never orphans.
    * @returns {Promise<{tabId:number, ownershipToken:string|null, skipGate:boolean}
    *           | {success:false, code:string, agentId?:string, tabIds?:number[]}>}
    */
   async function resolveAgentTabOrError(agentId, params, client, options) {
     // D-04 legacy:* branch -- first line, single rule.
     // skipGate:true signals the call site NOT to push tabId into routeParams
-    // (preserves Phase 240's tab-arm-skip path for legacy popup/sidepanel/
+    // (preserves Phase 240's tab-arm-skip path for the bar and
     // autopilot surfaces, which do not track per-tab ownership tokens against
     // arbitrary user-active tabs after a tab switch).
     if (typeof agentId === 'string' && agentId.startsWith('legacy:')) {
@@ -99,6 +102,14 @@
           && options.allowUnownedClaim === true
           && hasOwnerAuthority
           && ownerAgentId === null) {
+        return { tabId: explicitTabId, ownershipToken: null, skipGate: false };
+      }
+      if (options
+          && options.allowOrphanTarget === true
+          && hasOwnerAuthority
+          && ownerAgentId === null
+          && typeof reg.isOrphanTab === 'function'
+          && reg.isOrphanTab(explicitTabId)) {
         return { tabId: explicitTabId, ownershipToken: null, skipGate: false };
       }
       return {

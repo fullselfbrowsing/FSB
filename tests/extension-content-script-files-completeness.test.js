@@ -34,6 +34,7 @@ const required = [
   'utils/automation-logger.js',
   'content/init.js',
   'content/utils.js',
+  'content/page-settings.js',
   'content/dom-state.js',
   'content/selectors.js',
   'utils/pill-position.js',

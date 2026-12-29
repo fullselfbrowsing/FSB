@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7 days, light | FSB for Android</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#overview">All screens</a><strong>7 days</strong><span>Overview</span><a href="OverviewWeek.html">Dark version</a><a href="../screens/light/04%20Overview/10%207%20days.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 832px; overflow: hidden; display: flex; flex-direction: column; background: #fffdfb; color: #1f1a17; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main aria-label="Overview" style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 24px">
+    <header style="display: flex; align-items: center; justify-content: space-between">
+      <div aria-label="FSB" style="display: flex; align-items: center; height: 34px; font-family: Poppins, sans-serif; font-size: 24px; line-height: 34px; letter-spacing: -0.48px">
+        <span style="display: block"><span style="font-weight: 100">F</span><span style="font-weight: 900">S</span></span>
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 120 120" fill="#1f1a17" style="flex: none; position: relative; top: -0.1px; margin-left: -1px"><path d="M24 10h40c18 0 30 10 30 26c0 12-8 20-20 23c14 2 22 11 22 25c0 16-12 26-32 26H24z"/></svg>
+      </div>
+      <div style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e"></span><span style="font-size: 13px; color: #675d57">Bound</span></div>
+    </header>
+    <div style="display: flex; align-items: center; gap: 6px; margin: 8px 0">
+      <a href="OverviewTodayLight.html" aria-pressed="false" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; background: transparent; color: #675d57; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Today</a>
+      <button type="button" aria-pressed="true" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: #ffe6d9; color: #873811; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; white-space: nowrap">7 days</button>
+      <a href="OverviewBoundLight.html" aria-pressed="false" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; background: transparent; color: #675d57; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; white-space: nowrap">30 days</a>
+    </div>
+    <section style="display: grid; grid-template-columns: auto auto auto; justify-content: space-between; row-gap: 16px; padding: 20px; border-radius: 18px; background: linear-gradient(135deg, #ff6b35, #ff8c42); color: #ffffff">
+      <div style="grid-column: span 2">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <div style="font-size: 12px; opacity: 0.9">TOKENS (7 DAYS)</div>
+          <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">145,101</div>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 12px; opacity: 0.9">COST (7 DAYS)</div>
+        <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">$0.8646</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 12px; opacity: 0.9; white-space: nowrap">SUCCESS RATE</div>
+        <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">97.7%</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 12px; opacity: 0.9">BINDING</div>
+        <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">55 d</div>
+        <div style="font-size: 12px; opacity: 0.9; white-space: nowrap">until 14 Feb</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 12px; opacity: 0.9">SESSION REPLAY</div>
+        <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">1.4 MB</div>
+        <div style="font-size: 12px; opacity: 0.9">of 256 MB</div>
+      </div>
+    </section>
+    <section style="box-sizing: border-box; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff; overflow: hidden">
+      <div style="display: flex; border-bottom: 1px solid rgba(0,0,0,0.12)">
+        <button type="button" aria-pressed="{{ g.tokens }}" onClick="{{ g.toTokens }}" style="flex: 1 1 0; height: 48px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: inset 0 -2px 0 {{ g.underTokens }}; color: {{ g.inkTokens }}; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Tokens</button>
+        <button type="button" aria-pressed="{{ g.cost }}" onClick="{{ g.toCost }}" style="flex: 1 1 0; height: 48px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: inset 0 -2px 0 {{ g.underCost }}; color: {{ g.inkCost }}; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Cost</button>
+        <button type="button" aria-pressed="{{ g.success }}" onClick="{{ g.toSuccess }}" style="flex: 1 1 0; height: 48px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: inset 0 -2px 0 {{ g.underSuccess }}; color: {{ g.inkSuccess }}; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Success rate</button>
+      </div>
+      <div style="padding: 12px 15px 11px">
+        <div style="display: flex; justify-content: space-between; height: 20px; font-size: 13px; line-height: 20px; letter-spacing: 0.2px"><span style="color: #675d57">{{ g.left }}</span><span style="font-weight: 500">{{ g.right }}</span></div>
+        <div style="position: relative; height: 156px; margin-top: 6px">
+          <sc-if value="{{ g.tokens }}" hint-placeholder-val="{{ true }}"><svg role="img" aria-label="Tokens per day, last 7 days. Most: 31,437 tokens, Wed, 16 Dec." width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><path d="M36 134H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="138" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">0</text><path d="M36 76H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="80" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">20K</text><path d="M36 18H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="22" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">40K</text><text x="45" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Tue</text><text x="84.8" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Wed</text><text x="124.7" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Thu</text><text x="164.5" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Fri</text><text x="204.3" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Sat</text><text x="244.2" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Sun</text><text x="284" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Today</text><defs><linearGradient id="fade76" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="134"><stop offset="0" stop-color="#ff6b35" stop-opacity="0.38"/><stop offset="1" stop-color="#ff6b35" stop-opacity="0.03"/></linearGradient></defs><path d="M45 57C58.3 52.3 71.6 42.8 84.8 42.8C98.1 42.8 111.4 71.3 124.7 71.3C137.9 71.3 151.2 62.1 164.5 62.1C177.8 62.1 191.1 107 204.3 107C217.6 107 230.9 104.7 244.2 101.9C257.4 99 270.7 84 284 75.1L284 134L45 134Z" fill="url(#fade76)"/><path d="M45 57C58.3 52.3 71.6 42.8 84.8 42.8C98.1 42.8 111.4 71.3 124.7 71.3C137.9 71.3 151.2 62.1 164.5 62.1C177.8 62.1 191.1 107 204.3 107C217.6 107 230.9 104.7 244.2 101.9C257.4 99 270.7 84 284 75.1" fill="none" stroke="#ff6b35" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="45" cy="57" r="4" fill="#ffffff"/><circle cx="45" cy="57" r="2.5" fill="#ff6b35"/><circle cx="84.8" cy="42.8" r="4" fill="#ffffff"/><circle cx="84.8" cy="42.8" r="2.5" fill="#ff6b35"/><circle cx="124.7" cy="71.3" r="4" fill="#ffffff"/><circle cx="124.7" cy="71.3" r="2.5" fill="#ff6b35"/><circle cx="164.5" cy="62.1" r="4" fill="#ffffff"/><circle cx="164.5" cy="62.1" r="2.5" fill="#ff6b35"/><circle cx="204.3" cy="107" r="4" fill="#ffffff"/><circle cx="204.3" cy="107" r="2.5" fill="#ff6b35"/><circle cx="244.2" cy="101.9" r="4" fill="#ffffff"/><circle cx="244.2" cy="101.9" r="2.5" fill="#ff6b35"/><circle cx="284" cy="75.1" r="6" fill="#ffffff"/><circle cx="284" cy="75.1" r="4" fill="#ff6b35"/><g style="opacity: {{ g.rest }}"><text x="84.8" y="34.8" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="0" fill="#1f1a17">31K</text></g></svg></sc-if>
+          <sc-if value="{{ g.cost }}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Cost per day, last 7 days. Most: $0.1872, Wed, 16 Dec." width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><path d="M36 134H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="138" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">$0</text><path d="M36 77.4H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="81.4" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">$0.10</text><path d="M36 20.8H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="24.8" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">$0.20</text><text x="54.7" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Tue</text><text x="92.1" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Wed</text><text x="129.6" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Thu</text><text x="167" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Fri</text><text x="204.4" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Sat</text><text x="241.9" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Sun</text><text x="279.3" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Today</text><path d="M42.7 134V46.9q0 -3 3 -3h18q3 0 3 3V134ZM80.1 134V31.1q0 -3 3 -3h18q3 0 3 3V134ZM117.6 134V65.4q0 -3 3 -3h18q3 0 3 3V134ZM155 134V52.3q0 -3 3 -3h18q3 0 3 3V134ZM192.4 134V105.8q0 -3 3 -3h18q3 0 3 3V134ZM229.9 134V99.3q0 -3 3 -3h18q3 0 3 3V134ZM267.3 134V69q0 -3 3 -3h18q3 0 3 3V134Z" fill="#ff6b35" style="opacity: {{ g.dim }}"/><g style="opacity: {{ g.rest }}"><text x="92.1" y="20.1" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="0" fill="#1f1a17">$0.19</text></g></svg></sc-if>
+          <sc-if value="{{ g.success }}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Success rate per day, last 7 days. Lowest: 92.9%, Wed, 16 Dec." width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><path d="M36 134H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="138" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">90%</text><path d="M36 76H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="80" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">95%</text><path d="M36 18H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="22" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">100%</text><text x="45" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Tue</text><text x="84.8" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Wed</text><text x="124.7" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Thu</text><text x="164.5" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Fri</text><text x="204.3" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Sat</text><text x="244.2" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Sun</text><text x="284" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">Today</text><defs><linearGradient id="fade78" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="134"><stop offset="0" stop-color="#ff6b35" stop-opacity="0.12"/><stop offset="1" stop-color="#ff6b35" stop-opacity="0.42"/></linearGradient></defs><path d="M45 18C58.3 45.6 71.6 100.9 84.8 100.9C98.1 100.9 111.4 18 124.7 18C137.9 18 151.2 70.7 164.5 70.7C177.8 70.7 191.1 18 204.3 18C217.6 18 230.9 18 244.2 18C257.4 18 270.7 18 284 18L284 18L45 18Z" fill="url(#fade78)"/><path d="M45 18C58.3 45.6 71.6 100.9 84.8 100.9C98.1 100.9 111.4 18 124.7 18C137.9 18 151.2 70.7 164.5 70.7C177.8 70.7 191.1 18 204.3 18C217.6 18 230.9 18 244.2 18C257.4 18 270.7 18 284 18" fill="none" stroke="#ff6b35" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="45" cy="18" r="4" fill="#ffffff"/><circle cx="45" cy="18" r="2.5" fill="#ff6b35"/><circle cx="84.8" cy="100.9" r="4" fill="#ffffff"/><circle cx="84.8" cy="100.9" r="2.5" fill="#ff6b35"/><circle cx="124.7" cy="18" r="4" fill="#ffffff"/><circle cx="124.7" cy="18" r="2.5" fill="#ff6b35"/><circle cx="164.5" cy="70.7" r="4" fill="#ffffff"/><circle cx="164.5" cy="70.7" r="2.5" fill="#ff6b35"/><circle cx="204.3" cy="18" r="4" fill="#ffffff"/><circle cx="204.3" cy="18" r="2.5" fill="#ff6b35"/><circle cx="244.2" cy="18" r="4" fill="#ffffff"/><circle cx="244.2" cy="18" r="2.5" fill="#ff6b35"/><circle cx="284" cy="18" r="6" fill="#ffffff"/><circle cx="284" cy="18" r="4" fill="#ff6b35"/><g style="opacity: {{ g.rest }}"><text x="84.8" y="117.9" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="0" fill="#1f1a17">93%</text></g></svg></sc-if>
+          <sc-if value="{{ g.line }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><path d="M0 18V134" stroke="#675d57" style="transform: translateX({{ g.x }}px)"/></svg></sc-if>
+          <sc-if value="{{ g.dot }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><g style="transform: translate({{ g.x }}px, {{ g.y }}px)"><circle r="7" fill="#ffffff"/><circle r="5" fill="#ff6b35"/></g></svg></sc-if>
+          <sc-if value="{{ g.bar }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0; clip-path: inset(0 {{ g.to }}px 0 {{ g.from }}px)"><path d="M42.7 134V46.9q0 -3 3 -3h18q3 0 3 3V134ZM80.1 134V31.1q0 -3 3 -3h18q3 0 3 3V134ZM117.6 134V65.4q0 -3 3 -3h18q3 0 3 3V134ZM155 134V52.3q0 -3 3 -3h18q3 0 3 3V134ZM192.4 134V105.8q0 -3 3 -3h18q3 0 3 3V134ZM229.9 134V99.3q0 -3 3 -3h18q3 0 3 3V134ZM267.3 134V69q0 -3 3 -3h18q3 0 3 3V134Z" fill="#ff6b35"/></svg></sc-if>
+          <input type="range" min="0" max="6" step="1" value="{{ g.at }}" onChange="{{ g.slide }}" onFocus="{{ g.focus }}" aria-label="Day" aria-valuetext="{{ g.spoken }}" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none">
+          <div onPointerMove="{{ g.move }}" onPointerDown="{{ g.move }}" onPointerLeave="{{ g.leave }}" style="position: absolute; inset: 0; touch-action: pan-y"></div>
+        </div>
+      </div>
+    </section>
+    <p style="margin: 0; font-size: 12px; line-height: 16px; color: #675d57">Tokens and pricing are approximate.</p>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <a href="ScanLiveLight.html" aria-label="Pair a new terminal" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 48px; margin: 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f1a17" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-right: 8px"><path d="M4.5 3.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14.5 3.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM4.5 13.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM7 7h.01M17 7h.01M7 17h.01M13.5 13.5h3.5v3.5M20.5 13.5v3M13.5 17.5v3M17 20.5h3.5v-.5"/></svg>
+          Pair
+        </a>
+        <a href="OverviewPausedLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 48px; margin: 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Pause</a>
+        <a href="StoppedLight.html" style="display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 12px; background: #dc2626; color: #ffffff; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Kill</a>
+      </div>
+      <p style="margin: 0; font-size: 12px; line-height: 16px; color: #675d57">Kill stops the agent, ends the pairing and turns FSB off in Accessibility.</p>
+    </div>
+  </main>
+  <nav style="flex: none; display: flex; gap: 8px; height: 80px; background: #ffffff">
+    <a href="OverviewBoundLight.html" aria-current="page" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; background: #ffe6d9">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#873811" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-4H4z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #625b71">Overview</span>
+    </a>
+    <a href="SessionsLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.6px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Sessions</span>
+    </a>
+    <a href="RulesLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.4px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Safeguard</span>
+    </a>
+    <a href="VaultLockedLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 50px; height: 24px; border-radius: 12px">
+        <svg aria-hidden="true" width="18" height="16" viewBox="0 0 576 512" fill="#675d57"><path d="M64 0C28.7 0 0 28.7 0 64L0 416c0 35.3 28.7 64 64 64l16 0 16 32 64 0 16-32 224 0 16 32 64 0 16-32 16 0c35.3 0 64-28.7 64-64l0-352c0-35.3-28.7-64-64-64L64 0zM224 320a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm0-240a160 160 0 1 1 0 320 160 160 0 1 1 0-320zM480 221.3L480 336c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-114.7c-18.6-6.6-32-24.4-32-45.3c0-26.5 21.5-48 48-48s48 21.5 48 48c0 20.9-13.4 38.7-32 45.3z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Vault</span>
+    </a>
+    <a href="SettingsLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Settings</span>
+    </a>
+  </nav>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+const GRAPH = {"when":["Tue, 15 Dec","Wed, 16 Dec","Thu, 17 Dec","Fri, 18 Dec","Sat, 19 Dec","Sun, 20 Dec","Mon, 21 Dec"],"tokens":{"name":"Tokens per day","all":"Average 20,729","x":[45,84.8,124.7,164.5,204.3,244.2,284],"y":[57,42.8,71.3,62.1,107,101.9,75.1],"say":["26,556 tokens","31,437 tokens","21,618 tokens","24,796 tokens","9,301 tokens","11,082 tokens","20,311 tokens"]},"cost":{"name":"Cost per day","all":"Average $0.1235","x":[54.7,92.1,129.6,167,204.4,241.9,279.3],"y":[43.9,28.1,62.4,49.3,102.8,96.3,66],"say":["$0.1592","$0.1872","$0.1266","$0.1496","$0.0552","$0.0667","$0.1201"],"bar":1},"success":{"name":"Success rate per day","all":"3 calls failed","x":[45,84.8,124.7,164.5,204.3,244.2,284],"y":[18,100.9,18,70.7,18,18,18],"say":["100.0%","92.9%","100.0%","95.5%","100.0%","100.0%","100.0%"]}};
+class Component extends DCLogic {
+state = { m: 'tokens', i: -1 };
+renderVals() {
+const { m, i } = this.state, d = GRAPH[m], on = i >= 0, last = 6;
+const open = k => () => this.setState({ m: k, i: -1 });
+const pick = k => { const j = Math.max(0, Math.min(last, k)); if (j !== this.state.i) this.setState({ i: j }); };
+const ink = k => k === m ? '#1f1a17' : '#675d57', under = k => k === m ? '#af4016' : 'transparent';
+return { g: {
+tokens: m === 'tokens', toTokens: open('tokens'), inkTokens: ink('tokens'), underTokens: under('tokens'),
+cost: m === 'cost', toCost: open('cost'), inkCost: ink('cost'), underCost: under('cost'),
+success: m === 'success', toSuccess: open('success'), inkSuccess: ink('success'), underSuccess: under('success'),
+left: on ? GRAPH.when[i] : d.name, right: on ? d.say[i] : d.all,
+line: on && !d.bar, dot: on && !d.bar && d.y[i] !== null, bar: on && !!d.bar, from: d.x[Math.max(i, 0)] - 18.7, to: 304 - d.x[Math.max(i, 0)] - 18.7, x: d.x[Math.max(i, 0)], y: d.y[Math.max(i, 0)],
+dim: on ? 0.35 : 1, rest: on ? 0 : 1, at: on ? i : last, spoken: on ? GRAPH.when[i] + ': ' + d.say[i] : d.name,
+slide: e => pick(Number(e.target.value)),
+focus: () => { if (i < 0) pick(last); },
+move: e => { const b = e.currentTarget.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * 304; pick(Math.round((px - d.x[0]) / (d.x[last] - d.x[0]) * last)); },
+leave: e => { if (e.pointerType === 'mouse') this.setState({ i: -1 }); },
+} };
+}
+}
+runScreen(Component);
+</script>
+</body>
+</html>

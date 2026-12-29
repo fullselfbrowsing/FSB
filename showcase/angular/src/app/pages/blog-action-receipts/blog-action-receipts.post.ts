@@ -7,7 +7,6 @@ export const RECEIPTS_POST = {
   readingMinutes: DATA.readingMinutes,
   primarySource: DATA.sources.primary,
   icon: 'fa-solid fa-chart-simple',
-  shortLabel: () => $localize`:@@blog.receipts.card.short:Action receipts`,
   kicker: () => $localize`:@@blog.receipts.card.kicker:Research`,
   title: () => $localize`:@@blog.receipts.card.title:What an independent researcher learned from FSB’s action receipts`,
   dek: () => $localize`:@@blog.receipts.card.dek:FSB’s change report inspired Gregory Shevchenko’s action receipts. His controlled browser MCP experiment shows how stable output can help prompt caching.`,
