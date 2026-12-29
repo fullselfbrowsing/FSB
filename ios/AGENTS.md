@@ -26,6 +26,7 @@ Run from `ios/`. Add each command here in the change that makes it work.
 
 - `node spike/check.mjs` fails when anything outside `spike/` and outside the docs names the spike, or when the spike holds a team id or its results hold a device identifier.
 - `node --test spike/test/*.test.mjs` tests the spike's harness, its table and that check. It needs no phone and no simulator.
+- `node spike/harness/checks.mjs m3 m4 m5 m6` checks the spike's Xcode project, builds it for the simulator and for a device with signing off, and checks the products. It takes under a minute, needs no phone and signs with no team.
 - `node spike/harness/render.mjs --check` fails when the spike's table is not what the results give. Without `--check` it writes the table.
 
 ## Constraints
