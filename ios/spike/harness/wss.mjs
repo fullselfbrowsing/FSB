@@ -1,16 +1,24 @@
 // A WebSocket server for one runner, by hand on node:tls (D-39).
 import tls from 'node:tls';
-import { isIP } from 'node:net';
+import { isIP, SocketAddress } from 'node:net';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 const PATH = '/spike';
 const HANDSHAKE_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const FSB_PORTS = [7225, 7226, 7227];
 const MAX_MESSAGE = 8 * 1024 * 1024;
-/** Until the token is checked, a stranger gets this much memory and this much time. */
+/** Until the token is checked, a stranger may send this much in all, and has this much time. */
 const MAX_BEFORE_HELLO = 64 * 1024;
 const HELLO_DEADLINE_MS = 15_000;
+/** One message comes in this many fragments at most. An empty one costs memory too. */
+const MAX_FRAGMENTS = 1024;
+/** What may wait for a runner that does not read. */
+const MAX_UNSENT = 1024 * 1024;
+/** The runner pings every 25 seconds. After 90 without a byte it is gone, as for the product's server (mcp/src/bridge.ts). */
+const SILENT_AFTER_MS = 90_000;
 const CLOSE_DEADLINE_MS = 5_000;
+/** Shorter than the five seconds that `run.mjs stop` waits for the whole harness. */
+const STOP_DEADLINE_MS = 2_000;
 
 const CONTINUATION = 0x0;
 const TEXT = 0x1;
@@ -24,11 +32,14 @@ const REPLACED = 4001;
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const digest = (text) => createHash('sha256').update(text).digest();
+/** The addresses that mean every address, in the spelling of `SocketAddress`. */
+const EVERY_ADDRESS = ['0.0.0.0', '::', '::ffff:0.0.0.0'];
 
 /** Throws when the harness must not listen there. `prepare` asks the same. */
 export function checkAddress(host, port) {
   if (typeof host !== 'string' || isIP(host) === 0) throw new Error('host must be one IP address');
-  if (/^(::ffff:)?[0:.]+$/i.test(host)) throw new Error('host must name one address, not every one');
+  const { address } = new SocketAddress({ address: host.split('%')[0], family: `ipv${isIP(host)}` });
+  if (EVERY_ADDRESS.includes(address)) throw new Error('host must name one address, not every one');
   if (!Number.isInteger(port) || port < 0 || port > 65_535) throw new Error('port must be 0 to 65535');
   if (FSB_PORTS.includes(port)) throw new Error(`port ${port} belongs to FSB`);
 }
@@ -78,7 +89,9 @@ class Connection {
   constructor(socket, onText, onEnd) {
     this.socket = socket;
     this.onText = onText;
-    this.limit = MAX_BEFORE_HELLO;
+    /** Whether the token was right. */
+    this.known = false;
+    this.received = 0;
     this.chunks = [];
     this.size = 0;
     /** Nothing can be read before this many bytes are here. */
@@ -94,26 +107,34 @@ class Connection {
 
   receive(chunk) {
     if (this.closing) return;
+    this.received += chunk.length;
+    if (!this.known && this.received > MAX_BEFORE_HELLO) {
+      this.cut();
+      return;
+    }
     this.chunks.push(chunk);
     this.size += chunk.length;
-    if (this.size < this.needed) return;
-    let bytes = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks);
-    while (!this.closing) {
-      const used = this.upgraded ? this.readFrame(bytes) : this.readRequest(bytes);
-      if (used === 0) break;
-      bytes = bytes.subarray(used);
+    while (!this.closing && this.size >= this.needed) {
+      const bytes = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks);
+      this.keep(bytes);
+      if (!(this.upgraded ? this.readFrame(bytes) : this.readRequest(bytes))) return;
     }
+  }
+
+  /** What is still to be read. An empty rest is dropped, because it would hold the whole buffer it was cut from. */
+  keep(bytes) {
     this.chunks = bytes.length === 0 ? [] : [bytes];
     this.size = bytes.length;
   }
 
-  /** Both readers give the number of bytes they used, or 0 when they need more. */
+  /**
+   * Both readers give false when they need more bytes. They take what they read off the buffer before they act on it,
+   * so that a handler that throws is not given the same message again.
+   */
   readRequest(bytes) {
     const end = bytes.indexOf('\r\n\r\n');
-    if (end < 0) {
-      if (bytes.length > MAX_BEFORE_HELLO) this.socket.destroy();
-      return 0;
-    }
+    if (end < 0) return false;
+    this.keep(bytes.subarray(end + 4));
     const { accepted, bytes: reply } = handshake(bytes.subarray(0, end).toString('latin1'));
     if (accepted) {
       this.socket.write(reply);
@@ -122,17 +143,17 @@ class Connection {
       this.closing = true;
       this.socket.end(reply);
     }
-    return end + 4;
+    return true;
   }
 
   readFrame(bytes) {
     const wait = (needed) => {
       this.needed = needed;
-      return 0;
+      return false;
     };
     const fail = (code, reason) => {
       this.close(code, reason);
-      return 0;
+      return false;
     };
     if (bytes.length < 2) return wait(2);
     const fin = (bytes[0] & 0x80) !== 0;
@@ -152,20 +173,23 @@ class Connection {
     }
     const isControl = opcode >= CLOSE;
     if (isControl && (!fin || length > 125)) return fail(1002, 'control frame');
-    if (!isControl && this.partsSize + length > this.limit) return fail(1009, 'too big');
+    const limit = this.known ? MAX_MESSAGE : MAX_BEFORE_HELLO;
+    if (!isControl && this.partsSize + length > limit) return fail(1009, 'too big');
     const end = start + 4 + length;
     if (bytes.length < end) return wait(end);
     this.needed = 1;
     const mask = bytes.subarray(start, start + 4);
     const payload = Buffer.from(bytes.subarray(start + 4, end));
     for (let i = 0; i < payload.length; i += 1) payload[i] ^= mask[i & 3];
+    this.keep(bytes.subarray(end));
     this.take(opcode, fin, payload);
-    return end;
+    return true;
   }
 
   take(opcode, fin, payload) {
     if (opcode === PING) {
-      this.socket.write(frame(PONG, payload));
+      if (this.socket.writableLength > MAX_UNSENT) this.cut();
+      else this.socket.write(frame(PONG, payload));
     } else if (opcode === CLOSE) {
       this.close(payload.length >= 2 ? payload.readUInt16BE(0) : 1000);
     } else if (opcode === BINARY) {
@@ -177,6 +201,10 @@ class Connection {
         return;
       }
       this.parts ??= [];
+      if (this.parts.length === MAX_FRAGMENTS) {
+        this.close(1009, 'too many fragments');
+        return;
+      }
       this.parts.push(payload);
       this.partsSize += payload.length;
       if (!fin) return;
@@ -207,6 +235,12 @@ class Connection {
     this.socket.write(frame(TEXT, Buffer.from(JSON.stringify(message), 'utf8')));
   }
 
+  /** Ends the connection without a word. */
+  cut() {
+    this.closing = true;
+    this.socket.destroy();
+  }
+
   close(code, reason = '') {
     if (this.closing) return;
     this.closing = true;
@@ -221,10 +255,14 @@ class Connection {
  * Listens on one address and serves one runner at a time.
  *
  * `onHello(hello)` gets the first frame without its token, `onMessage(message)` every later one, and
- * `onClose({ run, replaced })` tells once that the runner is gone. A newer runner with the right token takes
- * the place of the older one, which is reported with `replaced` true before the new hello.
+ * `onClose({ run, replaced })` tells once that the runner is gone, also when it only fell silent for `silentAfterMs`.
+ * A newer runner with the right token takes the place of the older one, which is reported with `replaced` true before
+ * the new hello.
+ *
+ * A handler must catch its own errors. One that throws ends the process like any uncaught error. Where that is caught,
+ * the message counts as delivered, and what came behind it is read when more bytes come.
  */
-export async function startServer({ host, port, key, cert, token, onHello, onMessage, onClose }) {
+export async function startServer({ host, port, key, cert, token, onHello, onMessage, onClose, silentAfterMs = SILENT_AFTER_MS }) {
   checkAddress(host, port);
   if (typeof token !== 'string' || token.length < 32) throw new Error('token must have 32 characters or more');
   const expected = digest(token);
@@ -241,7 +279,7 @@ export async function startServer({ host, port, key, cert, token, onHello, onMes
 
   const options = { key, cert, minVersion: 'TLSv1.2', handshakeTimeout: HELLO_DEADLINE_MS };
   const server = tls.createServer(options, (socket) => {
-    const deadline = setTimeout(() => socket.destroy(), HELLO_DEADLINE_MS);
+    let deadline = setTimeout(() => socket.destroy(), HELLO_DEADLINE_MS);
     const connection = new Connection(
       socket,
       (message) => {
@@ -259,7 +297,8 @@ export async function startServer({ host, port, key, cert, token, onHello, onMes
           runner.connection.close(REPLACED, 'replaced');
           drop(true);
         }
-        connection.limit = MAX_MESSAGE;
+        connection.known = true;
+        deadline = setTimeout(() => socket.destroy(), silentAfterMs);
         runner = { connection, run: hello.run };
         onHello(hello);
       },
@@ -268,6 +307,9 @@ export async function startServer({ host, port, key, cert, token, onHello, onMes
         if (runner?.connection === connection) drop(false);
       },
     );
+    socket.on('data', () => {
+      if (connection.known) deadline.refresh();
+    });
   });
   server.on('tlsClientError', (_error, socket) => socket.destroy());
   server.on('connection', (socket) => {
@@ -300,6 +342,7 @@ export async function startServer({ host, port, key, cert, token, onHello, onMes
         const { connection } = runner;
         const gone = new Promise((resolve) => connection.socket.once('close', resolve));
         connection.close(1001, 'stopped');
+        setTimeout(() => connection.socket.destroy(), STOP_DEADLINE_MS).unref();
         await gone;
       }
       for (const socket of sockets) socket.destroy();
