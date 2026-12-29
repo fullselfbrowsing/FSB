@@ -1,3 +1,21 @@
+---
+gsd_state_version: 1.0
+milestone: v1.0
+milestone_name: FSB for iPhone
+current_phase: 1
+current_phase_name: Device test
+status: planning
+stopped_at: Phase 1 context gathered
+last_updated: "2026-12-29T01:59:25.210Z"
+last_activity: "2026-12-28 -- Roadmap created: 14 phases, 190 of 190 v1 requirements mapped"
+progress:
+  total_phases: 14
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+---
+
 # Project State
 
 ## Project Reference
@@ -92,6 +110,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-28
-Stopped at: ROADMAP.md and STATE.md written, and the traceability table in REQUIREMENTS.md filled. Next: discuss and plan Phase 1, Mac half first.
-Resume file: None
+Last session: 2026-12-29T01:59:25.206Z
+Stopped at: Phase 1 context gathered
+Resume file: .planning/phases/01-device-test/01-CONTEXT.md
