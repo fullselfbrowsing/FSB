@@ -17,8 +17,7 @@ final class RunTest: XCTestCase {
         Issues.add(issue.type.rawValue)
     }
 
-    @MainActor
-    func testRun() async throws {
+    @MainActor func testRun() async throws {
         continueAfterFailure = true
         // `record` would swallow a failure, so this one ends the process.
         guard let config = BuildConfig.load() else { fatalError("no build config") }
