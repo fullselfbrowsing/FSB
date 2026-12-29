@@ -21,6 +21,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { workerPartFiles } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const EXT = path.join(ROOT, 'extension');
@@ -175,6 +176,13 @@ const REQUIRED_REASON_APIS = {
     passAssert(outBg.slice(0, idx).includes('FsbPlatform.install()'), 'preamble calls install()');
     passAssertEqual(outBg.slice(idx + srcBg.length), '', 'no provider host starts after the worker');
 
+    // The parts that background.js loads from extension/background/ ship next to it.
+    const parts = workerPartFiles();
+    const changed = parts.filter((rel) => !builtSet.has(rel)
+      || !fs.readFileSync(path.join(tmp, rel)).equals(fs.readFileSync(path.join(EXT, rel))));
+    passAssert(parts.length > 0 && changed.length === 0,
+      `each of the worker's ${parts.length} parts ships to Safari unchanged` + (changed.length ? ' -- ' + changed.join(', ') : ''));
+
     console.log('\n=== 6. Chrome pins are unaffected by the transform ===');
     // tests/autopilot-one-engine.test.js checks the same loads one by one.
     // 223 and 221 since the old provider stack left (its provider files, the
@@ -186,11 +194,12 @@ const REQUIRED_REASON_APIS = {
     // request watch (utils/net-quiet.js, #223), and one each for the module
     // that encrypts the provider keys (utils/provider-keys.js) and the one that
     // closes the storage to page scripts (utils/page-settings-host.js, both
-    // decision 0075).
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 229,
-      'extension/background.js still has exactly 229 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 227,
-      'extension/background.js still has exactly 227 script-import call sites');
+    // decision 0075). Then one of each for every part of the worker in
+    // extension/background/, which background.js loads at the line it was cut from.
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 231,
+      'extension/background.js still has exactly 231 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 229,
+      'extension/background.js still has exactly 229 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');
