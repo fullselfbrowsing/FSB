@@ -77,6 +77,7 @@ export class StandIn {
       if (frame === null || frame.opcode === CLOSE) break;
       if (frame.opcode !== TEXT) continue;
       const command = JSON.parse(frame.payload.toString('utf8'));
+      if (this.received.some(({ id }) => id === command.id)) continue; // The runner does nothing twice.
       this.received.push(command);
       await this.answer(command);
     }

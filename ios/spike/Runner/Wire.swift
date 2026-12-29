@@ -33,6 +33,11 @@ actor Wire {
     private var link: Link?
     /// Lines that no connection has taken yet.
     private var unsent: [Data] = []
+    /// Lines that a connection has taken. Each stays here until a pong shows that the harness has it, because a dead
+    /// connection takes lines for half a minute before anybody notices.
+    private var unconfirmed: [Data] = []
+    /// The ids of the commands that came. The harness sends one again when its connection may have lost it.
+    private var taken: Set<Int> = []
     private var isFinished = false
 
     private(set) var report = Report()
@@ -71,6 +76,8 @@ actor Wire {
         var isUp = false
         var pings = 0
         var unanswered = 0
+        /// How many of the unconfirmed lines went out before the last ping.
+        var beforePing = 0
         link.connection.start(queue: queue)
         link.tell(.dialTooLong, after: Self.dialDeadline)
         for await event in link.events {
@@ -96,10 +103,12 @@ actor Wire {
                 link.receive()
             case .pingDue:
                 pings += 1
+                beforePing = unconfirmed.count
                 link.ping(pings, deadline: Self.pongDeadline)
             case let .pong(number):
                 if number == pings {
                     unanswered = 0
+                    unconfirmed.removeFirst(beforePing)
                     link.tell(.pingDue, after: Self.pingEvery)
                     pings += 1 // Its deadline is still to come and means nothing now.
                 }
@@ -117,7 +126,7 @@ actor Wire {
     }
 
     private func take(_ data: Data) {
-        guard let request = try? JSONDecoder().decode(Request.self, from: data) else { return }
+        guard let request = try? JSONDecoder().decode(Request.self, from: data), taken.insert(request.id).inserted else { return }
         if request.cmd == CommandName.stop.rawValue { isStopWaiting = true }
         received.yield(request)
     }
@@ -134,12 +143,14 @@ actor Wire {
         ])
         guard await link.send(hello.json) else { return false }
         hasSaidHello = true
+        unsent = unconfirmed + unsent
+        unconfirmed = []
         self.link = link
         await sendWaiting()
         return true
     }
 
-    /// Writes a line down and hands it to the network. One that no connection takes goes out after the next hello.
+    /// Writes a line down and hands it to the network. One that may not have arrived goes out again after the next hello.
     func send(_ line: Line) async {
         unsent.append(await journal.keep(line).json)
         await sendWaiting()
@@ -152,6 +163,7 @@ actor Wire {
                 unsent.insert(next, at: 0)
                 return
             }
+            unconfirmed.append(next)
         }
     }
 

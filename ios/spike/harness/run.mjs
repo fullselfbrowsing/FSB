@@ -188,6 +188,9 @@ function checkScript(script, { installMethod }) {
 /** Ends a script before its last step: in the rehearsal at the first fault, and in any sitting when somebody stops it. */
 class Ended extends Error {}
 
+/** The whole lines of a file or a folder that keep the rules. Any other is none that a sitting can go by. */
+const soundLines = (path) => readResults(path, { skipBroken: true }).filter((line) => validateLine(line).length === 0);
+
 /** Xcode's start is told by the runner itself. Every other start is a bare one. */
 const startMethodOf = (launchedBy) => (launchedBy === 'xcodebuild-test' ? 'xcodebuild' : 'bare');
 
@@ -203,25 +206,28 @@ class Sitting {
     this.server = null;
     this.openedAt = null;
     /** The lines of the results file, and those that the disk has not taken yet. */
-    this.lines = readResults(results, { skipBroken: true }).filter((line) => validateLine(line).length === 0);
+    this.lines = soundLines(results);
     this.unwritten = [];
     /** Whether some step has no answer, or some line could not be written. */
     this.hasGap = false;
 
     this.runners = new Map();
+    for (const { cmd, run, evidence } of this.lines) {
+      if (cmd === 'hello' && run !== null && !this.runners.has(run)) this.know(run, evidence, evidence);
+    }
     /** What each command was sent for, by run and id. */
     this.homes = new Map();
+    /** The lines that are here already, by run and rseq. */
     this.seen = new Set();
-    for (const { cmd, run, id, rseq, row, part, evidence } of this.lines) {
-      if (run === null) continue;
-      if (cmd === 'hello' && !this.runners.has(run)) this.know(run, evidence, evidence);
+    // One runner can meet several harnesses, so no id is ever given twice. The clock is above every id of an earlier
+    // harness, also above one that is in no file because that harness was killed. The files help when it was set back.
+    this.lastId = Date.now();
+    // It says hello in two files of the folder then, and may send a line of the first one again.
+    for (const { cmd, run, id, rseq, row, part } of [...this.lines, ...soundLines(dirname(results))]) {
+      if (id !== null) this.lastId = Math.max(this.lastId, id);
       if (id !== null && !this.homes.has(`${run} ${id}`)) this.homes.set(`${run} ${id}`, { cmd, row, part });
       if (rseq !== null) this.seen.add(`${run} ${rseq}`);
     }
-    // One runner can meet several harnesses, so no id is ever given twice. The clock is above every id of an earlier
-    // harness, also above one that is in no file because that harness was killed. The files help when it was set back.
-    const earlier = readResults(dirname(results), { skipBroken: true }).map((line) => (Number.isInteger(line?.id) ? line.id : 0));
-    this.lastId = earlier.reduce((highest, id) => Math.max(highest, id), Date.now());
 
     /** The run that is connected now. */
     this.connected = null;
@@ -319,11 +325,11 @@ class Sitting {
   async command(step) {
     this.lastId += 1;
     const home = { cmd: step.cmd, row: step.row ?? COMMANDS[step.cmd].row, part: step.part ?? COMMANDS[step.cmd].part };
-    const current = { id: this.lastId, home, runner: null, heardAt: null, answer: null };
+    const current = { id: this.lastId, home, args: step.args ?? {}, runner: null, heardAt: null, answer: null };
     this.step = current;
     try {
       this.settle();
-      const isSent = await this.handOver(current, step.args ?? {});
+      const isSent = await this.handOver(current);
       if (isSent) {
         const timeoutMs = (step.timeout_s ?? COMMAND_TIMEOUT_S) * 1000;
         // A long run goes on without its socket.
@@ -340,7 +346,7 @@ class Sitting {
   }
 
   /** Sends the step to the runner, once it is there. False when there is none for it. */
-  async handOver(current, args) {
+  async handOver(current) {
     const began = Date.now();
     for (;;) {
       // The next step waits longer for a runner that was lost, except where nobody expects it back.
@@ -356,7 +362,7 @@ class Sitting {
       }
       const { runner } = this;
       const { id, home } = current;
-      if (!this.server.send({ id, cmd: home.cmd, args })) {
+      if (!this.sendStep(current)) {
         this.onClose({ run: runner.run }); // It is closing and has not told yet.
         continue;
       }
@@ -365,6 +371,10 @@ class Sitting {
       if (MAY_END_THE_RUNNER.includes(home.cmd)) runner.mayHaveEnded = true;
       return true;
     }
+  }
+
+  sendStep({ id, home, args }) {
+    return this.server.send({ id, cmd: home.cmd, args });
   }
 
   answered({ home, answer }, expected) {
@@ -432,7 +442,11 @@ class Sitting {
   reconnected(runner, hello) {
     this.writeHello(hello, runner.labels, { row: 'meta', part: 'reconnect' });
     if (this.openWait) this.judgeRunning(runner);
-    else if (this.step) this.settle();
+    else if (this.step) {
+      this.settle();
+      // The step in hand may have gone into a connection that was dead already. A runner does nothing twice for one id.
+      if (runner === this.runner && runner === this.step.runner && this.step.answer === null) this.sendStep(this.step);
+    }
   }
 
   /** Before a command: a start that came between the steps gets its place, and an earlier runner that lives on is ended. */

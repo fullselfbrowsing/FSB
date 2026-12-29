@@ -311,6 +311,62 @@ test('a long run outlives a drop and ends with its own line', async (t) => {
   assert.deepEqual(told(sitting.lines()), ['hello value', 'alive_sample value', 'hello value', 'alive_sample value', 'long_run value']);
 });
 
+test('a command that was lost with its connection is sent again under its id', async (t) => {
+  for (const cmd of ['long_run', 'act_series']) {
+    await t.test(cmd, async (inner) => {
+      const sitting = await startSitting(inner, { script: [ICON, { cmd, timeout_s: 30 }] });
+      const ids = [];
+      const runner = await sitting.runner({
+        answers: {
+          async [cmd]({ id }, own) {
+            ids.push(id);
+            if (ids.length > 1) return {};
+            own.received.pop(); // It went into a dead connection and never came.
+            own.drop();
+            await own.dial();
+            return null;
+          },
+        },
+      }).dial();
+      assert.equal(await sitting.code, 0);
+      assert.equal(ids[0], ids[1]);
+      assert.deepEqual(told(sitting.lines()), ['hello value', 'hello value', `${cmd} value`]);
+      assert.deepEqual(runner.names(), [cmd]);
+    });
+  }
+});
+
+test('a command is not sent again to a runner that has lost its place', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'read_series', timeout_s: 8 }, { cmd: 'evidence' }] });
+  const first = await sitting.runner({ answers: { read_series: null } }).dial();
+  await first.got('read_series');
+  await sitting.runner().dial();
+  first.received = [];
+  await first.dial();
+  await until(() => first.stopped, 'the stop of the first runner');
+  assert.deepEqual(first.names(), ['stop']);
+  await sitting.runner().dial();
+  assert.notEqual(await sitting.code, 0);
+});
+
+test('a line that a file beside this one holds is not written again', async (t) => {
+  // The runner of the night cannot know that the last harness had its last line.
+  const night = await startSitting(t, { script: [ICON, { cmd: 'long_run', part: 'long_run' }] });
+  const runner = await night.runner().dial();
+  assert.equal(await night.code, 0);
+  const { deviceRoot, results } = night.options;
+  const morning = await startSitting(t, { deviceRoot, results: join(deviceRoot, 'second-a.jsonl'), script: [{ ...ICON, allow_running: true }, { cmd: 'evidence' }] });
+  await morning.takes(runner).dial();
+  const [{ id }] = runner.received;
+  runner.connection.sendJson(runner.sent[0]);
+  runner.send({ id, cmd: 'alive_sample' });
+  assert.equal(await morning.code, 0);
+  assert.notEqual(results, morning.options.results);
+  const lines = morning.lines();
+  assert.deepEqual(told(lines).filter((text) => !text.startsWith('evidence')), ['hello value', 'alive_sample value']);
+  assert.equal(withCmd(lines, 'alive_sample')[0].part, 'long_run');
+});
+
 test('a late start is written under the wait it belongs to, and the present wait goes on', async (t) => {
   const sitting = await startSitting(t, {
     script: [{ ...ICON, cable: 'attached', timeout_s: 6 }, ICON, { cmd: 'evidence' }],
