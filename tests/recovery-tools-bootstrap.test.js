@@ -748,7 +748,136 @@ async function testBackgroundKeepsOrphanChromeBringsForward() {
   check(!orphans.has(603), 'a close in another window does not hold an orphan the user brings forward');
 }
 
+function testBrowserFailureMessagesBecomeCodes() {
+  console.log('\n--- the browser\'s own failure messages become codes ---');
+  delete require.cache[require.resolve('../extension/ws/mcp-tool-dispatcher.js')];
+  const { mcpBrowserFailureCode } = require('../extension/ws/mcp-tool-dispatcher.js');
+  // Chrome's messages, then Safari's.
+  const gone = [
+    'No tab with id: 12.',
+    'No tab with given id 12.',
+    'No window with id: 3.',
+    'No current window',
+    'Browser windows not allowed.',
+    'Invalid call to tabs.get(). Tab not found.',
+    'Invalid call to tabs.remove(). Tab \'12\' was not found.',
+    'Invalid call to windows.update(). Window not found.'
+  ];
+  for (const message of gone) {
+    check(mcpBrowserFailureCode(message) === 'tab_unavailable', 'tab_unavailable: ' + message);
+  }
+  const refusedUrl = [
+    'Invalid url: "htp:/nowhere".',
+    'JavaScript URLs are not allowed in API based extension navigations. Use chrome.scripting.executeScript instead.',
+    'Cannot navigate to a devtools:// page.',
+    'Cannot navigate to a file URL without local file access.',
+    'I\'m sorry. I\'m afraid I can\'t do that.',
+    'Invalid call to tabs.update(). The \'url\' value is invalid, because it cannot be a JavaScript URL.'
+  ];
+  for (const message of refusedUrl) {
+    check(mcpBrowserFailureCode(message) === 'mcp_route_invalid_params', 'mcp_route_invalid_params: ' + message);
+  }
+  // Only the start of a message counts, and anything else is the tool's failure.
+  const other = [
+    'The tab strip is not ready',
+    // The tab is still there, and a retry is the right next step.
+    'Tabs cannot be edited right now (user may be dragging a tab).',
+    'The page said: No tab with id: 12.',
+    'Invalid call to tabs.query(). Something else was not found.',
+    'Element not found',
+    '',
+    undefined,
+    null,
+    42
+  ];
+  for (const message of other) {
+    check(mcpBrowserFailureCode(message) === 'tool_failed', 'tool_failed: ' + JSON.stringify(message));
+  }
+}
+
+async function testDispatcherTabToolsNameWhatFailed() {
+  console.log('\n--- switch_tab, close_tab and list_tabs name what failed ---');
+  delete require.cache[require.resolve('../extension/ws/mcp-tool-dispatcher.js')];
+  const dispatcher = require('../extension/ws/mcp-tool-dispatcher.js');
+  const registry = buildRegistryMock({
+    knownAgents: ['agent_a'],
+    owners: [[20, 'agent_a'], [21, 'agent_a']],
+    metadata: [
+      [20, { ownershipToken: 'tok-agent_a-20', incognito: false, windowId: 1 }],
+      [21, { ownershipToken: 'tok-agent_a-21', incognito: false, windowId: 1 }]
+    ],
+    agentWindowIds: { agent_a: 1 }
+  });
+  globalThis.fsbAgentRegistryInstance = registry;
+  const chromeMock = installChromeForDispatcher({
+    activeTab: { id: 10, url: 'https://google.com/', title: 'Google', active: true, windowId: 1 },
+    tabs: [{ id: 21, url: 'https://example.com/', title: 'Example', active: false, windowId: 1 }]
+  });
+  // Chrome's own words for a tab that is gone.
+  const realGet = global.chrome.tabs.get;
+  global.chrome.tabs.get = async (tabId) => {
+    if (tabId === 20 || tabId === 30) throw new Error('No tab with id: ' + tabId + '.');
+    return realGet(tabId);
+  };
+  const results = [];
+  try {
+    // Tab 30 is nobody's, so switch_tab may claim it; it closed before the claim.
+    const switched = await dispatcher.dispatchMcpToolRoute({
+      tool: 'switch_tab',
+      params: { tabId: 30, agentId: 'agent_a' },
+      payload: { agentId: 'agent_a' }
+    });
+    check(switched.success === false && switched.errorCode === 'tab_unavailable', 'switch_tab to a closed tab is tab_unavailable');
+    check(switched.error === 'switch_tab failed: No tab with id: 30.' && switched.tabId === 30,
+      'with Chrome\'s own message and the tab id');
+    check(registry._bindCalls.length === 0, 'and claims nothing');
+    results.push(switched);
+
+    const closedAlready = await dispatcher.dispatchMcpToolRoute({
+      tool: 'close_tab',
+      params: { tabId: 20, agentId: 'agent_a', ownershipToken: 'tok-agent_a-20' }
+    });
+    check(closedAlready.success === false && closedAlready.errorCode === 'tab_unavailable' && closedAlready.tabId === 20,
+      'close_tab on a tab that is already closed is tab_unavailable');
+    check(/list_tabs/.test(closedAlready.recoveryHint) && /open_tab/.test(closedAlready.recoveryHint),
+      'the hint names list_tabs and open_tab');
+    check(chromeMock.removeCalls.length === 0, 'and nothing is removed');
+    results.push(closedAlready);
+
+    global.chrome.tabs.remove = async () => { throw new Error('The tab would not close'); };
+    const wouldNotClose = await dispatcher.dispatchMcpToolRoute({
+      tool: 'close_tab',
+      params: { tabId: 21, agentId: 'agent_a', ownershipToken: 'tok-agent_a-21' }
+    });
+    check(wouldNotClose.success === false && wouldNotClose.errorCode === 'tool_failed',
+      'a close the browser fails for another reason is tool_failed');
+    check(wouldNotClose.error === 'close_tab failed: The tab would not close', 'with the browser\'s own message');
+    check(registry._owners.get(21) === 'agent_a', 'and the tab stays the agent\'s');
+    results.push(wouldNotClose);
+
+    registry.getAgentTabs = () => { throw new Error('The registry is not ready'); };
+    const listed = await dispatcher.dispatchMcpToolRoute({
+      tool: 'list_tabs',
+      params: { agentId: 'agent_a' },
+      payload: { agentId: 'agent_a' }
+    });
+    check(listed.success === false && listed.errorCode === 'tool_failed'
+      && listed.error === 'list_tabs failed: The registry is not ready', 'a list_tabs that throws is tool_failed');
+    results.push(listed);
+
+    for (const result of results) {
+      check(result.errorCode !== 'mcp_route_unavailable' && !/route/i.test(result.recoveryHint),
+        result.tool + ' does not read as a missing route');
+    }
+  } finally {
+    delete globalThis.fsbAgentRegistryInstance;
+    delete global.chrome;
+  }
+}
+
 async function run() {
+  testBrowserFailureMessagesBecomeCodes();
+  await testDispatcherTabToolsNameWhatFailed();
   await testBridgeOpenTabBypassesResolver();
   await testBridgeNavigateZeroOwnedFallback();
   await testBridgeSwitchTabBypassesResolver();

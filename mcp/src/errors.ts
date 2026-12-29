@@ -67,6 +67,9 @@ const LAYER_LABELS = {
   vault: 'FSB vault',
   vaultFill: 'FSB vault fill refused',
   browserChoice: 'Browser choice',
+  tabUnavailable: 'Tab unavailable',
+  fileAccess: 'File access',
+  toolFailure: 'Tool failure',
 } as const;
 
 // Phase 66.1: the extension writes every SETTING_ sentence, Allowed clause and
@@ -166,6 +169,12 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   // A paired phone is one of the browsers. A tool that means nothing on a
   // phone is refused for a call routed to one, and nothing is sent.
   'TOOL_NOT_ON_PHONE',
+  // Failures whose text is the browser's own, which could read as anything:
+  // a tab or window that is gone, a file the browser would not take from
+  // FSB, and any other error a tool met.
+  'tab_unavailable',
+  'upload_not_allowed',
+  'tool_failed',
 ]);
 
 type LayerLabel = typeof LAYER_LABELS[keyof typeof LAYER_LABELS];
@@ -468,6 +477,34 @@ function buildLayeredDetail(
         why: errorMsg || 'The tab could not move through its history.',
         nextAction: specificRecoveryHint(fsbResult) || 'Use navigate with the URL of the page you want.',
       };
+    case 'tab_unavailable':
+      // A phone sends this code too, with its own reason and next step.
+      return {
+        detected: LAYER_LABELS.tabUnavailable,
+        why: errorMsg || 'The tab or its window is gone, or the browser has no window open.',
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Call list_tabs to see the tabs you have, or open_tab to open a new one. If the browser has no window open, ask the user to open one first.',
+      };
+    case 'upload_not_allowed':
+      // The browser hands a local file to a page for an extension only while
+      // "Allow access to file URLs" is on for it, which the user decides.
+      return {
+        detected: LAYER_LABELS.fileAccess,
+        why: errorMsg || 'The browser refused to set the file on the input: its "Allow access to file URLs" setting is off for FSB.',
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Ask the user to open the browser\'s extensions page (chrome://extensions), choose Details under FSB, and turn on "Allow access to file URLs". Then call upload_file again; it cannot work before that.',
+      };
+    case 'tool_failed': {
+      // An error the tool met and FSB has no name for. The agent reads that
+      // the tool failed and what the browser said, whichever way it was sent.
+      const said = errorMsg.startsWith(`${tool} failed`) ? errorMsg : `${tool} failed: ${errorMsg}`;
+      return {
+        detected: LAYER_LABELS.toolFailure,
+        why: errorMsg ? said : `${tool} failed, and the browser gave no reason.`,
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Retry once. If it fails the same way, tell the user what the error says; do not retry in a loop.',
+      };
+    }
     case 'active_tab_close_rejected':
       return {
         detected: LAYER_LABELS.activeTabGuard,

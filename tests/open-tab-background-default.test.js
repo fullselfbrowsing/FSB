@@ -57,7 +57,13 @@ function buildRegistryMock(opts) {
   const knownAgents = new Set(opts.knownAgents || []);
   const tabOwners = new Map(opts.tabOwners || []);
   const bindCalls = [];
+  const releaseCalls = [];
   return {
+    async releaseTab(tabId) {
+      releaseCalls.push(tabId);
+      return tabOwners.delete(tabId);
+    },
+    _releaseCalls: releaseCalls,
     hasAgent(agentId) {
       return typeof agentId === 'string' && knownAgents.has(agentId);
     },
@@ -269,6 +275,131 @@ async function test6_delegationLeavesBackgroundDefaultUntouched() {
   'open_tab route does not perform delegation lease transitions');
 }
 
+// =========================================================================
+// Test 7 -- a tab the browser will not open names what happened
+// =========================================================================
+async function openTabWhenCreateRejects(message) {
+  const prevChrome = globalThis.chrome;
+  globalThis.chrome = {
+    tabs: {
+      async create() { throw new Error(message); },
+      async query() { return []; }
+    }
+  };
+  installRegistry(buildRegistryMock({ knownAgents: ['agent_a'] }));
+  try {
+    const dispatcher = require(path.resolve(__dirname, '..', 'extension', 'ws', 'mcp-tool-dispatcher.js'));
+    return await dispatcher.dispatchMcpToolRoute({
+      tool: 'open_tab',
+      params: { url: 'https://example.com', agentId: 'agent_a' },
+      payload: { agentId: 'agent_a' }
+    });
+  } finally {
+    uninstallRegistry();
+    uninstallChrome(prevChrome);
+  }
+}
+
+async function test7_failureNamesWhatHappened() {
+  console.log('--- Test 7: a failed open_tab carries a code for what happened ---');
+  // Chrome's answer when it runs without a window, as just after a restart.
+  const noWindow = await openTabWhenCreateRejects('No current window');
+  check(noWindow.success === false && noWindow.errorCode === 'tab_unavailable', 'a browser without a window is tab_unavailable');
+  check(noWindow.error === 'open_tab failed: No current window', 'the error says the tool failed, with Chrome\'s own message');
+  check(/ask the user to open one/.test(noWindow.recoveryHint), 'the hint says to have a window opened');
+
+  const badUrl = await openTabWhenCreateRejects('Invalid url: "htp:/nowhere".');
+  check(badUrl.errorCode === 'mcp_route_invalid_params', 'a URL Chrome will not open is the caller\'s argument to correct');
+  check(/http:\/\/ or https:\/\/ URL/.test(badUrl.recoveryHint), 'the hint asks for a URL the browser can open');
+
+  const other = await openTabWhenCreateRejects('The tab strip is not ready');
+  check(other.errorCode === 'tool_failed', 'any other error is tool_failed');
+  check(other.error === 'open_tab failed: The tab strip is not ready', 'with the browser\'s own message');
+
+  for (const result of [noWindow, badUrl, other]) {
+    check(result.errorCode !== 'mcp_route_unavailable' && !/route/i.test(result.recoveryHint),
+      'the result does not read as a missing route: ' + result.errorCode);
+    check(result.tool === 'open_tab' && result.routeFamily === 'browser', 'the result still names its tool');
+  }
+}
+
+// =========================================================================
+// Test 8 -- a refused navigation leaves no blank tab behind
+// =========================================================================
+// With a debugger session the tab opens blank, is bound to the agent, and
+// only then navigates. `update` and `remove` stand in for chrome.tabs.
+async function openThroughBlankTab({ tool = 'open_tab', update, remove }) {
+  const prevChrome = globalThis.chrome;
+  const prevSessions = globalThis.FsbDebuggerSessions;
+  const calls = { create: [], update: [], remove: [] };
+  globalThis.chrome = {
+    tabs: {
+      async create(params) { calls.create.push(params.url); return { id: 999, url: params.url, active: false }; },
+      async update(tabId, params) { calls.update.push([tabId, params.url]); return update(tabId, params); },
+      async remove(tabId) { calls.remove.push(tabId); if (remove) return remove(tabId); },
+      async get(tabId) { return { id: tabId, url: 'https://example.com/', active: false }; },
+      async query() { return []; }
+    }
+  };
+  globalThis.FsbDebuggerSessions = { retain: async () => {} };
+  const registry = buildRegistryMock({ knownAgents: ['agent_a'] });
+  installRegistry(registry);
+  try {
+    const dispatcher = require(path.resolve(__dirname, '..', 'extension', 'ws', 'mcp-tool-dispatcher.js'));
+    const result = await dispatcher.dispatchMcpToolRoute({
+      tool,
+      params: { url: 'htp:/nowhere', agentId: 'agent_a' },
+      payload: { agentId: 'agent_a' }
+    });
+    return { result, calls, registry };
+  } finally {
+    uninstallRegistry();
+    uninstallChrome(prevChrome);
+    if (prevSessions === undefined) delete globalThis.FsbDebuggerSessions;
+    else globalThis.FsbDebuggerSessions = prevSessions;
+  }
+}
+
+async function test8_refusedNavigationClosesTheTab() {
+  console.log('--- Test 8: a refused navigation closes the blank tab and releases it ---');
+  const reject = (message) => async () => { throw new Error(message); };
+
+  const refused = await openThroughBlankTab({ update: reject('Invalid url: "htp:/nowhere".') });
+  check(refused.calls.create[0] === 'about:blank' && refused.registry._bindCalls.length === 1,
+    'the tab opened blank and was bound to the agent');
+  check(refused.calls.update.length === 1 && refused.calls.update[0][1] === 'htp:/nowhere', 'the navigation was asked for');
+  check(refused.calls.remove.length === 1 && refused.calls.remove[0] === 999, 'the blank tab is closed');
+  check(refused.registry._releaseCalls.length === 1 && refused.registry._releaseCalls[0] === 999
+    && refused.registry.getOwner(999) === null, 'and no longer the agent\'s');
+  check(refused.result.success === false && refused.result.errorCode === 'mcp_route_invalid_params',
+    'a URL Chrome will not open is the caller\'s argument to correct');
+  check(refused.result.error === 'open_tab failed: Invalid url: "htp:/nowhere".', 'with Chrome\'s own message');
+  check(!('ownershipToken' in refused.result) && !('tabId' in refused.result), 'the failure hands out no tab');
+
+  const blocked = await openThroughBlankTab({ update: reject('The navigation was blocked') });
+  check(blocked.result.errorCode === 'navigation_failed' && blocked.result.url === 'htp:/nowhere',
+    'any other refusal is a navigation that failed, with its URL');
+  check(blocked.calls.remove.length === 1 && blocked.registry._releaseCalls.length === 1, 'its tab is closed and released too');
+
+  const stuck = await openThroughBlankTab({
+    update: reject('Invalid url: "htp:/nowhere".'),
+    remove: reject('Tabs cannot be edited right now (user may be dragging a tab).')
+  });
+  check(stuck.calls.remove.length === 1 && stuck.registry._releaseCalls.length === 0 && stuck.registry.getOwner(999) === 'agent_a',
+    'a tab that will not close stays the agent\'s, so the agent can close it later');
+  check(stuck.result.errorCode === 'mcp_route_invalid_params', 'and the navigation\'s failure is still what is reported');
+
+  // navigate opens an agent's first tab the same way.
+  const navigated = await openThroughBlankTab({ tool: 'navigate', update: reject('Invalid url: "htp:/nowhere".') });
+  check(navigated.result.success === false && navigated.calls.remove[0] === 999 && navigated.registry._releaseCalls[0] === 999,
+    'navigate leaves no blank tab behind either');
+
+  const opened = await openThroughBlankTab({ update: async (tabId, params) => ({ id: tabId, url: params.url, active: false }) });
+  check(opened.result.success === true && opened.calls.remove.length === 0 && opened.registry._releaseCalls.length === 0,
+    'a navigation the browser accepts keeps its tab');
+  check(opened.result.ownershipToken === 'tok_test_999', 'and still hands out the ownership token');
+}
+
 async function run() {
   await test1_defaultBackground();
   await test2_explicitActiveTrue();
@@ -276,6 +407,8 @@ async function run() {
   await test4_bindTabPreserved();
   await test5_ownershipTokenSurfaced();
   await test6_delegationLeavesBackgroundDefaultUntouched();
+  await test7_failureNamesWhatHappened();
+  await test8_refusedNavigationClosesTheTab();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);

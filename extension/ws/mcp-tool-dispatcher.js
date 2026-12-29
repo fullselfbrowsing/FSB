@@ -279,6 +279,118 @@ function createMcpRouteError(tool, routeFamily, recoveryHint = MCP_ROUTE_RECOVER
   };
 }
 
+// What Chrome says when a tab or a window is gone, or when it has no window
+// to open a tab in. Each entry is the start of the browser's own message.
+const MCP_TAB_GONE_MESSAGES = [
+  'No tab with id',                  // chrome.tabs.get, update and remove
+  'No tab with given id',            // chrome.debugger
+  'No window with id',               // chrome.windows.update
+  'No current window',               // chrome.tabs.create with no window open
+  'Browser windows not allowed'      // ... and none may be opened
+];
+// Safari's wording: "Invalid call to tabs.get(). Tab not found.",
+// "Invalid call to tabs.remove(). Tab '5' was not found." and
+// "Invalid call to windows.update(). Window not found."
+const MCP_SAFARI_TAB_GONE = /^Invalid call to (?:tabs|windows)\.\w+\(\)\. (?:Tab|Window)(?: '\d+' was)? not found\b/;
+// What Chrome says of a URL it will not open.
+const MCP_URL_REFUSED_MESSAGES = [
+  'Invalid url',                           // not a URL at all
+  'JavaScript URLs are not allowed',       // javascript:
+  'Cannot navigate to ',                   // devtools://, chrome-untrusted://, file:// without file access
+  "I'm sorry. I'm afraid I can't do that." // chrome://crash and the like
+];
+// Safari: "... The 'url' value is invalid, because it cannot be a JavaScript URL."
+const MCP_SAFARI_URL_REFUSED = /The 'url' value is invalid, because /;
+
+// The code for a failure the browser reported, read from the browser's own
+// message: the tab or window is gone (tab_unavailable), the URL was refused
+// (mcp_route_invalid_params), or anything else (tool_failed).
+function mcpBrowserFailureCode(message) {
+  const text = typeof message === 'string' ? message : '';
+  if (MCP_TAB_GONE_MESSAGES.some((start) => text.startsWith(start)) || MCP_SAFARI_TAB_GONE.test(text)) {
+    return 'tab_unavailable';
+  }
+  if (MCP_URL_REFUSED_MESSAGES.some((start) => text.startsWith(start)) || MCP_SAFARI_URL_REFUSED.test(text)) {
+    return 'mcp_route_invalid_params';
+  }
+  return 'tool_failed';
+}
+
+// The next step for each of those codes. An MCP server that does not know a
+// code shows this hint as it is.
+const MCP_TOOL_FAILURE_HINTS = {
+  tab_unavailable: 'Call list_tabs to see the tabs you have, or open_tab to open a new one. If the browser has no window open, ask the user to open one first.',
+  mcp_route_invalid_params: 'Pass a full http:// or https:// URL that the browser can open.',
+  navigation_failed: 'Check the URL, then call the tool again.',
+  tool_failed: 'Retry once. If it fails the same way, tell the user what the error says.'
+};
+
+// A tool that failed in the browser. The result says that the tool failed,
+// shows the browser's own message, and carries the code that message stands
+// for, or extra.errorCode when the caller knows better.
+function createMcpToolFailure(tool, routeFamily, error, extra = {}) {
+  const message = (error && error.message) || String(error);
+  const errorCode = extra.errorCode || mcpBrowserFailureCode(message);
+  return createMcpRouteError(tool, routeFamily, MCP_TOOL_FAILURE_HINTS[errorCode] || MCP_ROUTE_RECOVERY_HINT, {
+    ...extra,
+    errorCode,
+    error: `${tool} failed: ${message}`
+  });
+}
+
+// The debugger's answer to DOM.setFileInputFiles while the browser's "Allow
+// access to file URLs" setting is off for FSB:
+// {"code":-32000,"message":"Not allowed"}. The setting is on the extension's
+// Details page, and is off for an extension installed from the store.
+const MCP_FILE_ACCESS_REFUSED = /"message"\s*:\s*"Not allowed"/;
+
+// upload_file did not set the file. `result` is what executeUploadFile
+// (background.js) answered: its own code is kept when it has one, and its
+// message decides the code otherwise.
+function createMcpUploadFailure(result) {
+  const error = (result && typeof result.error === 'string' && result.error) || 'upload_file failed';
+  const fail = (errorCode, recoveryHint, extra = {}) => createMcpRouteError('upload_file', 'browser', recoveryHint, {
+    errorCode,
+    error,
+    reason: result && result.reason,
+    ...extra
+  });
+  if (result && typeof result.code === 'string' && result.code) {
+    return fail(result.code, MCP_ROUTE_RECOVERY_HINT);
+  }
+  if (MCP_FILE_ACCESS_REFUSED.test(error)) {
+    return fail('upload_not_allowed',
+      'Ask the user to open the browser\'s extensions page (chrome://extensions), choose Details under FSB, and turn on "Allow access to file URLs". Then call upload_file again.',
+      { error: 'upload_file failed: the browser refused to set the file ("Not allowed"). Its "Allow access to file URLs" setting is off for FSB, so a retry cannot work until the user turns it on.' });
+  }
+  // The selector or the path was refused before the browser was asked.
+  if (/^upload_file (?:requires|blocked)\b/.test(error)) {
+    return fail('mcp_route_invalid_params', 'Pass a selector for the file input and the absolute path of a file that FSB may upload.');
+  }
+  if (mcpBrowserFailureCode(error.replace(/^upload_file failed: /, '')) === 'tab_unavailable') {
+    return fail('tab_unavailable', MCP_TOOL_FAILURE_HINTS.tab_unavailable);
+  }
+  const said = error.startsWith('upload_file ') ? {} : { error: `upload_file failed: ${error}` };
+  if (/no element matched selector|selector did not resolve/.test(error)) {
+    return fail('tool_failed',
+      'Check with read_page or get_dom_snapshot that the selector names an <input type="file">, or an element that holds one, then retry.',
+      said);
+  }
+  return fail('tool_failed', MCP_TOOL_FAILURE_HINTS.tool_failed, said);
+}
+
+// get_page_snapshot's page did not give what was asked. The page's own code
+// is kept when its answer has one (PAGE_UNRESPONSIVE, TAB_HIDDEN,
+// restricted_active_tab); without one the tool failed.
+function createMcpSnapshotFailure(answer, fallback) {
+  const message = (answer && typeof answer.error === 'string' && answer.error) || fallback;
+  const own = answer && (answer.errorCode || answer.code);
+  if (typeof own !== 'string' || !own) {
+    return createMcpToolFailure('get_page_snapshot', 'read-only', { message }, { errorCode: 'tool_failed' });
+  }
+  return createMcpRouteError('get_page_snapshot', 'read-only', MCP_ROUTE_RECOVERY_HINT, { errorCode: own, error: message });
+}
+
 // While FSB's vault sheet asks the user on a tab (a PIN, a login), nothing
 // may click, type or take a screenshot there: the refusal
 // (vault_sheet_open) from vault/vault-fill.js sheetGuard, or null.
@@ -2452,7 +2564,27 @@ async function createMcpControlledTab({ tool, url = 'about:blank', active = fals
   if (url !== 'about:blank' && typeof beforeNavigate === 'function') {
     try { await beforeNavigate(tab.id); } catch (_error) { /* a watch is optional */ }
   }
-  const updated = url === 'about:blank' ? tab : await chrome.tabs.update(tab.id, { url });
+  if (url === 'about:blank') return { tab, bindResult };
+  let updated;
+  try {
+    updated = await chrome.tabs.update(tab.id, { url });
+  } catch (error) {
+    // The browser refused the navigation. The tab was opened only for it, so
+    // the tab is closed and the agent's hold on it released; its debugger
+    // session ends with it. A tab that will not close stays the agent's, to
+    // close later.
+    const closed = await chrome.tabs.remove(tab.id).then(() => true, () => false);
+    if (closed) {
+      try { await globalThis.fsbAgentRegistryInstance?.releaseTab?.(tab.id); }
+      catch (_error) { /* chrome.tabs.onRemoved also clears the registry */ }
+    }
+    // A URL the browser will not open is the caller's to correct. Any other
+    // refusal is a navigation that did not happen.
+    const failure = error && typeof error === 'object' ? error : new Error(String(error));
+    const code = mcpBrowserFailureCode(failure.message);
+    failure.mcpErrorCode = code === 'tool_failed' ? 'navigation_failed' : code;
+    throw failure;
+  }
   return { tab: updated, bindResult };
 }
 
@@ -2493,7 +2625,9 @@ async function handleOpenTabRoute({ params }) {
     if (extra.note && visibility.note) extra.note = `${extra.note} ${visibility.note}`;
     return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', current || tab, { ...visibility, ...extra }), params);
   } catch (error) {
-    return createMcpRouteError('open_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
+    // mcpErrorCode: the new tab's navigation was refused (createMcpControlledTab).
+    const refused = error && error.mcpErrorCode;
+    return createMcpToolFailure('open_tab', 'browser', error, refused ? { errorCode: refused, url: params.url } : {});
   } finally {
     if (loadWatch) loadWatch.dispose();
   }
@@ -2529,12 +2663,9 @@ async function handleUploadFileRoute({ params, tab, payload }) {
     if (result && result.success) {
       return { success: true, tool: 'upload_file', method: result.method, selector: result.selector, file: result.file };
     }
-    return createMcpRouteError('upload_file', 'browser', MCP_ROUTE_RECOVERY_HINT, {
-      error: (result && result.error) || 'upload_file failed',
-      reason: result && result.reason
-    });
+    return createMcpUploadFailure(result);
   } catch (error) {
-    return createMcpRouteError('upload_file', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
+    return createMcpUploadFailure({ error: `upload_file failed: ${error.message || String(error)}` });
   }
 }
 
@@ -2598,7 +2729,7 @@ async function handleSwitchTabRoute({ params }) {
       : {};
     return sanitizeSingleTab('switch_tab', tab, { tabId: params.tabId, previousTabId, ...await describeTabVisibility(tab), ...extra });
   } catch (error) {
-    return createMcpRouteError('switch_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error), tabId: params.tabId });
+    return createMcpToolFailure('switch_tab', 'browser', error, { tabId: params.tabId });
   }
 }
 
@@ -2674,10 +2805,7 @@ async function handleCloseTabRoute({ params }) {
       wasActive: Boolean(tab && tab.active)
     }, tab);
   } catch (error) {
-    return createMcpRouteError('close_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, {
-      error: error.message || String(error),
-      tabId
-    });
+    return createMcpToolFailure('close_tab', 'browser', error, { tabId });
   } finally {
     if (orphanClaimed && typeof reg.releaseOrphanCloseClaim === 'function') {
       try { reg.releaseOrphanCloseClaim(tabId, agentId); } catch (_error) { /* memory only */ }
@@ -2760,7 +2888,7 @@ async function handleListTabsRoute({ params }) {
       ...(orphanTabs.length > 0 ? { orphanTabs } : {})
     };
   } catch (error) {
-    return createMcpRouteError('list_tabs', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
+    return createMcpToolFailure('list_tabs', 'browser', error);
   }
 }
 
@@ -3644,9 +3772,7 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
           recoveryHint: 'Pass within a ref from an outline of this page, or a CSS selector the page has. An outline without within lists the page.'
         };
       }
-      return createMcpRouteError('get_page_snapshot', 'read-only', MCP_ROUTE_RECOVERY_HINT, {
-        error: (outline && outline.error) || 'Outline unavailable'
-      });
+      return createMcpSnapshotFailure(outline, 'Outline unavailable');
     }
     const response = await sendToContentScript(resolved.tabId, {
       action: 'getMarkdownSnapshot',
@@ -3677,13 +3803,9 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
         tabId: resolved.tabId
       };
     }
-    return createMcpRouteError('get_page_snapshot', 'read-only', MCP_ROUTE_RECOVERY_HINT, {
-      error: (response && response.error) || 'Snapshot unavailable'
-    });
+    return createMcpSnapshotFailure(response, 'Snapshot unavailable');
   } catch (error) {
-    return createMcpRouteError('get_page_snapshot', 'read-only', MCP_ROUTE_RECOVERY_HINT, {
-      error: error.message || String(error)
-    });
+    return createMcpToolFailure('get_page_snapshot', 'read-only', error);
   }
 }
 
@@ -7087,7 +7209,9 @@ const _mcp_dispatcher_exports = {
   sanitizeMcpMessageRequestForRecording,
   sanitizeMcpMessageResponseForRecording,
   // Extension pages are never an MCP target (test access).
-  isMcpExtensionPageTarget
+  isMcpExtensionPageTarget,
+  // The code a browser's own failure message stands for (test access).
+  mcpBrowserFailureCode
 };
 
 if (typeof globalThis !== 'undefined') {
