@@ -27,6 +27,9 @@ Run from `ios/`. Add each command here in the change that makes it work.
 - `node spike/check.mjs` fails when anything outside `spike/` and outside the docs names the spike, or when the spike holds a team id or its results hold a device identifier.
 - `node --test spike/test/*.test.mjs` tests the spike's harness, its table and that check. It needs no phone and no simulator.
 - `node spike/harness/checks.mjs m3 m4 m5 m6` checks the spike's Xcode project, builds it for the simulator and for a device with signing off, and checks the products. It takes under a minute, needs no phone and signs with no team.
+- `node spike/harness/checks.mjs m7` runs the spike's commands on a simulator, from Xcode's start to the results file. `m8` starts the runner without Xcode, from the generated config, and lets the harness come 20 seconds later. Each takes one to two minutes, makes and uses only the simulator named `FSB Spike`, and shuts it down. Their lines are not device evidence.
+- `node spike/harness/run.mjs prepare --host <address of this Mac>` makes the harness's certificate and token, outside git, and writes the runner's config to `spike/Runner/Generated/`, which git ignores. Build the runner after it.
+- `node spike/harness/run.mjs serve --script <file> --results <file> --sitting <name>` runs a script against the runner that dials in. It listens on `127.0.0.1` unless `--bind` names another address. `node spike/harness/run.mjs stop` ends it.
 - `node spike/harness/render.mjs --check` fails when the spike's table is not what the results give. Without `--check` it writes the table.
 
 ## Constraints
