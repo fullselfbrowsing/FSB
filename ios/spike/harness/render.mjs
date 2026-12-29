@@ -39,10 +39,12 @@ function said(line) {
   return [...values, line.detail].filter(Boolean).join(', ') || 'answered';
 }
 
+const debuggerOf = ({ debugger: attached }) => (attached === null ? 'debugger not told' : attached ? 'debugger attached' : 'no debugger');
+
 const taken = (line) => {
   const { evidence } = line;
   return [evidence.launched_by, evidence.install_method, `cable ${evidence.cable}`, `${evidence.build_variant} build`,
-    `${evidence.start_method} start`, evidence.debugger ? 'debugger attached' : 'no debugger'].join(', ');
+    `${evidence.start_method} start`, debuggerOf(evidence)].join(', ');
 };
 
 /** The evidence fields of D-12, for a line that counts. */
@@ -62,9 +64,9 @@ function evidenceOf(line) {
 
 /** How a line that does not count was taken, for "Taken another way". */
 function howTaken(line) {
+  if (line.evidence.environment === 'simulator') return 'simulator, not evidence';
   if (line.source === 'owner') return 'the owner saw';
   if (line.source === 'mac') return 'read on the Mac';
-  if (line.evidence.environment === 'simulator') return 'simulator, not evidence';
   return taken(line);
 }
 
@@ -101,7 +103,7 @@ function rowOf({ id, parts }, lines, countedVariant) {
 function details(parts, last, others) {
   const named = parts.map(({ part, by }) => {
     const line = by === 'mac' || by === 'owner'
-      ? others.findLast((other) => other.source === by && other.part === part)
+      ? others.findLast((other) => other.source === by && other.part === part && isAnswer(other) && other.evidence.environment === 'device')
       : last.find((answer) => answer.part === part);
     const lead = by === 'mac' ? 'read on the Mac, ' : by === 'owner' ? 'the owner saw, ' : '';
     const how = line && lead === '' ? ` (${evidenceOf(line)})` : '';

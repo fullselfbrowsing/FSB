@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render } from '../harness/render.mjs';
 import { appendResult, buildLine, buildMacLine } from '../harness/results.mjs';
-import { COUNTING_LABELS, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
+import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const renderFile = fileURLToPath(new URL('../harness/render.mjs', import.meta.url));
 const counting = buildLine(answer(), { labels: COUNTING_LABELS });
@@ -70,6 +70,14 @@ test('a device line that does not count is shown apart, with its labels', () => 
   assert.match(row.otherWay, /landed 20/);
 });
 
+test('a debugger that iOS does not tell about is shown as not told', () => {
+  const shown = (debug) => table(render([buildLine(answer({ evidence: { ...RUNNER_EVIDENCE, debugger: debug } }), { labels: { ...COUNTING_LABELS, cable: 'attached' } })])).S7.otherWay;
+  assert.match(shown(null), /debugger not told/);
+  assert.doesNotMatch(shown(null), /no debugger|debugger attached/);
+  assert.match(shown(false), /no debugger/);
+  assert.match(shown(true), /debugger attached/);
+});
+
 test('a line of another build variant fills the row only when that variant is the counted one', () => {
   const line = labelled({ build_variant: 'embedded' });
   const other = table(render([line])).S7;
@@ -100,6 +108,23 @@ test('what the Mac read and what the owner saw is named as such and fills no row
   assert.equal(row.answer, 'Not checked');
   assert.match(row.otherWay, /read on the Mac/);
   assert.match(row.otherWay, /the owner saw/);
+});
+
+test('a Mac step that failed, or was taken beside a simulator, answers no part', () => {
+  const hellos = { device: [], simulator: [buildLine(hello({ evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS })] };
+  const mount = (status, detail, lines) => buildMacLine({ cmd: 'mac:ddi', source: 'mac', status, detail, row: 'S1', part: 'image_mount' }, { lines });
+  const part = (...lines) => render(lines).split('\n').find((line) => line.startsWith('- image_mount: '));
+  const good = mount('value', null, hellos.device);
+  const failed = mount('error', 'timed_out', hellos.device);
+  const simulated = mount('value', null, hellos.simulator);
+  assert.equal(part(failed), '- image_mount: Not checked');
+  assert.equal(part(simulated), '- image_mount: Not checked');
+  assert.equal(part(good), '- image_mount: read on the Mac, answered');
+  assert.equal(part(good, failed, simulated), part(good), 'a later failure hides the answer');
+  assert.match(table(render([failed])).S1.otherWay, /read on the Mac: image_mount: error, timed_out/);
+  const { otherWay } = table(render([simulated])).S1;
+  assert.match(otherWay, /simulator, not evidence/);
+  assert.doesNotMatch(otherWay, /read on the Mac/);
 });
 
 test('a row with a part that nobody took names that part as Not checked', () => {
