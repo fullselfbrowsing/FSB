@@ -97,7 +97,7 @@ actor Wire {
                 take(data)
                 link.receive()
             case let .closed(code):
-                report.lastCloseCode = code ?? report.lastCloseCode
+                report.lastCloseCode = code
                 return true
             case .control:
                 link.receive()
@@ -118,7 +118,7 @@ actor Wire {
                 unanswered += 1
                 if unanswered == 2 { return true }
                 link.tell(.pingDue, after: 0)
-            case .state:
+            case .state, .wrongPin:
                 continue
             }
         }
@@ -181,16 +181,19 @@ actor Wire {
         while !isDone(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
-    /// Whether a connection that expects another certificate is refused before anything is sent. Nil when neither came.
+    /// Whether a connection that expects another certificate is refused before anything is sent. Nil when no certificate
+    /// came: a closed port and a lost network end in `waiting` too.
     func refusesWrongPin() async -> Bool? {
         let wrong = (config.pin.hasPrefix("A") ? "B" : "A") + config.pin.dropFirst()
         let link = Link(config, pin: wrong, queue: queue)
         defer { link.connection.cancel() }
         link.connection.start(queue: queue)
         link.tell(.dialTooLong, after: Self.dialDeadline)
+        var isRefused = false
         for await event in link.events {
             switch event {
-            case .state(.waiting): return true
+            case .wrongPin: isRefused = true
+            case .state(.waiting): return isRefused ? true : nil
             case .state(.ready): return false
             case .state(.failed), .state(.cancelled), .dialTooLong: return nil
             default: continue
@@ -204,8 +207,10 @@ actor Wire {
 private struct Link: Sendable {
     enum Event: Sendable {
         case state(NWConnection.State)
+        /// The harness showed another certificate than the one expected.
+        case wrongPin
         case text(Data)
-        case closed(code: Int?)
+        case closed(code: Int)
         /// A ping or a pong. Both are delivered like messages, also when the ping was answered already.
         case control
         case broken
@@ -226,8 +231,10 @@ private struct Link: Sendable {
 
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
-        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trust, complete in
-            complete(Self.pin(of: trust) == pin)
+        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { [happened] _, trust, complete in
+            let isExpected = Self.pin(of: trust) == pin
+            if !isExpected { happened.yield(.wrongPin) }
+            complete(isExpected)
         }, queue)
         let webSocket = NWProtocolWebSocket.Options()
         webSocket.autoReplyPing = true
@@ -267,10 +274,20 @@ private struct Link: Sendable {
             }
             switch metadata.opcode {
             case .text: happened.yield(.text(data ?? Data()))
-            // The code stands in the first two bytes: `closeCode` does not know all of them.
-            case .close: happened.yield(.closed(code: data.flatMap { $0.count < 2 ? nil : $0.prefix(2).reduce(0) { $0 << 8 | Int($1) } }))
+            case .close: happened.yield(.closed(code: Self.code(metadata.closeCode, data ?? Data())))
             default: happened.yield(.control)
             }
+        }
+    }
+
+    /// The number of a close code. Network says `noStatusReceived` for one that it does not know, such as 1013, and leaves
+    /// it in the first two bytes of the message. Of every other the message holds only the reason.
+    private static func code(_ code: NWProtocolWebSocket.CloseCode, _ data: Data) -> Int {
+        switch code {
+        case .protocolCode(.noStatusReceived) where data.count >= 2: data.prefix(2).reduce(0) { $0 << 8 | Int($1) }
+        case let .protocolCode(code): Int(code.rawValue)
+        case let .applicationCode(code), let .privateCode(code): Int(code)
+        @unknown default: Int(NWProtocolWebSocket.CloseCode.Defined.noStatusReceived.rawValue)
         }
     }
 
