@@ -193,6 +193,31 @@ test('validateLine rejects a string under a key that holds none, and a sentence 
   rejected(changed(countingLine(), 'value.target', 'Hello from the owner'), 'a sentence');
 });
 
+test('text under value is a name, whatever else has no space in it', () => {
+  for (const name of ['uikit_button', 'fixture:tap', 'app:owner_swiftui', 'public']) accepted(changed(countingLine(), 'value.target', name), name);
+  for (const text of ['someone@example.com', '+15551234567', '/Users/somebody/Library/x', 'com.example.bank', 'AB12CD34' + 'EF.com.example',
+    'a\u200bb\u200bc', '\ucf54\ub4dc123456', 'Button', 'a\nb', '']) {
+    rejected(changed(countingLine(), 'value.target', text), JSON.stringify(text));
+  }
+});
+
+test('only the inputs of a key, which are text of the fixture, may hold a space', () => {
+  const spaced = VALUE_STRING_KEYS.filter((key) => validateLine(changed(countingLine(), 'value', { [key]: 'staticText|row-250|Row 250|' })).length === 0);
+  assert.deepEqual(spaced.sort(), ['inputs_after', 'inputs_before']);
+  for (const text of ['Hello from the owner', 'cell|row-1|Row 1', 'cell|row-1|someone@example.com|', `cell|row-1|${'x'.repeat(120)}|`]) {
+    rejected(changed(countingLine(), 'value', { inputs_before: text }), text);
+  }
+});
+
+test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {
+  for (const number of [NaN, Infinity, -Infinity]) {
+    rejected(changed(countingLine(), 'value.landed', number), `landed ${number}`);
+    rejected(changed(countingLine(), 'value.durations_ms', [100, number, 300]), `${number} in a list`);
+  }
+  rejected(changed(countingLine(), 'value.durations_ms', [100, null, 300]), 'null in a list');
+  accepted(changed(countingLine(), 'value.landed', null), 'a value the phone does not tell');
+});
+
 test('detail is one word, or an Apple error domain and a number', () => {
   for (const detail of [null, 'no_answer', 'xct_issue:1', 'setDoesNotHandleUIInterruptions:', 'NSUnknownKeyException', 'x'.repeat(80),
     'com.apple.dt.xctest.automation-support.error:13', 'com.apple.dt.XCTest.XCTFuture:-1000']) {
@@ -212,6 +237,8 @@ test('validateLine rejects a device id, a UUID and an address anywhere', () => {
     'ipv4 with a port': '10.0.' + '0.7:18443',
     ipv6: 'fe80::1c2a:3bff:' + 'fe4d:5e6f',
     'a hardware address': 'a4:83:e7:' + '12:34:56',
+    'uuid with no dashes': '6F9619FF8B86D011B42D' + '00C04FC964FF',
+    token: 'ab'.repeat(32),
   };
   for (const [name, secret] of Object.entries(secrets)) {
     for (const path of ['value.target', 'detail', 'part', 'cmd', 'evidence.model', 'evidence.os_build', 'evidence.runner_build']) {
@@ -219,7 +246,14 @@ test('validateLine rejects a device id, a UUID and an address anywhere', () => {
     }
     const reasons = validateLine(changed(countingLine(), 'value.target', secret)).join(' ');
     assert.ok(!reasons.includes(secret), `the reason repeats the ${name}`);
+    // A letter beside it is no way past the rule. "id" and "device" end in hex digits.
+    for (const text of [`id${secret}`, `device${secret}`, `${secret}a`, `${secret}.`, `.${secret}`, `host-${secret}.local`]) {
+      const found = validateLine(changed(countingLine(), 'evidence.model', text)).filter((reason) => reason.startsWith('the line holds'));
+      assert.equal(found.length, 1, `${name} written as ${text}`);
+    }
   }
+  assert.ok(validateLine(changed(countingLine(), 'detail', 'com.apple.192.168.' + '1.20:5')).length > 0, 'an address as an error domain');
+  assert.ok(validateLine(changed(countingLine(), 'detail', 'ip-192-168-' + '1-20')).length > 0, 'an address as a host name');
 });
 
 test('null is accepted for the evidence of a mac or owner line, and for four fields of any line', () => {

@@ -67,7 +67,7 @@ An `owner` line fills only cells that say "the owner saw". A `mac` line fills on
 
 **Cells that a line may fill without counting.** S1's other starts and the runner's own record of the Local Network alert (S13), and S12's parts `resigned` and `resigned_free`: any device line with the right labels fills them, the cell names the labels, and no stop rule reads them.
 
-No line may hold a field outside the allowed list in `spike/harness/results.mjs`, a device identifier, a team id, an address, or text read from an app other than the fixture. Text under a key of `value` is one word of 120 characters at most, and text in the evidence one word of letters, digits, `.`, `,`, `_` and `-`, 40 characters at most: `os_build` is `24C64` and not the sentence that iOS gives.
+No line may hold a field outside the allowed list in `spike/harness/results.mjs`, a device identifier, a team id, an address, or text read from an app other than the fixture. Text under a key of `value` is 120 characters at most and follows the rule of its key in `TEXT_RULES` there: a name of small letters, digits, `_` and `:`, unless a key needs another shape, and then the narrowest that fits. Only `inputs_before` and `inputs_after` of `stable_key` may hold a space, because they are text of the fixture: four parts joined by a vertical bar. Every number is finite, and no list holds a null. Text in the evidence is one word of letters, digits, `.`, `,`, `_` and `-`, 40 characters at most: `os_build` is `24C64` and not the sentence that iOS gives.
 
 ## The script engine
 

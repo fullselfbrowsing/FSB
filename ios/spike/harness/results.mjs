@@ -48,17 +48,27 @@ export const EVIDENCE_FIELDS = Object.keys(EVIDENCE_RULES);
 /** iOS may refuse to tell these, so they may be null in any line. A null never counts. */
 const MAY_BE_NULL = ['model', 'debugger', 'minutes_since_restart', 'screen_recording_active'];
 
-/** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
-export const ALLOWED_FIELDS = ['durations_ms', 'gesture', 'landed', 'route', 'target', 'times'];
-/** Those of them that may hold text. Text is one word: a name from a closed list, never what a screen says. */
-export const VALUE_STRING_KEYS = ['gesture', 'route', 'target'];
+/** A name from a closed list, such as `tap_element` or `fixture:tap`. Never what a screen says. */
+const NAME = /^[a-z][a-z0-9_:]*$/;
+/** The four inputs of a content key, joined by a bar. They are text of the fixture, the only text that may hold a space. */
+const KEY_INPUTS = /^[\w .,:-]*(?:\|[\w .,:-]*){3}$/;
+/** What text may stand under a key of `value`. A plan that adds such a key gives it the narrowest rule that fits. */
+const TEXT_RULES = { gesture: NAME, route: NAME, target: NAME, inputs_before: KEY_INPUTS, inputs_after: KEY_INPUTS };
 const MAX_STRING = 120;
 
-const DEVICE_ID = /(?<![0-9a-f])(?:[0-9a-f]{8}-[0-9a-f]{16}|[0-9a-f]{40})(?![0-9a-f])/i;
-const UUID = /(?<![0-9a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f])/i;
-const IPV4 = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/;
-/** An IPv6 or a hardware address: groups of hex digits with two colons or more. */
-const COLON_ADDRESS = /(?<![\w:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![\w:])/i;
+/** The keys of `value` that may hold text. */
+export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
+/** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
+export const ALLOWED_FIELDS = [...VALUE_STRING_KEYS, 'durations_ms', 'landed', 'times'];
+
+// These look inside longer words too: "id" and "device" end in hex digits, so a boundary would hide what follows them.
+/** A device identifier, or 32 hex digits in a row: an older identifier, a UUID without dashes or the token. */
+const DEVICE_ID = /[0-9a-f]{8}-[0-9a-f]{16}|[0-9a-f]{32}/i;
+const UUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+/** With dashes it is an address in a host name. */
+const IPV4 = /\d{1,3}(?:[.-]\d{1,3}){3}/;
+/** An IPv6 or a hardware address. A time has two colons only. */
+const COLON_ADDRESS = /(?:[0-9a-f]{1,4}:){3,}[0-9a-f]{1,4}|::[0-9a-f]|[0-9a-f]::/i;
 
 /** True for text that holds a device identifier or a UUID. `check.mjs` asks the same of the results files. */
 export const holdsIdentifier = (text) => DEVICE_ID.test(text) || UUID.test(text);
@@ -186,6 +196,7 @@ export function validateLine(line) {
 /** `key` is the key that `value` stands under. A list passes its own key on. */
 function checkValue(value, key, reasons) {
   if (Array.isArray(value)) {
+    if (value.includes(null)) reasons.push(`value.${key} holds a list with a gap`);
     for (const item of value) checkValue(item, key, reasons);
   } else if (isObject(value)) {
     for (const [name, item] of Object.entries(value)) {
@@ -194,7 +205,10 @@ function checkValue(value, key, reasons) {
     }
   } else if (typeof value === 'string') {
     if (!VALUE_STRING_KEYS.includes(key)) reasons.push(`value.${key} may not hold text`);
-    else if (value.length > MAX_STRING || /\s/.test(value)) reasons.push(`value.${key} holds more than one word`);
+    else if (value.length > MAX_STRING || !TEXT_RULES[key].test(value)) reasons.push(`value.${key} holds text it may not`);
+  } else if (typeof value === 'number' && !Number.isFinite(value)) {
+    // JSON has no such number and would write null.
+    reasons.push(`value.${key} holds a number that is not finite`);
   }
 }
 
