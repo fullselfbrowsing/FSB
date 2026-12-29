@@ -200,3 +200,26 @@ test('the command line reads the counted variant and refuses a line that breaks 
     assert.ok(!result.stderr.includes('private message'));
   });
 });
+
+test('a line that was cut short is left out, and the head of the table says how many and in which file', () => {
+  withFolder((folder) => {
+    const out = join(folder, 'table.md');
+    const write = () => spawnSync(process.execPath, [renderFile, '--results', folder, '--out', out], { encoding: 'utf8' });
+    assert.equal(write().status, 0);
+    assert.doesNotMatch(readFileSync(out, 'utf8'), /cut short/, 'the head names a fault that is not there');
+
+    const second = join(folder, 'second-a.jsonl');
+    appendResult(join(folder, 'first-a.jsonl'), counting, { deviceRoot: folder });
+    appendFileSync(join(folder, 'first-a.jsonl'), '{"seq": 2, "at": "2027-');
+    appendResult(second, buildLine(answer({ rseq: 5 }), { labels: COUNTING_LABELS }), { deviceRoot: folder });
+    appendFileSync(second, '{"seq"\n{"seq"\n');
+
+    const { status, stderr } = write();
+    assert.equal(status, 0, stderr);
+    const text = readFileSync(out, 'utf8');
+    const head = text.split('## Method')[0];
+    assert.match(head, /1 line of `first-a\.jsonl`/);
+    assert.match(head, /2 lines of `second-a\.jsonl`/);
+    assert.match(table(text).S7.answer, /landed 20/);
+  });
+});

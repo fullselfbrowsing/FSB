@@ -1,0 +1,639 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
+import { COMMANDS } from '../harness/rows.mjs';
+import { serve, stop } from '../harness/run.mjs';
+import { TELLS } from '../harness/tells.mjs';
+import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
+import { optionsFor, pause, startSitting, until } from './stand-in.mjs';
+
+const runFile = fileURLToPath(new URL('../harness/run.mjs', import.meta.url));
+const spike = fileURLToPath(new URL('..', import.meta.url));
+
+/** The start that counts, and one that Xcode makes. Nobody waits this long: a hello ends the wait. */
+const ICON = { wait: 'hello', launched_by: 'icon', cable: 'detached', timeout_s: 60, on_timeout: 'record' };
+const XCODE = { ...ICON, launched_by: 'xcodebuild-test', cable: 'not_applicable' };
+/** A wait that nobody answers. */
+const missed = (more = {}) => ({ ...ICON, timeout_s: 1, ...more });
+
+/** What a results file says, without what differs from run to run. */
+const told = (lines) => lines.map((line) => [line.cmd, line.status, line.detail].filter(Boolean).join(' '));
+const labelsOf = (line) => Object.fromEntries(Object.keys(COUNTING_LABELS).map((field) => [field, line.evidence[field]]));
+const withCmd = (lines, cmd) => lines.filter((line) => line.cmd === cmd);
+
+function withFolder(body) {
+  const folder = mkdtempSync(join(tmpdir(), 'spike-serve-'));
+  const clean = () => rmSync(folder, { recursive: true, force: true });
+  return Promise.resolve(body(folder)).finally(clean);
+}
+
+test('a plain run writes the hello and one line for each command, with the labels of its wait', async (t) => {
+  const { launched_by, cable } = XCODE;
+  const sitting = await startSitting(t, {
+    sitting: 'rehearsal',
+    script: [
+      { wait: 'hello', launched_by, cable, timeout_s: 60 },
+      { cmd: 'evidence' },
+      { cmd: 'act_series', args: { gesture: 'tap_element', target: 'uikit_button', times: 1, route: 'public' }, part: 'tap' },
+      { cmd: 'stop' },
+    ],
+  });
+  const landed = { status: 'value', value: { gesture: 'tap_element', target: 'uikit_button', times: 1, route: 'public', landed: 1 } };
+  const runner = await sitting.runner({ evidence: { start_method: 'xcodebuild' }, answers: { act_series: landed } }).dial();
+  assert.equal(await sitting.code, 0);
+
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello value', 'evidence value', 'act_series value', 'stop value']);
+  assert.deepEqual([lines[0].row, lines[0].part, lines[0].id], ['S1', 'start', null]);
+  assert.deepEqual([lines[2].row, lines[2].part, lines[2].value.landed], ['S7', 'tap', 1]);
+  assert.deepEqual(runner.received[1].args, { gesture: 'tap_element', target: 'uikit_button', times: 1, route: 'public' });
+  for (const line of lines) {
+    assert.deepEqual(Object.keys(line.evidence).sort(), [...EVIDENCE_FIELDS].sort());
+    assert.equal(line.source, 'socket');
+    assert.equal(line.run, runner.run);
+    // The wait named neither the install method nor the build, so both come from the flags.
+    assert.deepEqual(labelsOf(line), { launched_by, install_method: 'xcodebuild', cable, build_variant: 'default', sitting: 'rehearsal' });
+  }
+  assert.ok(!readFileSync(sitting.options.results, 'utf8').includes(runner.token));
+});
+
+test('a step ends with the line of its own command, and the next is sent only then', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'type_run', part: 'early' }, { cmd: 'evidence' }] });
+  let before;
+  const runner = await sitting.runner({
+    answers: {
+      async type_run({ id }, runner) {
+        for (let cell = 0; cell < 3; cell += 1) runner.send({ id, cmd: 'type_cell' });
+        await until(() => withCmd(sitting.lines(), 'type_cell').length === 3, 'three lines of cells');
+        await pause(500);
+        before = runner.names();
+        return {};
+      },
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(before, ['type_run'], 'the next command was sent before the step had ended');
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello value', 'type_cell value', 'type_cell value', 'type_cell value', 'type_run value', 'evidence value']);
+  assert.deepEqual(lines.slice(1, 5).map((line) => [line.id, line.row, line.part]), Array(4).fill([lines[1].id, 'S8', 'early']));
+  assert.deepEqual(runner.names(), ['type_run', 'evidence']);
+});
+
+test('the time of a step counts from its last line', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'type_run', timeout_s: 6 }] });
+  await sitting.runner({
+    answers: {
+      async type_run({ id }, runner) {
+        for (let cell = 0; cell < 8; cell += 1) {
+          runner.send({ id, cmd: 'type_cell' });
+          await pause(1000);
+        }
+        return {};
+      },
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  assert.equal(told(sitting.lines()).at(-1), 'type_run value');
+});
+
+test('the rehearsal ends at the first silent, refused or failed step and names it', async (t) => {
+  const cases = [
+    [null, 'read_tree error no_answer', /read_tree.*no answer/],
+    [{ status: 'refused', detail: 'unknown_command' }, 'read_tree refused unknown_command', /read_tree.*refused/],
+    [{ status: 'error', detail: 'xct_issue:1' }, 'read_tree error xct_issue:1', /read_tree.*error/],
+  ];
+  for (const [reply, last, said] of cases) {
+    await t.test(last, async (inner) => {
+      const sitting = await startSitting(inner, {
+        sitting: 'rehearsal',
+        script: [XCODE, { cmd: 'read_tree', timeout_s: 2 }, { cmd: 'evidence' }],
+      });
+      const runner = await sitting.runner({ evidence: { start_method: 'xcodebuild' }, answers: { read_tree: reply } }).dial();
+      assert.equal(await sitting.code, 1);
+      assert.equal(told(sitting.lines()).at(-1), last);
+      assert.match(sitting.printed.at(-1), said);
+      assert.deepEqual(runner.names(), ['read_tree']);
+    });
+  }
+});
+
+test('the rehearsal goes on after a status that the step expects', async (t) => {
+  const sitting = await startSitting(t, {
+    sitting: 'rehearsal',
+    script: [XCODE, { cmd: 'read_tree', expect: ['refused'] }, { cmd: 'evidence' }],
+  });
+  await sitting.runner({ evidence: { start_method: 'xcodebuild' }, answers: { read_tree: { status: 'refused', detail: 'target' } } }).dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), ['hello value', 'read_tree refused target', 'evidence value']);
+});
+
+test('the rehearsal ends at a wait with no hello, and writes no line for it', async (t) => {
+  const sitting = await startSitting(t, { sitting: 'rehearsal', script: [{ ...XCODE, timeout_s: 1 }, { cmd: 'evidence' }] });
+  assert.equal(await sitting.code, 1);
+  assert.match(sitting.printed.at(-1), /xcodebuild-test.*no hello/);
+  assert.deepEqual(sitting.lines(), []);
+});
+
+test('a sitting goes on after a silent step, to the next start and its commands', async (t) => {
+  let second;
+  const sitting = await startSitting(t, {
+    script: [ICON, { cmd: 'invalidation_watch', timeout_s: 60 }, { tell: 'tap_icon' }, ICON, { cmd: 'evidence' }, { cmd: 'stop' }],
+    lostAfterS: 1,
+    onSay: async (sentence) => {
+      if (sentence === TELLS.tap_icon) second = await sitting.runner().dial();
+    },
+  });
+  const first = await sitting.runner({ answers: { invalidation_watch: null } }).dial();
+  await first.got('invalidation_watch');
+  first.drop();
+  assert.notEqual(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello value', 'invalidation_watch error no_answer', 'hello value', 'evidence value', 'stop value']);
+  assert.deepEqual([lines[1].run, lines[1].source, lines[1].row], [first.run, 'mac', 'S3']);
+  assert.deepEqual(lines.slice(2).map((line) => line.run), Array(3).fill(second.run));
+  assert.ok(sitting.said.includes(TELLS.tap_icon));
+});
+
+test('a sitting goes on after a missed start, with nothing sent to anybody up to the next wait', async (t) => {
+  const five = Array.from({ length: 5 }, () => ({ cmd: 'evidence' }));
+  const sitting = await startSitting(t, {
+    script: [missed({ launched_by: 'devicectl-launch', cable: 'attached' }), ...five.slice(0, 3), { tell: 'tap_icon' }, ...five.slice(3), ICON, { cmd: 'read_tree' }],
+  });
+  await until(() => withCmd(sitting.lines(), 'evidence').length === 5, 'five lines that were not sent');
+  const runner = await sitting.runner().dial();
+  assert.notEqual(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello error no_hello', ...Array(5).fill('evidence error not_sent'), 'hello value', 'read_tree value']);
+  assert.deepEqual([lines[0].row, lines[0].part, lines[0].source, lines[0].run], ['S1', 'start', 'mac', null]);
+  assert.deepEqual(labelsOf(lines[0]), { ...COUNTING_LABELS, launched_by: 'devicectl-launch', cable: 'attached' });
+  assert.deepEqual(labelsOf(lines[6]), COUNTING_LABELS);
+  assert.deepEqual(runner.names(), ['read_tree']);
+  assert.deepEqual(sitting.said, [TELLS.sound_check, TELLS.tap_icon]);
+});
+
+test('a sitting takes a refused step for an answer', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'notify_authorize' }, { cmd: 'evidence' }] });
+  await sitting.runner({ answers: { notify_authorize: { status: 'refused', detail: 'already_asked' } } }).dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), ['hello value', 'notify_authorize refused already_asked', 'evidence value']);
+});
+
+test('a runner that drops and is soon back goes on under the labels of its start', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'read_series' }, { cmd: 'evidence' }], lostAfterS: 60 });
+  const runner = await sitting.runner({
+    answers: {
+      async read_series(_command, runner) {
+        runner.drop();
+        await runner.dial();
+        return {};
+      },
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello value', 'hello value', 'read_series value', 'evidence value']);
+  assert.deepEqual([lines[1].row, lines[1].part, lines[1].rseq], ['meta', 'reconnect', 1]);
+  for (const line of lines) assert.deepEqual([line.run, labelsOf(line)], [runner.run, COUNTING_LABELS]);
+});
+
+test('a runner that stays away ends the step in hand, and the next step waits for it', async (t) => {
+  const sitting = await startSitting(t, {
+    script: [ICON, { cmd: 'read_series' }, { cmd: 'evidence' }, { cmd: 'start_report' }],
+    lostAfterS: 1,
+    returnAfterS: 60,
+  });
+  const runner = await sitting.runner({ answers: { read_series: null } }).dial();
+  await runner.got('read_series');
+  runner.drop();
+  await until(() => told(sitting.lines()).includes('read_series error no_answer'), 'the end of the step in hand');
+  await runner.dial();
+  assert.notEqual(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), ['hello value', 'read_series error no_answer', 'hello value', 'evidence value', 'start_report value']);
+});
+
+test('a runner that does not come back leaves not_sent lines up to the next wait', async (t) => {
+  const sitting = await startSitting(t, {
+    script: [ICON, { cmd: 'read_series' }, { cmd: 'evidence' }, { cmd: 'start_report' }, ICON, { cmd: 'read_tree' }],
+    lostAfterS: 1,
+    returnAfterS: 2,
+  });
+  const runner = await sitting.runner({ answers: { read_series: null } }).dial();
+  await runner.got('read_series');
+  runner.drop();
+  await until(() => told(sitting.lines()).includes('start_report error not_sent'), 'the line of the last step');
+  await sitting.runner().dial();
+  assert.notEqual(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), [
+    'hello value', 'read_series error no_answer', 'evidence error not_sent', 'start_report error not_sent', 'hello value', 'read_tree value',
+  ]);
+});
+
+test('after a command that may end the runner nobody waits for its return', async (t) => {
+  for (const cmd of ['session_cycle', 'invalidation_watch']) {
+    await t.test(cmd, async (inner) => {
+      // Five minutes of waiting would outlast the test.
+      const sitting = await startSitting(inner, { script: [ICON, { cmd }, { cmd: 'evidence' }, { cmd: 'stop' }], lostAfterS: 1, returnAfterS: 3600 });
+      const runner = await sitting.runner({ answers: { [cmd]: null } }).dial();
+      await runner.got(cmd);
+      runner.drop();
+      assert.notEqual(await sitting.code, 0);
+      assert.deepEqual(told(sitting.lines()), ['hello value', `${cmd} error no_answer`, 'evidence error not_sent', 'stop error not_sent']);
+    });
+  }
+});
+
+test('a long run outlives a drop and ends with its own line', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'long_run', timeout_s: 600 }], lostAfterS: 1, returnAfterS: 1 });
+  const runner = await sitting.runner({ answers: { long_run: null } }).dial();
+  const { id } = await runner.got('long_run');
+  runner.send({ id, cmd: 'alive_sample' });
+  runner.drop();
+  await pause(3000);
+  await runner.dial();
+  runner.send({ id, cmd: 'alive_sample' });
+  runner.send({ id, cmd: 'long_run' });
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), ['hello value', 'alive_sample value', 'hello value', 'alive_sample value', 'long_run value']);
+});
+
+test('a late start is written under the wait it belongs to, and the present wait goes on', async (t) => {
+  const sitting = await startSitting(t, {
+    script: [{ ...ICON, cable: 'attached', timeout_s: 6 }, ICON, { cmd: 'evidence' }],
+  });
+  const startedAt = Date.now();
+  await until(() => sitting.lines().length === 1, 'the end of the first wait');
+  const late = await sitting.runner({ startedAt }).dial();
+  await until(() => late.stopped, 'the stop of the late start');
+  const next = await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello error no_hello', 'hello value', 'stop value', 'hello value', 'evidence value']);
+  assert.deepEqual(lines.slice(1).map((line) => [line.run, line.evidence.cable]), [
+    [late.run, 'attached'], [late.run, 'attached'], [next.run, 'detached'], [next.run, 'detached'],
+  ]);
+  assert.deepEqual(late.names(), ['stop']);
+});
+
+test('a start of another kind does not end a wait', async (t) => {
+  const sitting = await startSitting(t, { script: [missed(), XCODE, { cmd: 'evidence' }] });
+  await until(() => sitting.lines().length === 1, 'the end of the first wait');
+  const icon = await sitting.runner().dial();
+  await until(() => icon.stopped, 'the stop of the icon start');
+  const xcode = await sitting.runner({ evidence: { start_method: 'xcodebuild' } }).dial();
+  assert.equal(await sitting.code, 0);
+  const starts = withCmd(sitting.lines(), 'hello').slice(1);
+  assert.deepEqual(starts.map((line) => [line.run, line.evidence.launched_by]), [[icon.run, 'icon'], [xcode.run, 'xcodebuild-test']]);
+});
+
+test('a runner older than the harness is sent stop and not written', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'evidence' }] });
+  const old = await sitting.runner({ startedAt: Date.now() - 3_600_000 }).dial();
+  await until(() => old.stopped, 'the stop of the old runner');
+  const fresh = await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  assert.ok(sitting.lines().every((line) => line.run === fresh.run));
+  assert.ok(sitting.printed.some((text) => text.includes(old.run)), 'nobody was told about the old runner');
+});
+
+test('a running runner satisfies a wait only where the step allows it', async (t) => {
+  const sitting = await startSitting(t, {
+    script: [{ ...ICON, allow_running: true }, { cmd: 'evidence' }, { ...ICON, allow_running: true, cable: 'attached' }, { cmd: 'read_tree' }, ICON, { cmd: 'start_report' }],
+  });
+  const old = await sitting.runner({ startedAt: Date.now() - 3_600_000 }).dial();
+  await until(() => old.stopped, 'the stop of the running runner');
+  const fresh = await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(old.names(), ['evidence', 'read_tree', 'stop']);
+  assert.deepEqual(fresh.names(), ['start_report']);
+  // It keeps the labels of its start, also under a wait that names others.
+  assert.deepEqual(sitting.lines().find((line) => line.cmd === 'read_tree').evidence.cable, 'detached');
+});
+
+test('a reconnect ends no wait and is sent stop while one is open', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'evidence' }, ICON, { cmd: 'read_tree' }] });
+  const first = await sitting.runner({
+    answers: {
+      evidence: (_command, runner) => {
+        setTimeout(() => runner.drop(), 0);
+        return {};
+      },
+      stop: null,
+    },
+  }).dial();
+  await until(() => first.connection === null, 'the drop');
+  first.answers = {};
+  await first.dial();
+  await until(() => first.stopped, 'the stop of the first runner');
+  await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  const reconnect = sitting.lines().filter((line) => line.part === 'reconnect');
+  assert.deepEqual(reconnect.map((line) => [line.row, line.run]), [['meta', first.run]]);
+  assert.ok(!first.names().includes('read_tree'));
+});
+
+test('a start during the commands takes the place of the lost runner', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'read_series' }, { cmd: 'evidence' }], lostAfterS: 1, returnAfterS: 60 });
+  const first = await sitting.runner({ answers: { read_series: null } }).dial();
+  await first.got('read_series');
+  first.drop();
+  const second = await sitting.runner().dial();
+  assert.notEqual(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(withCmd(lines, 'hello').map((line) => [line.run, line.row, line.part]), [[first.run, 'S1', 'start'], [second.run, 'S1', 'start']]);
+  assert.deepEqual([lines.at(-1).cmd, lines.at(-1).run, labelsOf(lines.at(-1))], ['evidence', second.run, COUNTING_LABELS]);
+  assert.equal(withCmd(lines, 'read_series')[0].run, first.run, 'the silent step is not that of the runner it went to');
+});
+
+test('a start after a wait that timed out is written, stopped and given no command', async (t) => {
+  let late;
+  const sitting = await startSitting(t, {
+    script: [missed(), { tell: 'segment_done' }, { cmd: 'evidence' }, { tell: 'tap_icon' }, ICON, { cmd: 'read_tree' }],
+    onSay: async (sentence) => {
+      if (sentence === TELLS.segment_done) {
+        late = await sitting.runner().dial();
+        await sitting.sawHello(late);
+      }
+      if (sentence === TELLS.tap_icon) await until(() => late.stopped, 'the stop of the late start');
+    },
+  });
+  await until(() => late?.stopped, 'the late start');
+  await sitting.runner().dial();
+  assert.notEqual(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), ['hello error no_hello', 'hello value', 'evidence error not_sent', 'stop value', 'hello value', 'read_tree value']);
+  assert.deepEqual(late.names(), ['stop']);
+});
+
+test('a start that is quicker than its wait is taken by it', async (t) => {
+  const runners = [];
+  const sitting = await startSitting(t, {
+    script: [
+      { tell: 'tap_icon_cable_in' }, { ...ICON, cable: 'attached' }, { cmd: 'evidence' }, { cmd: 'stop' },
+      { tell: 'pull_cable_tap_icon' }, ICON, { cmd: 'read_tree' }, { cmd: 'stop' },
+    ],
+    onSay: async (sentence) => {
+      if (sentence === TELLS.sound_check) return;
+      runners.push(await sitting.runner().dial());
+      await sitting.sawHello(runners.at(-1));
+    },
+  });
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(withCmd(sitting.lines(), 'hello').map((line) => [line.run, line.evidence.cable]), [[runners[0].run, 'attached'], [runners[1].run, 'detached']]);
+  assert.deepEqual(runners.map((runner) => runner.names()), [['evidence', 'stop'], ['read_tree', 'stop']]);
+});
+
+test('a runner that the results file knows says hello again as a reconnect', async (t) => {
+  const run = '5a5a5a5a';
+  await withFolder(async (folder) => {
+    const options = optionsFor({ folder, script: [] });
+    const start = buildLine(hello({ run }), { labels: { ...COUNTING_LABELS, cable: 'attached' } });
+    appendResult(options.results, start, { deviceRoot: options.deviceRoot });
+    appendResult(options.results, buildLine(answer({ run, id: 41, rseq: 1 }), { labels: COUNTING_LABELS }), { deviceRoot: options.deviceRoot });
+    appendFileSync(options.results, '{"seq": 3, "at": "2026-'); // The last harness died here.
+
+    const sitting = await startSitting(t, {
+      results: options.results,
+      deviceRoot: options.deviceRoot,
+      script: [{ ...ICON, allow_running: true }, { cmd: 'evidence' }],
+    });
+    const runner = sitting.runner({ run });
+    runner.rseq = 7;
+    await runner.dial();
+    assert.equal(await sitting.code, 0);
+    const [again, evidence] = sitting.lines().slice(2);
+    assert.deepEqual([again.row, again.part, again.rseq, again.evidence.cable], ['meta', 'reconnect', 7, 'attached']);
+    assert.equal(evidence.evidence.cable, 'attached');
+    assert.ok(evidence.id > 41, 'the id of an earlier step was given again');
+  });
+});
+
+test('goto goes to its label', async (t) => {
+  const sitting = await startSitting(t, { script: [{ goto: 'end' }, { tell: 'lock_the_phone' }, { tell: 'segment_done', label: 'end' }] });
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(sitting.said, [TELLS.sound_check, TELLS.segment_done]);
+});
+
+test('else_goto is followed after a missed start, max_rounds times', async (t) => {
+  for (const [more, rounds] of [[{}, 1], [{ max_rounds: 2 }, 2]]) {
+    await t.test(`${rounds}`, async (inner) => {
+      const sitting = await startSitting(inner, {
+        script: [
+          { ...missed(more), label: 'again', else_goto: 'none' },
+          { tell: 'segment_done' },
+          { goto: 'end' },
+          { tell: 'connect_cable', label: 'none' },
+          { goto: 'again' },
+          { tell: 'sound_check', label: 'end' },
+        ],
+      });
+      assert.equal(await sitting.code, 0);
+      const heard = [...Array(rounds).fill(TELLS.connect_cable), TELLS.segment_done, TELLS.sound_check];
+      assert.deepEqual(sitting.said.slice(1), heard);
+      assert.deepEqual(told(sitting.lines()), Array(rounds + 1).fill('hello error no_hello'));
+    });
+  }
+});
+
+test('tell prints and speaks its sentence, and a sitting begins with the sound check', async (t) => {
+  assert.equal(Object.keys(TELLS).length, 22);
+  for (const [sitting, before] of [['first', [TELLS.sound_check]], ['rehearsal', []]]) {
+    await t.test(sitting, async (inner) => {
+      const run = await startSitting(inner, { sitting, script: [{ tell: 'hold_volume_buttons' }] });
+      assert.equal(await run.code, 0);
+      assert.deepEqual(run.said, [...before, 'Hold both volume buttons until something changes']);
+      assert.ok(run.printed.some((text) => text.includes(TELLS.hold_volume_buttons)));
+    });
+  }
+});
+
+test('the sentences are those of SKELETON.md', () => {
+  const contract = readFileSync(join(spike, '..', '.planning', 'phases', '01-device-test', 'SKELETON.md'), 'utf8');
+  const section = contract.split('## What the Mac says and the phone shows')[1].split('\n## ')[0];
+  const rows = [...section.matchAll(/^\| `([a-z_]+)` \| (.+) \|$/gm)].map(([, key, sentence]) => [key, sentence]);
+  assert.deepEqual(Object.entries(TELLS), rows);
+});
+
+test('a Mac that cannot speak ends no sitting', async (t) => {
+  const sitting = await startSitting(t, {
+    script: [{ tell: 'tap_icon' }],
+    onSay: () => {
+      throw new Error('no sound');
+    },
+  });
+  assert.equal(await sitting.code, 0);
+});
+
+test('a script with a fault is refused before the port is open', async (t) => {
+  const faulty = {
+    'no list': {},
+    'an empty list': [],
+    'an unknown step': [{ sing: 'loudly' }],
+    'an unknown key': [{ ...ICON, colour: 'red' }],
+    'a command outside COMMANDS': [ICON, { cmd: 'format_phone' }],
+    'an unknown sentence': [{ tell: 'dance' }],
+    'a label that is missing': [{ goto: 'nowhere' }],
+    'an else_goto to nowhere': [{ ...ICON, else_goto: 'nowhere' }],
+    'a label given twice': [{ tell: 'tap_icon', label: 'a' }, { tell: 'tap_icon', label: 'a' }],
+    'a wait with no cable': [{ wait: 'hello', launched_by: 'icon', timeout_s: 60 }],
+    'a wait with no timeout': [{ wait: 'hello', launched_by: 'icon', cable: 'detached' }],
+    'a word outside the closed list': [{ ...ICON, launched_by: 'thumb' }],
+    'an unknown row': [ICON, { cmd: 'evidence', row: 'S18' }],
+    'an unknown status': [ICON, { cmd: 'evidence', expect: ['fine'] }],
+  };
+  await withFolder(async (folder) => {
+    for (const [what, script] of Object.entries(faulty)) {
+      const printed = [];
+      const options = optionsFor({ folder, script, print: (text) => printed.push(text) });
+      await assert.rejects(serve(options), { name: 'UsageError' }, what);
+      assert.deepEqual(printed, [], `the port was opened for ${what}`);
+    }
+    const { script, results, state } = optionsFor({ folder, script: [{ sing: 'loudly' }], sitting: 'rehearsal' });
+    const args = ['serve', '--script', script, '--results', results, '--sitting', 'rehearsal', '--install-method', 'xcodebuild', '--state', state, '--port', '0'];
+    const { status, stdout, stderr } = spawnSync(process.execPath, [runFile, ...args], { encoding: 'utf8' });
+    assert.equal(status, 2, stderr);
+    assert.equal(stdout, '');
+    assert.match(stderr, /step 1/);
+  });
+});
+
+test('an answer that may not be written is replaced, and the sitting goes on', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'read_tree', part: 'one' }, { cmd: 'web_content' }, { cmd: 'evidence' }] });
+  await sitting.runner({
+    answers: {
+      read_tree: { value: { label: 'Dinner with Ann' } },
+      // Not even its evidence is sound.
+      web_content: { evidence: { ...RUNNER_EVIDENCE, os_build: 'Version 27.3 (Build 24C64)' } },
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello value', 'read_tree error line_rejected', 'web_content error line_rejected', 'evidence value']);
+  assert.deepEqual([lines[1].row, lines[1].part, lines[1].rseq, lines[1].value], ['S4', 'one', 1, {}]);
+  assert.ok(![readFileSync(sitting.options.results, 'utf8'), ...sitting.printed].some((text) => text.includes('Ann')));
+});
+
+test('a disk that takes no line loses none, and no sitting', { skip: process.getuid?.() === 0 && 'root writes to any file' }, async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'evidence' }, { cmd: 'read_tree' }, { cmd: 'start_report' }] });
+  const { results } = sitting.options;
+  await sitting.runner({
+    answers: {
+      evidence: () => chmodSync(results, 0o444) ?? {},
+      start_report: () => chmodSync(results, 0o644) ?? {},
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), ['hello value', 'evidence value', 'read_tree value', 'start_report value']);
+  assert.ok(sitting.printed.some((text) => /EACCES/.test(text)), 'nobody was told');
+});
+
+test('lines that were never written end the sitting with a fault, and are printed', { skip: process.getuid?.() === 0 && 'root writes to any file' }, async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'evidence' }] });
+  const { results } = sitting.options;
+  await sitting.runner({ answers: { evidence: () => chmodSync(results, 0o444) ?? {} } }).dial();
+  assert.equal(await sitting.code, 1);
+  assert.ok(sitting.printed.some((text) => text.startsWith('{') && JSON.parse(text).cmd === 'evidence'));
+});
+
+test('a line that comes after its step has ended is still written under that step', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'type_run', part: 'late', timeout_s: 1 }, { cmd: 'evidence' }] });
+  let id;
+  await sitting.runner({
+    answers: {
+      type_run: (command) => {
+        id = command.id;
+        return null;
+      },
+      evidence: (_command, runner) => {
+        runner.send({ id, cmd: 'type_run' });
+        return {};
+      },
+    },
+  }).dial();
+  assert.notEqual(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello value', 'type_run error no_answer', 'type_run value', 'evidence value']);
+  assert.deepEqual([lines[2].id, lines[2].row, lines[2].part, lines[2].source], [id, 'S8', 'late', 'socket']);
+});
+
+test('rehearsal lines stay out of the device results, and device lines go nowhere else', async () => {
+  await withFolder(async (folder) => {
+    const printed = [];
+    const print = (text) => printed.push(text);
+    const tracked = join(spike, 'results', 'smoke.jsonl');
+    await assert.rejects(serve({ ...optionsFor({ folder, script: [XCODE], sitting: 'rehearsal', print }), results: tracked, deviceRoot: undefined }), { name: 'UsageError' });
+    await assert.rejects(serve({ ...optionsFor({ folder, script: [ICON], print }), results: join(folder, 'elsewhere.jsonl') }), { name: 'UsageError' });
+    assert.deepEqual(printed, []);
+    assert.ok(!existsSync(tracked));
+  });
+});
+
+test('the pid file is there while serve runs, and gone after it', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'evidence' }] });
+  const { pidFile } = sitting.options;
+  assert.equal(Number(readFileSync(pidFile, 'utf8')), process.pid);
+  await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  assert.ok(!existsSync(pidFile));
+});
+
+test('a pid file that another harness has taken over is left alone', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON] });
+  const { pidFile } = sitting.options;
+  writeFileSync(pidFile, '1\n');
+  await sitting.runner().dial();
+  await sitting.code;
+  assert.equal(readFileSync(pidFile, 'utf8'), '1\n');
+});
+
+test('stop ends a running serve', async (t) => {
+  await withFolder(async (folder) => {
+    const options = optionsFor({ folder, script: [ICON] });
+    const { say: _say, print: _print, ...plain } = options;
+    // `serve` takes the place of its pid file from the command line only by the sitting, so the test starts it itself.
+    const code = `import(${JSON.stringify(runFile)}).then((run) => run.serve({ ...${JSON.stringify(plain)}, say() {} })).then((code) => { process.exitCode = code; })`;
+    const child = spawn(process.execPath, ['-e', code, 'run.mjs serve'], { stdio: 'ignore' });
+    t.after(() => child.kill('SIGKILL'));
+    const ended = new Promise((resolve) => child.once('exit', (status, signal) => resolve({ status, signal })));
+    await until(() => existsSync(options.pidFile), 'the pid file');
+    assert.equal(Number(readFileSync(options.pidFile, 'utf8')), child.pid);
+    await stop({ pidFile: options.pidFile });
+    assert.deepEqual(await ended, { status: 1, signal: null });
+    assert.ok(!existsSync(options.pidFile));
+  });
+});
+
+test('stop without a harness does nothing, and never touches a process of another kind', async () => {
+  await withFolder(async (folder) => {
+    const pidFile = join(folder, 'harness.pid');
+    assert.equal(await stop({ pidFile }), 0);
+    let signals = 0;
+    const count = () => {
+      signals += 1;
+    };
+    process.on('SIGTERM', count);
+    try {
+      writeFileSync(pidFile, `${process.pid}\n`);
+      assert.equal(await stop({ pidFile }), 0);
+    } finally {
+      process.off('SIGTERM', count);
+    }
+    assert.equal(signals, 0);
+    assert.ok(!existsSync(pidFile));
+    for (const text of ['', 'none', '-1', '0']) {
+      writeFileSync(pidFile, text);
+      assert.equal(await stop({ pidFile }), 0, text);
+      assert.ok(!existsSync(pidFile), text);
+    }
+  });
+});
+
+test('the runner knows every command of the catalogue and no other', () => {
+  const source = readFileSync(join(spike, 'Runner', 'Commands.swift'), 'utf8');
+  const [, body] = /enum CommandName: String, Codable, CaseIterable, Sendable \{([^}]*)\}/.exec(source);
+  const names = [...body.replace(/\/\/.*$/gm, '').matchAll(/[a-z][a-z0-9_]+/g)].map(([name]) => name).filter((name) => name !== 'case');
+  assert.deepEqual(names.sort(), Object.keys(COMMANDS).sort());
+});

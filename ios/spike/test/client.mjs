@@ -3,8 +3,8 @@ import tls from 'node:tls';
 import { createHash, randomBytes } from 'node:crypto';
 
 const WAIT_MS = 15_000;
-const TEXT = 0x1;
-const CLOSE = 0x8;
+export const TEXT = 0x1;
+export const CLOSE = 0x8;
 
 const pinOfDer = (der) => createHash('sha256').update(der).digest('base64url');
 
@@ -32,8 +32,8 @@ export function clientFrame(opcode, payload = Buffer.alloc(0), { fin = true, mas
   return Buffer.concat([Buffer.from(head), length, key, masked]);
 }
 
-/** Opens the TLS connection, compares the pin and does the handshake. */
-export async function connect({ port, host = '127.0.0.1', pin, path = '/spike', headers = {}, omit = [] }) {
+/** Opens the TLS connection, compares the pin and does the handshake. `waitMs` bounds the wait for each frame. */
+export async function connect({ port, host = '127.0.0.1', pin, path = '/spike', headers = {}, omit = [], waitMs = WAIT_MS }) {
   const socket = tls.connect({ port, host, rejectUnauthorized: false });
   await new Promise((resolve, reject) => {
     socket.once('secureConnect', resolve);
@@ -70,13 +70,13 @@ export async function connect({ port, host = '127.0.0.1', pin, path = '/spike', 
 
   /** Runs `take` until it gives something, the socket ends or the time is up. */
   async function until(take, what) {
-    const deadline = Date.now() + WAIT_MS;
+    const deadline = Date.now() + waitMs;
     for (;;) {
       const found = take();
       if (found !== undefined) return found;
       if (ended) return null;
       const left = deadline - Date.now();
-      if (left <= 0) throw new Error(`no ${what} in ${WAIT_MS} ms`);
+      if (left <= 0) throw new Error(`no ${what} in ${waitMs} ms`);
       await new Promise((resolve) => {
         const timer = setTimeout(resolve, left);
         wake = () => {

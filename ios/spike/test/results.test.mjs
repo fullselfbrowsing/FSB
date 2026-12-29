@@ -366,7 +366,7 @@ test('a line that was cut short costs nothing but itself', () => {
     assert.equal(appendResult(file, countingLine({ rseq: 5 }), options).seq, 2);
     assert.equal(appendResult(file, countingLine({ rseq: 6 }), options).seq, 3);
     assert.deepEqual(readResults(file, { skipBroken: true }).map((line) => line.rseq), [4, 5, 6]);
-    assert.throws(() => readResults(file), /first-a\.jsonl:2 is no JSON line/, 'the table hides the broken line');
+    assert.throws(() => readResults(file), /first-a\.jsonl:2 is no JSON line/, 'the reader hides the broken line');
 
     const whole = join(folder, 'first-b.jsonl');
     appendResult(whole, countingLine(), options);
