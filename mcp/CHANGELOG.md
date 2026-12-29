@@ -17,6 +17,10 @@ All notable changes to `fsb-mcp-server` are documented in this file. Each entry 
 - **An app's full name works as `client`.** "Claude Code", "gemini-cli" and "GitHub Copilot" are read as `Claude`, `Gemini` and `Copilot`; they used to be refused, which cost a task its first call. It needs an extension that reads names the same way.
 - **An answer that names another extension's frame.** While a password manager's list of logins is open on the page in front of the user, Chrome lets FSB take no screenshot and send no native input there. The refusal repeated Chrome's own words, "Cannot access a chrome-extension:// URL of different extension". It now carries the code `FOREIGN_EXTENSION_FRAME` and says how to close the list and which tools work meanwhile. It needs an extension that sends the code; in a background tab that extension takes the frame out of the page and there is no refusal.
 
+### Fixed
+
+- **Tab tools work on Windows again.** With a current Node, `list_browsers` answered but every tool that acts on a tab failed with `spawn EINVAL`. Before its first tab call the server checks which MCP clients are installed. Node on Windows refuses to start `claude.cmd` and the other `.cmd` files, and that refusal failed the call and every later one. A client that cannot be started now counts as not found, and the call goes on. On macOS and Linux the same check could fail with `spawn ENOTDIR` when `PATH` ends in a file. Thanks to loveSamantha for the fix in #252.
+
 ### Changed
 
 - **Results without indentation.** Every success result was JSON indented by two spaces. It is now JSON without indentation, for every client and in both modes, with the same fields; recorded results come to about 17% fewer characters. Error texts are unchanged.
