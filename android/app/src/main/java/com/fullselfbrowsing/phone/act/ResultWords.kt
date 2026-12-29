@@ -161,7 +161,7 @@ object ResultWords {
         ),
         "attribute_unavailable" to Words(
             "The phone cannot read that attribute of an element.",
-            "Ask for one it reads: text, value, contentDescription, hint, resourceId, className, checked, disabled, enabled, selected or clickable.",
+            "Ask for one it reads: text, value, contentDescription, hint, resourceId, className, checked, disabled, enabled, selected, clickable, or on a web page a link's href and an image's src.",
         ),
         "capture_refused" to Words(
             "The phone will not take this screenshot: a secure or password screen, an app set to Off or Ask, the recent apps screen, a window the phone could not read, the FSB app's own screen or the vault is showing, or the capture failed.",

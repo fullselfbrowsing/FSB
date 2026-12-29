@@ -57,6 +57,11 @@ data class UiNode(
     val partial: Boolean = false,
     /** When a view is drawn among its siblings: a later one lies over an earlier one. 0 for all where nobody says. */
     val drawingOrder: Int = 0,
+    /**
+     * A web link's, image's or video's address, from the node's extras (Chromium only); "" for everything else and for
+     * one too long to keep. What an agent is given of it is WebAddress's to say.
+     */
+    val targetUrl: String = "",
 )
 
 data class Fixture(

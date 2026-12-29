@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.project
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import com.fullselfbrowsing.phone.safety.WebAddress
 
 object WindowMapper {
     /** Every window the agent may read, each within the limits (ScreenCapture). An app set to Off or Ask is left out whole. */
@@ -69,6 +70,7 @@ object WindowMapper {
             canScrollForward = actions.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD },
             canScrollBackward = actions.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD },
             webRole = webRole(node),
+            targetUrl = targetUrl(node),
             horizontalOnly = node.isScrollable && horizontalOnly(
                 node.className?.toString().orEmpty(),
                 node.collectionInfo?.let { it.rowCount to it.columnCount },
@@ -114,5 +116,18 @@ object WindowMapper {
         }
     }
 
+    /**
+     * Chromium puts a link's, image's or video's address in its extras; other frameworks leave it out. One longer than
+     * an agent is given is not kept: a picture written into its own address can be hundreds of kilobytes on every read.
+     */
+    private fun targetUrl(node: AccessibilityNodeInfo): String {
+        return try {
+            node.extras?.getCharSequence(TARGET_URL)?.takeIf { it.length <= WebAddress.MAX_CHARS }?.toString().orEmpty()
+        } catch (_: RuntimeException) {
+            ""
+        }
+    }
+
     private const val CHROME_ROLE = "AccessibilityNodeInfo.chromeRole"
+    private const val TARGET_URL = "AccessibilityNodeInfo.targetUrl"
 }

@@ -6,6 +6,7 @@ import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.MaskNode
 import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import com.fullselfbrowsing.phone.safety.WebAddress
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.roundToInt
@@ -23,6 +24,10 @@ data class Element(
     val checked: Boolean,
     /** A control of its own, not plain text or a list. */
     val interactive: Boolean = false,
+    /** A web link's address, as far as an agent may be given it (WebAddress); "" for everything else. */
+    val href: String = "",
+    /** A web image's or video's address, on the same terms, and that of the one picture a link holds. */
+    val src: String = "",
 ) {
     fun line(): String = buildString {
         append('`').append(ref).append(": ").append(role)
@@ -130,8 +135,11 @@ class Projector(
         )
     }
 
-    /** Walks the shown windows once and returns every line, in screen-reading order. */
-    fun collect(fixture: Fixture, elementCap: Int = 150): Collected {
+    /**
+     * Walks the shown windows once and returns every line, in screen-reading order. [addresses]: also what a link or
+     * a picture leads to. Only the DOM snapshot prints that, and every other caller is spared the work.
+     */
+    fun collect(fixture: Fixture, elementCap: Int = 150, addresses: Boolean = false): Collected {
         val roots = fixture.nodes.map { stamp(it, fixture.packageName) }.filter { WindowFilter.keep(it) }
         refs.publish(roots)
         val shown = shownWindows(roots, fixture.windowId)
@@ -212,6 +220,7 @@ class Projector(
                         }
                         val target = if (merged) sole!! else node
                         emit(node) {
+                            val address = if (addresses) WebAddress.of(node, secrets, rowOtp) else WebAddress.NONE
                             Element(
                                 ref = refs.assign(node),
                                 role = role(target),
@@ -223,6 +232,8 @@ class Projector(
                                 enabled = node.enabled && target.enabled,
                                 checked = target.checkable && target.checked,
                                 interactive = true,
+                                href = address.href,
+                                src = address.src,
                             )
                         }
                         if (merged) return
@@ -244,6 +255,7 @@ class Projector(
                         val name = TextNodes.name(node, mask(node, otp))
                         if (name.isNotBlank()) {
                             emit(node) {
+                                val address = if (addresses) WebAddress.of(node, secrets, otp) else WebAddress.NONE
                                 Element(
                                     ref = refs.assign(node),
                                     role = role(node),
@@ -254,6 +266,8 @@ class Projector(
                                     bounds = node.bounds,
                                     enabled = node.enabled,
                                     checked = false,
+                                    href = address.href,
+                                    src = address.src,
                                 )
                             }
                         }
