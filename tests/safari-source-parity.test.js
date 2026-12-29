@@ -21,7 +21,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { workerPartFiles } = require('./helpers/worker-source.js');
+const { readWorkerSource, workerPartFiles } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const EXT = path.join(ROOT, 'extension');
@@ -196,10 +196,10 @@ const REQUIRED_REASON_APIS = {
     // closes the storage to page scripts (utils/page-settings-host.js, both
     // decision 0075). Then one of each for every part of the worker in
     // extension/background/, which background.js loads at the line it was cut from.
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 234,
-      'extension/background.js still has exactly 234 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 232,
-      'extension/background.js still has exactly 232 script-import call sites');
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 236,
+      'extension/background.js still has exactly 236 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 234,
+      'extension/background.js still has exactly 234 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');
@@ -221,10 +221,12 @@ const REQUIRED_REASON_APIS = {
     const fileReader = fs.readFileSync(path.join(EXT, 'utils', 'native-file-reader.js'), 'utf8');
     passAssert(outBg.includes(fileReader), 'native file reader is inlined verbatim');
     passAssertEqual(info.nativeFileReaderSha256.length, 64, 'BUILD-INFO records the file-reader sha256');
-    // executeUploadFile() resolves FsbNativeFileReader off the global, and it
-    // lives in background.js itself, so the reader must precede the body.
-    const readerAt = outBg.indexOf('globalScope.FsbNativeFileReader = api');
-    const bodyAt = outBg.indexOf('async function executeUploadFile');
+    // executeUploadFile() resolves FsbNativeFileReader off the global. It lives
+    // in a part of the worker, so this looks at the built worker with its parts
+    // put back: the reader must precede the body.
+    const wholeBg = outBg.replace(srcBg, () => readWorkerSource());
+    const readerAt = wholeBg.indexOf('globalScope.FsbNativeFileReader = api');
+    const bodyAt = wholeBg.indexOf('async function executeUploadFile');
     passAssert(readerAt > -1 && bodyAt > -1 && readerAt < bodyAt,
       'FsbNativeFileReader is defined BEFORE executeUploadFile');
     // _createSocket() resolves FsbNativeBridgeSocket off the global, so the
