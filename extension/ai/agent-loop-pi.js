@@ -186,13 +186,18 @@
     return run;
   }
 
-  // The tools, the prompt and the limits, once the settings are loaded.
-  function configure(run, settings) {
+  // The tools, the prompt and the limits, once the settings are loaded and the
+  // model is known. `model` is null for a run that will not start.
+  function configure(run, settings, model) {
     const { session } = run;
     const now = Math.min(Date.now(), session.startTime || Date.now());   // the limit runs from when the session was created
     const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
+    // The free trial's model reads text only, so no screenshot is sent to be
+    // refused. Settled before the tools are listed, so that the screenshot
+    // tool is not offered to it (`images`).
+    if (model && settings.providerKey === 'fsb' && Array.isArray(model.input) && model.input.indexOf('image') === -1) run.noImages = true;
     // `watched`: a run started from the bar, whose tabs the harness brings forward (loop-tools.js WATCHED_TEXT).
-    const tools = Tools.project({ capabilities: settings.capabilityTools, logins: settings.loginTools, watched: !(run.options && run.options.source === 'mcp'), spoken: !!session.voice });
+    const tools = Tools.project({ capabilities: settings.capabilityTools, logins: settings.loginTools, watched: !(run.options && run.options.source === 'mcp'), images: !run.noImages, spoken: !!session.voice });
     const system = Context.systemPrompt({ capabilities: settings.capabilityTools, logins: settings.loginTools, voice: !!session.voice });
     const budget = Context.budget(settings.windowTokens, Context.estimateTokens(system) + Context.estimateTokens(tools), settings.outputCap);
     Object.assign(run, {
@@ -883,8 +888,6 @@
     const keyField = settings.instance.config.keyField;
     run.apiKey = (keyField && settings.instance.settings[keyField]) || '';
     run.model = model;
-    // The free trial's model reads text only, so no screenshot is sent to be refused.
-    if (settings.providerKey === 'fsb' && Array.isArray(model.input) && model.input.indexOf('image') === -1) run.noImages = true;
     // A hook that throws is a fault in this file, not a provider error: the
     // run ends as an internal error instead of reading it as a failed call.
     const guard = (work, fallback) => async (...args) => {
@@ -942,7 +945,7 @@
         if (model && model.contextWindow > 0) settings.windowTokens = model.contextWindow;
       }
     } catch (error) { failure = error; }
-    configure(state, settings || NO_SETTINGS);
+    configure(state, settings || NO_SETTINGS, model);
     if (state.conversation && !busy && !failure) {
       try { state.earlier = await Store.load(state.conversation); } catch (_error) { state.earlier = null; }
       if (state.earlier) {

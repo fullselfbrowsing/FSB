@@ -3110,6 +3110,48 @@ scenario('54 tools are declared, visual_reason on each action, without the other
   t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [52, false, false], 'the switch removes both tools and their prompt line');
 });
 
+// The free trial's model is given text only (offscreen/pi-host.js): a
+// screenshot could not reach it, so the tool that takes one could only be
+// refused. A run on the trial can ask FSB's server how the trial stands
+// (loop-provider.js trialSettle). No scenario goes to the network: a fetch
+// here fails as it does offline.
+function offline(world) {
+  const real = globalThis.fetch;
+  world.setGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
+  world.disposers.push(() => { globalThis.fetch = real; });   // the require loader shares the test's own globals
+}
+
+scenario('a model that reads text only is not offered the screenshot tool', { wires: ['fsb'], piModel: { input: ['text'] }, cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  offline(world);
+  const rows = failureRows(world);
+  world.model.push(turn('', [call('capture_screenshot', {})]), turn('', [call('read_page', {})]), done('Read it'));
+  const id = world.go({});
+  await world.run();
+  const names = world.model.normalized()[0].toolNames;
+  const usual = world.get('FsbLoopTools').project().map((tool) => tool.name);
+  t.eq([usual.filter((name) => !names.includes(name)), names.filter((name) => !usual.includes(name))], [['capture_screenshot'], []], 'the list is the usual one without capture_screenshot');
+  t.eq(/screenshot/i.test(sent(world, 0)), false, 'and nothing in the first request speaks of screenshots');
+  // A model that calls it anyway is answered as for any name it was not given.
+  t.ok(/^Tool capture_screenshot not found/.test(answers(world, 1)[0]), 'a call to it is answered as an unknown tool (' + answers(world, 1)[0] + ')');
+  t.eq(world.cdpCalls.length, 0, 'and nothing is captured');
+  t.eq(rows.map((row) => [row.stage, row.tool, row.reason]), [['setup', 'screenshot', 'route_unavailable']], 'which is counted as a call to a tool that is not there');
+  t.eq([answers(world, 2)[0], only(t, world, id).result], ['ok\nExample page text', 'Read it'], 'the run reads the page and goes on');
+});
+
+scenario('a model that takes images is offered the screenshot tool, on the free trial as elsewhere', { wires: ['fsb'], piModel: { input: ['text', 'image'] }, cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  offline(world);
+  const rows = failureRows(world);
+  world.model.push(turn('', [call('capture_screenshot', {})]), done('Looked at it'));
+  const id = world.go({});
+  await world.run();
+  const names = world.model.normalized()[0].toolNames;
+  t.eq([names.includes('capture_screenshot'), names.length], [true, 54], 'the whole list goes out');
+  t.ok(answers(world, 1)[0].startsWith('ok\nThe screenshot is attached to this result.'), 'and a screenshot is taken');
+  t.eq([world.cdpCalls.length, rows, only(t, world, id).result], [1, [], 'Looked at it'], 'once, with nothing to count as a failure');
+});
+
 scenario('context window: discovery value, then model prefix, then a default', { wires: ['xai'], checks: { terminals: false } }, async (t, world) => {
   const size = world.get('FsbLoopProvider').contextWindow;
   const cache = { 'openrouter:fnv1a_1': { result: { ok: true, models: [{ id: 'vendor/model-x', contextWindow: 65536 }] } }, 'anthropic:fnv1a_2': { result: { ok: true, models: [{ id: 'claude-next', raw: { max_input_tokens: 1000000 } }] } } };
@@ -3459,6 +3501,54 @@ scenario('what failed reaches the failure diagnostics, as fixed labels', {}, asy
   world.go({ sessionId: 'session_gave_up', task: 'Fourth' });
   await world.run();
   t.eq(brief(), [['task', 'task', 'task_failed']], 'a task the model gave up on');
+});
+
+// Some calls the loop turns away itself, before they reach the browser: a tab
+// that is not the task's, a screenshot past the run's limit, a screenshot for
+// a model that takes no images. The rule did its work, so no part of FSB failed.
+scenario('a call the loop\'s own rule turns away is not counted as a failure', { cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  world.addTab({ id: 555, url: 'https://bank.test/', title: 'Bank' });
+  const rows = failureRows(world);
+  const brief = () => rows.splice(0).map((row) => [row.stage, row.tool, row.reason]);
+  world.model.push(turn('', [call('switch_tab', { tabId: 555 })]), done('Stayed'));
+  world.go({});
+  await world.run();
+  t.ok(/^error: Tab 555 is not one of this task's tabs/.test(answers(world, 1)[0]), 'the model is told that the tab is not the task\'s');
+  t.eq(brief(), [], 'and that is no failure');
+  for (let i = 0; i < 13; i += 1) world.model.push(turn('', [call('capture_screenshot', {})]));
+  world.model.push(done());
+  world.go({ sessionId: 'session_shots', task: 'Second' });
+  await world.run();
+  t.ok(/^error: This run has reached its limit of 12 screenshots/.test(answers(world, 15)[0]), 'the thirteenth screenshot is refused');
+  t.eq([world.cdpCalls.length, brief()], [12, []], 'the limit did its work: twelve were taken, and nothing failed');
+  world.model.push(turn('', [call('capture_screenshot', {})]), fail(400, 'image input is not supported by this model'), turn('', [call('capture_screenshot', {})]), done('ok'));
+  world.go({ sessionId: 'session_text', task: 'Third' });
+  await world.run();
+  t.ok(/^error: This model does not accept images/.test(answers(world, 19)[0]), 'a model that refused an image is given no second one');
+  t.eq([world.cdpCalls.length, brief()], [13, []], 'nothing more is captured, and nothing failed');
+});
+
+// What the browser refuses is FSB's to explain, and so is a call the model
+// got wrong. The same tools as above, counted as they were.
+const BROWSER_REFUSES = {
+  // background.js executeCDPToolDirect, asked to capture one of the extension's own pages.
+  cdpCaptureScreenshot: { success: false, errorCode: 'restricted_active_tab', error: 'Extension pages cannot be automated. Change FSB settings with the settings tool.' },
+  cdpClickAt: { success: false, code: 'TAB_NOT_OWNED', error: 'TAB_NOT_OWNED' },
+  cdpDoubleClickAt: { success: false, error: 'The debugger could not send the click.' }
+};
+scenario('a call the browser refuses, a tool that is not there and arguments that do not fit are counted as before', { cdp: (request) => Object.assign({}, BROWSER_REFUSES[request.tool]) }, async (t, world) => {
+  world.addTab();
+  const rows = failureRows(world);
+  world.model.push(turn('', [call('capture_screenshot', {})]), turn('', [call('click_at', { x: 10, y: 20 })]), turn('', [call('double_click_at', { x: 10, y: 20 })]),
+    turn('', [call('take_screenshot', {})]), turn('', [call('capture_screenshot', { mode: 'banner' })]), done('Tried'));
+  world.go({});
+  await world.run();
+  t.ok(/^error: Extension pages cannot be automated/.test(answers(world, 1)[0]), 'the browser\'s refusal of a screenshot reaches the model');
+  t.ok(/^Tool take_screenshot not found/.test(answers(world, 4)[0]) && /^Validation failed/i.test(answers(world, 5)[0]), 'pi answers the unknown tool and the bad arguments');
+  t.eq(rows.map((row) => [row.stage, row.tool, row.reason]), [['setup', 'screenshot', 'restricted_page'], ['setup', 'click', 'tab_ownership'], ['browser_action', 'click', 'unknown'],
+    ['setup', 'other', 'route_unavailable'], ['setup', 'screenshot', 'invalid_arguments']],
+  'a restricted page, a tab another agent owns, a tool error, an unknown tool, bad arguments');
 });
 
 scenario('a run that cannot start is a setup failure, and a busy tab is none', { wires: ['xai'], modelError: 'No such model' }, async (t, world) => {
