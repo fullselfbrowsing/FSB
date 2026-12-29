@@ -81,6 +81,24 @@ Every decision below was taken in auto mode from the approved plan, the requirem
 - **D-37:** On a no-go, the Mac-attached route is written up as a smaller product and brought to the owner. Nothing else starts.
 - **D-38:** Auto-advance does not carry past this phase. Phase 2 starts only on the owner's written go.
 
+### Corrections after the phase research (2026-12-28)
+The phase research built and ran the risky parts on the iOS 27.3 simulator (`01-RESEARCH.md`). Where a decision above and a line here differ, this line wins.
+
+- **D-39 (corrects D-10):** `mcp/node_modules` does not exist on this checkout, so `ws` cannot be borrowed. The harness's WebSocket server is written by hand on `node:tls`, and its certificate is made with `node:crypto`. No `npm ci` is planned and `openssl` is not needed.
+- **D-40 (adds to D-03):** private calls go through one small Objective-C file with a try and catch, because an Objective-C exception under the async test ends the runner. Work that must stay live during an XCUITest call (the socket, pings, timers) runs on an actor with its own queue, never on the main actor.
+- **D-41 (corrects D-17):** a probe has three outcomes: missing, raised (with the exception's name), returned. A selector that exists can still raise or return nothing.
+- **D-42 (adds to D-05):** the fixture app also has one screen with 600 eager rows, so S4 and S9 have a large tree to read. The recycled list stays for S6.
+- **D-43 (corrects D-14 and D-32):** "the command set has run on the simulator" means every command was sent and returned a value or a named "not possible on the simulator". App Group, Keychain, battery, the volume buttons, the Local Network alert and lock state can only return the second. A command that returns nothing fails the run.
+- **D-44 (limits D-19 and D-28):** the runner's host app is Apple's template. Its `Info.plist` cannot be changed by the build, so it has no link scheme. A link start needs an edit after the build and a second signature with the owner's identity. It is tried in the phone half only as a named extra step, and only if the owner agrees; otherwise that start reads "Not checked". Shared state stays the first choice for the pairing-code route.
+- **D-45 (notes on D-04):** deployment target 26.0 holds for the fixture app and the test bundle. The host app that iOS installs keeps Apple's own lowest version (17.0). It is recorded, and nothing is done about it.
+- **D-46 (D-20):** screen recording is turned off by setting the `DisableDiagnosticScreenRecordings` default before the test starts, and every result records whether recording was active. Storage growth on the phone stays the proof.
+- **D-47 (D-24):** no part of S12 can be rehearsed on the simulator: the runner process has no entitlements there. The Mac half checks only that the entitlements file is in the build.
+- **D-48 (D-28):** the Mac's address and the certificate hash reach the runner as a generated Swift source, written by the harness before the build and ignored by git.
+- **D-49 (D-07, D-11):** device results are checked in under `ios/spike/results/`. Simulator results are written under the repository's `.context/` and never checked in. The renderer's test proves a simulator row cannot fill a requirement.
+- **D-50 (D-32):** this Mac has Node 24 only, and installing Node 20 is not allowed. The scripts keep to Node 20's API surface by rule (no global `WebSocket`; test files passed by name). The first real Node 20 run is Phase 3's CI job, and the plan says so.
+- **D-51:** the spike builds one configuration (Debug), and each result records it.
+- **D-52:** S3's "close and reopen the automation session" has no known call. If none is found on the phone, the row's answer is "no call found", which is an answer and not a gap.
+
 ### For the owner
 These are the decisions above that only the owner can make. None blocks the Mac half.
 
@@ -122,6 +140,9 @@ These are the decisions above that only the owner can make. None blocks the Mac 
 - `.planning/research/STACK.md` - Swift 6 settings for a UI-test target, `NWProtocolWebSocket` facts, the runner template's keys and entitlements
 - `.planning/research/ARCHITECTURE.md` - the runner's isolation design and the two sharing designs that S11 and S12 choose between
 
+### The phase research
+- `.planning/phases/01-device-test/01-RESEARCH.md` - what was built and run on the simulator: the project file, the test form, the socket, private selectors, the phone half's commands, and the validation architecture (M1 to M9, P0 to P18)
+
 ### Models from the Android project
 - `../android/spike/check.mjs` - the import ban to model `ios/spike/check.mjs` on
 - `../android/spike/MEASUREMENTS.md` - a measurement table that states its method and its gaps
@@ -142,7 +163,7 @@ These are the decisions above that only the owner can make. None blocks the Mac 
 - `../android/spike/check.mjs`: a Node import ban with symlink handling. Its structure carries over; the forbidden name and the roots change.
 - `../android/scripts/check-lan-interop.mjs`: makes a self-signed certificate and serves TLS from Node with no new dependency. The harness can make its certificate the same way.
 - `../safari/FSB/FSB.xcodeproj/project.pbxproj`: a hand-kept Xcode project in this repository, signed by team `36L722DZ7X` under the `com.fullselfbrowsing` prefix. It is a model for the project file's shape, not a file to edit.
-- `../mcp/node_modules/ws`: already installed for the server. Borrowing it by path adds no dependency (D-10).
+- The phase research's throwaway builds under the repository's `.context/tmp/ios/research-01/` (ignored by git): a proven project file and scheme (`proj1/`), the runner's Swift and Objective-C sources (`proj2/Runner/`), and a plain-Node WSS server (`node/wss-server.mjs`). They are this Mac's own scratch, to be rewritten into `ios/spike/` and not imported.
 
 ### Established Patterns
 - A spike is quarantined: its own folder, an import ban, and a measurements file that states what was not checked.
