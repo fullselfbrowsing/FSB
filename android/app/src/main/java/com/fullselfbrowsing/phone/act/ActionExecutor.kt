@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.act
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.VisualCall
+import com.fullselfbrowsing.phone.project.ControlText
 import com.fullselfbrowsing.phone.project.Element
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.WindowFilter
@@ -35,7 +36,8 @@ class ActionExecutor(
     private val sdk: Int,
     private val tree: () -> String,
     private val catalog: AppCatalog = AppCatalog(emptyList()),
-    private val nodeLookup: (String?) -> MaskNode? = { null },
+    /** The element a ref names, or null when it is not on screen. A JVM test that says nothing else has a control for every ref. */
+    private val nodeLookup: (String?) -> MaskNode? = { ref -> ref?.let { MaskNode("", takesClick = true, takesHold = true) } },
     private val nodeAt: (Int, Int) -> MaskNode? = { _, _ -> null },
     private val focusedNode: () -> MaskNode? = { null },
     private val packageLookup: (String?) -> String? = { null },
@@ -92,18 +94,22 @@ class ActionExecutor(
      *
      * [timed] is told, for an action that was sent and waited for, how many milliseconds went to the reading of the
      * screen before it, to the touch, and to the wait for the screen after it.
+     *
+     * [backWaitMs] is given for the run of an action the owner approved, and for no other. Such a run does what they
+     * approved or nothing, and a press may wait that long for it to be back on the screen ([HeldStart]).
      */
     fun execute(
         raw: String,
         onDispatched: (ActionResult) -> Unit = {},
         timed: (readMs: Long, sendMs: Long, settleMs: Long) -> Unit = { _, _, _ -> },
+        backWaitMs: Long? = null,
         whileConnected: (() -> ActionResult) -> ActionResult? = { it() },
     ): ActionResult {
         val call = VisualCall.of(raw)?.named(catalog::label)
         if (call != null) badge.tick(call)
         bypassed = null
         try {
-            return run(raw, onDispatched, timed, whileConnected).copy(bypassed = bypassed)
+            return run(raw, onDispatched, timed, backWaitMs, whileConnected).copy(bypassed = bypassed)
         } finally {
             badge.clearActing(final = call?.isFinal == true)
         }
@@ -113,6 +119,7 @@ class ActionExecutor(
         raw: String,
         onDispatched: (ActionResult) -> Unit,
         timed: (readMs: Long, sendMs: Long, settleMs: Long) -> Unit,
+        backWaitMs: Long?,
         whileConnected: (() -> ActionResult) -> ActionResult?,
     ): ActionResult {
         val tool = EnvelopeCodec.field(raw, "tool") ?: ""
@@ -124,68 +131,60 @@ class ActionExecutor(
         if (needsRef(tool) && refs.resolve(ref ?: "") == "refStale") {
             return ActionResult(success = false, errorCode = "refStale", tool = tool)
         }
-        val looked = when (tool) {
-            "cdpClickAt", "cdpDoubleClickAt", "cdpClickAndHold", "cdpScrollAt" -> nodeAt(coordinateValue(raw, "x"), coordinateValue(raw, "y"))
-            // A drag presses where it starts, so what is there is what the confirmation gate reads.
-            "cdpDrag", "cdpDragVariableSpeed" -> nodeAt(coordinateValue(raw, "startX"), coordinateValue(raw, "startY"))
-            "pressEnter", "cdpInsertText" -> if (ref.isNullOrBlank()) focusedNode() else nodeLookup(ref)
-            else -> nodeLookup(ref)
+        // The screen before the action, read once: the stuck check and the report of what changed both take it. The
+        // overlay's highlight comes after it and is not in it, as none of this app's windows is.
+        var readMs = 0L
+        fun read(): String {
+            val from = clock.now()
+            return treeNow().also { readMs = clock.now() - from }
         }
-        val env = environment()
-        val packageName = packageLookup(ref) ?: env.packageName
+        // What a press reaches is looked at right before it, so its screen is read first: that takes seconds on a page of
+        // many thousand rows, and a dialog can open meanwhile. A locked or unpaired phone refuses the call unread.
+        val held = backWaitMs != null && !HeldStart.opens(raw)
+        val from = clock.now()
+        var early: String?
+        var known: Set<String>
+        var lookFrom: Long
+        var judged: Judged
+        while (true) {
+            val roundFrom = clock.now()
+            early = if (tool in EffectClassifier.PRESSES && environment().run { !locked && !pairingLost }) read() else null
+            known = if (early != null && tool == "selectOption") elements().mapTo(HashSet()) { it.ref } else emptySet()
+            lookFrom = clock.now()
+            // Another round takes as long as this one, and it is to end in time as well.
+            val wait = early != null && lookFrom - from + (lookFrom - roundFrom) < (backWaitMs ?: 0L)
+            judged = judged(tool, raw, ref, whileConnected, held, wait)
+            // The keyboard leaves while a sheet is up. Until it is back and the app has made room for it again, something
+            // else can stand where the owner approved a press.
+            if (!judged.awaited) break
+            clock.sleep(BACK_STEP_MS)
+        }
+        judged.refusal?.let { return it }
+        // What let a press through is looked at once more. An app's list of its elements is not whole at every moment: for
+        // some milliseconds after a sheet over it had closed, Settings listed a switch without its title.
+        if (early != null && !judged.approved && clock.now() - from <= LOOK_AGAIN_MS) {
+            clock.sleep((LOOKS_APART_MS - (clock.now() - lookFrom)).coerceAtLeast(0))
+            judged = judged(tool, raw, ref, whileConnected)
+            judged.refusal?.let { return it }
+        }
+        val packageName = judged.packageName
         val disconnected = ActionResult(false, "device_disconnected", tool)
-        var approved = false
-        val permission = whileConnected connected@{
-            val action = PhoneAction(
-                tool = tool,
-                frameType = "mcp:execute-action",
-                packageName = packageName,
-                nodeLabel = looked?.text?.ifBlank { looked.contentDescription },
-                node = looked,
-                ref = ref,
-                params = mapOf(
-                    "text" to (EnvelopeCodec.field(raw, "text") ?: ""),
-                    "key" to EnvelopeCodec.field(raw, "key"),
-                    "locked" to env.locked,
-                    "pairingLost" to env.pairingLost,
-                ),
-            )
-            // A touch that would reach a window the phone cannot read (re-review CR-01), or a coordinate point, or a
-            // ref, on a system screen that is not the app in front (review WR-01 for the ref). The unreadable check
-            // runs first: its wait lets a dialog that has just opened be read, and the system-screen check then reads
-            // it as the screen it is (round 3, IN-01). A locked or unpaired phone goes on to decide, which
-            // refuses it in its own words, and stops the agent for the pairing.
-            if (!env.locked && !env.pairingLost && (unreadableTarget(tool, raw, action, env) ||
-                    systemScreenBehind(tool, raw, packageName) ||
-                    packageName != env.packageName && supervisor.holdsForScreen(action))
-            ) {
-                return@connected ActionResult(success = false, errorCode = "system_screen_not_in_front", tool = tool)
-            }
-            val decision = supervisor.decide(action)
-            approved = decision.approved
-            bypassed = decision.bypassed?.let { Bypassed(packageName, it) }
-            if (!decision.success) ActionResult(false, decision.code, tool)
-            else pointRefusal(tool, raw, looked) ?: ActionResult(true, null, tool)
-        } ?: disconnected
-        if (!permission.success) {
-            return permission
-        }
         val watchKey = tool + "|" + (EnvelopeCodec.field(raw, "url") ?: "")
         if (watchKey != lastTool) {
             watch = StuckWatch()
             lastTool = watchKey
         }
-        // The screen before the action, read once: the stuck check and the report of what changed both take it.
-        // The overlay's highlight comes after it and is not in it, as none of this app's windows is.
-        val readFrom = clock.now()
-        val before = treeNow()
-        val readMs = clock.now() - readFrom
+        val before = early ?: read()
         // Leaving a screen that is not read, one of an app that is not Auto, FSB's own or one the text check is unsure
         // about: it reads as nothing each time, which is not the same screen again, so a run of Back out of a back
         // stack is never stuck (review WR-01).
         val leaving = SafetySupervisor.leavesScreen(tool, EnvelopeCodec.field(raw, "key"), ref) &&
-            (before.isEmpty() || env.packageName == WindowFilter.OWN_PACKAGE || env.packageName?.let(AppAccess::answer) != null)
-        val stuck = if (leaving) null else watch.note(before)
+            (before.isEmpty() || judged.front == WindowFilter.OWN_PACKAGE || judged.front?.let(AppAccess::answer) != null)
+        // An address that waits for the owner is theirs to judge each time, as a tap is. Neither the question nor the run
+        // they approve is the agent repeating itself.
+        val asks = tool in HeldStart.ADDRESS_TOOLS && !supervisor.bypassing &&
+            addressEffect(tool, EnvelopeCodec.field(raw, "url") ?: "") != null
+        val stuck = if (leaving || asks) null else watch.note(before)
         if (stuck == "force-stop" || stuck == "stuck") {
             return ActionResult(success = false, errorCode = stuck, tool = tool)
         }
@@ -194,20 +193,20 @@ class ActionExecutor(
         // Only the action the owner approved on one of Android's two system screens may touch that screen, or one that
         // Bypass permissions let through there. The sink's backstop refuses every other touch in a system-screen
         // window, in front or not (review CR-02).
-        val screen = packageName?.takeIf { approved && EffectClassifier.systemScreen(it) != null }
+        val screen = packageName?.takeIf { judged.approved && EffectClassifier.systemScreen(it) != null }
         // The screen the last touch was sent on, which the wait after it compares with.
-        var from = before
+        var touched = before
         val sendFrom = clock.now()
         val dispatched = if (tool == "selectOption") {
-            selectOption(raw, ref.orEmpty(), before, screen, whileConnected) { from = it }?.also(onDispatched)
+            selectOption(raw, ref.orEmpty(), before, known, screen, whileConnected) { touched = it }?.also(onDispatched)
         } else {
-            send(ref, raw, screen, whileConnected) { dispatch(tool, raw, looked).also(onDispatched) }
+            send(ref, raw, screen, whileConnected) { dispatch(tool, raw, judged.looked).also(onDispatched) }
         }
         val settleFrom = clock.now()
         if (dispatched == null) return disconnected
         // Nothing was sent, so there is nothing to wait for: a refusal, a sheet to confirm, or a list at its end.
         if (!dispatched.success || sink.atEdge()) return dispatched
-        val after = SettledWait(tree, clock).await(from, SettledWait.firstChangeFor(tool, EnvelopeCodec.field(raw, "key")))
+        val after = SettledWait(tree, clock).await(touched, SettledWait.firstChangeFor(tool, EnvelopeCodec.field(raw, "key")))
         timed(readMs, settleFrom - sendFrom, clock.now() - settleFrom)
         val report = Verifier.diff(before, after)
         logSink.append("tool=").append(tool)
@@ -220,12 +219,112 @@ class ActionExecutor(
     }
 
     /**
+     * What a call was found to reach, in which app, with [front] the one in front, and what was decided on it: [refusal]
+     * when it may not run. [awaited] when nothing was decided, since what the owner approved can still come back.
+     */
+    private class Judged(
+        val looked: MaskNode?,
+        val front: String?,
+        val packageName: String?,
+        val approved: Boolean,
+        val refusal: ActionResult?,
+        val awaited: Boolean,
+    )
+
+    /**
+     * Looks at what the call reaches now and decides on it. One that is [held] ran into a question the owner has said yes
+     * to by now. It is not decided on for as long as it would do anything else, and with [wait] that can still change.
+     */
+    private fun judged(
+        tool: String,
+        raw: String,
+        ref: String?,
+        whileConnected: (() -> ActionResult) -> ActionResult?,
+        held: Boolean = false,
+        wait: Boolean = false,
+    ): Judged {
+        // Both wait briefly for a window that is just opening or closing, so they come before anything is looked at. Right
+        // after a sheet closes, the phone lists it with nothing in it, and the app under it not yet.
+        val env = environment()
+        val unread = !env.locked && !env.pairingLost && unreadablePoint(tool, raw)
+        val looked = when (tool) {
+            "cdpClickAt", "cdpDoubleClickAt", "cdpClickAndHold", "cdpScrollAt" -> nodeAt(coordinateValue(raw, "x"), coordinateValue(raw, "y"))
+            // A drag presses where it starts, so what is there is what the confirmation gate reads.
+            "cdpDrag", "cdpDragVariableSpeed" -> nodeAt(coordinateValue(raw, "startX"), coordinateValue(raw, "startY"))
+            "pressEnter", "cdpInsertText" -> if (ref.isNullOrBlank()) focusedNode() else nodeLookup(ref)
+            else -> nodeLookup(ref)
+        }
+        val pressed = pressed(tool, ref, looked)
+        val packageName = packageLookup(ref) ?: env.packageName
+        var approved = false
+        var awaited = false
+        val permission = whileConnected connected@{
+            val action = PhoneAction(
+                tool = tool,
+                frameType = "mcp:execute-action",
+                packageName = packageName,
+                nodeLabel = looked?.text?.ifBlank { looked.contentDescription },
+                node = pressed,
+                ref = ref,
+                params = mapOf(
+                    "text" to (EnvelopeCodec.field(raw, "text") ?: ""),
+                    "key" to EnvelopeCodec.field(raw, "key"),
+                    "locked" to env.locked,
+                    "pairingLost" to env.pairingLost,
+                ),
+            )
+            // A touch that would reach a window the phone cannot read (re-review CR-01), or a coordinate point, or a
+            // ref, on a system screen that is not the app in front (review WR-01 for the ref). The unreadable check
+            // ran first: its wait lets a dialog that has just opened be read, and the system-screen check then reads
+            // it as the screen it is (round 3, IN-01). A locked or unpaired phone goes on to decide, which
+            // refuses it in its own words, and stops the agent for the pairing.
+            if (!env.locked && !env.pairingLost && (unread || unreadableFront(tool, raw, action, env) ||
+                    systemScreenBehind(tool, raw, packageName) ||
+                    packageName != env.packageName && supervisor.holdsForScreen(action))
+            ) {
+                return@connected ActionResult(success = false, errorCode = "system_screen_not_in_front", tool = tool)
+            }
+            if (held && !env.locked && !env.pairingLost && !supervisor.stands(action)) {
+                awaited = wait
+                if (!wait) supervisor.gate.clearApproval()
+                return@connected ActionResult(success = false, errorCode = "confirmation_target_changed", tool = tool)
+            }
+            val decision = supervisor.decide(action)
+            approved = decision.approved
+            bypassed = decision.bypassed?.let { Bypassed(packageName, it) }
+            if (!decision.success) ActionResult(false, decision.code, tool)
+            else pointRefusal(tool, raw, looked) ?: ActionResult(true, null, tool)
+        } ?: ActionResult(false, "device_disconnected", tool)
+        // An element that was gone when it was looked at was not judged, so it is not pressed, should it be back by now.
+        val gone = pressed == null && needsRef(tool) && tool in EffectClassifier.PRESSES
+        val refusal = if (!permission.success) permission else ActionResult(false, "refStale", tool).takeIf { gone }
+        return Judged(looked, env.packageName, packageName, approved, refusal, awaited)
+    }
+
+    /**
+     * [looked], with the words on what a press of [ref] reaches (quick task 261228-prh). An element that does not take the
+     * press itself, such as a line of plain text, is tapped in its middle, as every double click is, and that presses
+     * whatever stands there. A web page hands it to the control around the element instead, so both count, that one first:
+     * the bridge has asked about it. A point is looked up as it is, so its node has those words already. Null when the
+     * element or its place is not there to be looked at.
+     */
+    private fun pressed(tool: String, ref: String?, looked: MaskNode?): MaskNode? {
+        if (tool !in EffectClassifier.PRESSES || ref.isNullOrBlank() || looked == null) return looked
+        val taken = if (tool == "rightClick") looked.takesHold else looked.takesClick && tool != "doubleClick"
+        if (taken) return looked
+        val box = runCatching { targetLookup(ref) }.getOrNull()?.bounds ?: return null
+        val middle = nodeAt((box.left + box.right) / 2, (box.top + box.bottom) / 2) ?: return looked
+        val there = middle.control ?: ControlText(middle.text.ifBlank { middle.contentDescription })
+        return looked.copy(control = looked.control?.copy(others = listOf(there) + there.others) ?: there)
+    }
+
+    /**
      * Whether a tap went to a point where the phone lists no control and no text. Android keeps some protected controls,
      * such as switches in its own Settings, out of the tree FSB reads, and newer versions drop FSB's taps on them too. The
      * screen then reads the same whatever the tap did, so "no effect" alone would say more than FSB knows.
      */
     private fun tappedUnseen(tool: String, raw: String): Boolean {
-        if (tool !in POINT_TAPS) return false
+        if (tool !in EffectClassifier.POINT_TAPS) return false
         val shown = elements()
         // No line at all is a screen with nothing FSB can list, or one it may not read, such as an app that is not Auto
         // which the tap has just opened. Of that one it knows nothing.
@@ -258,18 +357,18 @@ class ActionExecutor(
      * The option is a second touch, so it is decided like one. The field's approval never covers it: an option whose
      * label or screen needs the owner is not pressed. The list stays open and the answer names the option's ref, for a
      * `click` that asks the owner as any click does. With Bypass permissions there is nobody to ask, so it is pressed
-     * here. [settleFrom] is given the screen with the list open.
+     * here. [known] are the refs on the screen before the click, and [settleFrom] is given the screen with the list open.
      */
     private fun selectOption(
         raw: String,
         ref: String,
         before: String,
+        known: Set<String>,
         screen: String?,
         whileConnected: (() -> ActionResult) -> ActionResult?,
         settleFrom: (String) -> Unit,
     ): ActionResult? {
         val tool = "selectOption"
-        val known = elements().mapTo(HashSet()) { it.ref }
         // With no reading of the screen before the click, everything after it would pass for an option.
         if (known.isEmpty()) return ActionResult(false, "not-ready", tool)
         val opened = send(ref, raw, screen, whileConnected) { acted(tool) { sink.click() } } ?: return null
@@ -294,7 +393,7 @@ class ActionExecutor(
         }
         val env = environment()
         val packageName = packageLookup(option.ref) ?: env.packageName
-        val node = nodeLookup(option.ref)
+        val node = pressed(tool, option.ref, nodeLookup(option.ref))
         val action = PhoneAction(
             tool = tool,
             frameType = "mcp:execute-action",
@@ -307,7 +406,7 @@ class ActionExecutor(
         if (packageName == null) return ActionResult(false, "system_screen_not_in_front", tool)
         val labels = listOf(option.name, node?.text.orEmpty(), node?.contentDescription.orEmpty())
         val onScreen = if (supervisor.holdsForScreen(action)) EffectClassifier.systemScreen(packageName) else null
-        val effect = onScreen ?: labels.map { EffectClassifier.classify(it, tool) }.firstOrNull { it != Effect.Ordinary }
+        val effect = onScreen ?: labels.map { EffectClassifier.of(it, node?.control, tool) }.firstOrNull { it != Effect.Ordinary }
         if (effect != null && !supervisor.bypassing) {
             return ActionResult(
                 false, "option_needs_approval", tool,
@@ -323,6 +422,7 @@ class ActionExecutor(
             if (decision.success) ok(tool) else ActionResult(false, decision.code, tool)
         } ?: return null
         if (!allowed.success) return allowed
+        if (node == null) return ActionResult(false, "refStale", tool)
         if (effect != null) bypassed = Bypassed(packageName, effect)
         badge.setActing(runCatching { targetLookup(option.ref) }.getOrNull())
         return send(option.ref, raw, packageName.takeIf { approved && onScreen != null }, whileConnected) { acted(tool, status = "selected") { sink.click() } }
@@ -436,7 +536,7 @@ class ActionExecutor(
         val (pkg, code) = points(tool, raw).firstNotNullOfOrNull { (x, y) ->
             windowPackageAt(x, y)?.let { pkg -> AppAccess.answer(pkg)?.let { code -> pkg to code } }
         } ?: return null
-        val effect = EffectClassifier.classify(looked?.text?.ifBlank { looked.contentDescription }, tool)
+        val effect = EffectClassifier.of(looked?.text?.ifBlank { looked.contentDescription }, looked?.control, tool)
         AppAccess.noteRefusal(pkg, tool, code, effect.name.lowercase())
         return ActionResult(false, code, tool)
     }
@@ -460,17 +560,18 @@ class ActionExecutor(
      * dialog's is right after it opens. Such a window may be the permission screen, the package installer or an app
      * that is not Auto, so the touch is refused as system_screen_not_in_front, never let through as FSB's own app
      * (quick task 261216-pn4, re-review CR-01). A coordinate tool is checked at its points, whatever is in front.
-     * Any other touch (SafetySupervisor.touchesScreen) with no ref of its own is checked against the app in front.
-     * Leaving, reading and a list's scroll are never refused here; a scroll's swipe meets the gesture sink's backstop.
      */
-    private fun unreadableTarget(tool: String, raw: String, action: PhoneAction, env: ActionEnvironment): Boolean {
-        val points = points(tool, raw)
+    private fun unreadablePoint(tool: String, raw: String): Boolean =
         // The start is waited for, since it takes the stroke; a drag's end is read once.
-        if (points.isNotEmpty()) {
-            return points.withIndex().any { (index, point) -> unreadableAt(point.first, point.second, index == 0) }
-        }
-        return env.unreadable && action.packageName == null && supervisor.touchesScreen(action)
-    }
+        points(tool, raw).withIndex().any { (index, point) -> unreadableAt(point.first, point.second, index == 0) }
+
+    /**
+     * As [unreadablePoint], for any other touch (SafetySupervisor.touchesScreen) with no ref of its own, which is checked
+     * against the app in front. Leaving, reading and a list's scroll are never refused here; a scroll's swipe meets the
+     * gesture sink's backstop.
+     */
+    private fun unreadableFront(tool: String, raw: String, action: PhoneAction, env: ActionEnvironment): Boolean =
+        points(tool, raw).isEmpty() && env.unreadable && action.packageName == null && supervisor.touchesScreen(action)
 
     /** The screen points a coordinate tool touches: its point, or a drag's start and end. None for any other tool. */
     private fun points(tool: String, raw: String): List<Pair<Int, Int>> = when (tool) {
@@ -545,10 +646,23 @@ class ActionExecutor(
         return execute(raw)
     }
 
+    private fun web(url: String): Boolean = url.startsWith("http://") || url.startsWith("https://")
+
+    /** The app an address opens by its package, or null for a web address. */
+    private fun appOf(url: String): String? =
+        if (web(url)) null else url.removePrefix("app://").substringBefore("/").ifBlank { null }
+
+    /**
+     * What opening an address does that the owner is asked about, or null. Opening Android's permission screen or package
+     * installer touches nothing there, and a tap inside it asks the owner, so the word "install" in its name asks nothing.
+     */
+    private fun addressEffect(tool: String, url: String): Effect? =
+        EffectClassifier.classify(url, tool).takeIf { it != Effect.Ordinary && EffectClassifier.systemScreen(appOf(url)) == null }
+
     private fun launch(tool: String, raw: String): ActionResult {
         val url = EnvelopeCodec.field(raw, "url") ?: ""
-        val http = url.startsWith("http://") || url.startsWith("https://")
-        val packageName = if (http) null else url.removePrefix("app://").substringBefore("/").ifBlank { null }
+        val http = web(url)
+        val packageName = appOf(url)
         val effect = EffectClassifier.classify(url, tool)
         // The agent may leave FSB's app and never opens it: the settings tool is its way to FSB's settings.
         if (packageName == WindowFilter.OWN_PACKAGE) return ActionResult(success = false, errorCode = "own_app", tool = tool)
@@ -566,15 +680,14 @@ class ActionExecutor(
                 return ActionResult(success = false, errorCode = code, tool = tool)
             }
         }
-        // Opening Android's permission screen or package installer touches nothing there, and a tap inside it asks the
-        // owner, so the word "install" in its name opens no sheet. That sheet could never run: its held run needs the
-        // screen already in front (review IN-04).
-        if (effect != Effect.Ordinary && EffectClassifier.systemScreen(packageName) == null) {
-            if (!supervisor.bypassing) {
-                supervisor.gate.open(tool, packageName, effect = effect)
+        if (addressEffect(tool, url) != null) {
+            // The owner's yes is for this address, and once. The sheet names it, since nothing on the screen does.
+            if (supervisor.bypassing) {
+                bypassed = Bypassed(packageName, effect)
+            } else if (!supervisor.gate.consumeApproval(tool, packageName, url)) {
+                supervisor.gate.open(tool, packageName, ref = url, details = if (http) shownAddress(url) else null, effect = effect)
                 return ActionResult(success = false, errorCode = "confirmation_pending", tool = tool)
             }
-            bypassed = Bypassed(packageName, effect)
         }
         if (http) sink.openUrl(url, webTabs.idFor(EnvelopeCodec.field(raw, "agentId"), fresh = tool == "open_tab")) else if (packageName != null) sink.launch(packageName) else {
             return ActionResult(success = false, errorCode = "not-ready", tool = tool)
@@ -651,8 +764,6 @@ class ActionExecutor(
             "rightClick",
             "selectOption",
         )
-        /** What presses one point of the screen and names no element. */
-        private val POINT_TAPS = setOf("cdpClickAt", "cdpDoubleClickAt", "cdpClickAndHold")
         private val REF = Regex("e\\d+")
         private const val MAX_OPTIONS = 20
         private const val MAX_OPTION_CHARS = 60
@@ -666,6 +777,31 @@ class ActionExecutor(
         internal const val MAX_HOLD_MS = 10_000L
         // The most slices a variable-speed drag may take, as the sink also refuses more.
         internal const val MAX_VARIABLE_STEPS = 20
+        // How long the reading of the screen and the first look at what is pressed may take for a second look. Both take
+        // seconds on a page of many thousand rows, and another look there would bring the answer past the server's wait.
+        private const val LOOK_AGAIN_MS = 3_000L
+        // From one look to the next, about two frames of the app: by then it has listed what it had not yet.
+        private const val LOOKS_APART_MS = 35L
+        // How often an approved press looks whether what the owner approved is back.
+        private const val BACK_STEP_MS = 100L
+        // How much of an address the approval sheet shows.
+        private const val MAX_HOST_CHARS = 60
+        private const val MAX_ADDRESS_CHARS = 100
+
+        /**
+         * A web address as the approval sheet shows it: the site and the path, without what a query or a fragment may
+         * hold. What stands before an @ is not the site, and a browser reads a backslash as a slash. Of a long site name
+         * the end says whose it is, so that end is what is kept.
+         */
+        internal fun shownAddress(url: String): String {
+            val plain = url.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }.replace('\\', '/')
+            val address = plain.substringAfter("://").trimStart('/').substringBefore('?').substringBefore('#')
+            val host = address.substringBefore('/').substringAfterLast('@')
+            val site = if (host.length > MAX_HOST_CHARS) "\u2026" + host.takeLast(MAX_HOST_CHARS) else host
+            val shown = site + address.substring(address.substringBefore('/').length)
+            return if (shown.length > MAX_ADDRESS_CHARS) shown.take(MAX_ADDRESS_CHARS) + "\u2026" else shown
+        }
+
         const val AT_TOP = "already at the top"
         const val AT_BOTTOM = "already at the bottom"
 
@@ -682,12 +818,13 @@ class ActionExecutor(
         internal const val WINDOW_READ_WAIT_MS = 300L
 
         /**
-         * The reads one call may wait in (quick task 261216-pn4, re-review CR-01, round 3 IN-02): the app in front,
-         * once, in [environment]; a coordinate tool's point or a drag's start, before the call is decided; and the
-         * window under a gesture's start, in the sink's first check. Nothing else waits for a window: the reads before
-         * the gesture use [treeNow], a drag's end and the sink's check just before the send read once, and a window
-         * unreadable there is refused. Each counts once a call, not once a gesture. A wait ends as soon as its window
-         * can be read, and a window still unreadable after it refuses the touch, which ends the call's gestures.
+         * The reads one approved call may wait in (quick task 261216-pn4, re-review CR-01, round 3 IN-02): the app in
+         * front, in [environment], for a press once before the screen is read and once as it is decided; a coordinate
+         * tool's point or a drag's start, before the call is decided; and the window under a drag's start, in the sink's
+         * first check. Nothing else waits for a window: the reads before the gesture use [treeNow], a drag's end, a tap in
+         * the sink and the check just before the send read once, and a window unreadable there is refused. Each counts once
+         * a call, not once a gesture. A wait ends as soon as its window can be read, and a window still unreadable after it
+         * refuses the touch, which ends the call's gestures.
          */
         internal const val WINDOW_READS = 3
 

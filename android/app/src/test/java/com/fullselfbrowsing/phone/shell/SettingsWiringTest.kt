@@ -261,19 +261,23 @@ class SettingsWiringTest {
         assertTrue(held.contains("val arrivedAt: Long,"))
         val confirmation = service.substringAfter("client.onConfirmation = { raw ->").substringBefore("\n            }\n")
         assertTrue(confirmation.contains("client.requestArrivedAt,"))
-        val dispatch = service.substringAfter("private fun dispatchAction(raw: String, generation: Long): HandleResult {")
+        val dispatch = service.substringAfter("private fun dispatchAction(raw: String, generation: Long, held: PendingAction? = null): HandleResult {")
             .substringBefore("\n    }\n")
-        assertTrue(dispatch.contains("approvedAction?.arrivedAt ?: bridge.requestArrivedAt,"))
+        assertTrue(dispatch.contains("held?.arrivedAt ?: bridge.requestArrivedAt,"))
         // The approved branch checks before the foreground wait and before the action, and refuses as
         // approval_expired, which ResultWords explains to the agent.
         val approved = service.substringAfter("approvedAction = pending\n").substringBefore("auditHeld(pending, ConfirmationGate.APPROVED")
         val late = approved.indexOf("val late = HeldStart.late(pending.arrivedAt, SystemClock.elapsedRealtime(), pending.raw)")
         assertTrue(late >= 0)
         assertTrue(late < approved.indexOf("SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS"))
-        assertTrue(late < approved.indexOf("dispatchAction(pending.raw, pending.generation)"))
+        assertTrue(late < approved.indexOf("dispatchAction(pending.raw, pending.generation, held = pending)"))
         assertTrue(approved.contains("late -> HandleResult(false, \"approval_expired\")"))
         assertTrue(approved.contains("val ready = !late && "))
         assertFalse(Regex("""elapsedRealtime\(\) \+ [0-9]""").containsMatchIn(approved))
+        // Quick task 261228-prh: an address needs no app in front, so it waits for the sheet to go and for nothing else.
+        assertTrue(approved.contains("(!opens || ConfirmationActivity.isShowing()) &&"))
+        assertTrue(approved.contains("HeldStart.inPlace(pending.raw, pending.targetPackage, foregroundInfo().packageName)"))
+        assertTrue(approved.contains("!locked() && bridge.linkUp(pending.generation) &&"))
         val words = repoFile("$main/act/ResultWords.kt").readText()
         assertTrue(words.contains("\"approval_expired\" to Words("))
     }

@@ -21,12 +21,12 @@ object WindowMapper {
     }
 
     /** One window, whatever its app, read as [map] reads it. */
-    fun window(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): CapturedScreen =
-        ScreenCapture(Live).read(root, windowId, windowType)
+    fun window(root: AccessibilityNodeInfo, windowId: Int, windowType: Int, limit: Int = MAX_SCREEN_NODES): CapturedScreen =
+        ScreenCapture(Live, limit).read(root, windowId, windowType)
 
-    /** One window's tree, for walking a ref back to its live node. */
-    fun tree(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode =
-        window(root, windowId, windowType).nodes.single()
+    /** One window's tree, for walking a ref back to its live node, or the part of it under any other [root]. */
+    fun tree(root: AccessibilityNodeInfo, windowId: Int, windowType: Int, limit: Int = MAX_SCREEN_NODES): UiNode =
+        window(root, windowId, windowType, limit).nodes.single()
 
     private object Live : ScreenCapture.Source<AccessibilityNodeInfo> {
         override fun childCount(node: AccessibilityNodeInfo): Int = node.childCount
@@ -74,6 +74,7 @@ object WindowMapper {
                 node.collectionInfo?.let { it.rowCount to it.columnCount },
                 actions.map { it.id },
             ),
+            drawingOrder = node.drawingOrder,
         )
     }
 

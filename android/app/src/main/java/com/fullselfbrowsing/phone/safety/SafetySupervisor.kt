@@ -78,6 +78,10 @@ class SafetySupervisor(
                 gate.clearApproval()
                 return Decision.refuse("otp_refused")
             }
+            if (!stands(action)) {
+                gate.clearApproval()
+                return Decision.refuse("confirmation_target_changed")
+            }
             gate.consumeApproval(action.tool, action.packageName, action.ref)
             if (isMutating(action.tool)) sink()
             return Decision.approved()
@@ -102,7 +106,7 @@ class SafetySupervisor(
         if (node != null && isFill(action.tool) && PasswordMask.matchesOtp(node)) {
             return Decision.refuse("otp_refused")
         }
-        val effect = action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)
+        val effect = effectOf(action)
         if (effect != Effect.Ordinary) {
             // Bypass permissions skips the question and nothing else: every refusal above has had its turn.
             if (bypassing) {
@@ -120,11 +124,25 @@ class SafetySupervisor(
                 Effect.PermissionGrant -> "Allow this permission change?"
                 else -> "Review the requested action on your phone."
             }
-            gate.open(action.tool, action.packageName, action.ref, description, effect)
+            val words = EffectClassifier.words(action.nodeLabel, action.node?.control, action.tool)
+            gate.open(action.tool, action.packageName, action.ref, description, effect, words)
             return Decision.refuse("confirmation_pending")
         }
         if (isMutating(action.tool)) sink()
         return Decision.allow()
+    }
+
+    /**
+     * Whether the owner's yes is for [action] as it is now: the same call in the same app and, for a press, the same kind
+     * of thing by the same words. A menu that closed, a list that moved or a button that says something else by now would
+     * get a yes the owner gave to what was there before.
+     */
+    fun stands(action: PhoneAction): Boolean {
+        if (!gate.matches(action.tool, action.packageName, action.ref)) return false
+        val approved = gate.approvedEffect
+        if (action.tool !in EffectClassifier.PRESSES || approved == null) return true
+        return approved == effectOf(action) &&
+            gate.approvedWords?.let { EffectClassifier.says(it, action.nodeLabel, action.node?.control, action.tool) } != false
     }
 
     fun exposesConfirmedParameter(): Boolean = false
@@ -177,10 +195,13 @@ class SafetySupervisor(
     private fun leavingKey(action: PhoneAction): Boolean =
         action.tool == "keyPress" && (action.params["key"] as? String)?.lowercase() in LEAVE_KEYS
 
+    /** What [action] does: as its own frame says, by the system screen it touches, or by the words on what it presses. */
+    private fun effectOf(action: PhoneAction): Effect =
+        action.effect ?: screenEffect(action) ?: EffectClassifier.of(action.nodeLabel, action.node?.control, action.tool)
+
     /** Only the kind of effect, never the label it was read from. */
     private fun effectName(action: PhoneAction): String =
-        if (!isMutating(action.tool)) "read"
-        else (action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)).name.lowercase()
+        if (!isMutating(action.tool)) "read" else effectOf(action).name.lowercase()
 
     companion object {
         /** The code for text the check is unsure about. The call is refused and the agent stays on. */

@@ -93,10 +93,12 @@ class SystemScreenWiringTest {
         assertTrue(dispatch, check in 0 until stale)
         assertTrue(dispatch, stale < dispatch.indexOf("service.dispatchGesture("))
         assertTrue(dispatch, dispatch.substringBefore("val stale =").contains("val refused = start != null &&"))
-        for (caller in listOf("private fun dispatchTap(", "private fun dispatchDoubleTap(", "private fun dragPath(")) {
+        // A tap waits for no window: what it presses was looked at, and a window that opened since was not (261228-prh).
+        for ((caller, asks) in listOf("private fun dispatchTap(" to "Now", "private fun dispatchDoubleTap(" to "Now", "private fun dragPath(" to "")) {
             val body = sink.substringAfter(caller).substringBefore("\n    }\n")
             val seen = body.indexOf("val seen = generation")
-            assertTrue("$caller reads the generation before its window check", seen in 0 until body.indexOf("pointRefused("))
+            assertTrue("$caller reads the generation before its window check", seen in 0 until body.indexOf("pointRefused$asks("))
+            assertEquals(caller, 1, Regex("pointRefused").findAll(body).count())
         }
     }
 

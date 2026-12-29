@@ -1,12 +1,14 @@
 package com.fullselfbrowsing.phone.act
 
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
+import com.fullselfbrowsing.phone.project.ControlText
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.safety.Effect
+import com.fullselfbrowsing.phone.safety.MaskNode
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.toHandle
@@ -35,6 +37,8 @@ class AppAccessActionsTest {
     /** The app a ref's node belongs to, when it is not the app in front (split screen or a pop-up window). */
     private var refPackage: String? = null
     private var handlers: List<String> = emptyList()
+    /** What stands at a point. */
+    private var under: MaskNode? = null
     private val missing = mutableSetOf<String>()
     private val sink = AccessSink()
     private val refs = RefTable()
@@ -78,6 +82,7 @@ class AppAccessActionsTest {
             }
         },
         installed = { it !in missing },
+        nodeAt = { _, _ -> under },
         unreadableAt = { x, y, wait ->
             waits += if (wait) listOf(x to y) else emptyList()
             x in 300 until 400 && y >= 2000
@@ -255,6 +260,18 @@ class AppAccessActionsTest {
     }
 
     @Test
+    fun aRefusedTouchIsLoggedAsWhatItWouldHaveDone() {
+        val log = AuditLog(java.nio.file.Files.createTempDirectory("fsb-audit").toFile(), { it.run() }) { now }
+        AuditLog.use(log)
+        // With the switch on nobody is asked first, and the app that is Off still refuses.
+        bypass = true
+        // A menu entry, whose words are in it and not its own (quick task 261228-prh).
+        under = MaskNode(text = "", control = ControlText("", listOf("Delete")))
+        assertEquals("app_off", run("cdpClickAt", """{"x":500,"y":1500}""").errorCode)
+        assertEquals(listOf("delete"), log.entries().map { it.effect })
+    }
+
+    @Test
     fun aDragIsCheckedAtItsStartAndItsEnd() {
         assertEquals("app_off", run("cdpDrag", """{"startX":500,"startY":600,"endX":500,"endY":1500}""").errorCode)
         assertEquals("app_ask", run("cdpDragVariableSpeed", """{"startX":800,"startY":2100,"endX":500,"endY":600,"steps":5}""").errorCode)
@@ -400,8 +417,7 @@ class AppAccessActionsTest {
         // action the owner approved there, and the screen is cleared once that dispatch is over.
         front = "com.google.android.permissioncontroller"
         assertEquals("confirmation_pending", run("cdpClickAt", """{"x":50,"y":2100}""").errorCode)
-        supervisor.gate.resolve(true)
-        assertTrue(run("cdpClickAt", """{"x":50,"y":2100}""").success)
+        assertTrue(allowed("cdpClickAt", """{"x":50,"y":2100}""").success)
         assertEquals(listOf<String?>("com.google.android.permissioncontroller"), sink.screens)
         assertEquals(null, sink.approvedScreen)
         // An ordinary touch in an Auto app is not approved for any screen.
@@ -474,12 +490,100 @@ class AppAccessActionsTest {
         assertEquals(0, sink.strokes)
     }
 
+    /** Quick task 261228-prh: the approved run used to ask again, so such an address never opened. */
+    @Test
+    fun anApprovedAddressOpensOnceAndOnlyThatOne() {
+        val pay = """{"url":"https://shop.example.com/pay?card=4111"}"""
+        handlers = listOf("com.example.browser")
+        assertEquals("confirmation_pending", run("open_tab", pay).errorCode)
+        assertEquals(Effect.Purchase, supervisor.gate.pendingEffect)
+        // The sheet says where it leads, and nothing a query may hold.
+        assertEquals("shop.example.com/pay", supervisor.gate.pendingDetails)
+        supervisor.gate.resolve(true)
+        // Another address, and the other tool, are not what was approved.
+        assertEquals("confirmation_pending", run("open_tab", """{"url":"https://shop.example.com/pay?card=5500"}""").errorCode)
+        assertEquals(0, sink.urls)
+        supervisor.gate.resolve(true)
+        assertEquals("confirmation_pending", run("navigate", pay).errorCode)
+        supervisor.gate.resolve(false)
+        // A no opens nothing.
+        assertEquals(0, sink.urls)
+        assertEquals("confirmation_pending", run("open_tab", pay).errorCode)
+        val opened = allowed("open_tab", pay)
+        assertTrue(opened.errorCode, opened.success)
+        assertEquals(null, opened.bypassed)
+        assertEquals(1, sink.urls)
+        // One yes is one time.
+        assertEquals("confirmation_pending", run("open_tab", pay).errorCode)
+        assertEquals(1, sink.urls)
+    }
+
+    @Test
+    fun anApprovedAppAddressOpensUnlessTheAppWasSetToOffMeanwhile() {
+        val app = """{"url":"app://com.example.pay"}"""
+        assertEquals("confirmation_pending", run("open_tab", app).errorCode)
+        assertEquals("com.example.pay", supervisor.gate.pendingPackage)
+        // The sheet names the app itself.
+        assertEquals(null, supervisor.gate.pendingDetails)
+        assertTrue(allowed("open_tab", app).success)
+        assertEquals("com.example.pay", sink.launchedPackage)
+        assertEquals(1, sink.launches)
+        assertEquals("confirmation_pending", run("navigate", app).errorCode)
+        store.setMode("com.example.pay", AppAccess.Mode.Off)
+        assertEquals("app_off", allowed("navigate", app).errorCode)
+        assertEquals(1, sink.launches)
+    }
+
+    @Test
+    fun anAddressThatWaitsForTheOwnerIsNeverARepeat() {
+        // The screen reads the same each time, as it does after a no. A tap the owner declined can be asked for again too.
+        val pay = """{"url":"https://shop.example.com/pay"}"""
+        handlers = listOf("com.example.browser")
+        repeat(6) {
+            assertEquals("confirmation_pending", run("open_tab", pay).errorCode)
+            supervisor.gate.resolve(false)
+        }
+        repeat(6) {
+            assertEquals("confirmation_pending", run("open_tab", pay).errorCode)
+            val opened = allowed("open_tab", pay)
+            assertTrue(opened.errorCode, opened.success)
+        }
+        assertEquals(6, sink.urls)
+        // An address nobody is asked about still ends an agent that opens it over and over.
+        fun third(url: String): String? = List(3) { run("open_tab", """{"url":"$url"}""").errorCode }.last()
+        assertEquals("stuck", third("https://news.example.com/today"))
+        assertEquals("stuck", third("app://com.google.android.packageinstaller"))
+        bypass = true
+        assertEquals("stuck", third("https://shop.example.com/pay/now"))
+    }
+
+    @Test
+    fun theSheetNamesTheSiteAnAddressReallyOpens() {
+        for ((url, shown) in listOf(
+            "https://shop.example.com/pay?card=4111#top" to "shop.example.com/pay",
+            "https://shop.example.com/pay#card=4111" to "shop.example.com/pay",
+            "https://shop.example.com" to "shop.example.com",
+            // What stands before an @ is not the site, and a browser reads a backslash as a slash.
+            "https://bank.example@evil.example/pay" to "evil.example/pay",
+            "https://evil.example\\@bank.example/pay" to "evil.example/@bank.example/pay",
+            "https:///shop.example.com/pay" to "shop.example.com/pay",
+            // A mark that turns the reading direction around could show the end of an address first.
+            "https://shop.example.com/\u202Epay\n" to "shop.example.com/pay",
+            "https://${"a".repeat(70)}.evil.example/pay" to "\u2026${"a".repeat(47)}.evil.example/pay",
+            "https://shop.example.com/pay/${"b".repeat(200)}" to "shop.example.com/pay/${"b".repeat(79)}\u2026",
+        )) {
+            assertEquals(url, shown, ActionExecutor.shownAddress(url))
+        }
+    }
+
     @Test
     fun anApprovalInAnOrdinaryAppOpensNoSystemScreen() {
-        // A held action approved for an Auto app (here a Send) dispatches with no system screen approved.
-        supervisor.gate.open("cdpClickAt", "com.example.mail", effect = Effect.Send)
-        supervisor.gate.resolve(true)
-        assertTrue(run("cdpClickAt", """{"x":500,"y":600}""").success)
+        // A held action approved for an Auto app (here a Send) dispatches with no system screen approved. The point is
+        // pressed only while a Send still stands there (quick task 261228-prh).
+        under = MaskNode(text = "Send")
+        assertEquals("confirmation_pending", run("cdpClickAt", """{"x":500,"y":600}""").errorCode)
+        assertEquals(Effect.Send, supervisor.gate.pendingEffect)
+        assertTrue(allowed("cdpClickAt", """{"x":500,"y":600}""").success)
         assertEquals(listOf<String?>(null), sink.screens)
         assertFalse(supervisor.gate.isPending)
     }
@@ -501,8 +605,14 @@ class AppAccessActionsTest {
         assertEquals(emptyList<String>(), UrlHandlers.pick("x", emptyList()))
     }
 
-    private fun run(tool: String, params: String): ActionResult =
-        executor.execute("""{"id":"1","type":"mcp:execute-action","payload":{"tool":"$tool","params":$params}}""")
+    private fun run(tool: String, params: String, backWaitMs: Long? = null): ActionResult =
+        executor.execute("""{"id":"1","type":"mcp:execute-action","payload":{"tool":"$tool","params":$params}}""", backWaitMs = backWaitMs)
+
+    /** The owner says yes to the call that asked, and the service runs it. */
+    private fun allowed(tool: String, params: String): ActionResult {
+        supervisor.gate.resolve(true)
+        return run(tool, params, HeldStart.BACK_WAIT_MS)
+    }
 }
 
 class AccessSink : GestureSink {

@@ -15,9 +15,16 @@ class ConfirmationGate(
     var pendingEffect: Effect? = null
         private set
     private var pendingRef: String? = null
+    private var pendingWords: String? = null
     private var approvedTool: String? = null
     private var approvedPackage: String? = null
     private var approvedRef: String? = null
+    /** The effect of the action the owner approved, until that approval is used or cleared. */
+    var approvedEffect: Effect? = null
+        private set
+    /** The words that action was asked about ([EffectClassifier.words]). They are only compared, and never kept or logged. */
+    var approvedWords: String? = null
+        private set
     private var openedAt: Long = 0L
     /** How long the open prompt waits, captured when it opened, so a Save while it is open does not move it. */
     private var windowMs: Long = TIMEOUT_MS
@@ -44,23 +51,27 @@ class ConfirmationGate(
         if (pendingTool == null) return false
         if (now() - openedAt < windowMs) return true
         clearPending()
-        approvedTool = null
-        approvedPackage = null
-        approvedRef = null
+        clearApproval()
         closedAs = TIMEOUT
         onResolved?.invoke(false)
         return false
     }
 
-    fun open(tool: String, packageName: String? = null, ref: String? = null, details: String? = null, effect: Effect? = null) {
+    fun open(
+        tool: String,
+        packageName: String? = null,
+        ref: String? = null,
+        details: String? = null,
+        effect: Effect? = null,
+        words: String? = null,
+    ) {
         pendingTool = tool
         pendingPackage = packageName
         pendingRef = ref
         pendingDetails = details
         pendingEffect = effect
-        approvedTool = null
-        approvedPackage = null
-        approvedRef = null
+        pendingWords = words
+        clearApproval()
         // Card payments and capabilities keep 40 s. Their controllers' own timers fire first:
         // VaultController.FILL_TIMEOUT_MS (40 s, counted from before the prompt opens) and
         // CapabilityController.APPROVAL_MS (35 s). So an unanswered card approval still ends as vault_timed_out, under
@@ -97,6 +108,8 @@ class ConfirmationGate(
         val tool = pendingTool
         val pkg = pendingPackage
         val ref = pendingRef
+        val effect = pendingEffect
+        val words = pendingWords
         val open = tool != null && now() - openedAt < windowMs
         closedAs = reason ?: when {
             tool == null -> CANCELLED
@@ -109,10 +122,10 @@ class ConfirmationGate(
             approvedTool = tool
             approvedPackage = pkg
             approvedRef = ref
+            approvedEffect = effect
+            approvedWords = words
         } else {
-            approvedTool = null
-            approvedPackage = null
-            approvedRef = null
+            clearApproval()
         }
         onResolved?.invoke(confirm && approvedTool != null)
     }
@@ -133,9 +146,7 @@ class ConfirmationGate(
 
     fun consumeApproval(tool: String, packageName: String? = null, ref: String? = null): Boolean {
         if (!matches(tool, packageName, ref)) return false
-        approvedTool = null
-        approvedPackage = null
-        approvedRef = null
+        clearApproval()
         return true
     }
 
@@ -143,6 +154,8 @@ class ConfirmationGate(
         approvedTool = null
         approvedPackage = null
         approvedRef = null
+        approvedEffect = null
+        approvedWords = null
     }
 
     fun back() {
@@ -156,6 +169,7 @@ class ConfirmationGate(
         pendingRef = null
         pendingDetails = null
         pendingEffect = null
+        pendingWords = null
     }
 
     companion object {

@@ -61,16 +61,25 @@ object ShownWindows {
         return if (unreadable) CaptureMask.Refuse(UNREADABLE) else CaptureMask.Paint(rects.distinct())
     }
 
-    /**
-     * The window a touch at ([x], [y]) reaches: the top one by layer whose bounds hold the point. Accessibility
-     * overlays, FSB's pill among them, and the magnifier are passed over, so the window under them is the one checked.
-     */
+    /** The window a touch at ([x], [y]) reaches: the top one by layer that takes it ([takes]). */
     fun at(windows: List<ShownWindow>, x: Int, y: Int): ShownWindow? =
-        windows
-            .filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.type != AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY }
-            .filter { window -> window.bounds?.let { x >= it.left && x < it.right && y >= it.top && y < it.bottom } == true }
-            .sortedByDescending { it.layer }
-            .firstOrNull()
+        windows.filter { takes(it.type, it.bounds, x, y) }.sortedByDescending { it.layer }.firstOrNull()
+
+    /**
+     * Whether a window of this [type] takes a touch at ([x], [y]) when none is over it. Accessibility overlays, FSB's pill
+     * among them, are passed over, so the window under them is the one checked.
+     */
+    private fun takes(type: Int, bounds: Bounds?, x: Int, y: Int): Boolean =
+        type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && mayTake(type, bounds, x, y)
+
+    /**
+     * As [takes], for the words on what is pressed, where an overlay counts too: another app's can have a button of its own.
+     * [bounds] are where the window takes touches, as the window list has them. Its root can be larger: a keyboard's is as
+     * tall as the screen. The magnifier takes none.
+     */
+    fun mayTake(type: Int, bounds: Bounds?, x: Int, y: Int): Boolean =
+        type != AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY && bounds != null &&
+            x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
 
     /**
      * The gesture sink's backstop: whether a touch starting at ([x], [y]) must not be sent. It is refused when the

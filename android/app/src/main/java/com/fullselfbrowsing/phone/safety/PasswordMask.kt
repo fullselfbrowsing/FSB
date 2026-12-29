@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.safety
 
+import com.fullselfbrowsing.phone.project.ControlText
 import com.fullselfbrowsing.phone.project.UiNode
 
 data class MaskNode(
@@ -8,6 +9,11 @@ data class MaskNode(
     val contentDescription: String = "",
     val password: Boolean = false,
     val kept: Boolean = true,
+    /** The words on the control a press of this node reaches, for [EffectClassifier.of]. Null when there is none. */
+    val control: ControlText? = null,
+    /** Whether the node takes a click and a long press itself. One it does not take lands on what stands at its middle. */
+    val takesClick: Boolean = false,
+    val takesHold: Boolean = false,
 )
 
 object PasswordMask {

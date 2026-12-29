@@ -1,11 +1,14 @@
 package com.fullselfbrowsing.phone.act
 
+import android.graphics.Rect
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.project.Bounds
+import com.fullselfbrowsing.phone.project.ControlText
 import com.fullselfbrowsing.phone.project.Element
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.safety.Effect
+import com.fullselfbrowsing.phone.safety.MaskNode
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +31,13 @@ class SelectOptionTest {
         var open = false
         var chosen: String? = null
         var readable = true
+        /** What stands at the middle of an option in the open list, whose line then takes no press itself. */
+        var under: MaskNode? = null
+        /** The options are in the list the phone read last, and no longer there to be looked at. */
+        var gone = false
+        /** The words on the field, and what happens while the screen's lines are read. */
+        var says: ControlText? = null
+        var onList: () -> Unit = {}
         private val shown = LinkedHashMap<String, String>()
         private val field = ref("Language, English")
         private val other = ref("Region, United States")
@@ -36,7 +46,10 @@ class SelectOptionTest {
             tree = { "open=$open chosen=$chosen" },
             packageLookup = { ref -> if (ref == null || ref == field || ref == other) front else optionApp },
             environment = { ActionEnvironment(packageName = front) },
-            elements = { if (readable) elements() else emptyList() },
+            elements = { onList(); if (readable) elements() else emptyList() },
+            nodeLookup = { ref -> if (open && gone) null else MaskNode(if (open && under != null) shown[ref].orEmpty() else "", control = says.takeIf { ref == field }) },
+            targetLookup = { OverlayBadge.Target(Rect(), editable = false) },
+            nodeAt = { _, _ -> under?.takeIf { open } },
         )
 
         init {
@@ -64,8 +77,9 @@ class SelectOptionTest {
             return (listOf(field, other) + list).map(::line)
         }
 
-        fun select(value: String): ActionResult = executor.execute(
+        fun select(value: String, backWaitMs: Long? = null): ActionResult = executor.execute(
             """{"id":"1","type":"mcp:execute-action","payload":{"tool":"selectOption","params":{"ref":"$field","value":"$value"}}}""",
+            backWaitMs = backWaitMs,
         )
 
         fun refOf(option: String): String = shown.entries.last { it.value == option }.key
@@ -82,6 +96,25 @@ class SelectOptionTest {
         assertEquals(2, rig.sink.clicks)
         assertEquals(0, rig.sink.globalBacks)
         assertTrue(result.hadEffect)
+    }
+
+    @Test
+    fun theFieldIsLookedAtAfterTheScreenWasRead() {
+        val rig = Rig(listOf("English", "Deutsch"))
+        rig.onList = { rig.says = ControlText(names = listOf("Pay now")) }
+        assertEquals("confirmation_pending", rig.select("deutsch").errorCode)
+        assertEquals(Effect.Purchase, rig.supervisor.gate.pendingEffect)
+        // So is one the owner allowed.
+        rig.supervisor.gate.resolve(true)
+        rig.onList = { rig.says = ControlText(names = listOf("Delete all")) }
+        assertEquals("confirmation_target_changed", rig.select("deutsch", 0L).errorCode)
+        assertEquals(0, rig.sink.clicks)
+        // Their yes is for the field. The option they were not asked about is judged by its own words, as ever.
+        rig.onList = { rig.says = ControlText(names = listOf("Pay now")) }
+        assertEquals("confirmation_pending", rig.select("deutsch").errorCode)
+        rig.supervisor.gate.resolve(true)
+        assertTrue(rig.select("deutsch", HeldStart.BACK_WAIT_MS).success)
+        assertEquals("Deutsch", rig.chosen)
     }
 
     @Test
@@ -144,7 +177,32 @@ class SelectOptionTest {
         assertTrue(hint, hint.contains("The option's ref is ${rig.refOf("Delete everything")}."))
     }
 
+    /** Quick task 261228-prh: an option listed as a line of text is tapped in its middle, so what stands there decides. */
+    @Test
+    fun anOptionIsJudgedByTheControlItsLineStandsOn() {
+        val rig = Rig(listOf("Archive", "Monthly"))
+        rig.under = MaskNode("Monthly", control = ControlText(names = listOf("Monthly"), more = listOf("Buy now")))
+        assertEquals("option_needs_approval", rig.select("Monthly").errorCode)
+        assertNull(rig.chosen)
+        val plain = Rig(listOf("Archive", "Monthly"))
+        plain.under = MaskNode("Monthly", control = ControlText(names = listOf("Monthly")))
+        assertTrue(plain.select("Monthly").success)
+        assertEquals("Monthly", plain.chosen)
+    }
+
     /** Quick task 261228-03e: there is nobody to ask, so the option is pressed here and not sent back for a click. */
+    @Test
+    fun anOptionThatIsGoneWhenItIsLookedAtIsNotPressed() {
+        for (bypass in listOf(false, true)) {
+            val rig = Rig(listOf("English", "Deutsch"), bypass = bypass)
+            rig.gone = true
+            assertEquals("refStale", rig.select("Deutsch").errorCode)
+            assertNull(rig.chosen)
+            assertTrue("the list stays open, for the agent to read again", rig.open)
+            assertEquals(1, rig.sink.clicks)
+        }
+    }
+
     @Test
     fun withBypassPermissionsAnOptionThatNeedsTheOwnerIsPressed() {
         val rig = Rig(listOf("Archive", "Delete everything"), bypass = true)

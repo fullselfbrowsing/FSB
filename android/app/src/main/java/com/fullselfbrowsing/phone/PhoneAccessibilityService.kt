@@ -629,14 +629,18 @@ class PhoneAccessibilityService : AccessibilityService() {
                         // settle wait, does not start: the agent was or is about to be told it timed out, and a retry
                         // would run it twice (review A-WR-02).
                         val late = HeldStart.late(pending.arrivedAt, SystemClock.elapsedRealtime(), pending.raw)
+                        // FSB's own screen in front is the sheet, on its way out. For an address the control panel may
+                        // stay there, so that one waits only for the sheet.
+                        val opens = HeldStart.opens(pending.raw)
                         val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
                         while (!late && approvedAction === pending && foregroundInfo().packageName == packageName &&
+                            (!opens || ConfirmationActivity.isShowing()) &&
                             SystemClock.elapsedRealtime() < deadline) Thread.sleep(30)
-                        val ready = !late && approvedAction === pending && !locked() &&
-                            bridge.linkUp(pending.generation) && foregroundInfo().packageName == pending.targetPackage
+                        val ready = !late && approvedAction === pending && !locked() && bridge.linkUp(pending.generation) &&
+                            HeldStart.inPlace(pending.raw, pending.targetPackage, foregroundInfo().packageName)
                         val result = when {
                             late -> HandleResult(false, "approval_expired")
-                            ready -> dispatchAction(pending.raw, pending.generation)
+                            ready -> dispatchAction(pending.raw, pending.generation, held = pending)
                             else -> HandleResult(false, "confirmation_target_changed")
                         }
                         bridge.sendResult(id, result, pending.generation)
@@ -884,7 +888,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         override fun letGo() = mainExecutor.execute {
             gestureSink.cancelInFlight()
-            if (supervisor.gate.promptId != null) supervisor.gate.cancel()
+            dropApproval()
         }
 
         override fun changed() = refreshNotification()
@@ -1242,20 +1246,23 @@ class PhoneAccessibilityService : AccessibilityService() {
         return info
     }
 
-    private fun dispatchAction(raw: String, generation: Long): HandleResult {
+    /** Runs one call. [held] is given for one the owner has said yes to, and is over as soon as that yes is taken back. */
+    private fun dispatchAction(raw: String, generation: Long, held: PendingAction? = null): HandleResult {
         if (runs.follow(EnvelopeCodec.field(raw, "agentId"), EnvelopeCodec.field(raw, "recordingRunId"))) closeSession()
         val tool = EnvelopeCodec.field(raw, "tool")
         if (tool == "getText" || tool == "getAttribute") return perception.handle(raw).toHandle()
         val ref = EnvelopeCodec.field(raw, "ref")
         val pkg = liveTree.packageOf(ref) ?: foregroundInfo().packageName
-        val label = liveTree.mask(ref)?.let { listOf(it.text, it.hint, it.contentDescription).joinToString(" ") }
+        val node = liveTree.mask(ref)
+        val label = node?.let { listOf(it.text, it.hint, it.contentDescription).joinToString(" ") }
         val journal = recorder.journal?.takeIf { PhoneAppearance.read(this).recording }
         val session = journal?.session()
         // An approved action runs under this app's approval card. Its picture was taken when it was first asked for.
         val pictureFrom = SystemClock.uptimeMillis()
-        if (session != null) stills.beforeAction(session, picture = approvedAction == null)
+        if (session != null) stills.beforeAction(session, picture = held == null)
         val pictureMs = SystemClock.uptimeMillis() - pictureFrom
-        val result = executor.execute(raw, timed = { readMs, sendMs, settleMs ->
+        val backWaitMs = held?.let { HeldStart.backWaitMs(it.arrivedAt, SystemClock.elapsedRealtime(), raw) }
+        val result = executor.execute(raw, backWaitMs = backWaitMs, timed = { readMs, sendMs, settleMs ->
             debugLog.acted(tool, pictureMs, readMs, sendMs, settleMs)
         }, onDispatched = { dispatched ->
             if (dispatched.success && !supervisor.selfDisabled) {
@@ -1268,18 +1275,20 @@ class PhoneAccessibilityService : AccessibilityService() {
                 // Leaving FSB's own app is nothing done in it.
                 (launchPackage ?: switched ?: pkg).takeIf { it != packageName }?.let { memory.observed(it, dispatched.tool) }
                 if (journal != null && session != null) {
-                    journal.record(pkg, dispatched.tool, EffectClassifier.classify(label, dispatched.tool), launchPackage)
+                    journal.record(pkg, dispatched.tool, EffectClassifier.of(label, node?.control, dispatched.tool), launchPackage)
                         ?.let { stills.afterAction(session, dispatched.tool, it.summary, it.packageName, recordedPill()) }
                 }
             }
         }) { operation ->
             bridge.withSession(generation) {
+                // The owner can end a spoken task before an approved press, which may wait for what they approved to be back.
+                if (held != null && approvedAction !== held) return@withSession ActionResult(false, "confirmation_denied", tool.orEmpty())
                 val outcome = operation()
                 if (outcome.errorCode == "confirmation_pending" && supervisor.gate.isPending && pendingAction == null) {
                     // An approved action that asks again keeps its own frame's arrival.
                     pendingAction = PendingAction(
                         raw, generation, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect,
-                        approvedAction?.arrivedAt ?: bridge.requestArrivedAt,
+                        held?.arrivedAt ?: bridge.requestArrivedAt,
                     )
                 }
                 outcome
@@ -1348,12 +1357,17 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     /** What an agent waits for ends with its link: an approved action, an open approval, a fill and a capability. */
     private fun dropWaiting() {
+        dropApproval()
+        vault.disconnect()
+        capabilities.disconnect()
+    }
+
+    /** Takes back a yes that has not been used yet, and closes an open approval. */
+    private fun dropApproval() {
         approvedAction = null
         supervisor.gate.clearApproval()
         // The link closed the prompt, not the owner: its audit row says cancelled (review IN-04).
         if (supervisor.gate.promptId != null) supervisor.gate.cancel()
-        vault.disconnect()
-        capabilities.disconnect()
     }
 
     /**
@@ -2046,23 +2060,25 @@ class PhoneAccessibilityService : AccessibilityService() {
     /**
      * What FSB's own screens allow a call that only leaves them (quick task 261221-5vr). A Vault tab behind its PIN
      * shows nothing of the vault, so it counts as the control panel it is part of. An open one, a picker it opened, and
-     * a prompt of its own do not.
+     * a prompt of its own do not. [sent]: what runs is an address the owner has just approved, so neither that approval
+     * nor their tap on its sheet keeps the agent here (quick task 261228-prh).
      */
-    private fun ownScreen(): OwnScreen {
+    private fun ownScreen(sent: Boolean = false): OwnScreen {
         val vaultHolds = vault.busy || VaultSurface.prompting ||
             (VaultSurface.visible && VaultLock.state.value != LockState.Locked)
-        val held = vaultHolds || gateVisible || ConfirmationActivity.isShowing() || approvedAction != null ||
+        val held = vaultHolds || gateVisible || ConfirmationActivity.isShowing() || approvedAction != null && !sent ||
             capabilities.busy || ReplyGrantActivity.isShowing() ||
             ConsentActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission ||
             protectedSession.ownScreenShowing
         // The onboarding is FSB's own screen and not the panel, so while it shows the agent's calls are refused (D-20).
         // Who asked the voice autopilot for a task has left the panel by asking: it need not be left alone first.
-        val quietMs = if (bridge.localOpen) Long.MAX_VALUE else ConsentActivity.quietMs
+        val quietMs = if (bridge.localOpen || sent) Long.MAX_VALUE else ConsentActivity.quietMs
         return OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, quietMs)
     }
 
     /** An FSB screen is up that the agent may not leave now. */
-    private fun ownUiHolds(): Boolean = deviceUiVisible() && ownScreen() != OwnScreen.LEAVABLE
+    private fun ownUiHolds(): Boolean = deviceUiVisible() &&
+        ownScreen(sent = approvedAction?.let { HeldStart.opens(it.raw) } == true) != OwnScreen.LEAVABLE
 
     private fun deviceUiVisible(): Boolean =
         vaultSurfaceProtected() || ReplyGrantActivity.isShowing() || ConsentActivity.showing ||

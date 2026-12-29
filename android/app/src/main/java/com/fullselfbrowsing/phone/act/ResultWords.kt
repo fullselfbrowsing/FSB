@@ -189,7 +189,7 @@ object ResultWords {
             "Wait for the owner to answer on the phone, then call get_page_snapshot to see what happened. Do not retry in a loop.",
         ),
         "confirmation_target_changed" to Words(
-            "The owner approved the action, but the app in front changed, the phone locked or the connection dropped before it could run, so it did not run.",
+            "The owner approved the action, but the app in front or what it would press changed, the phone locked or the connection dropped before it could run, so it did not run.",
             "If the phone may be locked, ask the user to unlock it. Then call get_page_snapshot, return to the screen you meant, and send the action again; the owner will be asked again.",
         ),
         "confirmation_required" to Words(

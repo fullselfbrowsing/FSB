@@ -886,7 +886,7 @@ class VaultSafetyTest {
         assertTrue(words.contains("fillAlone -> ResultWords.VAULT_FILL"))
         assertTrue(words.contains("else -> ResultWords.OWN_SCREEN"))
         // Quick task 261221-5vr: the agent may leave the control panel, never an open Vault tab, its picker or prompt.
-        val own = service.substringAfter("private fun ownScreen(): OwnScreen {").substringBefore("\n    }\n")
+        val own = service.substringAfter("private fun ownScreen(sent: Boolean = false): OwnScreen {").substringBefore("\n    }\n")
         assertTrue(own.contains("val vaultHolds = vault.busy || VaultSurface.prompting ||\n            (VaultSurface.visible && VaultLock.state.value != LockState.Locked)"))
         assertTrue(own.contains("val held = vaultHolds || "))
         for (screen in listOf("gateVisible", "ConfirmationActivity.isShowing()", "approvedAction != null", "capabilities.busy",
@@ -895,7 +895,14 @@ class VaultSafetyTest {
             assertTrue(screen, own.contains(screen))
         }
         // Whoever asks the voice autopilot for a task over the panel has left it by asking. Only the wait falls away.
-        assertTrue(own.contains("val quietMs = if (bridge.localOpen) Long.MAX_VALUE else ConsentActivity.quietMs"))
+        assertTrue(own.contains("val quietMs = if (bridge.localOpen || sent) Long.MAX_VALUE else ConsentActivity.quietMs"))
+        // Quick task 261228-prh: an address the owner has just approved leaves the panel at once, past nothing but that
+        // approval and the tap that gave it. No other call is told so.
+        assertTrue(own.contains("approvedAction != null && !sent ||"))
+        assertEquals(2, Regex("\\bsent\\b").findAll(own).count())
+        assertTrue(service.contains("client.ownScreen = { ownScreen() }"))
+        assertTrue(service.contains("ownScreen(sent = approvedAction?.let { HeldStart.opens(it.raw) } == true) != OwnScreen.LEAVABLE"))
+        assertEquals(1, Regex("ownScreen\\(sent = ").findAll(service).count())
         assertTrue(own.contains("OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, quietMs)"))
         val surface = mainSource("shell/VaultSurface.kt")
         assertTrue(surface.contains("val visible: Boolean get() = count.get() > 0 || pickerOpen(clock())"))

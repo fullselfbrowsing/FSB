@@ -30,6 +30,47 @@ class ConfirmationGateTest {
         assertEquals(listOf(true to ConfirmationGate.APPROVED, false to ConfirmationGate.DECLINED), heard)
     }
 
+    /** Quick task 261228-prh: the gate keeps what the owner said yes to, for as long as that yes holds. */
+    @Test
+    fun whatAnApprovalIsForIsKnownUntilItIsUsedOrGone() {
+        fun known() = gate.approvedEffect to gate.approvedWords
+        val nothing = null to null
+        fun approve() {
+            gate.open("cdpClickAt", "com.example.mail", effect = Effect.Delete, words = "delete")
+            assertEquals("nobody has answered yet", nothing, known())
+            gate.resolve(true)
+            assertEquals(Effect.Delete to "delete", known())
+        }
+        approve()
+        assertTrue(gate.consumeApproval("cdpClickAt", "com.example.mail"))
+        assertEquals(nothing, known())
+        approve()
+        gate.clearApproval()
+        assertEquals(nothing, known())
+        approve()
+        gate.open("click", "com.example.mail", effect = Effect.Send, words = "send")
+        assertEquals(nothing, known())
+        gate.resolve(false)
+        assertEquals(nothing, known())
+        gate.open("click", "com.example.mail", effect = Effect.Send, words = "send")
+        now += ConfirmationGate.TIMEOUT_MS
+        gate.resolve(true)
+        assertEquals("an answer that came too late", nothing, known())
+        // What asks about no words has none, whatever was asked about before, or still is.
+        gate.open("click", "com.example.mail", effect = Effect.Send)
+        gate.resolve(true)
+        assertEquals(Effect.Send to null, known())
+        gate.open("click", "com.example.mail", effect = Effect.Delete, words = "delete")
+        gate.open("click", "com.example.mail", effect = Effect.Send)
+        gate.resolve(true)
+        assertEquals(Effect.Send to null, known())
+        // A dropped socket closes whatever there is, so a yes that has not run yet goes with it.
+        approve()
+        gate.cancel()
+        assertEquals(nothing, known())
+        assertFalse(gate.matches("cdpClickAt", "com.example.mail"))
+    }
+
     @Test
     fun aPromptNoOneAnsweredInTimeIsATimeout() {
         gate.open("click", "com.example.mail")
@@ -154,7 +195,8 @@ class ConfirmationGateTest {
         val service = source("PhoneAccessibilityService.kt")
         val disconnected = service.substringAfter("client.onDisconnected = {").substringBefore("client.onConfirmation")
         assertTrue(disconnected.contains("dropWaiting()"))
-        val dropped = service.substringAfter("private fun dropWaiting() {").substringBefore("\n    }\n")
+        assertTrue(service.substringAfter("private fun dropWaiting() {").substringBefore("\n    }\n").contains("dropApproval()"))
+        val dropped = service.substringAfter("private fun dropApproval() {").substringBefore("\n    }\n")
         assertTrue(dropped.contains("supervisor.gate.cancel()"))
         assertFalse(dropped.contains("gate.resolve(false)"))
         assertFalse(disconnected.contains("gate.resolve(false)"))

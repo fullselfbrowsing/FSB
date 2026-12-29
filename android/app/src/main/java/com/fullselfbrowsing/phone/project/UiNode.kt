@@ -55,6 +55,8 @@ data class UiNode(
     val index: Int = 0,
     /** On a window's root: its tree is not whole, so it does not hold every copy of what it shows (ScreenCapture). */
     val partial: Boolean = false,
+    /** When a view is drawn among its siblings: a later one lies over an earlier one. 0 for all where nobody says. */
+    val drawingOrder: Int = 0,
 )
 
 data class Fixture(
