@@ -34,14 +34,15 @@ const RUNNER_FIELDS = {
   low_power: isFlag,
 };
 
-/** What only the Mac knows. */
-const HARNESS_FIELDS = {
-  launched_by: oneOf('xcodebuild-test', 'simctl-launch', 'devicectl-launch', 'icon', 'icon-xcode-installed', 'link'),
-  install_method: oneOf('simctl-install', 'xcodebuild', 'devicectl-install'),
-  cable: oneOf('attached', 'detached', 'not_applicable'),
-  build_variant: oneOf('default', 'embedded', 'resigned', 'resigned_free', 'link'),
-  sitting: oneOf('rehearsal', 'first', 'unattended', 'second'),
+/** What only the Mac knows: the words that each label may be. */
+export const LABELS = {
+  launched_by: ['xcodebuild-test', 'simctl-launch', 'devicectl-launch', 'icon', 'icon-xcode-installed', 'link'],
+  install_method: ['simctl-install', 'xcodebuild', 'devicectl-install'],
+  cable: ['attached', 'detached', 'not_applicable'],
+  build_variant: ['default', 'embedded', 'resigned', 'resigned_free', 'link'],
+  sitting: ['rehearsal', 'first', 'unattended', 'second'],
 };
+const HARNESS_FIELDS = Object.fromEntries(Object.entries(LABELS).map(([field, words]) => [field, oneOf(...words)]));
 
 const EVIDENCE_RULES = { ...RUNNER_FIELDS, ...HARNESS_FIELDS };
 export const EVIDENCE_FIELDS = Object.keys(EVIDENCE_RULES);

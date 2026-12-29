@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ALLOWED_FIELDS,
   EVIDENCE_FIELDS,
+  LABELS,
   STATUSES,
   VALUE_STRING_KEYS,
   appendResult,
@@ -163,8 +164,9 @@ test('validateLine rejects a missing or unknown evidence field', () => {
 });
 
 test("validateLine accepts exactly the words of SKELETON.md for the harness's fields", () => {
+  assert.deepEqual(LABELS, HARNESS_LISTS);
   assert.deepEqual(Object.keys(HARNESS_LISTS), HARNESS_FIELDS);
-  const words = [...new Set(Object.values(HARNESS_LISTS).flat()), 'usb', 'wifi', 'home', 'icon-tap', 'devicectl', 'free', 'third', 'none', 'unknown', ''];
+  const words = [...new Set(Object.values(HARNESS_LISTS).flat()), 'unknown', ''];
   for (const [field, list] of Object.entries(HARNESS_LISTS)) {
     const taken = words.filter((word) => validateLine(changed(countingLine(), `evidence.${field}`, word)).length === 0);
     assert.deepEqual(taken.sort(), [...list].sort(), field);
@@ -255,6 +257,7 @@ test('validateLine rejects a device id, a UUID and an address anywhere', () => {
     ipv4: '192.168.' + '1.20',
     'ipv4 with a port': '10.0.' + '0.7:18443',
     ipv6: 'fe80::1c2a:3bff:' + 'fe4d:5e6f',
+    'a short ipv6': 'fe80::' + '1',
     'a hardware address': 'a4:83:e7:' + '12:34:56',
     'uuid with no dashes': '6F9619FF8B86D011B42D' + '00C04FC964FF',
     token: 'ab'.repeat(32),
