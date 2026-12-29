@@ -53,6 +53,21 @@
       ? element.value : element.innerText);
   }
 
+  // Whether `held` is the text `asked` as a page rewrites it while it is
+  // typed: letters in another case, and spaces, hyphens, brackets, slashes,
+  // currency signs and thousands commas added or dropped. Every other
+  // character must match in order, and so must a leading minus. A dot is
+  // never dropped, so "1.5" is not "15". Old text that stayed, text cut
+  // short and a suggestion taken instead do not match either.
+  function isReformattedText(asked, held) {
+    const bare = (text) => String(text ?? '').toLowerCase()
+      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+      .replace(/[\s\-()\/\p{Sc}]/gu, '');
+    const negative = (text) => /^\s*-/.test(String(text ?? ''));
+    const wanted = bare(asked);
+    return /[\p{L}\p{N}]/u.test(wanted) && wanted === bare(held) && negative(asked) === negative(held);
+  }
+
   // Whether a field type_text filled can answer on its text: a plain input
   // or textarea that holds exactly the text, with no Enter after it and no
   // suggestion list it may open (waitForPageStability, settle 'confirmed').
@@ -3706,7 +3721,9 @@ const tools = {
       } else if (isInput) {
         previousValue = element.value;
         element.value = clearFirst ? params.text : previousValue + params.text;
-        textMayHaveExecuted = true;
+        // No page code has run yet, so a value that is still the old one was
+        // refused by the field itself, as a date field refuses other text.
+        textMayHaveExecuted = element.value !== previousValue;
         element.dispatchEvent(new Event('input', { bubbles: true }));
         element.dispatchEvent(new Event('change', { bubbles: true }));
         element.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
@@ -3731,8 +3748,7 @@ const tools = {
           const mayHaveExecuted = commandReportedSuccess || observed !== previousValue;
           return {
             success: false,
-            outcome: mayHaveExecuted ? 'unknown' : 'failed',
-            mayHaveExecuted,
+            ...(mayHaveExecuted ? { outcome: 'unknown', mayHaveExecuted: true } : { errorCode: 'TEXT_NOT_ENTERED' }),
             error: mayHaveExecuted
               ? 'Editable text changed but did not match the requested text. Inspect it before retrying.'
               : 'The editable field did not accept the text.',
@@ -3749,19 +3765,23 @@ const tools = {
         ? normalizeEditorText(params.text)
         : normalizeEditorText(previousValue) + normalizeEditorText(params.text);
       const finalSuccess = insertionCheck === expectedValue;
+      // A plain field whose page rewrote the text as it was typed (a phone
+      // mask, grouped digits, capitals) took it. A secret field is left out:
+      // its value is not reported, so nobody could see what it holds.
+      const reformatted = !finalSuccess && isInput && !isCodeEditorInput && !secretField
+        && isReformattedText(expectedValue, insertionCheck);
       const isAmazonSearch = element.id === 'twotabsearchtextbox' ||
                              element.name === 'searchtext' ||
                              window.location.hostname.includes('amazon');
 
-      if (!finalSuccess || (isContentEditable && !insertionSuccess)) {
+      if ((!finalSuccess && !reformatted) || (isContentEditable && !insertionSuccess)) {
         const mayHaveExecuted = textMayHaveExecuted || insertionCheck !== normalizeEditorText(previousValue);
         return {
           success: false,
-          outcome: mayHaveExecuted ? 'unknown' : 'failed',
-          mayHaveExecuted,
+          ...(mayHaveExecuted ? { outcome: 'unknown', mayHaveExecuted: true } : { errorCode: 'TEXT_NOT_ENTERED' }),
           error: mayHaveExecuted
             ? 'Text insertion was attempted but could not be verified. Inspect the field before retrying.'
-            : 'The field did not accept the requested text.',
+            : 'The field did not take the text: its value is the same as before typing. A date, time or number field takes only text in its own format.',
           typed: params.text,
           actualValue: reportedText(insertionCheck),
           expectedValue: reportedText(expectedValue),
@@ -3808,7 +3828,7 @@ const tools = {
       const finalCheck = readEditorText(element);
 
       // Gmail recipient chip check
-      if (isRecipientField && looksLikeEmail && finalCheck !== expectedValue) {
+      if (isRecipientField && looksLikeEmail && finalCheck !== insertionCheck) {
         const chipEl = element.closest('[role="list"], .fX, .afV')?.querySelector(
           '.vR, [data-hovercard-id], [data-name], .afX'
         );
@@ -3899,6 +3919,7 @@ const tools = {
         },
         actualValue: reportedText(finalCheck),
         final_text: reportedText(finalCheck),
+        ...(reformatted ? { note: 'The page reformatted the typed text. actualValue is what the field holds.' } : {}),
         pressedEnter: !!params.pressEnter,
         clickedFirst: !shouldSkipClick,
         focused: element.getRootNode().activeElement === element,

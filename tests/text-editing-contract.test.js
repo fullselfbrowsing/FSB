@@ -681,7 +681,7 @@ test('every content-script CDP insertion keeps the background reply for classifi
 });
 
 function loadTypeAction({ docs = false, formatted = false, missingTarget = false,
-  editorType = null, cdpReply = { success: true }, rejectDomInput = false, commandSucceeds = true } = {}) {
+  editorType = null, cdpReply = { success: true }, rejectDomInput = false, commandSucceeds = true, onInput = null } = {}) {
   const requests = [];
   const events = [];
   let domInsertions = 0;
@@ -693,6 +693,7 @@ function loadTypeAction({ docs = false, formatted = false, missingTarget = false
     dispatchEvent(event) {
       events.push({ type: event.type, key: event.key });
       if (rejectDomInput && event.type === 'input') this.value = 'old';
+      if (onInput && event.type === 'input') onInput(this);
     },
   };
   const logger = { logActionExecution() {}, debug() {}, warn() {}, error() {} };
@@ -721,6 +722,7 @@ function loadTypeAction({ docs = false, formatted = false, missingTarget = false
     waitForStability: async () => {}, waitForPageStability: async () => {},
     captureActionState: () => ({}), verifyActionEffect: () => ({ verified: true, changes: {} }),
     captureElementDetails: () => ({}), actionRecorder: { record() {} },
+    fsbEffectReached: () => true, fsbAwaitLateEffect: async () => false,
     cdpRefusedBeforeInput: loadCdpRefusal(),
   };
   const helpers = actions.slice(actions.indexOf('  function normalizeEditorText('),
@@ -728,7 +730,7 @@ function loadTypeAction({ docs = false, formatted = false, missingTarget = false
   const method = actions.slice(actions.indexOf('  type: async (params) => {'),
     actions.indexOf('  // Press Enter key on an element with verification'));
   const type = vm.runInNewContext(`${helpers}\n({${method}}).type`, context);
-  return { type, field, requests, events, domInsertions: () => domInsertions };
+  return { type, field, requests, events, context, domInsertions: () => domInsertions };
 }
 
 for (const formatted of [false, true]) {
@@ -815,6 +817,142 @@ test('an input handler consuming text before Enter cannot report that retrying i
   assert.equal(result.outcome, 'unknown');
   assert.equal(result.mayHaveExecuted, true);
   assert.equal(events.filter(event => event.key === 'Enter').length, 0);
+});
+
+function loadReformatCheck() {
+  const start = actions.indexOf('  function isReformattedText(');
+  return vm.runInNewContext(`${actions.slice(start, actions.indexOf('\n  }\n', start) + 5)}\nisReformattedText`);
+}
+
+test('a page may change the case and the spacing marks of typed text, and nothing else', () => {
+  const same = loadReformatCheck();
+  for (const [asked, held] of [
+    ['5551234567', '(555) 123-4567'], ['555-123-4567', '(555) 123-4567'],
+    ['4111111111111111', '4111 1111 1111 1111'], ['4111 1111 1111 1111', '4111111111111111'],
+    ['ab12 cde', 'AB12 CDE'], ['  Ada Lovelace ', 'Ada Lovelace'], ['1227', '12 / 27'],
+    ['1234567.5', '$1,234,567.5'], ['1,234', '1234'], ['-1234', '-1,234'], ['a@b.co', 'A@B.CO']
+  ]) assert.equal(same(asked, held), true, `${asked} -> ${held}`);
+  for (const [asked, held, why] of [
+    ['hello world', 'world', 'part of the text'],
+    ['new', 'brand new one', 'the text inside other text'],
+    ['new y', 'New York', 'a suggestion taken instead'],
+    ['new', 'oldnew', 'old text kept in front'],
+    ['5551234567', '(555) 123-45', 'text cut short'],
+    ['1.5', '15', 'a decimal point dropped'],
+    ['1234', '12.34', 'a decimal point added'],
+    ['1,5', '15', 'a decimal comma dropped'],
+    ['-5', '5', 'a minus dropped'],
+    ['a.b@c.com', 'ab@c.com', 'a dot dropped'],
+    ['abc', 'acb', 'another order'],
+    ['---', '', 'no letter or digit to compare'],
+    ['', '', 'no text']
+  ]) assert.equal(same(asked, held), false, why);
+});
+
+// What a page's own script does to a field as text arrives in it.
+const PHONE_MASK = (field) => {
+  const digits = field.value.replace(/\D/g, '');
+  field.value = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`;
+};
+
+for (const [name, text, onInput, held] of [
+  ['a phone mask', '5551234567', PHONE_MASK, '(555) 123-4567'],
+  ['a card number in groups of four', '4111111111111111', (field) => { field.value = field.value.replace(/(\d{4})(?=\d)/g, '$1 '); }, '4111 1111 1111 1111'],
+  ['a field that writes in capitals', 'ab12 cde', (field) => { field.value = field.value.toUpperCase(); }, 'AB12 CDE']
+]) {
+  test(`text the page reformats as it arrives counts as typed: ${name}`, async () => {
+    const { type, events } = loadTypeAction({ onInput });
+    const result = await type({ selector: '#input', text, pressEnter: true });
+    assert.equal(result.success, true, result.error);
+    assert.equal(result.typed, text);
+    assert.equal(result.actualValue, held);
+    assert.equal(result.final_text, held);
+    assert.match(result.note, /reformatted/);
+    assert.equal('outcome' in result, false);
+    assert.equal('mayHaveExecuted' in result, false);
+    assert.equal(events.filter(event => event.type === 'keydown' && event.key === 'Enter').length, 1, 'Enter follows the text');
+  });
+}
+
+test('a masked field that already held the same text counts as typed; text that arrives unchanged carries no note', async () => {
+  const masked = loadTypeAction({ onInput: PHONE_MASK });
+  masked.field.value = '(555) 123-4567';
+  const again = await masked.type({ selector: '#input', text: '5551234567' });
+  assert.equal(again.success, true, again.error);
+  assert.equal(again.actualValue, '(555) 123-4567');
+  assert.match(again.note, /reformatted/);
+  const plain = await loadTypeAction().type({ selector: '#input', text: 'new' });
+  assert.equal(plain.success, true, plain.error);
+  assert.equal('note' in plain, false);
+});
+
+for (const [name, text, onInput] of [
+  ['keeps only part of the text', 'hello world', (field) => { field.value = 'world'; }],
+  ['takes a suggestion instead', 'new y', (field) => { field.value = 'New York'; }],
+  ['keeps its old text in front', 'new', (field) => { field.value = 'old' + field.value; }],
+  ['cuts the text short', '5551234567', (field) => { field.value = field.value.slice(0, 6); }]
+]) {
+  test(`a field that ${name} stays an unknown outcome`, async () => {
+    const { type, events } = loadTypeAction({ onInput });
+    const result = await type({ selector: '#input', text, pressEnter: true });
+    assert.equal(result.success, false);
+    assert.equal(result.outcome, 'unknown');
+    assert.equal(result.mayHaveExecuted, true);
+    assert.equal('errorCode' in result, false);
+    assert.equal('note' in result, false);
+    assert.equal(events.filter(event => event.key === 'Enter').length, 0);
+  });
+}
+
+// A field that holds only a date, as <input type="date"> does: other text
+// leaves it empty, and no page script runs while it decides.
+function holdOnlyDates(field, value) {
+  let held = value;
+  Object.defineProperty(field, 'value', { get: () => held,
+    set(next) { held = /^\d{4}-\d{2}-\d{2}$/.test(next) ? String(next) : ''; } });
+}
+
+test('a field that refuses the text itself is a plain failure with a code', async () => {
+  const { type, field, events } = loadTypeAction();
+  holdOnlyDates(field, '');
+  const result = await type({ selector: '#input', text: '12/25/2026', pressEnter: true });
+  assert.equal(result.success, false);
+  assert.equal(result.errorCode, 'TEXT_NOT_ENTERED');
+  assert.equal('outcome' in result, false);
+  assert.equal('mayHaveExecuted' in result, false);
+  assert.match(result.error, /^The field did not take the text/);
+  assert.equal(result.actualValue, '');
+  assert.equal(result.expectedValue, '12/25/2026');
+  assert.equal(events.filter(event => event.key === 'Enter').length, 0);
+  // The same field takes text in its own format.
+  assert.equal((await type({ selector: '#input', text: '2026-12-25' })).success, true);
+  assert.equal(field.value, '2026-12-25');
+});
+
+test('a field the refused text emptied, or whose page put the old value back, stays an unknown outcome', async () => {
+  const emptied = loadTypeAction();
+  holdOnlyDates(emptied.field, '2026-01-01');
+  const lost = await emptied.type({ selector: '#input', text: 'tomorrow' });
+  assert.equal(emptied.field.value, '', 'the old date is gone, so the field has changed');
+  assert.deepEqual([lost.success, lost.outcome, lost.mayHaveExecuted, lost.errorCode], [false, 'unknown', true, undefined]);
+  // The page's script saw the text, and may have used it, before it restored the field.
+  const restored = loadTypeAction({ rejectDomInput: true });
+  const back = await restored.type({ selector: '#input', text: 'new' });
+  assert.equal(restored.field.value, 'old');
+  assert.deepEqual([back.success, back.outcome, back.mayHaveExecuted, back.errorCode], [false, 'unknown', true, undefined]);
+});
+
+test('a rich text field that refuses the insert command carries the same code', async () => {
+  const { type, field, context } = loadTypeAction({ commandSucceeds: false });
+  Object.assign(field, { tagName: 'DIV', isContentEditable: true, innerText: 'old', textContent: 'old', closest: () => field });
+  context.window.getSelection = () => ({ removeAllRanges() {}, addRange() {} });
+  context.document.createRange = () => ({ selectNodeContents() {}, collapse() {} });
+  const result = await type({ selector: '#editor', text: 'new' });
+  assert.equal(result.success, false);
+  assert.equal(result.errorCode, 'TEXT_NOT_ENTERED');
+  assert.equal('outcome' in result, false);
+  assert.equal('mayHaveExecuted' in result, false);
+  assert.equal(result.actualValue, 'old');
 });
 
 for (const type of ['email', 'number']) {

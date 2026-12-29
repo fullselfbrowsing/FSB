@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -17,6 +18,9 @@ function assert(cond, msg) {
 }
 
 const repoRoot = path.resolve(__dirname, '..');
+// What type_text answers when the field itself refused the text.
+const textNotEntered = /'(The field did not take the text[^']*)'/.exec(
+  fs.readFileSync(path.join(repoRoot, 'extension', 'content', 'actions.js'), 'utf8'))[1];
 const expectedRecoveryTools = ['navigate', 'open_tab', 'switch_tab', 'list_tabs'];
 
 function assertBlock(text, label) {
@@ -229,6 +233,17 @@ async function run() {
         assert(text.includes('Why: Another browser extension has a frame of its own open on this page'), 'the refusal says what is in the way');
         assert(/Next action: .*press_key Escape.*focus.*retry/.test(text), 'and how to close it');
         assert(/click, type_text and read_page work/.test(text), 'and what works meanwhile');
+      },
+    },
+    // A field that refused the text is a plain failure. Its code has no
+    // branch here, so its sentence must not read as another problem.
+    {
+      label: 'TEXT_NOT_ENTERED',
+      input: { success: false, errorCode: 'TEXT_NOT_ENTERED', error: textNotEntered, typed: '12/25/2026', actualValue: '', expectedValue: '12/25/2026' },
+      checks(text) {
+        assert(text.includes('Detected: Page state'), 'a field that refused the text is a state of the page');
+        assert(text.includes(`Why: ${textNotEntered}`), 'the refusal keeps its sentence');
+        assert(!text.includes('Action outcome unknown') && !text.includes('mayHaveExecuted'), 'and is no unknown outcome');
       },
     },
     // A page policy that refused execute_js code keeps the browser's own

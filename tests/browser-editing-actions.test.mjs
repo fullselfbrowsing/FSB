@@ -882,6 +882,58 @@ test('Enter/Tab consumption, empty rich text, and refused editor CDP preserve tr
 // The page's keyboard requests run through the shipped KeyboardEmulator, whose
 // debugger commands go to this page, so the keys Chrome delivers are the
 // emulator's own. Only a trusted Enter submits a plain form.
+test('type_text tells a field that refused the text from one whose page reformatted it',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('editing-regressions.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const out = {};
+        const add = (id, type, rewrite) => {
+          const field = Object.assign(document.createElement('input'), { id, type });
+          if (rewrite) field.addEventListener('input', () => { field.value = rewrite(field.value); });
+          document.body.appendChild(field);
+        };
+        add('date', 'date');
+        add('phone', 'tel', value => { const d = value.replace(/\\D/g, ''); return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6, 10); });
+        add('plate', 'text', value => value.toUpperCase());
+        add('short', 'text', value => value.slice(0, 5));
+        const type = (selector, text) => FSB.tools.type({ selector, text });
+        out.date = await type('#date', '12/25/2026');
+        out.isoDate = await type('#date', '2026-12-25');
+        out.lostDate = await type('#date', 'tomorrow');
+        out.number = await type('#number', 'twelve');
+        out.phone = await type('#phone', '5551234567');
+        out.plate = await type('#plate', 'ab12 cde');
+        out.email = await type('#email', '  ada@example.com ');
+        out.short = await type('#short', 'hello world');
+        return out;
+      })()`);
+      // Chrome's own date and number fields keep their value when the text does not fit them.
+      for (const id of ['date', 'number']) {
+        assert.equal(results[id].success, false, id);
+        assert.equal(results[id].errorCode, 'TEXT_NOT_ENTERED', id);
+        assert.equal(results[id].outcome, undefined, id);
+        assert.equal(results[id].mayHaveExecuted, undefined, id);
+        assert.equal(results[id].actualValue, '', id);
+      }
+      assert.equal(results.isoDate.success, true, results.isoDate.error);
+      assert.equal(results.isoDate.actualValue, '2026-12-25');
+      assert.equal(results.isoDate.note, undefined);
+      // The date it held is gone, so the field changed.
+      assert.equal(results.lostDate.outcome, 'unknown');
+      assert.equal(results.lostDate.mayHaveExecuted, true);
+      assert.equal(results.lostDate.errorCode, undefined);
+      for (const [id, held] of [['phone', '(555) 123-4567'], ['plate', 'AB12 CDE'], ['email', 'ada@example.com']]) {
+        assert.equal(results[id].success, true, results[id].error);
+        assert.equal(results[id].actualValue, held, id);
+        assert.match(results[id].note, /reformatted/, id);
+      }
+      assert.equal(results.short.success, false);
+      assert.equal(results.short.outcome, 'unknown');
+      assert.equal(results.short.actualValue, 'hello');
+    } finally { await close(); }
+  });
+
 test('a plain form submits on press_enter and on press_key Enter', { skip: !chrome }, async () => {
   const { ws, close } = await openFixture('enter-forms.html');
   const require = createRequire(import.meta.url);

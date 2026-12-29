@@ -1981,8 +1981,13 @@ async function checkTypeReadBack() {
   const rejecting = env.input({ type: 'password', name: 'pin' });
   rejecting.value = 'Kept-Secret-1';
   rejecting.dispatchEvent = (event) => { if (event.type === 'input') rejecting.value = 'Kept-Secret-1'; return true; };
+  // Two pages that write what is typed in capitals: one in a password box, one in an ordinary field.
+  const capitals = (field) => { field.dispatchEvent = (event) => { if (event.type === 'input') field.value = field.value.toUpperCase(); return true; }; return field; };
+  const code = capitals(env.input({ type: 'password', name: 'code' }));
+  const plate = capitals(env.input({ type: 'text', name: 'plate' }));
   const type = loadTypeTool(env, {
     '#ccnum': fields['cc-number'], '#cvc': fields['cc-csc'], '#name': fields['cc-name'], '#user': user, '#pw': password, '#pin': rejecting,
+    '#code': code, '#plate': plate,
   });
   const secrets = /4111|"737|737"|Typed-By|Kept-Secret/;
   const card = await type({ selector: '#ccnum', text: 'x', clear_first: false });
@@ -1998,6 +2003,12 @@ async function checkTypeReadBack() {
   const refused = await type({ selector: '#pin', text: 'x', clear_first: false });
   check(refused.success === false && refused.actualValue === '[hidden]' && refused.expectedValue === '[hidden]'
       && !secrets.test(JSON.stringify(refused)), 'and so does a password box that refused the text, expected text included');
+  const rewritten = await type({ selector: '#code', text: 'ab12' });
+  const shown = await type({ selector: '#plate', text: 'ab12' });
+  check(shown.success === true && shown.actualValue === 'AB12' && /reformatted/.test(shown.note || ''),
+    'an ordinary field the page rewrote counts as typed, and shows what it holds');
+  check(code.value === 'AB12' && rewritten.success === false && rewritten.outcome === 'unknown' && rewritten.actualValue === '[hidden]'
+      && !JSON.stringify(rewritten).includes('AB12'), 'a password box the page rewrote does not: what it holds cannot be shown, so nothing is confirmed');
   const name = registry.scrub(41, await type({ selector: '#name', text: ' Jr', clear_first: false }));
   check(name.success === true && name.actualValue === 'Ann Lee Jr' && name.elementInfo.previousValue === 'Ann Lee',
     'an ordinary field (the cardholder name) still reports its text');
@@ -2133,6 +2144,8 @@ function loadTypeTool(env, bySelector) {
     verifyActionEffect: () => ({ verified: true, changes: {} }),
     captureElementDetails: () => ({}),
     actionRecorder: { record() {} },
+    fsbEffectReached: () => true,
+    fsbAwaitLateEffect: async () => false,
     cdpRefusedBeforeInput: () => null,
   });
   const helpers = ACTIONS.slice(ACTIONS.indexOf('  function normalizeEditorText('), ACTIONS.indexOf('// COORDINATE FALLBACK UTILITIES'));
