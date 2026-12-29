@@ -5449,6 +5449,26 @@ test('Amazon product detail replays the legacy GET and projection through the pa
     const plain = (await run(plainHtml)).migrated.data.product;
     assert.equal(plain.availability, 'In Stock');
     assert.deepEqual(plain.bullet_descriptions, ['Fixture feature']);
+    // Related products come before the product's own price, and its screen-reader copy can be blank.
+    const priceSpan = (classes, hidden, visible) => '<span class="a-price ' + classes + '"><span class="a-offscreen">' + hidden
+      + '</span><span aria-hidden="true">' + visible + '</span></span>';
+    const relatedPrice = '<div data-asin="B0OTHER001">' + priceSpan('', '$198.00', '$198.00') + '</div>';
+    const splitPrice = '<span class="a-price-symbol">$</span><span class="a-price-whole">1,035<span class="a-price-decimal">.</span></span>'
+      + '<span class="a-price-fraction">99</span>';
+    const listPrice = priceSpan('a-text-price apex-basisprice-value', '$1,239.99', '$1,239.99');
+    const scriptedPrice = '<script>var card = \'' + priceSpan('priceToPay', '$1.00', '$1.00') + '\';</script>';
+    for (const [markup, price] of [
+      [relatedPrice + listPrice + priceSpan('reinventPricePriceToPayMargin priceToPay', ' ', splitPrice), '$1,035.99'],
+      [relatedPrice + priceSpan('priceToPay', '&nbsp;', splitPrice) + listPrice, '$1,035.99'],
+      [relatedPrice + priceSpan('apex-pricetopay-value', '$21.90', splitPrice) + priceSpan('priceToPay', '$14.97', '$14.97'), '$21.90'],
+      [scriptedPrice + relatedPrice + priceSpan('priceToPay', '$21.90', splitPrice), '$21.90'],
+      [relatedPrice + listPrice, ''],
+      [relatedPrice + '<span class="a-price priceToPay"><span class="a-offscreen">$21.90', '']
+    ]) {
+      const { legacy, migrated: read } = await run('<span id="productTitle">Fixture headphones</span>' + markup);
+      assert.equal(read.data.product.price, price, markup);
+      assert.equal(legacy.data.product.price, price, markup);
+    }
     for (const [body, reason] of [
       ['<div>Robot Check</div>', 'amazon-robot-check'],
       ['<main id="signin-container">Sign in to view</main>', 'amazon-auth-required'],
@@ -8021,6 +8041,25 @@ test('packaged Ticketmaster document reads preserve the legacy requests and proj
       ...defaultArgs, city: '', start_date: '', end_date: ''
     }, null, origin, { body: searchDocument, headers });
     assert.equal(blankFilters.request.url, defaultResult.request.url);
+
+    // An empty event list is a search with no results. A page without a readable list is a failed read.
+    for (const [pageProps, events] of [
+      [{ events: [] }, []],
+      [{ initialState: { events: [] } }, []],
+      [{ events: [], data: { events: [{ id: 'fixture-id', name: 'Fixture Event' }] } }, [{ id: 'fixture-id', name: 'Fixture Event' }]],
+      [{}, null],
+      [{ events: null }, null],
+      [{ events: [{ private_field: 'unreadable' }] }, null]
+    ]) {
+      const { legacy, migrated } = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
+        invoke, body: '<script id="__NEXT_DATA__">' + JSON.stringify({ props: { pageProps } }) + '</script>', headers
+      });
+      for (const read of [legacy, migrated]) {
+        assert.equal(read.success, events !== null, JSON.stringify(pageProps));
+        assert.deepEqual(read.data?.events, events ?? undefined);
+        if (!events) assert.equal(read.reason, 'ticketmaster-events-not-available-in-response');
+      }
+    }
 
     const oversized = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
       body: ' '.repeat(4 * 1024 * 1024) + searchDocument, headers

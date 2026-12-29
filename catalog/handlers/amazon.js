@@ -385,6 +385,27 @@
     return out.slice(0, 12);
   }
 
+  // Amazon marks the price a buyer pays with a priceToPay class. List prices, unit prices and the
+  // prices of related products are also a-price spans, but they do not carry that class.
+  function priceToPay(payload) {
+    var html = withoutHiddenMarkup(payload);
+    var start = html.search(/<span\b[^<>]*\bclass=["'](?=[^"'<>]*\ba-price\b)[^"'<>]*pricetopay/i);
+    if (start < 0) { return ''; }
+    var tag = /<(\/?)span\b[^<>]*>/gi;
+    var depth = 0;
+    var match;
+    tag.lastIndex = start;
+    while ((match = tag.exec(html))) {
+      depth += match[1] ? -1 : 1;
+      if (depth === 0) { break; }
+    }
+    if (!match) { return ''; }
+    var price = html.slice(start, match.index);
+    // The screen-reader copy can be blank. The visible copy splits the symbol, whole and fraction.
+    return textOnly(firstMatch(price, [/<span\b[^<>]*\ba-offscreen\b[^<>]*>([^<]*)<\/span>/i]))
+      || textOnly(price).replace(/\s+/g, '');
+  }
+
   function productFromHtml(payload, id) {
     var title = textOnly(firstMatch(payload, [
       /<span\b[^>]*id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i,
@@ -392,10 +413,8 @@
     ]));
     if (title.indexOf(': Amazon') !== -1) { title = title.replace(/\s*:\s*Amazon\..*$/i, ''); }
     var price = textOnly(firstMatch(payload, [
-      /<span\b[^>]*id=["']priceblock_(?:ourprice|dealprice|saleprice)["'][^>]*>([\s\S]*?)<\/span>/i,
-      /<span\b[^>]*class=["'][^"']*a-price[^"']*["'][\s\S]*?<span\b[^>]*class=["'][^"']*a-offscreen[^"']*["'][^>]*>([\s\S]*?)<\/span>/i,
-      /<span\b[^>]*class=["'][^"']*a-offscreen[^"']*["'][^>]*>(\$[\s\S]*?)<\/span>/i
-    ]));
+      /<span\b[^>]*id=["']priceblock_(?:ourprice|dealprice|saleprice)["'][^>]*>([\s\S]*?)<\/span>/i
+    ])) || priceToPay(payload);
     var availability = textOnly(firstMatch(payload, [
       /<div\b[^>]*id=["']availability["'][^>]*>[\s\S]*?<span\b[^>]*>([\s\S]*?)<\/span>/i
     ]));

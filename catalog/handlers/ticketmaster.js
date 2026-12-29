@@ -183,6 +183,7 @@
     return '';
   }
 
+  // Returns null when the page has no event list that can be read. An empty list means no events.
   function extractEventHints(text, limit) {
     var max = Math.max(1, Math.min(Number(limit) || 10, 25));
     var out = [];
@@ -194,8 +195,9 @@
       candidates.push(nested(next, ['props', 'pageProps', 'initialState', 'events']));
       candidates.push(nested(next, ['props', 'pageProps', 'data', 'events']));
     }
-    for (var c = 0; c < candidates.length; c++) {
-      var list = Array.isArray(candidates[c]) ? candidates[c] : [];
+    var lists = candidates.filter(Array.isArray);
+    for (var c = 0; c < lists.length; c++) {
+      var list = lists[c];
       for (var i = 0; i < list.length && out.length < max; i++) {
         var item = list[i] || {};
         var id = firstString([item.id, item.eventId, item.event_id]);
@@ -207,7 +209,8 @@
         out.push({ id: id, name: name });
       }
     }
-    return out;
+    var empty = lists.length > 0 && lists.every(function (list) { return list.length === 0; });
+    return out.length || empty ? out : null;
   }
 
   async function readTicketmaster(slug, path, ctx, args, decode) {
@@ -371,7 +374,7 @@
   var handlers = {
     'ticketmaster.search_events': readHandler('ticketmaster.search_events', SEARCH_PARAMS, '/search', searchPath, function(read) {
       var events = extractEventHints(read.text);
-      if (events.length === 0) {
+      if (!events) {
         return fallback('ticketmaster.search_events', 'ticketmaster-events-not-available-in-response');
       }
       return {
