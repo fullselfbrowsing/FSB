@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
 import { COMMANDS } from '../harness/rows.mjs';
-import { serve, stop } from '../harness/run.mjs';
+import { DEFAULTS, pidFileOf, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
 import { optionsFor, pause, startSitting, until } from './stand-in.mjs';
@@ -62,6 +62,16 @@ test('a plain run writes the hello and one line for each command, with the label
   assert.ok(!readFileSync(sitting.options.results, 'utf8').includes(runner.token));
 });
 
+test('the labels that a wait names go before those of the flags', async (t) => {
+  const named = { install_method: 'xcodebuild', build_variant: 'resigned' };
+  const sitting = await startSitting(t, { script: [{ ...ICON, ...named }, { cmd: 'evidence' }, { cmd: 'stop' }, missed(named)] });
+  await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello value', 'evidence value', 'stop value', 'hello error no_hello']);
+  for (const line of lines) assert.deepEqual(labelsOf(line), { ...COUNTING_LABELS, ...named });
+});
+
 test('a step ends with the line of its own command, and the next is sent only then', async (t) => {
   const sitting = await startSitting(t, { script: [ICON, { cmd: 'type_run', part: 'early' }, { cmd: 'evidence' }] });
   let before;
@@ -103,15 +113,15 @@ test('the time of a step counts from its last line', async (t) => {
 
 test('the rehearsal ends at the first silent, refused or failed step and names it', async (t) => {
   const cases = [
-    [null, 'read_tree error no_answer', /read_tree.*no answer/],
+    [null, 'read_tree error no_answer', /read_tree.*no answer/, { timeout_s: 1 }],
     [{ status: 'refused', detail: 'unknown_command' }, 'read_tree refused unknown_command', /read_tree.*refused/],
     [{ status: 'error', detail: 'xct_issue:1' }, 'read_tree error xct_issue:1', /read_tree.*error/],
   ];
-  for (const [reply, last, said] of cases) {
+  for (const [reply, last, said, more] of cases) {
     await t.test(last, async (inner) => {
       const sitting = await startSitting(inner, {
         sitting: 'rehearsal',
-        script: [XCODE, { cmd: 'read_tree', timeout_s: 2 }, { cmd: 'evidence' }],
+        script: [XCODE, { cmd: 'read_tree', ...more }, { cmd: 'evidence' }],
       });
       const runner = await sitting.runner({ evidence: { start_method: 'xcodebuild' }, answers: { read_tree: reply } }).dial();
       assert.equal(await sitting.code, 1);
@@ -142,19 +152,19 @@ test('the rehearsal ends at a wait with no hello, and writes no line for it', as
 test('a sitting goes on after a silent step, to the next start and its commands', async (t) => {
   let second;
   const sitting = await startSitting(t, {
-    script: [ICON, { cmd: 'invalidation_watch', timeout_s: 60 }, { tell: 'tap_icon' }, ICON, { cmd: 'evidence' }, { cmd: 'stop' }],
+    script: [ICON, { cmd: 'invalidation_watch', part: 'buttons', timeout_s: 60 }, { tell: 'tap_icon' }, ICON, { cmd: 'evidence' }, { cmd: 'stop' }],
     lostAfterS: 1,
     onSay: async (sentence) => {
       if (sentence === TELLS.tap_icon) second = await sitting.runner().dial();
     },
   });
   const first = await sitting.runner({ answers: { invalidation_watch: null } }).dial();
-  await first.got('invalidation_watch');
+  const { id } = await first.got('invalidation_watch');
   first.drop();
   assert.notEqual(await sitting.code, 0);
   const lines = sitting.lines();
   assert.deepEqual(told(lines), ['hello value', 'invalidation_watch error no_answer', 'hello value', 'evidence value', 'stop value']);
-  assert.deepEqual([lines[1].run, lines[1].source, lines[1].row], [first.run, 'mac', 'S3']);
+  assert.deepEqual([lines[1].run, lines[1].id, lines[1].source, lines[1].row, lines[1].part], [first.run, id, 'mac', 'S3', 'buttons']);
   assert.deepEqual(lines.slice(2).map((line) => line.run), Array(3).fill(second.run));
   assert.ok(sitting.said.includes(TELLS.tap_icon));
 });
@@ -418,6 +428,35 @@ test('a running runner satisfies a wait only where the step allows it', async (t
   assert.deepEqual(fresh.names(), ['start_report']);
   // It keeps the labels of its start, also under a wait that names others.
   assert.deepEqual(sitting.lines().find((line) => line.cmd === 'read_tree').evidence.cable, 'detached');
+});
+
+test('a running runner of another kind does not satisfy a wait that allows one', async (t) => {
+  const sitting = await startSitting(t, {
+    script: [XCODE, { cmd: 'evidence' }, missed({ allow_running: true }), { ...ICON, allow_running: true }, { cmd: 'read_tree' }],
+  });
+  const xcode = await sitting.runner({ evidence: { start_method: 'xcodebuild' } }).dial();
+  await until(() => told(sitting.lines()).includes('hello error no_hello'), 'the end of the second wait');
+  const older = await sitting.runner({ startedAt: Date.now() - 3_600_000, evidence: { start_method: 'xcodebuild' } }).dial();
+  await until(() => older.stopped, 'the stop of the older runner');
+  const icon = await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual([xcode.names(), older.names(), icon.names()], [['evidence'], ['stop'], ['read_tree']]);
+});
+
+test('a start that comes during the last step is written under the last wait', async (t) => {
+  let second;
+  const sitting = await startSitting(t, {
+    script: [ICON, { cmd: 'stop' }, { tell: 'segment_done' }],
+    onSay: async (sentence) => {
+      if (sentence !== TELLS.segment_done) return;
+      second = await sitting.runner().dial();
+      await sitting.sawHello(second);
+    },
+  });
+  await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  const last = sitting.lines().at(-1);
+  assert.deepEqual([last.cmd, last.run, last.row, last.part, labelsOf(last)], ['hello', second.run, 'S1', 'start', COUNTING_LABELS]);
 });
 
 test('a reconnect ends no wait and is sent stop while one is open', async (t) => {
@@ -805,21 +844,44 @@ test('a pid file that another harness has taken over is left alone', async (t) =
   assert.equal(readFileSync(pidFile, 'utf8'), '1\n');
 });
 
-test('stop ends a running serve', async (t) => {
-  await withFolder(async (folder) => {
-    const options = optionsFor({ folder, script: [ICON] });
-    const { say: _say, print: _print, ...plain } = options;
-    // `serve` takes the place of its pid file from the command line only by the sitting, so the test starts it itself.
-    const code = `import(${JSON.stringify(runFile)}).then((run) => run.serve({ ...${JSON.stringify(plain)}, say() {} })).then((code) => { process.exitCode = code; })`;
-    const child = spawn(process.execPath, ['-e', code, folder, 'run.mjs', 'serve'], { stdio: 'ignore' });
-    t.after(() => child.kill('SIGKILL'));
-    const ended = new Promise((resolve) => child.once('exit', (status, signal) => resolve({ status, signal })));
-    await until(() => existsSync(options.pidFile), 'the pid file');
-    assert.equal(Number(readFileSync(options.pidFile, 'utf8')), child.pid);
-    await stop({ pidFile: options.pidFile });
-    assert.deepEqual(await ended, { status: 1, signal: null });
-    assert.ok(!existsSync(options.pidFile));
+/** `serve` in a process of its own. `ended` gives how it ended, and `port` the port it opened. */
+async function startChild(t, folder, script) {
+  const { say: _say, print: _print, ...options } = optionsFor({ folder, script });
+  // The command line has no flags for the pid file and the folder of the device results, so the test starts it itself.
+  const code = `import(${JSON.stringify(runFile)}).then((run) => run.serve({ ...${JSON.stringify(options)}, say() {} })).then((code) => { process.exitCode = code; })`;
+  const child = spawn(process.execPath, ['-e', code, folder, 'run.mjs', 'serve'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  t.after(() => child.kill('SIGKILL'));
+  const ended = new Promise((resolve) => child.once('exit', (status, signal) => resolve({ status, signal })));
+  let printed = '';
+  child.stdout.on('data', (text) => {
+    printed += text;
   });
+  const port = Number(await until(() => /^listening on .*:(\d+)$/m.exec(printed)?.[1], 'the open port'));
+  assert.equal(Number(readFileSync(options.pidFile, 'utf8')), child.pid);
+  return { child, ended, port, options };
+}
+
+test('stop, Ctrl-C and SIGTERM end a running serve, and its pid file goes with it', async (t) => {
+  const ways = {
+    stop: ({ options }) => stop({ pidFile: options.pidFile }),
+    SIGINT: ({ child }) => child.kill('SIGINT'),
+    SIGTERM: ({ child }) => child.kill('SIGTERM'),
+  };
+  for (const [way, end] of Object.entries(ways)) {
+    await t.test(way, (inner) => withFolder(async (folder) => {
+      const serving = await startChild(inner, folder, [ICON]);
+      await end(serving);
+      assert.deepEqual(await serving.ended, { status: 1, signal: null });
+      assert.ok(!existsSync(serving.options.pidFile));
+    }));
+  }
+});
+
+test('the times and the places that nobody names are those of SKELETON.md', () => {
+  assert.deepEqual(DEFAULTS, { commandTimeoutS: 60, lostAfterS: 60, returnAfterS: 300 });
+  const context = join(spike, '..', '..', '.context');
+  assert.equal(pidFileOf('rehearsal'), join(context, 'tmp', 'ios', 'harness.pid'));
+  for (const sitting of ['first', 'unattended', 'second']) assert.equal(pidFileOf(sitting), join(context, 'ios', 'spike', 'harness.pid'));
 });
 
 test('stop without a harness does nothing, and never touches a process of another kind', async () => {

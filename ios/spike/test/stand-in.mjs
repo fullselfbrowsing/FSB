@@ -129,6 +129,12 @@ function madeIdentity() {
   return identity;
 }
 
+/** A runner that has not dialled yet, for the harness on this port. */
+export function standInFor(port, more = {}) {
+  const { pin, token } = madeIdentity();
+  return new StandIn({ port, pin, token, ...more });
+}
+
 /** The options of `serve` for a script given as an array, in a folder of its own. A device sitting unless `sitting` says otherwise. */
 export function optionsFor({ folder, script, sitting = 'first', ...more }) {
   const deviceRoot = join(folder, 'results');
@@ -179,7 +185,6 @@ export async function startSitting(t, { onSay = () => {}, ...given }) {
   });
   const port = () => /^listening on .*:(\d+)$/.exec(printed.find((text) => text.startsWith('listening')) ?? '')?.[1];
   await Promise.race([until(port, 'the open port'), code]);
-  const { pin, token } = madeIdentity();
   const environment = options.sitting === 'rehearsal' ? 'simulator' : 'device';
   return {
     code,
@@ -189,13 +194,13 @@ export async function startSitting(t, { onSay = () => {}, ...given }) {
     lines: () => readResults(options.results, { skipBroken: true }),
     /** A runner of this sitting that has not dialled yet. */
     runner(more = {}) {
-      const runner = new StandIn({ port: Number(port()), pin, token, environment, ...more });
+      const runner = standInFor(Number(port()), { environment, ...more });
       runners.push(runner);
       return runner;
     },
     /** Lets a runner of an earlier harness dial this one from now on. */
     takes(runner) {
-      runner.address = { port: Number(port()), pin };
+      runner.address = { ...runner.address, port: Number(port()) };
       runners.push(runner);
       return runner;
     },

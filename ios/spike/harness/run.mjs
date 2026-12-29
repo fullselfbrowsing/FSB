@@ -23,8 +23,7 @@ const IDENTITY = join(CONTEXT, 'ios', 'spike', 'identity');
 /** The one file that `prepare` writes for the runner. The project builds it when it is there and does without it. */
 export const GENERATED_FILE = join(ios, 'spike', 'Runner', 'Generated', 'SpikeBuildConfig.generated.swift');
 /** Where `serve` leaves its process id. The rehearsal has a file of its own, so that `stop` never means it. */
-const PID_FILE = join(CONTEXT, 'ios', 'spike', 'harness.pid');
-const REHEARSAL_PID_FILE = join(CONTEXT, 'tmp', 'ios', 'harness.pid');
+export const pidFileOf = (sitting) => join(CONTEXT, ...(sitting === 'rehearsal' ? ['tmp', 'ios'] : ['ios', 'spike']), 'harness.pid');
 const DAY_MS = 86_400_000;
 
 /** A mistake in the call. It exits 2, any other fault 1. */
@@ -106,8 +105,11 @@ export function prepare({ host, port, out = dirname(GENERATED_FILE), state = IDE
   return { pin, replaced };
 }
 
-/** A `cmd` step has this long when it names no other time. */
-const COMMAND_TIMEOUT_S = 60;
+/**
+ * How long a `cmd` step has when it names no other time, how long a runner is gone until it is lost, and how much longer
+ * the next command waits for it.
+ */
+export const DEFAULTS = { commandTimeoutS: 60, lostAfterS: 60, returnAfterS: 300 };
 /** After one of these the runner may be gone for good, so nobody waits for its return. */
 const MAY_END_THE_RUNNER = ['session_cycle', 'invalidation_watch'];
 /** Longer than any script, and still a time that `setTimeout` takes. */
@@ -331,7 +333,7 @@ class Sitting {
       this.settle();
       const isSent = await this.handOver(current);
       if (isSent) {
-        const timeoutMs = (step.timeout_s ?? COMMAND_TIMEOUT_S) * 1000;
+        const timeoutMs = (step.timeout_s ?? DEFAULTS.commandTimeoutS) * 1000;
         // A long run goes on without its socket.
         const lostAt = () => (step.cmd === 'long_run' ? Infinity : this.lostAt(current.runner));
         // A stop ends the step like a silence: its line tells the next harness where a late answer belongs.
@@ -659,8 +661,8 @@ export async function serve({
   state = IDENTITY,
   say: speak = say,
   print = (text) => process.stdout.write(`${text}\n`),
-  lostAfterS = 60,
-  returnAfterS = 300,
+  lostAfterS = DEFAULTS.lostAfterS,
+  returnAfterS = DEFAULTS.returnAfterS,
   pidFile,
   deviceRoot,
 }) {
@@ -703,7 +705,7 @@ export async function serve({
   sitting.server = server;
   sitting.openedAt = Date.now();
 
-  const pids = pidFile ?? (isRehearsal ? REHEARSAL_PID_FILE : PID_FILE);
+  const pids = pidFile ?? pidFileOf(name);
   const removePid = () => {
     if (readText(pids).trim() === String(process.pid)) rmSync(pids, { force: true });
   };
@@ -739,7 +741,7 @@ function isHarness(pid) {
 }
 
 /** Ends the harness that `pidFile` names, and gives the exit code: 1 only when it is still there after five seconds. */
-export async function stop({ pidFile = PID_FILE } = {}) {
+export async function stop({ pidFile = pidFileOf('first') } = {}) {
   const pid = Number(readText(pidFile).trim() || NaN);
   if (isHarness(pid)) {
     process.kill(pid, 'SIGTERM');
