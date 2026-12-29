@@ -52,7 +52,7 @@ internal object SettingsCopy {
     /** The choice of the phone's own language. */
     val SAME_AS_PHONE: String get() = words(R.string.settings_language_phone)
 
-    /** The Language page's heading over the 14 languages. */
+    /** The Language page's heading over the 15 languages. */
     val ALL_LANGUAGES: String get() = words(R.string.settings_all_languages)
     val PILL: String get() = words(R.string.settings_pill)
     val PILL_HINT: String get() = words(R.string.settings_pill_hint)

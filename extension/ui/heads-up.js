@@ -54,8 +54,10 @@
     const units = [['day', 86400], ['hour', 3600], ['minute', 60]];
     const [unit, size] = units.find((u) => Math.abs(seconds) >= u[1]) || ['minute', 60];
     try {
-      return new Intl.RelativeTimeFormat(locale ? locale.current() : 'en', { style: 'narrow', numeric: 'auto' })
+      const said = (style) => new Intl.RelativeTimeFormat(locale ? locale.current() : 'en', { style, numeric: 'auto' })
         .format(Math.round(seconds / size), unit);
+      // French, Norwegian and Russian shorten "3 hours ago" to a bare "-3 h".
+      return /^[-\u2212]/.test(said('narrow')) ? said('short') : said('narrow');
     } catch (_error) {
       return '';
     }

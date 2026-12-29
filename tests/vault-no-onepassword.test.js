@@ -54,7 +54,7 @@ const NOT_SCANNED = Object.freeze([
 const MUST_COVER = Object.freeze([
   'extension/', // the extension, its README and its eight locale catalogs
   'mcp/src/',
-  'android/app/src/main/', // the phone app and its words in fourteen languages
+  'android/app/src/main/', // the phone app and its words in fifteen languages
   'android/README.md',
   'android/docs/',
   'mcp/build/', // the build files git tracks; the rest of build/ is generated

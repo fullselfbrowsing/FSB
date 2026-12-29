@@ -90,6 +90,10 @@ internal object SpeechText {
         // German
         "ja", "genau", "gut", "sehr gut", "alles klar", "klar", "danke", "danke schön", "dankeschön", "vielen dank",
         "perfekt", "ähm", "äh", "aha",
+        // Norwegian
+        "jada", "javel", "ja vel", "greit", "helt greit", "den er grei", "fint", "flott", "veldig bra", "kjempebra",
+        "supert", "topp", "skjønner", "jeg skjønner", "takk", "takk for det", "takk for hjelpen", "tusen takk",
+        "mange takk", "takk skal du ha", "tusen takk for hjelpen",
         // Russian
         "да", "хорошо", "ладно", "ага", "угу", "ну", "понятно", "ясно", "спасибо", "большое спасибо", "спасибо большое",
         "отлично",

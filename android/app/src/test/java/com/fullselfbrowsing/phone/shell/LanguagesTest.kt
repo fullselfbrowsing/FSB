@@ -15,7 +15,8 @@ import java.util.Locale
 class LanguagesTest {
     /** Each language's own `values` folder. Android's names for Indonesian and Hebrew are the old ones. */
     private val folders = mapOf(
-        "en" to "values", "es" to "values-es", "de" to "values-de", "fr" to "values-fr", "pt-BR" to "values-pt-rBR",
+        "en" to "values", "es" to "values-es", "de" to "values-de", "fr" to "values-fr", "nb" to "values-nb",
+        "pt-BR" to "values-pt-rBR",
         "id" to "values-in", "vi" to "values-vi", "ru" to "values-ru", "he" to "values-iw", "ar" to "values-ar",
         "ja" to "values-ja", "ko" to "values-ko", "zh-CN" to "values-zh-rCN", "zh-TW" to "values-zh-rTW",
     )
@@ -25,7 +26,7 @@ class LanguagesTest {
 
     /** The plural forms each language counts with (CLDR 47). */
     private val quantities = mapOf(
-        "en" to "one other", "es" to "one many other", "de" to "one other", "fr" to "one many other", "pt-BR" to "one many other",
+        "en" to "one other", "es" to "one many other", "de" to "one other", "fr" to "one many other", "nb" to "one other", "pt-BR" to "one many other",
         "id" to "other", "vi" to "other", "ru" to "one few many other", "he" to "one two other",
         "ar" to "zero one two few many other", "ja" to "other", "ko" to "other", "zh-CN" to "other", "zh-TW" to "other",
     ).mapValues { it.value.split(" ").toSet() }
@@ -110,7 +111,7 @@ class LanguagesTest {
     @Test fun `a tag from the system is one of the app's languages, or the phone's own`() {
         for (language in Languages.all) assertEquals(language.tag, Languages.of(language.tag))
         val said = mapOf(
-            "es-MX" to "es", "en-GB" to "en", "de-AT" to "de", "fr-CA" to "fr", "pt" to "pt-BR", "pt-PT" to "pt-BR",
+            "es-MX" to "es", "en-GB" to "en", "de-AT" to "de", "fr-CA" to "fr", "nb-NO" to "nb", "no" to "nb", "nn-NO" to "nb", "pt" to "pt-BR", "pt-PT" to "pt-BR",
             "in" to "id", "iw" to "he", "iw-IL" to "he", "ar-EG" to "ar", "ja-JP" to "ja", "ko-KR" to "ko",
             "zh" to "zh-CN", "zh-Hans-SG" to "zh-CN", "zh-Hans-HK" to "zh-CN", "zh-HK" to "zh-TW", "zh-Hant-HK" to "zh-TW",
             "it" to "", "nl-NL" to "", "" to "",

@@ -30,7 +30,7 @@ class SettingsSourceTest {
     }
 
     @Test fun everyWordComesFromTheCopy() {
-        // Words come from SettingsCopy, HelpCopy, OverviewCopy, ShellCopy and OpenSourceLicences, each in 14 languages.
+        // Words come from SettingsCopy, HelpCopy, OverviewCopy, ShellCopy and OpenSourceLicences, each in 15 languages.
         for ((file, source) in sources) {
             assertFalse("$file draws a literal word", Regex("Text\\(\"[A-Za-z]").containsMatchIn(source))
             assertFalse("$file reads a string resource itself", source.contains("stringResource("))

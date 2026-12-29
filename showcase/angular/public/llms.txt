@@ -1,4 +1,4 @@
-<!-- generated 2026-12-28 by build-crawler-files.mjs; edit llms.source.md -->
+<!-- generated 2026-12-29 by build-crawler-files.mjs; edit llms.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
@@ -170,6 +170,29 @@ Yes. [Nine agents in nine tabs with FSB](https://full-selfbrowsing.com/videos/ni
 - [Webwright et FSB | Deux approches des sessions de navigateur](https://full-selfbrowsing.com/fr/blog/webwright-real-sessions)
 - [Pourquoi FSB utilise une extension Chrome pour l'automatisation du navigateur](https://full-selfbrowsing.com/fr/blog/why-fsb-runs-in-chrome)
 - [Benchmark de navigateur de Grok Bot | FSB et automatisation par captures d'écran](https://full-selfbrowsing.com/fr/blog/grok-bot-benchmark)
+
+### nb
+
+- [Full Self-Browsing (FSB) | Chrome-automatisering og MCP](https://full-selfbrowsing.com/nb)
+- [Last ned FSB for Android | Agenten din på telefonen](https://full-selfbrowsing.com/nb/android)
+- [Om FSB | Nettleserdemo, testede nettsteder og handlinger](https://full-selfbrowsing.com/nb/about)
+- [Ni agenter i ni faner med FSB](https://full-selfbrowsing.com/nb/videos/nine-agents)
+- [Koble Cursor til Chrome med FSB](https://full-selfbrowsing.com/nb/videos/onboarding)
+- [Støtte for FSB | Oppsett i Chrome og feilsøking av MCP](https://full-selfbrowsing.com/nb/support)
+- [Personvernerklæring | FSB](https://full-selfbrowsing.com/nb/privacy)
+- [FSBs versjonsnotater | Oppdateringer av Chrome-utvidelsen og MCP](https://full-selfbrowsing.com/nb/release-notes)
+- [Lattice | SDK med funksjonskjøretid for AI-apper](https://full-selfbrowsing.com/nb/lattice)
+- [Concierge | Samtykke og signerte handlinger for nettapper](https://full-selfbrowsing.com/nb/concierge)
+- [PhantomStream | Direktespeiling av nettleseren med DOM](https://full-selfbrowsing.com/nb/phantom-stream)
+- [Prometheus | En egen nettleser for AI-agenter, nå arkivert](https://full-selfbrowsing.com/nb/prometheus)
+- [Nettstedskart fra fellesskapet for nettleserautomatisering | FSB](https://full-selfbrowsing.com/nb/sitemaps)
+- [FSB-bloggen | Veiledninger og forskning om nettleserautomatisering](https://full-selfbrowsing.com/nb/blog)
+- [FSB og MIT-lisensen | Dette kan du bruke videre](https://full-selfbrowsing.com/nb/blog/fsb-is-mit)
+- [Koble Claude Code til Chrome-profilen din med FSB](https://full-selfbrowsing.com/nb/blog/claude-code-real-chrome)
+- [Handlingskvitteringer i nettleser-MCP og prompt caching | FSB](https://full-selfbrowsing.com/nb/blog/action-receipts)
+- [Webwright og FSB | To tilnærminger til nettleserøkter](https://full-selfbrowsing.com/nb/blog/webwright-real-sessions)
+- [Derfor bruker FSB en Chrome-utvidelse til nettleserautomatisering](https://full-selfbrowsing.com/nb/blog/why-fsb-runs-in-chrome)
+- [Grok Bots nettlesertest | FSB og automatisering med skjermbilder](https://full-selfbrowsing.com/nb/blog/grok-bot-benchmark)
 
 ### pt-BR
 
