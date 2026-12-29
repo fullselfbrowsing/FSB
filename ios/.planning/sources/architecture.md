@@ -2,6 +2,8 @@
 
 Status: the owner approved this plan on 2026-12-28. Nothing has been run on an iPhone. Every claim about device behaviour comes from Apple's documentation and headers, other projects' source, or other people's reports. Phase 1 exists to test them.
 
+Research on 2026-12-28 corrected this document in 38 places, listed as C1 to C38 in [`../research/SUMMARY.md`](../research/SUMMARY.md). Where they differ, the research and [`../REQUIREMENTS.md`](../REQUIREMENTS.md) win. The text below is the plan as the owner approved it.
+
 This is the source document for the iPhone app's planning, as [`android/.planning/sources/architecture.md`](../../../android/.planning/sources/architecture.md) is for Android's. It replaces that document's verdict that iOS has no route without a computer.
 
 ## Context

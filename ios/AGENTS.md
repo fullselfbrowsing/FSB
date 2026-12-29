@@ -61,7 +61,7 @@ No outside library is in use. Ask the owner before adding a library or copying o
 | WebDriverAgent, Appium or Maestro as a dependency | Our own runner on XCUIAutomation |
 | A JavaScript runtime for the voice loop | A Swift port of the Kotlin loop |
 | XcodeGen, Tuist or another project generator | The checked-in Xcode project |
-| App Group or Keychain group ids written into the code | Ids derived from the team at build time |
+| App Group or Keychain group ids written into the code | Ids written at signing for the signer's team, and read at run time |
 | An MCP SDK on the phone | FSB's `{id, type, payload}` envelope |
 
 ## Working here
