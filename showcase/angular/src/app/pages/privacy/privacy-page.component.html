@@ -11,7 +11,7 @@
           <div class="privacy-header" data-di="0">
             <div class="section-label" i18n="@@privacy.header.kicker">Legal</div>
             <h1 i18n="@@privacy.header.title">Privacy Policy</h1>
-            <p class="privacy-last-updated" i18n="@@privacy.header.updated">Last updated: December 26, 2026</p>
+            <p class="privacy-last-updated" i18n="@@privacy.header.updated">Last updated: December 29, 2026</p>
           </div>
 
           <div class="privacy-content">
@@ -205,12 +205,12 @@
               <li i18n="@@privacy.current.region.public">Public statistics show a region only when at least five installations share it.</li>
             </ul>
             <h3 id="failure-diagnostics" i18n="@@privacy.failures.title">Failure diagnostics</h3>
-            <p id="failure-diagnostics-disclosure" i18n="@@privacy.failures.counts">Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, operation, cause and recovery status.</p>
+            <p id="failure-diagnostics-disclosure" i18n="@@privacy.failures.counts">Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, kind of browser or device, install source (a store or a development copy), operation, whether Autopilot or a connected agent ran it, cause and recovery status.</p>
             <ul>
               <li i18n="@@privacy.failures.excluded">A report may say that a selector was used. It excludes the selector, page addresses, transcripts, tool inputs, raw errors and identifiers.</li>
               <li i18n="@@privacy.failures.off">You can turn them off separately in Advanced Settings, or in Settings on Android. Turning off usage reporting also stops diagnostics, and so do Enterprise mode and <span [attr.translate]="'no'">Global Privacy Control</span>.</li>
             </ul>
-            <p id="failure-diagnostics-hosting" i18n="@@privacy.failures.hosting">The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <a href="https://fly.io/legal/security-questionnaire/" target="_blank" rel="noopener noreferrer" [attr.translate]="'no'">Fly.io</a>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <span [attr.translate]="'no'">FSB</span>’s server.</p>
+            <p id="failure-diagnostics-hosting" i18n="@@privacy.failures.hosting">The diagnostics service does not log requests or use their network addresses to look up locations. The only thing it logs is how many reports it refused in a minute and for which kind of fault, with nothing taken from a report. Our hosting provider, <a href="https://fly.io/legal/security-questionnaire/" target="_blank" rel="noopener noreferrer" [attr.translate]="'no'">Fly.io</a>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <span [attr.translate]="'no'">FSB</span>’s server.</p>
             <h3 i18n="@@privacy.current.retentionTitle">Retention</h3>
             <ul>
               <li i18n="@@privacy.current.retention.raw">Raw events expire after 7 days.</li>

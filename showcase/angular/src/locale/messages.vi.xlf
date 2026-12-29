@@ -9619,8 +9619,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 26, 2026</source>
-        <target state="translated">Cập nhật lần cuối: 26 tháng 12, 2026</target>
+        <source>Last updated: December 29, 2026</source>
+        <target state="translated">Cập nhật lần cuối: 29 tháng 12, 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -10651,8 +10651,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
-        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, operation, cause and recovery status.</source>
-        <target state="translated">Tính năng chẩn đoán lỗi được bật theo mặc định. Điều này cũng áp dụng khi nâng cấp nếu tính năng báo cáo sử dụng đang bật, và chỉ những lỗi phát sinh sau khi nâng cấp mới được tính. Để cải thiện độ tin cậy, chúng tôi lưu số lần lỗi mỗi ngày trong 90 ngày, phân theo phiên bản, thao tác, nguyên nhân và trạng thái khôi phục.</target>
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, kind of browser or device, install source (a store or a development copy), operation, whether Autopilot or a connected agent ran it, cause and recovery status.</source>
+        <target state="translated">Tính năng chẩn đoán lỗi được bật theo mặc định. Điều này cũng áp dụng khi nâng cấp nếu tính năng báo cáo sử dụng đang bật, và chỉ những lỗi phát sinh sau khi nâng cấp mới được tính. Để cải thiện độ tin cậy, chúng tôi lưu số lần lỗi mỗi ngày trong 90 ngày, phân theo phiên bản, loại trình duyệt hoặc thiết bị, nguồn cài đặt (cửa hàng hoặc bản phát triển), thao tác, việc Lái tự động hay tác nhân được kết nối đã thực hiện thao tác đó, nguyên nhân và trạng thái khôi phục.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">208,210</context>
@@ -10675,8 +10675,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
-        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
-        <target state="translated">Dịch vụ chẩn đoán không ghi nhật ký yêu cầu hoặc dùng địa chỉ mạng để xác định vị trí. Nhà cung cấp dịch vụ lưu trữ <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> có thể giữ địa chỉ IP của máy khách trong các mẫu dữ liệu truy vết để khắc phục sự cố trong tối đa 60 ngày. Điều này áp dụng cho mọi yêu cầu gửi đến máy chủ của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. The only thing it logs is how many reports it refused in a minute and for which kind of fault, with nothing taken from a report. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
+        <target state="translated">Dịch vụ chẩn đoán không ghi nhật ký yêu cầu hoặc dùng địa chỉ mạng để xác định vị trí. Thứ duy nhất dịch vụ ghi lại là số báo cáo bị từ chối trong một phút và loại lỗi của chúng, không lấy gì từ nội dung báo cáo. Nhà cung cấp dịch vụ lưu trữ <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> có thể giữ địa chỉ IP của máy khách trong các mẫu dữ liệu truy vết để khắc phục sự cố trong tối đa 60 ngày. Điều này áp dụng cho mọi yêu cầu gửi đến máy chủ của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">213,214</context>

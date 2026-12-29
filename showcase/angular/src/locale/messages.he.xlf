@@ -9619,8 +9619,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 26, 2026</source>
-        <target state="translated">עדכון אחרון: 26 בדצמבר 2026</target>
+        <source>Last updated: December 29, 2026</source>
+        <target state="translated">עדכון אחרון: 29 בדצמבר 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -10651,8 +10651,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
-        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, operation, cause and recovery status.</source>
-        <target state="translated">אבחון כשלים מופעל כברירת מחדל. הדבר חל גם על שדרוגים כאשר דיווח השימוש מופעל, ורק כשלים שאחרי השדרוג נספרים. לשיפור האמינות אנחנו שומרים ספירות יומיות במשך 90 יום, לפי הגרסה, הפעולה, הסיבה ומצב ההתאוששות.</target>
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, kind of browser or device, install source (a store or a development copy), operation, whether Autopilot or a connected agent ran it, cause and recovery status.</source>
+        <target state="translated">אבחון כשלים מופעל כברירת מחדל. הדבר חל גם על שדרוגים כאשר דיווח השימוש מופעל, ורק כשלים שאחרי השדרוג נספרים. לשיפור האמינות אנחנו שומרים ספירות יומיות במשך 90 יום, לפי הגרסה, סוג הדפדפן או המכשיר, מקור ההתקנה (חנות או עותק פיתוח), הפעולה, השאלה אם הטייס האוטומטי או סוכן מחובר ביצע אותה, הסיבה ומצב ההתאוששות.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">208,210</context>
@@ -10675,8 +10675,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
-        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
-        <target state="translated">שירות האבחון אינו מתעד בקשות ואינו משתמש בכתובות הרשת שלהן לאיתור מיקום. ספק האירוח שלנו, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, עשוי לשמור כתובות IP של לקוחות בדגימות מעקב לפתרון תקלות למשך עד 60 יום. הדבר חל על כל בקשה לשרת של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. The only thing it logs is how many reports it refused in a minute and for which kind of fault, with nothing taken from a report. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
+        <target state="translated">שירות האבחון אינו מתעד בקשות ואינו משתמש בכתובות הרשת שלהן לאיתור מיקום. הדבר היחיד שהוא מתעד הוא כמה דוחות דחה בדקה ובגלל איזה סוג של פגם, בלי לקחת דבר מהדוח עצמו. ספק האירוח שלנו, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, עשוי לשמור כתובות IP של לקוחות בדגימות מעקב לפתרון תקלות למשך עד 60 יום. הדבר חל על כל בקשה לשרת של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">213,214</context>

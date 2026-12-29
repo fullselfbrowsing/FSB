@@ -30,6 +30,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 
 - **New `npm test` commands.** Add a new command to the `test` chain in `package.json` exactly once, and add the same string to `REFINEMENT_ROOT_TEST_COMMANDS` in `tests/delegation-phase-contract.test.js`. That test pins hashes of the historical chain.
 - **Source pins.** Many tests pin exact source text: sha256 hashes of `extension/ui/onboarding.css` and `onboarding.html`, exact substrings, and counts of tokens, including in comments. Before editing a shipped file, find its pins with `grep -rl "<file name>" tests/`. Recompute a pin in the same change, with a comment saying why.
+- **Failure labels.** The server loads `extension/shared/failure-diagnostics-schema.js` and refuses a whole batch that holds one label it does not know. The extension has deleted the batch by then, so those counts are lost. A new tool, reason, surface, platform or channel label must be merged and deployed (`main` deploys the server) before a release sends it. `FailureSchema.kt` in `android/` keeps its own copy of the lists.
 - **Copy.** Extension UI text goes through `extension/_locales/*/messages.json`; `scripts/verify-extension-copy.mjs` fails on uncatalogued English. Showcase text carries Angular i18n markers; `lint:i18n` fails on unmarked text.
 
 ## UI work
