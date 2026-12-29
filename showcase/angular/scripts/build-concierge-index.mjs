@@ -164,17 +164,10 @@ export function readBlocks(html) {
     }
     if (tag === 'br' && !dropped) { text += ' '; continue; }
     if (VOID.has(tag) || attributes.trimEnd().endsWith('/')) continue;
-    // The digits of a countdown would stand still in here, so the day it runs to takes their place.
-    const until = dropped ? null : attribute(attributes, 'data-until');
-    if (until) {
-      flush();
-      text = `The page counts down to ${new Date(until).toLocaleDateString('en-US', { dateStyle: 'long' })}.`;
-      flush();
-    }
     const parent = open.at(-1)?.tag;
     const element = {
       tag,
-      dropped: Boolean(until) || isDropped(tag, attributes, parent),
+      dropped: isDropped(tag, attributes, parent),
       inline: INLINE.has(tag) || isInSentence(tag, parent),
       heading: /^h[1-6]$/.test(tag),
       layer: false,
