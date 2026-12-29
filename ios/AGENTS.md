@@ -13,14 +13,20 @@ FSB for iPhone is the second phone side of Full Self Browsing. It answers the sa
 | Path | What it is |
 |---|---|
 | `.planning/` | The app's GSD plans and history. `sources/architecture.md` is the approved plan |
+| `spike/` | Phase 1's throwaway runner, the harness on the Mac that drives it, and the table of measurements. Nothing outside it may import it |
+| `DEVICE-GAP.md` | The checks that only the owner's iPhone can pass, P0 to P18, each with its state |
 | `../mcp/src/phone/` | The server's phone support, shared with Android |
 | `../android/` | The app this one follows. Its Kotlin logic is ported file by file, with its tests |
 
-Planned, and not there yet: `spike/` (Phase 1's throwaway runner and its measurements), `FSB.xcodeproj`, `FSB/` (the app), `FSBRunner/` (the UI-test bundle), `Packages/FSBPhoneCore/` (logic that imports only Foundation), `Packages/FSBAutomation/` (the code that calls XCUITest), `scripts/`, `docs/`, `design/`, `DEVICE-GAP.md`. Add each to the table when it lands.
+Planned, and not there yet: `FSB.xcodeproj`, `FSB/` (the app), `FSBRunner/` (the UI-test bundle), `Packages/FSBPhoneCore/` (logic that imports only Foundation), `Packages/FSBAutomation/` (the code that calls XCUITest), `scripts/`, `docs/`, `design/`. Add each to the table when it lands.
 
 ## Commands
 
-None yet. Add each command here in the change that makes it work.
+Run from `ios/`. Add each command here in the change that makes it work.
+
+- `node spike/check.mjs` fails when anything outside `spike/` and outside the docs names the spike, or when the spike holds a team id or its results hold a device identifier.
+- `node --test spike/test/*.test.mjs` tests the spike's harness, its table and that check. It needs no phone and no simulator.
+- `node spike/harness/render.mjs --check` fails when the spike's table is not what the results give. Without `--check` it writes the table.
 
 ## Constraints
 

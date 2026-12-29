@@ -1,0 +1,219 @@
+// What the spike has to answer: the seventeen rows, the commands that answer them, and the checks on the phone.
+
+const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
+const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
+
+/**
+ * The rows of the table, in the words of REQUIREMENTS.md, section "Device test".
+ * `parts` lists what a row needs, and who gives it: `runner`, `owner`, `mac` or `conditional`.
+ * This list holds the parts that SKELETON.md names. A later plan enters its own together with their cells.
+ */
+export const ROWS = [
+  {
+    id: 'S1',
+    requirement: 'DT-S01',
+    question: 'Whether a development-signed runner starts from its icon with no cable, and whether it starts from the Mac over Wi-Fi.',
+    parts: [...runner('start'), ...mac('image_mount', 'journal')],
+  },
+  {
+    id: 'S2',
+    requirement: 'DT-S02',
+    question: 'Whether the runner stays alive and answers through cable removal, app switches, lock and unlock, Low Power Mode and eight hours idle, and how much storage grew.',
+    parts: runner('cable', 'app_switch', 'lock', 'low_power'),
+  },
+  {
+    id: 'S3',
+    requirement: 'DT-S03',
+    question: "When iOS's banner is on screen, whether the phone is usable by hand under it, whether the runner can close and reopen the automation session without dying, and what holding both volume buttons does.",
+    parts: [],
+  },
+  {
+    id: 'S4',
+    requirement: 'DT-S04',
+    question: 'Read time (median and 90th percentile) and projected size on ten everyday apps, by the public call and by the private one.',
+    parts: [],
+  },
+  {
+    id: 'S5',
+    requirement: 'DT-S05',
+    question: 'Whether web content is in the tree for Safari and for web views inside apps.',
+    parts: [],
+  },
+  {
+    id: 'S6',
+    requirement: 'DT-S06',
+    question: 'Whether a content-keyed ref is the same for the same row after scroll-and-return in a recycled list.',
+    parts: [],
+  },
+  {
+    id: 'S7',
+    requirement: 'DT-S07',
+    question: 'The success count out of 20 for tap by element, tap by point, long press, swipe, drag, Home, the app switcher and opening a link, and whether a path of several points and the other `press_key` keys work.',
+    parts: [],
+  },
+  {
+    id: 'S8',
+    requirement: 'DT-S08',
+    question: 'For each of four field kinds and four scripts, which typing method delivers the exact text. The runs are made both within ten minutes of a restart and more than thirty minutes after one, because the fault is reported to hide after a restart.',
+    parts: runner('early', 'late', 'after_eight_hours'),
+  },
+  {
+    id: 'S9',
+    requirement: 'DT-S09',
+    question: 'The cost of a screenshot against a full read, as the change signal after an action.',
+    parts: [],
+  },
+  {
+    id: 'S10',
+    requirement: 'DT-S10',
+    question: 'What can be read with the screen locked, whether the display can be woken, and how the runner can tell that the phone is locked.',
+    parts: [],
+  },
+  {
+    id: 'S11',
+    requirement: 'DT-S11',
+    question: "Whether the runner can post a notification with Allow and Decline and receive the answer while another app is in front, which thread the answer arrives on, whether it arrives during an XCUITest call, and how FSB's own notification appears in the tree.",
+    parts: [],
+  },
+  {
+    id: 'S12',
+    requirement: 'DT-S12',
+    question: 'Whether the runner can be signed with an App Group and a shared Keychain group and share a file and a key with the app, on the paid team and on a free Apple ID, and whether loopback between the two works if not.',
+    parts: [],
+  },
+  {
+    id: 'S13',
+    requirement: 'DT-S13',
+    question: 'Whether the Local Network alert appears for the runner, and whether a socket to the Mac holds for hours with a ping every 25 s after the runner leaves the foreground.',
+    parts: [],
+  },
+  {
+    id: 'S14',
+    requirement: 'DT-S14',
+    question: 'Battery per hour idle and under a ten-minute scripted loop, and heat.',
+    parts: [],
+  },
+  {
+    id: 'S15',
+    requirement: 'DT-S15',
+    question: `The steps and time to bring the runner back after a restart with the Mac nearby, whether the Mac remounts with no cable, whether iOS 27's "Pair with app" row exists and pairs, and whether a link from the app starts the runner as an icon tap does.`,
+    parts: mac('remount_no_cable', 'connection'),
+  },
+  {
+    id: 'S16',
+    requirement: 'DT-S16',
+    question: 'How the bundle id of the front app is found when FSB did not open it, which call opens an app by bundle id, and whether any list of apps exists.',
+    parts: [],
+  },
+  {
+    id: 'S17',
+    requirement: 'DT-S17',
+    question: "Which system surfaces can be read and touched: the system's own alerts, permission prompts, the share sheet, Control Center, Notification Center and the keyboard.",
+    parts: [],
+  },
+];
+
+const VALUE = ['value'];
+const NOT_HERE = ['not_possible_on_simulator'];
+const PARTLY = [...VALUE, ...NOT_HERE];
+const PERHAPS = ['value', 'no_call_found'];
+
+/** `part` stays null unless the command fills one part only. */
+const command = (row, sim, { part = null, rehearsal_only = false } = {}) => ({ row, part, sim, rehearsal_only });
+const rehearsalOnly = { rehearsal_only: true };
+
+/** The command catalogue of SKELETON.md. `sim` lists the statuses the simulator may answer with (D-43). */
+export const COMMANDS = {
+  evidence: command('meta', VALUE),
+  set_apps: command('meta', VALUE),
+  open_fixture: command('meta', VALUE),
+  fixture_state: command('meta', VALUE, rehearsalOnly),
+  show_status: command('meta', VALUE),
+  fail_on_purpose: command('meta', VALUE, rehearsalOnly),
+  sleep: command('meta', VALUE),
+  stop: command('meta', VALUE),
+
+  start_report: command('S1', VALUE),
+  background_survival: command('S1', VALUE),
+  pairing_route: command('S1', PARTLY),
+
+  alive_sample: command('S2', VALUE),
+  storage_sample: command('S2', VALUE),
+  call_closed_app: command('S2', VALUE),
+  long_run: command('S2', VALUE),
+
+  session_probe: command('S3', PERHAPS),
+  session_cycle: command('S3', PERHAPS),
+  invalidation_watch: command('S3', NOT_HERE),
+
+  read_tree: command('S4', VALUE, rehearsalOnly),
+  read_series: command('S4', VALUE),
+  web_content: command('S5', VALUE),
+  stable_key: command('S6', VALUE),
+
+  act_series: command('S7', VALUE),
+  multi_point_path: command('S7', VALUE),
+  press_key: command('S7', PARTLY),
+
+  type_cell: command('S8', VALUE, rehearsalOnly),
+  type_run: command('S8', VALUE),
+  screenshot_cost: command('S9', VALUE),
+
+  lock_probe: command('S10', NOT_HERE),
+  lock_now: command('S10', NOT_HERE),
+  read_while_locked: command('S10', NOT_HERE),
+  wake: command('S10', NOT_HERE),
+
+  notify_authorize: command('S11', VALUE),
+  notify_post: command('S11', VALUE),
+  notify_wait: command('S11', VALUE),
+  notify_own_tree: command('S11', VALUE),
+  notify_stale: command('S11', VALUE),
+  notify_timed: command('S11', PARTLY),
+
+  share_probe: command('S12', NOT_HERE),
+  share_file: command('S12', NOT_HERE),
+  share_key: command('S12', NOT_HERE),
+  loopback_test: command('S12', VALUE),
+
+  wire_report: command('S13', VALUE),
+  ping_hold: command('S13', VALUE, rehearsalOnly),
+  wrong_pin_check: command('S13', VALUE),
+  local_network_alert: command('S13', NOT_HERE),
+
+  battery_sample: command('S14', NOT_HERE),
+  loop_ten_minutes: command('S14', VALUE),
+
+  front_app: command('S16', PERHAPS),
+  switch_series: command('S16', PERHAPS),
+  launch_app: command('S16', PERHAPS),
+  app_list_probe: command('S16', PERHAPS),
+  probe_cost: command('S16', PERHAPS),
+
+  surface_read: command('S17', VALUE),
+  surface_touch: command('S17', VALUE),
+  interruption_auto_press: command('S17', VALUE),
+};
+
+/** The checks that only the owner's iPhone can pass. DEVICE-GAP.md holds their state. */
+export const P_CHECKS = [
+  ['P0', 'RD-SPIKE', 'The signed spike installs on the iPhone, and its results file comes back with `devicectl`'],
+  ['P1', 'DT-S01', 'Five starts recorded separately: the icon, the icon on a build Xcode installed, `devicectl` over Wi-Fi, a link, and alive after the first move to the background. The route for the pairing code'],
+  ['P2', 'DT-S02', 'Alive and answering through cable removal, app switches, lock and unlock, Low Power Mode and eight hours. Free space and container size before and after'],
+  ['P3', 'DT-S03', 'The banner, the phone used by hand under it, the session closed and reopened ten times, and both volume buttons'],
+  ['P4', 'DT-S04', 'Read time (median and 90th percentile) and projected size on the ten apps, by the public and the private call'],
+  ['P5', 'DT-S05', 'Web content in the tree: Safari, and a web view inside an app'],
+  ['P6', 'DT-S06', 'The same key for the same row after scroll-and-return'],
+  ['P7', 'DT-S07', '20 of 20 for each gesture and button, a path of several points, and the other keys'],
+  ['P8', 'DT-S08', "Four field kinds by four scripts by each method, within ten minutes of a restart and more than thirty minutes after. The secure field's marker searched for in the log"],
+  ['P9', 'DT-S09', 'The cost of a screenshot against a full read'],
+  ['P10', 'DT-S10', 'What is readable when locked, the wake, and the lock signal'],
+  ['P11', 'DT-S11', "A notification with two actions, the thread, an answer during an XCUITest call, a stale notification, the runner's own notification in the tree, and the owner's four timings"],
+  ['P12', 'DT-S12', 'Signed with an App Group and a Keychain group, a file and a key shared both ways, again after a re-sign, a free Apple ID if the owner says so, and loopback if sharing fails'],
+  ['P13', 'DT-S13', 'The Local Network alert, and the socket held for hours with a ping every 25 s'],
+  ['P14', 'DT-S14', 'Battery per hour idle and under the ten-minute loop, and heat'],
+  ['P15', 'DT-S15', 'Steps and time back after a restart, a remount with no cable, "Pair with app", and the link start'],
+  ['P16', 'DT-S16', 'The right front app in 50 of 50 switches, the launch call, any list of apps, and the probe cost at 50, 200 and 500 ids'],
+  ['P17', 'DT-S17', 'System alerts, permission prompts, the share sheet, Control Center, Notification Center and the keyboard, read and touched'],
+  ['P18', 'DT-GO', "The owner's written go or no-go against the stop rules (S1, S2, S7, S8, S16)"],
+].map(([id, requirement, check]) => ({ id, requirement, check }));

@@ -1,0 +1,319 @@
+// One result line: how it is made, what it may hold, when it counts, and where it is written.
+// The contract is SKELETON.md, "The wire contract".
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { COMMANDS, ROWS } from './rows.mjs';
+
+const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
+
+export const STATUSES = ['value', 'not_possible_on_simulator', 'probe_missing', 'probe_raised', 'no_call_found', 'refused', 'error'];
+const SOURCES = ['socket', 'journal', 'owner', 'mac'];
+const ROW_IDS = ['meta', ...ROWS.map((row) => row.id)];
+
+/** A word of the runner about itself: a model, a build, a version. No spaces, so no sentence. */
+const isWord = (value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9,._-]{0,39}$/.test(value);
+const isFlag = (value) => typeof value === 'boolean';
+const isAmount = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const oneOf = (...list) => (value) => list.includes(value);
+
+/** What only the runner knows, and what each field may hold. */
+const RUNNER_FIELDS = {
+  environment: oneOf('simulator', 'device'),
+  model: isWord,
+  os_build: isWord,
+  runner_build: isWord,
+  configuration: isWord,
+  start_method: oneOf('xcodebuild', 'bare'),
+  debugger: isFlag,
+  process_age_s: isAmount,
+  minutes_since_restart: isAmount,
+  screen_recording_active: isFlag,
+  frameworks_embedded: isFlag,
+  config_source: isWord,
+  low_power: isFlag,
+};
+
+/** What only the Mac knows. */
+const HARNESS_FIELDS = {
+  launched_by: oneOf('xcodebuild-test', 'simctl-launch', 'devicectl-launch', 'icon', 'icon-xcode-installed', 'link'),
+  install_method: oneOf('simctl-install', 'xcodebuild', 'devicectl-install'),
+  cable: oneOf('attached', 'detached', 'not_applicable'),
+  build_variant: oneOf('default', 'embedded', 'resigned', 'resigned_free', 'link'),
+  sitting: oneOf('rehearsal', 'first', 'unattended', 'second'),
+};
+
+const EVIDENCE_RULES = { ...RUNNER_FIELDS, ...HARNESS_FIELDS };
+export const EVIDENCE_FIELDS = Object.keys(EVIDENCE_RULES);
+/** iOS may refuse to tell these, so they may be null in any line. A null never counts. */
+const MAY_BE_NULL = ['model', 'debugger', 'minutes_since_restart', 'screen_recording_active'];
+
+/** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
+export const ALLOWED_FIELDS = ['durations_ms', 'gesture', 'landed', 'route', 'target', 'times'];
+/** Those of them that may hold text. Text is one word: a name from a closed list, never what a screen says. */
+export const VALUE_STRING_KEYS = ['gesture', 'route', 'target'];
+const MAX_STRING = 120;
+
+const DEVICE_ID = /(?<![0-9a-f])(?:[0-9a-f]{8}-[0-9a-f]{16}|[0-9a-f]{40})(?![0-9a-f])/i;
+const UUID = /(?<![0-9a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f])/i;
+const IPV4 = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/;
+/** An IPv6 or a hardware address: groups of hex digits with two colons or more. */
+const COLON_ADDRESS = /(?<![\w:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![\w:])/i;
+
+/** True for text that holds a device identifier or a UUID. `check.mjs` asks the same of the results files. */
+export const holdsIdentifier = (text) => DEVICE_ID.test(text) || UUID.test(text);
+const holdsAddress = (text) => IPV4.test(text) || COLON_ADDRESS.test(text);
+
+/** One word, or an Apple or XCTest error domain, a colon and a number. */
+const isDetail = (value) => typeof value === 'string' && value.length <= 80
+  && (/^[A-Za-z0-9_:+-]+$/.test(value) || /^com\.apple\.[A-Za-z0-9._-]+:-?\d+$/.test(value));
+const isPart = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(value);
+const isCommand = (value) => typeof value === 'string' && /^(?:[a-z][a-z0-9_]{0,39}|mac:[a-z-]{1,40})$/.test(value);
+const isRun = (value) => typeof value === 'string' && /^[0-9a-f]{8}$/.test(value);
+const isTime = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value);
+const isCount = (value) => Number.isInteger(value) && value >= 0;
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** What each field of a line may hold. */
+const LINE_RULES = {
+  seq: isCount,
+  at: isTime,
+  id: isCount,
+  run: isRun,
+  rseq: isCount,
+  cmd: isCommand,
+  row: oneOf(...ROW_IDS),
+  part: isPart,
+  source: oneOf(...SOURCES),
+  status: oneOf(...STATUSES),
+  value: isObject,
+  detail: isDetail,
+  duration_ms: isAmount,
+  evidence: isObject,
+};
+/** `appendResult` gives these two, so a line that was just built has none. */
+const GIVEN_ON_WRITE = ['seq', 'at'];
+
+const pick = (from, names) => Object.fromEntries(names.filter((name) => from?.[name] !== undefined).map((name) => [name, from[name]]));
+
+/** Line for a runner's hello or answer. `row` and `part` come from the command when the script names none. */
+export function buildLine(message, { labels, row, part, source = 'socket' }) {
+  const isHello = message.cmd === 'hello';
+  const home = isHello ? { row: 'S1', part: 'start' } : Object.hasOwn(COMMANDS, message.cmd) ? COMMANDS[message.cmd] : null;
+  return {
+    id: message.id ?? null,
+    run: message.run,
+    rseq: message.rseq,
+    cmd: message.cmd,
+    row: row ?? home?.row ?? 'meta',
+    part: part ?? home?.part ?? null,
+    source,
+    status: isHello ? 'value' : message.status,
+    value: message.value ?? {},
+    detail: message.detail || null,
+    duration_ms: message.duration_ms ?? null,
+    evidence: { ...message.evidence, ...pick(labels, Object.keys(HARNESS_FIELDS)) },
+  };
+}
+
+/**
+ * Line with no runner behind it: a `mac` verb, a `no_hello`, `no_answer` or `not_sent`, or what the owner saw.
+ * `lines` are those of the file it goes to, `labels` those of the last `wait`, `flags` those of the harness.
+ */
+export function buildMacLine(entry, { lines, labels, flags }) {
+  const lastHello = lines.findLast((line) => line.cmd === 'hello')?.evidence;
+  const evidence = {};
+  for (const field of Object.keys(RUNNER_FIELDS)) evidence[field] = lastHello?.[field] ?? null;
+  evidence.environment ??= 'device';
+  for (const field of Object.keys(HARNESS_FIELDS)) {
+    evidence[field] = labels?.[field] ?? lastHello?.[field] ?? flags?.[field] ?? null;
+  }
+  return {
+    id: entry.id ?? null,
+    run: entry.run ?? null,
+    rseq: null,
+    cmd: entry.cmd,
+    row: entry.row ?? 'meta',
+    part: entry.part ?? null,
+    source: entry.source,
+    status: entry.status,
+    value: entry.value ?? {},
+    detail: entry.detail ?? null,
+    duration_ms: entry.duration_ms ?? null,
+    evidence,
+  };
+}
+
+/** The reasons why a line may not be written or shown. An empty list means it is sound. No reason repeats a value. */
+export function validateLine(line) {
+  if (!isObject(line)) return ['the line is no object'];
+  const reasons = [];
+  const withoutRunner = line.source === 'mac' || line.source === 'owner';
+  const mayBeNull = (field) => {
+    if (field === 'part' || field === 'detail') return true;
+    if (field === 'id' || field === 'duration_ms') return withoutRunner || line.cmd === 'hello';
+    return withoutRunner && (field === 'run' || field === 'rseq');
+  };
+
+  for (const field of Object.keys(line)) if (!Object.hasOwn(LINE_RULES, field)) reasons.push('the line holds an unknown field');
+  for (const [field, holds] of Object.entries(LINE_RULES)) {
+    const value = line[field];
+    if (value === undefined && GIVEN_ON_WRITE.includes(field)) continue;
+    if (value === undefined) reasons.push(`${field} is missing`);
+    else if (value === null ? !mayBeNull(field) : !holds(value)) reasons.push(`${field} holds what it may not`);
+  }
+
+  if (isObject(line.evidence)) {
+    for (const field of Object.keys(line.evidence)) if (!Object.hasOwn(EVIDENCE_RULES, field)) reasons.push('evidence holds an unknown field');
+    for (const [field, holds] of Object.entries(EVIDENCE_RULES)) {
+      const value = line.evidence[field];
+      if (value === undefined) reasons.push(`evidence.${field} is missing`);
+      else if (value === null ? !withoutRunner && !MAY_BE_NULL.includes(field) : !holds(value)) {
+        reasons.push(`evidence.${field} holds what it may not`);
+      }
+    }
+  }
+
+  if (isObject(line.value)) checkValue(line.value, null, reasons);
+  forEachText(line, (text) => {
+    if (holdsIdentifier(text)) reasons.push('the line holds a device identifier or a UUID');
+    if (holdsAddress(text)) reasons.push('the line holds an address');
+  });
+  return [...new Set(reasons)];
+}
+
+/** `key` is the key that `value` stands under. A list passes its own key on. */
+function checkValue(value, key, reasons) {
+  if (Array.isArray(value)) {
+    for (const item of value) checkValue(item, key, reasons);
+  } else if (isObject(value)) {
+    for (const [name, item] of Object.entries(value)) {
+      if (ALLOWED_FIELDS.includes(name)) checkValue(item, name, reasons);
+      else reasons.push('value holds a field outside ALLOWED_FIELDS');
+    }
+  } else if (typeof value === 'string') {
+    if (!VALUE_STRING_KEYS.includes(key)) reasons.push(`value.${key} may not hold text`);
+    else if (value.length > MAX_STRING || /\s/.test(value)) reasons.push(`value.${key} holds more than one word`);
+  }
+}
+
+function forEachText(value, visit) {
+  if (typeof value === 'string') visit(value);
+  else if (value !== null && typeof value === 'object') for (const item of Object.values(value)) forEachText(item, visit);
+}
+
+/** The counting rule of SKELETON.md (D-13, D-14). `countedVariant` is `default`, or `embedded` once plan 08 says so. */
+export function counts(line, { countedVariant = 'default' } = {}) {
+  if (validateLine(line).length > 0) return false;
+  const { evidence } = line;
+  return (line.source === 'socket' || line.source === 'journal')
+    && evidence.environment === 'device'
+    && evidence.launched_by === 'icon'
+    && evidence.install_method === 'devicectl-install'
+    && evidence.cable === 'detached'
+    && evidence.debugger === false
+    && evidence.start_method === 'bare'
+    && evidence.build_variant === countedVariant;
+}
+
+/** The real path of a file that may not exist yet, so that a link or another spelling is no way around the folder rule. */
+function realFile(path) {
+  const full = resolve(path);
+  return existsSync(full) ? realpathSync.native(full) : join(realFile(dirname(full)), basename(full));
+}
+
+function isInside(folder, file) {
+  const way = relative(realFile(folder), realFile(file));
+  return way !== '' && way !== '..' && !way.startsWith('../');
+}
+
+/**
+ * Appends one line with the next `seq` and the time, and gives it back.
+ * Device lines go under `spike/results/`, simulator lines anywhere else (D-49). `deviceRoot` stands in for that folder in tests.
+ */
+export function appendResult(file, line, { deviceRoot = TRACKED_RESULTS } = {}) {
+  const inDeviceRoot = isInside(deviceRoot, file);
+  const isDevice = line.evidence?.environment === 'device';
+  if (inDeviceRoot && !isDevice) throw new Error('a simulator line may not be written among the device results');
+  if (!inDeviceRoot && isDevice) throw new Error('a device line may only be written among the device results');
+  const last = Math.max(0, ...readResults(file).map((written) => written.seq));
+  const { seq: _seq, at: _at, ...built } = line;
+  const whole = { seq: last + 1, at: new Date().toISOString(), ...built };
+  const reasons = validateLine(whole);
+  if (reasons.length > 0) throw new Error(`the line was not written: ${reasons.join('; ')}`);
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${JSON.stringify(whole)}\n`);
+  return whole;
+}
+
+/** The lines of one file, or of every `.jsonl` file in a folder, the file that was begun first at the head. */
+export function readResults(path) {
+  return placedLines(path).map(({ line }) => line);
+}
+
+/** The lines under `path` that `validateLine` rejects, as `<file>:<line>: <reasons>`. */
+export function faultsIn(path) {
+  return placedLines(path).flatMap(({ place, line }) => {
+    const reasons = validateLine(line);
+    return reasons.length === 0 ? [] : [`${place}: ${reasons.join('; ')}`];
+  });
+}
+
+function placedLines(path) {
+  if (!existsSync(path)) return [];
+  if (statSync(path).isDirectory()) {
+    const files = readdirSync(path).filter((name) => name.endsWith('.jsonl')).sort().map((name) => placedLines(join(path, name)));
+    const begun = (lines) => Date.parse(lines[0]?.line?.at ?? 0);
+    return files.sort((a, b) => begun(a) - begun(b)).flat();
+  }
+  return readFileSync(path, 'utf8').split('\n').flatMap((text, index) => {
+    if (text === '') return [];
+    const place = `${basename(path)}:${index + 1}`;
+    try {
+      return [{ place, line: JSON.parse(text) }];
+    } catch {
+      throw new Error(`${place} is no JSON line`);
+    }
+  });
+}
+
+/**
+ * Drops a line that is there twice, and puts the lines of each run in the order of their `rseq`.
+ * A line is known by `run` and `rseq` together. One that `collect` brought in later stands at the end of its file.
+ */
+export function inOrder(lines) {
+  const seen = new Set();
+  const kept = lines.filter((line) => {
+    if (line.run === null || line.rseq === null) return true;
+    const key = `${line.run} ${line.rseq}`;
+    return !seen.has(key) && seen.add(key);
+  });
+  const places = new Map();
+  kept.forEach((line, place) => {
+    if (line.run === null || line.rseq === null) return;
+    places.set(line.run, [...(places.get(line.run) ?? []), place]);
+  });
+  const ordered = [...kept];
+  for (const own of places.values()) {
+    const sorted = own.map((place) => kept[place]).sort((a, b) => a.rseq - b.rseq);
+    own.forEach((place, index) => {
+      ordered[place] = sorted[index];
+    });
+  }
+  return ordered;
+}
+
+const ascending = (numbers) => [...numbers].sort((a, b) => a - b);
+
+export function median(numbers) {
+  if (numbers.length === 0) return null;
+  const sorted = ascending(numbers);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/** By nearest rank: the smallest number that at least 90 of 100 do not exceed. */
+export function percentile90(numbers) {
+  if (numbers.length === 0) return null;
+  return ascending(numbers)[Math.ceil((numbers.length * 9) / 10) - 1];
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -57,7 +57,9 @@ test('a second run keeps the pin and the token and takes the new port', () => {
   withFolders(({ state, prepare, source }) => {
     prepare();
     const first = source();
+    chmodSync(join(state, 'token'), 0o644);
     assert.equal(prepare('--port', '18555').status, 0);
+    assert.equal(statSync(join(state, 'token')).mode & 0o777, 0o600, 'the token stayed readable for others');
     assert.equal(field(source(), 'pin'), field(first, 'pin'));
     assert.equal(field(source(), 'token'), field(first, 'token'));
     assert.equal(field(source(), 'port'), '18555');

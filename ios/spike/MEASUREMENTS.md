@@ -1,0 +1,119 @@
+# Measurements
+
+The answers of the device test (Phase 1), one row for each question S1 to S17. This file is written by `node spike/harness/render.mjs` from the lines in `spike/results/`. It is never edited by hand, and `--check` fails when it was.
+
+## Method
+
+- A row is answered only by a line taken on the owner's iPhone in the shape the product will ship: installed with `devicectl`, started from its Home Screen icon, with the cable out and no debugger.
+- The build that counts is the `default` one.
+- A device line taken in any other way stands under "Taken another way" with how it was taken, and answers nothing.
+- A simulator line is not evidence and answers nothing. Simulator lines are not kept in this repository.
+- What was read on the Mac or seen by the owner is named as such, and answers no row by itself.
+- A row or a part that no line answers reads "Not checked". A call that failed or was refused is no answer.
+- Notes are written by hand in `spike/results/notes.json` and stand in their own column.
+
+## Answers
+
+| Number | Question | Answer | Evidence | Taken another way | Notes |
+|---|---|---|---|---|---|
+| S1 | Whether a development-signed runner starts from its icon with no cable, and whether it starts from the Mac over Wi-Fi. | Not checked |  |  |  |
+| S2 | Whether the runner stays alive and answers through cable removal, app switches, lock and unlock, Low Power Mode and eight hours idle, and how much storage grew. | Not checked |  |  |  |
+| S3 | When iOS's banner is on screen, whether the phone is usable by hand under it, whether the runner can close and reopen the automation session without dying, and what holding both volume buttons does. | Not checked |  |  |  |
+| S4 | Read time (median and 90th percentile) and projected size on ten everyday apps, by the public call and by the private one. | Not checked |  |  |  |
+| S5 | Whether web content is in the tree for Safari and for web views inside apps. | Not checked |  |  |  |
+| S6 | Whether a content-keyed ref is the same for the same row after scroll-and-return in a recycled list. | Not checked |  |  |  |
+| S7 | The success count out of 20 for tap by element, tap by point, long press, swipe, drag, Home, the app switcher and opening a link, and whether a path of several points and the other `press_key` keys work. | Not checked |  |  |  |
+| S8 | For each of four field kinds and four scripts, which typing method delivers the exact text. The runs are made both within ten minutes of a restart and more than thirty minutes after one, because the fault is reported to hide after a restart. | Not checked |  |  |  |
+| S9 | The cost of a screenshot against a full read, as the change signal after an action. | Not checked |  |  |  |
+| S10 | What can be read with the screen locked, whether the display can be woken, and how the runner can tell that the phone is locked. | Not checked |  |  |  |
+| S11 | Whether the runner can post a notification with Allow and Decline and receive the answer while another app is in front, which thread the answer arrives on, whether it arrives during an XCUITest call, and how FSB's own notification appears in the tree. | Not checked |  |  |  |
+| S12 | Whether the runner can be signed with an App Group and a shared Keychain group and share a file and a key with the app, on the paid team and on a free Apple ID, and whether loopback between the two works if not. | Not checked |  |  |  |
+| S13 | Whether the Local Network alert appears for the runner, and whether a socket to the Mac holds for hours with a ping every 25 s after the runner leaves the foreground. | Not checked |  |  |  |
+| S14 | Battery per hour idle and under a ten-minute scripted loop, and heat. | Not checked |  |  |  |
+| S15 | The steps and time to bring the runner back after a restart with the Mac nearby, whether the Mac remounts with no cable, whether iOS 27's "Pair with app" row exists and pairs, and whether a link from the app starts the runner as an icon tap does. | Not checked |  |  |  |
+| S16 | How the bundle id of the front app is found when FSB did not open it, which call opens an app by bundle id, and whether any list of apps exists. | Not checked |  |  |  |
+| S17 | Which system surfaces can be read and touched: the system's own alerts, permission prompts, the share sheet, Control Center, Notification Center and the keyboard. | Not checked |  |  |  |
+
+## Choices Phase 3 builds on
+
+- Sharing design (S12): Not checked
+- Pairing-code route (S1): Not checked
+- Session lifetime (S3): Not checked
+
+## Details
+
+### S1 (DT-S01)
+
+- start: Not checked
+- image_mount: Not checked
+- journal: Not checked
+
+### S2 (DT-S02)
+
+- cable: Not checked
+- app_switch: Not checked
+- lock: Not checked
+- low_power: Not checked
+
+### S3 (DT-S03)
+
+- Not checked
+
+### S4 (DT-S04)
+
+- Not checked
+
+### S5 (DT-S05)
+
+- Not checked
+
+### S6 (DT-S06)
+
+- Not checked
+
+### S7 (DT-S07)
+
+- Not checked
+
+### S8 (DT-S08)
+
+- early: Not checked
+- late: Not checked
+- after_eight_hours: Not checked
+
+### S9 (DT-S09)
+
+- Not checked
+
+### S10 (DT-S10)
+
+- Not checked
+
+### S11 (DT-S11)
+
+- Not checked
+
+### S12 (DT-S12)
+
+- Not checked
+
+### S13 (DT-S13)
+
+- Not checked
+
+### S14 (DT-S14)
+
+- Not checked
+
+### S15 (DT-S15)
+
+- remount_no_cable: Not checked
+- connection: Not checked
+
+### S16 (DT-S16)
+
+- Not checked
+
+### S17 (DT-S17)
+
+- Not checked
