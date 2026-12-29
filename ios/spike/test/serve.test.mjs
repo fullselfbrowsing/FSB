@@ -446,7 +446,8 @@ test('a runner that the results file knows says hello again as a reconnect', asy
     appendResult(options.results, start, { deviceRoot: options.deviceRoot });
     appendResult(options.results, buildLine(answer({ run, id: 41, rseq: 1 }), { labels: COUNTING_LABELS }), { deviceRoot: options.deviceRoot });
     const beside = join(options.deviceRoot, 'first-b.jsonl');
-    appendResult(beside, buildLine(answer({ run, id: 57, rseq: 2 }), { labels: COUNTING_LABELS }), { deviceRoot: options.deviceRoot });
+    const highest = Date.now() + 3_600_000; // The clock of this Mac was set back since.
+    appendResult(beside, buildLine(answer({ run, id: highest, rseq: 2 }), { labels: COUNTING_LABELS }), { deviceRoot: options.deviceRoot });
     appendFileSync(options.results, '{"seq": 3, "at": "2026-'); // The last harness died here.
 
     let sitting;
@@ -467,8 +468,49 @@ test('a runner that the results file knows says hello again as a reconnect', asy
     const [again, evidence] = sitting.lines().slice(2);
     assert.deepEqual([again.row, again.part, again.rseq, again.evidence.cable], ['meta', 'reconnect', 7, 'attached']);
     assert.equal(evidence.evidence.cable, 'attached');
-    assert.ok(evidence.id > 57, 'the id of an earlier step was given again, also of one in the file beside it');
+    assert.ok(evidence.id > highest, 'the id of an earlier step was given again, also of one in the file beside it');
   });
+});
+
+test('a harness that takes over never gives the id of the step that the one before it had in hand', async (t) => {
+  const first = await startSitting(t, { script: [ICON, { cmd: 'read_series', args: { target: 'fixture:tap' }, part: 'first' }, { cmd: 'evidence' }] });
+  const runner = await first.runner({ answers: { read_series: null } }).dial();
+  const inHand = await runner.got('read_series');
+  process.emit('SIGTERM'); // As `run.mjs stop` does.
+  assert.equal(await first.code, 1);
+  const silent = first.lines().at(-1);
+  assert.deepEqual(told([silent]), ['read_series error no_answer']);
+  assert.deepEqual([silent.id, silent.run, silent.row, silent.part], [inHand.id, runner.run, 'S4', 'first']);
+  runner.drop();
+
+  const { results, deviceRoot } = first.options;
+  const second = await startSitting(t, {
+    results,
+    deviceRoot,
+    script: [{ ...ICON, allow_running: true }, { cmd: 'read_series', args: { target: 'fixture:list' }, part: 'second' }],
+  });
+  // The runner ends the old command first, as it takes one after the other.
+  runner.answers.read_series = ({ args }, own) => {
+    own.send({ id: inHand.id, cmd: 'read_series', value: inHand.args });
+    return { value: args };
+  };
+  await second.takes(runner).dial();
+  assert.equal(await second.code, 0);
+  assert.deepEqual(second.lines().slice(-2).map((line) => [line.part, line.value.target]), [['first', 'fixture:tap'], ['second', 'fixture:list']]);
+});
+
+test('a harness that takes over from one that was killed gives no id that may be in hand', async (t) => {
+  // A killed harness leaves no line for the step in hand, so the files cannot tell its id.
+  const givenTo = async (options) => {
+    const sitting = await startSitting(t, { script: [ICON, { cmd: 'evidence' }], ...options });
+    const runner = await sitting.runner().dial();
+    assert.equal(await sitting.code, 0);
+    return { id: runner.received[0].id, options: { results: sitting.options.results, deviceRoot: sitting.options.deviceRoot } };
+  };
+  const before = await givenTo({});
+  writeFileSync(before.options.results, readFileSync(before.options.results, 'utf8').split('\n').slice(0, 1).join('\n'));
+  const after = await givenTo(before.options);
+  assert.ok(after.id > before.id, `${before.id} was given, and then ${after.id}`);
 });
 
 test('a line that the runner sends twice is written once', async (t) => {

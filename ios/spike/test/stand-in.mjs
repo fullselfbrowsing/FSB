@@ -192,6 +192,12 @@ export async function startSitting(t, { onSay = () => {}, ...given }) {
       runners.push(runner);
       return runner;
     },
+    /** Lets a runner of an earlier harness dial this one from now on. */
+    takes(runner) {
+      runner.address = { port: Number(port()), pin };
+      runners.push(runner);
+      return runner;
+    },
     /** Waits until the harness has the first hello of this runner. */
     sawHello: ({ run }) => until(() => printed.some((text) => text.includes(run)), `the hello of ${run}`),
   };

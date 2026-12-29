@@ -218,9 +218,10 @@ class Sitting {
       if (id !== null && !this.homes.has(`${run} ${id}`)) this.homes.set(`${run} ${id}`, { cmd, row, part });
       if (rseq !== null) this.seen.add(`${run} ${rseq}`);
     }
-    // One runner can say hello in two files of the folder, so its commands are told apart there.
+    // One runner can meet several harnesses, so no id is ever given twice. The clock is above every id of an earlier
+    // harness, also above one that is in no file because that harness was killed. The files help when it was set back.
     const earlier = readResults(dirname(results), { skipBroken: true }).map((line) => (Number.isInteger(line?.id) ? line.id : 0));
-    this.lastId = earlier.reduce((highest, id) => Math.max(highest, id), 0);
+    this.lastId = earlier.reduce((highest, id) => Math.max(highest, id), Date.now());
 
     /** The run that is connected now. */
     this.connected = null;
@@ -254,11 +255,11 @@ class Sitting {
     if (this.signal.aborted) throw new Ended('stopped');
   }
 
-  /** Waits until `isDone` holds or the time that `deadline` gives has come. Gives whether it held. */
+  /** Waits until `isDone` holds or the time that `deadline` gives has come. Gives whether it held. A stop ends it. */
   async until(isDone, deadline) {
     for (;;) {
-      this.checkStopped();
       if (isDone()) return true;
+      this.checkStopped();
       const left = deadline() - Date.now();
       if (left <= 0) return false;
       await new Promise((resolve) => {
@@ -327,7 +328,9 @@ class Sitting {
         const timeoutMs = (step.timeout_s ?? COMMAND_TIMEOUT_S) * 1000;
         // A long run goes on without its socket.
         const lostAt = () => (step.cmd === 'long_run' ? Infinity : this.lostAt(current.runner));
-        await this.until(() => current.answer !== null, () => Math.min(current.heardAt + timeoutMs, lostAt()));
+        // A stop ends the step like a silence: its line tells the next harness where a late answer belongs.
+        const isOver = () => current.answer !== null || this.signal.aborted;
+        await this.until(isOver, () => Math.min(current.heardAt + timeoutMs, lostAt()));
       }
       if (current.answer === null) this.unanswered(current, isSent);
       else this.answered(current, step.expect ?? []);
