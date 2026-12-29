@@ -1,0 +1,26 @@
+// The closed list of what the Mac says and the phone shows. The contract is SKELETON.md, "What the Mac says and the phone shows".
+
+export const TELLS = {
+  connect_cable: 'Put the cable in',
+  tap_icon_cable_in: 'Keep the cable in, and tap the runner icon',
+  pull_cable_tap_icon: 'Pull the cable, then tap the runner icon',
+  tap_icon: 'Tap the runner icon',
+  restart_cable_in: 'Restart the phone with the cable in, then unlock it',
+  restart_cable_out: 'Restart the phone with the cable out, then unlock it',
+  use_by_hand: 'Use the phone by hand for one minute',
+  lock_the_phone: 'Lock the phone if it is not locked',
+  unlock_the_phone: 'Unlock the phone',
+  condition_in_hand: 'Hold the phone in your hand',
+  condition_other_app: 'Open another app',
+  condition_locked: 'Lock the phone',
+  condition_face_down: 'Lay the phone face down',
+  survive_cable: 'Plug the cable in, wait ten seconds, and pull it out',
+  survive_apps: 'Open two other apps',
+  survive_lock: 'Lock the phone, wait half a minute, and unlock it',
+  survive_low_power: 'Turn Low Power Mode on, wait half a minute, and turn it off',
+  lock_and_leave: 'Lock the phone and leave it alone',
+  hold_volume_buttons: 'Hold both volume buttons until something changes',
+  open_runner_link: 'Open the test app and tap Open runner',
+  segment_done: 'Segment done',
+  sound_check: 'The Mac can speak',
+};

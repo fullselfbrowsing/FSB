@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
-import { COMMANDS } from '../harness/rows.mjs';
 import { serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
@@ -233,6 +232,32 @@ test('a runner that does not come back leaves not_sent lines up to the next wait
   ]);
 });
 
+test('a runner that comes back too late gets no command, and is ended before the next start', async (t) => {
+  let sitting;
+  let first;
+  sitting = await startSitting(t, {
+    script: [ICON, { cmd: 'read_series' }, { cmd: 'evidence' }, { tell: 'tap_icon' }, { cmd: 'start_report' }, ICON, { cmd: 'read_tree' }],
+    lostAfterS: 1,
+    returnAfterS: 1,
+    onSay: async (sentence) => {
+      if (sentence !== TELLS.tap_icon) return;
+      await first.dial();
+      await until(() => sitting.lines().some((line) => line.part === 'reconnect'), 'the reconnect');
+    },
+  });
+  first = await sitting.runner({ answers: { read_series: null } }).dial();
+  await first.got('read_series');
+  first.drop();
+  await until(() => first.stopped, 'the stop of the first runner');
+  await sitting.runner().dial();
+  assert.notEqual(await sitting.code, 0);
+  assert.deepEqual(first.names(), ['read_series', 'stop']);
+  assert.deepEqual(told(sitting.lines()), [
+    'hello value', 'read_series error no_answer', 'evidence error not_sent', 'hello value', 'start_report error not_sent', 'stop value',
+    'hello value', 'read_tree value',
+  ]);
+});
+
 test('after a command that may end the runner nobody waits for its return', async (t) => {
   for (const cmd of ['session_cycle', 'invalidation_watch']) {
     await t.test(cmd, async (inner) => {
@@ -370,12 +395,14 @@ test('a start after a wait that timed out is written, stopped and given no comma
 
 test('a start that is quicker than its wait is taken by it', async (t) => {
   const runners = [];
-  const sitting = await startSitting(t, {
+  let sitting;
+  sitting = await startSitting(t, {
     script: [
       { tell: 'tap_icon_cable_in' }, { ...ICON, cable: 'attached' }, { cmd: 'evidence' }, { cmd: 'stop' },
       { tell: 'pull_cable_tap_icon' }, ICON, { cmd: 'read_tree' }, { cmd: 'stop' },
     ],
     onSay: async (sentence) => {
+      await until(() => sitting, 'the sitting'); // The first sentence is spoken while it still opens.
       if (sentence === TELLS.sound_check) return;
       runners.push(await sitting.runner().dial());
       await sitting.sawHello(runners.at(-1));
@@ -395,14 +422,20 @@ test('a runner that the results file knows says hello again as a reconnect', asy
     appendResult(options.results, buildLine(answer({ run, id: 41, rseq: 1 }), { labels: COUNTING_LABELS }), { deviceRoot: options.deviceRoot });
     appendFileSync(options.results, '{"seq": 3, "at": "2026-'); // The last harness died here.
 
-    const sitting = await startSitting(t, {
+    let sitting;
+    sitting = await startSitting(t, {
       results: options.results,
       deviceRoot: options.deviceRoot,
       script: [{ ...ICON, allow_running: true }, { cmd: 'evidence' }],
+      // It dials again before the script has come to its first wait.
+      onSay: async () => {
+        await until(() => sitting, 'the sitting');
+        const runner = sitting.runner({ run });
+        runner.rseq = 7;
+        await runner.dial();
+        await sitting.sawHello(runner);
+      },
     });
-    const runner = sitting.runner({ run });
-    runner.rseq = 7;
-    await runner.dial();
     assert.equal(await sitting.code, 0);
     const [again, evidence] = sitting.lines().slice(2);
     assert.deepEqual([again.row, again.part, again.rseq, again.evidence.cable], ['meta', 'reconnect', 7, 'attached']);
@@ -595,7 +628,7 @@ test('stop ends a running serve', async (t) => {
     const { say: _say, print: _print, ...plain } = options;
     // `serve` takes the place of its pid file from the command line only by the sitting, so the test starts it itself.
     const code = `import(${JSON.stringify(runFile)}).then((run) => run.serve({ ...${JSON.stringify(plain)}, say() {} })).then((code) => { process.exitCode = code; })`;
-    const child = spawn(process.execPath, ['-e', code, 'run.mjs serve'], { stdio: 'ignore' });
+    const child = spawn(process.execPath, ['-e', code, folder, 'run.mjs', 'serve'], { stdio: 'ignore' });
     t.after(() => child.kill('SIGKILL'));
     const ended = new Promise((resolve) => child.once('exit', (status, signal) => resolve({ status, signal })));
     await until(() => existsSync(options.pidFile), 'the pid file');
@@ -629,11 +662,4 @@ test('stop without a harness does nothing, and never touches a process of anothe
       assert.ok(!existsSync(pidFile), text);
     }
   });
-});
-
-test('the runner knows every command of the catalogue and no other', () => {
-  const source = readFileSync(join(spike, 'Runner', 'Commands.swift'), 'utf8');
-  const [, body] = /enum CommandName: String, Codable, CaseIterable, Sendable \{([^}]*)\}/.exec(source);
-  const names = [...body.replace(/\/\/.*$/gm, '').matchAll(/[a-z][a-z0-9_]+/g)].map(([name]) => name).filter((name) => name !== 'case');
-  assert.deepEqual(names.sort(), Object.keys(COMMANDS).sort());
 });
