@@ -32,13 +32,13 @@ const REPLACED = 4001;
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const digest = (text) => createHash('sha256').update(text).digest();
-/** The addresses that mean every address, in the spelling of `SocketAddress`. */
+/** The addresses that mean every address, in the spelling of `SocketAddress`, which has no zone. */
 const EVERY_ADDRESS = ['0.0.0.0', '::', '::ffff:0.0.0.0'];
 
 /** Throws when the harness must not listen there. `prepare` asks the same. */
 export function checkAddress(host, port) {
   if (typeof host !== 'string' || isIP(host) === 0) throw new Error('host must be one IP address');
-  const { address } = new SocketAddress({ address: host.split('%')[0], family: `ipv${isIP(host)}` });
+  const { address } = new SocketAddress({ address: host, family: `ipv${isIP(host)}` });
   if (EVERY_ADDRESS.includes(address)) throw new Error('host must name one address, not every one');
   if (!Number.isInteger(port) || port < 0 || port > 65_535) throw new Error('port must be 0 to 65535');
   if (FSB_PORTS.includes(port)) throw new Error(`port ${port} belongs to FSB`);
