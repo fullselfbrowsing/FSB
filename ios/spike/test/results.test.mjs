@@ -90,6 +90,8 @@ test('a label the runner sends does not take the place of the harness label', ()
   const line = buildLine(answer({ evidence }), { labels: SIMULATOR_LABELS });
   assert.equal(line.evidence.launched_by, 'xcodebuild-test');
   assert.equal(line.evidence.cable, 'not_applicable');
+  const { launched_by: _launchedBy, ...unlabelled } = COUNTING_LABELS;
+  rejected(buildLine(answer({ evidence }), { labels: unlabelled }), "the runner's word for how it was started");
 });
 
 test('buildMacLine copies the last hello, whichever kind it was', () => {

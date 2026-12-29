@@ -94,9 +94,10 @@ const LINE_RULES = {
 /** `appendResult` gives these two, so a line that was just built has none. */
 const GIVEN_ON_WRITE = ['seq', 'at'];
 
-const pick = (from, names) => Object.fromEntries(names.filter((name) => from?.[name] !== undefined).map((name) => [name, from[name]]));
-
-/** Line for a runner's hello or answer. `row` and `part` come from the command when the script names none. */
+/**
+ * Line for a runner's hello or answer. `row` and `part` come from the command when the script names none.
+ * `labels` holds the five fields of the harness. What the runner says about them is dropped.
+ */
 export function buildLine(message, { labels, row, part, source = 'socket' }) {
   const isHello = message.cmd === 'hello';
   const home = isHello ? { row: 'S1', part: 'start' } : Object.hasOwn(COMMANDS, message.cmd) ? COMMANDS[message.cmd] : null;
@@ -112,7 +113,7 @@ export function buildLine(message, { labels, row, part, source = 'socket' }) {
     value: message.value ?? {},
     detail: message.detail || null,
     duration_ms: message.duration_ms ?? null,
-    evidence: { ...message.evidence, ...pick(labels, Object.keys(HARNESS_FIELDS)) },
+    evidence: { ...message.evidence, ...Object.fromEntries(Object.keys(HARNESS_FIELDS).map((field) => [field, labels?.[field]])) },
   };
 }
 
