@@ -72,6 +72,5 @@
   "resolve_model_ids": "omit",
   "mode": "yolo",
   "granularity": "standard",
-  "branching_strategy": "none",
   "runtime": "claude"
 }

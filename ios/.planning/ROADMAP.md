@@ -63,7 +63,20 @@ Rules that hold in every phase:
   4. A written go or no-go follows the stop rules as DT-GO states them. The on-phone route stops if the icon start (S1), survival (S2), acting (S7), typing by every method (S8) or knowing the front app (S16) fails. Any other failure changes a later phase and is recorded against it.
   5. The owner decides go or no-go before Phase 2 starts. Until the owner says go, no work on Phases 2 to 14 begins.
 
-**Plans**: TBD
+**Plans**: 12 plans, one after the other (01 to 07 need only the Mac; 08 to 12 need the owner and the iPhone)
+
+- [ ] 01-01-PLAN.md - Harness, renderer, import ban and the hand-written project
+- [ ] 01-02-PLAN.md - The script engine and the first command and tap, end to end on the simulator
+- [ ] 01-03-PLAN.md - Reads, web content, stable keys and the front app
+- [ ] 01-04-PLAN.md - Gestures, keys and typing
+- [ ] 01-05-PLAN.md - Approvals, system surfaces, the session and the locked phone
+- [ ] 01-06-PLAN.md - Survival, sharing, the socket hold and battery
+- [ ] 01-07-PLAN.md - Device verbs, sitting scripts, stop rules, the runbook, and M1 to M9 in one pass: the Mac half ends here
+- [ ] 01-08-PLAN.md - The owner's gate, the signed build, and the first sitting, part A
+- [ ] 01-09-PLAN.md - The first sitting, part B
+- [ ] 01-10-PLAN.md - The eight hours alone
+- [ ] 01-11-PLAN.md - The second sitting and the other builds
+- [ ] 01-12-PLAN.md - The written go or no-go, and the stop
 **Device:** yes. The Mac half comes first and needs no phone. For the phone half the owner states the iPhone's model and iOS version, turns Developer Mode on, pairs it with this Mac once, signs an Apple ID in to Xcode, and is present for the passcode, notification and Local Network prompts. The owner also answers S11's timed approvals as a person in four conditions, and leaves the phone for the eight-hour and restart rows.
 **Needs the owner:** O1 (the iPhone, ready and present). O2 (accept or decline the added stop rules: acting is already in DT-GO, the approval-channel stop is not). O3 (a signing identity on this Mac: none was found on 2026-12-28). O4 (which signing identities the release supports, so whether S12 is also run on a free Apple ID). O5 (S11's timings, taken by the owner). O6 (go or no-go, and the Mac-attached route if S1 or S2 fails). O9 (working bundle ids for the spike).
 **Research:** standard. The device test is the research.
