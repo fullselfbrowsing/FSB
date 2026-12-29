@@ -17,7 +17,10 @@
  *   6. a window that is not painting (Safari covered or minimized) gets a quick
  *      answer instead of the caller's own timeout: the settle wait is cut short,
  *      a frame that never comes is a typed, retryable error, and a page that
- *      answers nothing at all hits the capture deadline.
+ *      answers nothing at all hits the capture deadline;
+ *   7. a page that will not run the overlay script is still captured, with a
+ *      warning; one that will not run the viewport script or the element
+ *      lookup gets SCREENSHOT_PAGE_NOT_SCRIPTABLE, not a missing element.
  *
  * Run: node tests/safari-screenshot-capture.test.js
  */
@@ -75,6 +78,8 @@ function harness(opts = {}) {
         // page answers nothing at all.
         if (opts.hang === 'settle' && func.name === 'settleScript') return new Promise(() => {});
         if (opts.hang === 'page' && func.name !== 'overlayInstallScript') return new Promise(() => {});
+        // opts.refuse(name) picks the scripts a page will not run.
+        if (opts.refuse && opts.refuse(func.name)) throw new Error('Frame with ID 0 is showing error page');
         if (func.name === 'viewportScript') return [{ result: view }];
         if (func.name === 'elementRectScript') return [{ result: opts.elementRect === undefined ? null : opts.elementRect }];
         return [{ result: true }];
@@ -247,6 +252,34 @@ function harness(opts = {}) {
     const res = await engine.capture({}, 7, Object.assign(h.options, limits));
     passAssert(res.success === true && !res.metadata.warnings.some((w) => w.code === 'SCREENSHOT_SETTLE_INCOMPLETE'),
       'a window that is painting is captured as before, with no settle warning');
+  }
+
+  console.log('\n=== 7. a page that will not run scripts ===');
+  {
+    const h = harness({ refuse: (name) => name === 'overlayInstallScript' });
+    const res = await engine.capture({}, 7, h.options);
+    passAssert(res.success === true, 'a page that will not run the overlay script is still captured');
+    passAssertEqual(res.image_data, pngDataUrl(1600, 1200).split(',')[1], 'as the visible-tab image');
+    passAssertEqual(JSON.stringify(((res.metadata || {}).warnings || []).map((w) => w.code)),
+      JSON.stringify(['SCREENSHOT_VISIBLE_VIEWPORT_ONLY', 'SCREENSHOT_OVERLAYS_NOT_HIDDEN']), 'and the result says the overlays may show');
+    passAssertEqual(h.names().filter((n) => n === 'overlayInstallScript').length, 2, 'after trying before and after the settle wait');
+    passAssertEqual(h.names()[h.names().length - 1], 'overlayRemoveScript', 'and the restore is still asked for');
+
+    const lookup = harness({ refuse: (name) => name === 'elementRectScript' });
+    const el = await engine.capture({ mode: 'element', selector: '#card' }, 7, lookup.options);
+    passAssertEqual(el.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE', 'a lookup the page will not run is not a missing element');
+    passAssert(/^The page would not run the element lookup/.test(el.error) && /viewport screenshot/.test(el.error),
+      'and the message points to a viewport screenshot');
+    passAssertEqual(lookup.calls.captures.length, 0, 'nothing is captured');
+
+    // Without the viewport there is no scale, so no mode can go on.
+    const none = harness({ refuse: () => true });
+    const res2 = await engine.capture({}, 7, none.options);
+    passAssertEqual(res2.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE', 'a page that runs no script at all cannot be captured here');
+    passAssert(/reads its viewport/.test(res2.error) && /showing error page$/.test(res2.error), 'and the message says which script, and why');
+    passAssertEqual(res2.retryable, false, 'not retryable');
+    passAssertEqual(none.calls.captures.length, 0, 'nothing is captured');
+    passAssertEqual(none.names()[none.names().length - 1], 'overlayRemoveScript', 'and the restore is still asked for');
   }
 
   console.log('\n---');

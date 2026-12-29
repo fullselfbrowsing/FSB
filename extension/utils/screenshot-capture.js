@@ -43,6 +43,14 @@
     throw new ScreenshotError(code, message, options);
   }
 
+  // The page refused a script this capture cannot do without. That says
+  // nothing about what the caller asked for, a selector included.
+  const LOOKUP_REFUSED = 'The page would not run the element lookup, so the selector was never tried. Take a viewport screenshot instead.';
+  const VIEWPORT_REFUSED = 'The page would not run the script that reads its viewport, and this browser cannot take a screenshot without it.';
+  function failNotScriptable(message, error) {
+    fail('SCREENSHOT_PAGE_NOT_SCRIPTABLE', `${message} Reason: ${error && error.message ? error.message : String(error)}`, { cause: error });
+  }
+
   function own(object, key) {
     return Object.prototype.hasOwnProperty.call(object, key);
   }
@@ -555,6 +563,27 @@
     return Promise.race([work, expiry]).finally(() => clearTimeout(timer));
   }
 
+  // FSB's own overlays are hidden for the picture. A page that will not run
+  // the script (a browser error page, a page in mid-navigation) is captured
+  // all the same: this then resolves false, and the result says so in a
+  // warning. Only the capture deadline rejects.
+  async function hideOverlays(scripting, tabId, styleId, bounded) {
+    try {
+      await bounded(executeScript(scripting, tabId, overlayInstallScript, [styleId]));
+      return true;
+    } catch (error) {
+      if (error instanceof ScreenshotError) throw error;
+      return false;
+    }
+  }
+
+  function overlaysNotHidden() {
+    return {
+      code: 'SCREENSHOT_OVERLAYS_NOT_HIDDEN',
+      message: 'The page would not run the script that hides FSB overlays; they may show in the picture.'
+    };
+  }
+
   function captureMask(secrets, targetTabId, scripting, bounded) {
     let maskToken = null;
     // Every field holding a value FSB filled is drawn as dots, here and
@@ -639,7 +668,7 @@
 
       if (!params.include_fsb_overlays) {
         overlayStyleId = `fsb-screenshot-hide-${captureId(cryptoApi)}`;
-        await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
+        await hideOverlays(scripting, targetTabId, overlayStyleId, bounded);
       }
       try {
         // The settle wait ends on the page's next painted frame. A window that
@@ -650,9 +679,19 @@
         if (error === expiredError) throw error;
         warnings.push({ code: 'SCREENSHOT_SETTLE_INCOMPLETE', message: 'The page settle wait did not complete; the live frame was captured.' });
       }
-      if (overlayStyleId) await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
+      // Hidden again right before the picture. This try decides the warning.
+      if (overlayStyleId && !(await hideOverlays(scripting, targetTabId, overlayStyleId, bounded))) {
+        warnings.push(overlaysNotHidden());
+      }
 
-      const view = await bounded(executeScript(scripting, targetTabId, viewportScript, []));
+      // Every mode needs the viewport here: it gives the picture its scale.
+      let view = null;
+      try {
+        view = await bounded(executeScript(scripting, targetTabId, viewportScript, []));
+      } catch (error) {
+        if (error === expiredError) throw error;
+        failNotScriptable(VIEWPORT_REFUSED, error);
+      }
       if (!view || ![view.x, view.y, view.width, view.height].every(finite) || view.width <= 0 || view.height <= 0) {
         fail('SCREENSHOT_CAPTURE_FAILED', 'Could not read the page viewport.');
       }
@@ -662,7 +701,7 @@
           elementRect = await bounded(executeScript(scripting, targetTabId, elementRectScript, [params.selector]));
         } catch (error) {
           if (error === expiredError) throw error;
-          fail('SCREENSHOT_TARGET_NOT_FOUND', `Unable to resolve element ${params.selector}: ${error.message}`);
+          failNotScriptable(LOOKUP_REFUSED, error);
         }
       }
       const visible = { x: view.x, y: view.y, width: view.width, height: view.height };
@@ -829,11 +868,25 @@
     }
 
     try {
+      // One deadline for the whole capture: the wait for the lease, the attach
+      // and every step that waits on the page. A capture that is stuck at any
+      // of them ends in a typed error while it still owns the lease.
+      expiry = new Promise((_, reject) => {
+        deadlineTimer = setTimeout(() => {
+          expiredError = new ScreenshotError('PAGE_UNRESPONSIVE',
+            'The page did not respond before the capture deadline. Navigate or close the tab to recover it.');
+          reject(expiredError);
+        }, deadlineMs);
+      });
+      expiry.catch(() => {});
+
       if (!options.skipLease) {
         if (!leaseApi || typeof leaseApi.acquire !== 'function') {
           fail('SCREENSHOT_CAPTURE_FAILED', 'The CDP lease coordinator is unavailable.');
         }
         try {
+          // Not cut off at the deadline: the lease has a shorter limit of its
+          // own, and one granted to a capture that left would stay held.
           lease = await leaseApi.acquire(targetTabId, { timeoutMs: options.leaseTimeoutMs ?? 10000 });
         } catch (error) {
           fail('SCREENSHOT_DEBUGGER_BUSY', error.message || 'The debugger is busy.', { retryable: true, cause: error });
@@ -842,8 +895,9 @@
 
       if (!sessions && typeof releaseOwnedDebugger === 'function') {
         try {
-          await releaseOwnedDebugger(targetTabId);
-        } catch (_error) {
+          await bounded(releaseOwnedDebugger(targetTabId));
+        } catch (error) {
+          if (error === expiredError) throw error;
           warnings.push({
             code: 'SCREENSHOT_FSB_DEBUGGER_RELEASE_FAILED',
             message: 'Could not release an idle FSB debugger attachment before capture.'
@@ -851,10 +905,18 @@
         }
       }
 
+      let attaching = null;
       try {
-        await connectionApi.attach({ tabId: targetTabId }, '1.3');
+        attaching = Promise.resolve(connectionApi.attach({ tabId: targetTabId }, '1.3'));
+        await bounded(attaching);
         attached = true;
       } catch (error) {
+        if (expiredError && error === expiredError) {
+          // An attach that lands after the deadline gets the detach this
+          // capture would have given it at its end.
+          attaching.then(() => connectionApi.detach({ tabId: targetTabId })).catch(() => {});
+          throw error;
+        }
         if (isDebuggerContention(error)) {
           fail('SCREENSHOT_DEBUGGER_BUSY', 'Another debugger owns this tab. Close DevTools or retry later.', { retryable: true, cause: error });
         }
@@ -864,18 +926,7 @@
 
       // An agent's tab is captured under the visibility lease, with frames
       // running, so a background tab yields the same picture as a front one.
-      await root.FsbVisibilityLease?.touch(targetTabId);
-
-      // Every step from here waits on the page. One shared deadline turns a
-      // hung page into a typed error while this capture still owns the lease.
-      expiry = new Promise((_, reject) => {
-        deadlineTimer = setTimeout(() => {
-          expiredError = new ScreenshotError('PAGE_UNRESPONSIVE',
-            'The page did not respond before the capture deadline. Navigate or close the tab to recover it.');
-          reject(expiredError);
-        }, deadlineMs);
-      });
-      expiry.catch(() => {});
+      await bounded(root.FsbVisibilityLease?.touch(targetTabId));
 
       const emulating = params.device_mode !== 'current';
       if (emulating) {
@@ -909,7 +960,7 @@
 
       if (!params.include_fsb_overlays) {
         overlayStyleId = `fsb-screenshot-hide-${captureId(cryptoApi)}`;
-        await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
+        await hideOverlays(scripting, targetTabId, overlayStyleId, bounded);
       }
 
       await mask.apply();
@@ -922,8 +973,9 @@
         if (error === expiredError) throw error;
         warnings.push({ code: 'SCREENSHOT_SETTLE_INCOMPLETE', message: 'The page settle wait did not complete; the live frame was captured.' });
       }
-      if (overlayStyleId) {
-        await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
+      // Hidden again right before the picture. This try decides the warning.
+      if (overlayStyleId && !(await hideOverlays(scripting, targetTabId, overlayStyleId, bounded))) {
+        warnings.push(overlaysNotHidden());
       }
       await mask.apply();
 
@@ -933,7 +985,8 @@
         try {
           elementRect = await bounded(executeScript(scripting, targetTabId, elementRectScript, [params.selector]));
         } catch (error) {
-          fail('SCREENSHOT_TARGET_NOT_FOUND', `Unable to resolve element ${params.selector}: ${error.message}`);
+          if (error === expiredError) throw error;
+          failNotScriptable(LOOKUP_REFUSED, error);
         }
       }
       const rect = selectCaptureRect(params, metrics || {}, elementRect);
@@ -1018,13 +1071,14 @@
     } finally {
       const unmask = mask.restore();
       if (!expiredError) await bounded(unmask).catch(() => {});
-      clearTimeout(deadlineTimer);
       if (overlayStyleId) {
         // A hung page holds the restore until it answers again, so past the
-        // deadline it runs on its own instead of pinning the tab.
+        // deadline it runs on its own instead of pinning the tab. It is asked
+        // for even where no overlay was hidden: the script copes with that.
         const restore = executeScript(scripting, targetTabId, overlayRemoveScript, [overlayStyleId]).catch(() => {});
-        if (!expiredError) await restore;
+        if (!expiredError) await bounded(restore).catch(() => {});
       }
+      clearTimeout(deadlineTimer);
       // Retained sessions survive capture timeouts so navigation can interrupt
       // the renderer. Queue their restores before releasing the lease; after
       // interruption they run before the next operation's page commands.

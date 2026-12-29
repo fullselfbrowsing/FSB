@@ -126,3 +126,39 @@ test('MCP screenshot handler preserves typed retryable capture errors', async ()
     retryable: true,
   });
 });
+
+test('MCP screenshot handler passes on a page that would not run the capture\'s script as it is', async () => {
+  let handler: ((params: Record<string, unknown>) => Promise<Record<string, unknown>>) | null = null;
+  const server = {
+    tool(_name: string, _description: string, _shape: unknown, registered: typeof handler) {
+      handler = registered;
+    },
+  };
+  // The browser's reason is part of the text. Read by its words alone, this
+  // one would be taken for a tab that is gone.
+  const refusal = {
+    success: false,
+    code: 'SCREENSHOT_PAGE_NOT_SCRIPTABLE',
+    error: 'The page would not run the element lookup, so the selector was never tried. Take a viewport screenshot instead. Reason: No tab with id: 7',
+    retryable: false,
+  };
+  const bridge = {
+    isConnected: true,
+    async sendAndWait() { return { ...refusal }; },
+  };
+  const queue = {
+    async enqueue(_name: string, execute: () => Promise<unknown>) { return execute(); },
+  };
+  const agentScope = {
+    async ensure() { return 'agent-refused'; },
+    ownershipTokenFor() { return null; },
+    currentOwnershipToken() { return null; },
+  };
+
+  registerScreenshotTools(server as never, bridge as never, queue as never, agentScope as never);
+  assert.ok(handler);
+  const result = await handler!({ mode: 'element', selector: '#card' });
+  assert.equal(result.isError, true);
+  const content = result.content as Array<Record<string, unknown>>;
+  assert.deepEqual(JSON.parse(String(content[0].text)), refusal);
+});

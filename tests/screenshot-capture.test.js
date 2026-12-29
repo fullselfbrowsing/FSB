@@ -14,6 +14,22 @@ function pngBase64(width, height, byteLength = 24) {
   return bytes.toString('base64');
 }
 
+// What chrome.scripting.executeScript rejects with on a browser error page.
+const ERROR_PAGE = 'Frame with ID 0 is showing error page';
+
+// A capture that never answers would hang the run; this gives null instead.
+function answered(capture) {
+  let watchdog;
+  return Promise.race([
+    capture,
+    new Promise((resolve) => { watchdog = setTimeout(() => resolve(null), 1000); }),
+  ]).finally(() => clearTimeout(watchdog));
+}
+
+function scriptNames(calls) {
+  return calls.filter((call) => call[0] === 'script').map((call) => call[1]);
+}
+
 function harness(options = {}) {
   const calls = [];
   const metrics = options.metrics || {
@@ -25,6 +41,8 @@ function harness(options = {}) {
     async attach(target, version) {
       calls.push(['attach', target.tabId, version]);
       if (options.attachError) throw options.attachError;
+      // An attach that lands when the test says, or never.
+      if (options.attachGate) await options.attachGate;
     },
     async detach(target) { calls.push(['detach', target.tabId]); },
     async sendCommand(target, method, params) {
@@ -45,6 +63,12 @@ function harness(options = {}) {
     async executeScript(request) {
       calls.push(['script', request.func.name, request.args]);
       if (options.hangScript === request.func.name) return new Promise(() => {});
+      // A page that runs no script answers as Chrome does for its error pages.
+      // refuseScript(name, nth) picks the calls: nth counts calls of that name.
+      if (options.refuseScript) {
+        const nth = calls.filter((call) => call[0] === 'script' && call[1] === request.func.name).length;
+        if (options.refuseScript(request.func.name, nth)) throw new Error(ERROR_PAGE);
+      }
       if (request.func.name === 'elementRectScript') {
         return [{ result: options.elementRect === undefined
           ? { x: 40, y: 60, width: 100, height: 50 }
@@ -248,6 +272,155 @@ test('a hung CDP command is cut off at the deadline before the lease is released
   });
   assert.equal(result.code, 'PAGE_UNRESPONSIVE');
   assert.equal(callsAtRelease.at(-1), 'detach');
+});
+
+// --- A page that will not run scripts ---------------------------------------
+
+test('a page that will not run the overlay script is still captured, with a warning', async () => {
+  const h = harness({ refuseScript: (name) => name === 'overlayInstallScript' });
+  const result = await captureEngine.capture({}, 7, h.options);
+  assert.equal(result.success, true);
+  assert.equal(result.mime_type, 'image/png');
+  assert.deepEqual(captureEngine.pngDimensions(Buffer.from(result.image_data, 'base64')), { width: 800, height: 600 });
+  assert.equal(result.metadata.warnings.length, 1);
+  const [warning] = result.metadata.warnings;
+  assert.deepEqual(Object.keys(warning), ['code', 'message']);
+  assert.equal(warning.code, 'SCREENSHOT_OVERLAYS_NOT_HIDDEN');
+  assert.match(warning.message, /overlays/);
+  // Hiding is tried before and after the settle wait, and the restore is still asked for.
+  assert.deepEqual(scriptNames(h.calls), ['overlayInstallScript', 'settleScript', 'overlayInstallScript', 'overlayRemoveScript']);
+  assert.equal(h.calls.at(-1)[0], 'detach');
+});
+
+test('a browser error page, where no script runs, is captured from the compositor', async () => {
+  for (const mode of ['viewport', 'full_page']) {
+    const h = harness({ refuseScript: () => true });
+    const result = await captureEngine.capture({ mode }, 7, h.options);
+    assert.equal(result.success, true, mode);
+    assert.ok(result.image_data, mode);
+    assert.deepEqual(result.metadata.warnings.map((warning) => warning.code),
+      ['SCREENSHOT_SETTLE_INCOMPLETE', 'SCREENSHOT_OVERLAYS_NOT_HIDDEN'], mode);
+    // The restore is refused as well, and that does not undo the capture.
+    assert.equal(scriptNames(h.calls).at(-1), 'overlayRemoveScript', mode);
+    assert.equal(h.calls.at(-1)[0], 'detach', mode);
+  }
+});
+
+test('the try just before the picture decides whether the overlays count as hidden', async () => {
+  const late = harness({ refuseScript: (name, nth) => name === 'overlayInstallScript' && nth === 1 });
+  const hidden = await captureEngine.capture({}, 7, late.options);
+  assert.equal(hidden.success, true);
+  assert.deepEqual(hidden.metadata.warnings, []);
+
+  // Hidden at first, refused later: the page moved on, so they may show.
+  const early = harness({ refuseScript: (name, nth) => name === 'overlayInstallScript' && nth === 2 });
+  const shown = await captureEngine.capture({}, 7, early.options);
+  assert.equal(shown.success, true);
+  assert.deepEqual(shown.metadata.warnings.map((warning) => warning.code), ['SCREENSHOT_OVERLAYS_NOT_HIDDEN']);
+});
+
+test('an overlay script the page never answers still ends the capture at its deadline', async () => {
+  const h = harness({ hangScript: 'overlayInstallScript' });
+  const result = await answered(captureEngine.capture({}, 7, { ...h.options, deadlineMs: 20 }));
+  assert.equal(result && result.code, 'PAGE_UNRESPONSIVE');
+  assert.equal(h.calls.some((call) => call[0] === 'Page.captureScreenshot'), false);
+});
+
+test('a stalled overlay restore cannot hold a finished capture', async () => {
+  const h = harness({ hangScript: 'overlayRemoveScript' });
+  const result = await answered(captureEngine.capture({}, 7, { ...h.options, deadlineMs: 40 }));
+  assert.ok(result, 'the capture answers');
+  assert.equal(result.success, true);
+  assert.equal(h.calls.at(-1)[0], 'detach');
+});
+
+test('a page that will not run the element lookup is not reported as a missing target', async () => {
+  const h = harness({ refuseScript: (name) => name === 'elementRectScript' });
+  const refused = await captureEngine.capture({ mode: 'element', selector: '#card' }, 7, h.options);
+  assert.equal(refused.success, false);
+  assert.equal(refused.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE');
+  assert.equal(refused.retryable, false);
+  assert.match(refused.error, /^The page would not run the element lookup/);
+  assert.match(refused.error, /viewport screenshot/);
+  assert.ok(refused.error.endsWith(`Reason: ${ERROR_PAGE}`), refused.error);
+  assert.equal(h.calls.some((call) => call[0] === 'Page.captureScreenshot'), false);
+  assert.equal(h.calls.at(-1)[0], 'detach');
+
+  // On a browser error page every script is refused, the lookup among them.
+  const errorPage = await captureEngine.capture({ mode: 'element', selector: '#card' }, 7,
+    harness({ refuseScript: () => true }).options);
+  assert.equal(errorPage.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE');
+
+  // A lookup that ran and found nothing is still a missing target.
+  const missing = await captureEngine.capture({ mode: 'element', selector: '#missing' }, 7,
+    harness({ elementRect: null }).options);
+  assert.equal(missing.code, 'SCREENSHOT_TARGET_NOT_FOUND');
+
+  // A lookup the page never answers is the deadline's.
+  const hung = await answered(captureEngine.capture({ mode: 'element', selector: '#card' }, 7,
+    { ...harness({ hangScript: 'elementRectScript' }).options, deadlineMs: 20 }));
+  assert.equal(hung && hung.code, 'PAGE_UNRESPONSIVE');
+});
+
+// --- The deadline covers the lease and the attach ---------------------------
+
+test('an attach that never resolves ends at the capture deadline', async () => {
+  const h = harness({ attachGate: new Promise(() => {}) });
+  let released = false;
+  const result = await answered(captureEngine.capture({}, 7, {
+    ...h.options,
+    deadlineMs: 20,
+    skipLease: false,
+    lease: { acquire: async () => ({ release: () => { released = true; } }) },
+  }));
+  assert.ok(result, 'the capture answers');
+  assert.equal(result.success, false);
+  assert.equal(result.code, 'PAGE_UNRESPONSIVE');
+  assert.equal(released, true, 'the lease is given back');
+  assert.deepEqual(h.calls.map((call) => call[0]), ['attach']);
+});
+
+test('an attach that lands after the deadline is ended', async () => {
+  let land;
+  const h = harness({ attachGate: new Promise((resolve) => { land = resolve; }) });
+  const result = await answered(captureEngine.capture({}, 7, { ...h.options, deadlineMs: 20 }));
+  assert.equal(result && result.code, 'PAGE_UNRESPONSIVE');
+  assert.deepEqual(h.calls.map((call) => call[0]), ['attach']);
+  land();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(h.calls.map((call) => call[0]), ['attach', 'detach']);
+});
+
+test('a stuck release of an idle FSB debugger ends at the deadline too', async () => {
+  const h = harness();
+  const result = await answered(captureEngine.capture({}, 7, {
+    ...h.options,
+    deadlineMs: 20,
+    releaseOwnedDebugger: () => new Promise(() => {}),
+  }));
+  assert.equal(result && result.code, 'PAGE_UNRESPONSIVE');
+  assert.deepEqual(h.calls, []);
+});
+
+test('time spent waiting for the lease counts against the deadline', async () => {
+  const h = harness();
+  let grant;
+  let released = false;
+  const capture = captureEngine.capture({}, 7, {
+    ...h.options,
+    deadlineMs: 20,
+    skipLease: false,
+    lease: {
+      acquire: () => new Promise((resolve) => { grant = () => resolve({ release: () => { released = true; } }); }),
+    },
+  });
+  // The deadline passes while the capture is still waiting for the lease.
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  grant();
+  const result = await answered(capture);
+  assert.equal(result && result.code, 'PAGE_UNRESPONSIVE');
+  assert.equal(released, true, 'the lease is given back');
+  assert.equal(h.calls.some((call) => call[0] === 'Page.captureScreenshot'), false);
 });
 
 test('rejects oversized output before capture and never tiles or downscales', async () => {
