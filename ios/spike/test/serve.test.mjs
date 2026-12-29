@@ -10,7 +10,7 @@ import { COMMANDS } from '../harness/rows.mjs';
 import { DEFAULTS, pidFileOf, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
-import { optionsFor, pause, startSitting, until } from './stand-in.mjs';
+import { optionsFor, pause, standInFor, startSitting, until } from './stand-in.mjs';
 
 const runFile = fileURLToPath(new URL('../harness/run.mjs', import.meta.url));
 const spike = fileURLToPath(new URL('..', import.meta.url));
@@ -722,7 +722,8 @@ test('a Mac that cannot speak ends no sitting', async (t) => {
   assert.equal(await sitting.code, 0);
 });
 
-test('a script with a fault is refused before the port is open', async (t) => {
+test('a script with a fault is refused before the port is open', { timeout: 120_000 }, async (t) => {
+  t.after(() => process.emit('SIGTERM')); // One that was not refused may never end by itself.
   const faulty = {
     'no list': {},
     'an empty list': [],
@@ -738,6 +739,8 @@ test('a script with a fault is refused before the port is open', async (t) => {
     'a word outside the closed list': [{ ...ICON, launched_by: 'thumb' }],
     'an unknown row': [ICON, { cmd: 'evidence', row: 'S18' }],
     'an unknown status': [ICON, { cmd: 'evidence', expect: ['fine'] }],
+    'a goto to itself': [{ goto: 'a', label: 'a' }],
+    'a round without a wait': [ICON, { cmd: 'evidence', label: 'a' }, { goto: 'b' }, { tell: 'tap_icon', label: 'b' }, { goto: 'a' }],
   };
   await withFolder(async (folder) => {
     for (const [what, script] of Object.entries(faulty)) {
@@ -875,6 +878,18 @@ test('stop, Ctrl-C and SIGTERM end a running serve, and its pid file goes with i
       assert.ok(!existsSync(serving.options.pidFile));
     }));
   }
+});
+
+test('a script that never waits for anything can still be stopped', async (t) => {
+  await withFolder(async (folder) => {
+    const { child, ended, port, options } = await startChild(t, folder, [{ ...ICON, allow_running: true, label: 'again' }, { goto: 'again' }]);
+    const runner = await standInFor(port).dial(); // From now on it meets every wait at once.
+    t.after(() => runner.drop());
+    await until(() => existsSync(options.results), 'the line of the start');
+    child.kill('SIGTERM');
+    await until(() => child.exitCode !== null || child.signalCode !== null, 'the end of the harness');
+    assert.deepEqual(await ended, { status: 1, signal: null });
+  });
 });
 
 test('the times and the places that nobody names are those of SKELETON.md', () => {

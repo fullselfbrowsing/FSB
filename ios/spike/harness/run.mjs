@@ -185,6 +185,21 @@ function checkScript(script, { installMethod }) {
   script.forEach((step, index) => {
     for (const label of [step.goto, step.else_goto]) if (label && !labels.has(label)) fail(index, `goes to ${label}, which is no label`);
   });
+  script.forEach((step, index) => {
+    if (step.goto && isEndless(script, index)) fail(index, 'goes round for ever, because no wait is on the way');
+  });
+}
+
+/** Whether a `goto` comes back to itself with no `wait` between. Every other way back ends after its `max_rounds`. */
+function isEndless(script, start) {
+  const passed = new Set();
+  for (let index = start; index < script.length && kindOf(script[index]).key !== 'wait';) {
+    if (passed.has(index)) return true;
+    passed.add(index);
+    const { goto: label } = script[index];
+    index = label ? script.findIndex((step) => step.label === label) : index + 1;
+  }
+  return false;
 }
 
 /** Ends a script before its last step: in the rehearsal at the first fault, and in any sitting when somebody stops it. */
@@ -251,6 +266,7 @@ class Sitting {
     if (!this.isRehearsal) await this.speak(TELLS.sound_check);
     const places = new Map(this.script.map((step, index) => [step.label, index]));
     for (let next = 0; next < this.script.length;) {
+      await new Promise(setImmediate); // Steps that wait for nothing would keep the signal of `stop` out.
       this.checkStopped();
       const step = this.script[next];
       const label = await kindOf(step).run(this, step);
