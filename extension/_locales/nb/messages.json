@@ -965,14 +965,14 @@
   "panel_6e133ee86d": {
     "message": "Standard for nye nettsteder"
   },
-  "panel_9693a6dbf3": {
-    "message": "Finans- og myndighetstjenester er alltid blokkert, uansett denne innstillingen. Leveres som Automatisk. Sett den til Av for å kreve at du velger hvert nettsted selv."
+  "panel_a4a0956a58": {
+    "message": "På finans- og myndighetsnettsteder som FSB gjenkjenner, må du også godkjenne API-kall som endrer noe. Noen få tjenester er alltid blokkert. Automatisk er standard. Velg Av for å slå på hvert nettsted selv."
   },
   "panel_01914d2038": {
     "message": "Samtykke per nettsted"
   },
-  "panel_96db3ff001": {
-    "message": "Alle nettsteder følger standarden ovenfor med mindre du overstyrer den her. Sett et nettsted til Av for å hindre FSB i å utføre handlinger der."
+  "panel_8c11a35305": {
+    "message": "Alle nettsteder følger standarden ovenfor med mindre du overstyrer den her. Sett et nettsted til Av for å hindre FSB i å kalle API-et til nettstedet. FSB kan fortsatt klikke på sidene og lese dem."
   },
   "panel_48cfb671aa": {
     "message": "Ingen nettsteder ennå. Alle nettsteder der FSB utfører handlinger, vises her, så du kan sette dem til Av (velge dem bort). Nye nettsteder følger standarden ovenfor."
@@ -2824,7 +2824,7 @@
     "message": "Navnet på chrome://extensions følger nettleserspråket."
   },
   "lang_auto_hint": {
-    "message": "FSB følger språklisten i Chrome. Velg et språk her for å overstyre den."
+    "message": "FSB følger språklisten i nettleseren din. Velg et språk her for å overstyre den."
   },
   "copy_89858f87f6": {
     "message": "Pålogging kreves"
@@ -5701,5 +5701,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "Deaktivert av Global Privacy Control"
+  },
+  "capability_observation_label": {
+    "message": "Overvåk oppskriftsstatus"
+  },
+  "capability_observation_description": {
+    "message": "Lagrer bare status for leseoperasjoner på denne enheten."
+  },
+  "capability_observation_stale": {
+    "message": "En oppskrift kan være utdatert."
   }
 }
