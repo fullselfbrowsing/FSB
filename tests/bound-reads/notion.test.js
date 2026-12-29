@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const { tsImport } = require('tsx/esm/api');
 const { createBoundReadPage } = require('../helpers/bound-read-harness.js');
 
 const origin = 'https://app.notion.com';
@@ -630,8 +631,11 @@ test('a new row stores each value it was given, or is refused', async () => {
   }
 });
 
+// The source, because mcp/build is not in git and validate:extension runs before anything builds it.
+const loadErrors = () => tsImport('../../mcp/src/errors.ts', __filename);
+
 test('a write that Notion may have saved never looks like a plain failure', async () => {
-  const { mapFSBError } = await import('../../mcp/build/errors.js');
+  const { mapFSBError } = await loadErrors();
   const crossCell = { status: 500, json: { ...errorEnvelope.json, name: 'MemcachedCrossCellError' } };
   const html = { text: '<html></html>' };
   const withoutJson = [html, { text: '' }, { status: 204 }, { json: null }, { json: [] }];
@@ -680,7 +684,7 @@ test('a write that Notion may have saved never looks like a plain failure', asyn
 });
 
 test('a save that Chrome holds back is reported as not sent', async () => {
-  const { mapFSBError } = await import('../../mcp/build/errors.js');
+  const { mapFSBError } = await loadErrors();
   // The page looks at the clock four seconds after the worker prepared the save.
   const globals = { Date: class extends Date { static now() { return Date.now() + 4000; } } };
   for (const slug of Object.keys(writes)) {
