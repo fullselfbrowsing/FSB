@@ -965,14 +965,14 @@
   "panel_6e133ee86d": {
     "message": "Vorgabe für neue Websites"
   },
-  "panel_9693a6dbf3": {
-    "message": "Finanz- und Behördendienste sind unabhängig von dieser Einstellung immer gesperrt. Ausgeliefert als Automatisch; auf Aus stellen, um die strenge Einwilligung wiederherzustellen."
+  "panel_a4a0956a58": {
+    "message": "Auf Finanz- und Behördenwebsites, die FSB erkennt, brauchen API-Aufrufe, die etwas ändern, zusätzlich deine Zustimmung. Einige wenige Dienste sind immer gesperrt. Automatisch ist die Vorgabe; wähle Aus, um jede Website selbst zu aktivieren."
   },
   "panel_01914d2038": {
     "message": "Einwilligung je Ursprung"
   },
-  "panel_96db3ff001": {
-    "message": "Jede Website folgt der Vorgabe oben, außer du überschreibst sie hier. Stelle eine Website auf Aus, damit FSB dort nicht mehr handelt."
+  "panel_8c11a35305": {
+    "message": "Jede Website folgt der Vorgabe oben, außer du überschreibst sie hier. Stelle eine Website auf Aus, damit FSB ihre API nicht mehr aufruft. FSB kann auf ihren Seiten weiterhin klicken und sie lesen."
   },
   "panel_48cfb671aa": {
     "message": "Noch keine Websites. Jede Website, auf der FSB handelt, erscheint hier, damit du sie auf Aus stellen kannst. Neue Websites folgen der Vorgabe oben."
@@ -2824,7 +2824,7 @@
     "message": "Der Name auf chrome://extensions folgt der Browsersprache."
   },
   "lang_auto_hint": {
-    "message": "FSB folgt deiner Sprachliste in Chrome. Wähle hier eine Sprache, um sie zu überschreiben."
+    "message": "FSB folgt der Sprachliste deines Browsers. Wähle hier eine Sprache, um sie zu überschreiben."
   },
   "copy_89858f87f6": {
     "message": "Anmeldung erforderlich"

@@ -4720,6 +4720,7 @@ async function fsbWriteSetting(request, writer, clientLabel) {
       if (unused) {
         const safari = globalThis.FsbPlatform?.id === 'safari';
         const why = unused === 'agents' ? `${key} chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.`
+          : unused === 'background' ? `${key} keeps an agent's tabs drawing in the background, which Safari cannot do, so it is read-only.`
           : unused === 'voice' ? `${key} belongs to voice input, which FSB does not have in ${safari ? 'Safari' : 'this browser'} yet, so it is read-only.`
           : safari ? 'Built-in AI settings are disabled in Safari.'
           : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`;

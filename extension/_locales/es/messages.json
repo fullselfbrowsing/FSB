@@ -965,14 +965,14 @@
   "panel_6e133ee86d": {
     "message": "Predeterminado para sitios nuevos"
   },
-  "panel_9693a6dbf3": {
-    "message": "Los servicios financieros y gubernamentales siempre están bloqueados, sea cual sea este ajuste. Se entrega en Automático; ponlo en Desactivado para volver al consentimiento explícito."
+  "panel_a4a0956a58": {
+    "message": "En los sitios financieros y gubernamentales que FSB reconoce, las llamadas a la API que cambian algo también necesitan tu aprobación. Unos pocos servicios están siempre bloqueados. Automático es el valor predeterminado; elige Desactivado para activar los sitios uno por uno."
   },
   "panel_01914d2038": {
     "message": "Consentimiento por origen"
   },
-  "panel_96db3ff001": {
-    "message": "Cada sitio sigue el valor predeterminado de arriba, salvo que lo cambies aquí. Pon un sitio en Desactivado para que FSB deje de actuar en él."
+  "panel_8c11a35305": {
+    "message": "Cada sitio sigue el valor predeterminado de arriba, salvo que lo cambies aquí. Pon un sitio en Desactivado para que FSB deje de llamar a su API. FSB podrá seguir haciendo clic en sus páginas y leyéndolas."
   },
   "panel_48cfb671aa": {
     "message": "Aún no hay sitios. Cada sitio en el que actúe FSB aparece aquí para que puedas ponerlo en Desactivado. Los sitios nuevos siguen el valor predeterminado de arriba."
@@ -2824,7 +2824,7 @@
     "message": "El nombre en chrome://extensions sigue el idioma del navegador."
   },
   "lang_auto_hint": {
-    "message": "FSB sigue tu lista de idiomas de Chrome. Elige aquí un idioma para usar otro."
+    "message": "FSB sigue la lista de idiomas de tu navegador. Elige aquí un idioma para usar otro."
   },
   "copy_89858f87f6": {
     "message": "Se requiere iniciar sesión"

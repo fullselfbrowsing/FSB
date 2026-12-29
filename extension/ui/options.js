@@ -310,6 +310,9 @@ function initializeDashboard() {
   }
   // An older MCP server's card fill is approved here, whichever way tasks run.
   initializeCardApproval();
+  // With or without the autopilot: a setting this browser has no use for.
+  if (platformCaps?.cdp === false) configureWithoutBackgroundRendering();
+  if (globalThis.FsbPlatform?.id === 'safari') configureWithoutExtensionsPage();
   
   // Initialize analytics
   analytics = new FSBAnalytics();
@@ -516,6 +519,21 @@ function configureWithoutAgents() {
   document.querySelector('#modelProvider optgroup')?.remove();
   const kinds = document.querySelector('[data-i18n="panel_e69daa3849"]');
   if (kinds) kinds.hidden = true;
+}
+
+// Keeping a tab drawing behind another takes the debugger
+// (utils/visibility-lease.js). Without one nothing reads the switch, so its
+// card goes. Taken out and not hidden: options.css lays the cards of a group
+// out as grids, which beats the hidden attribute.
+function configureWithoutBackgroundRendering() {
+  document.getElementById('fsbBackgroundTabsSettings')?.remove();
+}
+
+// Safari has no chrome://extensions, so the Language card's line about it goes,
+// and the list no longer names it as its description.
+function configureWithoutExtensionsPage() {
+  document.getElementById('fsbLocaleNote')?.remove();
+  document.getElementById('fsbUiLocaleSelect')?.removeAttribute('aria-describedby');
 }
 
 // Safari has no search API to ask which engine is the user's
