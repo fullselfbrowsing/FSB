@@ -1,7 +1,7 @@
 // The harness's command line.
 //   node spike/harness/run.mjs prepare --host <address of this Mac> [--port 18443] [--out <folder>] [--state <folder>]
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { randomBytes, X509Certificate } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { createPrivateKey, randomBytes, X509Certificate } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -24,21 +24,22 @@ function orUsageError(body) {
   }
 }
 
-/** For the owner of this Mac only, also when the file was there before with other rights. */
+/** For the owner of this Mac only, and whole or not at all. A file that was there before with other rights is replaced. */
 function writePrivate(file, text) {
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text, { mode: 0o600 });
-  chmodSync(file, 0o600);
+  const next = `${file}.${process.pid}`;
+  writeFileSync(next, text, { mode: 0o600 });
+  renameSync(next, file);
 }
 
 const readText = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
 
-/** The key and certificate of an earlier run, unless they are broken or end within a day. */
+/** The key and certificate of an earlier run, unless they are broken, do not belong together or end within a day. */
 function keptIdentity(key, cert) {
   try {
     const read = new X509Certificate(cert);
     const ends = Date.parse(read.validTo);
-    return key.includes('PRIVATE KEY') && ends > Date.now() + DAY_MS ? { key, cert } : null;
+    return read.checkPrivateKey(createPrivateKey(key)) && ends > Date.now() + DAY_MS ? { key, cert } : null;
   } catch {
     return null;
   }
@@ -68,22 +69,25 @@ final class SpikeBuildConfig: NSObject {
 
 /**
  * Makes what both sides must know before they meet: the server's certificate and a token for the runner.
- * A second run keeps both, so that a build made after the first one still fits.
+ * A second run keeps both, so that a build made after the first one still fits. `replaced` is true when it could not.
  */
 export function prepare({ host, port, out = GENERATED, state = IDENTITY }) {
   checkRunnerAddress(host, port);
   const files = { key: join(state, 'key.pem'), cert: join(state, 'cert.pem'), token: join(state, 'token') };
-  const { key, cert } = keptIdentity(readText(files.key), readText(files.cert)) ?? selfSigned();
-  const keptToken = readText(files.token).trim();
+  const earlier = { key: readText(files.key), cert: readText(files.cert), token: readText(files.token) };
+  const { key, cert } = keptIdentity(earlier.key, earlier.cert) ?? selfSigned();
+  const keptToken = earlier.token.trim();
   const token = /^[0-9a-f]{64}$/.test(keptToken) ? keptToken : randomBytes(32).toString('hex');
   const pin = pinOf(cert);
+  const isFirst = Object.values(earlier).every((text) => text === '');
+  const replaced = !isFirst && (cert !== earlier.cert || token !== keptToken);
   mkdirSync(state, { recursive: true, mode: 0o700 });
   writePrivate(files.key, key);
   writePrivate(files.cert, cert);
   writePrivate(files.token, `${token}\n`);
   writePrivate(join(state, 'prepare.json'), `${JSON.stringify({ host, port })}\n`);
   writePrivate(join(out, 'SpikeBuildConfig.generated.swift'), swiftSource({ host, port, pin, token }));
-  return { pin };
+  return { pin, replaced };
 }
 
 /** The verbs of the command line: the flags of each, and what it does with them. */
@@ -92,8 +96,9 @@ const VERBS = {
     options: { host: { type: 'string' }, port: { type: 'string' }, out: { type: 'string' }, state: { type: 'string' } },
     run({ host, port = '18443', ...folders }) {
       orUsageError(() => checkRunnerAddress(host, Number(port)));
-      const { pin } = prepare({ host, port: Number(port), ...folders });
+      const { pin, replaced } = prepare({ host, port: Number(port), ...folders });
       process.stdout.write(`pin ${pin}\n`);
+      if (replaced) process.stderr.write('the earlier certificate or token could not be kept: build and install the runner again\n');
     },
   },
 };

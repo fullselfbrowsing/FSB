@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createPrivateKey, X509Certificate } from 'node:crypto';
 import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { pinOf } from '../harness/cert.mjs';
+import { pinOf, selfSigned } from '../harness/cert.mjs';
 
 const runFile = fileURLToPath(new URL('../harness/run.mjs', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [runFile, ...args], { encoding: 'utf8' });
@@ -67,6 +68,34 @@ test('a second run keeps the pin and the token and takes the new port', () => {
     writeFileSync(join(state, 'cert.pem'), 'broken');
     assert.equal(prepare().status, 0);
     assert.notEqual(field(source(), 'pin'), field(first, 'pin'), 'a broken certificate was kept');
+  });
+});
+
+test('an identity or a token that is broken is made anew, and prepare says that the runner no longer fits', () => {
+  withFolders(({ state, prepare, source }) => {
+    const first = prepare();
+    assert.equal(first.stderr, '', 'the first run replaces nothing');
+    assert.equal(prepare().stderr, '', 'a run that keeps everything replaces nothing');
+    const paths = { key: join(state, 'key.pem'), cert: join(state, 'cert.pem'), token: join(state, 'token') };
+    const faults = [
+      ['a key of another certificate', 'pin', () => writeFileSync(paths.key, selfSigned().key)],
+      ['a key that was cut short', 'pin', () => writeFileSync(paths.key, readFileSync(paths.key, 'utf8').slice(0, 120))],
+      ['a certificate that was cut short', 'pin', () => writeFileSync(paths.cert, readFileSync(paths.cert, 'utf8').slice(0, 120))],
+      ['a token that was cut short', 'token', () => writeFileSync(paths.token, readFileSync(paths.token, 'utf8').slice(0, 20))],
+      ['an empty token', 'token', () => writeFileSync(paths.token, '')],
+    ];
+    for (const [name, changes, plant] of faults) {
+      const before = source();
+      plant();
+      const result = prepare();
+      assert.equal(result.status, 0, name);
+      assert.notEqual(field(source(), changes), field(before, changes), `${name} was kept`);
+      assert.match(result.stderr, /build and install the runner again/, name);
+      const cert = new X509Certificate(readFileSync(paths.cert, 'utf8'));
+      assert.ok(cert.checkPrivateKey(createPrivateKey(readFileSync(paths.key, 'utf8'))), `${name}: the pair does not fit`);
+      assert.equal(prepare().stderr, '', `${name}: the next run still has something to replace`);
+    }
+    assert.deepEqual(readdirSync(state).sort(), ['cert.pem', 'key.pem', 'prepare.json', 'token'], 'a file was left behind');
   });
 });
 
