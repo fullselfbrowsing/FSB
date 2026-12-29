@@ -177,6 +177,107 @@ async function main() {
     {
       const calls = [];
       __configureClientInventoryForTests({
+        platform: 'win32',
+        platforms: requiredInventoryPlatforms(),
+        now: () => 250,
+        execFile: (file, args, options, callback) => {
+          calls.push({ file, args, options });
+          if (file.endsWith('.cmd')) {
+            throw failingError('EINVAL');
+          }
+          if (file === 'claude.exe' || file === 'codex') {
+            callback(null, '3.4.5', '');
+            return;
+          }
+          if (file === 'codex.exe') {
+            throw failingError('EACCES');
+          }
+          callback(failingError('ENOENT'), '', '');
+        },
+      });
+
+      const inventory = await detectMcpClientInventory();
+      assert.deepEqual(calls.map((call) => call.file), [
+        'claude.cmd', 'claude.exe',
+        'opencode.cmd', 'opencode.exe', 'opencode',
+        'codex.cmd', 'codex.exe', 'codex',
+      ], 'synchronous spawn errors fall through to the remaining Windows candidates');
+      assert.deepEqual(inventory['claude-code'], { detected: true, checkedAt: 250 });
+      assert.deepEqual(inventory.opencode, { detected: false, checkedAt: 250 });
+      assert.deepEqual(inventory.codex, { detected: true, checkedAt: 250 });
+    }
+
+    {
+      const programmerError = new TypeError('unexpected execFile failure');
+      __configureClientInventoryForTests({
+        platform: 'win32',
+        platforms: requiredInventoryPlatforms(),
+        now: () => 275,
+        execFile: () => {
+          throw programmerError;
+        },
+      });
+      await assert.rejects(
+        detectMcpClientInventory(),
+        (error) => error === programmerError,
+        'synchronous throws without a system error code are rethrown',
+      );
+    }
+
+    {
+      const nodeArgError = failingError('ERR_INVALID_ARG_TYPE');
+      __configureClientInventoryForTests({
+        platform: 'win32',
+        platforms: requiredInventoryPlatforms(),
+        now: () => 280,
+        execFile: () => {
+          throw nodeArgError;
+        },
+      });
+      await assert.rejects(
+        detectMcpClientInventory(),
+        (error) => error === nodeArgError,
+        'synchronous Node ERR_* errors are rethrown instead of treated as missing binaries',
+      );
+    }
+
+    {
+      const abortError = failingError('ABORT_ERR');
+      __configureClientInventoryForTests({
+        platform: 'win32',
+        platforms: requiredInventoryPlatforms(),
+        now: () => 285,
+        execFile: () => {
+          throw abortError;
+        },
+      });
+      await assert.rejects(
+        detectMcpClientInventory(),
+        (error) => error === abortError,
+        'synchronous ABORT_ERR errors are rethrown instead of treated as missing binaries',
+      );
+    }
+
+    {
+      const plainCodedObject = { code: 'EINVAL' };
+      __configureClientInventoryForTests({
+        platform: 'win32',
+        platforms: requiredInventoryPlatforms(),
+        now: () => 290,
+        execFile: () => {
+          throw plainCodedObject;
+        },
+      });
+      await assert.rejects(
+        detectMcpClientInventory(),
+        (error) => error === plainCodedObject,
+        'plain non-Error objects carrying a code are rethrown',
+      );
+    }
+
+    {
+      const calls = [];
+      __configureClientInventoryForTests({
         platform: 'darwin',
         platforms: requiredInventoryPlatforms(),
         execFile: successfulExec('Claude development build', calls),

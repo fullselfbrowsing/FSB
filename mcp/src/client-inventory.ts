@@ -80,16 +80,48 @@ function openCodeVersionCandidates(platform: NodeJS.Platform): string[] {
     : ['opencode'];
 }
 
+const SPAWN_PROBE_ERROR_CODES = new Set([
+  'EINVAL',
+  'ENOENT',
+  'EACCES',
+  'EPERM',
+  'ENOEXEC',
+  'ENOTDIR',
+  'ELOOP',
+  'E2BIG',
+  'EAGAIN',
+  'EMFILE',
+  'ENFILE',
+  'ENOMEM',
+  'UNKNOWN',
+]);
+
+function isSystemProbeError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as ProbeError).code;
+  return typeof code === 'string' && SPAWN_PROBE_ERROR_CODES.has(code);
+}
+
 function runVersionProbe(candidate: string): Promise<boolean> {
   return new Promise((resolve) => {
-    dependencies.execFile(
-      candidate,
-      ['--version'],
-      { timeout: 3000, windowsHide: true, maxBuffer: 65536 },
-      (error) => {
-        resolve(!error);
-      },
-    );
+    try {
+      dependencies.execFile(
+        candidate,
+        ['--version'],
+        { timeout: 3000, windowsHide: true, maxBuffer: 65536 },
+        (error) => {
+          resolve(!error);
+        },
+      );
+    } catch (error) {
+      // On Windows, Node >=18.20.2 / 20.12.2 / 21.7.3 throws EINVAL synchronously
+      // when execFile launches a .cmd/.bat without a shell (CVE-2024-27980).
+      if (isSystemProbeError(error)) {
+        resolve(false);
+        return;
+      }
+      throw error;
+    }
   });
 }
 
