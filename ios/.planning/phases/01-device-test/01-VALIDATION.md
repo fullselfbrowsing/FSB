@@ -64,9 +64,9 @@ Each task maps to the checks that cover it. The exact command stands in the task
 
 | Task | Plan | Wave | Requirement | Threats | Kind | Checks | Status |
 |------|------|------|-------------|---------|------|--------|--------|
-| 01-1 | 01 | 1 | RD-SPIKE, DT-S13 | T-01-01 to T-01-06 | automated | M2 (fails first, by design) | pending |
-| 01-2 | 01 | 1 | RD-SPIKE, DT-S13 | T-01-01 to T-01-06 | automated | M1, M2, M9 | pending |
-| 01-3 | 01 | 1 | RD-SPIKE, DT-S13 | T-01-01 to T-01-06 | automated | M3 to M6, M1, M2 | pending |
+| 01-1 | 01 | 1 | RD-SPIKE, DT-S13 | T-01-01 to T-01-06 | automated | M2 (fails first, by design) | green |
+| 01-2 | 01 | 1 | RD-SPIKE, DT-S13 | T-01-01 to T-01-06 | automated | M1, M2, M9 | green |
+| 01-3 | 01 | 1 | RD-SPIKE, DT-S13 | T-01-01 to T-01-06 | automated | M3 to M6, M1, M2 | green |
 | 02-1 | 02 | 2 | RD-SPIKE, DT-S01, DT-S04 and more | T-01-07 to T-01-PID | automated | M2; M7 smoke fails first, by design | pending |
 | 02-2 | 02 | 2 | RD-SPIKE, DT-S01, DT-S04 and more | T-01-07 to T-01-PID | automated | M3 to M6, M7 smoke | pending |
 | 02-3 | 02 | 2 | RD-SPIKE, DT-S01, DT-S04 and more | T-01-07 to T-01-PID | automated | M8, M1, M2, M9 | pending |

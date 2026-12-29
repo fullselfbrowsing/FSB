@@ -5,14 +5,14 @@ milestone_name: FSB for iPhone
 current_phase: 1
 current_phase_name: Device test
 status: executing
-stopped_at: Phase 1 planned; plans 01 to 07 need no phone
-last_updated: "2026-12-29T17:23:05.559Z"
-last_activity: 2026-12-29 -- Phase 1 planning complete
+stopped_at: Plan 01-01 done
+last_updated: "2026-12-29T18:27:52.000Z"
+last_activity: "2026-12-29 -- Plan 01-01 done: harness, renderer, import ban and the Xcode project"
 progress:
   total_phases: 14
   completed_phases: 0
   total_plans: 12
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 1 of 14 (Device test)
-Plan: 0 of 12 in current phase
-Status: Ready to execute
-Last activity: 2026-12-29 -- Phase 1 planning complete
+Plan: 1 of 12 in current phase
+Status: Executing (Mac half)
+Last activity: 2026-12-29 -- Plan 01-01 done: harness, renderer, import ban and the Xcode project
 
 Progress: [░░░░░░░░░░] 0%
 
