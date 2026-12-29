@@ -2,15 +2,16 @@
 //   node spike/harness/checks.mjs m3 m4 m5 m6
 //   node spike/harness/checks.mjs m7 [--script smoke | rehearsal]
 //   node spike/harness/checks.mjs m8
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinOf } from './cert.mjs';
 import { readResults, validateLine } from './results.mjs';
 import { GENERATED_FILE, prepare } from './run.mjs';
+import { startServer } from './wss.mjs';
 
 const ios = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const scratch = resolve(ios, '..', '.context', 'tmp', 'ios');
@@ -93,6 +94,18 @@ function infoPlist(path) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Waits until `look` gives something, five minutes at most: other work loads this Mac. */
+async function until(look, what, everyMs = 100) {
+  const deadline = Date.now() + 300_000;
+  for (;;) {
+    const found = look();
+    if (found) return found;
+    expect(!isInterrupted, 'it was interrupted');
+    expect(Date.now() < deadline, `waited in vain for ${what}`);
+    await wait(everyMs);
+  }
+}
+
 /** The processes that this check started and that still run. Nothing else is ever stopped. */
 const started = new Set();
 /** Set by Ctrl-C. The check in hand then starts nothing more, fails and cleans up behind itself. */
@@ -157,11 +170,14 @@ async function onSimulator(body) {
   }
 }
 
-/** Installs both apps and starts the runner as its icon would: no Xcode, and nothing in its environment for the spike. */
-function startBare(id) {
+function install(id) {
   for (const app of ['FSBSpike.app', `${SCHEME}-Runner.app`]) {
     simctl('install', id, join(SIMULATOR.derivedData, 'Build', 'Products', SIMULATOR.products, app));
   }
+}
+
+/** Starts the runner as its icon would: no Xcode, and nothing in its environment for the spike. */
+function startBare(id) {
   // The host app carries no copy of XCTest. A phone finds it in the developer disk image, the simulator only by these.
   const developer = join(xcrun(['--sdk', 'iphonesimulator', '--show-sdk-platform-path']), 'Developer');
   xcrun(['simctl', 'launch', '--terminate-running-process', id, RUNNER_ID], {
@@ -207,8 +223,116 @@ function linesOf(harness, results, runnerLog = harness.log) {
   return lines;
 }
 
-/** The runner's own file, as it stands in its container. The path changes with every install. */
-const journalOf = (id) => readResults(join(simctl('get_app_container', id, RUNNER_ID, 'data'), 'Documents', 'results.jsonl'));
+/** The runner's own file, in its container. The path changes with every install. */
+const journalFile = (id) => join(simctl('get_app_container', id, RUNNER_ID, 'data'), 'Documents', 'results.jsonl');
+const journalOf = (id) => readResults(journalFile(id));
+
+/** The way from the runner to a harness on `target`, which can fail as a radio does. */
+async function openDoor(port, target) {
+  const links = new Set();
+  const server = createServer({ allowHalfOpen: true }, (runner) => {
+    const link = { runner, harness: connect({ port: target, host: '127.0.0.1', allowHalfOpen: true }), isDead: false };
+    links.add(link);
+    const { harness } = link;
+    runner.on('data', (bytes) => link.isDead || harness.write(bytes));
+    harness.on('data', (bytes) => runner.write(bytes));
+    for (const [one, other] of [[runner, harness], [harness, runner]]) {
+      one.on('end', () => other.end());
+      one.on('error', () => other.destroy());
+    }
+  });
+  const open = () => new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => resolve(server.off('error', reject)));
+  });
+  await open();
+  return {
+    open,
+    /** Nobody listens any more. The connection in hand lives on. */
+    shut: () => server.close(),
+    /** Nothing that the runner sends on its connection arrives any more, and nobody tells it. */
+    kill: () => links.forEach((link) => Object.assign(link, { isDead: true })),
+    close() {
+      server.close();
+      for (const { runner, harness } of links) [runner, harness].forEach((socket) => socket.destroy());
+    },
+  };
+}
+
+/** The answer to a series of presses whose fixture was ended meanwhile. One that was ended before its first press is asked again. */
+async function endedSeries(id, send, heard) {
+  for (let tries = 1; ; tries += 1) {
+    const series = send('act_series', { gesture: 'tap_element', target: 'uikit_button', times: 30, route: 'public' });
+    await wait(3000);
+    const answer = await until(() => {
+      const found = heard.find((message) => message.id === series.id);
+      if (!found) spawnSync('xcrun', ['simctl', 'terminate', id, APP_ID]);
+      return found;
+    }, 'the answer to a series without its fixture', 5000);
+    if (tries === 5 || !['not_in_front', 'no_counter'].includes(answer.detail)) return answer;
+  }
+}
+
+/**
+ * What no script can ask for: a connection that dies without a word, a harness that closes it, a port where nobody
+ * listens, a fixture that is ended in the middle of a series, and a line of the runner's own file that was cut short.
+ */
+async function tryFaults(id, port) {
+  const heard = [];
+  const from = (cmd) => heard.filter((message) => message.cmd === cmd);
+  const [key, cert, token] = ['key.pem', 'cert.pem', 'token'].map((name) => readFileSync(join(IDENTITY.state, name), 'utf8').trim());
+  const hear = (message) => heard.push(message);
+  const server = await startServer({ host: '127.0.0.1', port: 0, key, cert, token, onHello: hear, onMessage: hear, onClose() {} });
+  const door = await openDoor(port, server.port);
+  try {
+    mkdirSync(dirname(journalFile(id)), { recursive: true });
+    appendFileSync(journalFile(id), '{"cmd":"read_tree","det');
+    startBare(id);
+    await until(() => from('hello').length === 1, 'the hello');
+    let lastId = 0;
+    const send = (cmd, args = {}) => {
+      lastId += 1;
+      const command = { id: lastId, cmd, args };
+      server.send(command);
+      return command;
+    };
+    const answerTo = (command) => until(() => heard.find((message) => message.id === command.id), `the answer to ${command.cmd}`);
+
+    // The answer goes into the dead connection, and comes again on the next one.
+    door.kill();
+    const lost = send('evidence');
+    await until(() => from('hello').length === 2, 'the hello after a dead connection');
+    await answerTo(lost);
+    // The harness cannot always know that a command arrived. One that comes twice is executed once.
+    server.send(lost);
+    await answerTo(send('evidence'));
+    const answers = new Set(heard.filter((message) => message.id === lost.id).map(({ rseq }) => rseq));
+    expect(answers.size === 1, `a command that was sent twice under one id was answered ${answers.size} times`);
+
+    server.closeRunner(4001, 'replaced');
+    await until(() => from('hello').length === 3, 'the hello after a close');
+    const { value: report } = await answerTo(send('wire_report'));
+    expect(report.last_close_code === 4001, `the harness closed with 4001, and the runner read ${report.last_close_code}`);
+
+    door.shut();
+    const pin = await answerTo(send('wrong_pin_check'));
+    expect(pin.detail === 'no_state', `nobody was at the port, and wrong_pin_check says ${pin.status} ${JSON.stringify(pin.value)}`);
+    await door.open();
+
+    const { status, detail, value } = await endedSeries(id, send, heard);
+    expect(detail === 'interrupted', `the fixture was ended in the middle of a series, which says ${status} ${detail ?? ''} ${JSON.stringify(value)}`);
+
+    await answerTo(send('stop'));
+  } finally {
+    door.close();
+    await server.stop();
+  }
+  const { run } = heard[0];
+  const known = (list) => new Set(list.filter((line) => line.run === run).map(({ rseq }) => rseq));
+  const kept = known(readResults(journalFile(id), { skipBroken: true }));
+  const missing = [...known(heard)].filter((rseq) => !kept.has(rseq));
+  expect(missing.length === 0, `the runner's own file lacks the lines ${missing.join(', ')}`);
+}
 
 /** What must hold for the lines of a rehearsal (M7 and M8). `start` is the evidence of how the runner was started. */
 function checkLines(lines, journal, start, log) {
@@ -296,7 +420,7 @@ const CHECKS = {
     return results;
   },
 
-  /** A runner that was started without Xcode, with the generated config, reaches a harness that comes later. */
+  /** A runner that was started without Xcode, with the generated config, reaches a harness that comes later, and outlives `tryFaults`. */
   async m8() {
     const folder = dirname(GENERATED_FILE);
     expect(!existsSync(folder) || readdirSync(folder).length === 0,
@@ -311,6 +435,7 @@ const CHECKS = {
       prepare({ host: '127.0.0.1', port, state: IDENTITY.state });
       build('m8-build', SIMULATOR);
       await onSimulator(async (id) => {
+        install(id);
         startBare(id);
         await wait(HARNESS_COMES_LATER_MS);
         const harness = await startHarness('m8-serve', { script, results, port });
@@ -319,6 +444,7 @@ const CHECKS = {
         checkLines(lines, journalOf(id), { start_method: 'bare', config_source: 'generated' }, harness.log);
         const { value } = lines.find((line) => line.cmd === 'wire_report');
         expect(value.dials >= 2, `the runner dialled ${value.dials} times, so it never met a closed port`, harness.log);
+        await tryFaults(id, port);
       });
     } finally {
       rmSync(GENERATED_FILE, { force: true });
