@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { createPrivateKey, randomBytes, X509Certificate } from 'node:crypto';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinOf, selfSigned } from './cert.mjs';
@@ -20,7 +20,8 @@ import { checkAddress, startServer } from './wss.mjs';
 const ios = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CONTEXT = join(ios, '..', '.context');
 const IDENTITY = join(CONTEXT, 'ios', 'spike', 'identity');
-const GENERATED = join(ios, 'spike', 'Runner', 'Generated');
+/** The one file that `prepare` writes for the runner. The project builds it when it is there and does without it. */
+export const GENERATED_FILE = join(ios, 'spike', 'Runner', 'Generated', 'SpikeBuildConfig.generated.swift');
 /** Where `serve` leaves its process id. The rehearsal has a file of its own, so that `stop` never means it. */
 const PID_FILE = join(CONTEXT, 'ios', 'spike', 'harness.pid');
 const REHEARSAL_PID_FILE = join(CONTEXT, 'tmp', 'ios', 'harness.pid');
@@ -86,7 +87,7 @@ final class SpikeBuildConfig: NSObject {
  * Makes what both sides must know before they meet: the server's certificate and a token for the runner.
  * A second run keeps both, so that a build made after the first one still fits. `replaced` is true when it could not.
  */
-export function prepare({ host, port, out = GENERATED, state = IDENTITY }) {
+export function prepare({ host, port, out = dirname(GENERATED_FILE), state = IDENTITY }) {
   checkRunnerAddress(host, port);
   const files = { key: join(state, 'key.pem'), cert: join(state, 'cert.pem'), token: join(state, 'token') };
   const earlier = { key: readText(files.key), cert: readText(files.cert), token: readText(files.token) };
@@ -101,7 +102,7 @@ export function prepare({ host, port, out = GENERATED, state = IDENTITY }) {
   writePrivate(files.cert, cert);
   writePrivate(files.token, `${token}\n`);
   writePrivate(join(state, 'prepare.json'), `${JSON.stringify({ host, port })}\n`);
-  writePrivate(join(out, 'SpikeBuildConfig.generated.swift'), swiftSource({ host, port, pin, token }));
+  writePrivate(join(out, basename(GENERATED_FILE)), swiftSource({ host, port, pin, token }));
   return { pin, replaced };
 }
 

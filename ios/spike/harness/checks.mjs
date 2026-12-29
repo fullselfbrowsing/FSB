@@ -1,14 +1,16 @@
-// The checks on this Mac that need Xcode: M3 to M7 of SKELETON.md. None of them needs a phone or closes a P row.
+// The checks on this Mac that need Xcode: M3 to M8 of SKELETON.md. None of them needs a phone or closes a P row.
 //   node spike/harness/checks.mjs m3 m4 m5 m6
 //   node spike/harness/checks.mjs m7 [--script smoke | rehearsal]
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+//   node spike/harness/checks.mjs m8
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinOf } from './cert.mjs';
 import { readResults, validateLine } from './results.mjs';
-import { prepare } from './run.mjs';
+import { GENERATED_FILE, prepare } from './run.mjs';
 
 const ios = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const scratch = resolve(ios, '..', '.context', 'tmp', 'ios');
@@ -29,6 +31,17 @@ const IDENTITY = { state: join(scratch, 'spike-identity'), out: join(scratch, 's
 
 /** The scripts for the Mac, under spike/harness/scripts/. */
 const SCRIPTS = ['smoke', 'rehearsal'];
+
+/** The runner of M8 dials for this long before anybody listens, as it will behind the Local Network alert. */
+const HARNESS_COMES_LATER_MS = 20_000;
+/** What M8 asks a runner that was started without Xcode. The process is older than the harness, hence `allow_running`. */
+const BARE_SCRIPT = [
+  { wait: 'hello', launched_by: 'simctl-launch', install_method: 'simctl-install', cable: 'not_applicable', timeout_s: 60, allow_running: true },
+  { cmd: 'evidence' },
+  { cmd: 'start_report' },
+  { cmd: 'wire_report' },
+  { cmd: 'stop' },
+];
 
 /** What the simulator may answer (D-43). Any other status is a fault of the spike. */
 const MAY_ANSWER = ['value', 'not_possible_on_simulator', 'no_call_found', 'probe_missing', 'probe_raised'];
@@ -82,9 +95,12 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The processes that this check started and that still run. Nothing else is ever stopped. */
 const started = new Set();
+/** Set by Ctrl-C. The check in hand then starts nothing more, fails and cleans up behind itself. */
+let isInterrupted = false;
 
 /** Starts a command from ios/ with its output in a log file. `ended` gives its exit status. */
 function start(name, command, args, env = {}) {
+  expect(!isInterrupted, 'it was interrupted');
   mkdirSync(logs, { recursive: true });
   const log = join(logs, `${name}.log`);
   const file = openSync(log, 'w');
@@ -114,11 +130,13 @@ async function end(process_) {
   await process_.ended;
 }
 
-function simctl(...args) {
-  const { status, stdout, stderr } = spawnSync('xcrun', ['simctl', ...args], { encoding: 'utf8' });
-  expect(status === 0, `simctl ${args[0]}: ${stderr.trim()}`);
+function xcrun(args, env = {}) {
+  const { status, stdout, stderr } = spawnSync('xcrun', args, { encoding: 'utf8', env: { ...process.env, ...env } });
+  expect(status === 0, `xcrun ${args.slice(0, 2).join(' ')}: ${stderr.trim()}`);
   return stdout.trim();
 }
+
+const simctl = (...args) => xcrun(['simctl', ...args]);
 
 /** The id of the simulator with our name, made when there is none. */
 function simulatorId() {
@@ -139,6 +157,31 @@ async function onSimulator(body) {
   }
 }
 
+/** Installs both apps and starts the runner as its icon would: no Xcode, and nothing in its environment for the spike. */
+function startBare(id) {
+  for (const app of ['FSBSpike.app', `${SCHEME}-Runner.app`]) {
+    simctl('install', id, join(SIMULATOR.derivedData, 'Build', 'Products', SIMULATOR.products, app));
+  }
+  // The host app carries no copy of XCTest. A phone finds it in the developer disk image, the simulator only by these.
+  const developer = join(xcrun(['--sdk', 'iphonesimulator', '--show-sdk-platform-path']), 'Developer');
+  xcrun(['simctl', 'launch', '--terminate-running-process', id, RUNNER_ID], {
+    SIMCTL_CHILD_DYLD_FRAMEWORK_PATH: join(developer, 'Library', 'Frameworks'),
+    SIMCTL_CHILD_DYLD_LIBRARY_PATH: join(developer, 'usr', 'lib'),
+  });
+}
+
+/** A port that nobody listens on now. */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
 /** The newest test run file of M4, or nothing. */
 function testRunFile() {
   const products = join(SIMULATOR.derivedData, 'Build', 'Products');
@@ -146,26 +189,37 @@ function testRunFile() {
   return files.sort((a, b) => statSync(a).mtimeMs - statSync(b).mtimeMs).at(-1);
 }
 
-/** Starts `serve` as a rehearsal on a free port. */
-async function startHarness(name, { script, results, state }) {
+/** Starts `serve` as a rehearsal, on a free port when none is named. */
+async function startHarness(name, { script, results, port: wanted = 0 }) {
   const harness = start(name, process.execPath, [join('spike', 'harness', 'run.mjs'), 'serve', '--sitting', 'rehearsal', '--script', script,
-    '--results', results, '--state', state, '--port', '0']);
+    '--results', results, '--state', IDENTITY.state, '--port', `${wanted}`]);
   const port = () => /^listening on .*:(\d+)$/m.exec(readFileSync(harness.log, 'utf8'))?.[1];
   while (!port() && harness.status === undefined) await wait(100);
   expect(port(), 'the harness did not open its port', harness.log);
   return Object.assign(harness, { port: port() });
 }
 
+/** The lines of a script that came to its end. `runnerLog` tells more when the runner never said hello. */
+function linesOf(harness, results, runnerLog = harness.log) {
+  const lines = readResults(results);
+  expect(lines.some(({ cmd, source }) => cmd === 'hello' && source === 'socket'), 'no hello arrived', runnerLog);
+  expect(harness.status === 0, `the script did not come to its end: ${lastLine(harness.log)}`, harness.log);
+  return lines;
+}
+
 /** The runner's own file, as it stands in its container. The path changes with every install. */
 const journalOf = (id) => readResults(join(simctl('get_app_container', id, RUNNER_ID, 'data'), 'Documents', 'results.jsonl'));
 
-/** What must hold for the lines of a rehearsal (M7). */
-function checkLines(lines, journal, log) {
+/** What must hold for the lines of a rehearsal (M7 and M8). `start` is the evidence of how the runner was started. */
+function checkLines(lines, journal, start, log) {
   for (const line of lines) {
     const place = `line ${line.seq} (${line.cmd})`;
     const reasons = validateLine(line);
     expect(reasons.length === 0, `${place}: ${reasons.join('; ')}`, log);
-    expect(line.evidence.environment === 'simulator', `${place} is not marked simulator`, log);
+    for (const [field, value] of Object.entries({ environment: 'simulator', ...start })) {
+      expect(line.evidence[field] === value, `${place} has ${field} ${line.evidence[field]}, not ${value}`, log);
+    }
+    expect(line.evidence.screen_recording_active !== true, `${place} was sent while XCTest recorded the screen`, log);
     expect(MAY_ANSWER.includes(line.status), `${place} is ${line.status} ${line.detail ?? ''}`, log);
     for (const { cmd, match, holds, wants } of MINIMUMS) {
       const isMeant = line.cmd === cmd && line.status === 'value' && Object.entries(match).every(([key, value]) => line.value[key] === value);
@@ -224,7 +278,7 @@ const CHECKS = {
     const read = (name) => readFileSync(join(IDENTITY.state, name), 'utf8');
 
     await onSimulator(async (id) => {
-      const harness = await startHarness(`m7-${script}-serve`, { script: join('spike', 'harness', 'scripts', `${script}.json`), results, state: IDENTITY.state });
+      const harness = await startHarness(`m7-${script}-serve`, { script: join('spike', 'harness', 'scripts', `${script}.json`), results });
       const test = start(`m7-${script}-xcodebuild`, 'xcodebuild', ['test-without-building', '-xctestrun', testRunFile(),
         '-destination', `platform=iOS Simulator,id=${id}`, '-resultBundlePath', join(scratch, 'spike-xcresult', stamp), '-collect-test-diagnostics', 'never'], {
         TEST_RUNNER_SPIKE_HOST: '127.0.0.1',
@@ -235,12 +289,40 @@ const CHECKS = {
       // The harness decides, not Xcode: a test that ended early leaves a script that cannot go on.
       await Promise.race([harness.ended, test.ended]);
       if (!await endsWithin(harness, 20)) await end(harness);
-      const lines = readResults(results);
-      expect(lines.some((line) => line.cmd === 'hello'), 'no hello arrived', test.log);
-      expect(harness.status === 0, `the script did not come to its end: ${lastLine(harness.log)}`, harness.log);
+      const lines = linesOf(harness, results, test.log);
       expect(await endsWithin(test, 120), 'the test goes on after stop', test.log);
-      checkLines(lines, journalOf(id), harness.log);
+      checkLines(lines, journalOf(id), { start_method: 'xcodebuild', config_source: 'environment' }, harness.log);
     });
+    return results;
+  },
+
+  /** A runner that was started without Xcode, with the generated config, reaches a harness that comes later. */
+  async m8() {
+    const folder = dirname(GENERATED_FILE);
+    expect(!existsSync(folder) || readdirSync(folder).length === 0,
+      `${folder} holds a file. It may be the phone half's, so nothing was changed`);
+    const stamp = stampNow();
+    const results = join(scratch, 'spike-results', `bare-${stamp}.jsonl`);
+    const script = join(logs, 'm8-script.json');
+    mkdirSync(logs, { recursive: true });
+    writeFileSync(script, JSON.stringify(BARE_SCRIPT, null, 2));
+    const port = await freePort();
+    try {
+      prepare({ host: '127.0.0.1', port, state: IDENTITY.state });
+      build('m8-build', SIMULATOR);
+      await onSimulator(async (id) => {
+        startBare(id);
+        await wait(HARNESS_COMES_LATER_MS);
+        const harness = await startHarness('m8-serve', { script, results, port });
+        await harness.ended;
+        const lines = linesOf(harness, results);
+        checkLines(lines, journalOf(id), { start_method: 'bare', config_source: 'generated' }, harness.log);
+        const { value } = lines.find((line) => line.cmd === 'wire_report');
+        expect(value.dials >= 2, `the runner dialled ${value.dials} times, so it never met a closed port`, harness.log);
+      });
+    } finally {
+      rmSync(GENERATED_FILE, { force: true });
+    }
     return results;
   },
 };
@@ -267,8 +349,10 @@ async function main(args) {
     process.stderr.write(`usage: checks.mjs <${Object.keys(CHECKS).join(' | ')}> ... [--script <${SCRIPTS.join(' | ')}>]\n`);
     return 2;
   }
-  // The check in hand then fails and cleans up behind itself.
-  const interrupt = () => started.forEach(({ child }) => child.kill('SIGTERM'));
+  const interrupt = () => {
+    isInterrupted = true;
+    started.forEach(({ child }) => child.kill('SIGTERM'));
+  };
   process.on('SIGINT', interrupt);
   process.on('SIGTERM', interrupt);
   for (const name of names) {
