@@ -868,9 +868,22 @@
     }
 
     try {
-      // One deadline for the whole capture: the wait for the lease, the attach
-      // and every step that waits on the page. A capture that is stuck at any
-      // of them ends in a typed error while it still owns the lease.
+      if (!options.skipLease) {
+        if (!leaseApi || typeof leaseApi.acquire !== 'function') {
+          fail('SCREENSHOT_CAPTURE_FAILED', 'The CDP lease coordinator is unavailable.');
+        }
+        try {
+          // The wait for the lease has a limit and an error of its own. It is
+          // another FSB operation that holds the tab then, not the page.
+          lease = await leaseApi.acquire(targetTabId, { timeoutMs: options.leaseTimeoutMs ?? 10000 });
+        } catch (error) {
+          fail('SCREENSHOT_DEBUGGER_BUSY', error.message || 'The debugger is busy.', { retryable: true, cause: error });
+        }
+      }
+
+      // One deadline for the attach and every step that waits on the page. A
+      // capture that is stuck at any of them ends in a typed error while it
+      // still owns the lease.
       expiry = new Promise((_, reject) => {
         deadlineTimer = setTimeout(() => {
           expiredError = new ScreenshotError('PAGE_UNRESPONSIVE',
@@ -879,19 +892,6 @@
         }, deadlineMs);
       });
       expiry.catch(() => {});
-
-      if (!options.skipLease) {
-        if (!leaseApi || typeof leaseApi.acquire !== 'function') {
-          fail('SCREENSHOT_CAPTURE_FAILED', 'The CDP lease coordinator is unavailable.');
-        }
-        try {
-          // Not cut off at the deadline: the lease has a shorter limit of its
-          // own, and one granted to a capture that left would stay held.
-          lease = await leaseApi.acquire(targetTabId, { timeoutMs: options.leaseTimeoutMs ?? 10000 });
-        } catch (error) {
-          fail('SCREENSHOT_DEBUGGER_BUSY', error.message || 'The debugger is busy.', { retryable: true, cause: error });
-        }
-      }
 
       if (!sessions && typeof releaseOwnedDebugger === 'function') {
         try {

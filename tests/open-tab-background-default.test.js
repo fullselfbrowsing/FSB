@@ -393,6 +393,11 @@ async function test8_refusedNavigationClosesTheTab() {
   const navigated = await openThroughBlankTab({ tool: 'navigate', update: reject('Invalid url: "htp:/nowhere".') });
   check(navigated.result.success === false && navigated.calls.remove[0] === 999 && navigated.registry._releaseCalls[0] === 999,
     'navigate leaves no blank tab behind either');
+  check(navigated.result.errorCode === 'mcp_route_invalid_params' && navigated.result.error === 'Invalid url: "htp:/nowhere".',
+    'navigate says the URL was refused, in the browser\'s own words');
+  check(/http:\/\/ or https:\/\//.test(navigated.result.recoveryHint), 'and its hint asks for a URL the browser can open');
+  const offline = await openThroughBlankTab({ tool: 'navigate', update: reject('net::ERR_INTERNET_DISCONNECTED') });
+  check(offline.result.errorCode === 'navigation_failed', 'any other refusal of navigate\'s first tab is a navigation that failed');
 
   const opened = await openThroughBlankTab({ update: async (tabId, params) => ({ id: tabId, url: params.url, active: false }) });
   check(opened.result.success === true && opened.calls.remove.length === 0 && opened.registry._releaseCalls.length === 0,

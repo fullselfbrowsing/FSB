@@ -402,7 +402,7 @@ test('a stuck release of an idle FSB debugger ends at the deadline too', async (
   assert.deepEqual(h.calls, []);
 });
 
-test('time spent waiting for the lease counts against the deadline', async () => {
+test('a wait for the lease does not use up the page\'s deadline', async () => {
   const h = harness();
   let grant;
   let released = false;
@@ -414,13 +414,13 @@ test('time spent waiting for the lease counts against the deadline', async () =>
       acquire: () => new Promise((resolve) => { grant = () => resolve({ release: () => { released = true; } }); }),
     },
   });
-  // The deadline passes while the capture is still waiting for the lease.
+  // Longer than the deadline: another FSB operation holds the tab, not the page.
   await new Promise((resolve) => setTimeout(resolve, 60));
   grant();
   const result = await answered(capture);
-  assert.equal(result && result.code, 'PAGE_UNRESPONSIVE');
+  assert.equal(result && result.success, true, 'the page still gets its whole deadline');
   assert.equal(released, true, 'the lease is given back');
-  assert.equal(h.calls.some((call) => call[0] === 'Page.captureScreenshot'), false);
+  assert.equal(h.calls.some((call) => call[0] === 'Page.captureScreenshot'), true);
 });
 
 test('rejects oversized output before capture and never tiles or downscales', async () => {

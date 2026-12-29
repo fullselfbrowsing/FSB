@@ -1923,7 +1923,12 @@ async function handleNavigateRoute({ params, client, tab }) {
     }
     return sanitizeSingleTab('navigate', { ...updatedTab, id: targetTabId, url: updatedTab?.url || params.url }, extra);
   } catch (error) {
-    return navigationFailure(createMcpRouteError('navigate', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) }));
+    // The code says what the browser reported, as for the tab tools.
+    // mcpErrorCode: the first tab's navigation was refused (createMcpControlledTab).
+    const message = (error && error.message) || String(error);
+    const errorCode = (error && error.mcpErrorCode) || mcpBrowserFailureCode(message);
+    return navigationFailure(createMcpRouteError('navigate', 'browser',
+      MCP_TOOL_FAILURE_HINTS[errorCode] || MCP_ROUTE_RECOVERY_HINT, { error: message, errorCode }));
   } finally {
     if (loadWatch) loadWatch.dispose();
   }
