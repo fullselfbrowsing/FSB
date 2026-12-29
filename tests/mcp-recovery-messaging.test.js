@@ -248,6 +248,24 @@ async function run() {
         assert(!text.includes('element_not_found') && !text.includes('Refresh page state'), 'the code is not classified by its words');
       },
     },
+    // The other execute_js codes say what kind of failure it was, for the
+    // failure log. The server has no words of its own for them: an agent
+    // reads the script's message, or the browser's, as it did without a code.
+    {
+      label: 'EXECUTE_JS_SCRIPT_ERROR',
+      input: { success: false, errorCode: 'EXECUTE_JS_SCRIPT_ERROR', error: 'boom is not defined' },
+      checks(text) {
+        assert(text.includes('Why: boom is not defined'), 'a script error keeps the script\'s own message as the reason');
+        for (const [errorCode, error] of [
+          ['EXECUTE_JS_SCRIPT_ERROR', 'boom is not defined'],
+          ['EXECUTE_JS_PAGE_UNAVAILABLE', 'execute_js failed: Frame with ID 0 is showing error page'],
+          ['EXECUTE_JS_NO_RESULT', 'No result from script execution'],
+        ]) {
+          const coded = mapFSBError({ success: false, errorCode, error }).content[0].text;
+          assert(coded === mapFSBError({ success: false, error }).content[0].text, `${errorCode} reads as it did without the code`);
+        }
+      },
+    },
     // Refusals with their own label and the extension's hint as the next action.
     {
       label: 'active_tab_close_rejected',
