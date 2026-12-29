@@ -8,9 +8,13 @@ import { parseArgs } from 'node:util';
 import { holdsIdentifier } from './harness/results.mjs';
 
 const SPIKE = 'spike';
-const QUOTED_PATH = /(["'`])(?:[^"'`\n]*\/)?spike\/[^"'`\n]*\1/;
+/** In quotes: the folder at the start of a word with anything below it, or at the end of a path. */
+const QUOTED_PATH = /(["'`])(?:(?:[^"'`\n]*[^\w"'`\n-])?spike\/[^"'`\n]*|(?:[^"'`\n]*\/)?spike)\1/;
+/** Without quotes, as in a shell script: a folder or file of the spike. */
+const BARE_PATH = /(?<![\w-])spike\/(?:harness|Runner|App|results|test|check|FSBSpike)\b/;
 const IMPORT = /\bimport\s+(?:(?:class|struct|enum|protocol|typealias|func|let|var)\s+)?FSBSpike(?:Runner)?\b/;
-const PROJECT = /FSBSpike\.xcodeproj|\bpath\s*=\s*["']?(?:\.{1,2}\/)*spike\b/;
+/** The project, or a path in the settings of another one. */
+const PROJECT = /FSBSpike\.xcodeproj|\bpath\s*=\s*["']?(?:\.{1,2}\/)*spike\b|=\s*["']?(?:(?:\.{1,2}\/)+spike\b|spike\/)/;
 /** Xcode writes the first name in build settings, with a condition in brackets if need be, and the second beside a target. */
 const TEAM = /(?:DEVELOPMENT_TEAM(?:\[[^\]\n]*\])?|DevelopmentTeam)["']?\s*=\s*["']?[A-Z0-9]{10}(?![A-Za-z0-9])/;
 
@@ -53,7 +57,7 @@ export function check(root) {
       continue;
     }
     const text = readFileSync(path, 'utf8');
-    if (QUOTED_PATH.test(text) || IMPORT.test(text) || PROJECT.test(text)) faults.push(`${name}: names the spike`);
+    if ([QUOTED_PATH, BARE_PATH, IMPORT, PROJECT].some((way) => way.test(text))) faults.push(`${name}: names the spike`);
   }
   return faults;
 }

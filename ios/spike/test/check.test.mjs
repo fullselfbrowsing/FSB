@@ -45,7 +45,8 @@ function assertClean(files) {
 
 test('a clean root passes', () => {
   assertClean({
-    'FSB/App.swift': 'import SwiftUI\nlet path = "assets/hotspike/a.png"\n',
+    'FSB/App.swift': 'import SwiftUI\nlet path = "assets/hotspike/a.png"\nlet other = "assets/hot-spike/a.png"\n// A spike in the load, or an unspike/test.\n',
+    'FSB/Load.swift': 'let title = "Load spike"\n',
     'spike/Runner/RunTest.swift': 'import XCTest\n',
   });
 });
@@ -64,8 +65,25 @@ test('a planted import, path or project name outside the spike fails and names t
 });
 
 test('other ways to reach the spike fail too', () => {
-  assertCaught({ 'FSB/A.swift': '@testable import FSBSpike\n' }, 'FSB/A.swift');
-  assertCaught({ 'FSB.xcodeproj/project.pbxproj': '\t\t\tpath = ../spike/Runner;\n' }, 'FSB.xcodeproj/project.pbxproj');
+  for (const [name, text] of [
+    ['FSB/A.swift', '@testable import FSBSpike'],
+    ['FSB.xcodeproj/project.pbxproj', '\t\t\tpath = ../spike/Runner;'],
+    ['FSB.xcodeproj/project.pbxproj', 'SWIFT_OBJC_BRIDGING_HEADER = spike/Runner/Runner-Bridging-Header.h;'],
+    ['FSB.xcodeproj/project.pbxproj', 'HEADER_SEARCH_PATHS = ../spike;'],
+    ['FSB.xcodeproj/project.pbxproj', 'INFOPLIST_FILE = spike/Info.plist;'],
+    ['FSB.xcodeproj/project.pbxproj', 'HEADER_SEARCH_PATHS = "$(SRCROOT)/spike";'],
+    ['FSB.xcworkspace/contents.xcworkspacedata', '<FileRef location = "group:spike/Runner/SpikeTry.m">'],
+    ['Packages/FSBAutomation/Package.swift', '.package(path: "../../spike")'],
+    ['Package.swift', '.package(path: "spike")'],
+    ['package.json', '{"scripts":{"m":"node spike/check.mjs"}}'],
+    ['scripts/x.mjs', "execSync('node spike/harness/run.mjs serve');"],
+    ['scripts/x.mjs', "await import('file:spike/harness/run.mjs');"],
+    ['scripts/x.mjs', "join(root, 'spike', 'harness');"],
+    ['scripts/build.sh', 'node spike/harness/run.mjs prepare'],
+    ['scripts/build.sh', 'cd "$ROOT" && ./spike/test/run.sh'],
+  ]) {
+    assertCaught({ [name]: `${text}\n` }, name);
+  }
   withRoot({ 'spike/Runner/Wire.swift': 'import Network\n', 'FSB/App.swift': 'import SwiftUI\n' }, (root) => {
     symlinkSync(join(root, 'spike', 'Runner', 'Wire.swift'), join(root, 'FSB', 'Wire.swift'));
     const result = run(root);
