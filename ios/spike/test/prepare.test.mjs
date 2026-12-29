@@ -1,0 +1,87 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pinOf } from '../harness/cert.mjs';
+
+const runFile = fileURLToPath(new URL('../harness/run.mjs', import.meta.url));
+const run = (...args) => spawnSync(process.execPath, [runFile, ...args], { encoding: 'utf8' });
+const field = (source, name) => new RegExp(`"${name}": "?([^",\\n]+)"?`).exec(source)?.[1];
+
+function withFolders(body) {
+  const root = mkdtempSync(join(tmpdir(), 'spike-prepare-'));
+  const out = join(root, 'out');
+  const state = join(root, 'state', 'identity');
+  const prepare = (...more) => run('prepare', '--host', '127.0.0.1', '--port', '18443', '--out', out, '--state', state, ...more);
+  const source = () => readFileSync(join(out, 'SpikeBuildConfig.generated.swift'), 'utf8');
+  try {
+    return body({ out, state, prepare, source });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('prepare writes the Swift source with host, port, pin and token', () => {
+  withFolders(({ out, state, prepare, source }) => {
+    const result = prepare();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readdirSync(out), ['SpikeBuildConfig.generated.swift']);
+    const text = source();
+    assert.match(text, /@objc\(SpikeBuildConfig\)\s+final class SpikeBuildConfig: NSObject/);
+    assert.match(text, /@objc static func values\(\) -> NSDictionary/);
+    assert.equal(field(text, 'host'), '127.0.0.1');
+    assert.equal(field(text, 'port'), '18443');
+    assert.match(field(text, 'pin'), /^[A-Za-z0-9_-]{43}$/);
+    assert.match(field(text, 'token'), /^[0-9a-f]{64}$/);
+    assert.equal(field(text, 'pin'), pinOf(readFileSync(join(state, 'cert.pem'), 'utf8')));
+    assert.ok(result.stdout.includes(field(text, 'pin')), 'the pin is not printed');
+    assert.ok(!`${result.stdout}${result.stderr}`.includes(field(text, 'token')), 'the token is printed');
+  });
+});
+
+test('the key, certificate, token and prepare.json are readable by the owner only', () => {
+  withFolders(({ out, state, prepare, source }) => {
+    prepare();
+    assert.deepEqual(readdirSync(state).sort(), ['cert.pem', 'key.pem', 'prepare.json', 'token']);
+    for (const name of readdirSync(state)) assert.equal(statSync(join(state, name)).mode & 0o777, 0o600, name);
+    assert.equal(statSync(join(out, 'SpikeBuildConfig.generated.swift')).mode & 0o777, 0o600);
+    assert.deepEqual(JSON.parse(readFileSync(join(state, 'prepare.json'), 'utf8')), { host: '127.0.0.1', port: 18443 });
+    assert.equal(readFileSync(join(state, 'token'), 'utf8').trim(), field(source(), 'token'));
+  });
+});
+
+test('a second run keeps the pin and the token and takes the new port', () => {
+  withFolders(({ state, prepare, source }) => {
+    prepare();
+    const first = source();
+    assert.equal(prepare('--port', '18555').status, 0);
+    assert.equal(field(source(), 'pin'), field(first, 'pin'));
+    assert.equal(field(source(), 'token'), field(first, 'token'));
+    assert.equal(field(source(), 'port'), '18555');
+    assert.equal(JSON.parse(readFileSync(join(state, 'prepare.json'), 'utf8')).port, 18555);
+    writeFileSync(join(state, 'cert.pem'), 'broken');
+    assert.equal(prepare().status, 0);
+    assert.notEqual(field(source(), 'pin'), field(first, 'pin'), 'a broken certificate was kept');
+  });
+});
+
+test('prepare refuses an open address, a port of FSB and a call without --host', () => {
+  withFolders(({ out, state, prepare }) => {
+    assert.equal(prepare('--host', '0.0.0.0').status, 2);
+    assert.equal(prepare('--port', '7226').status, 2);
+    assert.equal(run('prepare', '--out', out, '--state', state).status, 2);
+    assert.throws(() => readdirSync(out), /ENOENT/);
+  });
+});
+
+test('an unknown verb or flag exits 2, and an import runs nothing', () => {
+  assert.equal(run('launch').status, 2);
+  assert.equal(run().status, 2);
+  withFolders(({ prepare }) => assert.equal(prepare('--device', 'x').status, 2));
+  const imported = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(runFile).href)})`], { encoding: 'utf8' });
+  assert.equal(imported.status, 0, imported.stderr);
+  assert.equal(imported.stdout + imported.stderr, '');
+});

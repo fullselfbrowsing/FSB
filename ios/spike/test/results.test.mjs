@@ -1,0 +1,391 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  ALLOWED_FIELDS,
+  EVIDENCE_FIELDS,
+  STATUSES,
+  VALUE_STRING_KEYS,
+  appendResult,
+  buildLine,
+  buildMacLine,
+  counts,
+  inOrder,
+  median,
+  percentile90,
+  readResults,
+  validateLine,
+} from '../harness/results.mjs';
+import { COMMANDS, P_CHECKS, ROWS } from '../harness/rows.mjs';
+import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
+
+const trackedResults = join(dirname(fileURLToPath(import.meta.url)), '..', 'results');
+const RUNNER_FIELDS = Object.keys(RUNNER_EVIDENCE);
+const HARNESS_FIELDS = Object.keys(COUNTING_LABELS);
+
+const countingLine = (over) => buildLine(answer(over), { labels: COUNTING_LABELS });
+/** A copy of `line` with one field replaced. `path` is dotted. */
+function changed(line, path, value) {
+  const copy = structuredClone(line);
+  const keys = path.split('.');
+  const last = keys.pop();
+  let at = copy;
+  for (const key of keys) at = at[key];
+  if (value === undefined) delete at[last];
+  else at[last] = value;
+  return copy;
+}
+const accepted = (line, why) => assert.deepEqual(validateLine(line), [], why);
+const rejected = (line, why) => assert.notEqual(validateLine(line).length, 0, `accepted: ${why}`);
+
+function withFolder(body) {
+  const folder = mkdtempSync(join(tmpdir(), 'spike-results-'));
+  try {
+    return body(folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test('the evidence fields are the thirteen of the runner and the five of the harness', () => {
+  assert.deepEqual([...EVIDENCE_FIELDS].sort(), [...RUNNER_FIELDS, ...HARNESS_FIELDS].sort());
+  assert.equal(EVIDENCE_FIELDS.length, 18);
+});
+
+test('buildLine gives a line for an answer with run, rseq and every evidence field', () => {
+  const line = buildLine(answer(), { labels: COUNTING_LABELS });
+  assert.equal(line.run, '0a1b2c3d');
+  assert.equal(line.rseq, 4);
+  assert.equal(line.id, 3);
+  assert.equal(line.cmd, 'act_series');
+  assert.equal(line.row, COMMANDS.act_series.row);
+  assert.equal(line.source, 'socket');
+  assert.equal(line.detail, null);
+  assert.deepEqual(line.value, answer().value);
+  for (const field of EVIDENCE_FIELDS) assert.ok(line.evidence[field] !== undefined, `no ${field}`);
+  assert.deepEqual(line.evidence, { ...RUNNER_EVIDENCE, ...COUNTING_LABELS });
+  accepted(line, 'an answer');
+  assert.equal(buildLine(answer(), { labels: COUNTING_LABELS, row: 'S8', part: 'early', source: 'journal' }).part, 'early');
+});
+
+test('buildLine gives a hello line under S1, part start, without the token', () => {
+  const line = buildLine(hello({ token: 'ab'.repeat(32) }), { labels: COUNTING_LABELS });
+  assert.equal(line.cmd, 'hello');
+  assert.equal(line.status, 'value');
+  assert.equal(line.row, 'S1');
+  assert.equal(line.part, 'start');
+  assert.equal(line.id, null);
+  assert.ok(!JSON.stringify(line).includes('abab'), 'the token is in the line');
+  accepted(line, 'a hello');
+  const reconnect = buildLine(hello({ rseq: 9 }), { labels: COUNTING_LABELS, row: 'meta', part: 'reconnect' });
+  assert.equal(reconnect.row, 'meta');
+  accepted(reconnect, 'a reconnect');
+});
+
+test('a label the runner sends does not take the place of the harness label', () => {
+  const evidence = { ...RUNNER_EVIDENCE, launched_by: 'icon', cable: 'detached' };
+  const line = buildLine(answer({ evidence }), { labels: SIMULATOR_LABELS });
+  assert.equal(line.evidence.launched_by, 'xcodebuild-test');
+  assert.equal(line.evidence.cable, 'not_applicable');
+});
+
+test('buildMacLine copies the last hello, whichever kind it was', () => {
+  const first = buildLine(hello(), { labels: { ...COUNTING_LABELS, cable: 'attached' } });
+  const second = buildLine(hello({ run: '11111111', evidence: { ...RUNNER_EVIDENCE, runner_build: '8' } }), { labels: COUNTING_LABELS });
+  const line = buildMacLine({ cmd: 'mac:ddi', source: 'mac', status: 'value' }, { lines: [first, second, countingLine()] });
+  assert.equal(line.source, 'mac');
+  assert.equal(line.row, 'meta');
+  assert.equal(line.run, null);
+  assert.equal(line.rseq, null);
+  assert.equal(line.evidence.runner_build, '8');
+  assert.equal(line.evidence.cable, 'detached');
+  accepted(line, 'a mac line');
+
+  // A no_hello line is later than both, so its labels hold.
+  const missed = buildMacLine(
+    { cmd: 'hello', source: 'mac', status: 'error', detail: 'no_hello', row: 'S1', part: 'start' },
+    { lines: [first, second], labels: { ...COUNTING_LABELS, launched_by: 'devicectl-launch' } },
+  );
+  assert.equal(missed.evidence.launched_by, 'devicectl-launch');
+  assert.equal(missed.evidence.runner_build, '8');
+  accepted(missed, 'a no_hello line');
+  const after = buildMacLine({ cmd: 'observe', source: 'owner', status: 'value' }, { lines: [first, second, missed] });
+  assert.equal(after.evidence.launched_by, 'devicectl-launch');
+});
+
+test('buildMacLine holds null for what nobody knows yet', () => {
+  const line = buildMacLine({ cmd: 'mac:ddi', source: 'mac', status: 'value', row: 'S1', part: 'image_mount' }, { lines: [] });
+  assert.equal(line.evidence.environment, 'device');
+  for (const field of EVIDENCE_FIELDS) if (field !== 'environment') assert.equal(line.evidence[field], null, field);
+  accepted(line, 'a mac line in an empty file');
+});
+
+test('buildMacLine takes the harness fields from the wait or the hello before the flags', () => {
+  const flags = { sitting: 'second', install_method: 'xcodebuild', build_variant: 'embedded' };
+  const empty = buildMacLine({ cmd: 'mac:ddi', source: 'mac', status: 'value' }, { lines: [], flags });
+  assert.equal(empty.evidence.sitting, 'second');
+  assert.equal(empty.evidence.build_variant, 'embedded');
+  assert.equal(empty.evidence.launched_by, null);
+  const known = buildMacLine({ cmd: 'mac:ddi', source: 'mac', status: 'value' }, { lines: [buildLine(hello(), { labels: COUNTING_LABELS })], flags });
+  assert.equal(known.evidence.install_method, 'devicectl-install');
+  assert.equal(known.evidence.build_variant, 'default');
+});
+
+test('a line made for a command keeps its id and the run it went to', () => {
+  const line = buildMacLine(
+    { cmd: 'read_series', source: 'mac', status: 'error', detail: 'no_answer', id: 12, run: '0a1b2c3d', row: 'S4', part: 'eager' },
+    { lines: [buildLine(hello(), { labels: COUNTING_LABELS })] },
+  );
+  assert.equal(line.id, 12);
+  assert.equal(line.run, '0a1b2c3d');
+  assert.equal(line.rseq, null);
+  accepted(line, 'a no_answer line');
+});
+
+test('validateLine rejects a missing or unknown evidence field', () => {
+  for (const field of EVIDENCE_FIELDS) rejected(changed(countingLine(), `evidence.${field}`, undefined), `no ${field}`);
+  rejected(changed(countingLine(), 'evidence.owner_name', 'x'), 'an unknown evidence field');
+});
+
+test('validateLine rejects a value outside the closed lists', () => {
+  for (const path of ['status', 'source', 'row', ...HARNESS_FIELDS.map((field) => `evidence.${field}`)]) {
+    rejected(changed(countingLine(), path, 'something_else'), path);
+  }
+  rejected(changed(countingLine(), 'evidence.environment', 'mac'), 'environment');
+  rejected(changed(countingLine(), 'evidence.start_method', 'icon'), 'start_method');
+  rejected(changed(countingLine(), 'evidence.debugger', 'no'), 'a word where a yes or no belongs');
+  assert.deepEqual([...STATUSES].sort(), [
+    'error', 'no_call_found', 'not_possible_on_simulator', 'probe_missing', 'probe_raised', 'refused', 'value',
+  ]);
+  for (const status of STATUSES) accepted(countingLine({ status }), status);
+});
+
+test('validateLine rejects a run that is not eight hex digits', () => {
+  for (const run of ['0a1b2c3', '0a1b2c3d4', '0A1B2C3D', 'zzzzzzzz', 12345678, null]) {
+    rejected(changed(countingLine(), 'run', run), `run ${run}`);
+  }
+  rejected(changed(countingLine(), 'rseq', null), 'an answer with no rseq');
+  rejected(changed(countingLine(), 'id', null), 'an answer with no id');
+  rejected(changed(countingLine(), 'duration_ms', null), 'an answer with no duration');
+});
+
+test('validateLine rejects a field outside the allowed list at any depth', () => {
+  accepted(changed(countingLine(), 'value', { times: 1, durations_ms: [1, 2.5] }), 'allowed keys');
+  rejected(changed(countingLine(), 'value.label', 'x'), 'a label');
+  rejected(changed(countingLine(), 'value', { times: { title: 1 } }), 'a key one level down');
+  rejected(changed(countingLine(), 'value', { times: [[{ text: 1 }]] }), 'a key inside a list');
+  rejected(changed(countingLine(), 'value', 'words'), 'a value that is no object');
+  rejected(changed(countingLine(), 'token', 'x'), 'an unknown field of the line');
+  for (const name of ['label', 'title', 'text', 'token']) assert.ok(!ALLOWED_FIELDS.includes(name), name);
+});
+
+test('validateLine rejects a string under a key that holds none, and a sentence under one that may', () => {
+  for (const key of VALUE_STRING_KEYS) assert.ok(ALLOWED_FIELDS.includes(key), key);
+  rejected(changed(countingLine(), 'value.landed', 'twenty'), 'a string under a number key');
+  rejected(changed(countingLine(), 'value.times', ['a']), 'a string in a list under a number key');
+  rejected(changed(countingLine(), 'value.target', 'x'.repeat(121)), 'a long string');
+  accepted(changed(countingLine(), 'value.target', 'x'.repeat(120)), 'a string of 120');
+  rejected(changed(countingLine(), 'value.target', 'Hello from the owner'), 'a sentence');
+});
+
+test('detail is one word, or an Apple error domain and a number', () => {
+  for (const detail of [null, 'no_answer', 'xct_issue:1', 'setDoesNotHandleUIInterruptions:', 'NSUnknownKeyException', 'x'.repeat(80),
+    'com.apple.dt.xctest.automation-support.error:13', 'com.apple.dt.XCTest.XCTFuture:-1000']) {
+    accepted(changed(countingLine(), 'detail', detail), `detail ${detail}`);
+  }
+  for (const detail of ['two words', 'x'.repeat(81), '', 'org.example.error:3', 'com.apple.error', 'com.apple.error:x', 'a.b', 'com.apple.error:1 more', 7]) {
+    rejected(changed(countingLine(), 'detail', detail), `detail ${detail}`);
+  }
+});
+
+test('validateLine rejects a device id, a UUID and an address anywhere', () => {
+  const secrets = {
+    udid: '00008150-' + '001A2B3C4D5E6F70',
+    'old udid': 'a1b2c3d4e5'.repeat(4),
+    uuid: '6F9619FF-8B86-D011-B42D-' + '00C04FC964FF',
+    ipv4: '192.168.' + '1.20',
+    'ipv4 with a port': '10.0.' + '0.7:18443',
+    ipv6: 'fe80::1c2a:3bff:' + 'fe4d:5e6f',
+    'a hardware address': 'a4:83:e7:' + '12:34:56',
+  };
+  for (const [name, secret] of Object.entries(secrets)) {
+    for (const path of ['value.target', 'detail', 'part', 'cmd', 'evidence.model', 'evidence.os_build', 'evidence.runner_build']) {
+      rejected(changed(countingLine(), path, secret), `${name} in ${path}`);
+    }
+    const reasons = validateLine(changed(countingLine(), 'value.target', secret)).join(' ');
+    assert.ok(!reasons.includes(secret), `the reason repeats the ${name}`);
+  }
+});
+
+test('null is accepted for the evidence of a mac or owner line, and for four fields of any line', () => {
+  const mac = buildMacLine({ cmd: 'mac:details', source: 'mac', status: 'value' }, { lines: [] });
+  accepted(mac, 'a mac line with nulls');
+  accepted({ ...mac, source: 'owner', cmd: 'observe' }, 'an owner line with nulls');
+  const free = ['model', 'debugger', 'minutes_since_restart', 'screen_recording_active'];
+  for (const field of EVIDENCE_FIELDS) {
+    const line = changed(countingLine(), `evidence.${field}`, null);
+    if (free.includes(field)) accepted(line, `${field} may be null`);
+    else rejected(line, `${field} null in an answer`);
+  }
+});
+
+test('counts holds for a line that meets every condition, and for none that misses one', () => {
+  const line = countingLine();
+  assert.equal(counts(line), true);
+  assert.equal(counts({ ...line, source: 'journal' }), true);
+  const misses = {
+    'evidence.environment': 'simulator',
+    'evidence.launched_by': 'devicectl-launch',
+    'evidence.install_method': 'xcodebuild',
+    'evidence.cable': 'attached',
+    'evidence.debugger': true,
+    'evidence.start_method': 'xcodebuild',
+    'evidence.build_variant': 'embedded',
+  };
+  for (const [path, value] of Object.entries(misses)) {
+    const missed = changed(line, path, value);
+    accepted(missed, path);
+    assert.equal(counts(missed), false, path);
+  }
+  assert.equal(counts(changed(line, 'evidence.debugger', null)), false, 'a null counts');
+  assert.equal(counts(changed(line, 'evidence.model', undefined)), false, 'a broken line counts');
+});
+
+test('counts reads the counted build variant', () => {
+  for (const variant of ['embedded', 'resigned', 'resigned_free', 'link']) {
+    assert.equal(counts(changed(countingLine(), 'evidence.build_variant', variant)), false, variant);
+  }
+  const embedded = changed(countingLine(), 'evidence.build_variant', 'embedded');
+  assert.equal(counts(embedded, { countedVariant: 'embedded' }), true);
+  assert.equal(counts(countingLine(), { countedVariant: 'embedded' }), false);
+});
+
+test('a mac or owner line never counts', () => {
+  for (const source of ['mac', 'owner']) {
+    const line = buildMacLine(
+      { cmd: source === 'mac' ? 'mac:details' : 'observe', source, status: 'value' },
+      { lines: [buildLine(hello(), { labels: COUNTING_LABELS })] },
+    );
+    accepted(line, source);
+    assert.equal(counts(line), false, source);
+  }
+});
+
+test('appendResult writes one line with the next seq and the time', () => {
+  withFolder((folder) => {
+    const file = join(folder, 'device', 'first-a.jsonl');
+    const options = { deviceRoot: join(folder, 'device') };
+    const before = Date.now();
+    assert.equal(appendResult(file, countingLine(), options).seq, 1);
+    assert.equal(appendResult(file, countingLine({ rseq: 5 }), options).seq, 2);
+    const text = readFileSync(file, 'utf8');
+    assert.ok(text.endsWith('\n'));
+    assert.equal(text.split('\n').length, 3);
+    const lines = readResults(file);
+    assert.deepEqual(lines.map((line) => line.seq), [1, 2]);
+    assert.ok(Date.parse(lines[0].at) >= before - 1000 && Date.parse(lines[0].at) <= Date.now() + 1000);
+    for (const line of lines) accepted(line, 'a written line');
+    assert.throws(() => appendResult(file, changed(countingLine(), 'evidence.model', undefined), options), /model/);
+    assert.equal(readResults(file).length, 2, 'a rejected line was written');
+  });
+});
+
+test('appendResult keeps device lines and simulator lines apart', () => {
+  withFolder((folder) => {
+    const deviceRoot = join(folder, 'device');
+    const simulator = buildLine(answer({ evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS });
+    appendResult(join(folder, 'sim', 'smoke.jsonl'), simulator, { deviceRoot });
+    assert.throws(() => appendResult(join(deviceRoot, 'smoke.jsonl'), simulator, { deviceRoot }), /simulator/);
+    assert.throws(() => appendResult(join(folder, 'sim', 'first-a.jsonl'), countingLine(), { deviceRoot }), /device/);
+    assert.throws(() => appendResult(join(folder, 'device-2', 'first-a.jsonl'), countingLine(), { deviceRoot }), /device/);
+
+    // A link to the folder is the folder.
+    mkdirSync(deviceRoot, { recursive: true });
+    symlinkSync(deviceRoot, join(folder, 'elsewhere'));
+    assert.throws(() => appendResult(join(folder, 'elsewhere', 'smoke.jsonl'), simulator, { deviceRoot }), /simulator/);
+
+    // The default is spike/results/. Nothing may be written there by a test.
+    assert.throws(() => appendResult(join(trackedResults, 'never.jsonl'), simulator), /simulator/);
+    assert.throws(() => appendResult(join(folder, 'first-a.jsonl'), countingLine()), /device/);
+    assert.equal(existsSync(join(trackedResults, 'never.jsonl')), false);
+  });
+});
+
+test('readResults reads a file or a folder, and names the place of a broken line', () => {
+  withFolder((folder) => {
+    const options = { deviceRoot: folder };
+    appendResult(join(folder, 'b.jsonl'), countingLine(), options);
+    appendResult(join(folder, 'a.jsonl'), countingLine({ run: '11111111' }), options);
+    writeFileSync(join(folder, 'notes.json'), '{}');
+    assert.equal(readResults(folder).length, 2);
+    assert.deepEqual(readResults(join(folder, 'none.jsonl')), []);
+    writeFileSync(join(folder, 'c.jsonl'), '{"run":\n');
+    assert.throws(() => readResults(folder), /c\.jsonl:1/);
+  });
+});
+
+test('a line is known by run and rseq together, and the lines of a run stand by rseq', () => {
+  const line = (run, rseq, source = 'socket') => ({ run, rseq, source });
+  const lines = [line('aaaaaaaa', 0), line('aaaaaaaa', 3), line('bbbbbbbb', 0), line(null, null, 'mac'), line('bbbbbbbb', 3),
+    line('aaaaaaaa', 2, 'journal'), line('aaaaaaaa', 3, 'journal')];
+  assert.deepEqual(
+    inOrder(lines).map(({ run, rseq, source }) => `${run?.[0] ?? '-'}${rseq ?? '-'}${source[0]}`),
+    ['a0s', 'a2j', 'b0s', '--m', 'b3s', 'a3s'],
+  );
+});
+
+test('median and percentile90 match fixed vectors', () => {
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+  assert.equal(median([10, 9, 100]), 10);
+  assert.equal(percentile90([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 9);
+  assert.equal(percentile90([20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]), 18);
+  assert.equal(percentile90([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), 10);
+  assert.equal(percentile90([5]), 5);
+  assert.equal(median([]), null);
+  assert.equal(percentile90([]), null);
+});
+
+test('COMMANDS holds the 56 names of the catalogue', () => {
+  const catalogue = `
+    evidence set_apps open_fixture fixture_state show_status fail_on_purpose sleep stop
+    start_report background_survival pairing_route
+    alive_sample storage_sample call_closed_app long_run
+    session_probe session_cycle invalidation_watch
+    read_tree read_series web_content stable_key
+    act_series multi_point_path press_key type_cell type_run screenshot_cost
+    lock_probe lock_now read_while_locked wake
+    notify_authorize notify_post notify_wait notify_own_tree notify_stale notify_timed
+    share_probe share_file share_key loopback_test
+    wire_report ping_hold wrong_pin_check local_network_alert
+    battery_sample loop_ten_minutes
+    front_app switch_series launch_app app_list_probe probe_cost
+    surface_read surface_touch interruption_auto_press`.trim().split(/\s+/);
+  assert.equal(catalogue.length, 56);
+  assert.deepEqual(Object.keys(COMMANDS).sort(), [...catalogue].sort());
+  assert.ok(!('hello' in COMMANDS) && !('probe_all' in COMMANDS));
+  const rows = ['meta', ...ROWS.map((row) => row.id)];
+  for (const [name, command] of Object.entries(COMMANDS)) {
+    assert.ok(rows.includes(command.row), `${name}: row ${command.row}`);
+    assert.ok(command.part === null || typeof command.part === 'string', `${name}: part`);
+    assert.ok(command.sim.length > 0 && command.sim.every((status) => STATUSES.includes(status)), `${name}: sim`);
+  }
+  const rehearsalOnly = Object.keys(COMMANDS).filter((name) => COMMANDS[name].rehearsal_only);
+  assert.deepEqual(rehearsalOnly.sort(), ['fail_on_purpose', 'fixture_state', 'ping_hold', 'read_tree', 'type_cell']);
+});
+
+test('ROWS holds S1 to S17, and P_CHECKS holds P0 to P18 as DEVICE-GAP.md lists them', () => {
+  assert.deepEqual(ROWS.map((row) => row.id), Array.from({ length: 17 }, (_, i) => `S${i + 1}`));
+  assert.deepEqual(ROWS.map((row) => row.requirement), Array.from({ length: 17 }, (_, i) => `DT-S${String(i + 1).padStart(2, '0')}`));
+  for (const row of ROWS) {
+    const names = row.parts.map(({ part }) => part);
+    assert.equal(new Set(names).size, names.length, `${row.id} names a part twice`);
+    for (const { by } of row.parts) assert.ok(['runner', 'owner', 'mac', 'conditional'].includes(by), `${row.id}: ${by}`);
+  }
+  assert.deepEqual(P_CHECKS.map((check) => check.id), Array.from({ length: 19 }, (_, i) => `P${i}`));
+  const gap = readFileSync(new URL('../../DEVICE-GAP.md', import.meta.url), 'utf8');
+  for (const { id, requirement, check } of P_CHECKS) assert.ok(gap.includes(`| ${id} | ${requirement} | ${check} |`), id);
+});
