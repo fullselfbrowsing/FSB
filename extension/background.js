@@ -3957,25 +3957,6 @@ class PageLoadWatcher {
       return { success: false, error: error.message };
     }
   }
-
-  /**
-   * Quick check if page appears ready (non-blocking)
-   * @param {number} tabId - Tab to check
-   * @returns {Promise<Object>}
-   */
-  async checkPageReady(tabId) {
-    try {
-      const response = await Promise.race([
-        chrome.tabs.sendMessage(tabId, { action: 'checkPageReady' }, { frameId: 0 }),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Check timeout')), 1000)
-        )
-      ]);
-      return response || { success: false, isReady: false };
-    } catch {
-      return { success: false, isReady: false };
-    }
-  }
 }
 
 // Global PageLoadWatcher instance
