@@ -3979,7 +3979,10 @@ function renderConsentOriginList(envelope, auditOrigins, observations) {
     if (typeof o === 'string' && o) originSet[o] = true;
   });
   const observationByOrigin = new Map((observations || []).map(entry => [entry.origin, entry]));
-  observationByOrigin.forEach((_entry, origin) => { originSet[origin] = true; });
+  // A row says that FSB acted on the site. A site that could only be observed gets
+  // none. One with observation on keeps its row after the audit log is cleared, so
+  // that it can be switched off.
+  observationByOrigin.forEach((entry, origin) => { if (entry.enabled) originSet[origin] = true; });
   const origins = Object.keys(originSet);
 
   // Clear previously-rendered rows (keep the empty-state node).

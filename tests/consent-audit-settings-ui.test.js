@@ -21,13 +21,17 @@
  *     auditExportBtn/auditClearBtn with Export Log/Clear Log, NO secret column),
  *   - wiring (cacheElements ids, click handlers on export+clear, storage.onChanged),
  *   - legal (Legal & Service Policy, LEGAL.md, the privacy policy, blocked services),
- *   - no emoji anywhere in the new surface.
+ *   - no emoji anywhere in the new surface,
+ *   - the per-origin list, run for real: a site gets a row only when FSB acted on it
+ *     or the user set something for it.
  *
  * Run: node tests/consent-audit-settings-ui.test.js
  */
 
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
+const { createDocument } = require('./helpers/mini-dom');
 
 let passed = 0;
 let failed = 0;
@@ -150,6 +154,43 @@ function ok(cond, msg) {
   const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}️]/u;
   ok(sectionBlock.length === 0 || !EMOJI_RE.test(sectionBlock),
     'no emoji characters in the consent-audit section markup');
+
+  // ---- Which sites get a row (options.js renderConsentOriginList, run on the shipped markup) ----
+  // The panel says "Every site FSB acts on appears here". The origins whose
+  // recipes can be observed are known before FSB has acted on any site.
+  const listHtml = html.match(/<div class="session-list" id="consentOriginList">[\s\S]*?<\/div>\s*<\/div>/)[0];
+  const rowHtml = html.match(/<template id="consentOriginRowTemplate">([\s\S]*?)<\/template>/)[1];
+  const renderSource = opts.slice(opts.indexOf('function renderConsentOriginList('), opts.indexOf('// Paint the global "Default for new sites"'));
+  const rowsFor = (policies, audited, observations) => {
+    const page = createDocument(listHtml);
+    const list = page.getElementById('consentOriginList');
+    const emptyState = page.getElementById('consentOriginEmptyState');
+    const append = list.appendChild.bind(list);
+    list.appendChild = (fragment) => append(fragment.querySelector('.consent-origin-row'));
+    const context = vm.createContext({
+      elements: { consentOriginList: list, consentOriginEmptyState: emptyState, consentOriginRowTemplate: { content: { cloneNode: () => createDocument(rowHtml) } } },
+      fsbUiLine: (text) => text,
+      fsbUiSet: () => {}
+    });
+    vm.runInContext(renderSource, context, { filename: 'extension/ui/options.js' });
+    context.renderConsentOriginList({ policies, defaultMode: 'auto' }, audited, observations);
+    return {
+      empty: emptyState.style.display !== 'none',
+      rows: list.querySelectorAll('.consent-origin-row').map((row) => ({
+        origin: row.dataset.origin,
+        toggle: !row.querySelector('.consent-observation-toggle').hidden,
+        on: row.querySelector('.consent-observation-input').checked
+      }))
+    };
+  };
+  const same = (actual, expected, msg) => ok(JSON.stringify(actual) === JSON.stringify(expected), msg + (JSON.stringify(actual) === JSON.stringify(expected) ? '' : ' (got ' + JSON.stringify(actual) + ')'));
+  const A = 'https://app.asana.com';
+  const B = 'https://gitlab.com';
+  const observable = (on) => [A, B].map((origin) => ({ origin, enabled: origin === on, stale: false }));
+  same(rowsFor({}, [], observable()), { empty: true, rows: [] }, 'a fresh install lists no site and keeps the "No sites yet." message');
+  same(rowsFor({}, [B], observable()), { empty: false, rows: [{ origin: B, toggle: true, on: false }] }, 'a site FSB acted on gets a row, with the observation switch');
+  same(rowsFor({ [A]: { mode: 'off' } }, [], observable()), { empty: false, rows: [{ origin: A, toggle: true, on: false }] }, 'so does a site the user set a policy for');
+  same(rowsFor({}, [], observable(A)), { empty: false, rows: [{ origin: A, toggle: true, on: true }] }, 'a site with observation on keeps its row once the audit log is cleared, so it can be switched off');
 
   console.log('\nPASS=' + passed + ' FAIL=' + failed);
   if (failed > 0) process.exit(1);
