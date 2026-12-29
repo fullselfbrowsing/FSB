@@ -1187,6 +1187,23 @@ Run on the Android 15 emulator on 2026-12-27, with the debug app and this reposi
 4. The same request by voice: FSB ends the task and says what you have to tap. On Complimentary Credits it says nothing of a picture.
 5. A map or a game, tapped with `click_at` where nothing happens: the note comes, and the agent goes on by its screenshots.
 
+## Quick task 261229-u7k: where a link leads
+
+Not run on a phone or an emulator. Chrome's own code says that it puts the address on a link, an image and a video (`AccessibilityNodeInfo.targetUrl`), and the app's tests give it such nodes. Whether a phone's Chrome does so everywhere is left to see.
+
+**To check by hand on a phone,** after installing a build of this source, with an agent paired:
+
+1. A web page in Chrome: `get_attribute` with `href` on a link answers its address, and with `src` on a picture the picture's. `get_dom_snapshot` carries both.
+2. A picture that is a link, such as a product in a shop's list: its line is the link's, and it answers `href` and `src`.
+3. The same for a link far below the screen, and for a page opened inside another app (a Custom Tab).
+4. A video: whether `src` answers at all. Chrome's code gives a video an address, and nothing has shown one yet.
+5. A link whose address has letters outside ASCII, such as a Wikipedia article in another script: Chrome is expected to hand it over percent-encoded. If it does not, the address reads as empty, and the rule on characters has to change.
+6. A phone link written with spaces, `tel:+44 20 7946 0958`: whether Chrome hands the spaces over.
+7. A sign-in mail with a link such as `/verify?code=123456`, and one whose text says "Your code is 123456" above a link `/confirm/123456`: both read as empty.
+8. After a login filled from the vault, a link that holds the user name: `href` reads as empty.
+9. By voice: "Where does the first link on this page lead?" The voice agent reads it with `get_attribute`.
+10. Samsung Internet and Edge: whether they mark addresses as Chrome does.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
