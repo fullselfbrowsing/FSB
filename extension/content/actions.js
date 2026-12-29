@@ -53,19 +53,78 @@
       ? element.value : element.innerText);
   }
 
-  // Whether `held` is the text `asked` as a page rewrites it while it is
-  // typed: letters in another case, and spaces, hyphens, brackets, slashes,
-  // currency signs and thousands commas added or dropped. Every other
-  // character must match in order, and so must a leading minus. A dot is
-  // never dropped, so "1.5" is not "15". Old text that stayed, text cut
-  // short and a suggestion taken instead do not match either.
+  // Whether `held` is plainly the text `asked` in another dress, as a page
+  // rewrites text while it is typed. A wrong yes is a false success: it ends
+  // the caller's checking and lets Enter follow. So every doubt is a no, and
+  // the caller then answers "outcome unknown", which costs one more read.
+  //
+  // The page may change the case of letters and the marks around them:
+  // spaces, hyphens, round brackets, slashes, currency signs, and the commas
+  // of a number written in thousands. Every other character must match in
+  // order, so "1.5" is not "15", and old text that stayed, text cut short
+  // and a suggestion taken instead do not match. On top of that:
+  // - A minus sign stands in the same place on both sides. A hyphen is a
+  //   minus unless it joins two groups: right after a letter, a digit or a
+  //   closing bracket, with more text after it. Brackets around the whole
+  //   text are a minus as well, as in "(5)".
+  // - When both sides carry a currency sign, it is the same sign.
+  // - Text typed in groups keeps its groups: "1/2/1990" is not "12/19/90".
+  //   Only text typed as one bare run, with no mark in it, may be grouped
+  //   as the page likes ("5551234567" as "(555) 123-4567").
+  // - Between the same groups, hyphens, slashes and brackets change only in
+  //   a plain number ("555-123-4567" as "(555) 123-4567"), never in words,
+  //   emails or links.
+  // - Groups are joined into one run in two cases only. A plain number of
+  //   seven or more digits whose groups are all two or more characters long:
+  //   "555-123-4567" as "5551234567", but not "12/3" as "123", nor
+  //   "10/5/2025" as "1052025", where the day can no longer be told from the
+  //   month. And spaces dropped next to a letter: "SW1A 1AA" as "SW1A1AA".
   function isReformattedText(asked, held) {
-    const bare = (text) => String(text ?? '').toLowerCase()
-      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
-      .replace(/[\s\-()\/\p{Sc}]/gu, '');
-    const negative = (text) => /^\s*-/.test(String(text ?? ''));
-    const wanted = bare(asked);
-    return /[\p{L}\p{N}]/u.test(wanted) && wanted === bare(held) && negative(asked) === negative(held);
+    const read = (text) => {
+      // A number is written in thousands when one to three digits that do
+      // not start with 0 are followed by full groups of three. So "0,125"
+      // and "1,2345" keep their comma, and "1234,567" does too.
+      let commas = false;
+      const parts = String(text ?? '').toLowerCase().replace(/[\d.,]+/g, (number) => {
+        if (!/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(number)) return number;
+        commas = true;
+        return number.replace(/,/g, '');
+      }).split(/([\s\-()\/\p{Sc}]+)/u);
+      // The groups stand at the even places, the marks around them at the odd ones.
+      const groups = parts.filter((part, at) => at % 2 === 0 && part);
+      // Each minus sign, as the count of kept characters in front of it.
+      const minus = [];
+      let kept = 0;
+      parts.forEach((part, at) => {
+        if (at % 2 === 0) { kept += part.length; return; }
+        for (let i = part.indexOf('-'); i >= 0; i = part.indexOf('-', i + 1)) {
+          const joins = (i ? part[i - 1] === ')' : /[\p{L}\p{N}]$/u.test(parts[at - 1])) && parts[at + 1];
+          if (!joins) minus.push(kept);
+        }
+      });
+      // The text with each group as "x" and only hyphens, slashes and brackets left around them.
+      const hard = parts.map((part, at) => (at % 2 ? part.replace(/[\s\p{Sc}]/gu, '') : part && 'x')).join('');
+      // Whether nothing but spaces on one line parts the groups, each next to a letter.
+      const spaced = parts.every((part, at) => at % 2 === 0 || !parts[at - 1] || !parts[at + 1]
+        || (/^[^\S\r\n]+$/.test(part) && (/\p{L}$/u.test(parts[at - 1]) || /^\p{L}/u.test(parts[at + 1]))));
+      return { groups, bare: groups.join(''), minus: minus.join(), hard, spaced, commas,
+        wrapped: /^-?\(.*\)-?$/.test(hard), money: (String(text ?? '').match(/\p{Sc}/gu) || []).join('') };
+    };
+    const a = read(asked);
+    const h = read(held);
+    if (!/[\p{L}\p{N}]/u.test(a.bare) || a.bare !== h.bare) return false;
+    if (a.minus !== h.minus || a.wrapped !== h.wrapped) return false;
+    if (a.money && h.money && a.money !== h.money) return false;
+    const number = /^\+?\d+$/.test(a.bare);
+    // The same groups, with other marks around them.
+    if (a.groups.join(' ') === h.groups.join(' ')) return number || a.hard === h.hard;
+    // One bare run, grouped by the page.
+    if (a.groups.length === 1) return a.hard === 'x' && !a.money && !a.commas;
+    // Other groups than the typed ones, or the typed groups read as one amount.
+    if (h.groups.length > 1 || h.commas) return false;
+    // The typed groups joined into one run.
+    if (number) return a.bare.replace('+', '').length >= 7 && a.groups.every((group) => group.length > 1);
+    return a.spaced && a.hard.replace(/x+/g, 'x') === h.hard;
   }
 
   // Whether a field type_text filled can answer on its text: a plain input
@@ -3832,7 +3891,10 @@ const tools = {
         const chipEl = element.closest('[role="list"], .fX, .afV')?.querySelector(
           '.vR, [data-hovercard-id], [data-name], .afX'
         );
-        const fieldCleared = finalCheck.trim() === '' || !finalCheck.includes(params.text);
+        // A page that rewrote the address never holds the typed text, so
+        // there the field is compared with what it held before the Tab.
+        const fieldCleared = finalCheck.trim() === ''
+          || !finalCheck.includes(reformatted ? insertionCheck : params.text);
         if (chipEl || fieldCleared) {
           logger.debug('Recipient chip detected or field cleared after Tab, treating as success', {
             sessionId: FSB.sessionId, chipFound: !!chipEl, fieldCleared
