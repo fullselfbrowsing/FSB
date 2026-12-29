@@ -66,8 +66,11 @@ function extractBackgroundRouter() {
   const endMarker = '\nchrome.runtime.onMessage.addListener(fsbHandleRuntimeMessage);';
   const start = backgroundSource.indexOf(startMarker);
   const end = backgroundSource.indexOf(endMarker, start);
+  const handlerStart = backgroundSource.indexOf('function fsbOnGetMcpClients(');
+  const handlerEnd = backgroundSource.indexOf('\nfunction ', handlerStart);
   assert.ok(start >= 0 && end > start, 'background router source can be extracted');
-  return backgroundSource.slice(start, end);
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, 'getMcpClients handler source can be extracted');
+  return backgroundSource.slice(handlerStart, handlerEnd) + '\n' + backgroundSource.slice(start, end);
 }
 
 function extractInternalDispatcher() {

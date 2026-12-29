@@ -1875,3 +1875,49 @@ async function fsbReplayCleanupFailedRecovery(replaySessionId, session, owned, c
   }
   return ownershipReleased;
 }
+
+function fsbOnGetPendingMcpReplayApprovals(request, sender, sendResponse) {
+  if (!fsbReplayIsTrustedUiSender(sender)) {
+    sendResponse({ success: false, error: 'Replay approvals require the extension UI' });
+    return;
+  }
+  (async () => {
+    try {
+      sendResponse({ success: true, approvals: await fsbReadPendingMcpReplayApprovals() });
+    } catch (error) {
+      sendResponse({ success: false, error: error?.message || String(error) });
+    }
+  })();
+  return true;
+}
+
+function fsbOnApproveMcpReplay(request, sender, sendResponse) {
+  if (!fsbReplayIsTrustedUiSender(sender)) {
+    sendResponse({ success: false, error: 'Replay approval requires the extension UI' });
+    return;
+  }
+  (async () => {
+    try {
+      sendResponse(await fsbApprovePendingMcpReplay(request, sender));
+    } catch (error) {
+      sendResponse({ success: false, error: error?.message || String(error) });
+    }
+  })();
+  return true;
+}
+
+function fsbOnCancelMcpReplay(request, sender, sendResponse) {
+  if (!fsbReplayIsTrustedUiSender(sender)) {
+    sendResponse({ success: false, error: 'Replay cancellation requires the extension UI' });
+    return;
+  }
+  (async () => {
+    try {
+      await fsbRemovePendingMcpReplayApproval(request.requestId);
+      sendResponse({ success: true });
+    } catch (error) {
+      sendResponse({ success: false, error: error?.message || String(error) });
+    }
+  })();
+  return true;
+}

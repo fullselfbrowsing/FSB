@@ -4,7 +4,7 @@
  * The code of the extension's service worker, as one text.
  *
  * Some of extension/background.js lives in files of its own under
- * extension/background/. Each is loaded from the line its statements stood on:
+ * extension/background/. Each is loaded by a line of its own:
  *
  *   importScripts('background/delegation.js'); // in place: its statements keep their turn
  *

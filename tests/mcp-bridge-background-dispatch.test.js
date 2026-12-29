@@ -855,7 +855,10 @@ function buildMcpClientsRuntimeHarness({ readCachedImpl, refreshImpl }) {
   const start = backgroundSource.indexOf(startMarker);
   const end = backgroundSource.indexOf(endMarker, start);
   if (start < 0 || end <= start) throw new Error('runtime handler extraction markers missing');
-  const handlerSource = backgroundSource.slice(start, end);
+  const handlerSource = [
+    'function fsbOnGetMcpClients(request, sender, sendResponse) {',
+    'function fsbOnRefreshMcpCompatibility(request, sender, sendResponse) {'
+  ].map((anchor) => extractNamedFunctionSource(backgroundSource, anchor)).concat(backgroundSource.slice(start, end)).join('\n');
   const context = {
     chrome: { runtime: { id: 'mcp-clients-runtime-extension' } },
     armMcpBridge() {},
@@ -2533,7 +2536,9 @@ function buildPairingRuntimeHarness(reloadImpl) {
   const start = backgroundSource.indexOf(startMarker);
   const end = backgroundSource.indexOf(endMarker, start);
   if (start < 0 || end <= start) throw new Error('runtime handler extraction markers missing');
-  const handlerSource = backgroundSource.slice(start, end);
+  const handlerSource = extractNamedFunctionSource(
+    backgroundSource, 'function fsbOnReloadMcpBridgePairing(request, sender, sendResponse) {'
+  ) + '\n' + backgroundSource.slice(start, end);
   const calls = [];
   const context = {
     chrome: { runtime: { id: 'pairing-runtime-extension' } },
@@ -3400,17 +3405,15 @@ function runSourceContractCase() {
   assert(backgroundSource.includes('mcpBridgeClient.reloadPairingAndReconnect()'), 'background.js delegates pairing reload directly to the bridge client');
   assert(!/chrome\.runtime\.sendMessage\s*\(\s*\{\s*action\s*:\s*['"]reloadMcpBridgePairing['"]/.test(backgroundSource),
     'background.js never self-sends the pairing reload action');
-  const grokAuthBeginCase = backgroundSource.slice(
-    backgroundSource.indexOf("case 'beginGrokBuildAuth':"),
-    backgroundSource.indexOf("case 'logoutGrokBuildAuth':")
+  const grokAuthBeginCase = extractNamedFunctionSource(
+    backgroundSource, 'function fsbOnBeginGrokBuildAuth(request, sender, sendResponse) {'
   );
   assert(grokAuthBeginCase.includes('fsbBroadcastGrokAuthProgress(progress)'),
     'Grok OAuth still broadcasts the validated continuation URL to the provider panel');
   assert(!grokAuthBeginCase.includes('chrome.tabs.create'),
     'Grok OAuth leaves native browser opening to the CLI so one Connect click creates one tab');
-  const grokAuthLogoutCase = backgroundSource.slice(
-    backgroundSource.indexOf("case 'logoutGrokBuildAuth':"),
-    backgroundSource.indexOf("case 'testAgentProviderConnection':")
+  const grokAuthLogoutCase = extractNamedFunctionSource(
+    backgroundSource, 'function fsbOnLogoutGrokBuildAuth(request, sender, sendResponse) {'
   );
   assert(grokAuthLogoutCase.includes('fsbSafeGrokLogoutResponse(value)'),
     'disconnect reads the exact logout payload rather than the plain auth-state shape');

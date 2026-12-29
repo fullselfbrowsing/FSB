@@ -104,14 +104,8 @@ const openReplay = functionBody(controller, 'openReplay');
 const approveReplay = functionBody(controller, 'approveReplay');
 const offerReplay = functionBody(controller, 'offerReplay');
 const drawReplay = functionBody(card, 'drawReplay');
-const approveReplayCase = background.slice(
-  background.indexOf("case 'approveMcpReplay':"),
-  background.indexOf("case 'cancelMcpReplay':")
-);
-const cancelReplayCase = background.slice(
-  background.indexOf("case 'cancelMcpReplay':"),
-  background.indexOf("case 'replaySession':")
-);
+const approveReplayCase = functionBody(background, 'fsbOnApproveMcpReplay');
+const cancelReplayCase = functionBody(background, 'fsbOnCancelMcpReplay');
 const replayData = logger.slice(
   logger.indexOf('async getReplayData('),
   logger.indexOf('async exportHumanReadable(')
