@@ -196,10 +196,10 @@ const REQUIRED_REASON_APIS = {
     // closes the storage to page scripts (utils/page-settings-host.js, both
     // decision 0075). Then one of each for every part of the worker in
     // extension/background/, which background.js loads at the line it was cut from.
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 232,
-      'extension/background.js still has exactly 232 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 230,
-      'extension/background.js still has exactly 230 script-import call sites');
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 233,
+      'extension/background.js still has exactly 233 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 231,
+      'extension/background.js still has exactly 231 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');
