@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
+import { COMMANDS } from '../harness/rows.mjs';
 import { serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
@@ -662,4 +663,11 @@ test('stop without a harness does nothing, and never touches a process of anothe
       assert.ok(!existsSync(pidFile), text);
     }
   });
+});
+
+test('the runner knows every command of the catalogue and no other', () => {
+  const source = readFileSync(join(spike, 'Runner', 'Commands.swift'), 'utf8');
+  const [, body] = /enum CommandName: String, Codable, CaseIterable, Sendable \{([^}]*)\}/.exec(source);
+  const names = [...body.replace(/\/\/.*$/gm, '').matchAll(/[a-z][a-z0-9_]+/g)].map(([name]) => name).filter((name) => name !== 'case');
+  assert.deepEqual(names.sort(), Object.keys(COMMANDS).sort());
 });
