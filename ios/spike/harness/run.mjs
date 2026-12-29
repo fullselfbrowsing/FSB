@@ -411,10 +411,10 @@ class Sitting {
       known.goneSince = null;
       this.reconnected(known, hello);
     } else if (this.early?.run === run) {
-      this.early.hellos.push(hello);
+      this.early.said.push(hello);
     } else {
       this.placeEarly(); // A newer process: the one before it is no more.
-      const start = { run, method: evidence?.start_method, began: Date.now() - evidence?.process_age_s * 1000, hellos: [hello] };
+      const start = { run, method: evidence?.start_method, began: Date.now() - evidence?.process_age_s * 1000, said: [hello] };
       if (this.openWait) this.judge(start);
       else if (this.step) this.place(start);
       else this.early = start;
@@ -488,12 +488,15 @@ class Sitting {
   }
 
   /** Writes a start, and what the same process said since. */
-  enter({ run, hellos }, labels) {
-    const [first, ...again] = hellos;
+  enter({ run, said }, labels) {
+    const [first, ...since] = said;
     const runner = this.know(run, first.evidence, labels);
     runner.goneSince = run === this.connected ? null : Date.now();
     this.writeHello(first, labels, { row: 'S1', part: 'start' });
-    for (const hello of again) this.writeHello(hello, labels, { row: 'meta', part: 'reconnect' });
+    for (const message of since) {
+      if (message.cmd === 'hello') this.writeHello(message, labels, { row: 'meta', part: 'reconnect' });
+      else this.take(message, runner);
+    }
     return runner;
   }
 
@@ -518,11 +521,14 @@ class Sitting {
 
   onMessage(message) {
     const runner = this.runners.get(this.connected);
-    if (!runner) return; // Its start is not written, so its answer to `stop` is not either.
-    if (message.cmd === 'hello' || message.run !== runner.run) {
-      this.print(`${runner.run} sent what is no answer`);
-      return;
-    }
+    if (message.cmd === 'hello' || message.run !== this.connected) this.print(`${this.connected} sent what is no answer`);
+    else if (runner) this.take(message, runner);
+    else if (this.early?.run === this.connected) this.early.said.push(message);
+    // The start of any other runner is not written, so its answer to `stop` is not either.
+  }
+
+  /** Writes a line of a runner whose start is written, and ends the step in hand when it is its answer. */
+  take(message, runner) {
     if (this.isRepeated(message)) return;
     const written = this.write(message, runner, this.homes.get(`${runner.run} ${message.id}`));
     if (message.cmd === 'stop' && written.status === 'value') runner.hasStopped = true;

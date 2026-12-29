@@ -438,6 +438,28 @@ test('a start that is quicker than its wait is taken by it', async (t) => {
   assert.deepEqual(runners.map((runner) => runner.names()), [['evidence', 'stop'], ['read_tree', 'stop']]);
 });
 
+test('lines right behind a hello that comes between the steps are written under its start', async (t) => {
+  let sitting;
+  let runner;
+  sitting = await startSitting(t, {
+    script: [{ ...ICON, allow_running: true }, { cmd: 'evidence' }],
+    // The runner of the night finds a harness again, which is still at its sound check.
+    onSay: async () => {
+      await until(() => sitting, 'the sitting');
+      runner = await sitting.runner({ startedAt: Date.now() - 3_600_000 }).dial();
+      for (const cmd of ['alive_sample', 'long_run']) runner.send({ id: 12, cmd });
+      runner.drop();
+      await runner.dial();
+      runner.send({ id: 12, cmd: 'storage_sample' });
+      await until(() => sitting.printed.filter((text) => text.includes(runner.run)).length === 2, 'both hellos');
+    },
+  });
+  assert.equal(await sitting.code, 0);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), ['hello value', 'alive_sample value', 'long_run value', 'hello value', 'storage_sample value', 'evidence value']);
+  for (const line of lines) assert.deepEqual([line.run, line.rseq, labelsOf(line)], [runner.run, lines.indexOf(line), COUNTING_LABELS]);
+});
+
 test('a runner that the results file knows says hello again as a reconnect', async (t) => {
   const run = '5a5a5a5a';
   await withFolder(async (folder) => {
