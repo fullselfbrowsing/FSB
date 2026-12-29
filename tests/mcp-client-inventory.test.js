@@ -41,6 +41,11 @@ function failingError(code) {
   return error;
 }
 
+/** What Node throws when the system refuses to start a file. */
+function launchError(code) {
+  return Object.assign(new Error(`spawn ${code}`), { code, syscall: 'spawn' });
+}
+
 function requiredInventoryPlatforms(extra = {}) {
   return {
     'claude-code': fakePlatform('Claude Code'),
@@ -183,14 +188,14 @@ async function main() {
         execFile: (file, args, options, callback) => {
           calls.push({ file, args, options });
           if (file.endsWith('.cmd')) {
-            throw failingError('EINVAL');
+            throw launchError('EINVAL');
           }
           if (file === 'claude.exe' || file === 'codex') {
             callback(null, '3.4.5', '');
             return;
           }
           if (file === 'codex.exe') {
-            throw failingError('EACCES');
+            throw launchError('EFTYPE');
           }
           callback(failingError('ENOENT'), '', '');
         },
@@ -273,6 +278,50 @@ async function main() {
         (error) => error === plainCodedObject,
         'plain non-Error objects carrying a code are rethrown',
       );
+    }
+
+    {
+      // Every tab tool waits for the agent to register.
+      __configureClientInventoryForTests({
+        platform: 'win32',
+        platforms: requiredInventoryPlatforms(),
+        now: () => 295,
+        execFile: (file, _args, _options, callback) => {
+          if (file.endsWith('.cmd')) throw launchError('EINVAL');
+          if (file.endsWith('.exe')) throw launchError('EFTYPE');
+          callback(failingError('ENOENT'), '', '');
+        },
+      });
+      const scope = new AgentScope();
+      const bridge = new MockRegisterBridge();
+      scope.setClientInventorySupplier(() => detectMcpClientInventory());
+      assert.equal(await scope.ensure(bridge), 'agent_inventory_test_0001',
+        'an agent registers when no client can be started');
+      const notDetected = { detected: false, checkedAt: 295 };
+      assert.deepEqual(bridge.calls.map((call) => call.message), [{
+        type: 'agent:register',
+        payload: {
+          platforms: { 'claude-code': notDetected, opencode: notDetected, codex: notDetected },
+        },
+      }], 'clients that cannot be started are registered as not detected');
+    }
+
+    {
+      // The real execFile, on a PATH that leads to a file instead of a folder.
+      // Windows still refuses the .cmd names, and other systems throw ENOTDIR,
+      // so this meets a real throw everywhere and starts no installed client.
+      const originalPath = process.env.PATH;
+      process.env.PATH = __filename;
+      try {
+        __configureClientInventoryForTests(null);
+        const inventory = await detectMcpClientInventory();
+        for (const key of ['claude-code', 'opencode', 'codex']) {
+          assert.equal(inventory[key].detected, false,
+            `${key} is not detected on a PATH without it`);
+        }
+      } finally {
+        process.env.PATH = originalPath;
+      }
     }
 
     {

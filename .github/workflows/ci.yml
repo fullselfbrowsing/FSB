@@ -157,6 +157,10 @@ jobs:
         run: node tests/mcp-native-host-install.test.js --section production-ensure
       - name: Registry helper adapter on Windows
         run: node tests/mcp-native-host-registry-helper.test.js
+      # Every tab tool waits for this check. One of its cases starts .cmd files
+      # with the real Node, which refuses them only on Windows.
+      - name: Installed MCP client check on Windows
+        run: node tests/mcp-client-inventory.test.js
 
   runtime-payload:
     name: native runtime payload (${{ matrix.os }})
