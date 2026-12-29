@@ -166,8 +166,11 @@
     var transport = classifyTransportFailure(result);
     if (transport) { return transport; }
 
+    // An unknown ID or a refused query can answer 200 with a null record or an
+    // errors list. That says nothing about the next call, so a bundled recipe stays
+    // available. HTTP 410 is what retires it.
     if (result.responseShapeMismatch === true) {
-      return { broken: !result.responseJsonMissing, code: 'RECIPE_RESPONSE_SHAPE_INVALID', reason: 'response-shape-mismatch' };
+      return { broken: false, code: 'RECIPE_RESPONSE_SHAPE_INVALID', reason: 'response-shape-mismatch' };
     }
     if (result.success === false) {
       return { broken: false, code: 'RECIPE_NETWORK_ERROR', reason: 'fetch-failed' };
@@ -184,7 +187,8 @@
         return { broken: false, code: 'RECIPE_RESPONSE_SHAPE_INVALID', reason: 'html-body-under-json-recipe' };
       }
       if (!validateExpectedShape(result.data, recipe.expectedShape)) {
-        return { broken: true, code: 'RECIPE_RESPONSE_SHAPE_INVALID', reason: 'expectedShape-mismatch' };
+        // Learned recipes use schema 1 or 2. A mismatch retires them, so that they are learned again.
+        return { broken: recipe.schemaVersion !== 3, code: 'RECIPE_RESPONSE_SHAPE_INVALID', reason: 'expectedShape-mismatch' };
       }
     }
     return { broken: false, code: null, reason: 'ok' };

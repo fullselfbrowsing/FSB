@@ -195,17 +195,32 @@
     });
   }
 
+  // Datadog cannot search dashboards or services by text, so the match runs here over one page of
+  // SEARCH_PAGE entries. truncated says that the caller's limit cut the matches on this page. The next
+  // page is named only when this one came back full, because a match can be further on.
+  var SEARCH_PAGE = 100;
+
+  function dashboardPage(args) {
+    return { count: SEARCH_PAGE, start: args.start || 0 };
+  }
+
   function filterDashboards(data, args) {
     var query = (args.query || '').toLowerCase();
-    var dashboards = (data.dashboards || []).filter(function (dashboard) {
+    var page = data.dashboards || [];
+    var limit = args.limit || 25;
+    var matches = page.filter(function (dashboard) {
       if (!isObject(dashboard) || (args.author_handle && dashboard.author_handle !== args.author_handle)) {
         return false;
       }
       var title = typeof dashboard.title === 'string' ? dashboard.title : '';
       var description = typeof dashboard.description === 'string' ? dashboard.description : '';
       return !query || title.toLowerCase().includes(query) || description.toLowerCase().includes(query);
-    }).slice(0, args.limit || 25);
-    return Object.assign({}, data, { dashboards: dashboards });
+    });
+    return Object.assign({}, data, {
+      dashboards: matches.slice(0, limit),
+      truncated: matches.length > limit,
+      next_start: page.length >= SEARCH_PAGE ? (args.start || 0) + SEARCH_PAGE : null
+    });
   }
 
   // v2 and later schemas name the service in dd-service; the deprecated v1
@@ -219,16 +234,19 @@
   }
 
   // GET /api/v2/services/definitions accepts only page[size], page[number] and
-  // schema_version, so the name match runs here over one page of up to 100
-  // definitions (the documented maximum). Entries without a name are dropped.
+  // schema_version; 100 is the documented maximum size. Entries without a name are dropped.
   function filterServiceDefinitions(data, a) {
     if (!isObject(data) || !Array.isArray(data.data)) { return data; }
     var needle = String(a.query == null ? '' : a.query).toLowerCase();
+    var limit = a.page_size || 25;
+    var matches = data.data.filter(function(entry) {
+      var name = serviceDefinitionName(entry);
+      return name !== '' && name.toLowerCase().indexOf(needle) !== -1;
+    });
     return Object.assign({}, data, {
-      data: data.data.filter(function(entry) {
-        var name = serviceDefinitionName(entry);
-        return name !== '' && name.toLowerCase().indexOf(needle) !== -1;
-      }).slice(0, a.page_size || 25)
+      data: matches.slice(0, limit),
+      truncated: matches.length > limit,
+      next_page_number: data.data.length >= SEARCH_PAGE ? (a.page_number || 0) + 1 : null
     });
   }
 
@@ -377,12 +395,14 @@
     }, ['query', 'from', 'to']),
     searchDashboards: schema({
       query: stringField('Search text'),
-      limit: integerField('Maximum results', 1, 100)
+      limit: integerField('Maximum results', 1, 100),
+      start: integerField('Offset', 0)
     }, ['query']),
     searchDashboardsAdvanced: schema({
       query: stringField('Search text'),
       author_handle: stringField('Author handle'),
-      limit: integerField('Maximum results', 1, 100)
+      limit: integerField('Maximum results', 1, 100),
+      start: integerField('Offset', 0)
     }, []),
     searchMonitors: schema({
       query: stringField('Monitor search query'),
@@ -395,7 +415,8 @@
     }, ['query']),
     searchServices: schema({
       query: stringField('Service search query'),
-      page_size: integerField('Results per page', 1, 100)
+      page_size: integerField('Results per page', 1, 100),
+      page_number: integerField('Page number', 0)
     }, ['query']),
     searchSlos: schema({
       query: stringField('SLO search query'),
@@ -532,10 +553,10 @@
       '/api/v1/query',
       function(a) { return { from: a.from, to: a.to, query: a.query }; }, arrayKey('series')),
     'datadog.search_dashboards': readHandler('datadog.search_dashboards', params.searchDashboards,
-      '/api/v1/dashboard', null, arrayKey('dashboards'), filterDashboards,
+      '/api/v1/dashboard', dashboardPage, arrayKey('dashboards'), filterDashboards,
       { endpoint: '/api/v1/dashboard', responseParams: ['query', 'limit'] }),
     'datadog.search_dashboards_advanced': readHandler('datadog.search_dashboards_advanced', params.searchDashboardsAdvanced,
-      '/api/v1/dashboard', null, arrayKey('dashboards'), filterDashboards,
+      '/api/v1/dashboard', dashboardPage, arrayKey('dashboards'), filterDashboards,
       { endpoint: '/api/v1/dashboard', responseParams: ['query', 'author_handle', 'limit'] }),
     'datadog.search_monitors': readHandler('datadog.search_monitors', params.searchMonitors,
       '/api/v1/monitor/search',
@@ -547,7 +568,7 @@
       objectDataOrArray),
     'datadog.search_services': readHandler('datadog.search_services', params.searchServices,
       '/api/v2/services/definitions',
-      function() { return { 'page[size]': 100 }; },
+      function(a) { return { 'page[size]': SEARCH_PAGE, 'page[number]': a.page_number || 0 }; },
       objectDataOrArray, filterServiceDefinitions,
       { endpoint: '/api/v2/services/definitions', responseParams: ['query', 'page_size'] }),
     'datadog.search_slos': readHandler('datadog.search_slos', params.searchSlos,

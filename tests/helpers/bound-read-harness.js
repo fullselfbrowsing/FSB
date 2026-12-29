@@ -78,7 +78,8 @@ function createBoundReadPage(options) {
     const response = new Response([204, 304].includes(status) ? null : text, {
       status, headers: { 'Content-Type': fixture.text === undefined ? 'application/json' : 'text/html', ...fixture.headers }
     });
-    Object.defineProperty(response, 'url', { value: fixture.finalUrl ?? url });
+    // A browser reports the parsed address: an apostrophe in a query comes back as %27.
+    Object.defineProperty(response, 'url', { value: fixture.finalUrl ?? new URL(url).href });
     if (fixture.type) Object.defineProperty(response, 'type', { value: fixture.type });
     if (fixture.redirected) Object.defineProperty(response, 'redirected', { value: true });
     return response;

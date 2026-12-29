@@ -140,6 +140,8 @@
       spec.headers['Content-Type'] = 'application/json';
       spec.body = JSON.stringify(body);
     }
+    // The reply carries the parsed address. A browser writes an apostrophe in a query as %27.
+    spec.url = new URL(spec.url).href;
     var result = await ctx.executeBoundSpec(spec, ctx.tabId);
     if (result?.success === false) { return result; }
     if (!result) { return fallback(ctx.slug, 'grafana-response-unavailable'); }
@@ -241,6 +243,24 @@
     return Number.isFinite(timestamp) ? String(timestamp) : null;
   }
 
+  // JSON has no NaN or infinity. Grafana sends null and lists those rows here, one entry per field.
+  // Returns null for an entry that is not null or an object of row numbers.
+  function specialNumbers(entities, fieldCount, rowCount) {
+    if (!Array.isArray(entities) || entities.length !== fieldCount) { return null; }
+    var projected = entities.map(function (entry) {
+      if (entry === null) { return null; }
+      if (!isObject(entry)) { return undefined; }
+      var kinds = ['NaN', 'Inf', 'NegInf', 'Undef'].filter(function (kind) { return entry[kind] != null; });
+      var valid = kinds.every(function (kind) {
+        return Array.isArray(entry[kind]) && entry[kind].every(function (row) {
+          return Number.isInteger(row) && row >= 0 && row < rowCount;
+        });
+      });
+      return valid ? Object.fromEntries(kinds.map(function (kind) { return [kind, entry[kind]]; })) : undefined;
+    });
+    return projected.includes(undefined) ? null : projected;
+  }
+
   function metricFrame(frame) {
     var schema = frame?.schema;
     var columns = frame?.data?.values;
@@ -270,7 +290,12 @@
           || !fields.some(function (field) { return field.type === 'number'; })))) { return null; }
     var projected = { refId: METRICS_REF_ID, fields: fields };
     if (typeof schema.name === 'string') { projected.name = schema.name; }
-    return { schema: projected, data: { values: columns } };
+    var data = { values: columns };
+    if (frame.data.entities != null) {
+      data.entities = specialNumbers(frame.data.entities, fields.length, count);
+      if (!data.entities) { return null; }
+    }
+    return { schema: projected, data: data };
   }
 
   async function queryMetrics(args, ctx) {

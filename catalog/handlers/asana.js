@@ -113,12 +113,17 @@
   var WORKSPACE_USERS_SLUG = 'asana.list_users_for_workspace';
   var WORKSPACE_USERS_PATH = '/api/1.0/workspaces/{{workspace_gid}}/users';
 
+  // Asana sends up to 2000 users and takes no limit here, so the list is cut to the caller's limit.
+  // next_page points past Asana's whole reply. After a cut it would skip the users in between.
   function decodeWorkspaceUsers(result, args) {
     var out = guardData(result, WORKSPACE_USERS_SLUG, 'array');
     if (!out || out.success !== true) { return out; }
     var limit = args.limit === undefined ? 20 : args.limit;
+    var users = out.data.data;
+    var truncated = users.length > limit;
     return Object.assign({}, out, {
-      data: Object.assign({}, out.data, { data: out.data.data.slice(0, limit) })
+      data: Object.assign({}, out.data, { data: users.slice(0, limit), total: users.length, truncated: truncated },
+        truncated ? { next_page: null } : {})
     });
   }
 
@@ -232,7 +237,11 @@
       tier: 'T1a',
       origin: ASANA_ORIGIN,
       sideEffectClass: 'read',
-      params: withProps(Object.assign({ workspace_gid: GID }, PAGING), ['workspace_gid']),
+      params: withProps({
+        workspace_gid: GID,
+        limit: { type: 'integer', minimum: 1, maximum: 2000 },
+        offset: PAGING.offset
+      }, ['workspace_gid']),
       responseContract: Object.freeze({
         kind: 'asana-workspace-users',
         endpoint: WORKSPACE_USERS_PATH,
@@ -241,8 +250,6 @@
       }),
       async handle(args, ctx) {
         var a = args || {};
-        // This endpoint documents no limit param (it returns up to 2000 users
-        // sorted by name), so the list is capped here instead.
         var res = await ctx.executeBoundSpec(buildGetSpec('/workspaces/' + encodeURIComponent(String(a.workspace_gid)) + '/users', [
           ['opt_fields', 'name,email'],
           ['offset', a.offset]

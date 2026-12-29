@@ -387,7 +387,7 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amazon.js",
       "url": "https://digprjsurvey.amazon.com/csad/help/node/TJxMd8vqN3YHz8DNEo",
-      "note": "Amazon's signed-in account help links /gp/your-account/order-history. The shipped handler binds the exact first-party GET and projects the readable order cards from the first page. Account challenges, redirects, and unrecognized pages require fallback."
+      "note": "Amazon's signed-in account help links /gp/your-account/order-history. The shipped handler binds the exact first-party GET and projects the readable order cards from the first page. It counts the cards it cannot read, and the orders that a status filter leaves out because their status is not recognized. Account challenges, redirects, and unrecognized pages require fallback."
     },
     "amazon-search-page": {
       "kind": "reviewed-handler",
@@ -419,7 +419,7 @@
     "asana-workspace-users": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/asana.js",
-      "note": "Asana documents the alphabetical workspace users route, opt_fields and offset at https://developers.asana.com/reference/getusersforworkspace. The existing handler caps results locally and forwards a returned offset when supplied. Browser cursor issuance remains unverified."
+      "note": "Asana documents the alphabetical workspace users route, opt_fields and offset at https://developers.asana.com/reference/getusersforworkspace. The endpoint documents no limit and returns at most 2000 users. The handler caps results locally, reports total and truncated, withholds the cursor after a cut, and forwards an offset when supplied. Browser cursor issuance remains unverified."
     },
     "asana": {
       "kind": "openapi",
@@ -999,7 +999,7 @@
     "datadog-service-definitions": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/datadog.js",
-      "note": "GET /api/v2/services/definitions is ListServiceDefinitions in the pinned datadog-v2 OpenAPI (https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v2/openapi.yaml, sha256 dd2e963ac44e0b166cc7546b929f20cd1b5a3521fda55e6fe509a764fe4b25b7). It accepts only page[size] (at most 100), page[number] and schema_version, and has no name filter. The recipe sends the handler's fixed page[size]=100 and never sends query or page_size. The shipped handler's filterServiceDefinitions decodes the response with those two arguments: a case-insensitive substring match on dd-service that drops unnamed definitions, cut to page_size (default 25). As in the handler, only the first 100 definitions are searched. Browser validation is deferred."
+      "note": "GET /api/v2/services/definitions is ListServiceDefinitions in the pinned datadog-v2 OpenAPI (https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v2/openapi.yaml, sha256 dd2e963ac44e0b166cc7546b929f20cd1b5a3521fda55e6fe509a764fe4b25b7). It accepts only page[size] (at most 100), page[number] and schema_version, and has no name filter. The recipe sends the handler's fixed page[size]=100 and the caller's page_number, and never sends query or page_size. The shipped handler's filterServiceDefinitions decodes the response with those two arguments: a case-insensitive substring match on dd-service that drops unnamed definitions, cut to page_size (default 25). One call searches one page of 100 definitions. truncated and next_page_number say when matches were cut and when more definitions remain. Browser validation is deferred."
     },
     "datadog-active-metrics": {
       "kind": "reviewed-handler",
@@ -1009,7 +1009,7 @@
     "datadog-dashboard-search": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/datadog.js",
-      "note": "Datadog documents the dashboard collection GET and its title, description, and author_handle fields at https://docs.datadoghq.com/api/latest/dashboards/get-all-dashboards/. The pinned OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 defines a single same-origin GET followed by local substring and optional exact author matching, limited to 25 by default. The bundled decoder applies those filters to the returned page and keeps the legacy JSON envelope and dashboard fields."
+      "note": "Datadog documents the dashboard collection GET and its title, description, and author_handle fields at https://docs.datadoghq.com/api/latest/dashboards/get-all-dashboards/. The pinned OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 defines a single same-origin GET followed by local substring and optional exact author matching, limited to 25 by default. The endpoint returns 100 dashboards by default and takes count and start (ListDashboards in the pinned datadog-v1 OpenAPI). The recipe sends the handler's fixed count=100 and the caller's start. The bundled decoder applies the filters to the returned page, keeps the legacy JSON envelope and dashboard fields, and adds truncated and next_start, which say when matches were cut and when more dashboards remain."
     },
     "datadog-web": {
       "kind": "reviewed-handler",
@@ -7541,7 +7541,16 @@
       "method": "GET",
       "endpoint": "/api/v1/dashboard",
       "source": "datadog-dashboard-search",
-      "queryKeys": [],
+      "queryKeys": [
+        "count",
+        "start"
+      ],
+      "requiredQuery": [
+        "count"
+      ],
+      "fixedQuery": {
+        "count": "100"
+      },
       "responseDecoder": "datadog-web"
     },
     "datadog.search_dashboards_advanced": {
@@ -7549,7 +7558,16 @@
       "method": "GET",
       "endpoint": "/api/v1/dashboard",
       "source": "datadog-dashboard-search",
-      "queryKeys": [],
+      "queryKeys": [
+        "count",
+        "start"
+      ],
+      "requiredQuery": [
+        "count"
+      ],
+      "fixedQuery": {
+        "count": "100"
+      },
       "responseDecoder": "datadog-web"
     },
     "datadog.search_monitors": {

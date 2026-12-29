@@ -72,9 +72,101 @@
         }
       }
     },
+    "asana.list_users_for_workspace": {
+      "reason": "Asana takes no limit for this list and returns at most 2000 users, so the handler cuts the list.",
+      "changes": {
+        "description": "List the users in a workspace, sorted by name. total is the number of users Asana returned, at most 2000. If truncated is true, raise limit to get the rest.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspace_gid": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Workspace GID to list users for"
+            },
+            "limit": {
+              "description": "Maximum number of users to return (default 20, max 2000)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000
+            },
+            "offset": {
+              "description": "Pagination offset token from a previous response",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspace_gid"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "datadog.search_dashboards": {
+      "reason": "Datadog has no dashboard text search, so the handler filters one page of dashboards.",
+      "changes": {
+        "description": "Search dashboards by title or description. One call searches 100 dashboards. If next_start is not null, more dashboards remain: call again with start set to it. truncated is true when limit left out matches.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Search text to match against dashboard titles and descriptions"
+            },
+            "limit": {
+              "description": "Maximum results (default 25)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "start": {
+              "description": "Number of dashboards to skip (default 0). Pass the next_start of the previous result.",
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "datadog.search_dashboards_advanced": {
+      "reason": "Datadog has no dashboard text search, so the handler filters one page of dashboards.",
+      "changes": {
+        "description": "Search dashboards by title, description, and author handle. One call searches 100 dashboards. If next_start is not null, more dashboards remain: call again with start set to it. truncated is true when limit left out matches.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "description": "Search text for dashboard titles and descriptions",
+              "type": "string"
+            },
+            "author_handle": {
+              "description": "Filter by author email handle",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum results (default 25)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "start": {
+              "description": "Number of dashboards to skip (default 0). Pass the next_start of the previous result.",
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
     "datadog.search_services": {
       "reason": "The handler filters service names locally.",
       "changes": {
+        "description": "Search services in the service catalog by name. One call searches 100 service definitions. If next_page_number is not null, more definitions remain: call again with page_number set to it. truncated is true when page_size left out matches.",
         "params": {
           "type": "object",
           "properties": {
@@ -83,10 +175,15 @@
               "description": "Text matched against service names (dd-service), case-insensitive substring"
             },
             "page_size": {
-              "description": "Results per page",
+              "description": "Maximum matches to return (default 25)",
               "type": "integer",
               "minimum": 1,
               "maximum": 100
+            },
+            "page_number": {
+              "description": "Page of 100 service definitions to search (default 0). Pass the next_page_number of the previous result.",
+              "type": "integer",
+              "minimum": 0
             }
           },
           "required": [

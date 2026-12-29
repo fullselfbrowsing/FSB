@@ -1186,15 +1186,7 @@ test('CircleCI job recipes use the project slug and job number through the packa
         assert.equal(request.method, 'GET', slug);
         assert.deepEqual(migrated.data, payload, slug);
       }
-      const malformed = await replay({ number: 42 }, {
-        invoke: async (...input) => {
-          try {
-            return await invoke(...input);
-          } finally {
-            catalog.clearBundledQuarantine(slug);
-          }
-        }
-      });
+      const malformed = await replay({ number: 42 });
       assert.equal(malformed.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
       const forbidden = await replay({ message: 'Fixture permission denied' }, { status: 403 });
       assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN', slug);
@@ -1830,7 +1822,6 @@ test('Amplitude recipes send the same named queries within the current organizat
           invalid, origin, { invoke, bootstrapBody });
         assert.equal(migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
         assert.equal(migrated.data, undefined, slug);
-        catalog.clearBundledQuarantine(slug);
       }
     }
     const entry = catalog.resolve('amplitude.list_users', origin);
@@ -2540,7 +2531,7 @@ test('Hacker News recipes parse the same documents and preserve page and usernam
   assert.equal(interpretRecipe(recipe, {}, { ...opts, trustedProvenance: 'learned' }).success, false);
 
   const large = await replayPair(recipe, handler, {}, null, recipe.origin, {
-    body: '<html>' + ' '.repeat(256 * 1024) + '</html>', headers: { 'Content-Type': 'text/html' }
+    body: '<html>' + ' '.repeat(4 * 1024 * 1024) + '</html>', headers: { 'Content-Type': 'text/html' }
   });
   assert.equal(classifyRecipeBroken(large.migrated, recipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
 
@@ -3651,6 +3642,7 @@ test('Grafana metrics queries use one matched data source in the selected stack 
   const data = { values: [[1760000000000, 1760000060000], [2, null]] };
   const frame = { schema: { refId: 'A', name: 'requests', fields, meta: { unrelated: 'unreturned metadata' } }, data };
   const metricsReply = { results: { A: { status: 200, frames: [frame] } } };
+  const withEntities = entities => ({ results: { A: { frames: [{ ...frame, data: { ...data, entities } }] } } });
   const projected = { results: { A: { frames: [{ schema: { refId: 'A', name: 'requests', fields }, data }] } } };
 
   async function run(input, {
@@ -3733,6 +3725,12 @@ test('Grafana metrics queries use one matched data source in the selected stack 
     assert.equal(catalog.resolve('grafana.get_dashboard', origin).tier, 'T1b');
     cohort.enabled = true;
 
+    // JSON has no NaN or infinity. Grafana sends null and names the rows, so without them the value reads as "no data".
+    const special = await run(args, { response: withEntities([null, { NaN: [1], Inf: [], NegInf: [0], Undef: [1], other: [1] }]) });
+    assert.deepEqual(special.result.data.results.A.frames[0].data,
+      { ...data, entities: [null, { NaN: [1], Inf: [], NegInf: [0], Undef: [1] }] });
+    const plain = await run(args, { response: withEntities(null) });
+    assert.deepEqual(plain.result.data, projected);
     const empty = await run(args, { response: { results: { A: { frames: [] } } } });
     assert.deepEqual(empty.result.data, { results: { A: { frames: [] } } });
     for (const [sources, reason] of [
@@ -3756,6 +3754,8 @@ test('Grafana metrics queries use one matched data source in the selected stack 
       { response: { results: { B: { frames: [frame] } } } },
       { response: { results: { A: { frames: [frame], error: 'unreturned plugin error' } } } },
       { response: { results: { A: { frames: [{ ...frame, data: { values: [[1, 2], [3]] } }] } } } },
+      ...[[null], {}, [null, 'NaN'], [null, { NaN: [2] }], [null, { Inf: [-1] }], [null, { NaN: ['1'] }], [null, { NaN: 1 }]]
+        .map(entities => ({ response: withEntities(entities) })),
       { finalUrl: otherStack + queryPath }, { status: 302 }, { status: 403 },
       { response: { ...metricsReply, unrelated: 'x'.repeat(4 * 1024 * 1024) } }, { switchOn: queryPath }
     ]) {
@@ -4307,14 +4307,14 @@ test('New Relic pins scoped NerdGraph reads and preserves raw data and cursors t
       const failure = await replayPair(entry.recipe, handler, minimalArgs, denied, origin, { invoke });
       assert.equal(failure.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
       assert.equal(failure.migrated.data, undefined, slug);
-      catalog.clearBundledQuarantine(slug);
       const forbidden = await replayPair(entry.recipe, handler, minimalArgs, denied, origin, { invoke, status: 403 });
       assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN', slug);
       assert.equal(forbidden.migrated.data, undefined, slug);
-      catalog.clearBundledQuarantine(slug);
       await replayPair(entry.recipe, handler, minimalArgs, { ...payloads[0], ...denied }, origin,
         { invoke, rejectPartialGraphqlData: true });
-      catalog.clearBundledQuarantine(slug);
+      // An unknown ID or a refused query is an error of that call. The read stays available.
+      const next = await replayPair(entry.recipe, handler, minimalArgs, payloads[0], origin, { invoke });
+      assert.equal(next.migrated.tier, 'T1b', slug);
     }
 
     const slug = 'newrelic.get_dashboard';
@@ -5547,6 +5547,8 @@ test('Amazon order history pins the account GET and keeps each order projection 
     const link = id => origin + '/gp/your-account/order-details?orderID=' + id;
     assert.deepEqual(migrated.data, {
       total_results: 2,
+      unreadable_orders: 0,
+      unclassified_orders: 0,
       orders: [
         { order_id: '111-2222222-3333333', status: 'Delivered Monday, June 22', status_bucket: 'delivered',
           order_date: 'June 20, 2026', total: '$42.10', items: ['Fixture headphones'], url: link('111-2222222-3333333') },
@@ -5556,12 +5558,26 @@ test('Amazon order history pins the account GET and keeps each order projection 
     });
     assert.equal(migrated.text, undefined);
     assert.deepEqual((await run({ status: 'open', limit: 1 })).migrated.data,
-      { orders: [migrated.data.orders[1]], total_results: 1 });
-    assert.deepEqual((await run({ limit: 1 })).migrated.data, { orders: [migrated.data.orders[0]], total_results: 1 });
+      { orders: [migrated.data.orders[1]], total_results: 1, unreadable_orders: 0, unclassified_orders: 0 });
+    assert.deepEqual((await run({ limit: 1 })).migrated.data,
+      { orders: [migrated.data.orders[0]], total_results: 1, unreadable_orders: 0, unclassified_orders: 0 });
     for (const result of [await run({ status: 'shipped' }),
       await run({}, '<h1>Your Orders</h1><span class="num-orders">0 orders</span>')]) {
-      assert.deepEqual(result.migrated.data, { orders: [], total_results: 0 });
+      assert.deepEqual(result.migrated.data, { orders: [], total_results: 0, unreadable_orders: 0, unclassified_orders: 0 });
     }
+
+    // One card without an order number, such as a gift card, must not hide the orders around it.
+    const giftCard = '<div class="order-card"><h4>Gift card reload</h4><a href="/dp/B0FIXTURE4">Fixture gift</a></div>';
+    const mixed = await run({}, giftCard + ordersPage + giftCard);
+    assert.deepEqual(mixed.migrated.data, { ...migrated.data, unreadable_orders: 2 });
+    // The page can word a status in a way the read does not know. A status filter then counts the order it leaves out.
+    const delayed = delivered.replaceAll('111-2222222-3333333', '222-3333333-4444444')
+      .replace('Delivered Monday, June 22', 'Running late');
+    const unfiltered = (await run({}, ordersPage + delayed)).migrated.data;
+    assert.deepEqual(unfiltered.orders.map(order => order.status_bucket), ['delivered', 'open', '']);
+    assert.equal(unfiltered.unclassified_orders, 0);
+    const filtered = (await run({ status: 'delivered' }, ordersPage + delayed + delayed + giftCard)).migrated.data;
+    assert.deepEqual(filtered, { orders: [migrated.data.orders[0]], total_results: 1, unreadable_orders: 1, unclassified_orders: 1 });
 
     for (const [body, reason] of [
       ['<div>Robot Check</div>', 'amazon-robot-check'],
@@ -7427,7 +7443,7 @@ test('packaged Yelp reads preserve public projections and the search offset', as
     assert.equal(second.data.businesses[0].name, 'Second fixture');
     const searchRecipe = catalog.resolve(searchId, origin).recipe;
     const oversized = await replayPair(searchRecipe, handlers[searchId], { query: 'fixture', location: '' }, null, origin, {
-      body: ' '.repeat(256 * 1024) + searchPage(0, 'Too large'), headers: html
+      body: ' '.repeat(4 * 1024 * 1024) + searchPage(0, 'Too large'), headers: html
     });
     assert.equal(classifyRecipeBroken(oversized.migrated, searchRecipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
     assert.equal(oversized.migrated.text, undefined);
@@ -7519,9 +7535,9 @@ test('Stack Overflow searches use anonymous fixed endpoints, paging, and per-met
   const searchUrl = path + 'search/advanced' + params + '&sort=votes&order=asc&q=sample+%26site%3Dother'
     + '&tagged=c%2B%2B%3Bexample&accepted=false&answers=0&nottagged=ignored';
   const similarUrl = path + 'similar' + params + '&sort=relevance&order=desc&title=Matching+question&tagged=c%2B%2B';
-  const row = id => ({ question_id: id, link: origin + '/questions/' + id + '/fixture', title: 'Fixture &amp; question',
-    body: '<p>Public body</p>', tags: ['c++', 'example'], score: -1, answer_count: 2, view_count: 10,
-    is_answered: true, creation_date: 1736164800, owner: { display_name: 'Fixture author', reputation: 500,
+  const row = id => ({ question_id: id, link: origin + '/questions/' + id + '/fixture', title: 'Why doesn&#39;t &quot;a &lt; b&quot; &amp; &amp;lt; work?',
+    body: '<p>Public &amp; body</p>', tags: ['c++', 'example'], score: -1, answer_count: 2, view_count: 10, closed_reason: 'Needs &quot;focus&quot;',
+    is_answered: true, creation_date: 1736164800, owner: { display_name: 'Fran&#231;ois &#x1F600; &unknown;', reputation: 500,
       user_id: 4, profile_image: 'fixture-private-unprojected' } });
   const matches = id => ({ items: [row(id), { ...row(id + 1), tags: ['c++'] },
     { ...row(id + 2), tags: ['c++', 'example', 'ignored'] }], has_more: true, quota_remaining: 295 });
@@ -7581,10 +7597,12 @@ test('Stack Overflow searches use anonymous fixed endpoints, paging, and per-met
       assert.deepEqual(first.requests, [searchUrl]);
       assert.equal(first.result.tier, tier, JSON.stringify(first.result));
       assert.deepEqual(first.result.data, { questions: [{
-        question_id: 123, title: 'Fixture &amp; question', body: '<p>Public body</p>', tags: ['c++', 'example'],
+        // Stack Exchange encodes plain text once. The body is HTML and stays as it is.
+        question_id: 123, title: 'Why doesn\'t "a < b" & &lt; work?', body: '<p>Public &amp; body</p>', tags: ['c++', 'example'],
         score: -1, answer_count: 2, view_count: 10, is_answered: true, accepted_answer_id: 0,
         creation_date: '2025-01-06T12:00:00.000Z', last_activity_date: '', link: row(123).link,
-        owner_display_name: 'Fixture author', owner_reputation: 500, owner_user_id: 4, bounty_amount: 0, closed_reason: ''
+        owner_display_name: 'François \u{1F600} &unknown;', owner_reputation: 500, owner_user_id: 4, bounty_amount: 0,
+        closed_reason: 'Needs "focus"'
       }], has_more: true, quota_remaining: 295 });
       const secondUrl = searchUrl.replace('page=1', 'page=2');
       const second = await run(search, { ...searchArgs, page: 2 }, secondUrl,
@@ -7942,7 +7960,7 @@ test('packaged Ticketmaster document reads preserve the legacy requests and proj
     assert.equal(blankFilters.request.url, defaultResult.request.url);
 
     const oversized = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
-      body: ' '.repeat(256 * 1024) + searchDocument, headers
+      body: ' '.repeat(4 * 1024 * 1024) + searchDocument, headers
     });
     assert.equal(classifyRecipeBroken(oversized.migrated, search.recipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
     const redirected = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
@@ -8029,17 +8047,9 @@ test('packaged Datadog reads keep the legacy requests, results and failures', as
           assert.deepEqual(migrated.data, payload);
         }
       }
-      // A broken read quarantines the bundled route for the session; clear it before the next replay.
-      const routed = async (...input) => {
-        try {
-          return await invoke(...input);
-        } finally {
-          catalog.clearBundledQuarantine(slug);
-        }
-      };
       for (const [args] of requests) {
         for (const payload of invalid) {
-          const failed = await replayPair(entry.recipe, handler, args, payload, origin, { invoke: routed });
+          const failed = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
           assert.equal(failed.legacy.success, false, slug + ' ' + JSON.stringify(payload));
           assert.equal(failed.migrated.success, false, slug + ' ' + JSON.stringify(payload));
           assert.equal(failed.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug + ' ' + JSON.stringify(payload));
@@ -8048,7 +8058,7 @@ test('packaged Datadog reads keep the legacy requests, results and failures', as
         }
         for (const [status, code] of [[401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN'], [429, 'RECIPE_RATE_LIMITED']]) {
           const denied = await replayPair(entry.recipe, handler, args, { errors: ['Fixture denied'] }, origin, {
-            invoke: routed, status, headers: status === 429 ? { 'Retry-After': '2' } : {}
+            invoke, status, headers: status === 429 ? { 'Retry-After': '2' } : {}
           });
           assert.equal(denied.legacy.success, false);
           assert.equal(denied.migrated.success, false);
@@ -8057,7 +8067,7 @@ test('packaged Datadog reads keep the legacy requests, results and failures', as
           assert.equal(denied.migrated.text, undefined);
         }
         const moved = await replayPair(entry.recipe, handler, args, payloads[0], origin, {
-          invoke: routed, status: 302, headers: { Location: 'https://elsewhere.example.test/' }
+          invoke, status: 302, headers: { Location: 'https://elsewhere.example.test/' }
         });
         assert.equal(moved.legacy.success, false);
         assert.equal(moved.migrated.success, false);
@@ -9173,13 +9183,6 @@ test('Webflow billing and entitlement reads decode with the handler mappers thro
     'webflow.get_workspace_billing': slug => '/api/billing/plans/workspace/' + slug,
     'webflow.get_workspace_entitlements': slug => '/api/workspaces/' + slug + '/entitlements'
   };
-  const routed = slug => async (...input) => {
-    try {
-      return await invoke(...input);
-    } finally {
-      catalog.clearBundledQuarantine(slug);
-    }
-  };
   const json = body => () => new Response(body, { headers: { 'Content-Type': 'application/json' } });
   try {
     const migration = structuredClone(bundle.migration);
@@ -9221,7 +9224,7 @@ test('Webflow billing and entitlement reads decode with the handler mappers thro
           [valid, { status: 401 }], [valid, { status: 403 }], [valid, { status: 302, headers: { Location: origin + '/login' } }],
           [valid, { status: 302, headers: { Location: 'https://elsewhere.example.test/' } }]
         ]) {
-          const failed = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke: routed(slug), ...http });
+          const failed = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke, ...http });
           assert.equal(failed.legacy.success, false, slug + ' ' + JSON.stringify([payload, http]));
           assert.equal(failed.migrated.success, false, slug + ' ' + JSON.stringify([payload, http]));
           assert.equal(failed.migrated.data, undefined, slug);
@@ -9232,7 +9235,7 @@ test('Webflow billing and entitlement reads decode with the handler mappers thro
       const args = { workspace_slug: 'fixture-workspace' };
       for (const body of [{ err: 'NotFound', msg: 'Fixture workspace not found' }, { msg: 'Fixture message' },
         { ...payloads[0], err: 'Fixture error' }]) {
-        const { legacy, migrated } = await decodedRawPair(slug, legacyHandler, args, origin, routed(slug), json(JSON.stringify(body)));
+        const { legacy, migrated } = await decodedRawPair(slug, legacyHandler, args, origin, invoke, json(JSON.stringify(body)));
         assert.equal(legacy.success, true, slug + ' keeps its legacy behaviour for ' + JSON.stringify(body));
         assert.equal(migrated.success, false, slug + ' ' + JSON.stringify(body));
         assert.equal(migrated.reason, 'webflow-api-error-envelope', slug);
@@ -9282,7 +9285,7 @@ test('Webflow billing and entitlement reads decode with the handler mappers thro
     assert.deepEqual(none.migrated.data, { entitlements: [] });
     for (const [body, http] of [['null'], [''], ['<html>Sign in</html>', { headers: { 'Content-Type': 'text/html' } }]]) {
       const failed = await replayPair(entitlements.recipe, entitlements.legacyHandler.handler, { workspace_slug: 'fixture' }, null,
-        origin, { invoke: routed(entitlements.recipe.id), body, ...http });
+        origin, { invoke, body, ...http });
       assert.equal(failed.legacy.success, false);
       assert.equal(failed.migrated.success, false);
     }
@@ -9313,7 +9316,7 @@ test('Webflow billing and entitlement reads decode with the handler mappers thro
     // The deliberate difference: a 2xx page that is not JSON reads as a free plan to the handler but fails the decoded read.
     for (const body of ['<html>Sign in</html>', 'fixture text', '{"truncated"', ' ']) {
       const { legacy, migrated } = await decodedRawPair('webflow.get_workspace_billing', billing.legacyHandler.handler,
-        { workspace_slug: 'fixture' }, origin, routed('webflow.get_workspace_billing'),
+        { workspace_slug: 'fixture' }, origin, invoke,
         () => new Response(body, { headers: { 'Content-Type': 'text/html' } }));
       assert.deepEqual(legacy.data, freePlan, 'the legacy handler keeps its free-plan result for ' + JSON.stringify(body));
       assert.equal(migrated.success, false, JSON.stringify(body));
@@ -9344,15 +9347,9 @@ test('Datadog service search sends the fixed handler page and filters with the h
   const previous = globalThis.FsbRecipeIndex;
   const origin = 'https://app.datadoghq.com';
   const slug = 'datadog.search_services';
-  const fixedUrl = origin + '/api/v2/services/definitions?page%5Bsize%5D=100';
+  const pageUrl = page => origin + '/api/v2/services/definitions?page%5Bsize%5D=100&page%5Bnumber%5D=' + page;
+  const fixedUrl = pageUrl(0);
   const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
-  const routed = async (...input) => {
-    try {
-      return await invoke(...input);
-    } finally {
-      catalog.clearBundledQuarantine(slug);
-    }
-  };
   const definition = (id, name, legacy) => ({ id, type: 'service-definition',
     attributes: { schema: legacy ? { 'schema-version': 'v1', info: { 'dd-service': name } } : { 'schema-version': 'v2.2', 'dd-service': name } } });
   const definitions = [
@@ -9372,7 +9369,8 @@ test('Datadog service search sends the fixed handler page and filters with the h
     assert.equal(legacyHandler.responseContract.endpoint, entry.recipe.endpoint);
     assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe);
     // query and page_size shape only the result; they are never sent upstream.
-    assert.deepEqual(entry.recipe.request, { query: { 'page[size]': '100' }, header: { Accept: 'application/json' } });
+    assert.deepEqual(entry.recipe.request, { query: { 'page[size]': '100', 'page[number]': '{{page_number}}' },
+      header: { Accept: 'application/json' } });
     assert.deepEqual(handler.responseContract.responseParams, ['query', 'page_size']);
     assert.deepEqual(contracts.contracts[slug].fixedQuery, { 'page[size]': '100' });
     assert.equal(contracts.contracts[slug].queryKeys.some(key => /query|filter/.test(key) || key === 'page_size'), false);
@@ -9386,7 +9384,7 @@ test('Datadog service search sends the fixed handler page and filters with the h
         const { legacy, migrated, request } = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke });
         assert.equal(legacy.success, true);
         assert.equal(migrated.tier, 'T1b');
-        assert.equal(request.url, fixedUrl, JSON.stringify(args));
+        assert.equal(request.url, pageUrl(args.page_number || 0), JSON.stringify(args));
         assert.equal(request.method, 'GET');
         assert.equal(request.credentials, 'include');
         assert.equal(request.redirect, 'manual');
@@ -9413,7 +9411,19 @@ test('Datadog service search sends the fixed handler page and filters with the h
     const many = Array.from({ length: 30 }, (_, i) => definition('m' + i, 'fixture-web-' + i));
     assert.equal(ids(await replay({ query: 'web' }, { data: many })).length, 25);
     assert.equal(ids(await replay({ query: 'web', page_size: 30 }, { data: many })).length, 30);
-    assert.deepEqual((await replay({ query: 'web' }, { data: [] })).migrated.data, { data: [] });
+    const paging = async (args, payload) => {
+      const { migrated: { data } } = await replay(args, payload);
+      return [data.data.length, data.truncated, data.next_page_number];
+    };
+    assert.deepEqual(await paging({ query: 'web' }, { data: many }), [25, true, null]);
+    assert.deepEqual(await paging({ query: 'web', page_size: 30 }, { data: many }), [30, false, null]);
+    // Datadog has more definitions when a page comes back full. The match can be on a later one.
+    const full = Array.from({ length: 100 }, (_, i) => definition('f' + i, 'fixture-' + i));
+    assert.deepEqual(await paging({ query: 'web' }, { data: full }), [0, false, 1]);
+    assert.deepEqual(await paging({ query: 'web', page_number: 1 }, { data: many.slice(0, 1) }), [1, false, null]);
+    assert.deepEqual(await paging({ query: 'web', page_number: 4 }, { data: full }), [0, false, 5]);
+    assert.deepEqual((await replay({ query: 'web' }, { data: [] })).migrated.data,
+      { data: [], truncated: false, next_page_number: null });
     assert.deepEqual((await replay({ query: 'web' }, {})).migrated.data, {});
     assert.deepEqual((await replay({ query: 'web' }, { data: { id: 'fixture' }, links: {} })).migrated.data,
       { data: { id: 'fixture' }, links: {} });
@@ -9450,7 +9460,7 @@ test('Datadog service search sends the fixed handler page and filters with the h
       [{ data: definitions }, { status: 429, headers: { 'Retry-After': '2' } }],
       [{ data: definitions }, { status: 302, headers: { Location: 'https://elsewhere.example.test/' } }]
     ]) {
-      const failed = await replayPair(entry.recipe, legacyHandler, { query: 'web' }, payload, origin, { invoke: routed, ...http });
+      const failed = await replayPair(entry.recipe, legacyHandler, { query: 'web' }, payload, origin, { invoke, ...http });
       assert.equal(failed.legacy.success, false, JSON.stringify([payload, http]));
       assert.equal(failed.migrated.success, false, JSON.stringify([payload, http]));
       assert.equal(failed.migrated.data, undefined);
@@ -9552,7 +9562,7 @@ test('TikTok profile recipes bind one same-origin document and project only the 
       [200, '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">Definitely not JSON</script>', 'RECIPE_DOM_FALLBACK_PENDING'],
       [200, document({ statusCode: 10221, userInfo: profile }), 'RECIPE_DOM_FALLBACK_PENDING'],
       [200, document({ userInfo: { user: { id: 'fixture', signature: ['unprojected'] } } }), 'RECIPE_DOM_FALLBACK_PENDING'],
-      [200, html + ' '.repeat(256 * 1024), 'RECIPE_RESPONSE_TOO_LARGE'],
+      [200, html + ' '.repeat(4 * 1024 * 1024), 'RECIPE_RESPONSE_TOO_LARGE'],
       [302, html, 'RECIPE_LOGGED_OUT'],
       [403, html, 'RECIPE_FORBIDDEN']
     ]) {
@@ -9720,7 +9730,6 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
         assert.equal(migrated.reason, legacy.reason, slug);
         assert.equal(migrated.data, undefined);
         assert.equal(migrated.text, undefined);
-        catalog.clearBundledQuarantine(slug);
       }
     }
 
@@ -9750,7 +9759,6 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
         origin, { invoke, status });
       assert.equal(migrated.code, code);
       assert.equal(migrated.data, undefined);
-      catalog.clearBundledQuarantine(entry.recipe.id);
     }
     const comparisonEntry = catalog.resolve('coinbase.compare_asset_prices', origin);
     const tamperedComparison = structuredClone(comparisonEntry.recipe);
@@ -9995,12 +10003,22 @@ test('Datadog dashboard searches filter the returned page without sending filter
     ]) {
       const { request, migrated } = await replay(slug, args);
       assert.equal(migrated.tier, 'T1b', slug);
-      assert.equal(request.url, origin + '/api/v1/dashboard', slug);
+      assert.equal(request.url, origin + '/api/v1/dashboard?count=100&start=0', slug);
       assert.equal(request.method, 'GET', slug);
-      assert.deepEqual(migrated.data, { ...payload, dashboards: matches }, slug);
+      const truncated = matches.length === (args.limit || 25);
+      assert.deepEqual(migrated.data, { ...payload, dashboards: matches, truncated, next_start: null }, slug);
     }
     const empty = await replay(advanced, {}, { meta: payload.meta });
-    assert.deepEqual(empty.migrated.data, { dashboards: [], meta: payload.meta });
+    assert.deepEqual(empty.migrated.data, { dashboards: [], meta: payload.meta, truncated: false, next_start: null });
+    // Datadog returns at most 100 dashboards at a time, so a match can be further on.
+    const full = Array.from({ length: 100 }, (_, index) => ({ id: 'full-' + index, title: 'Fixture ' + index }));
+    for (const slug of [basic, advanced]) {
+      const first = await replay(slug, { query: 'web' }, { dashboards: full });
+      assert.deepEqual(first.migrated.data, { dashboards: [], truncated: false, next_start: 100 }, slug);
+      const second = await replay(slug, { query: 'web', start: 100 }, { dashboards: [dashboards[0]] });
+      assert.equal(second.request.url, origin + '/api/v1/dashboard?count=100&start=100', slug);
+      assert.deepEqual(second.migrated.data, { dashboards: [dashboards[0]], truncated: false, next_start: null }, slug);
+    }
     const denied = await replay(advanced, { author_handle: author }, { errors: ['Fixture permission denied'] }, { status: 403 });
     assert.equal(denied.migrated.code, 'RECIPE_FORBIDDEN');
     const invalid = await replay(basic, { query: 'web' }, { dashboards, errors: ['Fixture failure'] });
@@ -10011,14 +10029,14 @@ test('Datadog dashboard searches filter the returned page without sending filter
     const { migrated } = await replayPair(recipe, legacyHandler.handler, { author_handle: author, limit: 1 }, payload,
       origin, { invoke, rollback: true });
     assert.equal(migrated.tier, 'T1a');
-    assert.deepEqual(migrated.data, { ...payload, dashboards: [dashboards[0]] });
+    assert.deepEqual(migrated.data, { ...payload, dashboards: [dashboards[0]], truncated: true, next_start: null });
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;
   }
 });
 
-test('Asana workspace users clip results locally and replay a returned offset', async () => {
+test('Asana workspace users say when the list was cut and replay an offset only for a whole page', async () => {
   const catalog = require('../extension/utils/capability-catalog.js');
   const { invoke } = require('../extension/utils/capability-router.js');
   const slug = 'asana.list_users_for_workspace';
@@ -10040,12 +10058,22 @@ test('Asana workspace users clip results locally and replay a returned offset', 
       const url = new URL(first.request.url);
       assert.equal(url.pathname, '/api/1.0/workspaces/fixture%2Fworkspace/users');
       assert.deepEqual([...url.searchParams], [['opt_fields', 'name,email']]);
-      assert.deepEqual(first.migrated.data, { ...payload, data: users.slice(0, count) });
-      const second = await replayPair(entry.recipe, handler, { ...input, offset: first.migrated.data.next_page.offset },
-        { data: [users[21]], next_page: null }, origin, { invoke });
-      assert.equal(new URL(second.request.url).searchParams.get('offset'), cursor);
-      assert.deepEqual(second.migrated.data, { data: [users[21]], next_page: null });
+      // The cursor points past Asana's whole reply. Following it after a cut would skip the users in between.
+      assert.deepEqual(first.migrated.data, { data: users.slice(0, count), total: 22, truncated: true, next_page: null });
     }
+    const whole = await replayPair(entry.recipe, handler, { ...args, limit: 22 }, payload, origin, { invoke });
+    assert.deepEqual(whole.migrated.data, { ...payload, total: 22, truncated: false });
+    const second = await replayPair(entry.recipe, handler, { ...args, offset: whole.migrated.data.next_page.offset },
+      { data: [users[21]], next_page: null }, origin, { invoke });
+    assert.equal(new URL(second.request.url).searchParams.get('offset'), cursor);
+    assert.deepEqual(second.migrated.data, { data: [users[21]], next_page: null, total: 1, truncated: false });
+    // Asana documents at most 2000 users for this endpoint, so one call can return them all.
+    const everyone = Array.from({ length: 2000 }, (_, gid) => ({ gid: String(gid), name: 'Fixture ' + gid }));
+    const all = await replayPair(entry.recipe, handler, { ...args, limit: 2000 }, { data: everyone }, origin, { invoke });
+    assert.equal(all.migrated.data.data.length, 2000);
+    assert.equal(all.migrated.data.truncated, false);
+    assert.equal(interpretRecipe(entry.recipe, { ...args, limit: 2001 },
+      { trustedProvenance: 'bundled', tabOrigin: origin }).success, false);
     const forbidden = await replayPair(entry.recipe, handler, args, { errors: [{ message: 'fixture' }] },
       origin, { invoke, status: 403 });
     assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN');
@@ -10114,6 +10142,13 @@ test('packaged Vercel lists pass the returned timestamp to until and keep existi
       assert.deepEqual(Object.fromEntries(new URL(first.request.url).searchParams), { ...query, limit: '1', from });
       assert.deepEqual(first.migrated.data, expected);
       assert.doesNotMatch(JSON.stringify(first.migrated), /fixture-private-/);
+
+      // A browser reports an apostrophe in a query as %27. That is the same address, not a redirect.
+      const [filter] = Object.keys(filters);
+      const quoted = await replayPair(recipe, legacyHandler.handler, { ...args, [filter]: "bob's app" }, payload, origin, { invoke });
+      assert.match(quoted.request.url, /=bob%27s/);
+      assert.equal(quoted.migrated.tier, 'T1b', JSON.stringify(quoted.migrated));
+      assert.deepEqual(quoted.migrated.data, expected);
 
       const nextArgs = { ...args, until: first.migrated.data.pagination.next };
       const secondPayload = { [collection]: [olderItem], pagination: { count: 1, next: null, prev: cursor } };

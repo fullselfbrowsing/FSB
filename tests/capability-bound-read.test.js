@@ -472,3 +472,43 @@ test('the contract check names incomplete or overly broad bindings', () => {
   ]) assert.notDeepEqual(problems(contract), [], JSON.stringify(contract));
   assert.notDeepEqual(contractProblems({ sideEffectClass: 'write', origin, boundRead: item }), []);
 });
+
+// Each reply is read by code in the worker or used to find the account. The caller gets a projection, never the page.
+const largePages = [
+  { app: 'hackernews', slug: 'hackernews.list_top_stories', url: 'https://news.ycombinator.com/', args: {},
+    html: '<table><tr class="athing" id="123"><td><span class="titleline"><a href="https://example.test/">Fixture</a></span></td></tr>'
+      + '<tr><td><span class="score">42 points</span><a class="hnuser">fixture</a></td></tr></table>' },
+  { app: 'stackoverflow', slug: 'stackoverflow.list_questions', url: 'https://stackoverflow.com/questions', args: {},
+    html: '<div id="question-summary-123"><h3 class="s-post-summary--content-title"><a href="/questions/123/fixture">Fixture</a></h3></div>' },
+  { app: 'yelp', slug: 'yelp.search_businesses', url: 'https://www.yelp.com/', args: { query: 'fixture', location: '' },
+    html: '<script>window.yelp = window.yelp || {}; window.yelp.react_root_props = ' + JSON.stringify({ legacyProps: { searchAppProps: { searchPageProps: {
+      mainContentComponentsListProps: { result: { bizId: 'fixture', searchResultBusiness: { name: 'Fixture' } } },
+      searchContext: { totalResults: 1, startResult: 0, resultsPerPage: 10 } } } } }) + ';</script>' },
+  { app: 'mongodb', slug: 'mongodb.get_current_user', url: 'https://cloud.mongodb.com/v2', args: {},
+    html: '<script>var PARAMS = ' + JSON.stringify({ appUser: { id: 'fixture', firstName: 'Fixture' } }) + ';</script>' },
+  { app: 'mongodb', slug: 'mongodb.list_clusters', url: 'https://cloud.mongodb.com/v2', args: {}, json: [{ name: 'fixture' }],
+    html: '<script>var PARAMS = ' + JSON.stringify({ currentGroup: { id: '7a0a1e7e0f2912c554080adc' } }) + ';</script>' },
+  { app: 'lucid', slug: 'lucid.list_groups', url: 'https://lucid.app/documents', args: {}, json: [{ name: 'fixture' }],
+    html: '<script>' + JSON.stringify({ userId: 'fixture-111', accountId: 'fixture-222' }) + '</script>' },
+  { app: 'amplitude', slug: 'amplitude.list_users', url: 'https://app.amplitude.com/analytics', args: {}, json: { data: { users: [] } },
+    html: '<script>intercomSettings = {"org_id":"fixture"};</script>' },
+  { app: 'posthog', slug: 'posthog.list_dashboards', url: 'https://us.posthog.com/project/42', args: {}, json: { results: [] },
+    html: '<script>' + JSON.stringify({ current_team: { id: 42 } }) + '</script>' }
+];
+
+for (const { app, slug, url, args, html, json } of largePages) {
+  test(slug + ' reads a page of 300 KB and refuses one over 4 MB', async () => {
+    const read = async size => {
+      const page = createBoundReadPage({ app, url,
+        respond: (request, index) => index === 0 ? { text: '<!--' + 'x'.repeat(size) + '-->' + html } : { json } });
+      const { result, requests } = await page.run(slug, args, { tier: 'T1b' });
+      assert.equal(requests.length, result.success && json ? 2 : 1);
+      assert.ok(!('text' in result), 'The page itself must not reach the caller');
+      return result;
+    };
+    const small = await read(1024);
+    assert.equal(small.success, true, JSON.stringify(small));
+    assert.deepEqual(await read(300 * 1024), small);
+    assert.equal((await read(4 * 1024 * 1024)).code, 'RECIPE_RESPONSE_TOO_LARGE');
+  });
+}

@@ -1664,7 +1664,7 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100
+            "maximum": 2000
           },
           "offset": {
             "type": "string"
@@ -9366,12 +9366,22 @@
             "minimum": 1,
             "maximum": 100,
             "description": "Maximum results"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset",
+            "default": 0
           }
         },
         "additionalProperties": false
       },
       "request": {
-        "query": {},
+        "query": {
+          "count": "100",
+          "start": "{{start}}"
+        },
         "header": {
           "Accept": "application/json"
         }
@@ -9398,6 +9408,13 @@
             "minimum": 1,
             "maximum": 100,
             "description": "Maximum results"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset",
+            "default": 0
           }
         },
         "additionalProperties": false,
@@ -9406,7 +9423,10 @@
         ]
       },
       "request": {
-        "query": {},
+        "query": {
+          "count": "100",
+          "start": "{{start}}"
+        },
         "header": {
           "Accept": "application/json"
         }
@@ -9523,6 +9543,13 @@
             "minimum": 1,
             "maximum": 100,
             "description": "Results per page"
+          },
+          "page_number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 0
           }
         },
         "additionalProperties": false,
@@ -9532,7 +9559,8 @@
       },
       "request": {
         "query": {
-          "page[size]": "100"
+          "page[size]": "100",
+          "page[number]": "{{page_number}}"
         },
         "header": {
           "Accept": "application/json"
@@ -42189,7 +42217,7 @@
         "list users for workspace in asana",
         "list users in a workspace in asana"
       ],
-      "description": "List all users in a workspace.",
+      "description": "List the users in a workspace, sorted by name. total is the number of users Asana returned, at most 2000. If truncated is true, raise limit to get the rest.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -42201,10 +42229,10 @@
             "description": "Workspace GID to list users for"
           },
           "limit": {
-            "description": "Maximum number of users to return (default 20, max 100)",
+            "description": "Maximum number of users to return (default 20, max 2000)",
             "type": "integer",
             "minimum": 1,
-            "maximum": 100
+            "maximum": 2000
           },
           "offset": {
             "description": "Pagination offset token from a previous response",
@@ -61275,7 +61303,7 @@
         "search dashboards advanced in datadog",
         "search dashboards with author filter in datadog"
       ],
-      "description": "Search dashboards with advanced filters including author handle. Performs client-side filtering across all dashboards.",
+      "description": "Search dashboards by title, description, and author handle. One call searches 100 dashboards. If next_start is not null, more dashboards remain: call again with start set to it. truncated is true when limit left out matches.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -61294,6 +61322,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "start": {
+            "description": "Number of dashboards to skip (default 0). Pass the next_start of the previous result.",
+            "type": "integer",
+            "minimum": 0
           }
         },
         "additionalProperties": false
@@ -61319,7 +61352,7 @@
         "search dashboards by name in datadog",
         "search dashboards by title or description in datadog"
       ],
-      "description": "Search dashboards by title or description. Performs a client-side substring match across all dashboards.",
+      "description": "Search dashboards by title or description. One call searches 100 dashboards. If next_start is not null, more dashboards remain: call again with start set to it. truncated is true when limit left out matches.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -61334,6 +61367,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "start": {
+            "description": "Number of dashboards to skip (default 0). Pass the next_start of the previous result.",
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -61629,7 +61667,7 @@
         "search the service catalog in datadog",
         "search services in the service catalog by name, team, or other attributes in datadog"
       ],
-      "description": "Search services in the service catalog by name, team, or other attributes.",
+      "description": "Search services in the service catalog by name. One call searches 100 service definitions. If next_page_number is not null, more definitions remain: call again with page_number set to it. truncated is true when page_size left out matches.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -61640,10 +61678,15 @@
             "description": "Text matched against service names (dd-service), case-insensitive substring"
           },
           "page_size": {
-            "description": "Results per page",
+            "description": "Maximum matches to return (default 25)",
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "page_number": {
+            "description": "Page of 100 service definitions to search (default 0). Pass the next_page_number of the previous result.",
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [

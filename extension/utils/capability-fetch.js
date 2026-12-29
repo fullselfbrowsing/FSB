@@ -142,6 +142,7 @@
       var storefrontGet = spec && spec.schemaVersion === 3 && spec.storefrontGet === true;
       var dominosRead = spec && spec.schemaVersion === 3 && spec.dominosRead === true;
       var documentRead = spec && spec.schemaVersion === 3 && spec.documentRead === true;
+      var fullText = spec && spec.schemaVersion === 3 && spec.fullText === true;
       var plainTextDocument = documentRead && spec.plainTextDocument === true;
       var airbnbRead = spec && spec.schemaVersion === 3 && spec.airbnbRead === true;
       var pinnedRead = (documentRead && spec.followRedirects !== true) || airbnbRead;
@@ -418,6 +419,16 @@
           return Number.isSafeInteger(value) && value > 0 && value <= 8640000000000 ? new Date(value * 1000).toISOString() : '';
         }
 
+        // Stack Exchange HTML-encodes its plain-text fields once. The body is HTML and stays as it is.
+        function plainText(value) {
+          var named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+          return stringOrEmpty(value).replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, function(match, decimal, hex, name) {
+            if (name) { return Object.hasOwn(named, name) ? named[name] : match; }
+            var code = decimal ? parseInt(decimal, 10) : parseInt(hex, 16);
+            return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+          });
+        }
+
         function question(row) {
           if (!Number.isSafeInteger(row?.question_id) || row.question_id < 1 || !stringOrEmpty(row.title)
               || typeof row.body !== 'string' || !Array.isArray(row.tags)
@@ -430,14 +441,14 @@
           if (link.origin !== 'https://stackoverflow.com' || link.username || link.password || link.search || link.hash
               || !path || path[1] !== String(row.question_id)) { return null; }
           return {
-            question_id: row.question_id, title: row.title, body: row.body, tags: row.tags,
+            question_id: row.question_id, title: plainText(row.title), body: row.body, tags: row.tags,
             score: numberOrZero(row.score), answer_count: numberOrZero(row.answer_count),
             view_count: numberOrZero(row.view_count), is_answered: row.is_answered === true,
             accepted_answer_id: numberOrZero(row.accepted_answer_id),
             creation_date: dateOrEmpty(row.creation_date), last_activity_date: dateOrEmpty(row.last_activity_date),
-            link: link.href, owner_display_name: stringOrEmpty(row.owner?.display_name),
+            link: link.href, owner_display_name: plainText(row.owner?.display_name),
             owner_reputation: numberOrZero(row.owner?.reputation), owner_user_id: numberOrZero(row.owner?.user_id),
-            bounty_amount: numberOrZero(row.bounty_amount), closed_reason: stringOrEmpty(row.closed_reason)
+            bounty_amount: numberOrZero(row.bounty_amount), closed_reason: plainText(row.closed_reason)
           };
         }
 
@@ -1406,7 +1417,7 @@
           return { error: rejectedResponse, failureKind: 'network' };
         }
         var truncated = bodyLimitExceeded;
-        if (!storefrontGet && !documentRead && !parsed && text && text.length > CAP) {
+        if (!storefrontGet && !documentRead && !fullText && !parsed && text && text.length > CAP) {
           text = text.slice(0, CAP);
           truncated = true;
         }
@@ -6432,6 +6443,11 @@
       fetchSpec = Object.assign({}, spec, { url: profileUrl });
       delete fetchSpec.mongodbProfile;
     }
+    // These decoders run in the worker and return a projection, so they get the whole page. A Retool read can
+    // return the text itself, so its text keeps the 256 KB limit.
+    if (spec.htmlDecode || mongoProfile || (spec.reviewedDecoder && spec.reviewedDecoder.kind !== 'retool-page')) {
+      fetchSpec.fullText = true;
+    }
     if (storefrontGet) { fetchSpec.storefrontGet = true; }
     if (dominosRead) { fetchSpec.dominosRead = true; }
     if (starbucksDocument) { fetchSpec.url = tabOrigin + tabUrl.pathname; }
@@ -6666,7 +6682,7 @@
           || spec.method !== (starbucksOrchestra || bitbucketSearch || coinbaseGraphql ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
       }
-      if ((coinbaseGraphql || vercelRead) && r.finalUrl !== spec.url) {
+      if ((coinbaseGraphql || vercelRead) && r.finalUrl !== new URL(spec.url).href) {
         return contextReadFailure({ status: r.status, redirected: true });
       }
       try {
@@ -6812,7 +6828,7 @@
     if (!url) { return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' }); }
     var result = await executeBoundSpec({
       schemaVersion: 3, origin: origin, url: url, method: 'GET', authStrategy: 'same-origin-cookie',
-      headers: { Accept: 'text/html,application/json' }
+      headers: { Accept: 'text/html,application/json' }, fullText: true
     }, tabId);
     if (result.success !== true || result.redirected || result.status >= 400 || result.truncated || result.bodyLimitExceeded) {
       return contextReadFailure(result);
@@ -6850,6 +6866,7 @@
       url.hash = '';
       spec.url = url.href;
       spec.headers = { Accept: 'text/html,application/json' };
+      spec.fullText = true;
     }
     var result = await executeBoundSpec(spec, tabId);
     if (result.responseShapeMismatch && !result.truncated && !result.bodyLimitExceeded) {
@@ -6912,7 +6929,7 @@
     }
     var result = await executeBoundSpec({
       schemaVersion: 3, url: url, origin: origin, method: 'GET',
-      authStrategy: 'same-origin-cookie', headers: { Accept: accept }
+      authStrategy: 'same-origin-cookie', headers: { Accept: accept }, fullText: true
     }, tabId);
     if (result.success !== true || result.redirected || result.status >= 400 || result.truncated) {
       return contextReadFailure(result);

@@ -286,7 +286,12 @@ for (const { slug, path, sort, row, wrap, data, bare } of fileLists) {
     for (const region of [{ status: 410 }, { text: 'busy' }, { json: [] }]) {
       refused(await invoke(region, { json: wrap([row]) }), 'RECIPE_DOM_FALLBACK_PENDING', 'powerpoint-tenant-region-unknown', 1);
     }
-    for (const json of [{}, { error: 'denied' }, wrap([null]), wrap([{}]), wrap([{ extension: 'pptx', FileExtension: 'pptx' }]), wrap({})]) {
+    // The recent-file service leaves the list out when the account has no files. No other reply without one is trusted.
+    const none = { response_code: 1, delta_token: 'fixture-delta', diagnostics_data: { http_status_code: 200 } };
+    if (slug === 'list_recent') { assert.deepEqual((await invoke(global, { json: none })).result.data, { items: [], has_more: false }); }
+    const listless = [{ ...none, response_code: 0 }, { ...none, delta_token: '' }, { ...none, diagnostics_data: { http_status_code: 429 } },
+      { ...none, error_data: { retry_after_ms: 1000 } }, { response_code: 1, delta_token: 'x' }, ...(slug === 'list_recent' ? [] : [none])];
+    for (const json of [{}, { error: 'denied' }, wrap([null]), wrap([{}]), wrap([{ extension: 'pptx', FileExtension: 'pptx' }]), wrap({}), ...listless]) {
       refused(await invoke(global, { json }), 'RECIPE_DOM_FALLBACK_PENDING', undefined, 2);
     }
     refused(await invoke(global, { status: 401 }), 'RECIPE_LOGGED_OUT', undefined, 2);

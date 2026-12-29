@@ -128,10 +128,18 @@
 
   function parseRows(html) {
     var rows = [];
-    var re = /<tr\b([^>]*)>([\s\S]*?)<\/tr>/gi;
+    var source = String(html || '');
+    // Two searches instead of one: a row without a closing tag must not be searched again and again to the
+    // end of a page of several megabytes.
+    var opening = /<tr\b([^>]*)>/gi;
+    var closing = /<\/tr>/gi;
     var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
-      rows.push({ attrs: m[1] || '', html: m[2] || '' });
+    while ((m = opening.exec(source)) !== null) {
+      closing.lastIndex = opening.lastIndex;
+      var end = closing.exec(source);
+      if (!end) { break; }
+      rows.push({ attrs: m[1] || '', html: source.slice(opening.lastIndex, end.index) });
+      opening.lastIndex = closing.lastIndex;
     }
     return rows;
   }

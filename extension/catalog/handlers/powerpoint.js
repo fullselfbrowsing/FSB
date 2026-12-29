@@ -512,6 +512,12 @@
     return graphBoundRead(action, params, ['/drives/*' + suffix, '/me/drive' + suffix], DRIVE_SCOPES, requestFor, mapper);
   }
 
+  // The recent-file service can leave the list out when the account has no files. Any other reply without one is refused.
+  function isEmptyRecentReply(data) {
+    return Object.keys(data).sort().join() === 'delta_token,diagnostics_data,response_code' && data.response_code === 1
+      && typeof data.delta_token === 'string' && data.delta_token !== '' && data.diagnostics_data?.http_status_code === 200;
+  }
+
   function fileListRead(action, path, query, rowsOf, mapRow) {
     return boundRead(action, TOP50_PARAMS, [
       getRequest('https://odc.officeapps.live.com', '/odc/v2.1/federationprovider'),
@@ -582,7 +588,7 @@
       };
     }, mapDriveItems),
     'powerpoint.list_recent': fileListRead('list_recent', '/ocs/v2/recent/docs', [['sort', 'Date']], function(data) {
-      return (data.documents || {}).items;
+      return isEmptyRecentReply(data) ? [] : (data.documents || {}).items;
     }, mapRecentFile),
     'powerpoint.list_shared_with_me': fileListRead('list_shared_with_me', '/ocs/docs/v2.0/sharedwithme', [], function(data) {
       return data.shared_documents;

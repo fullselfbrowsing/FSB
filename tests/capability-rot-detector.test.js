@@ -215,6 +215,22 @@ const vNullData = classifyRecipeBroken(
 check(vNullData && vNullData.broken === true && vNullData.code === 'RECIPE_RESPONSE_SHAPE_INVALID',
   "HEAL-04: success:true status:200 data:null under expectedShape 'items' -> broken === true (RECIPE_RESPONSE_SHAPE_INVALID)");
 
+// A bundled recipe can meet the same reply when one ID has no record or the site lists an error.
+// That says nothing about the next call, so the operation stays available.
+const BUNDLED_WITH_ITEMS_SHAPE = Object.assign({}, RECIPE_WITH_ITEMS_SHAPE, { schemaVersion: 3 });
+for (const [result, what] of [
+  [{ success: true, status: 200, data: null }, 'a null record'],
+  [{ success: true, status: 200, data: { errors: ['Unknown ID'] } }, 'an errors list'],
+  [{ success: false, status: 200, responseShapeMismatch: true }, 'a refused response shape'],
+  [{ success: false, status: 200, responseShapeMismatch: true, responseJsonMissing: true }, 'a body that is not JSON']
+]) {
+  const verdict = classifyRecipeBroken(result, BUNDLED_WITH_ITEMS_SHAPE);
+  check(verdict.broken === false && verdict.code === 'RECIPE_RESPONSE_SHAPE_INVALID',
+    'HEAL-04: ' + what + ' from a bundled recipe is a typed shape failure without quarantine');
+}
+check(classifyRecipeBroken({ success: true, status: 410 }, BUNDLED_WITH_ITEMS_SHAPE).broken === true,
+  'HEAL-04: a retired endpoint still quarantines a bundled recipe');
+
 // A 200 response containing markup fails even the weakest shape assertion.
 const vHtmlAt = classifyRecipeBroken(
   { success: true, status: 200, redirected: false, data: '<html>login</html>' },

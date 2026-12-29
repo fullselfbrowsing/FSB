@@ -631,19 +631,24 @@
     if (!cards || (!cards.length && !emptyOrderHistory(html))) {
       return fallback(slug, 'amazon-orders-shape-mismatch');
     }
-    var orders = cards.map(mapOrder);
-    if (orders.some(function (order) { return order === null; })) {
-      return fallback(slug, 'amazon-orders-shape-mismatch');
-    }
+    // One card without an order number, such as a gift card, must not hide the orders around it.
+    var orders = cards.map(mapOrder).filter(Boolean);
+    if (cards.length && !orders.length) { return fallback(slug, 'amazon-orders-shape-mismatch'); }
+    var unreadable = cards.length - orders.length;
+    var unclassified = 0;
     var seen = new Set();
     orders = orders.filter(function (order) {
       if (seen.has(order.order_id)) { return false; }
       seen.add(order.order_id);
-      return !args.status || order.status_bucket === args.status;
+      if (!args.status || order.status_bucket === args.status) { return true; }
+      // The page can word a status in a way orderStatus does not know. Such an order may belong to the asked group.
+      if (!order.status_bucket) { unclassified++; }
+      return false;
     });
     var limit = Math.min(50, Math.max(1, num(args.limit) || 10));
     orders = orders.slice(0, limit);
-    return { success: true, data: { orders: orders, total_results: orders.length } };
+    return { success: true, data: { orders: orders, total_results: orders.length,
+      unreadable_orders: unreadable, unclassified_orders: unclassified } };
   }
 
   var handlers = {

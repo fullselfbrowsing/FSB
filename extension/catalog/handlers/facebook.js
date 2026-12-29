@@ -127,13 +127,22 @@
 
   function scriptJsonBodies(html) {
     var out = [];
-    var re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+    var source = String(html || '');
+    // Two searches instead of one: an opening tag without a closing one must not be searched again and again
+    // to the end of a page of several megabytes.
+    var opening = /<script\b([^>]*)>/gi;
+    var closing = /<\/script>/gi;
     var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
+    while ((m = opening.exec(source)) !== null) {
+      closing.lastIndex = opening.lastIndex;
+      var end = closing.exec(source);
+      if (!end) { break; }
+      var content = source.slice(opening.lastIndex, end.index);
+      opening.lastIndex = closing.lastIndex;
       var attrs = m[1] || '';
       var type = attrValue(attrs, 'type').toLowerCase();
       if (type && type !== 'application/json') { continue; }
-      var body = String(m[2] || '').trim()
+      var body = content.trim()
         .replace(/^<!--\s*/, '')
         .replace(/\s*-->$/, '')
         .trim();

@@ -3724,8 +3724,9 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(asWsUsersOut && asWsUsersOut.success === true
       && asWsUsersOut.data.data.length === 20
       && asWsUsersOut.data.data[0].gid === 'user-0'
-      && asUsersPage.length === 25,
-      'asana.list_users_for_workspace caps the user list at 20 by default');
+      && asUsersPage.length === 25
+      && asWsUsersOut.data.total === 25 && asWsUsersOut.data.truncated === true && asWsUsersOut.data.next_page === null,
+      'asana.list_users_for_workspace caps the user list at 20 by default and says that it was cut');
     const asWsUsersCapped = makeCtx('https://app.asana.com', 51, { readData: { data: asUsersPage } });
     const asWsUsersCappedOut = await as['asana.list_users_for_workspace'].handle({ workspace_gid: 'workspace-test', limit: 3 }, asWsUsersCapped.ctx);
     check(asWsUsersCappedOut && asWsUsersCappedOut.success === true
@@ -13279,7 +13280,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const ddServices = makeDatadogCtx({ data: { data: ddServiceDefs } });
     const ddServicesOut = await datadog['datadog.search_services'].handle({ query: 'Web' }, ddServices.ctx);
     check(ddServices.calls.length === 1
-      && ddServices.calls[0].spec.url === 'https://app.datadoghq.com/api/v2/services/definitions?page%5Bsize%5D=100'
+      && ddServices.calls[0].spec.url === 'https://app.datadoghq.com/api/v2/services/definitions?page%5Bsize%5D=100&page%5Bnumber%5D=0'
       && ddServices.calls[0].spec.url.indexOf('filter') === -1,
       'datadog.search_services requests one 100-entry page and sends no filter param');
     check(ddServicesOut && ddServicesOut.success === true
@@ -13289,8 +13290,15 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const ddServicesPagedOut = await datadog['datadog.search_services'].handle({ query: 'web', page_size: 2 }, ddServicesPaged.ctx);
     check(ddServicesPagedOut && ddServicesPagedOut.success === true
       && JSON.stringify(ddServicesPagedOut.data.data.map(function(entry) { return entry.id; })) === JSON.stringify(['s1', 's3'])
+      && ddServicesPagedOut.data.truncated === true && ddServicesPagedOut.data.next_page_number === null
       && ddServicesPaged.calls[0].spec.url.indexOf('page%5Bsize%5D=100') !== -1,
-      'datadog.search_services caps filtered matches at page_size');
+      'datadog.search_services caps filtered matches at page_size and says so');
+    const ddDashboards = makeDatadogCtx({ data: { dashboards: new Array(100).fill({ id: 'd', title: 'Fixture' }) } });
+    const ddDashboardsOut = await datadog['datadog.search_dashboards'].handle({ query: 'web', start: 100 }, ddDashboards.ctx);
+    check(ddDashboards.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/dashboard?count=100&start=100'
+      && ddDashboardsOut.success === true && ddDashboardsOut.data.dashboards.length === 0
+      && ddDashboardsOut.data.truncated === false && ddDashboardsOut.data.next_start === 200,
+      'datadog.search_dashboards points to the next 100 dashboards when the page came back full');
     const ddServicesError = makeDatadogCtx({ result: { success: true, status: 200, data: { errors: ['Forbidden'] } } });
     const ddServicesErrorOut = await datadog['datadog.search_services'].handle({ query: 'web' }, ddServicesError.ctx);
     check(ddServicesErrorOut && ddServicesErrorOut.success === false

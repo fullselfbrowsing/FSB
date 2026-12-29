@@ -602,6 +602,24 @@ const GITHUB_RECIPE = {
   check(projected?.success && projected.tier === 'T1b' && projected.projectionMiss &&
     Array.isArray(projected.data.raw) && !('headers' in projected),
     'RUN-03: recover bounded data on a projection miss without surfacing raw headers');
+  // One unknown ID or refused query must not cost the session a bundled read.
+  const shapeQuarantine = [];
+  globalThis.FsbCapabilityCatalog.quarantineBundled = slug => { shapeQuarantine.push(slug); };
+  const goodFetch = globalThis.FsbCapabilityFetch;
+  for (const reply of [
+    { success: true, status: 200, data: { errors: ['Unknown ID'] } },
+    { success: false, status: 200, responseShapeMismatch: true }
+  ]) {
+    globalThis.FsbCapabilityFetch = { async executeBoundSpec() { return reply; } };
+    const refused = await ROUTER.invoke('jira.search_issues', {}, tenant);
+    check(refused.success === false && refused.code === 'RECIPE_RESPONSE_SHAPE_INVALID' && !('fellBackToDom' in refused),
+      'HEAL-04: a reply of another shape is a typed error of this call only');
+  }
+  globalThis.FsbCapabilityFetch = { async executeBoundSpec() { return { success: true, status: 200, data: { issues: [] } }; } };
+  const recovered = await ROUTER.invoke('jira.search_issues', {}, tenant);
+  check(recovered.success && recovered.tier === 'T1b' && shapeQuarantine.length === 0,
+    'HEAL-04: the bundled read stays available after a reply of another shape');
+  globalThis.FsbCapabilityFetch = goodFetch;
   lastSpec = null;
   const emptyCursor = await ROUTER.invoke('jira.search_issues', {next_page_token: ''}, tenant);
   check(emptyCursor?.tier === 'T1a' && emptyCursor.data.legacy && lastSpec === null,
