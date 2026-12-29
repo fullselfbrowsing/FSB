@@ -30,7 +30,35 @@ object PasswordMask {
             "(?<![\\p{L}\\p{N}\"“”’])'(?:.+'(?![\\p{L}\\p{N}])|\\S.*$)",
     )
 
+    /** A number as long as a code, in one piece or in two groups, with no letter or digit after it. A longer one is an id. */
+    private const val CODE_NUMBER = "(?:\\d{4,8}|\\d{3} \\d{3}|\\d{4} \\d{4})(?![\\p{L}\\p{N}])"
+
+    /**
+     * In an address taken apart into words: a name of a one-time code and, at once or after one word, a number that
+     * could be one, as in "code 739201", "otp token 482913" and "OTPCode 739 201". The name may be glued to "code"
+     * or to the number, and to no other letter: "footprint" holds "otp". A number before the name is a date or an id.
+     */
+    private val namedCode = Regex(
+        "(?<!\\p{L})(?:t?otp|one ?time|verification ?code|pin|code|passcode|authenticator|sms|2fa)(?:code)?(?!\\p{L})" +
+            "(?:(?: [\\p{L}\\p{N}]+)? )?" + CODE_NUMBER,
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** A number that could be a one-time code, standing by itself. */
+    private val loneCode = Regex("(?<![\\p{L}\\p{N}])" + CODE_NUMBER)
+
+    /** The address that sets up an authenticator app. It holds the key to every code that follows. */
+    private val authenticatorKey = Regex("(?<!\\p{L})otpauth", RegexOption.IGNORE_CASE)
+
     fun looksLikeCode(text: String): Boolean = digits.matches(text.trim())
+
+    /**
+     * Whether an address holds what could be a one-time code: a number its own words name as one, as in
+     * `/verify?code=739201`, or, where the text [around] the element names a code, any number shaped like one.
+     * [words] is the address as WebAddress reads it. A postal code after "code" counts too: the phone cannot tell.
+     */
+    internal fun codeInAddress(words: String, around: Boolean): Boolean =
+        authenticatorKey.containsMatchIn(words) || namedCode.containsMatchIn(words) || around && loneCode.containsMatchIn(words)
 
     fun matchesOtp(node: MaskNode): Boolean {
         return listOf(node.text, node.hint, node.contentDescription).any { otp.containsMatchIn(it) }
@@ -58,6 +86,22 @@ object PasswordMask {
 
     /** Whether [node] itself names a one-time code, so that a number under or beside it is masked. */
     internal fun namesCode(node: UiNode): Boolean = matchesOtp(MaskNode(node.text, node.hint, node.contentDescription))
+
+    /**
+     * Whether what is around [target] names a one-time code, as a snapshot decides it for the masks of that element
+     * (Projector.collect): the element, one above it, or a direct child of either. A read of one element asks here, so
+     * that it holds back what the snapshot holds back. A [target] that is not under [roots] counts as named.
+     */
+    fun codeAround(roots: List<UiNode>, target: UiNode): Boolean {
+        fun walk(node: UiNode, around: Boolean): Boolean? {
+            val context = around || namesCode(node) || node.children.any(::namesCode)
+            if (node === target) return context
+            for (child in node.children) walk(child, context)?.let { return it }
+            return null
+        }
+        for (root in roots) walk(root, false)?.let { return it }
+        return true
+    }
 
     fun maskBeforeAppend(node: MaskNode): MaskNode {
         if (!secretField(node)) return node.copy(kept = true)
