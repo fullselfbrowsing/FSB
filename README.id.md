@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Ekstensi, situs web, dan README ini tersedia dalam 14 bahasa.<br>
+  Ekstensi, situs web, dan README ini tersedia dalam 15 bahasa.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <strong>Bahasa Indonesia</strong> |
   <a href="README.vi.md">Tiếng Việt</a> |

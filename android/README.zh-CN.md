@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  应用和本 README 提供 14 种语言。<br>
+  应用和本 README 提供 15 种语言。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **叠加层。** 智能体工作时你看到的状态提示、边缘光晕和操作高亮。
 - **保险库。** 登录信息和卡片保存在一个加密的 KeePass (.kdbx) 文件中，由 PIN 保护。智能体能看到标题、用户名和卡号后四位，绝不会看到密码或完整卡号。[保险库](docs/phone-capabilities.md#the-vault)
 - **录制内容。** “会话”标签页会回放智能体做过的事。除非你把某段保存到相册，否则录制内容只留在手机上。[会话回放](docs/phone-capabilities.md#session-playback)
-- **设置。** 主题、14 种语言、保留时间、批准时限、隐私开关等。[所有设置](docs/phone-capabilities.md#settings-in-the-app)
+- **设置。** 主题、15 种语言、保留时间、批准时限、隐私开关等。[所有设置](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

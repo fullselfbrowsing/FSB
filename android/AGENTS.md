@@ -25,7 +25,7 @@ Run these from `android/`. The build needs JDK 17, SDK platform 36, build-tools 
 - `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp`, `../extension/ai/tool-definitions.js` and the free trial's contract in `../showcase/server/src/trial/`, so a change there can fail them.
 - `./gradlew :app:assembleRelease` builds the unsigned release APK.
 - `node scripts/generate-autopilot-tools.mjs` writes the voice autopilot's tool table from FSB's registry. Run it when a tool changes; `AutopilotToolsTest` fails until then.
-- `node scripts/check-readme.mjs` checks the 14 READMEs against each other. Change all 14 together.
+- `node scripts/check-readme.mjs` checks the 15 READMEs against each other. Change all 15 together.
 - `node spike/check.mjs` checks that the app carries nothing from the spike.
 - `npm --prefix ../mcp test` runs the server's tests, the phone's included.
 

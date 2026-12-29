@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  The extension, website, and README are available in 14 languages.<br>
+  The extension, website, and README are available in 15 languages.<br>
   <strong>English</strong> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |

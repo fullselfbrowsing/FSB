@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  應用程式和這份 README 提供 14 種語言。<br>
+  應用程式和這份 README 提供 15 種語言。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **疊加層。** 代理程式工作時你看到的狀態標示、邊緣光暈和動作醒目提示。
 - **保險庫。** 登入資訊和卡片存放在一個加密的 KeePass (.kdbx) 檔案中，由 PIN 碼保護。代理程式能看到標題、使用者名稱和卡號末四碼，絕不會看到密碼或完整卡號。[保險庫](docs/phone-capabilities.md#the-vault)
 - **錄製內容。** 「工作階段」分頁會重播代理程式做過的事。除非你把某段儲存到相簿，否則錄製內容只留在手機上。[工作階段重播](docs/phone-capabilities.md#session-playback)
-- **設定。** 主題、14 種語言、保留時間、核准時限、隱私權開關等。[所有設定](docs/phone-capabilities.md#settings-in-the-app)
+- **設定。** 主題、15 種語言、保留時間、核准時限、隱私權開關等。[所有設定](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

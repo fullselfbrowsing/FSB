@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Aplikasi dan README ini tersedia dalam 14 bahasa.<br>
+  Aplikasi dan README ini tersedia dalam 15 bahasa.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <strong>Bahasa Indonesia</strong> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **Overlay.** Indikator status, cahaya di tepi, dan sorotan tindakan yang Anda lihat selama agen bekerja.
 - **Brankas.** Login dan kartu dalam satu file KeePass (.kdbx) terenkripsi, di balik PIN. Agen melihat judul, nama pengguna, dan empat digit terakhir kartu, tidak pernah kata sandi atau nomor lengkap. [Brankas](docs/phone-capabilities.md#the-vault)
 - **Rekaman.** Tab Sesi memutar ulang apa yang dilakukan agen. Rekaman tetap di ponsel kecuali Anda menyimpannya ke galeri. [Pemutaran sesi](docs/phone-capabilities.md#session-playback)
-- **Setelan.** Tema, 14 bahasa, retensi, waktu persetujuan, tombol privasi, dan lainnya. [Semua setelan](docs/phone-capabilities.md#settings-in-the-app)
+- **Setelan.** Tema, 15 bahasa, retensi, waktu persetujuan, tombol privasi, dan lainnya. [Semua setelan](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

@@ -7099,7 +7099,7 @@ const tools = {
   // birth and postcodes as well as the user name, password and code.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
-  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|login.?code|sign.?in.?code)([^a-z]|$)/i;
+  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|login.?code|sign.?in.?code|engangs.?(?:koden?|passord(?:et)?))([^a-z]|$)/i;
   const OTP_EXCLUDE_PATTERN = /cvv|cvc|csc|card|cc-|zip|postal|phone|promo|coupon|gift/i;
 
   // The background resolved these values for one origin. If the tab navigated

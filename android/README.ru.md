@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Приложение и этот README доступны на 14 языках.<br>
+  Приложение и этот README доступны на 15 языках.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **Индикация.** Индикатор состояния, свечение по краям и подсветка действий, которые вы видите, пока агент работает.
 - **Хранилище.** Логины и карты в одном зашифрованном файле KeePass (.kdbx) под защитой PIN-кода. Агент видит названия, имена пользователей и последние четыре цифры карты, но никогда не видит пароль или полный номер. [Хранилище](docs/phone-capabilities.md#the-vault)
 - **Записи.** Вкладка «Сессии» воспроизводит то, что сделал агент. Записи остаются на телефоне, если вы не сохраните какую-то из них в галерею. [Воспроизведение сессий](docs/phone-capabilities.md#session-playback)
-- **Настройки.** Тема, 14 языков, срок хранения, время на подтверждение, переключатели конфиденциальности и другое. [Все настройки](docs/phone-capabilities.md#settings-in-the-app)
+- **Настройки.** Тема, 15 языков, срок хранения, время на подтверждение, переключатели конфиденциальности и другое. [Все настройки](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

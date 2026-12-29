@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  La app y este README están disponibles en 14 idiomas.<br>
+  La app y este README están disponibles en 15 idiomas.<br>
   <a href="README.md">English</a> |
   <strong>Español</strong> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **Indicadores.** La píldora de estado, el resplandor del borde y el resaltado de cada acción que ves mientras el agente trabaja.
 - **Bóveda.** Inicios de sesión y tarjetas en un archivo KeePass (.kdbx) cifrado, protegido por un PIN. El agente ve títulos, nombres de usuario y los cuatro últimos dígitos de una tarjeta, nunca una contraseña ni un número completo. [La bóveda](docs/phone-capabilities.md#the-vault)
 - **Grabaciones.** La pestaña Sesiones reproduce lo que hizo el agente. Las grabaciones se quedan en el teléfono salvo que guardes una en tu galería. [Reproducción de sesiones](docs/phone-capabilities.md#session-playback)
-- **Ajustes.** Tema, 14 idiomas, conservación, tiempo de aprobación, opciones de privacidad y más. [Todos los ajustes](docs/phone-capabilities.md#settings-in-the-app)
+- **Ajustes.** Tema, 15 idiomas, conservación, tiempo de aprobación, opciones de privacidad y más. [Todos los ajustes](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

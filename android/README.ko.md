@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  앱과 이 README는 14개 언어로 제공됩니다.<br>
+  앱과 이 README는 15개 언어로 제공됩니다.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **오버레이.** 에이전트가 작업하는 동안 보이는 상태 표시, 가장자리 빛, 동작 강조입니다.
 - **보관함.** 로그인 정보와 카드를 암호화된 KeePass(.kdbx) 파일 하나에 담고 PIN으로 보호합니다. 에이전트는 제목, 사용자 이름, 카드의 마지막 네 자리만 보며, 비밀번호나 전체 번호는 절대 보지 못합니다. [보관함](docs/phone-capabilities.md#the-vault)
 - **기록.** 세션 탭에서 에이전트가 한 일을 재생합니다. 갤러리에 저장하지 않는 한 기록은 휴대전화에만 있습니다. [세션 재생](docs/phone-capabilities.md#session-playback)
-- **설정.** 테마, 14개 언어, 보관 기간, 승인 시간, 개인정보 보호 스위치 등. [모든 설정](docs/phone-capabilities.md#settings-in-the-app)
+- **설정.** 테마, 15개 언어, 보관 기간, 승인 시간, 개인정보 보호 스위치 등. [모든 설정](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

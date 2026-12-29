@@ -164,7 +164,7 @@ class SettingsPagesTest {
         assertTrue(page.contains("val choices by Languages.choices.collectAsState()"))
         assertTrue(page.contains("remember(LocalConfiguration.current, choices) { Languages.chosen(context) }"))
         assertTrue(page.contains("SettingsPage(status, SettingsCopy.LANGUAGE, back, scroll) {"))
-        // Two taps apply a language: the phone's own and each of the 14. Both are on this page and nowhere else here.
+        // Two taps apply a language: the phone's own and each of the 15. Both are on this page and nowhere else here.
         val chooses = Regex(Regex.escape("Languages.choose(context,")).findAll(source).map { it.range.first }.toList()
         assertEquals(2, chooses.size)
         val start = source.indexOf("internal fun LanguagePage(")
@@ -187,17 +187,17 @@ class SettingsPagesTest {
         assertEquals("All languages", SettingsCopy.ALL_LANGUAGES)
     }
 
-    /** D-19 and UD-13: the 14 in the design's order, each in its own language, and the phone's own under its own name. */
+    /** D-19 and UD-13: the 15 in the design's order, each in its own language, and the phone's own under its own name. */
     @Test fun everyLanguageIsListedInItsOwnOrder() {
-        assertEquals(14, Languages.all.size)
-        assertEquals(listOf("English", "Español", "Deutsch", "Français", "Português (Brasil)", "Bahasa Indonesia", "Tiếng Việt",
+        assertEquals(15, Languages.all.size)
+        assertEquals(listOf("English", "Español", "Deutsch", "Français", "Norsk bokmål", "Português (Brasil)", "Bahasa Indonesia", "Tiếng Việt",
             "Русский", "עברית", "العربية", "日本語", "한국어", "简体中文", "繁體中文"), Languages.all.map { it.name })
         val page = body(repoFile(file), "internal fun LanguagePage(")
         assertTrue(page.contains("Languages.all.forEachIndexed { i, language ->"))
         assertTrue(page.contains("if (i > 0) CardDivider()"))
         assertTrue(page.contains("RadioRow(language.name, selected = chosen == language.tag,"))
         assertTrue(page.contains("textStyle = TextStyle(localeList = LocaleList(language.tag))"))
-        // Same as phone, then the heading over the 14, all one radio group.
+        // Same as phone, then the heading over the 15, all one radio group.
         val steps = listOf("Column(Modifier.fillMaxWidth().selectableGroup()", "RadioRow(SettingsCopy.SAME_AS_PHONE",
             "GroupHeading(SettingsCopy.ALL_LANGUAGES)", "Languages.all.forEachIndexed")
         val at = steps.map { page.indexOf(it) }

@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  L’appli et ce README sont disponibles en 14 langues.<br>
+  L’appli et ce README sont disponibles en 15 langues.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <strong>Français</strong> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **Surimpression.** La pastille d’état, la lueur des bords et la mise en évidence des actions que vous voyez pendant que l’agent travaille.
 - **Coffre-fort.** Identifiants et cartes dans un fichier KeePass (.kdbx) chiffré, protégé par un code PIN. L’agent voit les titres, les noms d’utilisateur et les quatre derniers chiffres d’une carte, jamais un mot de passe ni un numéro complet. [Le coffre-fort](docs/phone-capabilities.md#the-vault)
 - **Enregistrements.** L’onglet Sessions rejoue ce que l’agent a fait. Les enregistrements restent sur le téléphone, sauf si vous en enregistrez un dans votre galerie. [Lecture des sessions](docs/phone-capabilities.md#session-playback)
-- **Paramètres.** Thème, 14 langues, conservation, délai d’approbation, options de confidentialité et plus encore. [Tous les paramètres](docs/phone-capabilities.md#settings-in-the-app)
+- **Paramètres.** Thème, 15 langues, conservation, délai d’approbation, options de confidentialité et plus encore. [Tous les paramètres](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

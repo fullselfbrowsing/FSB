@@ -379,7 +379,7 @@ test('the steps name the pages and switches as the products show them', () => {
 });
 
 const appFolders = { id: 'in', he: 'iw', 'pt-BR': 'pt-rBR', 'zh-CN': 'zh-rCN', 'zh-TW': 'zh-rTW' };
-for (const locale of ['es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW']) {
+for (const locale of ['es', 'de', 'fr', 'nb', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW']) {
   test(locale + ' carries the current policy only and names the products’ own pages and switches', () => {
     const xlf = read(angular + '/src/locale/messages.' + locale + '.xlf');
     const targets = new Map([...xlf.matchAll(/<trans-unit id="([^"]+)"[^>]*>([\s\S]*?)<\/trans-unit>/g)]

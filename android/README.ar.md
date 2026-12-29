@@ -30,11 +30,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  التطبيق وملف README هذا متوفران بـ 14 لغة.<br>
+  التطبيق وملف README هذا متوفران بـ 15 لغة.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -416,7 +417,7 @@ flowchart TB
 - **الطبقة المرئية.** شارة الحالة وتوهّج الحواف وتمييز الإجراءات التي تراها بينما يعمل الوكيل.
 - **الخزنة.** بيانات الدخول والبطاقات في ملف KeePass (.kdbx) واحد مشفّر، محمي برقم PIN. يرى الوكيل العناوين وأسماء المستخدمين وآخر أربعة أرقام من البطاقة، ولا يرى أبدًا كلمة مرور أو رقمًا كاملًا. [الخزنة](docs/phone-capabilities.md#the-vault)
 - **التسجيلات.** تعيد علامة التبويب «الجلسات» تشغيل ما فعله الوكيل. تبقى التسجيلات على الهاتف ما لم تحفظ أحدها في معرض الصور. [تشغيل الجلسات](docs/phone-capabilities.md#session-playback)
-- **الإعدادات.** المظهر، و14 لغة، ومدة الاحتفاظ، ومهلة الموافقة، ومفاتيح الخصوصية، والمزيد. [كل الإعدادات](docs/phone-capabilities.md#settings-in-the-app)
+- **الإعدادات.** المظهر، و15 لغة، ومدة الاحتفاظ، ومهلة الموافقة، ومفاتيح الخصوصية، والمزيد. [كل الإعدادات](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

@@ -1,0 +1,5705 @@
+{
+  "locale_seed_greeting": {
+    "message": "FSB er klar",
+    "description": "Seed string that proves a locale catalog can replace English."
+  },
+  "locale_seed_replay": {
+    "message": "Hastighet for ny kjøring: $SPEED$",
+    "description": "Seed string with one placeholder.",
+    "placeholders": {
+      "speed": {
+        "content": "$1",
+        "example": "1x"
+      }
+    }
+  },
+  "locale_seed_brand": {
+    "message": "FSB",
+    "description": "Allowlisted invariant brand token."
+  },
+  "ext_name": {
+    "message": "FSB"
+  },
+  "ext_description": {
+    "message": "FSB gir AI-agenten din verktøy til å jobbe i nettleseren der du allerede er pålogget."
+  },
+  "shell_ready": {
+    "message": "Klar"
+  },
+  "shell_voice": {
+    "message": "Taleinndata"
+  },
+  "shell_partial": {
+    "message": "Delvis resultat"
+  },
+  "shell_retry": {
+    "message": "Prøv på nytt"
+  },
+  "shell_already_done": {
+    "message": "Allerede fullført"
+  },
+  "shell_password": {
+    "message": "Passord"
+  },
+  "shell_login_skipped": {
+    "message": "Påloggingen ble hoppet over. Automatiseringen fortsetter …"
+  },
+  "shell_payment_selected": {
+    "message": "Lagret betalingsmåte er valgt. FSB fyller ut kortopplysningene, men sender ikke inn den endelige betalingen for deg."
+  },
+  "shell_payment_skipped": {
+    "message": "Lagret betalingsmåte ble hoppet over. Gå gjennom betalingsskjemaet selv før det siste betalingstrinnet."
+  },
+  "shell_approve_replay": {
+    "message": "Godkjenn ny kjøring"
+  },
+  "shell_cancel": {
+    "message": "Avbryt"
+  },
+  "shell_replay_inspect_only": {
+    "message": "Dette opptaket er bekreftet og kan undersøkes, men det har ingen trinn som kan kjøres."
+  },
+  "shell_replay_session": {
+    "message": "Kjør økten på nytt"
+  },
+  "shell_delete_session": {
+    "message": "Slett økten"
+  },
+  "shell_autopilot": {
+    "message": "Autopiloten"
+  },
+  "shell_checking_local": {
+    "message": "Kontrollerer den lokale agenttjenesten"
+  },
+  "shell_agent_offline": {
+    "message": "Agenten er frakoblet"
+  },
+  "shell_offline_body": {
+    "message": "FSB får ikke kontakt med den lokale agenttjenesten. Kjør doctor-kommandoen, og prøv denne meldingen på nytt."
+  },
+  "shell_copy_doctor": {
+    "message": "Kopier doctor-kommandoen"
+  },
+  "shell_open_provider": {
+    "message": "Åpne leverandøroppsettet"
+  },
+  "shell_needs_helper": {
+    "message": "Automatisk tilkobling krever hjelpeprogrammet"
+  },
+  "shell_install_body": {
+    "message": "Installer eller oppdater FSBs hjelpeprogram, og prøv denne meldingen på nytt. FSB kobler til denne nettleseren automatisk."
+  },
+  "shell_copy_install": {
+    "message": "Kopier installasjonskommandoen"
+  },
+  "shell_starting_agent": {
+    "message": "Starter agenten"
+  },
+  "shell_followup_returned": {
+    "message": "Oppfølgingen du la i kø, er tilbake i meldingsfeltet."
+  },
+  "shell_steer_unread_returned": {
+    "message": "Oppgaven ble avsluttet før den leste meldingen din. Den er tilbake i meldingsfeltet."
+  },
+  "panel_30bf7b9b95": {
+    "message": "Transkripsjon"
+  },
+  "panel_b1c455a0a0": {
+    "message": "Talegjenkjenning i nettleseren"
+  },
+  "panel_voice_auto": {
+    "message": "Automatisk (anbefalt)"
+  },
+  "panel_voice_mode": {
+    "message": "Kontinuerlig talemodus"
+  },
+  "panel_voice_mode_desc": {
+    "message": "Mikrofonen står på mens FSB jobber. En oppgave starter mens du fortsatt snakker, og du retter den med stemmen. Bruker Whisper large v3 turbo, sammen med Nemotron 3.5 Lightning med OpenRouter-nøkkelen din eller DeepSeek V4.1 Flash med Gratiskreditt. Av som standard."
+  },
+  "panel_voice_why_off": {
+    "message": "Slå på taleinndata fra mikrofonen først."
+  },
+  "panel_voice_why_key": {
+    "message": "Krever en OpenRouter-API-nøkkel eller Gratiskreditt. Legg til nøkkelen din i API-konfigurasjon."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter tilbyr ikke Whisper large v3 turbo akkurat nå, og denne modusen trenger den."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter tilbyr ikke Nemotron 3.5 Lightning akkurat nå, og denne modusen trenger den."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter avviste API-nøkkelen din. Kontroller nøkkelen og kreditten på den. FSB prøver på nytt i løpet av noen timer."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "Venter på at OpenRouter skal svare på om den tilbyr begge modellene."
+  },
+  "panel_mic_allowed": {
+    "message": "Mikrofon: tillatt"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "I Safari hører FSB gjennom Mac-appen sin. macOS gir tilgang til mikrofonen én gang, for alle nettsteder."
+  },
+  "panel_mic_unasked": {
+    "message": "Mikrofon: ikke spurt ennå"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS spør én gang, første gang FSB lytter. Test mikrofonen for å svare nå."
+  },
+  "panel_mic_off": {
+    "message": "Mikrofon: av for FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "Slå den på i Systeminnstillinger, under Personvern og sikkerhet, og deretter Mikrofon. FSB-appen har en knapp for det."
+  },
+  "panel_mic_unknown": {
+    "message": "Mikrofon: FSB-appen svarte ikke"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "Åpne FSB-appen én gang, og last inn denne siden på nytt."
+  },
+  "panel_mic_test": {
+    "message": "Test mikrofonen"
+  },
+  "panel_mic_listening": {
+    "message": "Lytter. Si noe."
+  },
+  "panel_mic_heard": {
+    "message": "Mikrofonen fungerer."
+  },
+  "panel_mic_silent": {
+    "message": "FSB hørte ingenting. Kontroller lydinngangen i Systeminnstillinger, under Lyd."
+  },
+  "panel_mic_unfinished": {
+    "message": "Mikrofontesten ble ikke fullført."
+  },
+  "panel_search_engine": {
+    "message": "Søkemotor"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari forteller ikke utvidelser hvilken du bruker, så velg den her."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "Når du klikker på FSB, åpnes Heads up, autopilotens linje på siden. Startsiden og noen få andre sider kan ikke vise den, så der åpner FSB søkemotoren du velger nedenfor, med Heads up klar. Når dette er av, åpner FSB kontrollpanelet på disse sidene. På som standard."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "Venter på OpenRouter. Fullfør påloggingen i fanen som ble åpnet."
+  },
+  "headsup_voice_mac_off": {
+    "message": "Mikrofonen er av for FSB. Slå på FSB i Systeminnstillinger, under Personvern og sikkerhet, og deretter Mikrofon, og trykk på mikrofonen igjen."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "Åpne Systeminnstillinger"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "FSBs Mac-app svarte ikke. Åpne FSB-appen én gang, og trykk på mikrofonen igjen."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB kunne ikke åpne mikrofonen på Mac-en. Kontroller lydinngangen i Systeminnstillinger, under Lyd, og prøv på nytt."
+  },
+  "headsup_voice_no_engine": {
+    "message": "Taleinndata i Safari krever en OpenRouter- eller OpenAI-API-nøkkel som fungerer, eller Gratiskreditt. Legg til eller kontroller nøkkelen din i API-konfigurasjon."
+  },
+  "panel_voice_safari_hint": {
+    "message": "I Safari bruker taleinndata Whisper large v3 turbo med OpenRouter-nøkkelen din, eller OpenAIs talemodell med OpenAI-nøkkelen din. Uten nøkkel brukes Gratiskreditten din så lenge den varer. Talegjenkjenning i nettleseren finnes ikke i Safari ennå."
+  },
+  "panel_voice_hint": {
+    "message": "Valget Automatisk bruker Whisper large v3 turbo med OpenRouter-nøkkelen din, eller OpenAIs talemodell med OpenAI-nøkkelen din. Uten nøkkel brukes Gratiskreditten din så lenge den varer, og deretter talegjenkjenningen i nettleseren."
+  },
+  "panel_voice_trial_active": {
+    "message": "Mikrofonen bruker Gratiskreditten din nå: $LEFT$ igjen, til $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "date": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_voice_trial_new": {
+    "message": "Mikrofonen bruker Gratiskreditten din nå. Den begynner å gjelde første gang du bruker den."
+  },
+  "panel_1a5481a21d": {
+    "message": "Din egen nøkkel (OpenRouter eller OpenAI)"
+  },
+  "panel_86eb887bc1": {
+    "message": "Vis mikrofonen i Heads up, så du kan diktere oppgaver. Av som standard."
+  },
+  "panel_trial_name": {
+    "message": "Gratiskreditt"
+  },
+  "panel_trial_terms": {
+    "message": "Gratiskreditt har begrenset bruk og utløper innen $DAYS$ døgn.",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "Gratiskreditt som er igjen"
+  },
+  "panel_trial_data": {
+    "message": "Med Gratiskreditt går instruksjonene dine, sideinnholdet en oppgave trenger, og taleopptakene dine gjennom FSBs server til OpenRouter. FSB lagrer ingenting av det, bare hvor mye av kreditten som er brukt. Med din egen nøkkel går alt direkte fra nettleseren din til leverandøren."
+  },
+  "panel_trial_new": {
+    "message": "$LEFT$ og $DAYS$ igjen. Kreditten begynner å gjelde første gang du bruker den.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "$LEFT$ og $DAYS$ igjen, til $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "Gratiskreditten din er brukt opp. Velg en annen leverandør ovenfor, og legg til din egen API-nøkkel for å fortsette."
+  },
+  "panel_trial_expired": {
+    "message": "Gratiskreditten din er utløpt. Velg en annen leverandør ovenfor, og legg til din egen API-nøkkel for å fortsette."
+  },
+  "panel_trial_paused": {
+    "message": "Gratiskreditt er satt på pause til $DATE$: FSB har delt ut alt som er mulig denne måneden. Hvis du vil fortsette nå, velger du en annen leverandør ovenfor og legger til din egen API-nøkkel.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "Ingen flere kan starte med Gratiskreditt på dette nettverket i dag. Prøv på nytt i morgen, eller velg en annen leverandør ovenfor og legg til din egen API-nøkkel."
+  },
+  "panel_trial_unavailable": {
+    "message": "Gratiskreditt er ikke tilgjengelig akkurat nå. Prøv på nytt senere, eller velg en annen leverandør ovenfor og legg til din egen API-nøkkel."
+  },
+  "panel_trial_no_answer": {
+    "message": "FSBs server svarte ikke. Kontroller tilkoblingen, og prøv på nytt."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ Trykk på mikrofonen for å diktere igjen.",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_analyzing": {
+    "message": "Analyserer siden …"
+  },
+  "shell_completed": {
+    "message": "Fullført"
+  },
+  "shell_stopping_plain": {
+    "message": "Stopper automatiseringen"
+  },
+  "shell_working": {
+    "message": "Jobber"
+  },
+  "shell_error_status": {
+    "message": "Feil"
+  },
+  "panel_67b6964686": {
+    "message": "Dashbord"
+  },
+  "panel_8ad747d05c": {
+    "message": "API-konfigurasjon"
+  },
+  "panel_703390318b": {
+    "message": "Beta"
+  },
+  "panel_22d4f6088b": {
+    "message": "Avanserte innstillinger"
+  },
+  "panel_c3963aedaa": {
+    "message": "Minne"
+  },
+  "panel_480d3c119a": {
+    "message": "Logger og feilsøking"
+  },
+  "panel_2ccff1d108": {
+    "message": "Hjelp og dokumentasjon"
+  },
+  "panel_db17c74beb": {
+    "message": "Følg med på AI-bruk, kostnader og hvor godt automatiseringen fungerer"
+  },
+  "panel_cd41bf0d3e": {
+    "message": "Tokener totalt"
+  },
+  "panel_dfa5cc738d": {
+    "message": "Totalkostnad"
+  },
+  "panel_ada27592c9": {
+    "message": "Forespørsler"
+  },
+  "panel_5068c6c343": {
+    "message": "Andel vellykkede"
+  },
+  "panel_d909750b1b": {
+    "message": "Automatisering"
+  },
+  "panel_cddf50281d": {
+    "message": "Tokenbruk over tid"
+  },
+  "panel_615c5daff4": {
+    "message": "Siste 24 timer"
+  },
+  "panel_b84372e5cb": {
+    "message": "Siste 7 dager"
+  },
+  "panel_e9ddf63b38": {
+    "message": "Siste 30 dager"
+  },
+  "panel_5e4bc34faf": {
+    "message": "Konfigurer AI-modelleverandøren og API-innstillingene"
+  },
+  "panel_9b3cf4a154": {
+    "message": "Konfigurasjon av AI-modell"
+  },
+  "panel_84e1ec2c5b": {
+    "message": "AI-leverandør"
+  },
+  "panel_994f468aae": {
+    "message": "Velg en annen leverandør"
+  },
+  "panel_e65d5614f4": {
+    "message": "Egendefinert (OpenAI-kompatibel)"
+  },
+  "panel_e69daa3849": {
+    "message": "API-leverandører bruker lokale nøkler. Agent-CLI-er bruker den lokale påloggingen de allerede har."
+  },
+  "panel_daa5fed227": {
+    "message": "Velg en annen AI-leverandør"
+  },
+  "panel_822a9fabc1": {
+    "message": "Denne leverandøren er ikke lenger tilgjengelig for autopiloten. Velg og lagre en annen leverandør før du starter en ny oppgave."
+  },
+  "panel_5e2c614c23": {
+    "message": "Modell"
+  },
+  "panel_dfa17046ae": {
+    "message": "Oppgi en API-nøkkel for å vise modeller"
+  },
+  "panel_00889a77ec": {
+    "message": "Velg AI-modellen som skal brukes"
+  },
+  "panel_bc3286fa36": {
+    "message": "xAI-API-nøkkel"
+  },
+  "panel_a3fb46f4c6": {
+    "message": "Hent API-nøkkelen din fra"
+  },
+  "panel_8e9faa30de": {
+    "message": ". Nøkkelen lagres lokalt i nettleseren din."
+  },
+  "panel_53bca734db": {
+    "message": "Gemini-API-nøkkel"
+  },
+  "panel_8418bdbdcd": {
+    "message": "OpenAI-API-nøkkel"
+  },
+  "panel_e07165f5ce": {
+    "message": "OpenAI-plattformen"
+  },
+  "panel_959bc25166": {
+    "message": "Anthropic-API-nøkkel"
+  },
+  "panel_c481af39b2": {
+    "message": "Anthropic Console"
+  },
+  "panel_36e0497429": {
+    "message": "OpenRouter-API-nøkkel"
+  },
+  "panel_ec220070fa": {
+    "message": "Logg på med OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "Logg av"
+  },
+  "copy_64f0e2834b": {
+    "message": "Pålogget med OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "Venter på OpenRouter. Fullfør påloggingen i vinduet som ble åpnet."
+  },
+  "copy_8cc9370548": {
+    "message": "Påloggingen ble avbrutt."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB fikk ikke kontakt med OpenRouter. Kontroller tilkoblingen, og prøv på nytt."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter fullførte ikke påloggingen. Prøv på nytt, eller lim inn en nøkkel."
+  },
+  "copy_7820a73e8f": {
+    "message": "Du er logget av. Slett nøkkelen i OpenRouter-kontoen din for å tilbakekalle den."
+  },
+  "copy_14080bdb5b": {
+    "message": "Pålogget med OpenRouter. Nøkkelen lagres lokalt i nettleseren din."
+  },
+  "panel_84de34181d": {
+    "message": ". Få tilgang til over 200 modeller med én nøkkel."
+  },
+  "panel_018833a024": {
+    "message": "Server-URL for LM Studio"
+  },
+  "panel_3efaf1b1c1": {
+    "message": "Bruker den lokale OpenAI-kompatible serveren i LM Studio. Ingen API-nøkkel kreves. Modellene hentes direkte fra"
+  },
+  "panel_83419f15b8": {
+    "message": "Egendefinert API-endepunkt"
+  },
+  "panel_cfb67fffe3": {
+    "message": "Skriv inn hele URL-en til det OpenAI-kompatible API-endepunktet ditt"
+  },
+  "panel_acb781f972": {
+    "message": "Egendefinert API-nøkkel"
+  },
+  "panel_5e2e7207a6": {
+    "message": "Nøkkelen lagres lokalt i nettleseren din."
+  },
+  "panel_b6ff7ee96e": {
+    "message": "Agent-CLI"
+  },
+  "panel_a1272b91cf": {
+    "message": "Kontrollerer pålogging …"
+  },
+  "panel_d696a35bdd": {
+    "message": "Profil"
+  },
+  "panel_3ac8bbca9a": {
+    "message": "Fakturering"
+  },
+  "panel_cec3a9b89b": {
+    "message": "Data"
+  },
+  "panel_ccf75fb483": {
+    "message": "Koble til SuperGrok"
+  },
+  "panel_acfc5be785": {
+    "message": "Koble fra"
+  },
+  "panel_1771a5d0f6": {
+    "message": "Fortsett påloggingen"
+  },
+  "panel_888a2f4fc6": {
+    "message": "Se SuperGrok-bruken"
+  },
+  "panel_d334745b85": {
+    "message": "Installasjonsveiledning"
+  },
+  "panel_adadface01": {
+    "message": "Ikke rapportert"
+  },
+  "panel_5bbbe53187": {
+    "message": "Pålogging"
+  },
+  "panel_774bf7db76": {
+    "message": "Påloggingsstatus"
+  },
+  "panel_2e5f79bb94": {
+    "message": "Kontrollerer …"
+  },
+  "panel_02600e6189": {
+    "message": "Kontrollerer API-tilkoblingen"
+  },
+  "panel_c02977b07e": {
+    "message": "Test tilkoblingen"
+  },
+  "panel_3907fa7f80": {
+    "message": "Utseende"
+  },
+  "panel_efb52e7172": {
+    "message": "Tema"
+  },
+  "panel_6725e7bbcd": {
+    "message": "Systemstandard"
+  },
+  "panel_60acc53f13": {
+    "message": "Mørkt"
+  },
+  "panel_dbcd5e7bb7": {
+    "message": "Lyst"
+  },
+  "panel_19766ed6cc": {
+    "message": "Avbryt"
+  },
+  "panel_1509f561f2": {
+    "message": "Lagre"
+  },
+  "panel_35322b5bb5": {
+    "message": "Lagre endringene"
+  },
+  "panel_eb1a70e392": {
+    "message": "Forkast"
+  },
+  "panel_0e91610117": {
+    "message": "Oppdater"
+  },
+  "panel_3664895579": {
+    "message": "Eksporter"
+  },
+  "panel_2cff9baabf": {
+    "message": "Importer"
+  },
+  "panel_78b7d0379d": {
+    "message": "Gi tilgang"
+  },
+  "panel_05a2d7332e": {
+    "message": "Avslå"
+  },
+  "panel_ca7981b46e": {
+    "message": "Av"
+  },
+  "panel_b8c209cdea": {
+    "message": "Spør"
+  },
+  "panel_0286249762": {
+    "message": "Automatisk"
+  },
+  "panel_92f1115a37": {
+    "message": "FSB bruker den lokale påloggingen dette CLI-et allerede har. Tilkoblingstesten sender én liten valideringsforespørsel uten verktøy."
+  },
+  "panel_cfaa352b86": {
+    "message": "xAI · lokalt agentmiljø"
+  },
+  "panel_fd05c3a95a": {
+    "message": "FSB kontrollerer at Grok har protokollen, isolasjonen og den bufrede OAuth-påloggingen som kreves, uten å sende en instruks."
+  },
+  "panel_ce4f452059": {
+    "message": "Bruker Grok-kontoen du er pålogget med. SuperGrok-bruk trekkes fra den felles ukeskvoten, og ekstra bruk kan komme i tillegg."
+  },
+  "panel_ba5c14963d": {
+    "message": "Oppgavetekst fra nettleseren og resultater fra FSB via MCP sendes til Grok for inferens. FSB slår av sekundær telemetri og opplasting av spor for denne private profilen."
+  },
+  "panel_baf4338a6f": {
+    "message": "Anthropic · lokalt agentmiljø"
+  },
+  "panel_7b14b6ca11": {
+    "message": "Bruker kontoen som er pålogget i Claude Code. FSB trenger ikke påloggingsinformasjonen din for Anthropic."
+  },
+  "panel_8cceeb4d83": {
+    "message": "Bruk og kostnader følger Claude-abonnementet eller API-konfigurasjonen for den kontoen."
+  },
+  "panel_d9daa99f67": {
+    "message": "Claude Code rapporterer ikke en påloggingsstatus som FSB trygt kan lese."
+  },
+  "panel_00604d2592": {
+    "message": "Se Claude-abonnementer og fakturering"
+  },
+  "panel_b9f2d95fd0": {
+    "message": "Finjuster hvordan automatiseringen oppfører seg og yter"
+  },
+  "panel_d987fa1b93": {
+    "message": "Utseendet på kontrollpanelet"
+  },
+  "panel_1b0daa3cbf": {
+    "message": "Systemstandard følger utseendet i operativsystemet. Standard: Systemstandard."
+  },
+  "panel_0c2634ded4": {
+    "message": "Kjøring og grenser"
+  },
+  "panel_a429108292": {
+    "message": "Grenser for automatisering"
+  },
+  "panel_a6db09cd31": {
+    "message": "Styr hvor langt en oppgave kan gå"
+  },
+  "panel_7f9bd64777": {
+    "message": "Maks. antall iterasjoner"
+  },
+  "panel_efb8da8405": {
+    "message": "Hindrer at automatiseringen går i en endeløs løkke"
+  },
+  "panel_217a08135e": {
+    "message": "DOM-analyse"
+  },
+  "panel_f57d34cd62": {
+    "message": "Optimaliser behandlingen av sideelementer"
+  },
+  "panel_44551744d4": {
+    "message": "Størrelse på elementbufferen"
+  },
+  "panel_bc63ff6878": {
+    "message": "50 (minimal – enkle sider)"
+  },
+  "panel_6e13b13acc": {
+    "message": "100 (lett – vanlige sider)"
+  },
+  "panel_f5e5f028c7": {
+    "message": "200 (standard – anbefalt)"
+  },
+  "panel_51a4656787": {
+    "message": "500 (tung – komplekse SPA-er)"
+  },
+  "panel_b497c0b77d": {
+    "message": "Egendefinert …"
+  },
+  "panel_3bba622285": {
+    "message": "Bufrede elementoppslag som gjør gjentatte spørringer raskere. Høyere = raskere på komplekse sider, men mer minnebruk."
+  },
+  "panel_964b6d2feb": {
+    "message": "Samtidige agenter"
+  },
+  "panel_93bdf716dc": {
+    "message": "Maks. antall agenter samtidig"
+  },
+  "panel_05f46c29ed": {
+    "message": "Grense for samtidighet"
+  },
+  "panel_599bc7e4ae": {
+    "message": "Tilbakestill til anbefalt (8)"
+  },
+  "panel_26f41aac5c": {
+    "message": "Må være mellom 1 og 64"
+  },
+  "panel_dd39c865d3": {
+    "message": "0 av 8 aktive"
+  },
+  "panel_8b2e97f4e5": {
+    "message": "Samtidige utløsere"
+  },
+  "panel_1844d05c26": {
+    "message": "Maks. antall overvåkende utløsere samtidig"
+  },
+  "panel_5aa4aff46c": {
+    "message": "Tilbakestill til standard (8)"
+  },
+  "panel_4f6e909317": {
+    "message": "Automatiseringens oppførsel"
+  },
+  "panel_87fb620509": {
+    "message": "Endringsrapporter for handlinger"
+  },
+  "panel_8807532414": {
+    "message": "Forskjellen returneres sammen med hver handling"
+  },
+  "panel_5d2f08be69": {
+    "message": "Returner endringsrapporter for handlinger (anbefalt)"
+  },
+  "panel_814f4c658e": {
+    "message": "Ny kjøring av MCP-økter"
+  },
+  "panel_d93120e9c3": {
+    "message": "Lokal og nøyaktig historikk over handlingene til MCP-agenter"
+  },
+  "panel_e3d0d26ac8": {
+    "message": "Ta opp MCP-økter så de kan kjøres på nytt"
+  },
+  "panel_8c338dcb22": {
+    "message": "Oppbevaring av MCP-økter (dager)"
+  },
+  "panel_6a63ec792f": {
+    "message": "Visuell tilbakemelding"
+  },
+  "panel_d9db4fd5a6": {
+    "message": "Styr visuelle markeringer under automatisering"
+  },
+  "panel_882726c86c": {
+    "message": "Animert markering av handlinger"
+  },
+  "panel_525c3926bb": {
+    "message": "Vis en pulserende glød rundt elementer mens handlinger utføres"
+  },
+  "panel_915c0ef81c": {
+    "message": "Personvern og utvikler"
+  },
+  "panel_02d7d5cfae": {
+    "message": "Taleinndata"
+  },
+  "panel_936f490e8e": {
+    "message": "Si oppgavene dine i Heads up i stedet for å skrive dem"
+  },
+  "panel_92f7b96921": {
+    "message": "Slå på taleinndata fra mikrofonen"
+  },
+  "panel_e007c1f5fd": {
+    "message": "Kontrollerer mikrofontillatelsen …"
+  },
+  "panel_7df7702416": {
+    "message": "Chrome administrerer mikrofontilgangen for hele utvidelsen."
+  },
+  "panel_5e09a0b0eb": {
+    "message": "Slå på mikrofonen"
+  },
+  "panel_2c0acdeddf": {
+    "message": "Åpne Chrome-innstillingene"
+  },
+  "panel_d7de9cfa12": {
+    "message": "Utvikleralternativer"
+  },
+  "panel_fef2fc10ae": {
+    "message": "Verktøy for feilsøking og problemløsing"
+  },
+  "panel_5f75368293": {
+    "message": "Feilsøkingsmodus"
+  },
+  "panel_64b2d259ae": {
+    "message": "Slå på detaljert konsollogging for å feilsøke automatiseringen"
+  },
+  "panel_38d35a351e": {
+    "message": "Personvern og telemetri"
+  },
+  "panel_21bf1bebea": {
+    "message": "Anonyme bruksdata"
+  },
+  "panel_451d787c00": {
+    "message": "Send anonyme bruksdata"
+  },
+  "panel_57f9a109d4": {
+    "message": "Brukte tokener, navnet på MCP-klienten og antall aktive agenter. Ingen URL-er, instrukser eller DOM."
+  },
+  "panel_9ec9376910": {
+    "message": "Les hele personvernerklæringen →"
+  },
+  "panel_c9b3c38247": {
+    "message": "Totalt"
+  },
+  "panel_a69c4dece1": {
+    "message": "Lagring"
+  },
+  "panel_ae65d09655": {
+    "message": "Kapasitet"
+  },
+  "panel_a039dfb962": {
+    "message": "Tokener"
+  },
+  "panel_4bc74b2135": {
+    "message": "Oppgave"
+  },
+  "panel_2f36130ebc": {
+    "message": "Slå sammen"
+  },
+  "panel_ddceb7adfd": {
+    "message": "Slett alle"
+  },
+  "panel_f00611c47f": {
+    "message": "Anbefales automatisk for systemet ditt. Område: 1 til 64. Lavere = forutsigbar ressursbruk, høyere = flere agenter parallelt. Hvis du senker verdien mens agenter er aktive, kastes de ikke ut. Nye agenter over den nye grensen avvises."
+  },
+  "panel_bfd6b0808c": {
+    "message": "Standard er 8. Område: 1 til 64. Lavere = forutsigbar ressursbruk, høyere = flere overvåkinger parallelt. Hvis du senker verdien mens utløsere er aktive, stoppes ikke overvåkinger som er i gang. Nye utløsere over den nye grensen avvises."
+  },
+  "panel_552aa7152b": {
+    "message": "Returnerer en kort oversikt over hva hver handling endret, så AI-en ikke trenger å lese siden på nytt. På som standard."
+  },
+  "panel_15d535c04f": {
+    "message": "Faner i bakgrunnen"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Agentfaner du ikke ser på"
+  },
+  "panel_1f63fab2a0": {
+    "message": "La agentfaner jobbe i bakgrunnen (anbefalt)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome slutter å tegne en fane du ikke ser på, så siden kan utelate innhold og gå glipp av klikk og tastetrykk. Når dette er på, ber FSB Chrome om å fortsette å tegne fanene en agent jobber i, uten å hente dem frem. En fane hviler igjen noen minutter etter agentens siste handling. På som standard."
+  },
+  "panel_cc99866761": {
+    "message": "Verktøylinjeikon"
+  },
+  "panel_be08e98ef4": {
+    "message": "Hva som åpnes når du klikker på FSB"
+  },
+  "panel_2db9e2f3be": {
+    "message": "Åpne søkemotoren din der Heads up ikke kan vises (anbefalt)"
+  },
+  "panel_298c7e67d7": {
+    "message": "Når du klikker på FSB, åpnes Heads up, autopilotens linje på siden. En ny fane, Chromes egne sider og noen få andre kan ikke vise den, så der åpner FSB startsiden til standardsøkemotoren din med Heads up klar. Når dette er av, åpner FSB kontrollpanelet på disse sidene. På som standard."
+  },
+  "panel_bb0522a484": {
+    "message": "Standard er 30. Område: 1 til 365 dager. Dette sletter bare utløpte MCP-økter automatisk. Autopilothistorikken blir aldri ryddet av denne innstillingen."
+  },
+  "panel_509f0b9d50": {
+    "message": "Når du slår av taleinndata, slutter FSB å bruke mikrofonen, men tillatelsen som er lagret i Chrome, trekkes ikke tilbake."
+  },
+  "panel_9f83a0b7bf": {
+    "message": "Langtidsminne lært av tidligere automatiseringsøkter"
+  },
+  "panel_50d0c5511b": {
+    "message": "Episodisk"
+  },
+  "panel_9c11c99c77": {
+    "message": "Semantisk"
+  },
+  "panel_2e3e91ffbd": {
+    "message": "Prosedyrisk"
+  },
+  "panel_ee6cfab445": {
+    "message": "Kostnad (30 d)"
+  },
+  "panel_bc01325482": {
+    "message": "Alle typer"
+  },
+  "panel_96452046b5": {
+    "message": "Ingen minner er lagret ennå. Minner hentes automatisk ut av fullførte automatiseringsøkter."
+  },
+  "panel_bb501d7877": {
+    "message": "Fellesskap"
+  },
+  "panel_73cde2ba51": {
+    "message": "Netthandel og shopping"
+  },
+  "panel_8dfdbc2ef4": {
+    "message": "Sosiale medier"
+  },
+  "panel_6c335e2a76": {
+    "message": "Finans og handel"
+  },
+  "panel_822c302ddc": {
+    "message": "Reise og bestilling"
+  },
+  "panel_7b1b7b315b": {
+    "message": "E-postplattformer"
+  },
+  "panel_cbb811ada2": {
+    "message": "Kodeplattformer"
+  },
+  "panel_c47f423a0a": {
+    "message": "Karriere og jobbsøking"
+  },
+  "panel_08cf7301b0": {
+    "message": "Spillplattformer"
+  },
+  "panel_2d995d5860": {
+    "message": "Produktivitetsverktøy"
+  },
+  "panel_95bfe584eb": {
+    "message": "Design og tavler"
+  },
+  "panel_d9dae78103": {
+    "message": "Spill"
+  },
+  "panel_d357175cfe": {
+    "message": "Medier"
+  },
+  "panel_6eb00b4b26": {
+    "message": "Musikk"
+  },
+  "panel_69752f2313": {
+    "message": "Nyheter"
+  },
+  "panel_71bf90935f": {
+    "message": "Oppslagsverk"
+  },
+  "panel_9b1f5daf0a": {
+    "message": "Sport"
+  },
+  "panel_0a035c2b85": {
+    "message": "Verktøy"
+  },
+  "panel_4b7ef9d8cd": {
+    "message": "Følg automatiseringen og løs problemer"
+  },
+  "panel_65e5078378": {
+    "message": "Tøm loggene"
+  },
+  "panel_5ddbf16ab1": {
+    "message": "Eksporter logger"
+  },
+  "panel_03f1acb9e6": {
+    "message": "Alle logger"
+  },
+  "panel_ee585cc4bd": {
+    "message": "Bare feil"
+  },
+  "panel_0b3ff2c6ee": {
+    "message": "Advarsler og feil"
+  },
+  "panel_2d9e112fc2": {
+    "message": "Info og høyere"
+  },
+  "panel_122df75095": {
+    "message": "FSBs kontrollpanel er lastet inn"
+  },
+  "panel_edeead3f19": {
+    "message": "Økthistorikk"
+  },
+  "panel_7a28e26099": {
+    "message": "Slett alle økter"
+  },
+  "panel_600cf8138b": {
+    "message": "Ingen økter er tatt opp ennå. Kjør en automatiseringsoppgave for å se øktloggene her."
+  },
+  "panel_e38737d4e5": {
+    "message": "Feilsøkingsverktøy for statistikk"
+  },
+  "panel_c0b1dd0e52": {
+    "message": "Test og kontroller innsamlingen av statistikkdata"
+  },
+  "panel_bc93dddbb3": {
+    "message": "Test tokentelling"
+  },
+  "panel_4267998cbe": {
+    "message": "Vis lagrede data"
+  },
+  "panel_056a9215e5": {
+    "message": "Slett statistikkdata"
+  },
+  "panel_2ed2274015": {
+    "message": "Eksporter data"
+  },
+  "panel_a239457076": {
+    "message": "Feilsøkingsutdata:"
+  },
+  "panel_38b6a17864": {
+    "message": "Samtykke og revisjon"
+  },
+  "panel_94ef5e0fd6": {
+    "message": "Standarden nedenfor gjelder for alle nettsteder du ikke har konfigurert. I listen over nettsteder kan du velge bort enkeltnettsteder."
+  },
+  "panel_6e133ee86d": {
+    "message": "Standard for nye nettsteder"
+  },
+  "panel_9693a6dbf3": {
+    "message": "Finans- og myndighetstjenester er alltid blokkert, uansett denne innstillingen. Leveres som Automatisk. Sett den til Av for å kreve at du velger hvert nettsted selv."
+  },
+  "panel_01914d2038": {
+    "message": "Samtykke per nettsted"
+  },
+  "panel_96db3ff001": {
+    "message": "Alle nettsteder følger standarden ovenfor med mindre du overstyrer den her. Sett et nettsted til Av for å hindre FSB i å utføre handlinger der."
+  },
+  "panel_48cfb671aa": {
+    "message": "Ingen nettsteder ennå. Alle nettsteder der FSB utfører handlinger, vises her, så du kan sette dem til Av (velge dem bort). Nye nettsteder følger standarden ovenfor."
+  },
+  "panel_2c64c030d4": {
+    "message": "Sensitivt"
+  },
+  "panel_18f2a0947f": {
+    "message": "Blokkert"
+  },
+  "panel_5f351832fd": {
+    "message": "Tillat kall som endrer (skriver)"
+  },
+  "panel_45a8c38cdf": {
+    "message": "Kompatibilitetsmetadata for POST/PUT/PATCH/DELETE. Med Automatisk kan FSB lese og skrive på nettsteder som ikke er blokkert."
+  },
+  "panel_87b1794408": {
+    "message": "Ventende forespørsler"
+  },
+  "panel_0334c4fb39": {
+    "message": "0 venter"
+  },
+  "panel_10fd874b68": {
+    "message": "skriving"
+  },
+  "panel_47751f88ed": {
+    "message": "Revisjonslogg"
+  },
+  "panel_818cb91030": {
+    "message": "Eksporter loggen"
+  },
+  "panel_533e26bdcc": {
+    "message": "Tøm loggen"
+  },
+  "panel_33b93476cf": {
+    "message": "Tid"
+  },
+  "panel_d3e1c5f8a6": {
+    "message": "Nettsted"
+  },
+  "panel_5faf58a69d": {
+    "message": "Funksjon"
+  },
+  "panel_52a0f9b65b": {
+    "message": "Metode"
+  },
+  "panel_bce87826df": {
+    "message": "Sideeffekt"
+  },
+  "panel_d37e0cd00f": {
+    "message": "Samtykke"
+  },
+  "panel_4e80abb5b1": {
+    "message": "Utfall"
+  },
+  "panel_5934628d0f": {
+    "message": "Juridisk informasjon og tjenestepolicy"
+  },
+  "panel_fea0aab06e": {
+    "message": "Les den juridiske vurderingen →"
+  },
+  "panel_4fc14539b2": {
+    "message": "Se blokkerte tjenester →"
+  },
+  "panel_efc0b9cac2": {
+    "message": "Personvernerklæring →"
+  },
+  "panel_bfe73827c5": {
+    "message": "Slå på automatisk pålogging"
+  },
+  "panel_bbf6a83734": {
+    "message": "Påloggingshvelv"
+  },
+  "panel_07dd5f0064": {
+    "message": "Kontrollerer status for hvelvet …"
+  },
+  "panel_50b231118c": {
+    "message": "Lås hvelvet"
+  },
+  "panel_ac22d297f8": {
+    "message": "Velg PIN-lengde"
+  },
+  "panel_3e785bbc44": {
+    "message": "4 sifre"
+  },
+  "panel_7856e511a2": {
+    "message": "6 sifre"
+  },
+  "panel_f246c76813": {
+    "message": "Skriv inn PIN-koden"
+  },
+  "panel_4fa10c7baa": {
+    "message": "Bekreft PIN-koden"
+  },
+  "panel_73134c8143": {
+    "message": "Konfigurer hvelvet"
+  },
+  "panel_872ac152d2": {
+    "message": "Skriv inn PIN-koden din for å låse opp"
+  },
+  "panel_b41986e3f5": {
+    "message": "Lås opp hvelvet"
+  },
+  "panel_c1dc92c680": {
+    "message": "Legg til ny"
+  },
+  "panel_35d74dfd8d": {
+    "message": "Legg til pålogging"
+  },
+  "panel_85a85dc9a2": {
+    "message": "Nettsted/domene"
+  },
+  "panel_657144f3f7": {
+    "message": "Brukernavn/e-post"
+  },
+  "panel_e7cf3ef4f1": {
+    "message": "Passord"
+  },
+  "panel_6239b93e96": {
+    "message": "Notater (valgfritt)"
+  },
+  "panel_9caa27b9d0": {
+    "message": "Tillat denne påloggingen på underdomener"
+  },
+  "panel_8816182605": {
+    "message": "Eksempel: En pålogging som er lagret for"
+  },
+  "panel_eb1c90412b": {
+    "message": "kan også brukes på"
+  },
+  "panel_195ab9772f": {
+    "message": "Slå på lagrede betalingsmåter"
+  },
+  "panel_b45d64e4a3": {
+    "message": "Lagrede betalingsmåter"
+  },
+  "panel_a92743920d": {
+    "message": "Kontrollerer status for betalingsmåter …"
+  },
+  "panel_bbc3d7eb41": {
+    "message": "Lås betalingsmåter"
+  },
+  "panel_24e06db48e": {
+    "message": "Åpne Passord"
+  },
+  "panel_186f818f5f": {
+    "message": "Lås opp lagrede betalingsmåter"
+  },
+  "panel_82f87079c6": {
+    "message": "Legg til kort"
+  },
+  "panel_b610b1ecca": {
+    "message": "Legg til betalingsmåte"
+  },
+  "panel_7cbcb92acd": {
+    "message": "Kallenavn (valgfritt)"
+  },
+  "panel_85dfa9ba97": {
+    "message": "Vises i kortvelgeren og i listen over lagrede kort."
+  },
+  "panel_d6bc26851d": {
+    "message": "Kortinnehavers navn"
+  },
+  "panel_4566e068a2": {
+    "message": "Kortnummer"
+  },
+  "panel_b764cdc0ea": {
+    "message": "Ukjent"
+  },
+  "panel_25ec19a82f": {
+    "message": "Korttypen gjenkjennes automatisk mens du skriver."
+  },
+  "panel_43533009b2": {
+    "message": "Utløpsmåned"
+  },
+  "panel_310ca503ef": {
+    "message": "Måned"
+  },
+  "panel_ca7aaef8c5": {
+    "message": "Utløpsår"
+  },
+  "panel_8a944d3d0e": {
+    "message": "Fakturanavn"
+  },
+  "panel_1b77352e0b": {
+    "message": "Fakturaadresse, linje 1"
+  },
+  "panel_ff2bc02380": {
+    "message": "Fakturaadresse, linje 2 (valgfritt)"
+  },
+  "panel_fc33f73246": {
+    "message": "By"
+  },
+  "panel_9630a4b030": {
+    "message": "Delstat/region"
+  },
+  "panel_8198b202a8": {
+    "message": "Postnummer"
+  },
+  "panel_701d021d08": {
+    "message": "Land"
+  },
+  "panel_d00eca1bae": {
+    "message": "Kom i gang"
+  },
+  "panel_c772928cb0": {
+    "message": "Lær det grunnleggende om nettleserautomatisering med FSB"
+  },
+  "panel_584aa47f13": {
+    "message": "Besøk nettstedet"
+  },
+  "panel_b50c780ec8": {
+    "message": "Veiledet oppsett"
+  },
+  "panel_01c470e51f": {
+    "message": "Start oppsettet på nytt"
+  },
+  "panel_4c4a152a2b": {
+    "message": "Støtte og vanlige spørsmål"
+  },
+  "panel_7302582a6f": {
+    "message": "Åpne støtte"
+  },
+  "panel_83831f9af8": {
+    "message": "Les personvernerklæringen"
+  },
+  "panel_506ff39462": {
+    "message": "Personvernerklæring"
+  },
+  "panel_666067dd37": {
+    "message": "Saker"
+  },
+  "panel_bc47da663d": {
+    "message": "Kildekode"
+  },
+  "panel_bd4702c187": {
+    "message": "Versjonsnotater"
+  },
+  "panel_c011d6097b": {
+    "message": "Lisens"
+  },
+  "panel_a4b17bc7db": {
+    "message": "Du har endringer som ikke er lagret"
+  },
+  "panel_8e0f9288e2": {
+    "message": "Slik behandler FSB et nettsted du ikke har konfigurert. Med Automatisk kan FSB kalle det påloggede API-et på alle nettsteder som ikke er blokkert (lese og skrive). Med Av må du slå på hvert nettsted først. Med Spør legges en forespørsel i kø, så du kan godkjenne den."
+  },
+  "panel_811f8544eb": {
+    "message": "Forespørsler som venter på avgjørelsen din. Når du godkjenner en, kan avsenderen prøve igjen. FSB gjør aldri noe uten at du har godkjent det."
+  },
+  "panel_b04eb08367": {
+    "message": "Ingen ventende forespørsler. Når et verktøy trenger samtykke, vises det her. Du kan også gi tilgang på forhånd i listen ovenfor."
+  },
+  "panel_1fdd802663": {
+    "message": "En sladdet logg over funksjonskall der oppføringer bare kan legges til. Argumenter, tokener, informasjonskapsler og svarinnhold lagres aldri."
+  },
+  "panel_787513f4fd": {
+    "message": "Ingen oppføringer i revisjonsloggen ennå. Funksjonskall registreres her når du har tillatt et nettsted. Oppføringene er sladdet og lagres bare lokalt."
+  },
+  "panel_323d6ff1f1": {
+    "message": "FSBs tilnærming til automatisering, oppbevaring av revisjonsloggen og samtykkemodellen er dokumentert i LEGAL.md. Noen nettsteder står på sperrelisten over tjenester og kan ikke automatiseres."
+  },
+  "panel_e31b2a3d3f": {
+    "message": "Administrer lagrede pålogginger og det felles påloggingshvelvet for assistert pålogging"
+  },
+  "panel_93f508370d": {
+    "message": "Når dette er på, oppdager FSB påloggingssider og tilbyr å logge deg på automatisk med lagrede pålogginger"
+  },
+  "panel_10f7c25d31": {
+    "message": "Velg en PIN-kode som beskytter lagrede pålogginger. Eldre pålogginger flyttes over automatisk."
+  },
+  "panel_50c3db852a": {
+    "message": "Lås opp for å se, redigere, autofylle eller lagre passord."
+  },
+  "panel_b6680d54b2": {
+    "message": "Hvelvet er låst opp for denne nettleserøkten. Lagrede pålogginger er tilgjengelige nedenfor."
+  },
+  "panel_8d5ab0fe44": {
+    "message": "Automatisk pålogging er slått av. Du kan fortsatt administrere lagrede pålogginger her, men FSB bruker eller lagrer dem ikke automatisk før du slår det på."
+  },
+  "panel_c533cc0b87": {
+    "message": "Ingen lagrede pålogginger ennå. Pålogginger lagres automatisk når du logger på under automatisering, eller du kan legge dem til selv."
+  },
+  "panel_0153e2da59": {
+    "message": "Skriv inn domenet til nettstedet (f.eks. github.com, mail.google.com)"
+  },
+  "panel_83c6ad5aef": {
+    "message": "Administrer lagrede kort for assistert betaling. Betalingsmåter deler påloggingshvelvet som er konfigurert under Passord."
+  },
+  "panel_ff7378d58d": {
+    "message": "Når dette er på, kan FSB tilby å fylle ut et lagret kort på betalingssider. FSB sender aldri inn den endelige betalingen automatisk."
+  },
+  "panel_7d1624ea92": {
+    "message": "Lås opp påloggingshvelvet før du administrerer lagrede betalingsmåter."
+  },
+  "panel_ad5f8e8263": {
+    "message": "Skriv inn PIN-koden til hvelvet for å låse opp betalingsmåter"
+  },
+  "panel_2035e1f48d": {
+    "message": "Lagrede kort bruker det samme krypterte hvelvet, men må låses opp for seg før kort kan fylles ut i denne nettleserøkten."
+  },
+  "panel_0ec4dc2534": {
+    "message": "Lagrede betalingsmåter er låst opp for denne nettleserøkten. FSB kan tilby å fylle ut et lagret kort på betalingssider den oppdager, men sender aldri inn den endelige betalingen automatisk."
+  },
+  "panel_5d38d8a7cf": {
+    "message": "Lagrede betalingsmåter er slått av. Du kan fortsatt administrere lagrede kort her, men FSB tilbyr dem ikke ved betaling før du slår på funksjonen."
+  },
+  "panel_2fd67f06e0": {
+    "message": "Ingen lagrede betalingsmåter ennå. Legg til et kort her, så kan FSB tilby det på betalingssider når du har låst opp betalingstilgangen."
+  },
+  "panel_928895f662": {
+    "message": "CVV og fakturaprofilen lagres kryptert i det lokale hvelvet ditt. Gå gjennom sikkerheten på enheten din før du bruker denne funksjonen."
+  },
+  "panel_39d561254a": {
+    "message": "Lagre kortet"
+  },
+  "panel_e4d896bcce": {
+    "message": "Få hjelp, og finn ut mer om funksjonene i FSB"
+  },
+  "panel_32623395c6": {
+    "message": "Gå gjennom introduksjonen på nytt for å endre leverandøren eller MCP-oppsettet"
+  },
+  "panel_63dfe63d28": {
+    "message": "Les vanlige spørsmål, og løs vanlige tilkoblingsproblemer"
+  },
+  "panel_71b36c0b35": {
+    "message": "Les om hvordan FSB håndterer data og lagring"
+  },
+  "panel_476481e410": {
+    "message": "Rapporter feil, be om funksjoner og følg utviklingen"
+  },
+  "panel_89b47ad370": {
+    "message": "Se kildekoden, og bidra til utviklingen av FSB"
+  },
+  "panel_f775bb5cbf": {
+    "message": "Se hva som er nytt og endret i hver FSB-versjon"
+  },
+  "panel_8abc0aef4e": {
+    "message": "FSB har åpen kildekode under MIT-lisensen"
+  },
+  "panel_e235f8135c": {
+    "message": "Bli med andre FSB-brukere, og følg med på nyheter"
+  },
+  "panel_9859597853": {
+    "message": "Prosjekt"
+  },
+  "panel_979d6300fd": {
+    "message": "Forskning"
+  },
+  "panel_300e7d63cd": {
+    "message": "Utforsk de andre prosjektene vi bygger"
+  },
+  "panel_b4a7365740": {
+    "message": "Statistikk"
+  },
+  "panel_a2672a6987": {
+    "message": "Oppdaterte tall for utbredelse, bruk og kodelager"
+  },
+  "panel_9a2d108247": {
+    "message": "Ruter AI-forespørsler mellom leverandører og kjører verktøy"
+  },
+  "panel_c635cf9f35": {
+    "message": "Typede handlinger med samtykkekontroll som nettapper publiserer for agenter"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Speiler en fane i sanntid med øyeblikksbilder av DOM-en i stedet for video"
+  },
+  "panel_b878484501": {
+    "message": "En egen nettleser bygget for AI-agenter"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blogg"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "Alle innlegg"
+  },
+  "panel_599b4731f7": {
+    "message": "Uavhengig forskning"
+  },
+  "panel_53e5555e9a": {
+    "message": "Lagrer data for ny kjøring lokalt og sladder felt med hemmeligheter og sensitive inndata. Vanlig tekst som skrives inn, og resultater av handlinger er fortsatt tilgjengelige ved ny kjøring. MCP-klienter kan lagre et lokalt oppgaveminne ved å oppgi et sammendrag uten hemmeligheter av en fullført, delvis fullført eller mislykket oppgave. Det gjøres ikke noe eget kall til en AI-leverandør. Når du slår av dette, stopper fremtidige MCP-opptak, og et opptak som er i gang, lagres. MCP-historikken lagrer opptil de 50 siste øktene, og ingen økt beholdes lenger enn den valgte oppbevaringstiden. Autopilothistorikken påvirkes ikke."
+  },
+  "panel_65b7096b6d": {
+    "message": "Automatisering er forbudt for dette nettstedet. "
+  },
+  "panel_d50f8b527c": {
+    "message": "Sensitivt nettsted. Funksjonskall kan kjøres med Automatisk, men oppdagelse ved å fange opp nettverkstrafikk krever fortsatt bekreftelse."
+  },
+  "panel_47d2a515ef": {
+    "message": "Laster inn …"
+  },
+  "panel_90e89ecfe7": {
+    "message": "Last inn de neste 500 hendelsene"
+  },
+  "panel_935f2565d7": {
+    "message": "Prøv å laste inn hendelsene på nytt"
+  },
+  "panel_4eee87e82f": {
+    "message": "Får ikke kontakt med hvelvtjenesten"
+  },
+  "panel_08bf951eda": {
+    "message": "Ingen hvelv er konfigurert. Opprett et for å beskytte lagrede pålogginger."
+  },
+  "panel_949bcb5f38": {
+    "message": "Hvelvet er låst."
+  },
+  "panel_30cef3bfb8": {
+    "message": "Hvelvet er låst opp for denne økten."
+  },
+  "panel_05dc3c4c0a": {
+    "message": "Kunne ikke kontrollere statusen for hvelvet."
+  },
+  "panel_890a216b7c": {
+    "message": "Låser opp …"
+  },
+  "panel_def70944c9": {
+    "message": "Oppretter …"
+  },
+  "panel_93ad91e855": {
+    "message": "Lås opp påloggingshvelvet først."
+  },
+  "panel_8221f05f8b": {
+    "message": "Betalingsmåter er låst."
+  },
+  "panel_0b4ba676b0": {
+    "message": "Betalingsmåter er låst opp for denne økten."
+  },
+  "panel_b82d31b688": {
+    "message": "Kunne ikke kontrollere statusen for betalingsmåter."
+  },
+  "panel_b197ab1d9b": {
+    "message": "Angi en PIN-kode for hvelvet under Passord først."
+  },
+  "panel_160419ae70": {
+    "message": "Betalingsmåter er låst opp."
+  },
+  "panel_6c02a28421": {
+    "message": "Tester …"
+  },
+  "panel_22965568d2": {
+    "message": "Tilkoblet"
+  },
+  "panel_031a8f0f65": {
+    "message": "Mislyktes"
+  },
+  "panel_d03fd96d28": {
+    "message": "Velg en innlastet modell …"
+  },
+  "panel_e189657f5a": {
+    "message": "Ingen modeller samsvarer"
+  },
+  "entry_step": {
+    "message": "Trinn $CURRENT$ av $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_label_welcome": {
+    "message": "Velkommen"
+  },
+  "entry_label_path": {
+    "message": "Metode"
+  },
+  "entry_label_mcp": {
+    "message": "MCP"
+  },
+  "entry_label_provider": {
+    "message": "Leverandør"
+  },
+  "entry_label_apikey": {
+    "message": "API-nøkkel"
+  },
+  "entry_label_setup": {
+    "message": "Oppsett"
+  },
+  "entry_label_pin": {
+    "message": "Fest"
+  },
+  "entry_label_done": {
+    "message": "Ferdig"
+  },
+  "entry_future_lead": {
+    "message": "Fremtiden for"
+  },
+  "entry_future_word": {
+    "message": "autonom"
+  },
+  "entry_future_tail": {
+    "message": "nettsurfing."
+  },
+  "entry_welcome_sub": {
+    "message": "Du har tatt riktig valg. Agentene dine får snart oppleve sitt livs beste motor for autonom nettsurfing. Ren DOM-presisjon, ingen bildetolking, ingen gjetting. De går aldri tilbake til å klikke i blinde."
+  },
+  "entry_feat_api": {
+    "message": "Direkte API"
+  },
+  "entry_feat_api_sub": {
+    "message": "Snakker med apper, klikker ikke bare"
+  },
+  "entry_feat_sites_sub": {
+    "message": "På $COUNT$ nettsteder",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_feat_tools": {
+    "message": "72 MCP-verktøy"
+  },
+  "entry_feat_tools_sub": {
+    "message": "Fra agenten din"
+  },
+  "entry_get_started": {
+    "message": "Kom i gang"
+  },
+  "entry_skip_setup": {
+    "message": "Hopp over oppsettet inntil videre"
+  },
+  "entry_pick_path": {
+    "message": "Velg metode"
+  },
+  "entry_how_run": {
+    "message": "Hvordan vil du bruke FSB?"
+  },
+  "entry_two_ways": {
+    "message": "To veier inn. Konfigurer én nå, og legg til den andre når som helst i Innstillinger."
+  },
+  "entry_agent": {
+    "message": "Agent"
+  },
+  "entry_recommended": {
+    "message": "Anbefalt"
+  },
+  "entry_agent_desc": {
+    "message": "Koble Claude Code, Codex, Cursor eller en annen MCP-klient til nettleserprofilen du allerede bruker."
+  },
+  "entry_in_browser": {
+    "message": "I denne nettleseren"
+  },
+  "entry_byok": {
+    "message": "BYOK"
+  },
+  "entry_byok_desc": {
+    "message": "Gi FSB oppgaver fra en linje på hvilken som helst side. Bruk din egen nøkkel fra xAI, Anthropic eller Google, eller kjør en lokal modell helt uten nøkkel."
+  },
+  "entry_trial_badge": {
+    "message": "Gratiskreditt"
+  },
+  "entry_trial_path_desc": {
+    "message": "Gi FSB oppgaver fra en linje på hvilken som helst side. Start med Gratiskreditt uten nøkkel, bruk din egen nøkkel fra xAI, Anthropic eller Google, eller kjør en lokal modell."
+  },
+  "entry_trial_tag": {
+    "message": "Ingen nøkkel nødvendig"
+  },
+  "entry_most_people": {
+    "message": "De fleste begynner med MCP, den raskeste og billigste måten å bruke FSB på."
+  },
+  "entry_skip_mcp": {
+    "message": "Gå til MCP"
+  },
+  "entry_mcp_eyebrow": {
+    "message": "Anbefalt metode / MCP"
+  },
+  "entry_install_h": {
+    "message": "Installer FSBs MCP-server"
+  },
+  "entry_one_command": {
+    "message": "Én kommando. Velg agenten din. FSB registrerer seg selv automatisk. Ingen API-nøkkel nødvendig."
+  },
+  "entry_copy_command": {
+    "message": "Kopier kommandoen"
+  },
+  "entry_copy_install": {
+    "message": "Kopier installasjonskommandoen"
+  },
+  "entry_mcp_1a": {
+    "message": "Kjør kommandoen i terminalen, eller lim inn instruksen til agenten din."
+  },
+  "entry_mcp_1b": {
+    "message": "Hold pekeren over kopiknappen"
+  },
+  "entry_mcp_1c": {
+    "message": "for å velge en bestemt klient."
+  },
+  "entry_mcp_2a": {
+    "message": "FSB legger seg selv til i agentens MCP-konfigurasjon."
+  },
+  "entry_mcp_2b": {
+    "message": "72 verktøy"
+  },
+  "entry_mcp_2c": {
+    "message": ", uten å skrive JSON for hånd."
+  },
+  "entry_mcp_3": {
+    "message": "Be agenten din om å surfe. Den styrer FSBs DOM-motor for deg."
+  },
+  "entry_watch_setup": {
+    "message": "Se video om oppsettet"
+  },
+  "entry_agents_card_name": {
+    "message": "Bruker du en agent som alltid er på?"
+  },
+  "entry_agents_card_desc": {
+    "message": "Grok Bot, Muse, Dots, OpenClaw og Hermes styrer også FSB via MCP. Se hvordan på Agenter-siden."
+  },
+  "entry_clawhub_lead": {
+    "message": "Bruker du OpenClaw eller Hermes? Den raskeste veien er"
+  },
+  "entry_clawhub_link": {
+    "message": "FSB-ferdigheten på ClawHub"
+  },
+  "entry_prefer_key": {
+    "message": "Foretrekker du din egen nøkkel?"
+  },
+  "entry_byok_eyebrow": {
+    "message": "I nettleseren / BYOK"
+  },
+  "entry_choose_provider": {
+    "message": "Velg AI-leverandør"
+  },
+  "entry_dont_need": {
+    "message": "Bruker du en MCP-agent?"
+  },
+  "entry_best_way": {
+    "message": "Direkte nettleserverktøy bruker modellen i MCP-klienten din."
+  },
+  "entry_setup_mcp": {
+    "message": "Koble til agenten din"
+  },
+  "entry_once_key": {
+    "message": "Når nøkkelen er lagt inn, viser FSB alle tilgjengelige tekstmodeller automatisk."
+  },
+  "entry_key_heading": {
+    "message": "Legg til $NAME$-nøkkelen din",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_optional": {
+    "message": "Dette trinnet er valgfritt."
+  },
+  "entry_shines": {
+    "message": "MCP-klienten din leverer modellen for direkte nettleserkall."
+  },
+  "entry_skip_use_mcp": {
+    "message": "Hopp over og bruk MCP"
+  },
+  "entry_checking": {
+    "message": "Kontrollerer …"
+  },
+  "entry_continue": {
+    "message": "Fortsett"
+  },
+  "entry_almost": {
+    "message": "Nesten ferdig"
+  },
+  "entry_pin_h": {
+    "message": "Fest FSB, så er den bare ett klikk unna"
+  },
+  "entry_pin_sub": {
+    "message": "Det er det eneste trinnet. Tillatelsene til FSB slås på automatisk i det øyeblikket Chrome installerer utvidelsen. Du trenger ikke å slå på noe."
+  },
+  "entry_other_ext": {
+    "message": "En annen utvidelse"
+  },
+  "entry_pinned": {
+    "message": "FSB er festet"
+  },
+  "entry_ive_pinned": {
+    "message": "Jeg har festet FSB"
+  },
+  "entry_skip_step": {
+    "message": "Hopp over dette trinnet"
+  },
+  "entry_all_set": {
+    "message": "Alt er klart."
+  },
+  "entry_ready_sub": {
+    "message": "FSB er klar. Her er oppsettet ditt. Du kan endre alt senere i Innstillinger."
+  },
+  "entry_control_panel": {
+    "message": "Kontrollpanel"
+  },
+  "entry_docs": {
+    "message": "Dokumentasjon"
+  },
+  "entry_back": {
+    "message": "Tilbake"
+  },
+  "entry_sum_setup": {
+    "message": "Oppsett"
+  },
+  "entry_sum_mcp": {
+    "message": "MCP-server"
+  },
+  "entry_sum_command": {
+    "message": "Kommando"
+  },
+  "entry_sum_tools": {
+    "message": "Verktøy"
+  },
+  "entry_sum_68": {
+    "message": "72 tilgjengelige"
+  },
+  "entry_sum_access": {
+    "message": "Tilgang"
+  },
+  "entry_sum_granted": {
+    "message": "Gitt ved installasjon"
+  },
+  "entry_sum_version": {
+    "message": "Versjon"
+  },
+  "entry_sum_byok": {
+    "message": "BYOK i nettleseren"
+  },
+  "entry_sum_provider": {
+    "message": "Leverandør"
+  },
+  "entry_sum_apikey": {
+    "message": "API-nøkkel"
+  },
+  "entry_sum_none": {
+    "message": "Ikke konfigurert"
+  },
+  "entry_sum_tip": {
+    "message": "Tips"
+  },
+  "entry_sum_finish": {
+    "message": "Fullfør oppsettet i Innstillinger"
+  },
+  "entry_free_tier": {
+    "message": "Gratisnivå"
+  },
+  "entry_local_nokey": {
+    "message": "Lokalt / uten nøkkel"
+  },
+  "entry_discovering": {
+    "message": "Finner innlastede chatmodeller …"
+  },
+  "entry_waiting_url": {
+    "message": "Venter på at server-URL-en skal bli ferdig skrevet …"
+  },
+  "entry_choose_model": {
+    "message": "Velg en innlastet modell …"
+  },
+  "entry_paste_key": {
+    "message": "Lim inn $NAME$-API-nøkkelen din",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_toggle_key": {
+    "message": "Vis eller skjul nøkkelen"
+  },
+  "entry_key_valid": {
+    "message": "Nøkkelen som slutter på $LAST$, er gyldig",
+    "placeholders": {
+      "last": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_required": {
+    "message": "$NAME$-API-nøkkel er obligatorisk",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_discovering_models": {
+    "message": "Finner modeller …"
+  },
+  "entry_no_models": {
+    "message": "Ingen kompatible modeller er tilgjengelige"
+  },
+  "entry_get_key": {
+    "message": "Hent nøkkelen din fra"
+  },
+  "entry_stored_locally": {
+    "message": "lagres lokalt i nettleseren din."
+  },
+  "entry_paste_clip": {
+    "message": "Lim inn fra utklippstavlen"
+  },
+  "entry_unlock": {
+    "message": "Lås opp"
+  },
+  "entry_unlocking": {
+    "message": "Låser opp …"
+  },
+  "entry_mic_title": {
+    "message": "Slå på mikrofonen for FSB"
+  },
+  "entry_mic_brand": {
+    "message": "Taleinndata i FSB"
+  },
+  "entry_mic_h": {
+    "message": "Slå på mikrofonen"
+  },
+  "entry_mic_intro": {
+    "message": "Chrome krever at mikrofonen godkjennes i en vanlig utvidelsesfane første gang. Deretter fungerer taleinndata i Heads up på alle nettsteder."
+  },
+  "entry_mic_instruction_lead": {
+    "message": "Når Chrome spør, velger du"
+  },
+  "entry_mic_instruction_action": {
+    "message": "Tillat mens du er på nettstedet"
+  },
+  "entry_mic_instruction_tail": {
+    "message": "for å gi FSB varig tilgang."
+  },
+  "entry_mic_waiting": {
+    "message": "Venter på mikrofonforespørselen fra Chrome …"
+  },
+  "entry_mic_allow": {
+    "message": "Tillat mikrofonen"
+  },
+  "entry_mic_settings": {
+    "message": "Åpne mikrofoninnstillingene"
+  },
+  "entry_mic_footnote": {
+    "message": "Denne tillatelsen gjelder FSB-utvidelsen, ikke nettstedet i den aktive fanen."
+  },
+  "entry_mic_try": {
+    "message": "Prøv på nytt"
+  },
+  "entry_mic_no_api": {
+    "message": "Denne Chrome-versjonen gir ikke utvidelser tilgang til mikrofonen."
+  },
+  "entry_mic_enabled": {
+    "message": "Mikrofonen er slått på. Går tilbake til FSB …"
+  },
+  "entry_mic_blocked": {
+    "message": "Mikrofontilgangen er blokkert for FSB. Åpne mikrofoninnstillingene i Chrome, fjern den blokkerte FSB-oppføringen, og prøv på nytt."
+  },
+  "entry_mic_none": {
+    "message": "Fant ingen mikrofon. Koble til eller slå på en mikrofon, og prøv på nytt."
+  },
+  "entry_mic_busy": {
+    "message": "Mikrofonen er opptatt eller utilgjengelig. Lukk andre apper som tar opp lyd, og prøv på nytt."
+  },
+  "entry_mic_macos": {
+    "message": "Chrome fikk ikke tilgang til mikrofonen. På macOS slår du på Google Chrome i Systeminnstillinger → Personvern og sikkerhet → Mikrofon og prøver på nytt."
+  },
+  "entry_mic_generic": {
+    "message": "FSB fikk ikke tilgang til mikrofonen. Kontroller mikrofoninnstillingene i Chrome og macOS, og prøv på nytt."
+  },
+  "entry_mic_manual": {
+    "message": "Åpne chrome://settings/content/microphone i adressefeltet, og fjern den blokkerte FSB-oppføringen."
+  },
+  "entry_stop": {
+    "message": "Stopp"
+  },
+  "entry_planning": {
+    "message": "Planlegger"
+  },
+  "entry_done_pill": {
+    "message": "Ferdig"
+  },
+  "entry_replay_controls": {
+    "message": "Styring av ny kjøring"
+  },
+  "entry_pause_replay": {
+    "message": "Sett den nye kjøringen på pause"
+  },
+  "entry_play_replay": {
+    "message": "Fortsett den nye kjøringen"
+  },
+  "entry_replay_position": {
+    "message": "Posisjon i den nye kjøringen, kan bare spoles fremover"
+  },
+  "entry_seek_forward": {
+    "message": "Spol fremover i den nye kjøringen"
+  },
+  "entry_replay_speed": {
+    "message": "Hastighet for ny kjøring: $SPEED$. Aktiver for å bytte til $NEXT$",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      },
+      "next": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_replay_speed_title": {
+    "message": "Hastighet for ny kjøring: $SPEED$ (klikk for å endre)",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_inspect": {
+    "message": "Klikk på et element for å undersøke det"
+  },
+  "entry_selectors": {
+    "message": "Selektorer FSB ville prøvd"
+  },
+  "entry_attributes": {
+    "message": "Attributter"
+  },
+  "entry_interact": {
+    "message": "Interaksjonsmuligheter"
+  },
+  "entry_position": {
+    "message": "Posisjon"
+  },
+  "entry_inspector": {
+    "message": "FSBs undersøkelsesmodus (Ctrl+Shift+E for å avslutte)"
+  },
+  "entry_toast_copied": {
+    "message": "Installasjonskommandoen er kopiert"
+  },
+  "entry_or": {
+    "message": "eller"
+  },
+  "entry_prompt_name": {
+    "message": "La agenten din installere det"
+  },
+  "entry_prompt_text": {
+    "message": "Gå til $URL$ og installer den nyeste versjonen av $PACKAGE$ på deg selv!",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "Kopier instruksen"
+  },
+  "entry_toast_prompt": {
+    "message": "Instruksen er kopiert. Lim den inn til agenten din."
+  },
+  "entry_toast_panel": {
+    "message": "Åpner kontrollpanelet"
+  },
+  "entry_explore": {
+    "message": "Utforsk FSB"
+  },
+  "entry_panel_opened": {
+    "message": "Kontrollpanelet er åpnet"
+  },
+  "entry_more_panel": {
+    "message": "Det er alltid mye mer å oppdage i FSB. Alt ligger i kontrollpanelet."
+  },
+  "entry_connect_heading": {
+    "message": "Koble til $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "$NAME$-API-nøkkel",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "Server-URL for LM Studio"
+  },
+  "entry_cue_begin": {
+    "message": "Begynn"
+  },
+  "entry_nudge_path": {
+    "message": "Velg en metode for å fortsette"
+  },
+  "entry_nudge_key": {
+    "message": "Legg til en nøkkel, eller gå til MCP"
+  },
+  "entry_nudge_local": {
+    "message": "Start LM Studio, eller gå til MCP"
+  },
+  "entry_stage_aria": {
+    "message": "Introduksjon til FSB. Sveip eller bruk piltastene for å bytte mellom trinnene."
+  },
+  "entry_rail_aria": {
+    "message": "Trinn i introduksjonen"
+  },
+  "entry_rail_back": {
+    "message": "Tilbake til $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "Gå til $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$, gjeldende trinn",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$, ikke nådd ennå",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_onboarding_tag": {
+    "message": "Introduksjon"
+  },
+  "copy_9ca9c869e9": {
+    "message": "Den kan ikke redigere filer, kjøre skallkommandoer eller hente vilkårlige URL-er."
+  },
+  "copy_65974683e8": {
+    "message": "Stol på $NAME$ i fremtidige kjøringer",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a9780e01fc": {
+    "message": "Dette slår av bekreftelsen for fremtidige $NAME$-kjøringer i denne nettleseren.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_88cad98751": {
+    "message": "Kunne ikke lagre valget om bekreftelse. Prøv på nytt, eller fortsett uten å stole på agenten."
+  },
+  "copy_b6b3428299": {
+    "message": "Agenten kunne ikke startes. Gå gjennom tillatelsen, og prøv på nytt."
+  },
+  "copy_02df469915": {
+    "message": "Tillat og start $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_63b90cc26c": {
+    "message": "Hjelpeprogrammet er sammenkoblet med en annen utvidelse"
+  },
+  "copy_606b6c7b99": {
+    "message": "Tilbakestill sammenkoblingen av hjelpeprogrammet, og prøv denne meldingen på nytt. FSB kobler denne utvidelsen sammen automatisk."
+  },
+  "copy_4662e7e99e": {
+    "message": "Kopier tilbakestillingskommandoen"
+  },
+  "copy_7d6ee224d7": {
+    "message": "Den lokale agentøkten er utilgjengelig"
+  },
+  "copy_abc3c6a9b5": {
+    "message": "Kjør doctor-kommandoen, start den lokale FSB-tjenesten på nytt hvis du blir bedt om det, og prøv denne meldingen på nytt."
+  },
+  "copy_392182513b": {
+    "message": "Den valgte leverandøren støtter ikke agenter som styrer nettleserfaner. Velg en støttet agentleverandør, og prøv denne meldingen på nytt."
+  },
+  "copy_664ba782e6": {
+    "message": "Logg på $NAME$ lokalt, og prøv denne meldingen på nytt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1c5510dd75": {
+    "message": "Tilkoblingstesten kan likevel lykkes, fordi den ikke starter en delegert kjøring. Prøv meldingen på nytt, eller gå gjennom leverandøroppsettet."
+  },
+  "copy_266c761925": {
+    "message": "Agenten kunne ikke starte denne oppgaven"
+  },
+  "copy_6271a1aa0b": {
+    "message": "Behold denne meldingen i skrivefeltet, gå gjennom leverandørinnstillingene, og prøv på nytt."
+  },
+  "copy_1c86e2b334": {
+    "message": "Den forrige agentprosessen ble stoppet og ikke koblet til igjen. Start en ny oppgave når den lokale tjenesten er klar."
+  },
+  "copy_1a103bf447": {
+    "message": "Start en ny oppgave"
+  },
+  "copy_b3715a6900": {
+    "message": "FSB kunne ikke gi denne fanen tilbake til $NAME$, så kjøringen ble avsluttet, og du beholder kontrollen over fanen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_43d71bc905": {
+    "message": "Lagrede betalingsmåter er ikke tilgjengelige for denne betalingen."
+  },
+  "copy_e46796d601": {
+    "message": "Ingen lagrede kort"
+  },
+  "copy_40a0d5700e": {
+    "message": "Hvelvet må konfigureres"
+  },
+  "copy_eef91deafe": {
+    "message": "Betalingstilgangen er låst"
+  },
+  "copy_583fe8b004": {
+    "message": "Lagrede betalingsmåter er utilgjengelige"
+  },
+  "copy_5932e9b23f": {
+    "message": "Fakturaprofilen er lagret"
+  },
+  "copy_fbbc8ab36d": {
+    "message": "Fyller ut lagret kort …"
+  },
+  "copy_e09653448c": {
+    "message": "Kjøringen ble satt på pause før en skriving som kan bli utført to ganger."
+  },
+  "copy_a378a72986": {
+    "message": "Kunne ikke behandle avgjørelsen om ny kjøring"
+  },
+  "copy_2d7848007e": {
+    "message": "Kunne ikke bruke avgjørelsen om ny kjøring: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4916a64c38": {
+    "message": "En MCP-klient ba om denne nye kjøringen i $COUNT$ ny fane.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c15b9f2acd": {
+    "message": "En MCP-klient ba om denne nye kjøringen i $COUNT$ nye faner.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_552d4905b4": {
+    "message": "Én godkjenning dekker bare det nøyaktige, bekreftede manifestet, inkludert $COUNT$ trinn med stor virkning.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c946b4834": {
+    "message": "Én godkjenning dekker bare det nøyaktige, bekreftede manifestet, inkludert $COUNT$ trinn med stor virkning.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_9240c9c130": {
+    "message": "Én godkjenning dekker bare det nøyaktige, bekreftede manifestet."
+  },
+  "copy_c8a00bd3b5": {
+    "message": "Kunne ikke starte den nye kjøringen"
+  },
+  "copy_0d9f4051eb": {
+    "message": "Kunne ikke bekrefte den nye kjøringen"
+  },
+  "copy_fc1f569fa7": {
+    "message": "Dette opptaket kan bare undersøkes, fordi bare de siste $LATEST$ av $TOTAL$ registrerte kall er tilgjengelige. Den tidligere tilstanden i nettleseren kan ikke gjenskapes trygt.",
+    "placeholders": {
+      "latest": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_a2f62124e7": {
+    "message": "Vil du kjøre denne bekreftede tidslinjen på nytt i $COUNT$ ny fane?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c55f6bc6e": {
+    "message": "Vil du kjøre denne bekreftede tidslinjen på nytt i $COUNT$ nye faner?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_82e80a0531": {
+    "message": "Tidslinjen inneholder bare lese- og navigeringstrinn."
+  },
+  "copy_816797656b": {
+    "message": "Kunne ikke starte den nye kjøringen: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6a7fdeaea6": {
+    "message": "Kunne ikke slette økthistorikken"
+  },
+  "copy_357bab7911": {
+    "message": "Kunne ikke tømme økthistorikken"
+  },
+  "copy_0d3875c352": {
+    "message": "Oppgaven er delvis fullført"
+  },
+  "copy_2786eaaa0e": {
+    "message": "Tilbakestill til anbefalt ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_03cea39622": {
+    "message": "Skriv inn modellnavnet nedenfor"
+  },
+  "copy_df3a34abef": {
+    "message": "FSB bruker en egen privat Grok-profil. Koble til SuperGrok med OAuth i nettleseren. Verken API-nøkkel eller modellvalg brukes."
+  },
+  "copy_5eb9258e1b": {
+    "message": "Tilkoblet med OAuth i nettleseren"
+  },
+  "copy_4ebee382f9": {
+    "message": "Påloggingsstatusen er utilgjengelig"
+  },
+  "copy_ee531932b4": {
+    "message": "Åpner Grok-pålogging …"
+  },
+  "copy_e591c14068": {
+    "message": "Venter på pålogging i nettleseren …"
+  },
+  "copy_82d261c870": {
+    "message": "Grok Build kunne ikke kobles fra mens en oppgave er aktiv"
+  },
+  "copy_ab442992e8": {
+    "message": "Grok Build svarte ikke på frakoblingen i tide. Kontroller påloggingsstatusen før du prøver på nytt."
+  },
+  "copy_10e5c2a8ad": {
+    "message": "Grok Build kunne ikke kobles fra. Prøv på nytt."
+  },
+  "copy_2becee5507": {
+    "message": "Grok Build kunne ikke kobles fra: Den lokale agenttjenesten er utilgjengelig"
+  },
+  "copy_1d29342190": {
+    "message": "Grok Build svarte ikke på påloggingen i tide. Oppdater statusen før du prøver på nytt."
+  },
+  "copy_b0fca87a8b": {
+    "message": "Grok Build kunne ikke logge på: Den lokale agenttjenesten er utilgjengelig"
+  },
+  "copy_90ac4e0d62": {
+    "message": "Grok Build-påloggingen er blokkert fordi den installerte versjonen av Grok CLI ikke er den FSB støtter. Det er ingenting galt med kontoen din. Se på kompatibilitetsmerket, og installer et CLI som støttes."
+  },
+  "copy_9144f84f5c": {
+    "message": "Grok Build kan ikke logge på mens en oppgave kjører. Vent til kjøringen er ferdig, og prøv på nytt."
+  },
+  "copy_ca4a99be2b": {
+    "message": "Grok Build kunne ikke rydde opp etter en tidligere økt, så påloggingen er blokkert. Oppdater statusen for å prøve oppryddingen på nytt."
+  },
+  "copy_28c4c69520": {
+    "message": "Grok CLI kunne ikke starte den strenge sandkassen FSB krever. Løs problemet med det lokale sandkassemiljøet, og prøv på nytt."
+  },
+  "copy_0b9a54a7f8": {
+    "message": "FSB kunne ikke kjøre Grok CLI. Kontroller at Grok CLI er installert, og oppdater statusen."
+  },
+  "copy_3f7ae97289": {
+    "message": "Grok Build-påloggingen ble avbrutt"
+  },
+  "copy_6725ea7cca": {
+    "message": "Grok Build-påloggingen ble ikke fullført"
+  },
+  "copy_80d9a75cd7": {
+    "message": "Grok Build er koblet til den private FSB-profilen"
+  },
+  "copy_ec4c183761": {
+    "message": "Grok Build-påloggingen mislyktes"
+  },
+  "copy_53296a80a3": {
+    "message": "Vil du koble fra den private Grok Build-profilen for FSB? Den vanlige Grok-påloggingen din er uendret."
+  },
+  "copy_ca0786266f": {
+    "message": "Grok Build er koblet fra FSB"
+  },
+  "copy_eb14344a7c": {
+    "message": "Bruker innlastet modell"
+  },
+  "copy_97e5afb52c": {
+    "message": "Velg og lagre en annen AI-leverandør før du starter en ny oppgave"
+  },
+  "copy_682cc533d5": {
+    "message": "AI-leverandør kreves"
+  },
+  "copy_0947800d1f": {
+    "message": "Last inn og velg en chatmodell i LM Studio før du lagrer"
+  },
+  "copy_eec68a3001": {
+    "message": "LM Studio-modell kreves"
+  },
+  "copy_79b57ba0c8": {
+    "message": "Start LM Studio, og last inn en chatmodell. Oppdater deretter modellisten, og velg modellen."
+  },
+  "copy_6dd8239043": {
+    "message": "Oppgi en API-nøkkel før du lagrer denne leverandøren"
+  },
+  "copy_14249339ac": {
+    "message": "Last inn en tilgjengelig modell fra denne leverandøren før du lagrer"
+  },
+  "copy_3b855d546e": {
+    "message": "API-nøkkel kreves"
+  },
+  "copy_32afa3cc46": {
+    "message": "Modelliste kreves"
+  },
+  "copy_954e78bbdc": {
+    "message": "API-nøkkel kreves"
+  },
+  "copy_074a372298": {
+    "message": "Innstillingene er lagret"
+  },
+  "copy_cdb46a2041": {
+    "message": "Last inn og velg en chatmodell i LM Studio før du tester tilkoblingen."
+  },
+  "copy_8332d4b3d9": {
+    "message": "Ingen API-nøkkel er konfigurert"
+  },
+  "copy_6bec306893": {
+    "message": "Ingen API-nøkkel"
+  },
+  "copy_ec6c5d7132": {
+    "message": "Konfigurer $NAME$-API-nøkkelen din for å komme i gang",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_59b831ea1c": {
+    "message": "API-nøkkel er obligatorisk"
+  },
+  "copy_7e4840a26d": {
+    "message": "Last inn den gjeldende modellisten før du tester tilkoblingen."
+  },
+  "copy_a45a37ddcc": {
+    "message": "Tilkoblingstesten mislyktes"
+  },
+  "copy_ad0770f1aa": {
+    "message": "Bekreftet: Grok-protokollen, isolasjonen og den bufrede OAuth-påloggingen ble godkjent uten at en instruks ble sendt."
+  },
+  "copy_aab517a207": {
+    "message": "Kompatibilitetskontrollen mislyktes: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b33e732cc1": {
+    "message": "Loggene er eksportert"
+  },
+  "copy_11eb704622": {
+    "message": "Samtykkemodus for $ORIGIN$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_7655b9531e": {
+    "message": "Revisjonsloggen er utilgjengelig"
+  },
+  "copy_07856dc7ea": {
+    "message": "Revisjonsloggen er eksportert"
+  },
+  "copy_1945edab68": {
+    "message": "Kunne ikke eksportere revisjonsloggen"
+  },
+  "copy_27efbed83b": {
+    "message": "Tøm revisjonsloggen: Dette sletter alle lokale oppføringer i revisjonsloggen permanent. Eksporter først hvis du vil ha en kopi. Vil du fortsette?"
+  },
+  "copy_1b9414c45e": {
+    "message": "Revisjonsloggen er tømt"
+  },
+  "copy_5e4c340bf4": {
+    "message": "Kunne ikke tømme revisjonsloggen"
+  },
+  "copy_e55422c604": {
+    "message": "Dette nettstedet er blokkert for automatisering"
+  },
+  "copy_74f10b929e": {
+    "message": "Tilgang gitt (sensitivt nettsted)"
+  },
+  "copy_8378642189": {
+    "message": "Er du sikker på at du vil slette alle statistikkdata? Dette kan ikke angres."
+  },
+  "copy_a58a92d42a": {
+    "message": "Statistikkdataene er slettet"
+  },
+  "copy_53dd8a177f": {
+    "message": "Statistikkdataene er eksportert"
+  },
+  "copy_f5db4312c2": {
+    "message": "JSON-øktdata"
+  },
+  "copy_b0e3e5d7c3": {
+    "message": "Strømmet eksport av økter krever en nettleser med støtte for Lagre som"
+  },
+  "copy_0eecfd3ae0": {
+    "message": "Overføringen for økteksport er utilgjengelig"
+  },
+  "copy_0969eab862": {
+    "message": "Fant ikke økten"
+  },
+  "copy_fe13bdd0d0": {
+    "message": "Kunne ikke laste inn øktdetaljene"
+  },
+  "copy_3096433e6f": {
+    "message": "Kunne ikke laste inn økthendelsene"
+  },
+  "copy_952bb703c9": {
+    "message": "Kunne ikke laste inn flere økthendelser: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ce10cc25bb": {
+    "message": "Ingen økt er valgt"
+  },
+  "copy_d633c264e7": {
+    "message": "Økten er lastet ned som JSON"
+  },
+  "copy_19404e5435": {
+    "message": "Prøv journaleksporten på nytt med nedlastingsknappen i økthistorikken"
+  },
+  "copy_f431c1057b": {
+    "message": "Kunne ikke laste ned øktloggene"
+  },
+  "copy_ac475c80e9": {
+    "message": "Er du sikker på at du vil slette denne økten? Dette kan ikke angres."
+  },
+  "copy_5c9c6608b4": {
+    "message": "Kunne ikke slette økten"
+  },
+  "copy_1a0b431718": {
+    "message": "Er du sikker på at du vil slette HELE økthistorikken? Dette kan ikke angres."
+  },
+  "copy_40260f861d": {
+    "message": "Alle økter er slettet"
+  },
+  "copy_ed9e6fe6eb": {
+    "message": "Kunne ikke slette øktene"
+  },
+  "copy_14d37a14df": {
+    "message": "Ingen logger er registrert for denne økten."
+  },
+  "copy_c892490bc5": {
+    "message": "FSB-rapport om automatiseringsøkt"
+  },
+  "copy_76eb674a8c": {
+    "message": "LOGG FOR AI-SAMTALE"
+  },
+  "copy_5a60378692": {
+    "message": "Kategori | Antall | Snitt (ms) | Min. | Maks. | Totalt"
+  },
+  "copy_87968c8b4f": {
+    "message": "SAMMENDRAG AV TOKENBRUK"
+  },
+  "copy_09ed6ac4d2": {
+    "message": "Øktrapporten er eksportert"
+  },
+  "copy_cc1e1981fb": {
+    "message": "Prøv journaleksporten på nytt med Eksporter tekst-knappen i økthistorikken"
+  },
+  "copy_c183663b5c": {
+    "message": "Kunne ikke eksportere økten"
+  },
+  "copy_30784a43b1": {
+    "message": "Feil ved opplåsing av hvelvet: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b621934f80": {
+    "message": "PIN-kodene er ikke like"
+  },
+  "copy_038efc029d": {
+    "message": "Påloggingshvelvet er opprettet"
+  },
+  "copy_b27730b0ad": {
+    "message": "Kunne ikke opprette hvelvet"
+  },
+  "copy_be90a4301c": {
+    "message": "Feil ved oppretting av hvelvet: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d8689df745": {
+    "message": "Feil ved låsing av hvelvet: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_025f3d105c": {
+    "message": "Domene er obligatorisk"
+  },
+  "copy_f0413d8913": {
+    "message": "Brukernavn eller passord er obligatorisk"
+  },
+  "copy_9afaa0cd06": {
+    "message": "Kunne ikke lagre: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_161d5eb702": {
+    "message": "Feil ved lagring av påloggingen: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2be1559933": {
+    "message": "Vil du slette den lagrede påloggingen for «$DOMAIN$»? Dette kan ikke angres.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_742e696153": {
+    "message": "Kunne ikke slette: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f91e85ab50": {
+    "message": "Feil ved sletting av påloggingen: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6ddb0ed270": {
+    "message": "Betalingsmåter er låst opp"
+  },
+  "copy_c75e2cc897": {
+    "message": "Feil ved opplåsing av betalingsmåter: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b69b2dc301": {
+    "message": "Betalingsmåter er låst"
+  },
+  "copy_454a57b219": {
+    "message": "Kunne ikke låse betalingsmåter"
+  },
+  "copy_af2ea4b480": {
+    "message": "Feil ved låsing av betalingsmåter: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_38c2cc72e3": {
+    "message": "Skriv inn den numeriske PIN-koden din"
+  },
+  "copy_97334b1737": {
+    "message": "Rediger betalingsmåte"
+  },
+  "copy_f8ab13ff2a": {
+    "message": "Alle felt unntatt kallenavn og adresselinje 2 er obligatoriske"
+  },
+  "copy_2389d7d2a2": {
+    "message": "Ugyldig kortnummer"
+  },
+  "copy_cc08ac8162": {
+    "message": "Kortet er utløpt, eller utløpsdatoen er ugyldig"
+  },
+  "copy_0aed24cdfa": {
+    "message": "Betalingsmåten er oppdatert"
+  },
+  "copy_8fb5f3db97": {
+    "message": "Betalingsmåten er lagret"
+  },
+  "copy_58adb591be": {
+    "message": "Feil ved lagring av betalingsmåten: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f03b63954b": {
+    "message": "Vil du slette denne betalingsmåten? Dette kan ikke angres."
+  },
+  "copy_62dd24dab7": {
+    "message": "Betalingsmåten er slettet"
+  },
+  "copy_2a0de92af3": {
+    "message": "Feil ved sletting av betalingsmåten: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fb05645171": {
+    "message": "Ugyldig URL-format"
+  },
+  "copy_cb4c956be2": {
+    "message": "Vil du slette dette minnet?"
+  },
+  "copy_7402b5cdc1": {
+    "message": "Kunne ikke laste inn minnedata"
+  },
+  "copy_3d391897c3": {
+    "message": "Fant ikke minnet"
+  },
+  "copy_0b0bdbabab": {
+    "message": "Vil du slette ALLE minner? Dette kan ikke angres."
+  },
+  "copy_58589924e2": {
+    "message": "Alle minner er slettet"
+  },
+  "copy_e158cd5a5e": {
+    "message": "Kunne ikke slette minnene: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_23a711ebd2": {
+    "message": "Ingen modeller samsvarer med søket"
+  },
+  "copy_a5a9895b02": {
+    "message": "Ingen modeller er tilgjengelige"
+  },
+  "copy_df9da4e214": {
+    "message": "Ugyldig API-nøkkel"
+  },
+  "copy_e93db4ad9a": {
+    "message": "API-nøkkelen er ugyldig for denne leverandøren"
+  },
+  "copy_7b582d9989": {
+    "message": "Ingen kompatible LM Studio-modeller er tilgjengelige"
+  },
+  "copy_5742edc9d8": {
+    "message": "Start LM Studio, last inn en chatmodell, og oppdater modellisten"
+  },
+  "copy_4b1527fd68": {
+    "message": "Kan ikke finne modeller i LM Studio"
+  },
+  "copy_bd94818b82": {
+    "message": "Kunne ikke laste inn modeller"
+  },
+  "copy_11c964536c": {
+    "message": "Modellsøket er utilgjengelig"
+  },
+  "copy_c77feaa41e": {
+    "message": "Kunne ikke koble til LM Studio"
+  },
+  "copy_bdaaf4fde3": {
+    "message": "Kunne ikke laste inn modeller fra denne leverandøren"
+  },
+  "copy_6b3e293f22": {
+    "message": "Kunne ikke oppdatere leverandørens modelliste"
+  },
+  "copy_9aed9949c4": {
+    "message": "Ingen kompatible chatmodeller er lastet inn i LM Studio"
+  },
+  "copy_d068f8bbe0": {
+    "message": "Ingen tilgjengelige modeller"
+  },
+  "copy_ec819bcca6": {
+    "message": "Leverandøren returnerte ingen tilgjengelige tekstmodeller"
+  },
+  "copy_3329b92927": {
+    "message": "Den lagrede LM Studio-modellen er utilgjengelig. Velg en innlastet modell, og lagre."
+  },
+  "copy_5cb6d3f4e6": {
+    "message": "Modellsøket ble tidsavbrutt. Oppdater for å prøve på nytt."
+  },
+  "copy_e21ca6d204": {
+    "message": "Søk etter og velg modell"
+  },
+  "copy_d6699494ff": {
+    "message": "Vis eller skjul modellisten"
+  },
+  "copy_9606bfc49e": {
+    "message": "Oppdater modellisten"
+  },
+  "copy_881bf7079c": {
+    "message": "Skriv inn xAI-API-nøkkelen din"
+  },
+  "copy_1e9720ad1e": {
+    "message": "Skriv inn Gemini-API-nøkkelen din"
+  },
+  "copy_699e26dc48": {
+    "message": "Skriv inn OpenAI-API-nøkkelen din"
+  },
+  "copy_e73283ba69": {
+    "message": "Skriv inn Anthropic-API-nøkkelen din"
+  },
+  "copy_c545294348": {
+    "message": "Skriv inn OpenRouter-API-nøkkelen din"
+  },
+  "copy_8001f1687a": {
+    "message": "Skriv inn den egendefinerte API-nøkkelen din"
+  },
+  "copy_9a679edbd3": {
+    "message": "Reduser maks. antall iterasjoner"
+  },
+  "copy_7ff25a6879": {
+    "message": "Øk maks. antall iterasjoner"
+  },
+  "copy_8418bb6be8": {
+    "message": "Reduser størrelsen på elementbufferen"
+  },
+  "copy_4d09f69eb1": {
+    "message": "Øk størrelsen på elementbufferen"
+  },
+  "copy_8afc6eb606": {
+    "message": "Senk grensen for samtidige agenter"
+  },
+  "copy_484366fe68": {
+    "message": "Hev grensen for samtidige agenter"
+  },
+  "copy_cffeed4c47": {
+    "message": "Senk grensen for samtidige utløsere"
+  },
+  "copy_3816b69dee": {
+    "message": "Hev grensen for samtidige utløsere"
+  },
+  "copy_2a1df07657": {
+    "message": "Reduser oppbevaringstiden for MCP-økter"
+  },
+  "copy_a346fdf291": {
+    "message": "Antall dager MCP-økter oppbevares"
+  },
+  "copy_71c20adba6": {
+    "message": "Øk oppbevaringstiden for MCP-økter"
+  },
+  "copy_f38984cf15": {
+    "message": "Anonyme bruksdata sendes. Klikk for å stoppe."
+  },
+  "copy_0a221bc876": {
+    "message": "Eksporter minner som JSON"
+  },
+  "copy_1152ae520b": {
+    "message": "Standard samtykkemodus for nye nettsteder"
+  },
+  "copy_f5af3ff4e6": {
+    "message": "Samtykkemodus for nettsted"
+  },
+  "copy_8371bee1a3": {
+    "message": "Søk etter kort, korttyper eller fakturaopplysninger …"
+  },
+  "copy_18bf091ea7": {
+    "message": "Navn på kortet"
+  },
+  "copy_eb59dcee20": {
+    "message": "Navn på fakturaprofilen"
+  },
+  "copy_e151fee074": {
+    "message": "Leilighet, oppgang, etasje"
+  },
+  "copy_7ec33c22aa": {
+    "message": "FSB – Kontrollpanel"
+  },
+  "copy_34c70e4722": {
+    "message": "FSB – Introduksjon"
+  },
+  "copy_1398385080": {
+    "message": "Trinn 1 av 5"
+  },
+  "copy_b51e205a4a": {
+    "message": "Velg en innlastet chatmodell i LM Studio"
+  },
+  "copy_434171c580": {
+    "message": "LM Studio svarte som det skulle"
+  },
+  "copy_900b7aa263": {
+    "message": "Utklippstavlen inneholdt ingen API-nøkkel"
+  },
+  "copy_8d78737e31": {
+    "message": "Kunne ikke lese utklippstavlen"
+  },
+  "copy_08aae6eb74": {
+    "message": "Hoppet over inntil videre"
+  },
+  "lang_choose": {
+    "message": "Språk"
+  },
+  "lang_follow_browser": {
+    "message": "Automatisk"
+  },
+  "lang_extensions_page": {
+    "message": "Navnet på chrome://extensions følger nettleserspråket."
+  },
+  "lang_auto_hint": {
+    "message": "FSB følger språklisten i Chrome. Velg et språk her for å overstyre den."
+  },
+  "copy_89858f87f6": {
+    "message": "Pålogging kreves"
+  },
+  "copy_969ccbd3cf": {
+    "message": "E-post"
+  },
+  "copy_657144f3f7": {
+    "message": "Brukernavn/e-post"
+  },
+  "copy_fb625242db": {
+    "message": "dette nettstedet"
+  },
+  "copy_3a4ba4367b": {
+    "message": "Lagring er ikke tilgjengelig for denne økten."
+  },
+  "copy_88712c434b": {
+    "message": "Pålogging kreves"
+  },
+  "copy_9a15079bb0": {
+    "message": "Skriv inn påloggingsinformasjonen din for å logge på. Den krypteres og lagres for senere bruk."
+  },
+  "copy_5c4fb64721": {
+    "message": "Lagre for senere bruk"
+  },
+  "copy_bcc0bcc914": {
+    "message": "Logg på"
+  },
+  "copy_28d03596d2": {
+    "message": "Hopp over"
+  },
+  "copy_71b27d1772": {
+    "message": "denne betalingen"
+  },
+  "copy_3953987f92": {
+    "message": "Betalingsside oppdaget"
+  },
+  "copy_0fa359b5b5": {
+    "message": "Betalinger er slått av"
+  },
+  "copy_22a8f98173": {
+    "message": "Hvelvet er låst"
+  },
+  "copy_869a552f3f": {
+    "message": "Åpne Betalinger"
+  },
+  "copy_48845bff33": {
+    "message": "Lukk"
+  },
+  "copy_b764cdc0ea": {
+    "message": "Ukjent"
+  },
+  "copy_23f19f7bd3": {
+    "message": "$BRAND$ som slutter på $LAST$",
+    "placeholders": {
+      "brand": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_9a09841b76": {
+    "message": "Utl. $MONTH$/$YEAR$",
+    "placeholders": {
+      "month": {
+        "content": "$1"
+      },
+      "year": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_e73906185a": {
+    "message": "Fyll ut lagret kort"
+  },
+  "copy_a5fbb5c6ed": {
+    "message": "Ukjent oppgave"
+  },
+  "copy_a147891596": {
+    "message": "$COUNT$ handlinger",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_loaded_model": {
+    "message": "Innlastet chatmodell"
+  },
+  "entry_watching": {
+    "message": "$COUNT$ overvåker",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_fired": {
+    "message": "$COUNT$ utløst",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_check_visible": {
+    "message": "Synlig"
+  },
+  "entry_check_enabled": {
+    "message": "Aktivert"
+  },
+  "entry_check_viewport": {
+    "message": "I visningsområdet"
+  },
+  "entry_check_pointer": {
+    "message": "Pekerhendelser"
+  },
+  "entry_text_content": {
+    "message": "Tekstinnhold"
+  },
+  "panel_b2693770d3": {
+    "message": "Tilkoblingstest"
+  },
+  "panel_672f1efd8b": {
+    "message": "Leverandør:"
+  },
+  "panel_755c8b2a9f": {
+    "message": "Status:"
+  },
+  "panel_c88a0b9074": {
+    "message": "Vellykket"
+  },
+  "panel_11a931060d": {
+    "message": "Modell:"
+  },
+  "panel_8f6bed11e7": {
+    "message": "Svartid:"
+  },
+  "panel_5e1834d89d": {
+    "message": "$MS$ ms",
+    "placeholders": {
+      "ms": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6170629067": {
+    "message": "Feil:"
+  },
+  "panel_9ec41ffd77": {
+    "message": "Se logger"
+  },
+  "panel_9af63d68f9": {
+    "message": "Last ned logger"
+  },
+  "panel_1c01ad70fe": {
+    "message": "Kunne ikke laste inn økter: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_aaa0442372": {
+    "message": "Eksporter som lesbar tekst"
+  },
+  "panel_52a0e8b87e": {
+    "message": "Eksporter tekst"
+  },
+  "panel_2e80d6e9a5": {
+    "message": "Last ned JSON-logger"
+  },
+  "panel_49e0e6d56e": {
+    "message": "Last ned JSON"
+  },
+  "panel_7d9eb7acb1": {
+    "message": "Lukk"
+  },
+  "panel_cb9ac5c561": {
+    "message": "Økt-ID"
+  },
+  "panel_ecbc89cd37": {
+    "message": "Startet"
+  },
+  "panel_7cdc804e69": {
+    "message": "Avsluttet"
+  },
+  "panel_4fc52a3c4c": {
+    "message": "Varighet"
+  },
+  "panel_ff8059dc67": {
+    "message": "Handlinger"
+  },
+  "panel_4740b57371": {
+    "message": "Iterasjoner"
+  },
+  "panel_73912999fa": {
+    "message": "Forrige"
+  },
+  "panel_1ff57a29d7": {
+    "message": "Neste"
+  },
+  "panel_f03788e116": {
+    "message": "Trinn $CURRENT$ av $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_a75ab6920d": {
+    "message": "Laster inn data for ny kjøring …"
+  },
+  "panel_881c9fdb90": {
+    "message": "Vis rålogger"
+  },
+  "panel_57df179c4f": {
+    "message": "Skjul rålogger"
+  },
+  "panel_51cbb3bf88": {
+    "message": "Ingen data for ny kjøring er tilgjengelige for denne økten"
+  },
+  "panel_dfa4ae555e": {
+    "message": "Målvalg"
+  },
+  "panel_e68b36b17c": {
+    "message": "Parametere"
+  },
+  "panel_b1fa878a98": {
+    "message": "Diagnostikk"
+  },
+  "panel_27c2ccd962": {
+    "message": "Ukjent feil"
+  },
+  "panel_407fab696b": {
+    "message": "Forslag:"
+  },
+  "panel_4de32d57f8": {
+    "message": "siste $COUNT$ av $TOTAL$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_23e0248aa9": {
+    "message": "Sammendrag:"
+  },
+  "panel_d6f290028c": {
+    "message": "$DONE$/$TOTAL$ trinn vellykket",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ba5c173754": {
+    "message": "$COUNT$ mislyktes",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_af3c60331d": {
+    "message": "Uten brukernavn"
+  },
+  "panel_6aeaa6a53d": {
+    "message": "Vis passord"
+  },
+  "panel_464c4ffd01": {
+    "message": "Rediger"
+  },
+  "panel_e2d0a54968": {
+    "message": "Slett"
+  },
+  "panel_be3702e3f1": {
+    "message": "Kort"
+  },
+  "panel_cae7d57bc0": {
+    "message": "Stopp"
+  },
+  "panel_9046da16ae": {
+    "message": "Sider"
+  },
+  "panel_858451263b": {
+    "message": "Skjemaer"
+  },
+  "panel_0e35f6e974": {
+    "message": "Grunnleggende"
+  },
+  "panel_d9483244b6": {
+    "message": "Vis eller skjul detaljer"
+  },
+  "panel_cdf8d330f5": {
+    "message": "$COUNT$ oppslag",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_008de64db2": {
+    "message": "$PERCENT$ % sikker",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_3aba541421": {
+    "message": "Slett minnet"
+  },
+  "panel_aab6c5e605": {
+    "message": "Ingen registrert"
+  },
+  "panel_dc937b5989": {
+    "message": "Ingen"
+  },
+  "panel_060b7c4116": {
+    "message": "Endelig URL"
+  },
+  "panel_e7dcad8673": {
+    "message": "Fullførte trinn"
+  },
+  "panel_7bd31a025d": {
+    "message": "Feil"
+  },
+  "panel_f02a172a35": {
+    "message": "Selektor"
+  },
+  "panel_217baacf82": {
+    "message": "Nettstedsmønster"
+  },
+  "panel_c910d474dc": {
+    "message": "Generelt"
+  },
+  "panel_22e2dbcfc1": {
+    "message": "Brukerpreferanse"
+  },
+  "panel_3db65f8c2a": {
+    "message": "Navigering"
+  },
+  "panel_97100721e2": {
+    "message": "Selektorinfo"
+  },
+  "panel_53e6cf4452": {
+    "message": "Validert"
+  },
+  "panel_292c06f004": {
+    "message": "Kategori"
+  },
+  "panel_7baf29fa69": {
+    "message": "Ingen trinn er registrert"
+  },
+  "panel_5b341c960f": {
+    "message": "Mål-URL"
+  },
+  "panel_4ccf1d74a7": {
+    "message": "Antall kjøringer"
+  },
+  "panel_1de3df70dd": {
+    "message": "Trinn"
+  },
+  "panel_01b7cdd40d": {
+    "message": "Brukte selektorer"
+  },
+  "panel_e70d8eb905": {
+    "message": "Analyse"
+  },
+  "panel_0a30a815d6": {
+    "message": "Side"
+  },
+  "entry_phase_analyzing": {
+    "message": "Analyserer"
+  },
+  "entry_phase_acting": {
+    "message": "Utfører handling"
+  },
+  "entry_phase_recovering": {
+    "message": "Gjenoppretter"
+  },
+  "entry_phase_writing": {
+    "message": "Skriver"
+  },
+  "entry_phase_switching": {
+    "message": "Bytter fane"
+  },
+  "entry_phase_calling": {
+    "message": "Kaller API"
+  },
+  "entry_phase_watching": {
+    "message": "Overvåker en utløser"
+  },
+  "entry_phase_complete": {
+    "message": "Fullført"
+  },
+  "entry_phase_partial": {
+    "message": "Delvis"
+  },
+  "entry_phase_waiting": {
+    "message": "Venter"
+  },
+  "entry_phase_searching": {
+    "message": "Søker"
+  },
+  "entry_detail_error": {
+    "message": "Oppgaven ble avsluttet med en feil"
+  },
+  "entry_detail_stopped": {
+    "message": "Oppgaven er stoppet"
+  },
+  "entry_detail_reviewing": {
+    "message": "Går gjennom sidens tilstand"
+  },
+  "entry_detail_planning": {
+    "message": "Planlegger neste trinn"
+  },
+  "entry_detail_planning_browser": {
+    "message": "Planlegger neste nettlesertrinn"
+  },
+  "entry_detail_acting": {
+    "message": "Utfører nettleserhandling"
+  },
+  "entry_detail_recovering": {
+    "message": "Gjenoppretter etter avbrudd"
+  },
+  "entry_detail_updating": {
+    "message": "Oppdaterer siden"
+  },
+  "entry_detail_switching": {
+    "message": "Bytter til en annen fane"
+  },
+  "entry_detail_watching": {
+    "message": "Overvåker endringer i DOM"
+  },
+  "entry_detail_ready": {
+    "message": "Klar til å begynne"
+  },
+  "entry_detail_calling_model": {
+    "message": "Kaller modellen"
+  },
+  "entry_detail_dispatching": {
+    "message": "Sender verktøykall"
+  },
+  "entry_detail_scheduling": {
+    "message": "Planlegger når neste trinn kjører"
+  },
+  "copy_5143a201f5": {
+    "message": "Det oppsto en feil"
+  },
+  "copy_71fea45d26": {
+    "message": "Oppgaven er fullført"
+  },
+  "copy_3d3a79831e": {
+    "message": "Oppgaven er fullført"
+  },
+  "copy_b1482165c8": {
+    "message": "Automatiseringen er stoppet"
+  },
+  "copy_b93900bded": {
+    "message": "Jobber …"
+  },
+  "copy_84a657bcf3": {
+    "message": "Prøver på nytt …"
+  },
+  "copy_8e136c1237": {
+    "message": "Modell kreves"
+  },
+  "copy_cdfea2ae82": {
+    "message": "Modeller kreves"
+  },
+  "copy_42aa4e7bc5": {
+    "message": "Tilkoblingen mislyktes"
+  },
+  "copy_ddb621f87c": {
+    "message": "Tilkoblingsfeil"
+  },
+  "copy_58726e5dd9": {
+    "message": "Testen mislyktes"
+  },
+  "copy_6fb7a46510": {
+    "message": "Endringene er forkastet"
+  },
+  "copy_0cd1f5ed36": {
+    "message": "Loggene er tømt"
+  },
+  "copy_3c0cf36859": {
+    "message": "Økten er slettet"
+  },
+  "copy_47d615a399": {
+    "message": "Hvelvet er låst opp"
+  },
+  "copy_f76f82ec1f": {
+    "message": "Feil PIN-kode"
+  },
+  "copy_f0341f8dbc": {
+    "message": "Påloggingen er lagret"
+  },
+  "copy_c3f91ad26c": {
+    "message": "Påloggingen er oppdatert"
+  },
+  "copy_76287e726f": {
+    "message": "Påloggingen er slettet"
+  },
+  "copy_3a6a2dbef5": {
+    "message": "Tilgang gitt"
+  },
+  "copy_1d01fc5159": {
+    "message": "Forespørselen er avslått"
+  },
+  "copy_1b372d29f6": {
+    "message": "Minnet er slettet"
+  },
+  "copy_705ac60c9e": {
+    "message": "Minnene er eksportert"
+  },
+  "copy_994f468aae": {
+    "message": "Velg en annen leverandør"
+  },
+  "copy_765876fb76": {
+    "message": "Vil du la $NAME$ styre denne nettleseren?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ae0c803d28": {
+    "message": "$NAME$ kan styre FSBs nettleserverktøy for denne oppgaven.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6e6a3e06fc": {
+    "message": "$NAME$ kan ikke kjøre nettleseroppgaver",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d48cf39ab9": {
+    "message": "$NAME$ kan ikke starte denne oppgaven",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_838ef605c4": {
+    "message": "Påloggingsstatusen for $NAME$ kunne ikke bekreftes. Bruk Test tilkoblingen i API-konfigurasjon, og prøv på nytt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fdfc35d2bb": {
+    "message": "$NAME$ besto ikke FSBs siste kontroller før en delegert nettleserkjøring kan starte. Tilkoblingstesten kan likevel lykkes, fordi den ikke starter en delegert kjøring. Prøv meldingen på nytt, eller gå gjennom leverandøroppsettet.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_01c144a3f7": {
+    "message": "$NAME$ kunne ikke starte en delegert nettleserkjøring fordi $REASON$ ($CODE$). Tilkoblingstesten kan likevel lykkes, fordi den ikke starter en delegert kjøring. Prøv meldingen på nytt, eller gå gjennom leverandøroppsettet.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      },
+      "code": {
+        "content": "$3"
+      }
+    }
+  },
+  "copy_5fdcceef8a": {
+    "message": "Valgt leverandør"
+  },
+  "copy_0b5a71f512": {
+    "message": "$NAME$ rapporterte en feil før denne oppgaven var fullført. Rådataene fra leverandøren ble ikke lagret.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5c07e2e840": {
+    "message": "$NAME$ gikk over tidsgrensen for denne oppgaven.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_40bf459a21": {
+    "message": "$NAME$ sluttet å sende oppdateringer, så FSB avsluttet kjøringen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5e1a9ee287": {
+    "message": "Får ikke kontakt med $NAME$. Start den lokale FSB-tjenesten, og prøv denne meldingen på nytt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c346b6861e": {
+    "message": "$NAME$ kan ikke kjøre nettleseroppgaver. Velg en støttet agentleverandør i Innstillinger.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_871ae6eaaf": {
+    "message": "$NAME$ stoppet før oppgaven var fullført.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_750a4ad2a8": {
+    "message": "Agenten"
+  },
+  "copy_4341282a29": {
+    "message": "leverandøren ble utilgjengelig"
+  },
+  "copy_b4616517a1": {
+    "message": "agentprosessen ikke kunne startes"
+  },
+  "copy_ff5ac3b107": {
+    "message": "agentprosessen ikke kunne bekreftes"
+  },
+  "copy_3025330480": {
+    "message": "agenten brukte en uventet protokoll"
+  },
+  "copy_d93f623f9d": {
+    "message": "forbindelsen til den lokale agenttjenesten ble brutt"
+  },
+  "copy_32995a6f7d": {
+    "message": "den lokale agenttjenesten ble avsluttet"
+  },
+  "copy_2c6fa99ffc": {
+    "message": "en tidligere agentprosess ikke ble avsluttet"
+  },
+  "copy_66be2e3182": {
+    "message": "en tidligere agentkjøring ikke ble ryddet opp"
+  },
+  "copy_2403d17dd7": {
+    "message": "starten ble avbrutt"
+  },
+  "panel_c54a41f6d6": {
+    "message": "Inndatatokener"
+  },
+  "panel_a0a1074faa": {
+    "message": "Utdatatokener"
+  },
+  "panel_88cc87e3a4": {
+    "message": "$COUNT$ tokener",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_62c33d7a6c": {
+    "message": "Kompatibilitetskontrollen mislyktes: Installasjonen, versjonen, isolasjonen, ACP eller den bufrede OAuth-påloggingen kunne ikke bekreftes."
+  },
+  "panel_cce75d8bcd": {
+    "message": "$NAME$ er ikke lenger tilgjengelig for autopiloten. Velg og lagre en annen leverandør før du starter en ny oppgave.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0126b6243e": {
+    "message": "$NAME$-tilkobling",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7b94920f6d": {
+    "message": "FSB bruker den lokale påloggingen $NAME$ allerede har. Tilkoblingstesten sender én liten valideringsforespørsel uten verktøy.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14deccb47b": {
+    "message": "$ACTIVE$ av $CAP$ aktive",
+    "placeholders": {
+      "active": {
+        "content": "$1"
+      },
+      "cap": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_grok_verified": {
+    "message": "Bekreftet"
+  },
+  "copy_grok_verified_detail": {
+    "message": "FSB har bekreftet at dette CLI-et har protokollen og isolasjonen som kreves."
+  },
+  "copy_grok_unverified": {
+    "message": "Oppdater statusen for å bekrefte dette CLI-et før du starter en oppgave."
+  },
+  "copy_grok_capability_missing": {
+    "message": "Dette CLI-et har ikke funksjonene FSB krever."
+  },
+  "copy_grok_isolation_unavailable": {
+    "message": "FSB kunne ikke bekrefte at dette CLI-et er isolert fra ekstern konfigurasjon og eksterne verktøy."
+  },
+  "copy_grok_sandbox_unavailable": {
+    "message": "Grok kunne ikke bruke den strenge sandkassen som kreves. Kontroller konfigurasjonen av den lokale Docker-socketen, og oppdater statusen."
+  },
+  "copy_grok_protocol_drift": {
+    "message": "Dette CLI-et returnerte et inkompatibelt protokollsvar."
+  },
+  "copy_grok_binary_changed": {
+    "message": "CLI-et ble endret under kontrollen. Oppdater statusen for å bekrefte den oppdaterte programfilen."
+  },
+  "copy_grok_task_sandbox": {
+    "message": "sandkassen som kreves, ikke kunne starte"
+  },
+  "copy_grok_task_capability": {
+    "message": "CLI-et mangler en funksjon som kreves"
+  },
+  "copy_grok_task_isolation": {
+    "message": "den private agentkonfigurasjonen ikke kunne bekreftes"
+  },
+  "copy_grok_task_binary": {
+    "message": "CLI-et ble endret mens det ble kontrollert"
+  },
+  "panel_0303e18246": {
+    "message": "Ikke tilkoblet"
+  },
+  "panel_5ee01ca9e6": {
+    "message": "Påloggingen mislyktes"
+  },
+  "panel_2de1d14a0b": {
+    "message": "Påloggingen ble avbrutt"
+  },
+  "panel_6f5bbfed56": {
+    "message": "$NAME$ er ikke installert eller finnes ikke i PATH.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_86dc0fd216": {
+    "message": "$NAME$ må oppdateres til en versjon som støttes.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_36ba29572c": {
+    "message": "$NAME$ ble funnet i en versjon som støttes, men isolasjonen eller protokollprofilen kunne ikke bekreftes.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d3ed6a15f2": {
+    "message": "$NAME$ kunne ikke starte den strenge sandkassen som kreves. Løs problemet med det lokale sandkassemiljøet, og prøv på nytt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_766cce4889": {
+    "message": "$NAME$ mangler en funksjon som FSB krever.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7ae4eb6279": {
+    "message": "Funksjonene til $NAME$ er ikke bekreftet. Oppdater leverandørstatusen, og kontroller at hjelpeprogrammet er oppdatert.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b3e0c7aece": {
+    "message": "Den private konfigurasjonen til $NAME$ kunne ikke bekreftes.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_fbbe98fc39": {
+    "message": "$NAME$ returnerte et inkompatibelt protokollsvar.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d126638cde": {
+    "message": "$NAME$ ble endret mens kontrollen pågikk. Prøv på nytt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_53f086de2f": {
+    "message": "Logg på $NAME$ lokalt, og prøv på nytt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a43f3c4388": {
+    "message": "Koble SuperGrok til den private Grok Build-profilen for FSB, og prøv på nytt."
+  },
+  "panel_5ed48f0f17": {
+    "message": "$NAME$ svarte ikke innen 60 sekunder.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c3fa2db456": {
+    "message": "Tilkoblingstesten for $NAME$ ble avbrutt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_621f130e52": {
+    "message": "$NAME$ returnerte et ugyldig svar.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cfaf21eb87": {
+    "message": "$NAME$ prøvde å bruke verktøy under valideringen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e6821e184d": {
+    "message": "$NAME$ kunne ikke fullføre valideringsforespørselen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2864938790": {
+    "message": "Oppryddingen etter valideringen av $NAME$ ble ikke avsluttet på en trygg måte.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_481e3360a0": {
+    "message": "Installer FSBs hjelpeprogram, og prøv på nytt: $COMMAND$",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_614bccf590": {
+    "message": "FSBs hjelpeprogram er sammenkoblet med en annen utvidelse. Tilbakestill sammenkoblingen med: $COMMAND$. Prøv deretter på nytt, så kan FSB koble denne utvidelsen sammen automatisk.",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c79e5bdc3e": {
+    "message": "Den lokale FSB-tjenesten oppga ingen brukbar økt. Start den på nytt, og prøv igjen."
+  },
+  "panel_bdb665fec7": {
+    "message": "Fikk ikke kontakt med FSBs lokale agenttjeneste. Prøv på nytt."
+  },
+  "panel_d4e7a8bb52": {
+    "message": "Installer FSBs hjelpeprogram for denne nettleseren og utvidelsen, og prøv på nytt."
+  },
+  "panel_262861193c": {
+    "message": "Velg en agentleverandør som støttes."
+  },
+  "panel_00896ee08f": {
+    "message": "Rediger pålogging"
+  },
+  "panel_1bffbc03dc": {
+    "message": "$COUNT$ venter",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0f5320398c": {
+    "message": "Slett det gamle hvelvet"
+  },
+  "panel_ed17465290": {
+    "message": "Det gamle hvelvet er slettet"
+  },
+  "panel_f44f4aefa8": {
+    "message": "Flytter …"
+  },
+  "entry_vault_signing_typed": {
+    "message": "Logger på"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "fra deg · ikke sendt til $CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "fra deg · ikke sendt til agenten"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "Fylt ut · ikke lagret"
+  },
+  "entry_vault_cancelled": {
+    "message": "Avbrutt · ingenting er fylt ut"
+  },
+  "entry_vault_page_changed": {
+    "message": "Siden ble endret · ingenting er fylt ut"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ pålogginger passer · $CLIENT$ spør deg",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ pålogginger passer · agenten din spør deg",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "Brukernavn"
+  },
+  "entry_vault_chip_password": {
+    "message": "Passord"
+  },
+  "entry_vault_chip_code": {
+    "message": "Kode"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "Logg på"
+  },
+  "entry_vault_sheet_user": {
+    "message": "E-post eller brukernavn"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "Skjul passord"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "Satt på pause"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· klikk for å skrive videre"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "Delvis dekket av siden"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "Skriv det her i stedet"
+  },
+  "entry_vault_entering_code": {
+    "message": "Skriver inn koden"
+  },
+  "entry_vault_one_time_code": {
+    "message": "engangskode"
+  },
+  "entry_vault_not_https": {
+    "message": "Ikke fylt ut · siden bruker ikke https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "Ikke fylt ut · kort krever https"
+  },
+  "entry_vault_filling_card": {
+    "message": "Fyller ut kortet"
+  },
+  "entry_vault_card_filled": {
+    "message": "Kortet er fylt ut · se over og betal"
+  },
+  "entry_vault_chip_number": {
+    "message": "Nummer"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "Utløpsdato"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "CVC"
+  },
+  "entry_vault_chip_name": {
+    "message": "Navn"
+  },
+  "copy_e86c3bc142": {
+    "message": "Hvilken konto?"
+  },
+  "copy_bfd402b2f6": {
+    "message": "Logg på"
+  },
+  "copy_2a347f1933": {
+    "message": "E-post eller brukernavn"
+  },
+  "copy_22b3467c1b": {
+    "message": "Ikke lagret"
+  },
+  "copy_58723d2bab": {
+    "message": "Vil du fylle ut kortet?"
+  },
+  "copy_a2d285b352": {
+    "message": "Avslå"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "Fyll ut kort"
+  },
+  "copy_270e420dd3": {
+    "message": "denne siden"
+  },
+  "panel_5d55c415e3": {
+    "message": "Hvelv"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "Tilgang"
+  },
+  "panel_07ce99bab0": {
+    "message": "Regler for pålogging"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "Bare på nettstedene som er lagret i en pålogging."
+  },
+  "panel_374082363f": {
+    "message": "Aldri fra https til http."
+  },
+  "panel_059151ea45": {
+    "message": "Utfylling av kort"
+  },
+  "panel_33e5a068d8": {
+    "message": "Bare https-sider."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "Hva agenter ser"
+  },
+  "panel_107fa062ba": {
+    "message": "Via MCP og i autopiloten"
+  },
+  "panel_ed87d52230": {
+    "message": "Aldri et passord, en kode eller et kortnummer."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "Elementer"
+  },
+  "panel_543eb6e59b": {
+    "message": "Pålogginger"
+  },
+  "panel_a52fcbbc33": {
+    "message": "Kort"
+  },
+  "panel_3304ef1777": {
+    "message": "Søk i titler, brukernavn og nettsteder"
+  },
+  "panel_a424e33d90": {
+    "message": "Låst"
+  },
+  "panel_14493f5f54": {
+    "message": "låst"
+  },
+  "panel_ed4e942124": {
+    "message": "Hele nettstedet"
+  },
+  "panel_b20197643c": {
+    "message": "Nøyaktig domene"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ for dette nettstedet",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "Engangskode"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "Ingenting å konfigurere · første lagring ber om en PIN-kode"
+  },
+  "panel_32eeaf8b37": {
+    "message": "Det gamle FSB-hvelvet ditt venter"
+  },
+  "panel_498e96639e": {
+    "message": "For mange forsøk · vent $SECONDS$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB kan ikke åpne hvelvet på denne enheten."
+  },
+  "panel_94b768af74": {
+    "message": "Ikke konfigurert"
+  },
+  "panel_531c7b28ab": {
+    "message": "Låst opp"
+  },
+  "panel_e159b06187": {
+    "message": "Satt på pause"
+  },
+  "panel_3c86be3eae": {
+    "message": "Midlertidig utilgjengelig"
+  },
+  "panel_ca18449697": {
+    "message": "Utilgjengelig"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB gjenopprettet kopien av hvelvet ditt som ble lagret $DATE$. Endringer som ble gjort etter det, er tapt.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "PIN-koden din har 4 sifre og er lett å gjette. Velg en lengre kode."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "PIN-koden din kommer fra det gamle FSB-hvelvet, som kan ha etterlatt kopier på denne enheten. Velg en ny."
+  },
+  "panel_cd53d565b0": {
+    "message": "Siste sikkerhetskopi: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "Ingen sikkerhetskopi ennå"
+  },
+  "panel_3bbc12a71a": {
+    "message": "Det gamle FSB-hvelvet kunne ikke flyttes ennå. Ingenting er tapt. Prøv på nytt."
+  },
+  "panel_ad97d73457": {
+    "message": "Det gamle FSB-hvelvet er skadet, så FSB kan ikke lese det."
+  },
+  "panel_8f75f321f9": {
+    "message": "Skriv inn passordfrasen til det gamle FSB-hvelvet"
+  },
+  "panel_77000c6cee": {
+    "message": "Flytt dem"
+  },
+  "panel_313d6ef989": {
+    "message": "Skjult for agenter"
+  },
+  "panel_a60a56c584": {
+    "message": "Skjul passord"
+  },
+  "panel_7205b68eb3": {
+    "message": "Vis kortnummeret"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Legg til pålogging"
+  },
+  "panel_f10daaf20d": {
+    "message": "Rediger pålogging"
+  },
+  "panel_769c53b24e": {
+    "message": "Legg til kort"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Rediger kort"
+  },
+  "panel_adb2b9d886": {
+    "message": "Skriv inn et nettsted, for eksempel example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Skriv inn et passord"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Den engangskodenøkkelen er ikke gyldig"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Skriv inn kortnummeret, utløpsdatoen og kortinnehaverens navn"
+  },
+  "panel_f39a3cebfb": {
+    "message": "Sikkerhetskoden må ha 3 eller 4 sifre"
+  },
+  "panel_080a86a52e": {
+    "message": "Det lagrede nummeret slutter på $LAST4$. La feltet stå tomt for å beholde det.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "La feltet stå tomt for å beholde den lagrede koden"
+  },
+  "panel_d8282aa98e": {
+    "message": "Velg en PIN-kode"
+  },
+  "panel_77374b2eb7": {
+    "message": "Endre PIN-kode"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Skriv inn PIN-koden din for å vise det"
+  },
+  "panel_61182a643d": {
+    "message": "Nåværende PIN-kode"
+  },
+  "panel_6d8849e882": {
+    "message": "Ny PIN-kode"
+  },
+  "panel_c8c4425356": {
+    "message": "Opprett hvelv"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Vis"
+  },
+  "panel_f743ac476d": {
+    "message": "Skriv inn alle $COUNT$ sifrene",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Hvelvet er opprettet"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN-koden er endret"
+  },
+  "panel_50cabe301d": {
+    "message": "Vil du tilbakestille hvelvet?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB kan ikke gjenopprette en glemt PIN-kode. Tilbakestilling sletter alle pålogginger, kort og engangskoder i dette hvelvet. Hvis du har eksportert en .kdbx-fil, kan du importere den etterpå."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Slett alt og tilbakestill"
+  },
+  "panel_15a93d44a5": {
+    "message": "Hvelvet er tilbakestilt"
+  },
+  "panel_9fd7de7619": {
+    "message": "Slett hvelvet"
+  },
+  "panel_fb68f37005": {
+    "message": "Hvelvet er slettet"
+  },
+  "panel_dde7984006": {
+    "message": "Dette elementet er endret siden du åpnet det. Åpne det på nytt."
+  },
+  "panel_1084c1b61e": {
+    "message": "Det elementet finnes ikke lenger i hvelvet ditt."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB kunne ikke lagre det. Ingenting er endret."
+  },
+  "panel_c00deb9a12": {
+    "message": "Noe gikk galt. Ingenting er endret."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Pålogginger, engangskoder og kort FSB kan fylle ut for deg. Kryptert på denne enheten, i KeePass-formatet."
+  },
+  "panel_67904face6": {
+    "message": "Automatisk pålogging er på. FSB logger på med påloggingene du lagrer."
+  },
+  "panel_163648dbb2": {
+    "message": "Lagrede kort er på. FSB spør deg før hver utfylling."
+  },
+  "panel_1d490739ac": {
+    "message": "FSB-hvelvet"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Skjønner"
+  },
+  "panel_9c7eb27959": {
+    "message": "Glemt PIN-koden?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB ber om PIN-koden din igjen når du har lukket nettleseren, oppdatert FSB eller trykket på Lås."
+  },
+  "panel_f0f335620f": {
+    "message": "Lagre en sikkerhetskopi nå"
+  },
+  "panel_652f756737": {
+    "message": "FSB kan ikke gjenopprette en glemt PIN-kode. Eksporter hvelvet til en .kdbx-fil, og oppbevar den på et trygt sted."
+  },
+  "panel_db44b8db4f": {
+    "message": "Lås"
+  },
+  "panel_583a21df96": {
+    "message": "Lås når det ikke er i bruk"
+  },
+  "panel_6300ef800b": {
+    "message": "Aldri"
+  },
+  "panel_2584b3eb33": {
+    "message": "Etter 5 minutter"
+  },
+  "panel_a93357ee35": {
+    "message": "Etter 15 minutter"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Etter 1 time"
+  },
+  "panel_114660e41e": {
+    "message": "Etter 4 timer"
+  },
+  "panel_fb51785b98": {
+    "message": "Tilbakestill hvelvet"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Hent over det gamle FSB-hvelvet"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Bruk PIN-koden fra det gamle FSB-hvelvet"
+  },
+  "panel_5162da150a": {
+    "message": "Slik bruker FSB det"
+  },
+  "panel_6341c63d34": {
+    "message": "Fra nettstedet i hver pålogging"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB spør deg først"
+  },
+  "panel_b7f21c81e8": {
+    "message": "Titler, brukernavn, nettsteder, korttype, fire siste sifre, navn og utløpsdato."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Ingen lagrede kort ennå. Legg til et her, så kan FSB tilby det når du skal betale."
+  },
+  "panel_61ddfc9809": {
+    "message": "Ingenting samsvarer med søket ditt"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Tittel (valgfritt)"
+  },
+  "panel_f6bb20e950": {
+    "message": "La feltet stå tomt for å beholde det lagrede passordet"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Engangskodenøkkel (valgfritt)"
+  },
+  "panel_a0843de8df": {
+    "message": "Oppsettnøkkelen eller otpauth://-linken et nettsted viser når du slår på tofaktorpålogging."
+  },
+  "panel_f93af325a4": {
+    "message": "La feltet stå tomt for å beholde den lagrede nøkkelen"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Fjern den lagrede engangskodenøkkelen"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Sikkerhetskode (valgfritt)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "PIN-koden låser dette hvelvet. FSB ber om den én gang hver gang du åpner nettleseren."
+  },
+  "panel_6956733824": {
+    "message": "8 sifre"
+  },
+  "panel_99948a9441": {
+    "message": "FSB kan ikke gjenopprette en glemt PIN-kode. Ta vare på en eksport hvis du trenger en sikkerhetskopi."
+  },
+  "panel_c32b7aeab4": {
+    "message": "Flyttede pålogginger: $LOGINS$, kort: $CARDS$. Det gamle hvelvet er slettet.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Flyttede elementer: $MOVED$. Elementer som ikke kunne leses, blir i det gamle hvelvet: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "Feil PIN-kode · gjenstående forsøk: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Feil passordfrase · gjenstående forsøk: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Vil du slette hvelvet? Oppføringer som slettes fra denne nettleseren: $COUNT$. Eksporter en .kdbx-fil først hvis du vil beholde dem.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Åpne"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Åpner databasen …"
+  },
+  "panel_b7a3cd401b": {
+    "message": "Importerer …"
+  },
+  "panel_639e45361b": {
+    "message": "Eksporterer …"
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Pålogginger: $LOGINS$. Kort: $CARDS$. Engangskoder: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Andre oppføringer, for eksempel notater: $COUNT$. FSB beholder dem og fyller dem aldri ut.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Finnes allerede i hvelvet: $COUNT$. FSB beholder den nyeste kopien av hver oppføring og legger den eldre i historikken til oppføringen.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Uten nettsted: $COUNT$. FSB fyller dem ut når du har lagt til et.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Skjult for nettleserutvidelser i KeePassXC: $COUNT$. FSB viser dem aldri og fyller dem aldri ut.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "I papirkurven: $COUNT$. FSB beholder dem, men viser dem aldri og fyller dem aldri ut.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "I papirkurven: $COUNT$. FSB tar dem ikke med.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Importen er ferdig. Lagt til: $ADDED$. Oppdatert: $UPDATED$. Uendret: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Ikke i en gruppe"
+  },
+  "panel_212a830809": {
+    "message": "Gruppe uten navn"
+  },
+  "panel_e0423c2c36": {
+    "message": "Gruppene er lagret"
+  },
+  "panel_262ba1b152": {
+    "message": "Feil passord eller nøkkelfil. Databaser som krever en YubiKey, kan ikke åpnes i FSB."
+  },
+  "panel_0dcdfc9785": {
+    "message": "Nøkkelfilen kan ikke leses."
+  },
+  "panel_ddd928f0a2": {
+    "message": "Denne filen er ikke en KeePass-database."
+  },
+  "panel_60ed64189b": {
+    "message": "Denne databasen bruker Twofish-kryptering, som FSB ikke kan åpne. Bytt til AES-256 eller ChaCha20 i KeePassXC, lagre, og prøv på nytt."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Denne databasen bruker innstillinger FSB ikke kan lese. Lagre den med standard krypteringsinnstillinger i KeePassXC, og prøv på nytt."
+  },
+  "panel_0deb7964a5": {
+    "message": "Nøkkelinnstillingene i denne databasen krever mer minne eller tid enn FSB tillater. Senk dem under databaseinnstillingene i KeePassXC, og prøv på nytt."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "Denne databasen ber om flere tråder (parallellitet) enn FSB tillater. Sett parallelliteten til $MAX$ eller lavere under databaseinnstillingene i KeePassXC, og prøv på nytt.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "Denne filen er for stor. FSB importerer filer på opptil $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Denne databasen er skadet, så FSB kan ikke lese den."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB kunne ikke åpne databasen på denne siden. Last inn siden på nytt, og prøv igjen."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Lagre passordet først, og merk av i boksen etterpå."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Bruk minst $COUNT$ tegn",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Passordene er ikke like"
+  },
+  "panel_2c42fa1a82": {
+    "message": "Legg til en her, eller importer en .kdbx-fil fra KeePassXC eller en annen KeePass-app."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Importer .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Eksporter .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Grupper agenter kan bruke"
+  },
+  "panel_a6bd365457": {
+    "message": "Importer en KeePass-database"
+  },
+  "panel_0b10185960": {
+    "message": "Databasepassord"
+  },
+  "panel_f88e601f3c": {
+    "message": "Nøkkelfil (valgfritt)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Velg nøkkelfil"
+  },
+  "panel_6f640f899b": {
+    "message": "Fjern nøkkelfilen"
+  },
+  "panel_8f70f8188e": {
+    "message": "Bare hvis du bruker en med denne databasen."
+  },
+  "panel_fbac192d47": {
+    "message": "Agenter kan se tittelen, nettstedet og brukernavnet til alle pålogginger du importerer."
+  },
+  "panel_4f5f70029d": {
+    "message": "Agenter kan bare se og fylle ut påloggingene og kortene i gruppene du merker av. Du kan endre dette senere på denne siden."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Eksporter hvelvet ditt"
+  },
+  "panel_c2612c33ff": {
+    "message": "Oppretter en .kdbx-fil som KeePassXC og andre KeePass-apper kan åpne. Alle som har filen og passordet til den, kan lese alle pålogginger og kort i den."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Filpassord"
+  },
+  "panel_cd561b966b": {
+    "message": "Bruk et generert passord"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Foreslå et annet"
+  },
+  "panel_a4350baaf0": {
+    "message": "Skriv det ned, eller lagre det i en annen passordbehandler. FSB lagrer det ikke og kan ikke vise det igjen."
+  },
+  "panel_7db7db26d9": {
+    "message": "Jeg har lagret dette passordet"
+  },
+  "panel_cb144cccd7": {
+    "message": "Bruk mitt eget passord"
+  },
+  "panel_5ac265f396": {
+    "message": "Bekreft passordet"
+  },
+  "panel_695e82aa1e": {
+    "message": "Minst 14 tegn. Ikke bruk PIN-koden din på nytt."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Opprett også en nøkkelfil (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Oppbevar den atskilt fra .kdbx-filen. Du trenger begge for å åpne den."
+  },
+  "panel_230b4ed469": {
+    "message": "Slettede elementer er ikke merket som slettet i filen. Hvis du slår den sammen med en KeePassXC-database, legges oppføringer til og oppdateres, men ingen fjernes."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Skriv inn PIN-koden din for å eksportere"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Lagre nøkkelfilen (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Pålogginger i det gamle FSB-hvelvet: $LOGINS$. Kort: $CARDS$. Skriv inn PIN-koden til det for å flytte dem til det nye hvelvet. PIN-koden forblir den samme.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Pålogginger i det gamle FSB-hvelvet: $LOGINS$. Kort: $CARDS$. Skriv inn passordfrasen til det for å flytte dem til det nye hvelvet, og velg en PIN-kode etterpå.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Pålogginger i det gamle FSB-hvelvet: $LOGINS$. Flytt dem til det nye hvelvet, og velg en PIN-kode etterpå.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Pålogginger som fortsatt er i det gamle FSB-hvelvet: $LOGINS$. Kort: $CARDS$. Skriv inn PIN-koden til det for å legge dem til i dette hvelvet.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Pålogginger som fortsatt er i det gamle FSB-hvelvet: $LOGINS$. Kort: $CARDS$. Skriv inn passordfrasen til det for å legge dem til i dette hvelvet.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Pålogginger som fortsatt er i det gamle FSB-hvelvet: $LOGINS$. Legg dem til i dette hvelvet.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Vil du slette det gamle FSB-hvelvet? Pålogginger som går tapt: $LOGINS$. Kort: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Skriv det nøyaktig som vist, også bindestrekene."
+  },
+  "panel_54b8ed6cae": {
+    "message": ".kdbx-filen kan ikke åpnes uten nøkkelfilen. Lagre nøkkelfilen først, eller lukk en gang til for å avslutte uten å lagre den."
+  },
+  "panel_716c088ff5": {
+    "message": "Dette hvelvet er for stort til at FSB kan eksportere det i én fil."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB kan ikke ha så mange grupper slått av. Slå av færre, og prøv på nytt."
+  },
+  "panel_9223180779": {
+    "message": "Denne filen inneholder flere oppføringer eller grupper enn FSB kan importere."
+  },
+  "panel_f28662ac89": {
+    "message": "Automatisk pålogging og lagrede betalingsmåter slås på når du importerer."
+  },
+  "panel_be22a6ce07": {
+    "message": "Automatisk pålogging slås på når du importerer."
+  },
+  "panel_726abc1d2a": {
+    "message": "Når du importerer, slås lagrede betalingsmåter på."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Ikke i en gruppe, her eller i hvelvet ditt"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Oppføringer: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Lagret i nedlastingene dine: Se etter $FILE$. Oppføringer i den: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Lås opp FSB-hvelvet ditt"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Det forblir låst opp til du lukker nettleseren."
+  },
+  "entry_vault_unavailable": {
+    "message": "Kan ikke åpne FSB-hvelvet ditt"
+  },
+  "copy_9fee619d39": {
+    "message": "Lagre i FSB-hvelvet"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Ikke lagret · FSB-hvelvet ditt er låst"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Lås opp FSB-hvelvet ditt i stedet"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Vil du lagre denne påloggingen?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Velg en PIN-kode på 6 sifre for FSB-hvelvet ditt. FSB ber om den én gang hver gang du åpner nettleseren."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Ikke nå"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Kontrollerer FSB-hvelvet ditt"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Fylt ut fra FSB-hvelvet ditt"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Fylt ut · lagret i FSB-hvelvet ditt"
+  },
+  "entry_vault_locked_vault": {
+    "message": "FSB-hvelvet ditt er låst"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "lås det opp i FSB"
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Velg et kort"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "Ingen kort er lagret i FSB-hvelvet ditt."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Skriv inn PIN-koden til FSB-hvelvet for å fylle ut kortet"
+  },
+  "entry_vault_declined": {
+    "message": "Avslått · ingenting er fylt ut"
+  },
+  "entry_vault_payments_off": {
+    "message": "Ikke fylt ut · lagrede kort er av"
+  },
+  "entry_vault_no_cards": {
+    "message": "Ikke fylt ut · ingen lagrede kort"
+  },
+  "copy_ace7956e0e": {
+    "message": "Avspilling av økt"
+  },
+  "copy_c7ab272787": {
+    "message": "Last inn sidebilder"
+  },
+  "copy_2fa3c9cc3b": {
+    "message": "Vis FSB-overlegg"
+  },
+  "copy_8b1e5d9990": {
+    "message": "Følg agenten"
+  },
+  "copy_0f0309db88": {
+    "message": "Laster inn opptaket …"
+  },
+  "copy_11b39c9377": {
+    "message": "Agent"
+  },
+  "copy_730c9f9f65": {
+    "message": "Forrige handling"
+  },
+  "copy_436e61016e": {
+    "message": "Spill av"
+  },
+  "copy_858e4ba7a2": {
+    "message": "Sett på pause"
+  },
+  "copy_365987d015": {
+    "message": "Neste handling"
+  },
+  "copy_67ae3405bc": {
+    "message": "Spol"
+  },
+  "copy_afec2b2211": {
+    "message": "Avspillingshastighet"
+  },
+  "copy_7e5def23e4": {
+    "message": "Avspillingen kan bare ses: Ingenting her kan klikke, skrive eller sende inn noe på noe nettsted."
+  },
+  "copy_3e6af86b93": {
+    "message": "Fant ikke noe opptak for denne økten."
+  },
+  "copy_3e0a806bfa": {
+    "message": "Kunne ikke laste inn dette opptaket."
+  },
+  "copy_674fe2acd0": {
+    "message": "Fullskjerm"
+  },
+  "copy_897e0cf78b": {
+    "message": "Avslutt fullskjerm"
+  },
+  "copy_4499eaf30e": {
+    "message": "Andre økter"
+  },
+  "copy_3d907479fa": {
+    "message": "Ingen andre økter har et opptak ennå."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Vis mer"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Opptak"
+  },
+  "copy_59700a1c28": {
+    "message": "Utløper $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Utløper snart"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Autopiloten"
+  },
+  "copy_00b3e86690": {
+    "message": "Denne økten tas fortsatt opp. Avspillingen viser den frem til nå."
+  },
+  "copy_f5a13d552c": {
+    "message": "Dette opptaket ble avkortet fordi det nådde størrelsesgrensen."
+  },
+  "copy_e7869cc29f": {
+    "message": "Denne fanen åpnes senere i økten."
+  },
+  "copy_c867f88b72": {
+    "message": "Fane $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "Ingenting ble tatt opp her: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "en nettleserside FSB ikke kan ta opp"
+  },
+  "copy_89a5dfdec6": {
+    "message": "dette er ikke en nettside"
+  },
+  "copy_d2d36106ed": {
+    "message": "siden blokkerte opptak"
+  },
+  "copy_3cb5448220": {
+    "message": "siden var for stor til å tas opp"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "opptaket nådde størrelsesgrensen"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "opptakeren hang etter"
+  },
+  "copy_cd9603f2cf": {
+    "message": "opptaket er satt på pause"
+  },
+  "shell_watch_session": {
+    "message": "Se økten"
+  },
+  "panel_e1cebde35d": {
+    "message": "Ta opp sider for videoavspilling"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "Tar opp sidene der en MCP-agent eller autopiloten utfører handlinger, bare på denne enheten, så du kan se en økt senere uten å kjøre den på nytt. Passord og felt som ser ut som hemmeligheter, maskeres. Et opptak slettes sammen med økten."
+  },
+  "panel_36fc19ad69": {
+    "message": "Anonyme bruksdata sendes IKKE. Klikk for å slå på igjen."
+  },
+  "panel_01003693b8": {
+    "message": "Leverandøren ble endret utenfor dette panelet. Oppdater modellene for å vise flere."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Siffer $INDEX$ av $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5a71fc84bf": {
+    "message": "Innebygd kunnskap om nettsteder"
+  },
+  "panel_40991aa359": {
+    "message": "Nettstedsveiledningene som følger med FSB, etter kategori."
+  },
+  "panel_d4b1ea5708": {
+    "message": "Oversikt"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "Utvidet"
+  },
+  "panel_420885a678": {
+    "message": "Detaljnivå i grafen"
+  },
+  "panel_9554c8e9f0": {
+    "message": "Fremhev et nettsted eller en kategori …"
+  },
+  "panel_d62c72c60e": {
+    "message": "Dra for å rotere · knip eller ⌘/Ctrl + rull for å zoome · hold pekeren over en node"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ nettsted",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ nettsteder",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ selektor",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ selektorer",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ arbeidsflyt",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ arbeidsflyter",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ advarsel",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ advarsler",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "Generisk karriereside / rekrutteringssystem"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "Demonettbutikk"
+  },
+  "panel_dd799edc08": {
+    "message": "Navigering i megameny"
+  },
+  "panel_2346faedd8": {
+    "message": "Nikes 3D-visning"
+  },
+  "panel_33d62ab649": {
+    "message": "Nettleserspill i canvas (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "Lydspiller for podkast"
+  },
+  "panel_80fe98a8c2": {
+    "message": "HTML5-videospiller"
+  },
+  "panel_0e54491406": {
+    "message": "Taleopptaker på nett"
+  },
+  "panel_3ecf4298f7": {
+    "message": "Virtuelt piano på nett"
+  },
+  "panel_c2331942cb": {
+    "message": "Nyhetsstrøm (uendelig rulling)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "Kryssreferanse mellom CRM og HR"
+  },
+  "panel_438fd7f845": {
+    "message": "PDF-redigering på nett"
+  },
+  "panel_d460082659": {
+    "message": "PDF-visning (virtualisert)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "Pristabell for SaaS"
+  },
+  "panel_be399141f5": {
+    "message": "Direkte sportsresultater"
+  },
+  "panel_c202e4d81a": {
+    "message": "Omgå vindu om annonseblokkering"
+  },
+  "panel_93908831ba": {
+    "message": "Tekstuthenting med skrapebeskyttelse"
+  },
+  "panel_5c1143b40b": {
+    "message": "Godt gjemt påloggingslink"
+  },
+  "panel_d25754a162": {
+    "message": "Kamuflert lukkeknapp"
+  },
+  "panel_15bc5168c2": {
+    "message": "Horisontal karusell"
+  },
+  "panel_ba42602c05": {
+    "message": "Fargevelger"
+  },
+  "panel_38953e1ebd": {
+    "message": "Skjult avvisning av informasjonskapsler"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "Slippsone for filopplasting"
+  },
+  "panel_50d47d0961": {
+    "message": "Gratisprogrammer uten annonsefeller"
+  },
+  "panel_6cfae42d64": {
+    "message": "Fjern avmerking for nyhetsbrev før innsending"
+  },
+  "panel_8531bd7874": {
+    "message": "Unngå fremhevede premiumtilbud"
+  },
+  "panel_3edb49f977": {
+    "message": "Ny pålogging etter utløpt økt"
+  },
+  "panel_4587609333": {
+    "message": "Avbryt-knapp som bytter plass"
+  },
+  "panel_82f5e6c467": {
+    "message": "Nedtelling for å hoppe over annonse"
+  },
+  "panel_487e4cf005": {
+    "message": "CAPTCHA med skyveknapp"
+  },
+  "panel_76fdefeb18": {
+    "message": "Chatbot for kundestøtte"
+  },
+  "panel_bc074b60af": {
+    "message": "Tofaktorautentisering"
+  },
+  "panel_2f6e353e7d": {
+    "message": "Tidligere økter, opptakene av dem og det FSB har lært av dem"
+  },
+  "panel_c6b43895cd": {
+    "message": "Se, gå gjennom og eksporter tidligere automatiseringsøkter"
+  },
+  "panel_e7218b5e4a": {
+    "message": "Minner"
+  },
+  "panel_f42bca637c": {
+    "message": "Produktivitet"
+  },
+  "panel_be1caf486c": {
+    "message": "Kart og navigering"
+  },
+  "panel_75ae300911": {
+    "message": "Side: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "På siden eller i kontrollpanelet, med navn på kortet og butikken."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "Klikk på FSB i verktøylinjen i nettleseren for å åpne kontrollpanelet."
+  },
+  "panel_a3f7f563d1": {
+    "message": "Flere felt"
+  },
+  "panel_d68d486841": {
+    "message": "For nettsteder som ber om mer enn et passord: en PIN-kode, et kundenummer, et huskeord eller et sikkerhetsspørsmål."
+  },
+  "panel_5f42d901b6": {
+    "message": "Legg til felt"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN-kode"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Kunde- eller kontonummer"
+  },
+  "panel_4195447a42": {
+    "message": "Huskeord"
+  },
+  "panel_2a287e5f21": {
+    "message": "Sikkerhetsspørsmål"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Fødselsdato"
+  },
+  "panel_0a4387d25c": {
+    "message": "Postnummer"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Annet"
+  },
+  "panel_289aff12b0": {
+    "message": "Spørsmål"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Svar"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Feltnavn"
+  },
+  "panel_8e37953d23": {
+    "message": "Verdi"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Skjul denne verdien"
+  },
+  "panel_7afbf56864": {
+    "message": "Fjern feltet"
+  },
+  "panel_3943ab1388": {
+    "message": "La feltet stå tomt for å beholde den lagrede verdien"
+  },
+  "panel_4a1b1fb181": {
+    "message": "Vis $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Fyll ut passordet eller et annet felt"
+  },
+  "panel_7f70a385ba": {
+    "message": "Gi dette feltet et navn"
+  },
+  "panel_72ff285e1f": {
+    "message": "Skriv inn en verdi for hvert nytt felt"
+  },
+  "panel_a3524b0931": {
+    "message": "Et annet felt har allerede dette navnet"
+  },
+  "panel_452e5ea021": {
+    "message": "Dette navnet er reservert for KeePass sine egne felt"
+  },
+  "panel_613cc30473": {
+    "message": "En pålogging kan ha opptil 20 ekstra felt"
+  },
+  "panel_34c8e37f50": {
+    "message": "Skriv inn fødselsdatoen"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB fyller ut resten fra FSB-hvelvet ditt."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Legg til i denne påloggingen"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "PIN-kode for dette nettstedet"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Kunde- eller kontonummer"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Huskeord"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Svar"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Fødselsdato"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Postnummer"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Dette nettstedet spør om:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Vis det du skrev"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Skjul det du skrev"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "ID"
+  },
+  "entry_vault_chip_word": {
+    "message": "Ord"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Svar"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Fødselsdato"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "Postnummer"
+  },
+  "entry_vault_chip_field": {
+    "message": "Felt"
+  },
+  "entry_vault_no_fields": {
+    "message": "Ikke fylt ut · ingen påloggingsfelt her"
+  },
+  "entry_vault_needs_you": {
+    "message": "Ikke fylt ut · dette trinnet må du gjøre selv"
+  },
+  "panel_4cb5690841": {
+    "message": "Tatt opp $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Varighet $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Størrelse $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "Plassering av statusindikatoren"
+  },
+  "pill_position_hint": {
+    "message": "Velg en plassering for alle nettsteder, eller dra statusindikatoren under en kjøring."
+  },
+  "pill_position_top_left": {
+    "message": "Øverst til venstre"
+  },
+  "pill_position_top_center": {
+    "message": "Øverst i midten"
+  },
+  "pill_position_top_right": {
+    "message": "Øverst til høyre"
+  },
+  "pill_position_bottom_left": {
+    "message": "Nederst til venstre"
+  },
+  "pill_position_bottom_center": {
+    "message": "Nederst i midten"
+  },
+  "pill_position_bottom_right": {
+    "message": "Nederst til høyre"
+  },
+  "pill_position_error": {
+    "message": "Kunne ikke lagre plasseringen av statusindikatoren. Prøv på nytt."
+  },
+  "panel_3843971dcf": {
+    "message": "ID"
+  },
+  "panel_3a2860ece5": {
+    "message": "Ord"
+  },
+  "panel_5164b24512": {
+    "message": "Fødselsdato"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Felt"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Vis svaret"
+  },
+  "headsup_ask_hint": {
+    "message": "Be FSB om å gjøre noe i denne fanen"
+  },
+  "headsup_steer_hint": {
+    "message": "Styr: Legg til eller endre en instruks"
+  },
+  "headsup_follow_hint": {
+    "message": "Still et oppfølgingsspørsmål"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ bruker denne fanen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "FSB trenger en API-nøkkel for $NAME$ før en oppgave kan starte.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_trial_spent": {
+    "message": "Gratiskreditten din er brukt opp. Legg til din egen API-nøkkel for å fortsette."
+  },
+  "headsup_trial_expired": {
+    "message": "Gratiskreditten din er utløpt. Legg til din egen API-nøkkel for å fortsette."
+  },
+  "headsup_trial_paused": {
+    "message": "Gratiskreditt er satt på pause til neste måned. Legg til din egen API-nøkkel for å fortsette nå."
+  },
+  "headsup_trial_day": {
+    "message": "Ingen flere kan starte med Gratiskreditt på dette nettverket i dag. Prøv på nytt i morgen, eller legg til din egen API-nøkkel."
+  },
+  "headsup_trial_unavailable": {
+    "message": "Gratiskreditt er ikke tilgjengelig akkurat nå."
+  },
+  "headsup_locked_other": {
+    "message": "En annen agent bruker denne fanen"
+  },
+  "headsup_field": {
+    "message": "Oppgave til autopiloten"
+  },
+  "headsup_steer": {
+    "message": "Styr autopiloten"
+  },
+  "headsup_open": {
+    "message": "Styr eller stopp autopiloten"
+  },
+  "headsup_stop": {
+    "message": "Stopp autopiloten"
+  },
+  "headsup_send": {
+    "message": "Send oppgaven"
+  },
+  "headsup_panel": {
+    "message": "Åpne kontrollpanelet"
+  },
+  "headsup_history": {
+    "message": "Samtalehistorikk"
+  },
+  "headsup_card": {
+    "message": "Svar fra FSB"
+  },
+  "headsup_result": {
+    "message": "Resultat"
+  },
+  "headsup_failed": {
+    "message": "Ikke fullført"
+  },
+  "headsup_not_started": {
+    "message": "Ikke startet"
+  },
+  "headsup_start_failed": {
+    "message": "FSB kunne ikke starte denne oppgaven."
+  },
+  "headsup_settings": {
+    "message": "Åpne innstillingene"
+  },
+  "headsup_step": {
+    "message": "$COUNT$ trinn",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$ trinn",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "ferdig"
+  },
+  "headsup_tone_partial": {
+    "message": "delvis"
+  },
+  "headsup_tone_failed": {
+    "message": "mislyktes"
+  },
+  "headsup_tone_stopped": {
+    "message": "stoppet"
+  },
+  "headsup_conversations": {
+    "message": "Samtaler"
+  },
+  "headsup_conversation": {
+    "message": "Samtale"
+  },
+  "headsup_this_tab": {
+    "message": "denne fanen"
+  },
+  "headsup_earlier": {
+    "message": "tidligere"
+  },
+  "headsup_none": {
+    "message": "Ingen samtaler ennå"
+  },
+  "headsup_untitled": {
+    "message": "Oppgave uten navn"
+  },
+  "headsup_back": {
+    "message": "Tilbake til samtalene"
+  },
+  "headsup_new": {
+    "message": "Ny chat"
+  },
+  "headsup_watch": {
+    "message": "Se"
+  },
+  "headsup_replay": {
+    "message": "Kjør på nytt"
+  },
+  "headsup_delete_ask": {
+    "message": "Vil du slette dette for godt?"
+  },
+  "headsup_copied": {
+    "message": "Kopiert"
+  },
+  "headsup_in_use": {
+    "message": "Fanen er i bruk"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ jobber i denne fanen. Ta kontrollen for å stoppe det og bruke fanen til din egen oppgave.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "En annen agent jobber i denne fanen. Ta kontrollen for å stoppe det og bruke fanen til din egen oppgave."
+  },
+  "headsup_take": {
+    "message": "Ta kontrollen"
+  },
+  "headsup_take_failed": {
+    "message": "FSB kunne ikke stoppe agenten. Prøv på nytt."
+  },
+  "headsup_permission": {
+    "message": "Tillatelse"
+  },
+  "headsup_risk_write": {
+    "message": "endrer noe"
+  },
+  "headsup_risk_high": {
+    "message": "stor virkning"
+  },
+  "headsup_risk_blocked": {
+    "message": "ikke kjørt på nytt"
+  },
+  "headsup_paused": {
+    "message": "satt på pause"
+  },
+  "headsup_status_reading": {
+    "message": "Leser siden"
+  },
+  "headsup_status_adjusting": {
+    "message": "Oppfattet"
+  },
+  "headsup_status_queued": {
+    "message": "I kø til denne oppgaven er ferdig"
+  },
+  "headsup_status_typing": {
+    "message": "Venter mens du skriver"
+  },
+  "entry_open_any_site": {
+    "message": "Åpne et hvilket som helst nettsted, og klikk på FSB i verktøylinjen. En linje for den første oppgaven din åpnes nederst på siden."
+  },
+  "headsup_included": {
+    "message": "Inkludert i abonnementet ditt"
+  },
+  "headsup_stop_unsure": {
+    "message": "Stoppen er ikke bekreftet. Trykk på Stopp igjen."
+  },
+  "headsup_agent_alive": {
+    "message": "FSB kunne ikke bekrefte at $NAME$ har stoppet. Den kan fortsatt være i gang.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "Snakk i stedet for å skrive"
+  },
+  "headsup_voice_stop": {
+    "message": "Slutt å lytte"
+  },
+  "headsup_voice_on": {
+    "message": "Lytter"
+  },
+  "headsup_voice_quiet": {
+    "message": "Mikrofonen er av etter 5 minutter uten lyd"
+  },
+  "headsup_status_took": {
+    "message": "Oppfattet. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "«$WORDS$»",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Slutt å lytte og avslutt talemodus"
+  },
+  "headsup_voice_mode": {
+    "message": "Talemodus"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Mikrofonen er på til du avslutter, også mens en oppgave pågår. Det du sier, sendes til $NAME$, som gjør det om til tekst og kjører oppgavene dine. Kostnaden belastes din egen nøkkel. Ingenting sendes mens du er stille. For å avslutte sier du «ha det» eller trykker på den røde firkanten.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "Lytter …"
+  },
+  "headsup_voice_start": {
+    "message": "Begynn å lytte"
+  },
+  "headsup_voice_first_key": {
+    "message": "Mens mikrofonen er på, sendes det du sier, til $NAME$ for å gjøres om til tekst. Kostnaden belastes din egen nøkkel. Ingenting sendes mens du er stille.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_trial": {
+    "message": "Mens mikrofonen er på, går det du sier, gjennom FSBs server til OpenRouter for å gjøres om til tekst med Gratiskreditten din. FSB lagrer verken lyden eller teksten. Ingenting sendes mens du er stille."
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "Mikrofonen er på til du avslutter, også mens en oppgave pågår. Det du sier, går gjennom FSBs server til OpenRouter, som gjør det om til tekst og kjører oppgavene dine med Gratiskreditten din. FSBs server lagrer ingenting av det. Ingenting sendes mens du er stille. For å avslutte sier du «ha det» eller trykker på den røde firkanten."
+  },
+  "headsup_voice_first_browser": {
+    "message": "Talegjenkjenningen i nettleseren gjør det du sier, om til tekst. Chrome sender lyden til Google for dette."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ godtok ikke API-nøkkelen din.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ avviste forespørselen: Kontoen er tom for kreditt, eller nøkkelen har nådd grensen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ tilbyr ikke FSBs talemodell for nøkkelen din.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Mikrofonen bruker nå OpenAI-nøkkelen din."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Mikrofonen bruker nå Gratiskreditten din."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Mikrofonen bruker nå talegjenkjenningen i nettleseren."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB kunne ikke gjøre det om til tekst. Prøv på nytt."
+  },
+  "headsup_voice_failing": {
+    "message": "Tre ganger på rad klarte ikke FSB å gjøre talen din om til tekst, så mikrofonen er av. Kontroller tilkoblingen, og prøv på nytt."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Mikrofonen ble ikke slått på. Trykk på mikrofonen for å prøve på nytt."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Mikrofonen ble koblet fra, så den er av."
+  },
+  "headsup_voice_speech_network": {
+    "message": "Talegjenkjenningen fikk ikke kontakt med serveren sin. Kontroller tilkoblingen, og prøv på nytt."
+  },
+  "headsup_voice_speech_language": {
+    "message": "Talegjenkjenningen i nettleseren støtter ikke dette språket."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "Talegjenkjenningen mislyktes. Prøv på nytt."
+  },
+  "enterprise_mode": {
+    "message": "Bedriftsmodus"
+  },
+  "enterprise_mode_description": {
+    "message": "Slå av autopiloten, brukstelemetri, ny kjøring av MCP-økter og sideopptak."
+  },
+  "enterprise_managed": {
+    "message": "Administreres av organisasjonen din"
+  },
+  "enterprise_controlled": {
+    "message": "Styres av bedriftsmodus"
+  },
+  "panel_12c2018e38": {
+    "message": "Bekreftet av FSB"
+  },
+  "panel_5c8b0cdc7b": {
+    "message": "Grundig testet på $COUNT$ nettsteder. Utforsk oppgavene FSB klarte uten å blunke.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Nettsteder etter kategori"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Fullførte benchmarkoppgaver"
+  },
+  "panel_97ba775a38": {
+    "message": "Økt med opptak"
+  },
+  "panel_2e49fab45f": {
+    "message": "Les en eksisterende e-postsamtale."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Utdanning"
+  },
+  "panel_55898449eb": {
+    "message": "Helse"
+  },
+  "panel_76f5ad6722": {
+    "message": "Bolig"
+  },
+  "panel_fe54207009": {
+    "message": "Les en annonse."
+  },
+  "panel_cd60494763": {
+    "message": "Les hotellopplysninger."
+  },
+  "panel_f3693b399e": {
+    "message": "Les en rompris."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Les søkeresultater."
+  },
+  "panel_263c1682d2": {
+    "message": "Les oppslagsstoff."
+  },
+  "panel_f754e3f733": {
+    "message": "Undersøk skjemafelt."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Undersøk kontrollene på en side."
+  },
+  "panel_26aaee2073": {
+    "message": "Undersøk et interaktivt eksempel."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Les innholdet i en editor."
+  },
+  "panel_fffd352ba5": {
+    "message": "Les et beregnet resultat."
+  },
+  "panel_07a1f278b0": {
+    "message": "Undersøk en 3D-modell."
+  },
+  "failure_diagnostics_label": {
+    "message": "Del feildiagnostikk"
+  },
+  "failure_diagnostics_description": {
+    "message": "Hjelp oss med å gjøre FSB bedre ved å dele antallet mislykkede handlinger og årsakene til dem. Rapportene inneholder ikke nettleserhistorikk, transkripsjoner eller inndata til verktøy."
+  },
+  "failure_diagnostics_master": {
+    "message": "Slått av mens bruksrapportering er av"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Deaktivert av Global Privacy Control"
+  }
+}

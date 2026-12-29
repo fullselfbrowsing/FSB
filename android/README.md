@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  The app and this README are available in 14 languages.<br>
+  The app and this README are available in 15 languages.<br>
   <strong>English</strong> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **Overlay.** The status pill, edge glow and action highlight you see while the agent works.
 - **Vault.** Logins and cards in one encrypted KeePass (.kdbx) file, behind a PIN. The agent sees titles, usernames and a card’s last four digits, never a password or a full number. [The vault](docs/phone-capabilities.md#the-vault)
 - **Recordings.** The Sessions tab plays back what the agent did. Recordings stay on the phone unless you save one to your gallery. [Session playback](docs/phone-capabilities.md#session-playback)
-- **Settings.** Theme, 14 languages, retention, approval time, privacy switches and more. [Every setting](docs/phone-capabilities.md#settings-in-the-app)
+- **Settings.** Theme, 15 languages, retention, approval time, privacy switches and more. [Every setting](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

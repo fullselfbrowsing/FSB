@@ -30,11 +30,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  האפליקציה וקובץ ה־README זמינים ב־14 שפות.<br>
+  האפליקציה וקובץ ה־README זמינים ב־15 שפות.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -416,7 +417,7 @@ flowchart TB
 - **שכבת תצוגה.** תווית המצב, הזוהר בשוליים והדגשת הפעולות שרואים בזמן שהסוכן עובד.
 - **כספת.** פרטי כניסה וכרטיסים בקובץ KeePass (.kdbx) מוצפן אחד, מאחורי קוד PIN. הסוכן רואה כותרות, שמות משתמש וארבע ספרות אחרונות של כרטיס, ואף פעם לא סיסמה או מספר מלא. [הכספת](docs/phone-capabilities.md#the-vault)
 - **הקלטות.** הכרטיסייה סשנים מנגנת את מה שהסוכן עשה. ההקלטות נשארות בטלפון, אלא אם שומרים אחת מהן בגלריה. [ניגון סשנים](docs/phone-capabilities.md#session-playback)
-- **הגדרות.** ערכת נושא, 14 שפות, משך שמירה, זמן לאישור, מתגי פרטיות ועוד. [כל ההגדרות](docs/phone-capabilities.md#settings-in-the-app)
+- **הגדרות.** ערכת נושא, 15 שפות, משך שמירה, זמן לאישור, מתגי פרטיות ועוד. [כל ההגדרות](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

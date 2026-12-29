@@ -329,6 +329,7 @@ const NOT_FOUND_COPY = {
   'es': { title: 'Página no encontrada', home: 'Ir a la página de inicio' },
   'de': { title: 'Seite nicht gefunden', home: 'Zur Startseite' },
   'fr': { title: 'Page introuvable', home: "Aller à la page d'accueil" },
+  'nb': { title: 'Fant ikke siden', home: 'Gå til forsiden' },
   'pt-BR': { title: 'Página não encontrada', home: 'Ir para a página inicial' },
   'id': { title: 'Halaman tidak ditemukan', home: 'Buka beranda' },
   'vi': { title: 'Không tìm thấy trang', home: 'Về trang chủ' },

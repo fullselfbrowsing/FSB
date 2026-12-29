@@ -212,7 +212,7 @@ class OnboardingCopyTest {
     }
 
     private val folders = listOf(
-        "values", "values-es", "values-de", "values-fr", "values-pt-rBR", "values-in", "values-vi",
+        "values", "values-es", "values-de", "values-fr", "values-nb", "values-pt-rBR", "values-in", "values-vi",
         "values-ru", "values-iw", "values-ar", "values-ja", "values-ko", "values-zh-rCN", "values-zh-rTW",
     )
 }

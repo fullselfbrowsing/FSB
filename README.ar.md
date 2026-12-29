@@ -34,11 +34,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  تتوفر الإضافة والموقع وملف README بـ 14 لغة.<br>
+  تتوفر الإضافة والموقع وملف README بـ 15 لغة.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |

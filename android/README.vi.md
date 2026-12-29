@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Ứng dụng và README này có 14 ngôn ngữ.<br>
+  Ứng dụng và README này có 15 ngôn ngữ.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <strong>Tiếng Việt</strong> |
@@ -414,7 +415,7 @@ flowchart TB
 - **Lớp phủ.** Nhãn trạng thái, viền sáng và phần đánh dấu hành động mà bạn thấy khi tác nhân làm việc.
 - **Kho.** Thông tin đăng nhập và thẻ trong một tệp KeePass (.kdbx) được mã hóa, sau mã PIN. Tác nhân thấy tiêu đề, tên người dùng và bốn số cuối của thẻ, không bao giờ thấy mật khẩu hay số thẻ đầy đủ. [Kho](docs/phone-capabilities.md#the-vault)
 - **Bản ghi.** Thẻ Phiên phát lại những gì tác nhân đã làm. Bản ghi ở lại trên điện thoại trừ khi bạn lưu một bản vào thư viện. [Phát lại phiên](docs/phone-capabilities.md#session-playback)
-- **Cài đặt.** Giao diện, 14 ngôn ngữ, thời gian lưu giữ, thời gian phê duyệt, các công tắc quyền riêng tư và nhiều nữa. [Mọi cài đặt](docs/phone-capabilities.md#settings-in-the-app)
+- **Cài đặt.** Giao diện, 15 ngôn ngữ, thời gian lưu giữ, thời gian phê duyệt, các công tắc quyền riêng tư và nhiều nữa. [Mọi cài đặt](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

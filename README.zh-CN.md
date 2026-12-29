@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  扩展程序、网站和 README 均提供 14 种语言版本。<br>
+  扩展程序、网站和 README 均提供 15 种语言版本。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |

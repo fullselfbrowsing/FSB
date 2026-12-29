@@ -28,6 +28,8 @@ function aliasTag(rawTag, supportedLower) {
   if (primary === 'pt' && supportedLower.has('pt-br')) return supportedLower.get('pt-br');
   if (primary === 'in' && supportedLower.has('id')) return supportedLower.get('id');
   if (primary === 'iw' && supportedLower.has('he')) return supportedLower.get('he');
+  // Norwegian without a written form, and Nynorsk, which has no catalog.
+  if ((primary === 'no' || primary === 'nn') && supportedLower.has('nb')) return supportedLower.get('nb');
   return null;
 }
 

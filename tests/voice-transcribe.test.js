@@ -258,9 +258,9 @@ test('a short, quiet word in a language nobody speaks here is dropped', () => {
 });
 
 test('a sentence that asks for nothing is told from one that does', () => {
-  for (const text of ['Okay.', 'Okay, thank you.', 'Thank you very much!', 'Alright, thank you very well.', 'Okay, sounds good, thanks for your help!', 'Oh, that’s great.', 'Wow.', 'Yes.', 'Yeah, yeah.', 'Hmm...', 'Mm-hmm.', 'I', 'Gracias.', "D'accord, merci.", 'Muito obrigado.', 'Alles klar, danke schön.',
+  for (const text of ['Okay.', 'Okay, thank you.', 'Thank you very much!', 'Alright, thank you very well.', 'Okay, sounds good, thanks for your help!', 'Oh, that’s great.', 'Wow.', 'Yes.', 'Yeah, yeah.', 'Hmm...', 'Mm-hmm.', 'I', 'Gracias.', "D'accord, merci.", 'Muito obrigado.', 'Alles klar, danke schön.', 'Greit, tusen takk for hjelpen.',
     'Спасибо большое!', 'Terima kasih.', 'Cảm ơn bạn.', 'شكرًا جزيلًا.', 'תודה רבה.', 'はい、ありがとうございます。', '네, 감사합니다.', '好的，谢谢。', '謝謝']) assert.strictEqual(T.isFiller(text), true, text);
-  for (const text of ['', '...', 'No.', 'Stop.', 'Goodbye.', 'Bye.', 'Okay, stop.', 'Thank you, goodbye.', 'Right, open it.', 'Thank you, now open YouTube.', 'Very good reviews only.', "That's fine, buy it.", 'Yes, the red one.', 'YouTube.', "I'm going to go.", 'もういい', '不要']) assert.strictEqual(T.isFiller(text), false, text);
+  for (const text of ['', '...', 'No.', 'Stop.', 'Goodbye.', 'Bye.', 'Okay, stop.', 'Thank you, goodbye.', 'Right, open it.', 'Thank you, now open YouTube.', 'Very good reviews only.', "That's fine, buy it.", 'Yes, the red one.', 'Nei.', 'Stopp.', 'Ha det bra.', 'Takk, åpne kalenderen.', 'YouTube.', "I'm going to go.", 'もういい', '不要']) assert.strictEqual(T.isFiller(text), false, text);
 });
 
 test('words that may still become a line of nothing wait for the next one', () => {

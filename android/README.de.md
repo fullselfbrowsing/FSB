@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Die App und diese README gibt es in 14 Sprachen.<br>
+  Die App und diese README gibt es in 15 Sprachen.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <strong>Deutsch</strong> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **Overlay.** Die Statusanzeige, das Leuchten am Rand und die Hervorhebung der Aktionen, die du siehst, während der Agent arbeitet.
 - **Tresor.** Zugangsdaten und Karten in einer verschlüsselten KeePass-Datei (.kdbx), hinter einer PIN. Der Agent sieht Titel, Benutzernamen und die letzten vier Ziffern einer Karte, nie ein Passwort oder eine volle Nummer. [Der Tresor](docs/phone-capabilities.md#the-vault)
 - **Aufzeichnungen.** Der Tab Sitzungen spielt ab, was der Agent getan hat. Aufzeichnungen bleiben auf dem Telefon, außer du speicherst eine in deiner Galerie. [Sitzungen abspielen](docs/phone-capabilities.md#session-playback)
-- **Einstellungen.** Design, 14 Sprachen, Aufbewahrung, Freigabezeit, Datenschutzschalter und mehr. [Alle Einstellungen](docs/phone-capabilities.md#settings-in-the-app)
+- **Einstellungen.** Design, 15 Sprachen, Aufbewahrung, Freigabezeit, Datenschutzschalter und mehr. [Alle Einstellungen](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>

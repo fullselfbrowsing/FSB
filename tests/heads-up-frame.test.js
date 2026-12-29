@@ -97,6 +97,7 @@ function makeFrame() {
   vm.runInContext(SCRIPT, context, { filename: 'ui/heads-up.js' });
   Object.assign(f, {
     window: context.window,
+    locale,
     port: () => f.ports[f.ports.length - 1],
     hello(role, token, source, bar) {
       const link = bar || { postMessage: (message) => f.toBar.push(structuredClone(message)), onmessage: null };
@@ -309,6 +310,17 @@ test('a row with no outcome says only when, with a plain dot', async () => {
   const f = card({ view: 'list', rows: [Object.assign({}, ROW, { tone: null, steps: 0 })] });
   assert.match(f.says(), /Cheapest kettle36m ago$/);
   assert.strictEqual(f.inner.querySelector('.dot').className, 'dot');
+});
+
+test('a language whose narrow style is a bare minus says when in words', async () => {
+  for (const [code, when] of [['nb', 'for 36 min siden'], ['fr', 'il y a 36 min'], ['ru', '36 мин. назад'], ['en', '36m ago']]) {
+    const f = open('card');
+    if (code !== 'en') f.locale.setCatalog(code, {});
+    f.locale.setOverride(code);
+    f.sight(true);
+    f.worker({ type: 'card', busy: false, returned: null, view: 'list', rows: [Object.assign({}, ROW, { tone: null, steps: 0 })] });
+    assert.ok(f.says().replace(/\s/g, ' ').endsWith('Cheapest kettle' + when), code + ': ' + f.says());
+  }
 });
 
 test('a result: how it went, how long, and Try again when it did not finish', async () => {
@@ -656,7 +668,7 @@ test('Safari: the Mac\'s microphone has words of its own, and one thing to press
 
 test('every line the frames can say is in every catalog', async () => {
   const locales = fs.readdirSync(path.join(root, 'extension/_locales'), { withFileTypes: true }).filter((one) => one.isDirectory()).map((one) => one.name);
-  assert.strictEqual(locales.length, 14);
+  assert.strictEqual(locales.length, 15);
   const keys = new Set(Array.from(SCRIPT.matchAll(/say\('(\w+)'/g), (m) => m[1]));
   assert.ok(keys.size > 40);
   for (const code of locales) {

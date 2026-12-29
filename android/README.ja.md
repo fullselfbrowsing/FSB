@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  アプリとこの README は 14 言語で利用できます。<br>
+  アプリとこの README は 15 言語で利用できます。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **オーバーレイ。** エージェントの作業中に見える、ステータス表示、画面の縁の光、操作箇所のハイライトです。
 - **保管庫。** ログイン情報とカードを、暗号化された 1 つの KeePass (.kdbx) ファイルに PIN 付きで保管します。エージェントに見えるのは、タイトル、ユーザー名、カードの下 4 桁です。パスワードや番号全体は見えません。[保管庫](docs/phone-capabilities.md#the-vault)
 - **記録。** 「セッション」タブで、エージェントがしたことを再生します。ギャラリーに保存しない限り、記録はスマートフォンの中に残ります。[セッションの再生](docs/phone-capabilities.md#session-playback)
-- **設定。** テーマ、14 言語、保存期間、承認の待ち時間、プライバシーの切り替えなど。[すべての設定](docs/phone-capabilities.md#settings-in-the-app)
+- **設定。** テーマ、15 言語、保存期間、承認の待ち時間、プライバシーの切り替えなど。[すべての設定](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
