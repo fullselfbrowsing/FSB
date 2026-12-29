@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -273,7 +274,7 @@ test('a trial stored as over is checked with the server before the user is told'
 });
 
 test('the bar asks the worker whether the trial is over before it starts a task', () => {
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   assert.match(background, /missingKey: \(\) => FsbLoopProvider\.missingKey\(\),\s*trialOver: \(\) => FsbLoopProvider\.trialOver\(\),/);
 });
 
@@ -288,7 +289,7 @@ test('the loop ends a run on the trial\'s own reason, sends no screenshot, and s
 
 // background.js applyFsbTrialDefault, lifted from the worker and run against a store.
 function migration(initial) {
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   const start = background.indexOf("const FSB_TRIAL_DEFAULT_MARKER = 'fsbTrialDefaultApplied';");
   const end = background.indexOf('\n}', background.indexOf('async function applyFsbTrialDefault() {', start)) + 2;
   assert.ok(start !== -1 && end > start, 'applyFsbTrialDefault is defined after its marker key');
@@ -337,7 +338,7 @@ test('an install with a key, a local server, an endpoint or a coding agent keeps
 });
 
 test('the choice is made on install and update, after the voice defaults', () => {
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   assert.match(background, /await applyVoiceAutoDefault\(\);\s*await applyFsbTrialDefault\(\);/);
   const { kept } = migration({});
   assert.deepEqual(kept.writes, [], 'defining it writes nothing');

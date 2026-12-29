@@ -4,6 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'extension/ui/control_panel.html'), 'utf8');
@@ -322,7 +323,7 @@ test('only a saved off-to-on transition automatically opens permission setup', a
 });
 
 test('an update resets the old saved default to off once, then keeps the user\'s choice', async () => {
-  const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf("const VOICE_INPUT_DEFAULT_OFF_MARKER = 'voiceInputDefaultOffApplied';");
   const end = background.indexOf('\n}', background.indexOf('async function applyVoiceInputDefaultOff() {', start)) + 2;
   assert.ok(start !== -1 && end > start, 'applyVoiceInputDefaultOff is defined after its marker key');
@@ -374,7 +375,7 @@ test('an update resets the old saved default to off once, then keeps the user\'s
 });
 
 test('an update switches a saved browser transcription to FSB once, keeps Whisper, then keeps the user\'s choice', async () => {
-  const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf("const FSB_TRANSCRIPTION_DEFAULT_MARKER = 'fsbTranscriptionDefaultApplied';");
   const end = background.indexOf('\n}', background.indexOf('async function applyFsbTranscriptionDefault() {', start)) + 2;
   assert.ok(start !== -1 && end > start, 'applyFsbTranscriptionDefault is defined after its marker key');
@@ -432,7 +433,7 @@ test('an update switches a saved browser transcription to FSB once, keeps Whispe
 });
 
 test('an update switches a saved FSB transcription to Automatic once, and keeps a chosen browser or key', async () => {
-  const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf("const VOICE_AUTO_DEFAULT_MARKER = 'voiceAutoDefaultApplied';");
   const end = background.indexOf('\n}', background.indexOf('async function applyVoiceAutoDefault() {', start)) + 2;
   assert.ok(start !== -1 && end > start, 'applyVoiceAutoDefault is defined after its marker key');

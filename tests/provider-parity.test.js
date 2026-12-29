@@ -25,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -73,7 +74,7 @@ const delegationPreflight = require(path.join(REPO_ROOT, 'extension', 'utils', '
 const { Config } = require(path.join(REPO_ROOT, 'extension', 'config', 'config.js'));
 const optionsSource = fs.readFileSync(path.join(REPO_ROOT, 'extension', 'ui', 'options.js'), 'utf8');
 const barSource = fs.readFileSync(path.join(REPO_ROOT, 'extension', 'utils', 'heads-up-controller.js'), 'utf8');
-const backgroundSource = fs.readFileSync(path.join(REPO_ROOT, 'extension', 'background.js'), 'utf8');
+const backgroundSource = readWorkerSource();
 
 async function run() {
   // -------------------------------------------------------------------------

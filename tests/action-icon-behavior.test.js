@@ -51,6 +51,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const ICON_PATH = path.join(ROOT, 'extension/utils/action-icon.js');
@@ -2448,7 +2449,7 @@ const cutOf = (group, size) => {
       'the settings toggle copies each choice as it is made');
     assert(fnBody(PAGE_SRC['settings page (options.js)'], 'function updateSystemThemeListener(').includes("mirrorThemePreference('system');"),
       'the settings page copies an OS switch while System is chosen');
-    const background = fs.readFileSync(path.join(ROOT, 'extension/background.js'), 'utf8');
+    const background = readWorkerSource();
     const routed = background.indexOf("case 'fsbToolbarThemeChanged':");
     assert(routed !== -1 && background.slice(routed, routed + 600).includes('globalThis.fsbActionIcon.syncPreferences();'),
       'background.js hands that message to the icon, which reads the stored theme');

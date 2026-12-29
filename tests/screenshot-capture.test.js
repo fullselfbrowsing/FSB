@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const captureEngine = require('../extension/utils/screenshot-capture.js');
 const cdpLease = require('../extension/utils/cdp-lease.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 function pngBase64(width, height, byteLength = 24) {
   const bytes = Buffer.alloc(Math.max(24, byteLength));
@@ -415,7 +416,7 @@ test('a wait the caller named is waited out in full', async () => {
 test('the built-in autopilot asks for the adaptive wait too', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const source = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+  const source = readWorkerSource();
   const start = source.indexOf("case 'cdpCaptureScreenshot': {");
   assert.ok(start >= 0, 'background.js answers cdpCaptureScreenshot');
   const calls = source.slice(start, source.indexOf("case 'cdpClickAt': {", start)).match(/engine\.capture\([^;]*\);/g);

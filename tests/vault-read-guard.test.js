@@ -85,6 +85,7 @@ const path = require('path');
 const vm = require('vm');
 
 const { makeHarness, plain, idle } = require('./helpers/vault-fill-harness');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -606,7 +607,7 @@ function checkRegistryLifetime() {
     'the record lives in memory only: no storage, no log line, no message carries it');
   const readers = ['extension/background.js', 'extension/ws/mcp-bridge-client.js', 'extension/ws/mcp-tool-dispatcher.js',
     'extension/ai/agent-loop-pi.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
-    .filter((rel) => read(rel).includes('valuesForPage'));
+    .filter((rel) => (rel === 'extension/background.js' ? readWorkerSource() : read(rel)).includes('valuesForPage'));
   check(readers.length === 0, 'nothing outside the record reads its values (valuesForPage is for its own page calls and tests)');
 }
 
@@ -665,7 +666,7 @@ async function checkFillsNoteSecrets() {
   const sends = [...FILL.matchAll(/tool: '(fillCredentialFields|fillPaymentFields)'/g)].map((m) => m.index);
   check(sends.length === 3 && sends.every((at) => FILL.lastIndexOf('noteSecrets(', at) > FILL.lastIndexOf('async function', at)),
     'each of vault-fill.js\'s three fill sends notes its secrets first, in the same function');
-  const BACKGROUND = read('extension/background.js');
+  const BACKGROUND = readWorkerSource();
   const retry = BACKGROUND.slice(BACKGROUND.indexOf('async function sendMessageWithRetry('));
   check(retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') > 0
       && retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') < retry.indexOf('chrome.tabs.get(tabId)'),
@@ -1631,7 +1632,7 @@ async function checkSelection() {
 
   // MCP: every content action the worker delivers goes through background.js
   // sendMessageWithRetry (mcp-bridge-client.js _sendToContentScript).
-  const BACKGROUND = read('extension/background.js');
+  const BACKGROUND = readWorkerSource();
   const start = BACKGROUND.indexOf('async function sendMessageWithRetry(');
   const end = BACKGROUND.indexOf('\n// Domain keyword map', start);
   const answers = [];

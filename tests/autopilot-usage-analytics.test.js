@@ -22,6 +22,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const EXTENSION = path.join(__dirname, '..', 'extension');
 const read = (file) => fs.readFileSync(path.join(EXTENSION, file), 'utf8');
@@ -70,7 +71,7 @@ function worker(stored = {}) {
   // turns, not time, so the rest is off here. Its own test is
   // tests/extension-record-dispatch-serializes.test.js.
   context._writeRest.factor = 0;
-  const background = read('background.js');
+  const background = readWorkerSource();
   vm.runInContext(cut(background, 'class BackgroundAnalytics {') + '\n' + cut(background, 'function initializeAnalytics() {'), context, { filename: 'background.js' });
 
   const run = { session: {}, settings: { providerKey: 'anthropic', model: 'claude-opus-4-6' }, step: 0, usage: { input: 0, output: 0, cost: 0 } };

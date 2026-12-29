@@ -17,6 +17,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const test = require('node:test');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const source = file => fs.readFileSync(path.join(__dirname, '../extension', file), 'utf8');
 function evaluate(ctx, file) { vm.runInContext(source(file), ctx, { filename: file }); }
@@ -37,7 +38,7 @@ function cut(script, signature) {
   assert.ok(start >= 0, 'missing: ' + signature);
   return script.slice(start, script.indexOf('\n}', start) + 2);
 }
-const background = source('background.js');
+const background = readWorkerSource();
 const dispatcher = source('ws/mcp-tool-dispatcher.js');
 const AGENTS = "Coding agents cannot run FSB's autopilot in Safari. Choose an API provider in the Control Panel.";
 const RUN_TASK = 'run_task is not available in Safari. Use the direct MCP browser tools, such as open_tab, read_page and click.';

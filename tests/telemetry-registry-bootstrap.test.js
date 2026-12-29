@@ -9,11 +9,8 @@
 'use strict';
 
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
-const ROOT = path.join(__dirname, '..');
-const BACKGROUND_PATH = path.join(ROOT, 'extension', 'background.js');
 const REGISTRY_PATH = require.resolve('../extension/utils/agent-registry.js');
 const COLLECTOR_PATH = require.resolve('../extension/utils/telemetry-collector.js');
 
@@ -53,7 +50,7 @@ function makeArea(seed, getImpl) {
 }
 
 (async function run() {
-  const background = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+  const background = readWorkerSource();
   const restoreStart = background.indexOf('async function restoreSessionsFromStorage()');
   const restoreEnd = background.indexOf('function restoreServiceWorkerStateOnWake()', restoreStart);
   assert(restoreEnd > restoreStart, 'wake-up coordinator follows session restoration');

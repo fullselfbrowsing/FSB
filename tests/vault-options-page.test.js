@@ -55,6 +55,7 @@
  */
 
 const { createDocument, makeEvent } = require('./helpers/mini-dom');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -149,7 +150,7 @@ function checkWiring() {
   check(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pin-digit, \.pin-length-btn \{ transition: none; \}/.test(css),
     'the PIN digit boxes honour reduced motion');
 
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   const loads = background.match(/importScripts\(\s*'lib\/xmldom\.min\.js',[\s\S]*?\);/);
   const order = loads ? [...loads[0].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
   check(JSON.stringify(order) === JSON.stringify([

@@ -52,6 +52,7 @@
  */
 
 const path = require('path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -713,8 +714,7 @@ async function caseN() {
   check(invalid && invalid.ok === false && invalid.reason === 'invalid_tab_id', 'N.12 invalid tab id rejected');
 
   // background.js wiring: both content-script ready signals and tab load.
-  const fs = require('fs');
-  const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const bg = readWorkerSource();
   const chained = bg.match(/\.then\(\(replayed\) => replayed \|\| replayMcpVisualLifecycleForTab\(tabId\)\)/g) || [];
   check(chained.length === 2, 'N.13 port_ready and contentScriptReady fall through to the implicit replay');
   const onUpdatedStart = bg.indexOf("fsbTriggerRearmLiveObserversForTab(tabId, 'tabs.onUpdated.complete')");
@@ -736,9 +736,8 @@ async function caseN() {
 // ------------------------------------------------------------------
 
 function loadSendSessionStatus(sendMessage, absentTabs) {
-  const fs = require('fs');
   const vm = require('vm');
-  const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const bg = readWorkerSource();
   // Prefix only: the signature also takes an isCurrent fence.
   const start = bg.indexOf('async function sendSessionStatus(');
   const end = bg.indexOf('\nfunction getMcpVisualSessionManager()', start);
@@ -811,8 +810,7 @@ async function caseO() {
     && silent.debug[0].data.error === 'Status not acknowledged', 'O.8 the undelivered status is logged, with its reason');
 
   // background.js bookkeeping: which documents cannot hold a content script yet.
-  const fs = require('fs');
-  const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const bg = readWorkerSource();
   const block = (startText, endText) => {
     const start = bg.indexOf(startText);
     const end = start >= 0 ? bg.indexOf(endText, start) : -1;
@@ -836,9 +834,8 @@ async function caseO() {
 // ------------------------------------------------------------------
 
 function loadEndSessionOverlays(lc) {
-  const fs = require('fs');
   const vm = require('vm');
-  const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const bg = readWorkerSource();
   const start = bg.indexOf('async function endSessionOverlays(session, reason, takenOver = () => false) {');
   const end = bg.indexOf('\n/**\n * Send session status to content script', start);
   const sent = [];
@@ -900,9 +897,8 @@ async function caseP() {
 // ------------------------------------------------------------------
 
 function loadCleanupSession(lc, { sessions, headsUp }) {
-  const fs = require('fs');
   const vm = require('vm');
-  const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const bg = readWorkerSource();
   const cut = (from, to) => {
     const start = bg.indexOf(from);
     const end = bg.indexOf(to, start);

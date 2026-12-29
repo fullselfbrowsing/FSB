@@ -7,12 +7,13 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const definitions = require('../extension/ai/tool-definitions.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 const bridgeSource = fs.readFileSync(path.join(__dirname, '../extension/ws/mcp-bridge-client.js'), 'utf8');
 const start = bridgeSource.indexOf('  async _handleExecuteAction(payload) {');
 const end = bridgeSource.indexOf('\n  /**\n   * Handle background-routed tools directly', start);
 assert(start >= 0 && end > start);
 const method = bridgeSource.slice(start, end);
-const background = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+const background = readWorkerSource();
 const directStart = background.indexOf('async function executeCDPToolDirectUnlocked(');
 assert(directStart >= 0);
 const directEnd = background.indexOf('\n}', directStart) + 2;

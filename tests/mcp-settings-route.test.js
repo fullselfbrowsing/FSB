@@ -42,6 +42,7 @@ const path = require('path');
 const util = require('util');
 const vm = require('vm');
 const crypto = require('crypto');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -1239,7 +1240,7 @@ async function partB() {
   });
 
   await runSection('source contracts (D-06, D-21, T-66.1-11)', async () => {
-    const background = fs.readFileSync(path.join(ROOT, 'extension', 'background.js'), 'utf8');
+    const background = readWorkerSource();
     check(!background.includes('mcp:get-settings') && !background.includes('mcp:set-setting'),
       'background.js (chrome.runtime.onMessage) names neither settings type');
 

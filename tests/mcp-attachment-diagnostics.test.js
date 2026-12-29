@@ -2,12 +2,11 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const fs = require('node:fs');
 const vm = require('node:vm');
-const path = require('node:path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 test('extension diagnostics expose only regular windows and tabs', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+  const source = readWorkerSource();
   const functions = source.slice(source.indexOf('function getContentScriptDiagnosticsForTab'), source.indexOf('// Enhanced content script injection'));
   const regular = { id: 1, windowId: 10, incognito: false, title: 'Public page', url: 'https://example.test/' };
   const privateTab = { id: 2, windowId: 20, incognito: true, title: 'Private title', url: 'https://private.test/secret' };

@@ -5,10 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const bridge = fs.readFileSync(path.join(__dirname, '../extension/ws/mcp-bridge-client.js'), 'utf8');
 const dispatcher = fs.readFileSync(path.join(__dirname, '../extension/ws/mcp-tool-dispatcher.js'), 'utf8');
-const background = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+const background = readWorkerSource();
 
 test('a hung page read returns a typed bounded error', async () => {
   const start = bridge.indexOf('  async _sendToContentScript(tabId, message) {');

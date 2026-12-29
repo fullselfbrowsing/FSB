@@ -9,14 +9,13 @@
  */
 
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
 const { webcrypto } = require('crypto');
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
 const Log = require('../extension/utils/conversation-log.js');
 const TabStore = require('../extension/utils/tab-conversations.js');
 const { createHeadsUp, PORT, PAGE, KEY, SEARCH_KEY, TYPING_IDLE_MS } = require('../extension/utils/heads-up-controller.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ID = 'extensionid';
 const PAGE_URL = 'chrome-extension://' + ID + '/' + PAGE;
@@ -375,7 +374,7 @@ test('a homepage that cannot hold the bar either leads to the Control Panel, not
 });
 
 test("the search homepage is the address of the browser's own engine", async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+  const source = readWorkerSource();
   const at = source.indexOf('function fsbSearchHome(tabId) {');
   const body = source.slice(at, source.indexOf('\n}\n', at) + 2);
   const ask = async (query) => {

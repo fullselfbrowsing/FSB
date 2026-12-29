@@ -6,8 +6,9 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const { getToolByName } = require('../extension/ai/tool-definitions.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
-const background = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+const background = readWorkerSource();
 const actions = fs.readFileSync(path.join(__dirname, '../extension/content/actions.js'), 'utf8');
 
 test('text tools publish replacement, append, and position controls', () => {

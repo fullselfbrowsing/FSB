@@ -25,6 +25,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { readWorkerSource } from './helpers/worker-source.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = (rel) => readFileSync(path.join(ROOT, 'extension', rel), 'utf8');
@@ -255,6 +256,7 @@ test('Safari\'s build puts the pair and the host into the worker ahead of the lo
   const loop = source('ai/agent-loop-pi.js');
   assert.ok(loop.includes("if (!root.FsbPi) importScripts('dist/pi/agent.js');"), 'the loop loads its bundle itself, on every browser');
   for (const file of ['background.js', 'ai/agent-loop-pi.js']) {
-    assert.ok(!/importScripts\([^)]*(port-pair|offscreen\/pi-host)/.test(source(file)), file + ' loads neither the pair nor the host: Chrome\'s worker never has them');
+    const text = file === 'background.js' ? readWorkerSource() : source(file);
+    assert.ok(!/importScripts\([^)]*(port-pair|offscreen\/pi-host)/.test(text), file + ' loads neither the pair nor the host: Chrome\'s worker never has them');
   }
 });

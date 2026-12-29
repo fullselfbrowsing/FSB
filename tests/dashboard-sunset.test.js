@@ -46,6 +46,7 @@ const http = require('http');
 const net = require('net');
 const os = require('os');
 const { spawn } = require('child_process');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -112,7 +113,7 @@ for (const rel of [
 
 // ---- Section 2: extension -- the service worker no longer carries the relay ----
 
-const bgSource = read('extension/background.js');
+const bgSource = readWorkerSource();
 const CLEANUP_START_MARKER = 'const RETIRED_DASHBOARD_STORAGE_KEYS';
 const CLEANUP_FUNCTION = 'async function clearRetiredDashboardData() {';
 

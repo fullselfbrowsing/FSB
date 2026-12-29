@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { createDocument } = require('./helpers/mini-dom');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -473,7 +474,7 @@ test('the link is one a session recording leaves out', async () => {
 test('the mark is the overlay accent, and the script is injected before the bar\'s', () => {
   const token = /--fsb-ov-accent:\s*(#[0-9a-f]{6})/i.exec(read('design-system/tokens/overlay.css'));
   assert.ok(token && SOURCE.includes("const ACCENT = '" + token[1] + "';"), 'ACCENT is --fsb-ov-accent');
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   const list = background.slice(background.indexOf('const CONTENT_SCRIPT_FILES = ['), background.indexOf('];', background.indexOf('const CONTENT_SCRIPT_FILES = [')));
   assert.ok(list.indexOf("'content/tab-glow.js'") > list.indexOf("'content/init.js'") && list.indexOf("'content/tab-glow.js'") < list.indexOf("'content/heads-up.js'"));
 });

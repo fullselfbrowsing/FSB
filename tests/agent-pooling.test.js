@@ -25,11 +25,11 @@
 
 const assert = require('assert');
 const path = require('path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const REGISTRY_MODULE_PATH = require.resolve('../extension/utils/agent-registry.js');
 const PROVENANCE_MODULE_PATH = require.resolve('../extension/utils/agent-tab-spawn-provenance.js');
 const DISPATCHER_PATH = path.resolve(__dirname, '..', 'extension', 'ws', 'mcp-tool-dispatcher.js');
-const BACKGROUND_PATH = path.resolve(__dirname, '..', 'extension', 'background.js');
 
 function freshRequireRegistry() {
   delete require.cache[REGISTRY_MODULE_PATH];
@@ -124,8 +124,7 @@ function teardownDiagnosticCapture() {
 // mock. This mirrors the smoke-test convention of testing standalone listeners
 // in isolation (Phase 237 plan 03 precedent).
 function installAgentActionOnCreatedListenerFromSource() {
-  const fs = require('fs');
-  const source = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+  const source = readWorkerSource();
   // Locate the Phase 241 onCreated listener by its anchor token, then walk
   // forward balancing parentheses to find the matching closing `);` -- a
   // greedy regex would either stop at the first `}` (cutting the body) or

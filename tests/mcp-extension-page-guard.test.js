@@ -21,9 +21,9 @@
  * Node 20-safe: fake chrome only; no ports, no global WebSocket.
  */
 
-const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -148,7 +148,7 @@ async function run() {
     'switch_tab to a tab still loading the Control Panel is refused');
 
   console.log('\n--- the CDP executor refuses an extension page for every caller ---');
-  const background = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf('async function executeCDPToolDirectUnlocked(');
   const end = background.indexOf('\nasync function handleMonacoEditorInsert', start);
   check(start !== -1 && end > start, 'executeCDPToolDirectUnlocked is found in background.js');

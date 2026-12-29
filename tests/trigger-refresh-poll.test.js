@@ -11,15 +11,11 @@
  * Run: node tests/trigger-refresh-poll.test.js
  */
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
-
-const ROOT = path.resolve(__dirname, '..');
-const BACKGROUND_PATH = path.join(ROOT, 'extension', 'background.js');
 
 function check(cond, msg) {
   if (cond) {
@@ -64,10 +60,6 @@ function createStorageArea(initial) {
     },
     _dump() { return Object.assign({}, store); }
   };
-}
-
-function readSource(filePath) {
-  return fs.readFileSync(filePath, 'utf8');
 }
 
 function sourceSliceBetween(src, startNeedle, endNeedles) {
@@ -167,7 +159,7 @@ function clone(value) {
 }
 
 function loadRefreshPollVm(extraGlobals) {
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const lockStart = src.indexOf('const fsbTriggerRefreshPollTabLocks');
   const snapshotStart = src.indexOf('function fsbTriggerSnapshotId');
   const start = (lockStart >= 0 && lockStart < snapshotStart) ? lockStart : snapshotStart;
@@ -865,7 +857,7 @@ async function caseRefreshPollIconTracksFireAndRearm() {
 
 async function caseRefreshPollCoalescingSourceGuards() {
   console.log('\n--- Case Q: refresh-poll coalescing source guards ---');
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const block = sourceSliceBetween(src, 'const fsbTriggerRefreshPollTabLocks', [
     'async function fsbTriggerRunRefreshPollTick',
     'async function fsbTriggerRearmLiveObserversForTab'
@@ -896,7 +888,7 @@ async function caseRefreshPollCoalescingSourceGuards() {
 
 async function caseOwnershipSourceGuards() {
   console.log('\n--- Case I: refresh-poll ownership source guards ---');
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const block = sourceSliceBetween(src, 'function fsbTriggerIsRefreshPollSnapshot', [
     'async function fsbTriggerStartObserveForSnapshot',
     'async function fsbTriggerRearmLiveObserversForTab'
@@ -921,7 +913,7 @@ async function caseOwnershipSourceGuards() {
 
 async function caseRefreshPollRunSourceGuards() {
   console.log('\n--- Case J: refresh-poll reload/read/evaluate source guards ---');
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const block = sourceSliceBetween(src, 'async function fsbTriggerSendRefreshPollRead', [
     'async function fsbTriggerRearmLiveObserversForTab',
     'async function fsbTriggerHandleObserveWatchdog'
@@ -958,7 +950,7 @@ async function caseRefreshPollRunSourceGuards() {
 
 async function caseBlockedPageSourceGuards() {
   console.log('\n--- Case L: refresh-poll blocked-page source guards ---');
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const block = sourceSliceBetween(src, 'async function fsbTriggerSendRefreshPollRead', [
     'async function fsbTriggerRearmLiveObserversForTab',
     'async function fsbTriggerHandleObserveWatchdog'
@@ -985,7 +977,7 @@ async function caseBlockedPageSourceGuards() {
 
 async function casePulseRestartSourceGuards() {
   console.log('\n--- Case M: refresh-poll pulse restart source guards ---');
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const block = sourceSliceBetween(src, 'async function fsbTriggerSendRefreshPollRead', [
     'async function fsbTriggerRearmLiveObserversForTab',
     'async function fsbTriggerHandleObserveWatchdog'
@@ -1008,7 +1000,7 @@ async function casePulseRestartSourceGuards() {
 
 async function caseAlarmBranchSourceGuards() {
   console.log('\n--- Case K: refresh-poll alarm branch source guards ---');
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const branch = sourceSliceBetween(src, 'alarm.name.startsWith(FsbTriggerLifecycle.TRIGGER_ALARM_PREFIX)', [
     'alarm.name.startsWith(FSB_TRIGGER_OBSERVE_WATCHDOG_PREFIX)',
     'if (alarm && alarm.name ==='

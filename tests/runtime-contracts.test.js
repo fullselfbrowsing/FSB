@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createDirectRuntimeReference } = require('../mcp/build/agent-providers/effective-authority.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -24,7 +25,7 @@ function readRepoFile() {
   return fs.readFileSync(path.join(__dirname, '..', ...arguments), 'utf8');
 }
 
-const backgroundSource = readRepoFile('extension', 'background.js');
+const backgroundSource = readWorkerSource();
 const headsUpSource = readRepoFile('extension', 'utils', 'heads-up-controller.js');
 const adapterSource = readRepoFile('mcp', 'src', 'agent-providers', 'adapter.ts');
 const authoritySource = readRepoFile('mcp', 'src', 'agent-providers', 'effective-authority.ts');
