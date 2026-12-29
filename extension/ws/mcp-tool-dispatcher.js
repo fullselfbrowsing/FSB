@@ -342,7 +342,10 @@ function createMcpToolFailure(tool, routeFamily, error, extra = {}) {
 // access to file URLs" setting is off for FSB:
 // {"code":-32000,"message":"Not allowed"}. The setting is on the extension's
 // Details page, and is off for an extension installed from the store.
-const MCP_FILE_ACCESS_REFUSED = /"message"\s*:\s*"Not allowed"/;
+// executeUploadFile (background.js) puts "upload_file failed: " before the
+// answer. The message must be that answer and nothing else: other failures
+// quote the caller's selector, and a selector can hold the same words.
+const MCP_FILE_ACCESS_REFUSED = /^upload_file failed: \{\s*"code"\s*:\s*-?\d+\s*,\s*"message"\s*:\s*"Not allowed"\s*\}$/;
 
 // upload_file did not set the file. `result` is what executeUploadFile
 // (background.js) answered: its own code is kept when it has one, and its

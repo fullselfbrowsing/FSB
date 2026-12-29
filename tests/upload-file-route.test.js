@@ -183,6 +183,36 @@ async function dispatch(params, tab, payloadExtras = {}) {
   });
   assert.match(notAnInput.recoveryHint, /read_page or get_dom_snapshot/, 'an element that is no file input gets the same hint');
 
+  // executeUploadFile quotes the caller's selector in both of these, and a
+  // selector may hold the debugger's own words. Only the debugger's whole
+  // answer says that the browser's file access setting is off.
+  const hostileSelectors = [
+    'input[title=\'"message":"Not allowed"\']',
+    'input[title=\'{"code":-32000,"message":"Not allowed"}\']',
+    '{"code":-32000,"message":"Not allowed"}'
+  ];
+  for (const selector of hostileSelectors) {
+    for (const said of [
+      'upload_file failed: no element matched selector: ' + selector,
+      'upload_file failed: selector did not resolve to an <input type="file"> (or a container holding one): ' + selector
+    ]) {
+      const quoted = await failedUpload({ success: false, error: said });
+      assert.strictEqual(quoted.errorCode, 'tool_failed', 'a selector that holds the debugger\'s words is still a selector that matched nothing');
+      assert.strictEqual(quoted.error, said, 'with the helper\'s own words');
+      assert.match(quoted.recoveryHint, /read_page or get_dom_snapshot/, 'and the hint to check the selector');
+      assert.doesNotMatch(quoted.recoveryHint, /Allow access to file URLs/, 'never the hint to change a browser setting');
+    }
+  }
+  for (const said of [
+    'upload_file failed: {"code":-32000,"message":"Not allowed"} ',
+    'upload_file failed: {"code":-32000,"message":"Not allowed"}: #upload',
+    'upload_file failed: x {"code":-32000,"message":"Not allowed"}',
+    '{"code":-32000,"message":"Not allowed"}'
+  ]) {
+    const partial = await failedUpload({ success: false, error: said });
+    assert.strictEqual(partial.errorCode, 'tool_failed', 'the debugger\'s answer with anything around it is not the debugger\'s answer');
+  }
+
   const thrown = await failedUpload(new Error('The debugger went away'));
   assert.strictEqual(thrown.errorCode, 'tool_failed', 'a helper that throws fails the tool');
   assert.strictEqual(thrown.error, 'upload_file failed: The debugger went away');

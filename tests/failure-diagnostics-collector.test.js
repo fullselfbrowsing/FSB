@@ -15,6 +15,8 @@ const boundary = (off = false, generation = null) => ({
 
 function worker({data = {}, initial = boundary(), ready, version = '1.0.0', post, platform, manifest = {}} = {}) {
   let subscriber;
+  // While `reads` is an array, each read of the store waits in it to be let go.
+  const held = {reads: null};
   const consent = {
     current: initial, ready,
     async canReportFailures(window) {
@@ -26,7 +28,10 @@ function worker({data = {}, initial = boundary(), ready, version = '1.0.0', post
   const requests = [];
   const navigator = {onLine: true, globalPrivacyControl: false};
   const storage = {
-    async get() { return structuredClone(data); },
+    async get() {
+      if (held.reads) await new Promise(release => held.reads.push(release));
+      return structuredClone(data);
+    },
     async set(values) { Object.assign(data, structuredClone(values)); },
     async remove(keys) { for (const key of keys) delete data[key]; }
   };
@@ -45,7 +50,7 @@ function worker({data = {}, initial = boundary(), ready, version = '1.0.0', post
   vm.runInContext(source, ctx);
   vm.runInContext(classifier, ctx);
   return {
-    ...ctx.fsbFailureDiagnostics, classify: ctx.FsbFailureClassifier, data, requests, navigator, storage,
+    ...ctx.fsbFailureDiagnostics, classify: ctx.FsbFailureClassifier, data, requests, navigator, storage, held,
     change(state) {
       const prev = consent.current;
       consent.current = state;
@@ -258,6 +263,55 @@ test('a batch the rate limiter refused is put back; any other answer is final', 
   await full.record(example);
   await full.flush();
   assert.deepEqual(full.data.fsbFailureCounts.map(batch => batch.fsb_version), ['1.0.1', '1.0.2', '1.0.3', '1.0.4']);
+});
+
+test('a refused batch goes back to the front of the queue, before a newer build\'s', async () => {
+  // Two batches wait: one that build 1.0.0 left, and one of build 1.0.1.
+  const older = worker();
+  await older.record(example);
+  let status = 429;
+  const w = worker({data: older.data, version: '1.0.1', post: () => ({ok: status < 400, status})});
+  await w.record({...example, tool: 'type'});
+  const queued = () => w.data.fsbFailureCounts.map(batch => [batch.fsb_version, batch.failures.map(row => row.tool).join()]);
+  assert.deepEqual(queued(), [['1.0.0', 'click'], ['1.0.1', 'type']]);
+  await w.flush();
+  assert.deepEqual(w.requests.map(r => r.body.fsb_version), ['1.0.0'], 'the oldest batch is sent first');
+  assert.deepEqual(queued(), [['1.0.0', 'click'], ['1.0.1', 'type']], 'and, refused, it is the first again');
+  status = 204;
+  await w.flush();
+  await w.flush();
+  assert.deepEqual(w.requests.map(r => r.body.fsb_version), ['1.0.0', '1.0.0', '1.0.1'],
+    'so the next flush sends the same batch, and the newer one after it');
+  assert.ok(!w.data.fsbFailureCounts.length);
+});
+
+test('a failure recorded while a refused batch is on its way back loses neither', async () => {
+  const turns = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
+  // Which of the two reaches the store first is the caller's timing, so both orders are run.
+  for (const recordFirst of [true, false]) {
+    let answer;
+    const w = worker({post: () => new Promise(resolve => { answer = resolve; })});
+    await w.record(example);
+    const flushing = w.flush();
+    await turns();
+    assert.equal(typeof answer, 'function', 'the batch is on its way');
+    assert.deepEqual(w.data.fsbFailureCounts, [], 'and out of the queue while it is');
+    // From here every read of the store waits, so the put-back and the new
+    // failure are both under way before either writes.
+    w.held.reads = [];
+    let recording;
+    if (recordFirst) recording = w.record({...example, tool: 'type'});
+    answer({ok: false, status: 429});
+    await turns();
+    if (!recordFirst) recording = w.record({...example, tool: 'type'});
+    await turns();
+    const waiting = w.held.reads;
+    w.held.reads = null;
+    for (const release of waiting) release();
+    await Promise.all([flushing, recording]);
+    assert.deepEqual(w.data.fsbFailureCounts.flatMap(batch => batch.failures).map(row => [row.tool, row.count]).sort(),
+      [['click', 1], ['type', 1]], recordFirst ? 'the failure was recorded first' : 'the put-back began first');
+  }
 });
 
 

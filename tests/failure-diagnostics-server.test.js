@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const express = require('../showcase/server/node_modules/express');
 const Database = require('../showcase/server/node_modules/better-sqlite3');
@@ -129,6 +131,16 @@ test('HTTP diagnostics validate the complete payload and store only aggregate co
   ]);
   assert.equal(db.prepare("SELECT count FROM failure_diagnostics_daily WHERE tool = 'click' AND target_method = 'selector'").get().count, 24,
     'a batch without the new fields still adds to the row it added to before');
+
+  // What a site's own API answered to a capability call: the five labels
+  // added for it are stored like any other.
+  const answered = ['signed_out', 'site_error', 'network_error', 'rate_limited', 'response_invalid'];
+  const capability = answered.map(reason => (
+    { stage: 'browser_action', tool: 'capability', reason, recovery: 'unknown', surface: 'autopilot', count: 3 }));
+  assert.equal((await post(JSON.stringify({ ...batch(...capability), platform: 'chrome', channel: 'store' }))).status, 204);
+  assert.deepEqual(db.prepare(`SELECT reason, surface, count FROM failure_diagnostics_daily
+    WHERE tool = 'capability' ORDER BY reason`).all(),
+  [...answered].sort().map(reason => ({ reason, surface: 'autopilot', count: 3 })));
   for (const table of ['telemetry_events', 'task_token_receipts', 'task_token_ip_daily']) {
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + table).get().n, 0);
   }
@@ -156,7 +168,19 @@ test('the label lists hold every label a sender may use, and nothing else passes
     'vault', 'capability', 'trigger', 'settings'];
   const reasons = [...reasons110, 'target_hidden', 'target_disabled', 'target_unstable', 'target_offscreen',
     'target_obscured', 'capture_failed', 'out_of_bounds', 'script_error', 'blocked_by_prompt', 'navigation_failed',
-    'tab_unavailable', 'page_unavailable', 'limit_reached', 'no_effect', 'unexpected_error'];
+    'tab_unavailable', 'page_unavailable', 'limit_reached', 'no_effect', 'unexpected_error',
+    // What a site's own API answered to a capability call.
+    'signed_out', 'site_error', 'network_error', 'rate_limited', 'response_invalid'];
+  // The two lists above are the schema's own, label for label: one added to
+  // the schema alone would pass every check below without being named here.
+  const source = fs.readFileSync(path.join(__dirname, '../extension/shared/failure-diagnostics-schema.js'), 'utf8');
+  const listed = (name) => {
+    const start = source.indexOf('const ' + name + ' = new Set([');
+    assert.notEqual(start, -1, name);
+    return [...source.slice(start, source.indexOf(']);', start)).matchAll(/'([a-z_]+)'/g)].map(found => found[1]).sort();
+  };
+  assert.deepEqual(listed('tools'), [...tools].sort());
+  assert.deepEqual(listed('reasons'), [...reasons].sort());
   for (const tool of tools) assert.equal(schema.validRow(row({ tool })), true, tool);
   for (const reason of reasons) assert.equal(schema.validRow(row({ reason })), true, reason);
   for (const surface of ['mcp', 'autopilot']) assert.equal(schema.validRow(row({ surface })), true, surface);

@@ -20,7 +20,12 @@
     'target_hidden', 'target_disabled', 'target_unstable', 'target_offscreen', 'target_obscured',
     // Causes that 1.1.0 reported as unknown, effect_uncertain or route_unavailable.
     'capture_failed', 'out_of_bounds', 'script_error', 'blocked_by_prompt', 'navigation_failed',
-    'tab_unavailable', 'page_unavailable', 'limit_reached', 'no_effect', 'unexpected_error']);
+    'tab_unavailable', 'page_unavailable', 'limit_reached', 'no_effect', 'unexpected_error',
+    // What a site's own API answered to a capability call (invoke_capability,
+    // search_capabilities): the session was not signed in, the site refused or
+    // failed, no usable answer came over the network, the site was limiting
+    // requests, or the answer was not the data FSB expects from that site.
+    'signed_out', 'site_error', 'network_error', 'rate_limited', 'response_invalid']);
   const recoveryStates = new Set(['confirmed', 'unverified', 'unknown']);
   const targetedTools = new Set(['click', 'type', 'read_page',
     'key', 'form_control', 'hover', 'scroll', 'wait', 'drag', 'upload']);
