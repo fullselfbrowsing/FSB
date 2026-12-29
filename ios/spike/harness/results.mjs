@@ -9,7 +9,7 @@ const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '
 
 export const STATUSES = ['value', 'not_possible_on_simulator', 'probe_missing', 'probe_raised', 'no_call_found', 'refused', 'error'];
 const SOURCES = ['socket', 'journal', 'owner', 'mac'];
-const ROW_IDS = ['meta', ...ROWS.map((row) => row.id)];
+export const ROW_IDS = ['meta', ...ROWS.map((row) => row.id)];
 
 /** A word of the runner about itself: a model, a build, a version. No spaces, so no sentence. */
 const isWord = (value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9,._-]{0,39}$/.test(value);
@@ -53,14 +53,29 @@ const MAY_BE_NULL = ['model', 'debugger', 'minutes_since_restart', 'screen_recor
 const NAME = /^[a-z][a-z0-9_:]*$/;
 /** The four inputs of a content key, joined by a bar. They are text of the fixture, the only text that may hold a space. */
 const KEY_INPUTS = /^[\w .,:-]*(?:\|[\w .,:-]*){3}$/;
+/** Such as `17.0`. */
+const VERSION = /^\d{1,3}(?:\.\d{1,3}){1,2}$/;
 /** What text may stand under a key of `value`. A plan that adds such a key gives it the narrowest rule that fits. */
-const TEXT_RULES = { gesture: NAME, route: NAME, target: NAME, inputs_before: KEY_INPUTS, inputs_after: KEY_INPUTS };
+const TEXT_RULES = {
+  gesture: NAME,
+  mode: NAME,
+  route: NAME,
+  screen: NAME,
+  target: NAME,
+  host_min_os: VERSION,
+  inputs_before: KEY_INPUTS,
+  inputs_after: KEY_INPUTS,
+};
 const MAX_STRING = 120;
 
 /** The keys of `value` that may hold text. */
 export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
-export const ALLOWED_FIELDS = [...VALUE_STRING_KEYS, 'durations_ms', 'landed', 'times'];
+export const ALLOWED_FIELDS = [
+  ...VALUE_STRING_KEYS,
+  'bytes', 'connect_ms', 'dials', 'durations_ms', 'interruption_handler_off', 'issues', 'landed', 'last_close_code', 'max_depth_seen',
+  'node_count', 'reconnects', 'refused', 'report_results_to_ide', 'runner_alive', 'seconds', 'session_identifier_present', 'tap_count', 'times',
+];
 
 // These look inside longer words too: "id" and "device" end in hex digits, so a boundary would hide what follows them.
 /** A device identifier, or 32 hex digits in a row: an older identifier, a UUID without dashes or the token. */
@@ -259,12 +274,15 @@ function seqOf(text) {
   }
 }
 
+/** Whether a file lies where device lines go, under `spike/results/` (D-49). `deviceRoot` stands in for that folder in tests. */
+export const isDeviceFile = (file, { deviceRoot = TRACKED_RESULTS } = {}) => isInside(deviceRoot, file);
+
 /**
  * Appends one line with the next `seq` and the time, and gives it back. A line before it that was cut short stays as it is.
- * Device lines go under `spike/results/`, simulator lines anywhere else (D-49). `deviceRoot` stands in for that folder in tests.
+ * Device lines go into a device file, simulator lines anywhere else.
  */
-export function appendResult(file, line, { deviceRoot = TRACKED_RESULTS } = {}) {
-  const inDeviceRoot = isInside(deviceRoot, file);
+export function appendResult(file, line, { deviceRoot } = {}) {
+  const inDeviceRoot = isDeviceFile(file, { deviceRoot });
   const isDevice = line.evidence?.environment === 'device';
   if (inDeviceRoot && !isDevice) throw new Error('a simulator line may not be written among the device results');
   if (!inDeviceRoot && isDevice) throw new Error('a device line may only be written among the device results');
@@ -287,36 +305,55 @@ export function appendResult(file, line, { deviceRoot = TRACKED_RESULTS } = {}) 
 
 /**
  * The lines of one file, or of every `.jsonl` file in a folder, the file that was begun first at the head.
- * A line that was cut short stops the table. `skipBroken` is for a sitting, which must go on, and for a runner's journal.
+ * It throws at a line that was cut short. With `skipBroken` such a line is left out: a sitting must go on, the table says
+ * how many it left out (`brokenIn`), and nobody edits a results file by hand.
  */
 export function readResults(path, { skipBroken = false } = {}) {
   return placedLines(path, skipBroken).map(({ line }) => line);
 }
 
-/** The lines under `path` that `validateLine` rejects, as `<file>:<line>: <reasons>`. */
+/** The whole lines under `path` that `validateLine` rejects, as `<file>:<line>: <reasons>`. */
 export function faultsIn(path) {
-  return placedLines(path).flatMap(({ place, line }) => {
+  return placedLines(path, true).flatMap(({ place, line }) => {
     const reasons = validateLine(line);
     return reasons.length === 0 ? [] : [`${place}: ${reasons.join('; ')}`];
   });
 }
 
+/** How many lines of each file in a folder were cut short, by file name. Files without such a line are not named. */
+export function brokenIn(folder) {
+  const broken = {};
+  for (const name of resultFiles(folder)) {
+    const count = readFileSync(join(folder, name), 'utf8').split('\n').filter((text) => text !== '' && !isJson(text)).length;
+    if (count > 0) broken[name] = count;
+  }
+  return broken;
+}
+
+function isJson(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const resultFiles = (folder) => (existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.jsonl')).sort() : []);
+
 function placedLines(path, skipBroken = false) {
   if (!existsSync(path)) return [];
   if (statSync(path).isDirectory()) {
-    const files = readdirSync(path).filter((name) => name.endsWith('.jsonl')).sort().map((name) => placedLines(join(path, name), skipBroken));
+    const files = resultFiles(path).map((name) => placedLines(join(path, name), skipBroken));
     const begun = (lines) => Date.parse(lines[0]?.line?.at ?? 0);
     return files.sort((a, b) => begun(a) - begun(b)).flat();
   }
   return readFileSync(path, 'utf8').split('\n').flatMap((text, index) => {
     if (text === '') return [];
     const place = `${basename(path)}:${index + 1}`;
-    try {
-      return [{ place, line: JSON.parse(text) }];
-    } catch {
-      if (skipBroken) return [];
-      throw new Error(`${place} is no JSON line`);
-    }
+    if (isJson(text)) return [{ place, line: JSON.parse(text) }];
+    if (skipBroken) return [];
+    throw new Error(`${place} is no JSON line`);
   });
 }
 

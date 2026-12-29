@@ -5,7 +5,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
+import { brokenIn, counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
 import { ROWS } from './rows.mjs';
 
 const spike = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -115,8 +115,14 @@ function details(parts, last, others) {
 
 const notesOf = (notes = []) => notes.map(({ part, text }) => (part ? `${part}: ${text}` : text)).join('; ');
 
-/** The whole file as text. The same lines and notes always give the same text. */
-export function render(lines, { notes = {}, countedVariant = 'default' } = {}) {
+/** The lines that were left out, or nothing when none was. */
+function leftOut(broken) {
+  const files = Object.entries(broken).map(([name, count]) => `${count} ${count === 1 ? 'line' : 'lines'} of \`${name}\``);
+  return files.length === 0 ? [] : ['', `Left out, because they were cut short: ${files.join(', ')}.`];
+}
+
+/** The whole file as text. The same lines and notes always give the same text. `broken` is what `brokenIn` gives. */
+export function render(lines, { notes = {}, countedVariant = 'default', broken = {} } = {}) {
   const ordered = inOrder(lines);
   const rows = ROWS.map((row) => ({ ...row, ...rowOf(row, ordered, countedVariant) }));
   const table = rows.map((row) => {
@@ -127,6 +133,7 @@ export function render(lines, { notes = {}, countedVariant = 'default' } = {}) {
     '# Measurements',
     '',
     'The answers of the device test (Phase 1), one row for each question S1 to S17. This file is written by `node spike/harness/render.mjs` from the lines in `spike/results/`. It is never edited by hand, and `--check` fails when it was.',
+    ...leftOut(broken),
     '',
     '## Method',
     '',
@@ -165,7 +172,7 @@ function renderFolder(folder) {
   const notes = readJson(join(folder, 'notes.json'));
   const lost = Object.keys(notes).filter((id) => id !== 'meta' && !ROWS.some((row) => row.id === id));
   if (lost.length > 0) throw new Error(`notes.json has notes for rows that do not exist: ${lost.join(', ')}`);
-  return render(readResults(folder), { notes, countedVariant });
+  return render(readResults(folder, { skipBroken: true }), { notes, countedVariant, broken: brokenIn(folder) });
 }
 
 function main() {
