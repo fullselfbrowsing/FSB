@@ -8,7 +8,7 @@
  *
  * TWO INDEPENDENT CONSTRAINTS APPLY, and this module is only the second one:
  *
- *   1. extension/background.js executeUploadFile() runs the sensitive-path
+ *   1. extension/background/cdp-tools.js executeUploadFile() runs the sensitive-path
  *      denylist + audit chokepoint FIRST, in the service worker, before any
  *      native message is sent. That is unchanged from Chrome. The same rules
  *      then run on the symlink-resolved path the host reports, before any

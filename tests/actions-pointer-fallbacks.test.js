@@ -536,7 +536,7 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
   {
     // The autopilot marks text its task does not give, and a password field
     // refuses it, as type does and as Chrome's insert_text does
-    // (background.js prepareCdpTextTarget).
+    // (background/cdp-tools.js prepareCdpTextTarget).
     const fsb = { isSecretField: (field) => field.secret === true };
     for (const target of [{ selector: '#pw' }, {}]) {
       const el = makeEl('input', { value: '' });

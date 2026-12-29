@@ -6767,7 +6767,7 @@ const tools = {
       return { success: false, error: 'Target is not editable', target: _fsbDescribe(el) };
     }
     // As in type above: a password field refuses text the autopilot's task
-    // does not give. Chrome checks it in background.js prepareCdpTextTarget.
+    // does not give. Chrome checks it in background/cdp-tools.js prepareCdpTextTarget.
     if (params.refuseSecret === true && typeof FSB.isSecretField === 'function' && FSB.isSecretField(el)) {
       return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
         error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };

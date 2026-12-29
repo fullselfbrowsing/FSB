@@ -26,7 +26,7 @@
 //  extension/utils/native-file-reader.js.
 //
 //  LAYERING: this is an ADDITIONAL constraint, never a replacement. The
-//  sensitive-path denylist + audit chokepoint in background.js
+//  sensitive-path denylist + audit chokepoint in background/cdp-tools.js
 //  (executeUploadFile) still runs first, in the extension, before any native
 //  message is sent, and again on the resolved path FileReadService reports
 //  back, before any bytes are fetched. A path must pass BOTH to be read.
