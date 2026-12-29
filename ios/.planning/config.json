@@ -32,7 +32,8 @@
     "use_worktrees": false,
     "ui_review": true,
     "tdd_mode": false,
-    "pattern_mapper": true
+    "pattern_mapper": true,
+    "_auto_chain_active": true
   },
   "ship": {
     "pr_body_sections": [
