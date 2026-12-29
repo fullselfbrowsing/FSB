@@ -207,6 +207,10 @@ test('the Toolbar Icon card lets the user name the search engine in Safari', () 
   const html = source('ui/control_panel.html');
   const card = html.slice(html.lastIndexOf('<div class="settings-card" data-builtin-ai>', html.indexOf('id="fsbIconOpensSearch"')), html.indexOf('<!-- Phase 245 D-07'));
   assert.match(card, /<div class="setting-item" id="fsbSearchEngineRow" hidden>/, 'Chrome, which asks the browser, never shows the row');
+  // The attribute alone does not do it: the rows of these groups are laid out by a rule that beats it.
+  const css = source('ui/options.css');
+  assert.match(cut(css, '\n.adv-group .setting-item {'), /display: flex;/);
+  assert.match(cut(css, '\n.adv-group .setting-item[hidden] {'), /display: none;/, 'so the stylesheet says it too');
   const { createDocument } = require('./helpers/mini-dom.js');
   const document = createDocument('');
   document.body.innerHTML = card.replace(/<!--[\s\S]*?-->/g, '');
@@ -236,6 +240,39 @@ test('the Toolbar Icon card lets the user name the search engine in Safari', () 
   const options = source('ui/options.js');
   assert.match(options, /if \(globalThis\.FsbPlatform\?\.id === 'safari'\) configureSearchEngine\(\);/);
   assert.ok(options.indexOf('configureSearchEngine();') < options.indexOf('  initFsbSelects();'));
+});
+
+test('the panel leaves out the settings Safari has no use for, and Chrome keeps them', () => {
+  const html = source('ui/control_panel.html');
+  const options = source('ui/options.js');
+  const { createDocument } = require('./helpers/mini-dom.js');
+  const card = id => {
+    const at = html.indexOf(`id="${id}"`);
+    assert.ok(at > 0, 'missing: ' + id);
+    const start = html.lastIndexOf('<div class="settings-card"', at);
+    return html.slice(start, html.indexOf('\n            </div>\n', at) + '\n            </div>\n'.length);
+  };
+  const boot = cut(options, 'function initializeDashboard() {');
+  const calls = boot.split('\n').filter(line => /configureWithout(BackgroundRendering|ExtensionsPage)\(\);/.test(line));
+  assert.equal(calls.length, 2);
+  // Both run beside the choice between the autopilot and MCP-only, not inside
+  // it: a Safari build without the autopilot has no use for them either.
+  assert.ok(calls.every(line => /^  if \(/.test(line)), 'at the top level of the function');
+  assert.ok(boot.indexOf('cacheElements();') < boot.indexOf(calls[0]));
+  for (const platform of ['safari', 'chrome']) {
+    const document = createDocument('');
+    document.body.innerHTML = card('fsbUiLocaleSelect') + card('fsbBackgroundRenderingEnabled');
+    const ctx = Object.assign(context({}, platform), { document });
+    vm.runInContext('const platformCaps = globalThis.FsbPlatform?.built;\n'
+      + ['function configureWithoutBackgroundRendering() {', 'function configureWithoutExtensionsPage() {'].map(name => cut(options, name)).join('\n')
+      + '\n' + calls.join('\n'), ctx);
+    const there = platform === 'chrome';
+    for (const id of ['fsbBackgroundTabsSettings', 'fsbBackgroundRenderingEnabled', 'fsbLocaleNote']) {
+      assert.equal(Boolean(document.getElementById(id)), there, `${platform}: ${id}`);
+    }
+    // The list stays, and is not described by a line that is gone.
+    assert.equal(document.getElementById('fsbUiLocaleSelect').getAttribute('aria-describedby'), there ? 'fsbLocaleNote' : null, platform);
+  }
 });
 
 test('the number between minus and plus has its room in Safari', () => {
@@ -401,9 +438,15 @@ test('MCP lists the settings a build cannot use as read-only and refuses a write
   assert.equal(ctx.FsbSettingsSchema.describe('debugMode', saved).writable, true);
   assert.equal(ctx.FsbSettingsSchema.describe('voiceContinuous', saved).writable, true, 'and the mic reads this one');
   await refused(ctx, 'providerKind', 'agent', 'providerKind chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.');
+  // Drawing tabs in the background takes the debugger, with or without the autopilot.
+  const background = 'fsbBackgroundRenderingEnabled keeps an agent\'s tabs drawing in the background, which Safari cannot do, so it is read-only.';
+  await refused(ctx, 'fsbBackgroundRenderingEnabled', false, background);
+  const held = load();
+  held.FsbPlatform.holdAutopilot(true);
+  await refused(held, 'fsbBackgroundRenderingEnabled', false, background);
   // With the mic switched off alone, its settings say so.
   await refused(load({ mic: false }), 'voiceContinuous', true, 'voiceContinuous belongs to voice input, which FSB does not have in Safari yet, so it is read-only.');
-  assert.deepEqual([saved.providerKind, saved.voiceContinuous], ['api', false], 'nothing was written');
+  assert.deepEqual([saved.providerKind, saved.voiceContinuous, 'fsbBackgroundRenderingEnabled' in saved], ['api', false, false], 'nothing was written');
 });
 
 test('only the Control Panel may ask about the Mac\'s microphone', () => {

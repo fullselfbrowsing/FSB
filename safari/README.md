@@ -633,7 +633,9 @@ as upside, not a dependency.
 - **Background tabs.** Chrome keeps a page drawing in a tab behind another
   through the debugger (`utils/visibility-lease.js`). Safari cannot, so a page
   that renders only while visible stays as it was until its tab is in front.
-  The autopilot brings its tab forward as in Chrome.
+  The autopilot brings its tab forward as in Chrome. The Control Panel leaves
+  the **Background Tabs** setting out in Safari, and the `settings` tool lists
+  it as read-only.
 
 ## File uploads
 

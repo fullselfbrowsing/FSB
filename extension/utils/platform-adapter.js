@@ -314,7 +314,8 @@
   // Settings that only the built-in AI reads. While it is off they are
   // read-only over MCP and greyed out in the Control Panel. So are, with it
   // on, the settings of a part this browser's autopilot does not have: the
-  // coding agents and the mic.
+  // coding agents and the mic. Drawing tabs in the background is no part of
+  // the autopilot: it needs the debugger, whatever the built-in AI does.
   // ---------------------------------------------------------------------------
 
   var agentSettings = new Set(['providerKind', 'agentProviderId']);
@@ -326,11 +327,12 @@
     'sttProvider', 'voiceInputEnabled', 'voiceContinuous'
   ]);
 
-  // Why a setting cannot be changed here, or '' when it can: 'enterprise'
-  // (Enterprise mode holds the autopilot), 'autopilot' (the built-in AI is
-  // off), 'agents' or 'voice'.
+  // Why a setting cannot be changed here, or '' when it can: 'background' (no
+  // debugger to keep a tab drawing), 'enterprise' (Enterprise mode holds the
+  // autopilot), 'autopilot' (the built-in AI is off), 'agents' or 'voice'.
   function unavailableSetting(key) {
     var caps = FsbPlatform.caps;
+    if (!caps.cdp && key === 'fsbBackgroundRenderingEnabled') return 'background';
     if (FsbPlatform.held) return aiSettings.has(key) ? 'enterprise' : '';
     if (!caps.builtInAI) return aiSettings.has(key) ? 'autopilot' : '';
     if (!caps.delegation && agentSettings.has(key)) return 'agents';

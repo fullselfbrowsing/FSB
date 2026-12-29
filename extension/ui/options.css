@@ -1671,6 +1671,11 @@ textarea.form-input {
   margin-bottom: 0;
 }
 
+/* The display above would show a row marked hidden: the search engine list in Chrome. */
+.adv-group .setting-item[hidden] {
+  display: none;
+}
+
 .adv-group .setting-item > .setting-label,
 .adv-group .setting-item > .modern-toggle,
 .adv-group .setting-item > .builtin-ai-off > .modern-toggle {

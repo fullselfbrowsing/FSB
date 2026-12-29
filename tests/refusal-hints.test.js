@@ -116,7 +116,7 @@ test('the other RECIPE_ refusals get their own hint, and a hint the engine wrote
 
 test('a built-in AI setting in a build without the built-in AI is read-only there, with no update advice', async () => {
   const before = { platform: global.FsbPlatform, schema: global.FsbSettingsSchema };
-  // The adapter's unavailableSetting says why a key cannot be used: 'autopilot', 'agents' or 'voice'.
+  // The adapter's unavailableSetting says why a key cannot be used: 'autopilot', 'agents', 'voice' or 'background'.
   const why = { apiKey: 'autopilot', agentProviderId: 'agents', voiceContinuous: 'voice' };
   global.FsbPlatform = { caps: { builtInAI: false }, unavailableSetting: (key) => why[key] || '' };
   const fn = () => {};

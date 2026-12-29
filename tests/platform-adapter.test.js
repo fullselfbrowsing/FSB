@@ -127,18 +127,18 @@ function safariLikeScope(overrides) {
     'Safari: the autopilot and the mic, which the Mac app hears, without coding agents and run_task');
 
   // What cannot be changed in a browser, and why.
-  const reasons = (plat) => ['modelProvider', 'apiKey', 'providerKind', 'agentProviderId', 'sttProvider', 'voiceInputEnabled', 'voiceContinuous', 'debugMode']
+  const reasons = (plat) => ['modelProvider', 'apiKey', 'providerKind', 'agentProviderId', 'sttProvider', 'voiceInputEnabled', 'voiceContinuous', 'debugMode', 'fsbBackgroundRenderingEnabled']
     .map((key) => plat.unavailableSetting(key)).join(',');
-  passAssertEqual(reasons(chromePlat), ',,,,,,,', 'Chrome: every setting can be changed');
-  passAssertEqual(reasons(safariPlat), ',,agents,agents,,,,',
-    'Safari: the provider, its key and the voice settings can be changed, the coding agent cannot');
+  passAssertEqual(reasons(chromePlat), ',,,,,,,,', 'Chrome: every setting can be changed');
+  passAssertEqual(reasons(safariPlat), ',,agents,agents,,,,,background',
+    'Safari: the provider, its key and the voice settings can be changed, the coding agent and drawing tabs in the background cannot');
   // The mic has a switch of its own, so Safari's bar can lose it alone.
   const micOff = new Function('globalThis', 'self', 'module',
     SOURCE.replace('\n  var SAFARI_VOICE_INPUT = true;\n', '\n  var SAFARI_VOICE_INPUT = false;\n') + '\nreturn globalThis.FsbPlatform;')(
     Object.assign(safariLikeScope(), { console: { log() {}, warn() {}, error() {} } }), undefined, undefined);
   passAssertEqual(JSON.stringify([micOff.caps.builtInAI, micOff.caps.voiceInput, micOff.caps.micHost]), JSON.stringify([true, false, 'native']),
     'with that switch off Safari keeps the autopilot and loses the mic in the bar');
-  passAssertEqual(reasons(micOff), ',,agents,agents,voice,voice,voice,', 'and its voice settings cannot be changed');
+  passAssertEqual(reasons(micOff), ',,agents,agents,voice,voice,voice,,background', 'and its voice settings cannot be changed');
   passAssert(safariPlat.isUnavailableSetting('providerKind') && !safariPlat.isUnavailableSetting('modelProvider')
     && !chromePlat.isUnavailableSetting('providerKind'), 'isUnavailableSetting says the same as a yes or no');
 
@@ -174,7 +174,8 @@ function safariLikeScope(overrides) {
         'Enterprise mode has turned off FSB\'s autopilot. Use the direct MCP browser tools, such as open_tab, read_page and click.']),
         name + ': ' + refuse + ' says who turned it off');
     }
-    passAssertEqual(reasons(plat), 'enterprise,enterprise,enterprise,enterprise,enterprise,enterprise,enterprise,', name + ': only the autopilot\'s settings are locked');
+    passAssertEqual(reasons(plat), 'enterprise,enterprise,enterprise,enterprise,enterprise,enterprise,enterprise,,' + (plat.id === 'safari' ? 'background' : ''),
+      name + ': only the autopilot\'s settings are locked, and what the browser cannot do keeps its own reason');
     plat.holdAutopilot(false);
     passAssertEqual(JSON.stringify([plat.held, JSON.stringify(plat.caps)]), JSON.stringify([false, before]), name + ': let go, all of it is back');
   }

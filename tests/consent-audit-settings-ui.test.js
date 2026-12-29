@@ -71,6 +71,26 @@ function ok(cond, msg) {
     'Default-for-new-sites control present as three data-default-mode buttons (off/ask/auto)');
   ok(/Default for New Sites/.test(html), 'string "Default for New Sites" present');
 
+  // ---- What the two cards say is what the router does ----
+  // Only the hard list blocks a site whatever the mode is. Financial and
+  // government sites are on the sensitive list: a write there waits for a
+  // Grant (capability-router.js), and Off is asked before an API call only.
+  const lists = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'extension', 'config', 'service-denylist.json'), 'utf8'));
+  const sensitive = JSON.stringify(lists.sensitiveOrigins);
+  ok(/chase\.com/.test(sensitive) && /\.gov/.test(sensitive) && !/chase\.com|\.gov/.test(JSON.stringify(lists.deniedOrigins)),
+    'financial and government sites are on the sensitive list, not on the blocked one');
+  ok(html.includes('On financial and government sites FSB recognizes, API calls that change something also need your approval. A few services are always blocked.'),
+    'the default card says that writes there need an approval');
+  ok(html.includes('Set a site to Off to stop FSB calling its API. FSB can still click and read its pages.'),
+    'the per-origin card says what Off stops and what it does not');
+  ok(!/always blocked regardless/.test(html) && !/stop FSB acting on it/.test(html), 'the two sentences that promised more are gone');
+  const locales = path.resolve(__dirname, '..', 'extension', '_locales');
+  for (const locale of fs.readdirSync(locales).filter((name) => fs.existsSync(path.join(locales, name, 'messages.json')))) {
+    const catalog = JSON.parse(fs.readFileSync(path.join(locales, locale, 'messages.json'), 'utf8'));
+    ok(!('panel_9693a6dbf3' in catalog) && !('panel_96db3ff001' in catalog) && /API/.test(catalog.panel_a4a0956a58.message)
+      && /API/.test(catalog.panel_8c11a35305.message), locale + ': both sentences are the new ones');
+  }
+
   // ---- Pending-Ask ----
   ok(/id=["']pendingRequestList["']/.test(html), 'element id="pendingRequestList" exists');
   ok(/Pending Requests/.test(html), 'string "Pending Requests" present');

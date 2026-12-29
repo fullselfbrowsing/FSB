@@ -429,7 +429,7 @@
                 <div class="settings-card-icon"><i class="fas fa-language"></i></div>
                 <div class="settings-card-title">
                   <h3 data-i18n="lang_choose">Language</h3>
-                  <p data-i18n="lang_auto_hint">FSB follows your Chrome language list. Pick a language here to override it.</p>
+                  <p data-i18n="lang_auto_hint">FSB follows your browser's language list. Pick a language here to override it.</p>
                 </div>
               </div>
               <div class="settings-card-content">
@@ -653,7 +653,7 @@
             </div>
 
             <!-- Background rendering of agent tabs (utils/visibility-lease.js). Saved as it changes. -->
-            <div class="settings-card">
+            <div class="settings-card" id="fsbBackgroundTabsSettings">
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-window-restore"></i>
@@ -1229,7 +1229,7 @@
                   <button type="button" class="detail-btn" data-default-mode="ask" role="radio" aria-checked="false" data-i18n="panel_b8c209cdea">Ask</button>
                   <button type="button" class="detail-btn" data-default-mode="auto" role="radio" aria-checked="true" data-i18n="panel_0286249762">Auto</button>
                 </div>
-                <div class="setting-hint" data-i18n="panel_9693a6dbf3">Financial and government services are always blocked regardless of this setting. Shipped as Auto; set to Off to restore strict opt-in.</div>
+                <div class="setting-hint" data-i18n="panel_a4a0956a58">On financial and government sites FSB recognizes, API calls that change something also need your approval. A few services are always blocked. Auto is the default; choose Off to enable each site yourself.</div>
               </div>
             </div>
           </div>
@@ -1242,7 +1242,7 @@
               </div>
               <div class="settings-card-title">
                 <h3 data-i18n="panel_01914d2038">Per-Origin Consent</h3>
-                <p data-i18n="panel_96db3ff001">Every site follows the default above unless you override it here. Set a site to Off to stop FSB acting on it.</p>
+                <p data-i18n="panel_8c11a35305">Every site follows the default above unless you override it here. Set a site to Off to stop FSB calling its API. FSB can still click and read its pages.</p>
               </div>
             </div>
             <div class="settings-card-content">

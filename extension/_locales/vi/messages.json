@@ -965,14 +965,14 @@
   "panel_6e133ee86d": {
     "message": "Mặc định cho trang web mới"
   },
-  "panel_9693a6dbf3": {
-    "message": "Các dịch vụ tài chính và chính phủ luôn bị chặn bất kể cài đặt này. Mặc định khi phát hành là \"Tự động\"; hãy đặt thành \"Tắt\" để khôi phục chế độ chọn tham gia nghiêm ngặt."
+  "panel_a4a0956a58": {
+    "message": "Trên các trang web tài chính và chính phủ mà FSB nhận ra, những lệnh gọi API làm thay đổi dữ liệu cũng cần bạn phê duyệt. Một số ít dịch vụ luôn bị chặn. Mặc định là \"Tự động\"; hãy chọn \"Tắt\" để tự bật từng trang web."
   },
   "panel_01914d2038": {
     "message": "Sự đồng ý theo từng nguồn gốc"
   },
-  "panel_96db3ff001": {
-    "message": "Mọi trang web đều theo giá trị mặc định ở trên trừ khi bạn ghi đè tại đây. Đặt một trang web thành \"Tắt\" để FSB ngừng thao tác trên trang đó."
+  "panel_8c11a35305": {
+    "message": "Mọi trang web đều theo giá trị mặc định ở trên trừ khi bạn ghi đè tại đây. Đặt một trang web thành \"Tắt\" để FSB ngừng gọi API của trang đó. FSB vẫn có thể nhấp và đọc nội dung trên trang đó."
   },
   "panel_48cfb671aa": {
     "message": "Chưa có trang web nào. Mọi trang web mà FSB thao tác đều xuất hiện ở đây để bạn có thể đặt thành \"Tắt\" (chọn không tham gia). Các trang web mới theo giá trị mặc định ở trên."
@@ -2824,7 +2824,7 @@
     "message": "Tên hiển thị trên chrome://extensions theo ngôn ngữ của trình duyệt."
   },
   "lang_auto_hint": {
-    "message": "FSB theo danh sách ngôn ngữ trong Chrome của bạn. Hãy chọn một ngôn ngữ tại đây để ghi đè danh sách đó."
+    "message": "FSB theo danh sách ngôn ngữ trong trình duyệt của bạn. Hãy chọn một ngôn ngữ tại đây để ghi đè danh sách đó."
   },
   "copy_89858f87f6": {
     "message": "Cần đăng nhập"

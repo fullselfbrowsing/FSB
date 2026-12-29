@@ -965,14 +965,14 @@
   "panel_6e133ee86d": {
     "message": "Par défaut pour les nouveaux sites"
   },
-  "panel_9693a6dbf3": {
-    "message": "Les services financiers et gouvernementaux sont toujours bloqués, quel que soit ce paramètre. Réglé sur \"Automatique\" à l'installation ; choisissez \"Désactivé\" pour rétablir le consentement préalable strict."
+  "panel_a4a0956a58": {
+    "message": "Sur les sites financiers et gouvernementaux que FSB reconnaît, les appels d'API qui modifient quelque chose nécessitent aussi votre approbation. Quelques services sont toujours bloqués. \"Automatique\" est le réglage par défaut ; choisissez \"Désactivé\" pour activer chaque site vous-même."
   },
   "panel_01914d2038": {
     "message": "Consentement par origine"
   },
-  "panel_96db3ff001": {
-    "message": "Chaque site suit le réglage par défaut ci-dessus, sauf si vous le modifiez ici. Réglez un site sur \"Désactivé\" pour empêcher FSB d'y agir."
+  "panel_8c11a35305": {
+    "message": "Chaque site suit le réglage par défaut ci-dessus, sauf si vous le modifiez ici. Réglez un site sur \"Désactivé\" pour empêcher FSB d'appeler son API. FSB peut toujours cliquer sur ses pages et les lire."
   },
   "panel_48cfb671aa": {
     "message": "Aucun site pour l'instant. Chaque site sur lequel FSB agit apparaît ici pour que vous puissiez l'exclure en le réglant sur \"Désactivé\". Les nouveaux sites suivent le réglage par défaut ci-dessus."
@@ -2824,7 +2824,7 @@
     "message": "Le nom affiché sur chrome://extensions suit la langue du navigateur."
   },
   "lang_auto_hint": {
-    "message": "FSB suit votre liste de langues Chrome. Choisissez une langue ici pour la remplacer."
+    "message": "FSB suit la liste de langues de votre navigateur. Choisissez une langue ici pour la remplacer."
   },
   "copy_89858f87f6": {
     "message": "Connexion requise"

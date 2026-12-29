@@ -965,14 +965,14 @@
   "panel_6e133ee86d": {
     "message": "Default for New Sites"
   },
-  "panel_9693a6dbf3": {
-    "message": "Financial and government services are always blocked regardless of this setting. Shipped as Auto; set to Off to restore strict opt-in."
+  "panel_a4a0956a58": {
+    "message": "On financial and government sites FSB recognizes, API calls that change something also need your approval. A few services are always blocked. Auto is the default; choose Off to enable each site yourself."
   },
   "panel_01914d2038": {
     "message": "Per-Origin Consent"
   },
-  "panel_96db3ff001": {
-    "message": "Every site follows the default above unless you override it here. Set a site to Off to stop FSB acting on it."
+  "panel_8c11a35305": {
+    "message": "Every site follows the default above unless you override it here. Set a site to Off to stop FSB calling its API. FSB can still click and read its pages."
   },
   "panel_48cfb671aa": {
     "message": "No sites yet. Every site FSB acts on appears here so you can set it to Off (opt out). New sites follow the default above."
@@ -2824,7 +2824,7 @@
     "message": "The name on chrome://extensions follows the browser language."
   },
   "lang_auto_hint": {
-    "message": "FSB follows your Chrome language list. Pick a language here to override it."
+    "message": "FSB follows your browser's language list. Pick a language here to override it."
   },
   "copy_89858f87f6": {
     "message": "Login required"

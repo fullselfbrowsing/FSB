@@ -965,14 +965,14 @@
   "panel_6e133ee86d": {
     "message": "Padrão para novos sites"
   },
-  "panel_9693a6dbf3": {
-    "message": "Serviços financeiros e governamentais sempre ficam bloqueados, independentemente desta configuração. A opção inicial é Automático. Para exigir consentimento explícito, selecione Desativado."
+  "panel_a4a0956a58": {
+    "message": "Em sites financeiros e governamentais que o FSB reconhece, as chamadas de API que alteram algo também precisam da sua aprovação. Alguns poucos serviços ficam sempre bloqueados. A opção padrão é Automático. Para liberar cada site por conta própria, selecione Desativado."
   },
   "panel_01914d2038": {
     "message": "Consentimento por origem"
   },
-  "panel_96db3ff001": {
-    "message": "Todos os sites seguem o padrão acima, a menos que você o altere aqui. Selecione Desativado em um site para impedir o FSB de agir nele."
+  "panel_8c11a35305": {
+    "message": "Todos os sites seguem o padrão acima, a menos que você o altere aqui. Selecione Desativado em um site para impedir o FSB de chamar a API dele. O FSB ainda pode clicar nas páginas do site e lê-las."
   },
   "panel_48cfb671aa": {
     "message": "Nenhum site ainda. Os sites em que o FSB atua aparecem aqui para que você possa selecionar Desativado. Sites novos seguem o padrão acima."
@@ -2824,7 +2824,7 @@
     "message": "O nome em chrome://extensions segue o idioma do navegador."
   },
   "lang_auto_hint": {
-    "message": "O FSB segue a lista de idiomas do Chrome. Para mudar o idioma do FSB, selecione uma opção aqui."
+    "message": "O FSB segue a lista de idiomas do navegador. Para mudar o idioma do FSB, selecione uma opção aqui."
   },
   "copy_89858f87f6": {
     "message": "É necessário fazer login"
