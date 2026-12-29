@@ -69,6 +69,24 @@
   const PAGELESS = { open_tab: 1, switch_tab: 1, list_tabs: 1, close_tab: 1, settings: 1, search_capabilities: 1 };
   const VALUE_TOOLS = { type_text: 1, select_option: 1, check_box: 1 };
   const TYPED_FALLBACKS = { RECIPE_DOM_FALLBACK_PENDING: 1, RECIPE_LEARN_PENDING: 1, RECIPE_EXPIRED: 1 };
+  // Why the site or the network turned a capability call down, one entry for each
+  // code of utils/capability-rot-detector.js. `unsure` marks the ones after which
+  // the site may still have done what was asked. MCP clients get these codes
+  // explained in mcp/src/errors.ts (CAPABILITY_ERROR_GUIDANCE).
+  const CAPABILITY_FAILURES = {
+    RECIPE_BAD_INPUT: { why: 'The site did not accept the params.', next: 'Check them against the params schema of the search hit. If they match it, do the same task with the page tools.' },
+    RECIPE_LOGGED_OUT: { why: 'The site did not treat the request as signed in.', next: 'Read the page. If it asks for a sign-in, that comes first. If not, do the same task with the page tools.' },
+    RECIPE_FORBIDDEN: { why: 'The site refused access. The signed-in account may not have it.' },
+    RECIPE_HTTP_NOT_FOUND: { why: 'The site found nothing for these params.', next: 'Check any id in them. If they are right, do the same task with the page tools.' },
+    RECIPE_HTTP_4XX: { why: 'The site refused the request.' },
+    RECIPE_HTTP_5XX: { why: 'The site had an error of its own.', unsure: true },
+    RECIPE_ENDPOINT_RETIRED: { why: 'The site no longer offers this request. Do not call this capability again.' },
+    RECIPE_RATE_LIMITED: { why: 'The site is limiting requests.' },
+    RECIPE_TIMEOUT: { why: 'The site did not answer in time.', unsure: true },
+    RECIPE_NETWORK_ERROR: { why: 'The request got no usable answer.', unsure: true },
+    RECIPE_RESPONSE_TOO_LARGE: { why: 'The answer was too large.', unsure: true, next: 'Ask for less if the params allow it. If not, do the same task with the page tools.' },
+    RECIPE_RESPONSE_SHAPE_INVALID: { why: 'The site answered without the data FSB expects. An id in the params may be wrong.', unsure: true }
+  };
   const TARGET_FLAGS = ['valueChanged', 'textContentChanged', 'checkedChanged', 'selectedIndexChanged', 'classChanged', 'ariaExpandedChanged',
     'ariaSelectedChanged', 'ariaCheckedChanged', 'ariaPressedChanged', 'dataStateChanged', 'openChanged', 'elementLost', 'relatedVisibilityChanged'];
 
@@ -577,6 +595,19 @@
   // cannot read) goes before it, in the harness's voice.
   const noted = (r, text) => (typeof r.note === 'string' && r.note ? 'Note: ' + r.note + '\n' : '') + text;
 
+  // What the model reads after a capability call that the site or the network
+  // turned down: fixed sentences, the HTTP status and the wait the site asks for.
+  function capabilityFailure(r) {
+    const failure = CAPABILITY_FAILURES[r.code || r.errorCode];
+    if (!failure) return '';
+    const parts = [failure.why];
+    if (Number.isInteger(r.status)) parts.unshift('HTTP ' + r.status + '.');
+    if (r.retryAfterMs > 0) parts.push('It asks to wait ' + Math.ceil(r.retryAfterMs / 1000) + ' seconds before the next one.');
+    if (failure.unsure) parts.push('If this capability changes something, look on the page first: the change may have gone through.');
+    parts.push(failure.next || 'Do the same task with the page tools.');
+    return parts.join(' ');
+  }
+
   function detail(name, raw, outcome, facts) {
     const r = (raw && raw.result && typeof raw.result === 'object') ? raw.result : {};
     const lines = [];
@@ -598,7 +629,10 @@
       if (name === 'execute_js') lines.push('returned: ' + Context.clip(String(r.result), LIMITS.dataChars));
     } else if (outcome.kind === 'undelivered' && (TYPED_FALLBACKS[r.code] || TYPED_FALLBACKS[r.reason] || TYPED_FALLBACKS[r.errorCode])) {
       lines.push('This capability is not available right now (' + (r.code || r.reason || r.errorCode) + '). Do the same task with the page tools.');
-    } else if (outcome.kind !== 'failed') {
+    } else if (outcome.kind === 'failed') {
+      const why = name === 'invoke_capability' ? capabilityFailure(r) : '';
+      if (why) lines.push(why);
+    } else {
       const said = (raw && raw.error) || r.error || (facts.left && facts.left.expired ? 'The run\'s time budget ended while this call was in flight.' : (facts.left && facts.left.late ? 'No answer came back in time.' : ''));
       if (said) lines.push(Context.clip(String(said), 300));
     }

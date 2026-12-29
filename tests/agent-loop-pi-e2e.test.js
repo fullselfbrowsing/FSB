@@ -1641,6 +1641,32 @@ scenario('capability calls reach the router', {}, async (t, world) => {
   t.eq(answers(world, 3)[0], 'error: not delivered\nThis capability is not available right now (RECIPE_DOM_FALLBACK_PENDING). Do the same task with the page tools.', 'a typed fallback says to use the page');
 });
 
+// Found in review: a 404 or a rate limit reached the model as a bare code, with
+// no word of the page tools.
+scenario('a capability call the site turns down says why and what to do next', {}, async (t, world) => {
+  world.addTab({ url: 'https://github.com/notifications' });
+  const replies = {
+    'x.missing': { code: 'RECIPE_HTTP_NOT_FOUND', reason: 'http-404', status: 404 },
+    'x.limited': { code: 'RECIPE_RATE_LIMITED', reason: 'http-429', status: 429, retryAfterMs: 29500 },
+    'x.slow': { code: 'RECIPE_TIMEOUT', reason: 'timeout' },
+    'x.out': { code: 'RECIPE_LOGGED_OUT', reason: 'redirected' },
+    'x.refused': { code: 'RECIPE_WRITE_REFUSED', error: 'Slack refused the message: is_archived. Nothing was posted.' },
+    'x.unsure': { code: 'RECIPE_TIMEOUT', error: 'The change may have been saved. Check the page.', outcome: 'unknown', mayHaveExecuted: true }
+  };
+  world.setGlobal('FsbCapabilityRouter', { invoke: async (slug) => Object.assign({ success: false, errorCode: replies[slug].code, error: replies[slug].code, slug }, replies[slug]) });
+  world.model.push(...Object.keys(replies).map((slug) => turn('', [call('invoke_capability', { slug })])), turn('', [call('read_page', {})]), done('Seen'));
+  world.go({});
+  await world.run();
+  t.eq(Object.keys(replies).map((_slug, i) => answers(world, i + 1)[0]), [
+    'error: RECIPE_HTTP_NOT_FOUND\nHTTP 404. The site found nothing for these params. Check any id in them. If they are right, do the same task with the page tools.',
+    'error: RECIPE_RATE_LIMITED\nHTTP 429. The site is limiting requests. It asks to wait 30 seconds before the next one. Do the same task with the page tools.',
+    'error: RECIPE_TIMEOUT\nThe site did not answer in time. If this capability changes something, look on the page first: the change may have gone through. Do the same task with the page tools.',
+    'error: RECIPE_LOGGED_OUT\nThe site did not treat the request as signed in. Read the page. If it asks for a sign-in, that comes first. If not, do the same task with the page tools.',
+    'error: Slack refused the message: is_archived. Nothing was posted.',
+    'sent · no change seen\nThe change may have been saved. Check the page.'
+  ], 'each failure says why, and a write that was refused or may have gone through is not sent to the page tools');
+});
+
 scenario('an unset attribute says so and points to the snapshot', { wires: ['xai'] }, async (t, world) => {
   const tab = world.addTab();
   tab.page.on.getAttribute = (p) => ({ success: true, attribute: p.attribute, value: p.attribute === 'href' ? '/next' : null });

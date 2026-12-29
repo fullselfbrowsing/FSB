@@ -252,6 +252,10 @@ const FAULTS = [
   { id: 'back-left-to-chrome', file: EXECUTOR, find: "if (typeof globalThis.fsbStepThroughHistory === 'function') step =", replace: 'if (false) step =' },
   { id: 'no-page-before-taken-for-a-step', file: EXECUTOR, find: 'if (step.noEntry) {', replace: 'if (false) {' },
   { id: 'step-claimed-unseen', file: EXECUTOR, find: 'navigationTriggered: step.reported !== false,', replace: 'navigationTriggered: true,' },
+  // ---- a capability call the site or the network turned down ---------------------
+  { id: 'capability-failure-unexplained', file: TOOLS, find: "const why = name === 'invoke_capability' ? capabilityFailure(r) : '';", replace: "const why = '';" },
+  { id: 'capability-wait-unsaid', file: TOOLS, find: 'if (r.retryAfterMs > 0) parts.push(', replace: 'if (false) parts.push(' },
+  { id: 'capability-write-repeated-unchecked', file: TOOLS, find: 'if (failure.unsure) parts.push(', replace: 'if (false) parts.push(' },
   // ---- what a page read and the element list leave out ------------------------
   { id: 'read-note-dropped', file: TOOLS, find: "return noted(r, typeof r.text === 'string' ? r.text : '');", replace: "return typeof r.text === 'string' ? r.text : '';" },
   { id: 'snapshot-note-dropped', file: TOOLS, find: "return noted(r, r.snapshot || '');", replace: "return r.snapshot || '';" },
