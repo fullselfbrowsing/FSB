@@ -259,12 +259,17 @@
       lower.indexOf('enter the characters you see below') !== -1;
   }
 
-  function authRequired(payload) {
-    var lower = str(payload).toLowerCase();
-    return lower.indexOf('/ap/signin') !== -1 ||
-      lower.indexOf('authportal') !== -1 ||
-      lower.indexOf('sign in to view') !== -1 ||
-      lower.indexOf('signin-container') !== -1;
+  // An unclosed comment or element runs to the end of the page, as in a browser.
+  function withoutHiddenMarkup(payload) {
+    return str(payload).replace(
+      /<!--[\s\S]*?(?:-->|$)|<(script|style|template|textarea)\b[^>]*(?:>[\s\S]*?(?:<\/\1\s*>|$)|$)/gi, ' ');
+  }
+
+  // Ordinary pages link to /ap/signin and name it in scripts, so only a real sign-in page counts.
+  function authRequired(html) {
+    return /<form\b[^<>]*\baction=["'][^"']*\/ap\/signin\b/i.test(html)
+      || /\bid=["'](?:authportal[^"']*|signin-container)["']/i.test(html)
+      || /<title\b[^<>]*>\s*Amazon Sign-In\s*<\/title>/i.test(html);
   }
 
   function responseText(result, slug) {
@@ -284,7 +289,7 @@
   function guardedPageText(payload, slug) {
     if (!payload || payload.success === false) { return payload; }
     if (robotCheck(payload)) { return fallback(slug, 'amazon-robot-check'); }
-    if (authRequired(payload)) { return fallback(slug, 'amazon-auth-required'); }
+    if (authRequired(withoutHiddenMarkup(payload))) { return fallback(slug, 'amazon-auth-required'); }
     return payload;
   }
 
@@ -619,13 +624,9 @@
     var payload = responseText(result, slug);
     if (payload.success === false) { return payload; }
     if (typeof payload !== 'string') { return fallback(slug, 'amazon-orders-shape-mismatch'); }
-    var html = payload.replace(/<!--[\s\S]*?-->|<(script|style|template|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+    var html = withoutHiddenMarkup(payload);
     if (robotCheck(html)) { return fallback(slug, 'amazon-robot-check'); }
-    if (/<form\b[^>]*\baction=["'][^"']*\/ap\/signin\b/i.test(html)
-        || /\bid=["'](?:authportal[^"']*|signin-container)["']/i.test(html)
-        || /<title\b[^>]*>\s*Amazon Sign-In\s*<\/title>/i.test(html)) {
-      return fallback(slug, 'amazon-auth-required');
-    }
+    if (authRequired(html)) { return fallback(slug, 'amazon-auth-required'); }
 
     var cards = orderCards(html);
     if (!cards || (!cards.length && !emptyOrderHistory(html))) {

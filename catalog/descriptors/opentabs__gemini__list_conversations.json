@@ -8,7 +8,7 @@
     "see all my conversations in gemini",
     "list recent gemini conversations in gemini"
   ],
-  "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL.",
+  "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL, at most 200. truncated is true when the sidebar shows more.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

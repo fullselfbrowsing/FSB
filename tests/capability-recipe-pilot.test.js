@@ -1581,6 +1581,19 @@ test('Stripe and Cloudflare dashboard recipes retain read parity through the pac
     assert.equal(new URL(second.request.url).searchParams.get('starting_after'), 'cus_fixture_Page1');
     assert.equal(second.request.headers['stripe-livemode'], 'true');
     assert.equal(second.migrated.nextCursor, null);
+    // Accounts choose their own product and plan IDs.
+    for (const [slug, args, path] of [
+      ['stripe.get_product', { product_id: 'gold-plan' }, '/v1/products/gold-plan'],
+      ['stripe.get_price', { price_id: 'gold-monthly.v2' }, '/v1/prices/gold-monthly.v2'],
+      ['stripe.get_product', { product_id: 'gold plan/EU' }, '/v1/products/gold%20plan%2FEU']
+    ]) {
+      const { recipe, legacyHandler } = catalog.resolve(slug, stripeOrigin);
+      const { migrated, request } = await replayPair(recipe, legacyHandler.handler, args,
+        { id: Object.values(args)[0], object: slug.slice('stripe.get_'.length) }, stripeOrigin, { invoke });
+      assert.equal(migrated.success, true, path);
+      assert.equal(migrated.tier, 'T1b');
+      assert.equal(new URL(request.url).pathname, path);
+    }
     const cloudflareOrigin = 'https://dash.cloudflare.com';
     const cloudflare = catalog.resolve('cloudflare.list_zones', cloudflareOrigin);
     const next = await replayPair(cloudflare.recipe, cloudflare.legacyHandler.handler, { page: 2, per_page: 10 },
@@ -1601,6 +1614,9 @@ test('dashboard bootstrap fails closed on unsafe destinations, account changes, 
   const cases = [
     { recipe: stripe, url: 'https://api.stripe.com/v1/customers', calls: 0, failure: 'origin' },
     { recipe: stripe, url: stripe.origin + '/v1/refunds', calls: 0, failure: 'origin' },
+    { recipe: stripe, url: stripe.origin + '/v1/products/gold-plan/features', calls: 0, failure: 'origin' },
+    { recipe: stripe, url: stripe.origin + '/v1/products/gold%2F..%2F..%2Frefunds', calls: 0, failure: 'origin' },
+    { recipe: stripe, url: stripe.origin + '/v1/products/gold%252Fplan', calls: 0, failure: 'origin' },
     { recipe: stripe, url: stripe.origin + '/v1/customers?account=acct_FixtureOther', calls: 0, failure: 'origin' },
     { recipe: stripe, method: 'POST', calls: 0, failure: 'origin' },
     { recipe: cloudflare, args: { zone_id: 'bad%2Fsegment' }, calls: 0, failure: 'origin' },
@@ -5044,6 +5060,9 @@ test('Temporal page reads preserve namespace scope, projections, cursors and the
       pollers: [{ identity: 'fixture-worker', last_access_time: '', rate_per_second: 0, worker_version_capabilities_build_id: '' }],
       rate_limit_per_second: 12, rate_limit_source: 'FIXTURE'
     }, '/task-queues/fixture%20queue');
+    await replay('get_task_queue', { task_queue: 'payments:high' }, {}, {
+      pollers: [], rate_limit_per_second: 0, rate_limit_source: ''
+    }, '/task-queues/payments%3Ahigh');
     const workflowArgs = { workflow_id: 'fixture-flow', run_id: 'fixture+run' };
     const execution = {
       execution: { workflowId: workflowArgs.workflow_id, runId: workflowArgs.run_id },
@@ -5059,6 +5078,19 @@ test('Temporal page reads preserve namespace scope, projections, cursors and the
       state_transition_count: '0', first_run_id: '', execution_timeout: '0s', run_timeout: '0s', task_timeout: '10s',
       search_attributes: {}
     }, '/workflows/fixture-flow?execution.runId=fixture%2Brun');
+    for (const [id, segment] of [
+      ['nightly-report-2026-12-28T00:00:00Z', 'nightly-report-2026-12-28T00%3A00%3A00Z'],
+      ['orders/2026/12', 'orders%2F2026%2F12'],
+      ['team\\nightly;a=1?b#c', 'team%5Cnightly%3Ba%3D1%3Fb%23c'],
+      ['100%..done', '100%25..done']
+    ]) {
+      await replay('get_schedule', { schedule_id: id }, { schedule: {} }, {
+        schedule_id: id, workflow_type: '', workflow_id: '', task_queue: '', spec_summary: '', overlap_policy: '',
+        catchup_window: '', paused: false, notes: '', action_count: '0', recent_actions: [], next_action_times: []
+      }, '/schedules/' + segment);
+      await replay('get_workflow_history', { workflow_id: id }, { history: { events: [] } },
+        { events: [], next_page_token: '' }, '/workflows/' + segment + '/history?maximumPageSize=100');
+    }
 
     const query = 'WorkflowType="Fixture & É" AND ExecutionStatus="Running"';
     const filter = 'query=' + encodeURIComponent(query);
@@ -5115,7 +5147,7 @@ test('Temporal page reads preserve namespace scope, projections, cursors and the
     assert.equal((await invoke(historySlug, { workflow_id: '..' }, context)).code, 'RECIPE_SCHEMA_INVALID');
     assert.equal((await invoke(historySlug, { ...workflowArgs, page_size: 1001 }, context)).code, 'RECIPE_SCHEMA_INVALID');
     assert.equal((await invoke('temporal.count_workflows', { query: 'x'.repeat(16384) }, context)).code, 'RECIPE_SCHEMA_INVALID');
-    for (const schedule_id of ['.', '..', 'wrong/segment', 'wrong\\segment', 'wrong%2Fsegment', 'wrong:verb', 'wrong;param']) {
+    for (const schedule_id of ['.', '..', 'a/../b', 'a\\..\\b', '../b', 'wrong%2Fsegment', 'wrong%2e%2e', 'wrong%252F', 'wrong\nline', 'wrong\u007f']) {
       assert.equal((await invoke('temporal.get_schedule', { schedule_id }, context)).code, 'RECIPE_SCHEMA_INVALID');
     }
     assert.equal((await invoke(slug, { page_size: 201 }, context)).code, 'RECIPE_SCHEMA_INVALID');
@@ -5426,6 +5458,18 @@ test('Amazon product detail replays the legacy GET and projection through the pa
       assert.equal(failed.reason, reason);
       assert.equal(failed.data, undefined);
     }
+    // Most product pages carry this script and a sign-in link. Only a sign-in form, box or title is a sign-in page.
+    const signInMentions = '<a href="/ap/signin?openid.return_to=x">Sign in to view your lists</a>'
+      + '<!-- <form action="/ap/signin"> --><script>var authPortalLink = getAuthenticationPageURL(asin, hostname);'
+      + 'function getAuthenticationPageURL(asin, hostname) { return hostname + \'/ap/signin?asin=\' + asin; }'
+      + 'var box = \'<div id="authportal-main-section">\';</script>';
+    const signInPages = ['<form name="signIn" method="post" action="https://www.amazon.com/ap/signin"></form>',
+      '<div id="authportal-main-section"></div>', '<title dir="ltr">Amazon Sign-In</title>'];
+    assert.deepEqual((await run(signInMentions + productHtml)).migrated.data, migrated.data);
+    assert.equal((await run(signInMentions + plainHtml)).migrated.data.product.title, 'Fixture headphones');
+    for (const page of signInPages) {
+      assert.equal((await run(signInMentions + page + productHtml)).migrated.reason, 'amazon-auth-required', page);
+    }
     const forbidden = (await run(productHtml, { status: 403 })).migrated;
     assert.equal(forbidden.success, false);
     assert.equal(forbidden.data, undefined);
@@ -5470,6 +5514,25 @@ test('Amazon product detail replays the legacy GET and projection through the pa
     const defaults = await replaySearch({ query: 'tea', category: '', sort: 'relevance' });
     assert.equal(defaults.request.url, origin + '/s?k=tea');
     assert.equal(defaults.migrated.data.total_results, 2);
+    assert.deepEqual((await replaySearch(searchArgs, signInMentions + results)).migrated.data, projected.migrated.data);
+    for (const page of signInPages) {
+      assert.equal((await replaySearch(searchArgs, page + results)).migrated.reason, 'amazon-auth-required', page);
+    }
+    // An unclosed tag runs to the end of the page. Looking for its end from every start would take minutes.
+    for (const opener of ['<!-- ', '<script>', '<script ', '<form ']) {
+      const started = performance.now();
+      const unclosed = await replaySearch(searchArgs, results + opener.repeat(Math.ceil(1024 * 1024 / opener.length)));
+      assert.deepEqual(unclosed.migrated.data, projected.migrated.data, opener);
+      assert.ok(performance.now() - started < 10000, opener);
+    }
+    const track = catalog.resolve('amazon.track_order', origin).handler;
+    const tracked = text => track.handle({ order_id: '111-2222222-3333333' }, { ...ctx,
+      executeBoundSpec: async () => ({ success: true, status: 200, text }) });
+    const orderPage = '<div>Order # 111-2222222-3333333</div><div>Delivered Monday, June 22</div>';
+    assert.equal((await tracked(signInMentions + orderPage)).success, true);
+    for (const page of signInPages) {
+      assert.equal((await tracked(page + orderPage)).reason, 'amazon-auth-required', page);
+    }
     assert.equal((await replaySearch(searchArgs, '<h1>Robot Check</h1>')).migrated.reason, 'amazon-robot-check');
     assert.equal((await replaySearch(searchArgs, results, { status: 403 })).migrated.success, false);
     assert.equal(interpretRecipe(search.recipe, { query: ' ' }, opts).success, false);

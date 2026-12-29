@@ -10,13 +10,13 @@
     "gemini.list_conversations": {
       "reason": "The recipe reads the selected Gemini document and its rendered chat content.",
       "changes": {
-        "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL."
+        "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL, at most 200. truncated is true when the sidebar shows more."
       }
     },
     "gemini.get_conversation": {
       "reason": "The recipe reads the selected Gemini document and its rendered chat content.",
       "changes": {
-        "description": "Read visible prompt and response pairs from the open Gemini conversation. An optional conversation ID must match the open chat.",
+        "description": "Read prompt and response pairs from the open Gemini conversation, oldest first. It reads only the turns the page has loaded, and returns at most the newest 50. truncated is true when it left out older loaded turns or cut a long message. An optional conversation ID must match the open chat.",
         "params": {
           "type": "object",
           "properties": {

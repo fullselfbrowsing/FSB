@@ -702,6 +702,12 @@
         }
       }
 
+      function safePathSegment(value) {
+        var decoded = decodeURIComponent(value);
+        return !/%(?:25|2e|2f|5c)/i.test(decoded)
+          && !decoded.split(/[\/\\]/).some(function (part) { return part === '.' || part === '..'; });
+      }
+
       function dashboardQuery(path) {
         if (ynabRead) { return path === '/api/v2/user' ? [] : null; }
         if (dashboardRead === 'calendly') {
@@ -728,12 +734,7 @@
 
           var blog = /^\/api\/v2\/blog\/([^/]+)\/(blocks|followers|following|info|likes|notifications|notes|posts)(?:\/([^/]+))?$/.exec(path);
           if (!blog || (blog[3] && blog[2] !== 'posts')) { return null; }
-          var validSegment = function (value) {
-            var decoded = decodeURIComponent(value);
-            return !/%(?:25|2e|2f|5c)/i.test(decoded)
-              && !decoded.split(/[\/\\]/).some(function (part) { return part === '.' || part === '..'; });
-          };
-          if (!validSegment(blog[1]) || (blog[3] && !validSegment(blog[3]))) { return null; }
+          if (!safePathSegment(blog[1]) || (blog[3] && !safePathSegment(blog[3]))) { return null; }
           if (blog[3]) {
             if (blog[3] === 'draft') { return ['npf', 'before_id']; }
             if (blog[3] === 'queue') { return ['limit', 'offset', 'npf']; }
@@ -756,8 +757,9 @@
           return null;
         }
         if (path === '/v1/account' || path === '/v1/balance') { return []; }
-        var match = /^\/v1\/(balance_transactions|customers|events|invoices|payment_intents|prices|products|subscriptions)(?:\/([A-Za-z0-9_]+))?$/.exec(path);
-        if (!match) { return null; }
+        var match = /^\/v1\/(balance_transactions|customers|events|invoices|payment_intents|prices|products|subscriptions)(?:\/([^/]+))?$/.exec(path);
+        // Accounts choose their own product and plan IDs, such as gold-plan.
+        if (!match || (match[2] && !safePathSegment(match[2]))) { return null; }
         if (match[2] === 'search') {
           return ['customers', 'invoices', 'payment_intents', 'subscriptions'].includes(match[1]) ? ['limit', 'query'] : null;
         }
@@ -1682,7 +1684,7 @@
           return fallback('gemini-open-conversation-page');
         }
 
-        function visibleText(node, limit) {
+        function visibleText(node) {
           if (!node || node.closest('[hidden], [aria-hidden="true"], [inert]') || !node.getClientRects().length) {
             return '';
           }
@@ -1697,7 +1699,7 @@
             element = element.parentElement;
           }
           if (element) { return ''; }
-          return String(node.innerText || '').trim().slice(0, limit);
+          return String(node.innerText || '').trim();
         }
 
         if (action === 'list_conversations') {
@@ -1705,8 +1707,9 @@
           var links = document.querySelectorAll('a[data-test-id="conversation"][href]');
           var conversations = [];
           var seen = new Set();
-          for (var i = 0; i < links.length && i < 200 && conversations.length < 50; i++) {
-            var title = visibleText(links[i], 256);
+          var moreChats = false;
+          for (var i = 0; i < links.length; i++) {
+            var title = visibleText(links[i]).slice(0, 256);
             if (!title) { continue; }
             var url;
             try { url = new URL(links[i].getAttribute('href'), origin); } catch (_err) { continue; }
@@ -1717,11 +1720,12 @@
                 || seen.has(route[2])) { continue; }
             var chatUrl = new URL((active[1] || '') + '/app/' + route[2], origin);
             if (account) { chatUrl.searchParams.set('authuser', account); }
+            if (conversations.length === 200) { moreChats = true; break; }
             seen.add(route[2]);
             conversations.push({ id: route[2], title: title, url: chatUrl.href });
           }
           return conversations.length
-            ? { success: true, status: 200, data: { conversations: conversations } }
+            ? { success: true, status: 200, data: { conversations: conversations, truncated: moreChats } }
             : fallback('gemini-visible-conversations-unavailable');
         }
 
@@ -1734,25 +1738,34 @@
           var userSelector = '.query-text, .user-query, [data-test-id="user-message"]';
           var modelSelector = '.model-response-text, .response-container-content, [data-test-id="model-response"]';
           var nodes = history.querySelectorAll(userSelector + ', ' + modelSelector);
+          // Read from the newest turn back, so the limits drop the oldest turns.
           var messages = [];
-          var prompt = '';
-          for (var j = 0; j < nodes.length && j < 200 && messages.length < 25; j++) {
+          var response = '';
+          var room = 200000;
+          var truncated = false;
+          for (var j = nodes.length - 1; j >= 0; j--) {
             var node = nodes[j];
             var isUser = node.matches(userSelector);
             if (node.querySelector(isUser ? userSelector : modelSelector)) { continue; }
-            var message = visibleText(node, 2048);
+            var message = visibleText(node);
             if (!message) { continue; }
+            // A prompt completes the turn of a waiting answer. Anything else starts a new turn.
+            if (!(isUser && response) && messages.length + (response ? 1 : 0) === 50) { truncated = true; break; }
+            var kept = message.slice(0, 20000);
+            if (kept.length > room) { truncated = true; break; }
+            if (kept.length < message.length) { truncated = true; }
+            room -= kept.length;
             if (isUser) {
-              if (prompt) { messages.push({ prompt: prompt, response: '' }); }
-              prompt = message;
+              messages.unshift({ prompt: kept, response: response });
+              response = '';
             } else {
-              messages.push({ prompt: prompt, response: message });
-              prompt = '';
+              if (response) { messages.unshift({ prompt: '', response: response }); }
+              response = kept;
             }
           }
-          if (prompt && messages.length < 25) { messages.push({ prompt: prompt, response: '' }); }
+          if (response) { messages.unshift({ prompt: '', response: response }); }
           return messages.length
-            ? { success: true, status: 200, data: { conversation_id: active[2], messages: messages } }
+            ? { success: true, status: 200, data: { conversation_id: active[2], messages: messages, truncated: truncated } }
             : fallback('gemini-visible-conversation-unavailable');
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gemini-page-read-action' });
@@ -4557,9 +4570,12 @@
           return '';
         }
       }
+      // Temporal IDs often hold colons and slashes, and the caller encodes them. Refuse only text
+      // that could still change the path after a server decodes it.
       function temporalSafeResource(value) {
-        return typeof value === 'string' && value.length && value !== '.' && value !== '..'
-          && !/[\/\\%?#:;\u0000-\u001f\u007f]/.test(value);
+        return typeof value === 'string' && value.length > 0
+          && !/[\u0000-\u001f\u007f]|%(?:25|2e|2f|5c)/i.test(value)
+          && !value.split(/[\/\\]/).some(function (part) { return part === '.' || part === '..'; });
       }
       async function temporalScopedApi(namespace, path, pairs, project) {
         var origin = 'https://' + namespace + '.web.tmprl.cloud';

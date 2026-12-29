@@ -315,12 +315,51 @@ async function runGeminiVisiblePageCases(F) {
     };
     const current = await F.executeBoundPageRead(request, 46);
     check(isolated && current.success && current.data.conversation_id === 'current'
-      && JSON.stringify(current.data.messages) === JSON.stringify([{ prompt: 'Question', response: 'Visible answer' }]),
+      && JSON.stringify(current.data.messages) === JSON.stringify([{ prompt: 'Question', response: 'Visible answer' }])
+      && current.data.truncated === false,
       'Gemini reads visible matching conversation data in an isolated script');
     const listing = await F.capabilityPageReadInPage({ ...request, action: 'list_conversations' });
     check(listing.success && listing.data.conversations.length === 1
-      && listing.data.conversations[0].url === tabUrl,
+      && listing.data.conversations[0].url === tabUrl && listing.data.truncated === false,
       'Gemini lists visible links in the selected account scope');
+    const links = count => Array.from({ length: count }, (_, i) => node('Chat ' + i, { href: '/app/chat' + i }));
+    const listChats = nodes => {
+      globalThis.document.querySelectorAll = () => nodes;
+      return F.capabilityPageReadInPage({ ...request, action: 'list_conversations' });
+    };
+    const everyChat = await listChats([...links(200), ...links(1), node('Hidden', { href: '/app/hidden', hidden: true })]);
+    check(everyChat.data.conversations.length === 200 && everyChat.data.truncated === false,
+      'Gemini lists 200 chats without a cut mark when only repeated or hidden links follow');
+    const manyChats = await listChats(links(201));
+    check(manyChats.data.conversations.length === 200 && manyChats.data.conversations[0].id === 'chat0'
+      && manyChats.data.truncated === true, 'Gemini says when the sidebar shows more than 200 chats');
+
+    const readChat = nodes => {
+      globalThis.document.querySelector = () => ({ querySelectorAll: () => nodes });
+      return F.capabilityPageReadInPage(request);
+    };
+    const turns = (count, size = 0) => Array.from({ length: count }, (_, i) =>
+      [node('Q' + i + 'q'.repeat(size), { user: true }), node('A' + i + 'a'.repeat(size))]).flat();
+    const wholeChat = await readChat([node('Hidden', { user: true, hidden: true }), ...turns(50)]);
+    check(wholeChat.data.messages.length === 50 && wholeChat.data.truncated === false,
+      'Gemini returns 50 turns without a cut mark');
+    const longChat = await readChat(turns(60));
+    check(longChat.data.messages.length === 50 && longChat.data.truncated === true
+      && JSON.stringify([longChat.data.messages[0], longChat.data.messages[49]])
+        === JSON.stringify([{ prompt: 'Q10', response: 'A10' }, { prompt: 'Q59', response: 'A59' }]),
+      'Gemini keeps the newest 50 turns in order and says that older ones were left out');
+    const unpaired = await readChat([node('A0'), node('Q1', { user: true }), node('Q2', { user: true }), node('A2'), node('A3'),
+      node('Q4', { user: true })]);
+    check(JSON.stringify(unpaired.data.messages) === JSON.stringify([{ prompt: '', response: 'A0' }, { prompt: 'Q1', response: '' },
+      { prompt: 'Q2', response: 'A2' }, { prompt: '', response: 'A3' }, { prompt: 'Q4', response: '' }]),
+      'Gemini keeps prompts and answers that have no partner');
+    const longMessage = await readChat([node('Question', { user: true }), node('a'.repeat(20001))]);
+    check(longMessage.data.messages[0].response.length === 20000 && longMessage.data.truncated === true,
+      'Gemini says when it cut a long message');
+    const heavyChat = await readChat(turns(20, 14998));
+    check(heavyChat.data.messages.at(-1).prompt.startsWith('Q19') && heavyChat.data.truncated === true
+      && heavyChat.data.messages.map(turn => turn.prompt + turn.response).join('').length <= 200000,
+      'Gemini drops the oldest turns of a chat with too much text');
     const wrong = await F.capabilityPageReadInPage({ ...request, args: { conversation_id: 'different' } });
     check(wrong.success === false && wrong.reason === 'gemini-open-requested-conversation',
       'Gemini asks for the requested conversation without reading the open conversation');
