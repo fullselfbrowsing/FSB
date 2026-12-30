@@ -100,13 +100,13 @@ All of them ran again on the code as it is committed after the second look.
 | M1 `node spike/check.mjs` | exit 0 | under 1 s |
 | M2 `node --test spike/test/*.test.mjs` | 208 passed, 0 failed, on this Mac's Node and on Node 20.20.2 | about 83 s |
 | M3, M4, M5, M6 | ok | under 10 s each |
-| M7 `checks.mjs m7 --script rehearsal` | ok, 38 lines | about 305 s |
-| M8 `checks.mjs m8` | ok | about 130 s |
+| M7 `checks.mjs m7 --script rehearsal` | ok, 38 lines | 305 and 351 s |
+| M8 `checks.mjs m8` | ok | 128 and 186 s |
 | M9 `render.mjs --check` | exit 0 | under 1 s |
 
 ## What the simulator answered
 
-From the last rehearsal. **None of it is evidence for a row.** It shows that the code runs, and what the phone half has to watch.
+From the first of the two rehearsals on this code. **None of it is evidence for a row.** It shows that the code runs, and what the phone half has to watch.
 
 **S4 and S9, on the fixture's screen of 600 rows (1,215 nodes)**
 
@@ -284,4 +284,4 @@ None.
 
 ## Self-Check: PASSED
 
-The ten created files are there, the six commits of the tasks, the twelve after the review and the two after the second look are in the log, and the numbers above are from the results files of the last runs, where nothing else is said.
+The ten created files are there, the six commits of the tasks, the twelve after the review and the two after the second look are in the log, and the numbers above are from the results files of those runs, where nothing else is said.
