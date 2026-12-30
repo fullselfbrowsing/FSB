@@ -72,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/id/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="Penyiapan FSB: aktifkan FSB di setelan Android, pindai kode dari agen Anda, izinkan penyambungan, dan selesai." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/id/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/id/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/id/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/id/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/id/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/id/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/id/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/id/android-setup-light.avif">
+    <img src="docs/assets/id/android-setup-still-light.webp" alt="Penyiapan FSB: aktifkan FSB di setelan Android, pindai kode dari agen Anda, izinkan penyambungan, dan selesai." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/id/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="Dari layar utama, agen membuka jam, memulai timer sepuluh menit, lalu kembali ke layar utama. Cahaya oranye dan indikator status FSB menampilkan setiap langkah." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/id/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/id/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/id/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/id/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/id/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/id/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/id/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/id/android-demo-light.avif">
+    <img src="docs/assets/id/android-demo-still-light.webp" alt="Dari layar utama, agen membuka jam, memulai timer sepuluh menit, lalu kembali ke layar utama. Cahaya oranye dan indikator status FSB menampilkan setiap langkah." width="220" hspace="8"></picture></a>
   <br>
   Agen Anda mengetuk dan mengetik di aplikasi Anda sendiri. Sentuh layar dan agen akan berhenti sejenak.<br>
   <a href="https://full-selfbrowsing.com/id/android"><strong>Dapatkan aplikasi Android</strong></a>
@@ -264,7 +264,7 @@ Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan** aplikasi, ny
 
 Ponsel itu milik Anda, jadi pengamannya berjalan di ponsel, di tempat model yang tertipu tidak bisa menyetujuinya.
 
-- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel.
+- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel. Hanya Anda yang bisa meniadakannya, termasuk untuk kartu tersimpan: aktifkan **Lewati izin** di Setelan. Setelah itu hanya aplikasi yang Nonaktif yang tetap diblokir.
 - **Anda memutuskan per aplikasi.** Di **Proteksi**, setiap aplikasi disetel ke Otomatis, Tanya, atau Nonaktif, dan aplikasi yang belum Anda setel mengikuti default pilihan Anda. Awalnya semua aplikasi Otomatis kecuali aplikasi autentikator, jadi setel dulu bank, email, dan pesan ke Nonaktif atau Tanya jika Anda ingin aplikasi itu tidak tersentuh. Aplikasi yang Nonaktif atau Tanya tetap bisa memperlihatkan notifikasinya kepada agen di panel notifikasi.
 - **Matikan.** Ketuk **Matikan** di aplikasi atau notifikasinya, atau tekan volume turun tiga kali dengan cepat. Penyambungan berakhir dan layanan dinonaktifkan.
 - **Terkunci berarti terkunci.** Panggilan yang memerlukan ponsel saat terkunci ditolak, dan agen diberi tahu alasannya. Anda bisa membiarkan FSB membangunkan dan membuka kunci ponsel untuknya: aktifkan **Izinkan agen membangunkan ponsel** di Setelan, yang lebih dulu meminta PIN layar kunci Anda.

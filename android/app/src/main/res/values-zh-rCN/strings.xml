@@ -276,7 +276,7 @@
     <string name="player_did_more">之后还有更多操作</string>
     <string name="player_did_login">填写了已保存的登录信息</string>
     <string name="player_did_card">填写了已保存的付款方式</string>
-    <string name="player_did_capability">使用了已批准的应用功能</string>
+    <string name="player_did_capability">使用了应用功能</string>
     <string name="player_did_send">点按了“发送”</string>
     <string name="player_did_chat_view">打开或更改了聊天视图</string>
     <string name="player_did_chat">与聊天进行了交互</string>
@@ -290,13 +290,15 @@
     <string name="safeguard_default_title">未设置的应用的默认值</string>
     <string name="safeguard_default_body">代理如何对待你未设置的应用。“自动”允许它使用应用。“关闭”会一直阻止，直到你更改。“询问”会保留每个请求，直到你授予。</string>
     <string name="safeguard_default_hint">标有“敏感”的应用（如银行、邮件和密码管理器）与其他应用一样遵循此默认值。如不想让代理使用，请在下方将其设为“关闭”或“询问”。身份验证器应用不遵循此默认值：在你于下方设置之前，它们为“关闭”。</string>
+    <string name="safeguard_bypass">“设置”中的“绕过权限”已开启：“询问”按“自动”处理，只有“关闭”会阻止代理。</string>
     <string name="safeguard_pending_title">待处理请求</string>
     <string name="safeguard_pending_body">等待你决定的请求。“授予”会将应用设为“自动”，代理可以重试。“拒绝”会清除请求。</string>
     <string name="safeguard_pending_empty">没有待处理的请求。当代理请求使用设为“询问”的应用时，会显示在这里。</string>
     <string name="safeguard_no_longer_pending">该请求已不再待处理</string>
     <string name="safeguard_apps_title">应用</string>
     <string name="safeguard_authenticator_hint">身份验证器应用起初为“关闭”，因为其验证码可用于登录你的其他账号。将此应用设为“询问”或“自动”，代理才能使用。</string>
-    <string name="safeguard_system_hint">Android 自身的屏幕。它不遵循上方的默认值，在你于此设置之前保持“自动”。处于“自动”时，代理在此处的每次点按都需要你在手机上批准。</string>
+    <string name="safeguard_system_hint">Android 自身的屏幕。它不遵循上方的默认值，在你于此设置之前保持“自动”。</string>
+    <string name="safeguard_system_asks">处于“自动”时，代理在此处的每次点按都需要你在手机上批准。</string>
     <string name="safeguard_audit_title">审计日志</string>
     <string name="safeguard_audit_body">代理在此手机上的访问记录：拒绝、批准、功能调用、保险库填写，以及你的授予和拒绝。它绝不包含输入的内容或屏幕上显示的内容。</string>
     <string name="safeguard_audit_empty">尚无审计条目。</string>
@@ -427,6 +429,11 @@
     <string name="settings_models_failed">无法加载模型</string>
     <string name="settings_approval">批准时限</string>
     <string name="settings_approval_hint">你未及时批准的操作会被拒绝。银行卡付款和功能有各自的时限。</string>
+    <string name="settings_bypass">绕过权限</string>
+    <string name="settings_bypass_note">代理无需询问你即可操作。设为“关闭”的应用仍被阻止。</string>
+    <string name="settings_bypass_ask">允许代理不经询问直接操作？</string>
+    <string name="settings_bypass_hint">发送、购买、使用已保存的卡片、删除、安装以及更改权限和账号都无需你批准，在由 FSB 自行解锁的手机上也是如此。设为“询问”的应用按“自动”处理。在“防护”中设为“关闭”的应用仍被阻止。</string>
+    <string name="settings_bypass_on">开启</string>
     <string name="settings_screenshot">屏幕截图清晰度</string>
     <string name="settings_screenshot_hint">“标准”短边最高 720 px，“更清晰”最高 1080 px。对于能读取高分辨率图片的模型，“更清晰”消耗的 Token 约为两倍。</string>
     <string name="settings_price_as">计价模型</string>

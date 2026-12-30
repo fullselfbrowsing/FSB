@@ -30,8 +30,8 @@ class AgentSettingsTest {
 
     private val writable = listOf("theme", "pillPosition", "highlights", "ripples", "screenshotPx")
     private val owners = listOf(
-        "recording", "reconnect", "retentionDays", "storageMb", "volumeKill", "approvalSeconds", "wakeForAgent",
-        "privacyScreen", "autoUnlock", "usageReports", "failureReports", "replayPx", "changeReports", "debugMode", "autoUpdate",
+        "recording", "reconnect", "retentionDays", "storageMb", "volumeKill", "approvalSeconds", "bypassPermissions",
+        "wakeForAgent", "privacyScreen", "autoUnlock", "usageReports", "failureReports", "replayPx", "changeReports", "debugMode", "autoUpdate",
         "appRules",
     )
 
@@ -143,6 +143,18 @@ class AgentSettingsTest {
         assertTrue((write("privacyScreen").payload["recoveryHint"] as String).endsWith("under Settings."))
         assertTrue((write("autoUnlock").payload["recoveryHint"] as String).endsWith("under Vault."))
         assertTrue("nothing was stored", files.values.all { it.all.isEmpty() })
+    }
+
+    @Test
+    fun theAgentSeesBypassPermissionsAndCannotTurnItOnOrOff() {
+        // Quick task 261228-03e: an agent that could turn it on would answer its own approvals.
+        assertEquals(false, read("bypassPermissions").payload["value"])
+        assertEquals("SETTING_READ_ONLY", write("bypassPermissions", "true").errorCode)
+        assertFalse(PhoneSettings.bypass(context))
+        PhoneSettings(bypassPermissions = true).save(context)
+        assertEquals(true, read("bypassPermissions").payload["value"])
+        assertEquals("SETTING_READ_ONLY", write("bypassPermissions", "false").errorCode)
+        assertTrue(PhoneSettings.bypass(context))
     }
 
     @Test

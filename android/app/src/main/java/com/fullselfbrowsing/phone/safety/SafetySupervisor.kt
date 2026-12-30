@@ -7,9 +7,14 @@ class SafetySupervisor(
     private val access: (String) -> String? = AppAccess::answer,
     /** Every access refusal: package, tool, code and effect kind. An app_ask queues a request. */
     private val onRefusal: (String, String, String, String) -> Unit = AppAccess::noteRefusal,
+    /** Bypass permissions, read at each use: whether the owner lets the agent act without asking (quick task 261228-03e). */
+    private val bypass: () -> Boolean = { false },
 ) {
     @Volatile var selfDisabled: Boolean = false
     @Volatile var onInjectionBlocked: () -> Unit = {}
+
+    /** Whether nothing waits for the owner now. The approvals outside [decide] ask this: a web address, an option, a card. */
+    val bypassing: Boolean get() = bypass()
 
     /**
      * What the check of some text ([InjectionHook]) refuses a call with, or null when it is clear. Only a clear attack
@@ -73,6 +78,10 @@ class SafetySupervisor(
                 gate.clearApproval()
                 return Decision.refuse("otp_refused")
             }
+            if (!stands(action)) {
+                gate.clearApproval()
+                return Decision.refuse("confirmation_target_changed")
+            }
             gate.consumeApproval(action.tool, action.packageName, action.ref)
             if (isMutating(action.tool)) sink()
             return Decision.approved()
@@ -97,8 +106,13 @@ class SafetySupervisor(
         if (node != null && isFill(action.tool) && PasswordMask.matchesOtp(node)) {
             return Decision.refuse("otp_refused")
         }
-        val effect = action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)
+        val effect = effectOf(action)
         if (effect != Effect.Ordinary) {
+            // Bypass permissions skips the question and nothing else: every refusal above has had its turn.
+            if (bypassing) {
+                if (isMutating(action.tool)) sink()
+                return Decision.bypassed(effect)
+            }
             // The package installer's buttons also update and uninstall, so its own sheet names all three.
             val screenInstall = action.effect == null && effect == Effect.Install && screenEffect(action) == Effect.Install
             val description = action.confirmationDetails ?: when (effect) {
@@ -110,11 +124,25 @@ class SafetySupervisor(
                 Effect.PermissionGrant -> "Allow this permission change?"
                 else -> "Review the requested action on your phone."
             }
-            gate.open(action.tool, action.packageName, action.ref, description, effect)
+            val words = EffectClassifier.words(action.nodeLabel, action.node?.control, action.tool)
+            gate.open(action.tool, action.packageName, action.ref, description, effect, words)
             return Decision.refuse("confirmation_pending")
         }
         if (isMutating(action.tool)) sink()
         return Decision.allow()
+    }
+
+    /**
+     * Whether the owner's yes is for [action] as it is now: the same call in the same app and, for a press, the same kind
+     * of thing by the same words. A menu that closed, a list that moved or a button that says something else by now would
+     * get a yes the owner gave to what was there before.
+     */
+    fun stands(action: PhoneAction): Boolean {
+        if (!gate.matches(action.tool, action.packageName, action.ref)) return false
+        val approved = gate.approvedEffect
+        if (action.tool !in EffectClassifier.PRESSES || approved == null) return true
+        return approved == effectOf(action) &&
+            gate.approvedWords?.let { EffectClassifier.says(it, action.nodeLabel, action.node?.control, action.tool) } != false
     }
 
     fun exposesConfirmedParameter(): Boolean = false
@@ -167,10 +195,13 @@ class SafetySupervisor(
     private fun leavingKey(action: PhoneAction): Boolean =
         action.tool == "keyPress" && (action.params["key"] as? String)?.lowercase() in LEAVE_KEYS
 
+    /** What [action] does: as its own frame says, by the system screen it touches, or by the words on what it presses. */
+    private fun effectOf(action: PhoneAction): Effect =
+        action.effect ?: screenEffect(action) ?: EffectClassifier.of(action.nodeLabel, action.node?.control, action.tool)
+
     /** Only the kind of effect, never the label it was read from. */
     private fun effectName(action: PhoneAction): String =
-        if (!isMutating(action.tool)) "read"
-        else (action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)).name.lowercase()
+        if (!isMutating(action.tool)) "read" else effectOf(action).name.lowercase()
 
     companion object {
         /** The code for text the check is unsure about. The call is refused and the agent stays on. */
@@ -249,15 +280,18 @@ class PhoneAction(
 )
 
 /**
- * [approved] is true only when this decision consumed the owner's approval for the action (ConfirmationGate.matches),
- * so the executor can let that one dispatch touch the system screen it was approved for (review CR-02 of quick task
- * 261216-pn4).
+ * [approved] is true only when this decision consumed the owner's approval for the action (ConfirmationGate.matches), or
+ * when Bypass permissions stood in for it, so the executor can let that one dispatch touch the system screen it was
+ * approved for (review CR-02 of quick task 261216-pn4). [bypassed] is the effect the owner would then have been asked
+ * about, for the audit row. It is null for every other decision.
  */
-class Decision(val code: String, val success: Boolean, val approved: Boolean = false) {
+class Decision(val code: String, val success: Boolean, val approved: Boolean = false, val bypassed: Effect? = null) {
     companion object {
         fun allow() = Decision("allow", true)
         /** An action the owner approved on the phone, let through once. */
         fun approved() = Decision("allow", true, approved = true)
+        /** An action with [effect] that Bypass permissions let through unasked. */
+        fun bypassed(effect: Effect) = Decision("allow", true, approved = true, bypassed = effect)
         fun refuse(code: String) = Decision(code, false)
     }
 }

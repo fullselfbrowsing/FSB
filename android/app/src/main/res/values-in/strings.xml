@@ -276,7 +276,7 @@
     <string name="player_did_more">Ada tindakan lain setelahnya</string>
     <string name="player_did_login">Mengisi login tersimpan</string>
     <string name="player_did_card">Mengisi metode pembayaran tersimpan</string>
-    <string name="player_did_capability">Memakai kemampuan aplikasi yang disetujui</string>
+    <string name="player_did_capability">Memakai kemampuan aplikasi</string>
     <string name="player_did_send">Mengetuk Kirim</string>
     <string name="player_did_chat_view">Membuka atau mengubah tampilan chat</string>
     <string name="player_did_chat">Berinteraksi dengan chat</string>
@@ -290,13 +290,15 @@
     <string name="safeguard_default_title">Default untuk aplikasi yang belum Anda setel</string>
     <string name="safeguard_default_body">Cara agen memperlakukan aplikasi yang belum Anda setel. Otomatis membiarkan agen memakainya. Nonaktif menutupnya sampai Anda mengubahnya. Tanya menahan setiap permintaan sampai Anda memberi izin.</string>
     <string name="safeguard_default_hint">Aplikasi bertanda Sensitif, seperti perbankan, email, dan pengelola kata sandi, mengikuti default ini seperti aplikasi lain. Setel ke Nonaktif atau Tanya di bawah untuk menutupnya dari agen. Aplikasi autentikator tidak mengikutinya: awalnya Nonaktif sampai Anda menyetelnya di bawah.</string>
+    <string name="safeguard_bypass">Lewati izin aktif di Setelan: Tanya bekerja seperti Otomatis, dan hanya Nonaktif yang menutup aplikasi dari agen.</string>
     <string name="safeguard_pending_title">Permintaan tertunda</string>
     <string name="safeguard_pending_body">Permintaan yang menunggu keputusan Anda. Berikan izin menyetel aplikasi ke Otomatis, dan agen dapat mencoba lagi. Tolak menghapus permintaan.</string>
     <string name="safeguard_pending_empty">Tidak ada permintaan tertunda. Saat agen meminta memakai aplikasi yang disetel ke Tanya, permintaannya muncul di sini.</string>
     <string name="safeguard_no_longer_pending">Permintaan tidak lagi tertunda</string>
     <string name="safeguard_apps_title">Aplikasi</string>
     <string name="safeguard_authenticator_hint">Aplikasi autentikator awalnya Nonaktif karena kodenya dapat membuka akun Anda yang lain. Setel yang ini ke Tanya atau Otomatis agar agen dapat memakainya.</string>
-    <string name="safeguard_system_hint">Layar milik Android sendiri. Layar ini tidak mengikuti default di atas dan tetap Otomatis sampai Anda menyetelnya di sini. Selama Otomatis, setiap ketukan agen di sini menunggu persetujuan Anda di ponsel.</string>
+    <string name="safeguard_system_hint">Layar milik Android sendiri. Layar ini tidak mengikuti default di atas dan tetap Otomatis sampai Anda menyetelnya di sini.</string>
+    <string name="safeguard_system_asks">Selama Otomatis, setiap ketukan agen di sini menunggu persetujuan Anda di ponsel.</string>
     <string name="safeguard_audit_title">Log audit</string>
     <string name="safeguard_audit_body">Catatan akses agen di ponsel ini: penolakan, persetujuan, panggilan kemampuan, pengisian dari brankas, serta izin dan penolakan Anda. Catatan ini tidak pernah memuat apa yang diketik atau yang tampil di layar.</string>
     <string name="safeguard_audit_empty">Belum ada entri audit.</string>
@@ -427,6 +429,11 @@
     <string name="settings_models_failed">Tidak dapat memuat model</string>
     <string name="settings_approval">Batas waktu persetujuan</string>
     <string name="settings_approval_hint">Tindakan yang tidak Anda setujui tepat waktu akan ditolak. Pembayaran kartu dan kemampuan memiliki batas sendiri.</string>
+    <string name="settings_bypass">Lewati izin</string>
+    <string name="settings_bypass_note">Agen bertindak tanpa bertanya kepada Anda. Aplikasi yang disetel ke Nonaktif tetap diblokir.</string>
+    <string name="settings_bypass_ask">Izinkan agen bertindak tanpa bertanya?</string>
+    <string name="settings_bypass_hint">Pengiriman, pembelian, pemakaian kartu tersimpan, penghapusan, pemasangan, serta perubahan izin dan akun berjalan tanpa persetujuan Anda, bahkan di ponsel yang kuncinya dibuka sendiri oleh FSB. Aplikasi yang disetel ke Tanya bekerja seperti Otomatis. Aplikasi yang disetel ke Nonaktif di Proteksi tetap diblokir.</string>
+    <string name="settings_bypass_on">Aktifkan</string>
     <string name="settings_screenshot">Detail tangkapan layar</string>
     <string name="settings_screenshot_hint">Standar hingga 720 px di sisi pendek, Lebih tajam hingga 1080 px. Lebih tajam memakai token sekitar dua kali lipat pada model yang membaca gambar beresolusi tinggi.</string>
     <string name="settings_price_as">Hitung harga sebagai</string>

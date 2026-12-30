@@ -67,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Desde la pantalla de inicio, un agente abre el reloj, inicia un temporizador de diez minutos y vuelve al inicio. El brillo naranja y el indicador de estado de FSB muestran cada paso." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/es/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/es/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/es/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/es/android-demo-light.avif">
+    <img src="../docs/assets/es/android-demo-still-light.webp" alt="Desde la pantalla de inicio, un agente abre el reloj, inicia un temporizador de diez minutos y vuelve al inicio. El brillo naranja y el indicador de estado de FSB muestran cada paso." width="220">
   </picture>
 </p>
 
@@ -440,7 +440,7 @@ Solo el 7227 está abierto a tu red. Acepta direcciones privadas y solo está ab
 
 El teléfono es tuyo, así que las protecciones funcionan en el teléfono, donde un modelo engañado no puede aprobarlas.
 
-- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono.
+- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono. Solo tú puedes quitar esa espera, también para las tarjetas guardadas: activa **Omitir permisos** en Ajustes. Entonces solo siguen bloqueadas las apps en Desactivado.
 - **Tú decides app por app.** En **Protección**, cada app está en Auto, Preguntar o Desactivado, y una app que no hayas configurado sigue el valor predeterminado que elijas. De entrada, todas las apps están en Auto salvo las de autenticación, así que pon primero tu banco, tu correo y tus mensajes en Desactivado o Preguntar si quieres dejarlos fuera. Una app en Desactivado o Preguntar aún puede mostrar sus notificaciones al agente en el panel de notificaciones.
 - **Toca para pausar.** Toca la pantalla y el agente espera hasta que elijas **Reanudar agente**.
 - **Terminar.** Toca **Terminar** en la app o en su notificación, o pulsa bajar volumen tres veces seguidas. Eso acaba con la vinculación y desactiva el servicio.

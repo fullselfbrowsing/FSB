@@ -67,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="代理程式從主畫面開啟時鐘，啟動十分鐘的計時器，然後返回主畫面。FSB 的橘色光暈和狀態標籤會顯示每一步。" width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/zh-TW/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/zh-TW/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/zh-TW/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/zh-TW/android-demo-light.avif">
+    <img src="../docs/assets/zh-TW/android-demo-still-light.webp" alt="代理程式從主畫面開啟時鐘，啟動十分鐘的計時器，然後返回主畫面。FSB 的橘色光暈和狀態標籤會顯示每一步。" width="220">
   </picture>
 </p>
 
@@ -440,7 +440,7 @@ flowchart TB
 
 手機是你的，所以防護措施都在手機上執行，被誤導的模型無法在那裡自行核准。
 
-- **重要的事由你核准。** 傳送、購買、刪除、安裝、授予權限和帳號變更，都會等你在手機上輕觸。
+- **重要的事由你核准。** 傳送、購買、刪除、安裝、授予權限和帳號變更，都會等你在手機上輕觸。只有你能免去這一步，已儲存的卡片也包括在內：在設定中開啟 **略過權限**。此時只有設為「關閉」的應用程式仍會被封鎖。
 - **每個應用程式由你決定。** 在 **防護** 中，每個應用程式設為「自動」、「詢問」或「關閉」，你沒有設定過的應用程式則遵循你選擇的預設值。一開始，除驗證器外的所有應用程式都是「自動」，所以如果不想讓代理程式接觸銀行、郵件和訊息應用程式，請先把它們設為「關閉」或「詢問」。設為「關閉」或「詢問」的應用程式，其通知仍可能在通知欄中被代理程式看到。
 - **觸碰即暫停。** 觸碰畫面，代理程式就會等待，直到你選擇 **繼續代理**。
 - **終止。** 在應用程式或其通知中輕觸 **終止**，或快速按三次調低音量鍵。這會結束配對並關閉服務。

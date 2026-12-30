@@ -3,7 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.R
 
 /**
- * The onboarding's words, as the owner's design of 2026-12-22 words them (D-21), in English and 13 more languages.
+ * The onboarding's words, as the owner's design of 2026-12-22 words them (D-21), in English and 14 more languages.
  * Every word is read through [words] from `strings.xml`. Names, numbers and indices come in as plain values, so this
  * object needs none of the flow's types. A headline's accent run is between asterisks, as [Hero] draws it.
  *

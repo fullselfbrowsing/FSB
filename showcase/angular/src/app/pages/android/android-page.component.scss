@@ -136,6 +136,8 @@
   --ink: #ffffff; /* design-literal-ok: matches the status bar in the recorded clip */
   --under: #101316; /* design-literal-ok: matches the wallpaper in the recorded clip */
   color: var(--ink);
+  /* The page has fonts of its own for Japanese, Korean and Chinese. Their digits are not a phone's, so only the letters come from there. */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; /* design-literal-ok: the font of the other languages */
   font-size: calc(var(--w) * 0.964 / 384);
   inset: calc(var(--w) * 0.018);
   overflow: hidden;
@@ -152,12 +154,10 @@
   align-items: center;
   display: flex;
   height: 38em;
+  inset: 0 0 auto;
   justify-content: space-between;
-  left: 0;
-  padding: 0 20em 0 24em;
+  padding-inline: 24em 20em;
   position: absolute;
-  right: 0;
-  top: 0;
 }
 
 .status span { font-size: 14em; font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1; }
@@ -170,7 +170,8 @@
 .bolt { display: none; }
 .cell.is-charging .bolt { display: block; }
 
-/* The two widgets of the home screen: today on the calendar, and the hands of the clock. */
+/* The two widgets of the home screen: today on the calendar, and the hands of the clock. In Hebrew and Arabic the
+   phone in the clip is mirrored, so they keep their distance from the side the language starts on. */
 .now {
   --tint: #86d5e2; /* design-literal-ok: matches the widgets in the recorded clip */
   --plate-ink: #f3f7f8; /* design-literal-ok: matches the widgets in the recorded clip */
@@ -184,10 +185,12 @@
   --plate-ink: #1d2126; /* design-literal-ok: matches the widgets in the recorded clip */
 }
 
-.now .day { color: var(--tint); font-size: 13em; font-weight: 600; left: 3em; letter-spacing: 0.02em; line-height: 1.2; position: absolute; text-transform: uppercase; top: 9.55em; }
-.now b { color: var(--plate-ink); font-size: 35em; font-weight: 300; left: 1.09em; line-height: 1.1; position: absolute; top: 3.98em; }
+.now .day { color: var(--tint); font-size: 13em; font-weight: 600; inset-inline-start: 3em; letter-spacing: 0.02em; line-height: 1.2; position: absolute; text-transform: uppercase; top: 9.55em; }
+/* Spacing would pull joined letters apart. */
+.now .day:lang(ar) { letter-spacing: 0; }
+.now b { color: var(--plate-ink); font-size: 35em; font-weight: 300; inset-inline-start: 1.09em; line-height: 1.1; position: absolute; top: 3.98em; }
 
-.hands { height: 160em; left: 200em; position: absolute; top: 112em; width: 160em; }
+.hands { height: 160em; inset-inline-start: 200em; position: absolute; top: 112em; width: 160em; }
 .hands path { transform-origin: 80px 80px; }
 .hour { stroke: var(--plate-ink); stroke-width: 6.5; }
 .minute { stroke: var(--plate-ink); stroke-width: 5; }

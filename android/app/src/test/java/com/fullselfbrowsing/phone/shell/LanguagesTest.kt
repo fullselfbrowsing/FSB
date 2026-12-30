@@ -159,6 +159,31 @@ class LanguagesTest {
         }
     }
 
+    /** Quick task 261228-03e: a recording made while every capability was approved says so, and still has its words. */
+    @Test fun `a capability has the same words in an old recording and a new one`() {
+        inLanguage("ko") {
+            val said = PlaybackCopy.did("Invoked app capability")
+            assertNotEquals("Invoked app capability", said)
+            assertEquals(said, PlaybackCopy.did("Invoked approved app capability"))
+        }
+    }
+
+    /** Quick task 261228-03e: what it lets through and what it leaves blocked is said in the words the owner taps. */
+    @Test fun `Bypass permissions names each app setting, each tab and itself as the screen does`() {
+        for ((tag, file) in files) {
+            fun names(sentence: String, vararg shown: String) {
+                for (name in shown) {
+                    val said = file.text.getValue(name)
+                    assertTrue("$tag $sentence: $said", file.text.getValue(sentence).contains(said))
+                }
+            }
+            names("settings_bypass_note", "safeguard_off")
+            names("settings_bypass_hint", "safeguard_off", "safeguard_ask", "safeguard_auto", "shell_tab_safeguard")
+            names("safeguard_bypass", "settings_bypass", "shell_tab_settings", "safeguard_off", "safeguard_ask", "safeguard_auto")
+            names("safeguard_system_asks", "safeguard_auto")
+        }
+    }
+
     /** The agent reads a capability in English. Its approval says it in the app's language, around the agent's own text. */
     @Test fun `every capability's approval is in the app's language`() {
         val does = CapabilityCatalog.staticCapabilities.map { it.description } + CapabilityCatalog.UNNAMED_SHORTCUT

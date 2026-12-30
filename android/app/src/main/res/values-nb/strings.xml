@@ -279,7 +279,7 @@
     <string name="player_did_more">Flere handlinger fulgte</string>
     <string name="player_did_login">Fylte ut lagret pålogging</string>
     <string name="player_did_card">Fylte ut lagret betalingsmåte</string>
-    <string name="player_did_capability">Kalte en godkjent appfunksjon</string>
+    <string name="player_did_capability">Brukte en appfunksjon</string>
     <string name="player_did_send">Trykket på Send</string>
     <string name="player_did_chat_view">Åpnet eller endret en chatvisning</string>
     <string name="player_did_chat">Brukte en chat</string>
@@ -293,13 +293,15 @@
     <string name="safeguard_default_title">Standard for apper du ikke har valgt noe for</string>
     <string name="safeguard_default_body">Hvordan agenten behandler en app du ikke har valgt noe for. Med Automatisk kan den bruke appen. Av holder den utenfor til du endrer det. Spør holder tilbake hver forespørsel til du gir tilgang.</string>
     <string name="safeguard_default_hint">Apper merket Sensitiv, for eksempel bank, e-post og passordbehandlere, følger denne standarden som alle andre apper. Sett en av dem til Av eller Spør nedenfor for å holde den unna agenten. Autentiseringsapper følger den ikke: De er Av til du velger noe annet for dem nedenfor.</string>
+    <string name="safeguard_bypass">«Hopp over godkjenninger» er på i Innstillinger. Da fungerer Spør som Automatisk, og bare Av holder agenten utenfor.</string>
     <string name="safeguard_pending_title">Ventende forespørsler</string>
     <string name="safeguard_pending_body">Forespørsler som venter på avgjørelsen din. Når du gir tilgang, settes appen til Automatisk, og agenten kan prøve på nytt. Når du avslår, fjernes forespørselen.</string>
     <string name="safeguard_pending_empty">Ingen ventende forespørsler. Når agenten ber om å bruke en app som er satt til Spør, vises det her.</string>
     <string name="safeguard_no_longer_pending">Forespørselen venter ikke lenger</string>
     <string name="safeguard_apps_title">Apper</string>
     <string name="safeguard_authenticator_hint">Autentiseringsapper er Av til å begynne med, fordi kodene i dem brukes til å logge på de andre kontoene dine. Sett denne til Spør eller Automatisk for å la agenten bruke den.</string>
-    <string name="safeguard_system_hint">En skjerm som hører til Android. Den følger ikke standarden ovenfor og er Automatisk til du velger noe annet her. Mens den er Automatisk, venter hvert trykk agenten gjør her, på godkjenningen din på telefonen.</string>
+    <string name="safeguard_system_hint">En skjerm som hører til Android. Den følger ikke standarden ovenfor og er Automatisk til du velger noe annet her.</string>
+    <string name="safeguard_system_asks">Så lenge den er Automatisk, må du godkjenne på telefonen hver gang agenten vil trykke på noe her.</string>
     <string name="safeguard_audit_title">Revisjonslogg</string>
     <string name="safeguard_audit_body">En oversikt over agentens tilgang på denne telefonen: avvisninger, godkjenninger, funksjonskall, utfyllinger fra hvelvet og når du ga eller avslo tilgang. Den inneholder aldri det som ble skrevet, eller det skjermen viste.</string>
     <string name="safeguard_audit_empty">Ingen oppføringer i revisjonsloggen ennå.</string>
@@ -434,6 +436,11 @@
     <string name="settings_models_failed">Kunne ikke laste inn modeller</string>
     <string name="settings_approval">Tidsgrense for godkjenning</string>
     <string name="settings_approval_hint">En handling du ikke godkjenner i tide, avvises. Kortbetalinger og funksjoner har sine egne grenser.</string>
+    <string name="settings_bypass">Hopp over godkjenninger</string>
+    <string name="settings_bypass_note">Agenten utfører handlinger uten å spørre deg. Apper som er satt til Av, forblir blokkert.</string>
+    <string name="settings_bypass_ask">Vil du la agenten utføre handlinger uten å spørre?</string>
+    <string name="settings_bypass_hint">Agenten kan sende, kjøpe, slette og installere ting, bruke lagrede kort og endre tillatelser og kontoer uten godkjenning fra deg, også når FSB selv har låst opp telefonen. Apper som er satt til Spør, behandles som om de er satt til Automatisk. Apper som er satt til Av i Beskyttelse, forblir blokkert.</string>
+    <string name="settings_bypass_on">Slå på</string>
     <string name="settings_screenshot">Detaljnivå i skjermbilder</string>
     <string name="settings_screenshot_hint">Standard er opptil 720 px på kortsiden, Skarpere opptil 1080 px. Skarpere koster omtrent dobbelt så mange tokener på modeller som leser bilder med høy oppløsning.</string>
     <string name="settings_price_as">Beregn pris som</string>

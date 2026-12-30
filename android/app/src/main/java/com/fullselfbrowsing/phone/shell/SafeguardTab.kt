@@ -69,6 +69,7 @@ private fun RulesLoaded(access: AppAccessStore) {
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val policy = remember(revision) { access.policy }
+    val bypass = phoneSettings().bypassPermissions
     val rows by produceState<List<RulesCopy.AppRow>?>(null) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -108,6 +109,7 @@ private fun RulesLoaded(access: AppAccessStore) {
             access.setDefault(AppAccess.Mode.valueOf(it))
             revision++
         }
+        if (bypass) Text(RulesCopy.BYPASS, fontSize = 13.sp, color = killWarning())
         Text(RulesCopy.DEFAULT_HINT, fontSize = 13.sp, color = colors.onSurfaceVariant)
     }
 
@@ -123,7 +125,7 @@ private fun RulesLoaded(access: AppAccessStore) {
             val shownMode = RulesCopy.systemMode(row, policy, installedSystem)
             if (shownMode != null) {
                 HorizontalDivider(color = colors.outlineVariant)
-                AccessRow(null, row.label, null, warning, RulesCopy.SYSTEM_HINT, shownMode.name) { mode ->
+                AccessRow(null, row.label, null, warning, RulesCopy.systemHint(bypass), shownMode.name) { mode ->
                     row.packages.forEach { access.setMode(it, AppAccess.Mode.valueOf(mode)) }
                     revision++
                 }

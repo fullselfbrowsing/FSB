@@ -74,25 +74,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/he/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="ההגדרה הראשונית של FSB: מפעילים את FSB בהגדרות Android, סורקים את הקוד מהסוכן, מאשרים את ההתאמה, וזהו." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/he/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/he/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/he/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/he/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/he/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/he/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/he/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/he/android-setup-light.avif">
+    <img src="docs/assets/he/android-setup-still-light.webp" alt="ההגדרה הראשונית של FSB: מפעילים את FSB בהגדרות Android, סורקים את הקוד מהסוכן, מאשרים את ההתאמה, וזהו." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/he/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/he/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/he/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/he/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/he/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/he/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/he/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/he/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/he/android-demo-light.avif">
+    <img src="docs/assets/he/android-demo-still-light.webp" alt="ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב." width="220" hspace="8"></picture></a>
   <br>
   הסוכן שלכם מקיש ומקליד באפליקציות שלכם. געו במסך והוא עוצר.<br>
   <a href="https://full-selfbrowsing.com/he/android"><strong>הורדת אפליקציית Android</strong></a>
@@ -250,7 +250,7 @@ npx -y fsb-mcp-server@latest install --all
 1. **התקנה** · [הורדת אפליקציית Android](https://full-selfbrowsing.com/he/android#download)<br>פתחו את הקובץ ואשרו את ההתקנה. ייתכן ש-Google Play Protect תציג אזהרה קודם.
 2. **הפעלה**<br>ב-FSB, הקישו על <strong>בואו נתחיל</strong> ואז על <strong>פתיחת ההגדרות</strong>. הפעילו את <strong>Full Self Browsing</strong>.<br>**‏Android חוסמת?** ב-FSB, פתחו את <strong>פרטי האפליקציה</strong>, הקישו על <strong>⋮</strong> ובחרו <strong>אישור הגדרות מוגבלות</strong>. אחר כך נסו שוב. <a href="https://support.google.com/android/answer/12623953">העזרה של Android</a>
 3. **[הוספת FSB לסוכן שלכם](#connect-your-agent)**
-4. **התאמה**<br>באותה רשת Wi-Fi, אמרו לסוכן <strong>"תתאים את FSB בטלפון שלי"</strong>. ב-FSB, הקישו על <strong>סריקת קוד</strong> ואז על <strong>אישור ההתאמה</strong>.
+4. **התאמה**<br>באותה רשת Wi-Fi, אמרו לסוכן <strong>"התאם את FSB בטלפון שלי"</strong>. ב-FSB, הקישו על <strong>סריקת קוד</strong> ואז על <strong>אישור ההתאמה</strong>.
 
 <!-- android-setup:end -->
 
@@ -266,7 +266,7 @@ npx -y fsb-mcp-server@latest install --all
 
 הטלפון שלכם, ולכן ההגנות פועלות בטלפון, במקום שבו מודל שהוטעה לא יכול לאשר אותן.
 
-- **אתם מאשרים את מה שחשוב.** שליחות, רכישות, מחיקות, התקנות, מתן הרשאות ושינויים בחשבון מחכים להקשה שלכם בטלפון.
+- **אתם מאשרים את מה שחשוב.** שליחות, רכישות, מחיקות, התקנות, מתן הרשאות ושינויים בחשבון מחכים להקשה שלכם בטלפון. רק אתם יכולים לוותר על זה, גם עבור כרטיסים שמורים: הפעילו את **עקיפת הרשאות** בהגדרות. אז רק אפליקציות שהוגדרו כבוי נשארות חסומות.
 - **אתם מחליטים לכל אפליקציה.** תחת **הגנה**, כל אפליקציה מוגדרת אוטומטי, לשאול או כבוי, ואפליקציה שלא הגדרתם פועלת לפי ברירת המחדל שבחרתם. בהתחלה כל האפליקציות מוגדרות אוטומטי חוץ מאפליקציות אימות, לכן אם אתם רוצים להשאיר את הבנק, הדואר וההודעות מחוץ לתחום, הגדירו אותם קודם ככבוי או לשאול. אפליקציה שהוגדרה כבוי או לשאול עדיין יכולה להציג לסוכן את ההתראות שלה בלוח ההתראות.
 - **עצירה.** הקישו על **עצירה** באפליקציה או בהתראה שלה, או לחצו שלוש פעמים מהר על החלשת עוצמת הקול. הפעולה מסיימת את ההתאמה ומכבה את השירות.
 - **נעול זה נעול.** קריאה שצריכה את הטלפון בזמן שהוא נעול נדחית, והסוכן מקבל את הסיבה. אפשר לתת ל־FSB להעיר את הטלפון ולבטל את הנעילה עבורו: הפעילו את **לאפשר לסוכן להעיר את הטלפון** בהגדרות, ותתבקשו קודם להזין את קוד ה־PIN של מסך הנעילה.

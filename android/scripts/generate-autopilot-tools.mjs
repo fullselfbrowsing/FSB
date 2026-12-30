@@ -71,8 +71,8 @@ const WORDS = {
   },
   get_text: { description: 'Read the text of one element.', fields: { selector: REF } },
   get_attribute: {
-    description: 'Read one attribute of an element: text, value, contentDescription, hint, resourceId, className, checked, disabled, enabled, selected or clickable.',
-    fields: { selector: REF, attribute: 'The attribute, such as "checked".' },
+    description: 'Read one attribute of an element: text, value, contentDescription, hint, resourceId, className, checked, disabled, enabled, selected, clickable, or on a web page a link\'s href or an image\'s src. An address reads as empty where the element has none or the phone holds it back.',
+    fields: { selector: REF, attribute: 'The attribute, such as "checked" or "href".' },
   },
   capture_screenshot: {
     description: 'Take a picture of the screen, for what the text does not say, such as a map, a photo or a chart. Read the screen as text first: a picture is slower and costs more.',

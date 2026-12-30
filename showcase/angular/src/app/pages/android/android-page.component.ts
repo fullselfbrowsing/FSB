@@ -10,7 +10,7 @@ import { DepthEndComponent } from '../../layout/depth/depth-end.component';
 import { DepthRailComponent, type DepthRailItem } from '../../layout/depth/depth-rail.component';
 import { DepthStageDirective } from '../../layout/depth/depth-stage.directive';
 import { DepthSway, createDepthSway } from '../../layout/depth/depth-sway';
-import { Film, createFilm } from './film';
+import { Film, clipsFor, createFilm } from './film';
 import { LiveScreen, createLiveScreen } from './live-screen';
 import { Frame, QR_CODES, QR_SIZE, REST_MS, SHIFT_MS, Shift, codePath, planShift, shiftFrame } from './qr-letters';
 
@@ -84,7 +84,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   readonly commandParts = ['npx -y', 'fsb-mcp-server@latest', 'install --all'] as const;
   readonly qrBox = `0 0 ${QR_SIZE} ${QR_SIZE}`;
   readonly qrPath = codePath(QR_CODES[0]);
-
+  readonly clips = clipsFor(this.localeId);
   /** The controls of the clips show once the browser can run them. */
   readonly ready = signal(false);
   /** The first phone is in its place. Once there it stays, also in a window that becomes as narrow as a phone later. */
@@ -250,12 +250,12 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   private start(): void {
     const win = this.doc.defaultView!;
     const still = this.matches(REDUCED_MOTION);
-    this.live = createLiveScreen(this.host.nativeElement);
+    this.live = createLiveScreen(this.host.nativeElement, this.clips.language);
     const film = (name: FilmName, video: HTMLVideoElement, paused: { set(value: boolean): void }): Film => {
       paused.set(still);
       return createFilm(video, {
         playing: !still,
-        source: () => `/assets/android/${name}-${this.doc.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'}.mp4`,
+        source: () => `${this.clips.folder}${name}-${this.doc.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'}.mp4`,
         inView: () => this.plane === FILM_PLANE[name] && !this.doc.hidden,
         waits: name === 'home' ? () => !this.landed() : undefined,
         onFrame: name === 'home' ? (seconds) => this.live?.onFrame(seconds) : undefined,

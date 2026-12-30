@@ -440,7 +440,7 @@ Bare 7227 er åpen mot nettverket ditt. Den godtar private adresser, og den er b
 
 Telefonen er din, så sperrene kjører på telefonen, der en villedet modell ikke kan godkjenne dem.
 
-- **Du godkjenner det som betyr noe.** Sending, kjøp, sletting, installasjon, nye tillatelser og kontoendringer venter på at du trykker på telefonen.
+- **Du godkjenner det som betyr noe.** Sending, kjøp, sletting, installasjon, nye tillatelser og kontoendringer venter på at du trykker på telefonen. Bare du kan oppheve dette, også for lagrede kort, ved å slå på **Hopp over godkjenninger** i Innstillinger i appen. Da er det bare apper som er satt til Av, som fortsatt er blokkert.
 - **Du bestemmer for hver app.** Under **Beskyttelse** er hver app satt til Automatisk, Spør eller Av, og en app du ikke har valgt noe for, følger en standard du bestemmer. Til å begynne med er alle apper satt til Automatisk unntatt autentiseringsapper, så sett banken, e-posten og meldingene dine til Av eller Spør først hvis du vil holde dem utenfor. En app som er satt til Av eller Spør, kan fortsatt vise varslene sine til agenten i varselpanelet.
 - **Ta på skjermen for pause.** Ta på skjermen, så venter agenten til du velger **La agenten fortsette**.
 - **Avslutt.** Trykk på **Avslutt** i appen eller i varselet, eller trykk raskt på volum ned tre ganger. Det opphever sammenkoblingen og slår av tjenesten.

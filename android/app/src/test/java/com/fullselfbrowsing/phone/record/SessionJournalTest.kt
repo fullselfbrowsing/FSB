@@ -101,7 +101,7 @@ class SessionJournalTest {
         journal.finish("partial")
         val id = journal.list(1).single()["sessionId"] as String
         assertEquals(
-            listOf("Filled saved login", "Filled saved payment method", "Invoked approved app capability", "Entered text", "Opened app"),
+            listOf("Filled saved login", "Filled saved payment method", "Invoked app capability", "Entered text", "Opened app"),
             journal.logs(id, 10)?.map {
                 it["text"].toString().removePrefix("<<untrusted-content>>").removeSuffix("<</untrusted-content>>")
             },

@@ -1,8 +1,8 @@
 # Android capabilities
 
-[Reply actions](#sharing-a-reply-action) · [Playback](#session-playback) · [Agent settings](#the-fsb-app-and-its-settings) · [Tools](#how-the-browsers-tools-act-on-a-phone) · [One agent](#one-agent-at-a-time) · [Protected sessions](#protected-sessions) · [Rules](#your-rules-for-each-app) · [Pausing and stopping](#pausing-stopping-and-locking) · [Vault](#the-vault) · [Settings](#settings-in-the-app) · [Updates](#updates) · [Telemetry](#telemetry)
+[Reply actions](#sharing-a-reply-action) · [Playback](#session-playback) · [Agent settings](#the-fsb-app-and-its-settings) · [Tools](#how-the-browsers-tools-act-on-a-phone) · [One agent](#one-agent-at-a-time) · [Protected sessions](#protected-sessions) · [Rules](#your-rules-for-each-app) · [Bypass permissions](#bypass-permissions) · [Pausing and stopping](#pausing-stopping-and-locking) · [Vault](#the-vault) · [Settings](#settings-in-the-app) · [Updates](#updates) · [Telemetry](#telemetry)
 
-Use `search_capabilities` to find a capability for an installed Android package. The phone supports opening Wi-Fi and display settings and searching for a place in Google Maps when the named app resolves the intent. With Android shortcut-host access, it can also offer app shortcuts visible to that host. Each invocation asks for approval on the phone.
+Use `search_capabilities` to find a capability for an installed Android package. The phone supports opening Wi-Fi and display settings and searching for a place in Google Maps when the named app resolves the intent. With Android shortcut-host access, it can also offer app shortcuts visible to that host. Each invocation asks for approval on the phone, unless [Bypass permissions](#bypass-permissions) is on.
 
 ## Sharing a reply action
 
@@ -14,7 +14,7 @@ A cooperating Android app can offer the reply action for a conversation that its
 | `remote_input` | The free-form RemoteInput for that action. |
 | `destination_label` | The conversation label shown to the user. |
 
-The phone verifies the creator identity and asks the user whether to share the action. The grant expires after two minutes, ends with the paired connection, and is consumed when the phone dispatches it. A reply request shows the destination label and exact message for separate approval. The paired agent receives dispatch status. Regular third-party notification replies need a source app that implements this handoff.
+The phone verifies the creator identity and asks the user whether to share the action. The grant expires after two minutes, ends with the paired connection, and is consumed when the phone dispatches it. A reply request shows the destination label and exact message for separate approval, unless [Bypass permissions](#bypass-permissions) is on. The paired agent receives dispatch status. Regular third-party notification replies need a source app that implements this handoff.
 
 ## Session playback
 
@@ -51,6 +51,7 @@ The agent cannot open the FSB app: `open_tab`, `navigate` and `switch_tab` on it
 | `screenshotPx` | `720`, `1080` | Yes |
 | `recording`, `reconnect`, `volumeKill` | `true`, `false` | No |
 | `retentionDays`, `storageMb`, `approvalSeconds` | The choices in Settings | No |
+| `bypassPermissions` | `true`, `false`; while `true`, [no action waits for your approval](#bypass-permissions) | No |
 | `replayPx` | `720`, `1080` | No |
 | `changeReports` | `true`, `false`; while `false`, no result carries a `change_report` | No |
 | `debugMode` | `true`, `false` | No |
@@ -77,12 +78,13 @@ At the end of a list there is no such line, and the header says `atBottom`.
 | Tool | On a phone |
 |---|---|
 | `click` with `text` | Presses the element the text names in the current screen. A whole name wins over part of one, and a control over plain text. "Follow" never presses "Unfollow". No match answers `text_not_found`. Several answer `text_ambiguous` with their refs, and nothing is pressed. |
-| `select_option` | Opens the field's list and presses the option whose text is `value`. With no such option it closes the list and answers `option_not_found` with the options it saw. An option that needs your approval, such as "Delete", is not pressed: the answer gives its ref for a `click`, which asks you. |
+| `select_option` | Opens the field's list and presses the option whose text is `value`. With no such option it closes the list and answers `option_not_found` with the options it saw. An option that needs your approval, such as "Delete", is not pressed: the answer gives its ref for a `click`, which asks you. While [Bypass permissions](#bypass-permissions) is on it is pressed. |
 | `right_click` | A long press, longer than the phone's own Touch and hold delay. |
 | `scroll_to_top`, `scroll_to_bottom` | Move the list for up to 3 seconds. The answer says whether the end was reached, or that the list stopped while it still says there is more. The agent can call again to go on. |
 | `drag`, `drag_variable_speed`, `drag_drop` | A point on the edge of the screen, where Android reads Back, Home or the notification shade, answers `edge_gesture` with the range that is clear. A drag between two refs starts inside the element and off the edge. |
 | `capture_screenshot` | `region` and `element` return that part of the screen, in screen pixels. A phone has no `full_page` and emulates no other device: those return the screen, with a warning in the result. |
 | `navigate`, `open_tab` with a web address | `navigate` reuses the browser tab it opened before, and `open_tab` opens a new one. Each agent has a tab of its own. A browser that ignores the request opens a tab each time. |
+| `get_attribute` with `href` or `src` | On a web page, reads a link's address as `href` and a picture's as `src`, from what Chrome marks on the element. A link that holds one picture answers both. It gives a web, mail or phone address (`https:`, `http:`, `mailto:`, `tel:`) of at most 2,048 characters, and no other kind. An address is held back whole, never cut, when the text of its element is masked, when it could hold a one-time code (a number after a name such as `code` or `otp`, or any number of 4 to 8 digits where the screen around the link names a code), when it holds a value FSB filled from the vault, however it is written or encoded, or when its words read as an instruction to the agent. A held-back address, an element without one, and every native screen read as empty. `get_dom_snapshot` carries the same `href` and `src` on each element that has one. |
 
 A click by text is decided as a click on the element it names, so a "Send" reached this way asks for your approval like any other.
 
@@ -93,6 +95,23 @@ A web page hands over its whole document, also what is far off screen, so one lo
 When more than 4,096 elements are on screen, or the page is longer than FSB looks, the snapshot ends with `[truncated]` and `capture_screenshot` is refused with the reason, because part of the picture could show what FSB has not checked.
 
 A screenshot is refused for a password field or a one-time code only when it is on screen. (Until 2026-12-24 and quick task 261224-2y0 a page over the limit stopped the agent and removed the pairing, and a word such as "code" far down a page refused the screenshot.)
+
+### Controls Android hides
+
+From Android 14 an app can mark a control as protected, and Android then hides it from FSB: a screenshot shows the control, and the snapshot has neither its name nor its state. Android 17 also drops FSB's taps on it, and Android 16 can. On Android 14 and 15 a tap can still work.
+
+In Android's own Settings many switches are protected, such as Wi-Fi, airplane mode and NFC, and USB debugging and Stay awake in Developer options. A phone maker can protect more: on a Galaxy S24, Wireless debugging is one. Google advises apps to protect their sign-in and payment screens too.
+
+Android protects its own questions as well. On Android 15 FSB sees nothing of the pop-up that asks for a permission, or of an app's permission pages, and it does not tap on a window it cannot read. Answering that pop-up is yours to do, also while [Bypass permissions](#bypass-permissions) is on. When an app is installed, only the INSTALL button is hidden, and `click_at` on it works. (Seen on the Android 15 emulator on 2026-12-28, quick task 261228-03e.)
+
+The agent is told where this can be the reason:
+
+- `click` with the text of such a control answers `text_not_found`.
+- `click_at`, `double_click_at` and `click_and_hold` add a `note` when nothing changed and FSB lists no control or text at that point. It says that FSB cannot tell if the tap did anything, to check with `capture_screenshot`, and to ask you to press the control if nothing changed. It comes up on a map, a game or a drawing too, where FSB sees no controls either.
+
+When a protected switch in Settings changes, Android can hide the whole page from FSB, also when you pressed the switch yourself. The snapshot then names Full Self Browsing as the app and has nothing of the page, and a screenshot is refused. Going back and opening the page again brings it back. (Seen on the Android 15 emulator on 2026-12-27, quick task 261227-wf5. The code behind it is in Android 14 to 17.)
+
+Such a control is yours to press. Android makes an exception only for an app that declares itself an aid for people with disabilities, and FSB is not one.
 
 ## One agent at a time
 
@@ -166,7 +185,7 @@ With the privacy screen on, the layer hides the app: a pitch black cover, with g
 FSB locks the phone, checks that the lock took, and stops the session as an interruption when:
 
 - someone touches the screen (`unexpected_touch`);
-- a call needs your approval (`approval_required`), before any approval sheet opens;
+- a call needs your approval (`approval_required`), before any approval sheet opens. While [Bypass permissions](#bypass-permissions) is on, none does;
 - the connection to the computer drops (`connection_lost`);
 - another agent, or the same agent on a new connection, sends a call (`another_agent`). While the session's agent holds the phone (see [One agent at a time](#one-agent-at-a-time)) another agent's call is refused before the session sees it, and its `list_tabs` is answered, so neither ends the session. So does a call that reads the screen, acts on it, needs your approval or ends a task and names no agent at all, such as a read of the `browser://dom/snapshot` resource. A listing that names no agent, such as `get_logs` or a vault list, reads nothing on the screen and is answered as usual;
 - the layer cannot stay on the screen (`protection_unavailable`);
@@ -213,7 +232,7 @@ No still is kept while the phone wakes, waits for the unlock or locks again. No 
 
 Under Safeguard in the app, each app is Auto, Ask or Off, and an app you have not set follows a default you choose.
 
-Ask holds the agent’s request until you tap Grant under Safeguard or in its notification. Tapping Grant in the notification also pauses the agent until you resume it; if FSB cannot tell that you tapped it, Grant opens Safeguard instead, so only you can grant.
+Ask holds the agent’s request until you tap Grant under Safeguard or in its notification. Tapping Grant in the notification also pauses the agent until you resume it; if FSB cannot tell that you tapped it, Grant opens Safeguard instead, so only you can grant. While [Bypass permissions](#bypass-permissions) is on, Ask works as Auto.
 
 Out of the box every app is Auto except authenticator apps, such as Google Authenticator, Authy and Duo Mobile, which start Off until you set them; nothing else is kept from the agent until you set an app to Off or Ask.
 
@@ -221,15 +240,51 @@ An app set to Off or Ask is refused, and neither stops the agent.
 
 Apps whose package names mention a bank, a wallet or payments, and a short list of named apps such as Gmail, Google Messages, Google Authenticator and 1Password, carry a Sensitive badge as a reminder; an app without the badge can still be sensitive.
 
-The permission screen and the package installer are rows under Safeguard that stay Auto, whatever the default, until you set them, and while one is Auto every tap the agent makes in it waits for your approval.
+The permission screen and the package installer are rows under Safeguard that stay Auto, whatever the default, until you set them, and while one is Auto every tap the agent makes in it waits for your approval, unless [Bypass permissions](#bypass-permissions) is on.
 
 One known limit: an app set to Off or Ask can still show its notifications to the agent in the notification shade.
 
 A log of the agent’s access stays on the phone, and you can export or clear it. (Changed on 2026-12-16, quick task 261216-pn4: those apps used to start Off and stop the agent when they came to the front, and the two system screens were always blocked.)
 
+## What asks you first
+
+Sends, purchases, deletions, installs, permission grants and account changes wait for your approval on the phone. The sheet waits 20 seconds, or less if you chose so in Settings. With no answer, or a **Decline**, nothing runs.
+
+- **FSB goes by what you read on the control the agent presses:** its title, and any other text on it that is as short as a button’s, three words at most. "Delete" in a menu asks, and so does a cart bar with "Checkout" on it. A mail with the subject "Your order has shipped" opens without asking. A switch with no words of its own goes by the title beside it, and a control as large as a page by its title alone.
+- **It makes no difference how the agent presses it,** by its text, by its ref or by a position, or whether the keyboard or the edge of the screen hides a part of it. Only a tap on the very words "Your order has shipped" asks too, since what is tapped counts as a whole. Where two controls of a web page lie on top of each other, both count, because the browser does not say which one is on top.
+- **A row that only leads somewhere usually does not ask,** such as "Passwords & accounts" or "Installed apps". "Add account" and "Change password" do. A long link on a web page, such as "How to buy a house", asks in some browsers and not in others.
+- **A web address with such a word in it asks before it opens,** and the sheet names the site and the path. The rest of the address, which can hold private details, is not shown.
+- **Your approval is for that one press or that one address, once.** It goes ahead only while that app is still in front and the control still says what you were asked about.
+
+The words alone decide, so a note titled "Buy milk" asks as well. While [Bypass permissions](#bypass-permissions) is on, none of this asks.
+
+One known limit: the words FSB looks for are English, so in an app in another language it seldom asks.
+
+## Bypass permissions
+
+**Bypass permissions**, in Settings under Agent and safety, lets the agent act without asking you. It is off until you turn it on, and turning it on asks you to confirm, every time. Turning it off takes effect at once. Only you can do either: the agent reads the switch with the `settings` tool and cannot change it.
+
+While it is on, these run at once:
+
+- sends, purchases, deletions, installs, and permission and account changes;
+- a saved card, an app’s capability, and a reply an app shared;
+- taps in Android’s permission screen and package installer, as far as Android [lets FSB see them](#controls-android-hides);
+- apps set to Ask, as if they were set to Auto. Requests that were waiting for a Grant go away.
+
+These still stop it:
+
+- an app set to Off, and an authenticator app you have not set. Off is how you keep the agent out of an app while the switch is on;
+- a locked phone, your touch, Kill, and text on the screen that attacks the agent;
+- a one-time code, which the agent cannot fill, and the FSB app itself;
+- the Vault tab’s switches. With **Let the agent use saved cards** off, no card is filled.
+
+It also holds on a phone FSB woke and unlocked itself, where a login, a card or a capability then no longer ends the session. With **Allow agent to wake phone** on as well, an agent can send or buy with nobody at the phone.
+
+In the log under Safeguard, an action that would have asked you is marked `bypassed` instead of `approved`. The same row seen again within 10 seconds is written once, as every row is. An app set to Ask leaves no row just for being used, as one set to Auto leaves none.
+
 ## Pausing, stopping and locking
 
-- **You stay in charge:** a touch on the screen pauses the agent until you choose **Resume agent**, on Overview, which also puts the FSB app away, or in FSB’s notification. Sends, purchases, deletions, installs, permission grants, and account changes wait for your approval on the phone.
+- **You stay in charge:** a touch on the screen pauses the agent until you choose **Resume agent**, on Overview, which also puts the FSB app away, or in FSB’s notification. Sends, purchases, deletions, installs, permission grants, and account changes [wait for your approval](#what-asks-you-first) on the phone, unless [Bypass permissions](#bypass-permissions) is on.
 - **The pill and glow mean the agent is at work:** they leave 18 seconds after its last call, and its next action brings them back. "Paused" and "Reconnecting to terminal" leave after 18 seconds too. When the phone locks they leave at once, and your unlock does not bring them back, whether you locked it yourself or a touch interrupted the agent on a phone it had woken. FSB’s notification and Overview still say when the agent is paused, and offer **Resume agent**.
 - **Away from your terminal:** FSB’s notification and the app say "Reconnecting" at first, then "Away". With continuous voice on, the notification says "FSB is ready" instead, since you can speak to it. The phone keeps trying and connects by itself once it can reach the terminal, unless you turned off Reconnect automatically.
 - **Kill:** press volume down three times fast (unless that is turned off in Settings), tap **Kill** on Overview, or tap the red **Kill** in FSB’s notification. Each removes the pairing and turns the accessibility service off.
@@ -245,7 +300,7 @@ A log of the agent’s access stays on the phone, and you can export or clear it
 Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed from the app’s Vault tab.
 
 - *Locking.* A 6-digit PIN locks the tab whenever you leave the app or the screen goes off; it never protects a key. You can also turn on fingerprint unlock of the tab, a strong (Class 3) biometric only. The PIN stays the fallback, and Change PIN and export still ask for it. The vault’s key works only while the phone is unlocked and has a screen lock.
-- *What agents get.* An agent sees ids, titles, usernames and apps, and a card’s brand, last four, holder and expiry. It never sees a password, card number or security code. It fills a login with no prompt, and a card only after you approve its sheet. It can use every saved login and card. Your lock screen PIN, kept in the same file, is never listed to it and never filled.
+- *What agents get.* An agent sees ids, titles, usernames and apps, and a card’s brand, last four, holder and expiry. It never sees a password, card number or security code. It fills a login with no prompt, and a card only after you approve its sheet, or at once while [Bypass permissions](#bypass-permissions) is on. It can use every saved login and card. Your lock screen PIN, kept in the same file, is never listed to it and never filled.
 - *Editing.* The tab has FSB’s login and card forms, with an app picker, the card’s type shown as you type, and FSB’s own checks. **Scan card** reads a card’s number, expiry and name with the camera, on the phone; no picture is kept, the security code is never read, and nothing is saved until you tap **Save Card**. Show displays a password or card number for 10 seconds. Edit keeps the old copy in the entry’s history.
 - *Import and export.* **Import .kdbx** opens a KeePass database with its password and an optional key file, shows what agents could use after it, and merges it into the vault or replaces it. Entries marked hidden and the recycle bin are left out. **Export .kdbx** asks for the PIN again and saves a KDBX 4.0 file with Argon2d, under a generated password of six groups of four characters or your own of at least 14; FSB and KeePass apps open it. The tab asks for a backup once entries changed since the last export.
 - *Older vaults.* A vault saved by an early build asks for one fingerprint once, in the tab, to update. Until you update it, each Show, Add, Edit, Delete, Import and Export asks for one too.
@@ -255,7 +310,7 @@ Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed
 - **Appearance.** Theme, language, where the status pill docks, animated action highlights and tap ripples.
 - **Connection.** The name the terminal lists this phone under, how it is paired, its address, when the binding expires, Reconnect automatically, and Unpair this agent. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
 - **Session replay.** Record sessions, stills 720 or 1080 px wide, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, and Delete all recordings.
-- **Agent and safety.** Complimentary Credits and what is left of them, OpenRouter with its two models, and Enable continuous voice mode ([Voice](#voice)), Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, Price as, the model that the paired agents’ usage is priced at, and Open accessibility settings.
+- **Agent and safety.** Complimentary Credits and what is left of them, OpenRouter with its two models, and Enable continuous voice mode ([Voice](#voice)), Volume down ×3 kills the agent, [Bypass permissions](#bypass-permissions), an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, Price as, the model that the paired agents’ usage is priced at, and Open accessibility settings.
 - **Privacy and data.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, Reset usage metrics and Clear app memory. [What is sent](#telemetry)
 - **Developer.** Debug mode, off until you turn it on.
 - **Updates.** Update automatically, on until you turn it off, this version and where an update stands, Check now or Install, and the release notes. Only a copy from the Releases page has it. [How updates work](#updates)
@@ -268,7 +323,7 @@ The agent reads every one of these choices but the language, Price as and what v
 
 A choice is saved as you make it. Unpair, Delete all recordings, Clear app memory and Reset usage metrics ask once, then run at once.
 
-The app reads in English and 13 more languages, chosen in Settings. What the agent receives, the audit log’s codes and the debug log stay in English. The app’s own screens are portrait only and stay upright when you turn the phone. The approval sheet shown over another app leaves that app’s orientation alone.
+The app reads in English and 14 more languages, chosen in Settings. What the agent receives, the audit log’s codes and the debug log stay in English. The app’s own screens are portrait only and stay upright when you turn the phone. The approval sheet shown over another app leaves that app’s orientation alone.
 
 ## Updates
 

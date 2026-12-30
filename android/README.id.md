@@ -67,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Dari layar utama, agen membuka jam, memulai timer sepuluh menit, lalu kembali ke layar utama. Cahaya oranye dan indikator status FSB menampilkan setiap langkah." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/id/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/id/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/id/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/id/android-demo-light.avif">
+    <img src="../docs/assets/id/android-demo-still-light.webp" alt="Dari layar utama, agen membuka jam, memulai timer sepuluh menit, lalu kembali ke layar utama. Cahaya oranye dan indikator status FSB menampilkan setiap langkah." width="220">
   </picture>
 </p>
 
@@ -440,7 +440,7 @@ Hanya 7227 yang terbuka ke jaringan Anda. Port ini menerima alamat privat, dan h
 
 Ponsel itu milik Anda, jadi pengamannya berjalan di ponsel, di tempat model yang tertipu tidak bisa menyetujuinya.
 
-- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel.
+- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel. Hanya Anda yang bisa meniadakannya, termasuk untuk kartu tersimpan: aktifkan **Lewati izin** di Setelan. Setelah itu hanya aplikasi yang Nonaktif yang tetap diblokir.
 - **Anda memutuskan per aplikasi.** Di **Proteksi**, setiap aplikasi disetel ke Otomatis, Tanya, atau Nonaktif, dan aplikasi yang belum Anda setel mengikuti default pilihan Anda. Awalnya semua aplikasi Otomatis kecuali aplikasi autentikator, jadi setel dulu bank, email, dan pesan ke Nonaktif atau Tanya jika Anda ingin aplikasi itu tidak tersentuh. Aplikasi yang Nonaktif atau Tanya tetap bisa memperlihatkan notifikasinya kepada agen di panel notifikasi.
 - **Sentuh untuk menjeda.** Sentuh layar dan agen menunggu sampai Anda memilih **Lanjutkan agen**.
 - **Matikan.** Ketuk **Matikan** di aplikasi atau notifikasinya, atau tekan volume turun tiga kali dengan cepat. Penyambungan berakhir dan layanan dinonaktifkan.

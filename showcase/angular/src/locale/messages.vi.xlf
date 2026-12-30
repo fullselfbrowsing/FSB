@@ -10227,8 +10227,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills.rules" datatype="html">
-        <source>A saved login fills only on a matching site. Each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
-        <target state="translated">Thông tin đăng nhập đã lưu chỉ được điền trên trang web phù hợp. Mỗi lần điền thẻ thanh toán đều cần bạn phê duyệt và cần một trang <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> bảo mật.</target>
+        <source>A saved login fills only on a matching site. In the browser, each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
+        <target state="translated">Thông tin đăng nhập đã lưu chỉ được điền trên trang web phù hợp. Trong trình duyệt, mỗi lần điền thẻ thanh toán đều cần bạn phê duyệt và cần một trang <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> bảo mật.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">135,136</context>
@@ -10387,8 +10387,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.injection" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: ứng dụng đánh dấu văn bản trên màn hình là không đáng tin cậy và đợi bạn phê duyệt trước khi tác nhân gửi, mua, xoá hoặc cài đặt thứ gì đó.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something, or fills a saved card. It does not wait while <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is on.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: ứng dụng đánh dấu văn bản trên màn hình là không đáng tin cậy và đợi bạn phê duyệt trước khi tác nhân gửi, mua, xoá, cài đặt thứ gì đó hoặc điền thẻ đã lưu. Ứng dụng không đợi khi <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bỏ qua xin phép<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> đang bật.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">161,162</context>
@@ -10443,8 +10443,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.consent" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: bạn có thể đặt từng ứng dụng thành Tắt, Hỏi hoặc Tự động. Ứng dụng xác thực bắt đầu ở mức Tắt. Ứng dụng Android giữ nhật ký kiểm tra riêng, không bao giờ chứa những gì đã được gõ hay những gì màn hình hiển thị.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is off by default. While it is on, the agent acts without your approval, also in apps set to Ask, but apps set to Off stay blocked. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: bạn có thể đặt từng ứng dụng thành Tắt, Hỏi hoặc Tự động. Ứng dụng xác thực bắt đầu ở mức Tắt. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bỏ qua xin phép<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> tắt theo mặc định. Khi bật, tác nhân hành động mà không cần bạn phê duyệt, kể cả trong ứng dụng đặt thành Hỏi, nhưng ứng dụng đặt thành Tắt vẫn bị chặn. Ứng dụng Android giữ nhật ký kiểm tra riêng, không bao giờ chứa những gì đã được gõ hay những gì màn hình hiển thị.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">171,172</context>
@@ -22443,8 +22443,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="support.schema.faq.safety.a" datatype="html">
-        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. What the agent reads does go to your AI provider. The source code is open.</source>
-        <target state="translated">Bạn có thể theo dõi từng bước và dừng bất cứ lúc nào. Mật khẩu và số thẻ lấy từ kho được mã hóa và không bao giờ đến tay tác nhân, còn thẻ đã lưu cần bạn chấp thuận. Trên điện thoại, việc gửi, mua và xóa đều chờ bạn chạm xác nhận. Những gì tác nhân đọc thì có được gửi đến nhà cung cấp AI của bạn. Mã nguồn được công khai.</target>
+        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone&apos;s approvals off, with Bypass permissions in the app&apos;s settings. What the agent reads does go to your AI provider. The source code is open.</source>
+        <target state="translated">Bạn có thể theo dõi từng bước và dừng bất cứ lúc nào. Mật khẩu và số thẻ lấy từ kho được mã hóa và không bao giờ đến tay tác nhân, còn thẻ đã lưu cần bạn chấp thuận. Trên điện thoại, việc gửi, mua và xóa đều chờ bạn chạm xác nhận. Chỉ bạn mới có thể tắt các bước xác nhận này trên điện thoại, bằng Bỏ qua xin phép trong cài đặt của ứng dụng. Những gì tác nhân đọc thì có được gửi đến nhà cung cấp AI của bạn. Mã nguồn được công khai.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">34</context>

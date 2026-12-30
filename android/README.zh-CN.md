@@ -67,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/zh-CN/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/zh-CN/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/zh-CN/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/zh-CN/android-demo-light.avif">
+    <img src="../docs/assets/zh-CN/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220">
   </picture>
 </p>
 
@@ -440,7 +440,7 @@ flowchart TB
 
 手机是你的，所以防护措施都在手机上运行，被误导的模型无法在那里自行批准。
 
-- **重要的事由你批准。** 发送、购买、删除、安装、授予权限和账号变更，都会等你在手机上点按。
+- **重要的事由你批准。** 发送、购买、删除、安装、授予权限和账号变更，都会等你在手机上点按。只有你能免去这一步，已保存的卡片也包括在内：在设置中开启 **绕过权限**。此时只有设为“关闭”的应用仍被阻止。
 - **每个应用由你决定。** 在 **防护** 中，每个应用设为“自动”“询问”或“关闭”，你没有设置过的应用则遵循你选择的默认值。初始状态下，除身份验证器外的所有应用都是“自动”，所以如果不想让智能体接触银行、邮件和短信应用，请先把它们设为“关闭”或“询问”。设为“关闭”或“询问”的应用，其通知仍可能在通知栏中被智能体看到。
 - **触摸即暂停。** 触摸屏幕，智能体就会等待，直到你选择 **恢复代理**。
 - **终止。** 在应用或其通知中点按 **终止**，或快速按三次音量减小键。这会结束配对并关闭服务。

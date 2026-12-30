@@ -64,6 +64,23 @@ class HeldStartTest {
         }
     }
 
+    /** Quick task 261228-prh: a web address names no app, and an app's address one that is not open yet. */
+    @Test
+    fun anApprovedAddressNeedsNoAppInFrontAndATouchNeedsItsOwn() {
+        for (raw in listOf(held("open_tab", """{"url":"https://shop.example.com/pay"}"""), held("navigate", """{"url":"app://com.example.pay"}"""))) {
+            assertTrue(raw, HeldStart.opens(raw))
+            assertTrue(raw, HeldStart.inPlace(raw, target = "com.example.mail", front = "com.example.home"))
+            assertTrue(raw, HeldStart.inPlace(raw, target = null, front = "com.example.home"))
+        }
+        for (raw in listOf(click, held("cdpClickAt", """{"x":10,"y":20}"""), held("switch_tab", """{"tabId":7}"""))) {
+            assertFalse(raw, HeldStart.opens(raw))
+            assertTrue(raw, HeldStart.inPlace(raw, target = "com.example.mail", front = "com.example.mail"))
+            assertFalse(raw, HeldStart.inPlace(raw, target = "com.example.mail", front = "com.example.home"))
+        }
+        // Only an executed action opens an address, whatever else a frame calls itself.
+        assertFalse(HeldStart.opens("""{"id":"held","type":"mcp:invoke-capability","payload":{"tool":"open_tab"}}"""))
+    }
+
     @Test
     fun aHoldCountsAtItsCapAndOneThatCouldNoLongerAnswerDoesNotStart() {
         val run = ActionExecutor.MAX_HOLD_MS + ActionExecutor.BADGE_INPUT_WAIT_MS + reads +
@@ -113,6 +130,47 @@ class HeldStartTest {
         }
     }
 
+    /** Quick task 261228-prh: what the owner approved can need a moment to be back, and that moment is never the answer's. */
+    @Test
+    fun anApprovedPressWaitsOnlyForAsLongAsItCanStillAnswer() {
+        for (raw in listOf(click, hold, held("rightClick"), held("selectOption"))) {
+            val cutoff = HeldStart.cutoffMs(raw)
+            // The owner said yes at once.
+            assertEquals(raw, HeldStart.BACK_WAIT_MS, HeldStart.backWaitMs(5_000L, 5_000L, raw))
+            assertEquals(raw, HeldStart.BACK_WAIT_MS, HeldStart.backWaitMs(5_000L, 5_000L + cutoff, raw))
+            for (waited in listOf(0L, 200L, 1_000L, HeldStart.FOREGROUND_WAIT_MS)) {
+                // At the last moment, and FSB's own screen took this long to leave the front.
+                val start = cutoff + waited
+                val back = HeldStart.backWaitMs(5_000L, 5_000L + start, raw)
+                assertEquals(raw, HeldStart.FOREGROUND_WAIT_MS - waited, back)
+                assertTrue(raw, start + back + ActionExecutor.longestRunMs(raw) + SettledWait.MAX_MS + HeldStart.MARGIN_MS <= HeldStart.SERVER_WAIT_MS)
+            }
+            assertEquals(raw, 0L, HeldStart.backWaitMs(5_000L, 90_000L, raw))
+        }
+    }
+
+    /** Quick task 261228-prh: the run of an action the owner approved does that or nothing, and a stop takes the yes back. */
+    @Test
+    fun theServiceTellsTheExecutorWhichRunTheOwnerApproved() {
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
+        fun body(start: String) = service.substringAfter(start).substringBefore("\n    }\n")
+        // It is handed on, since the owner can take their yes back at any moment. Looked up again, the run would be a new call.
+        assertTrue(service.contains("ready -> dispatchAction(pending.raw, pending.generation, held = pending)"))
+        val dispatch = body("private fun dispatchAction(raw: String, generation: Long, held: PendingAction? = null): HandleResult {")
+        assertEquals("only to see whether it still holds", 1, Regex("approvedAction").findAll(dispatch).count())
+        val held = dispatch.indexOf("val backWaitMs = held?.let { HeldStart.backWaitMs(it.arrivedAt, SystemClock.elapsedRealtime(), raw) }\n")
+        val runs = dispatch.indexOf("executor.execute(raw, backWaitMs = backWaitMs, ")
+        assertTrue(held in 0 until runs)
+        // Asked at each look and once more as the touch goes out, before either.
+        val gone = dispatch.indexOf("if (held != null && approvedAction !== held) return@withSession ActionResult(false, \"confirmation_denied\", tool.orEmpty())")
+        assertTrue(gone in runs until dispatch.indexOf("val outcome = operation()"))
+        // The owner stopped the spoken task, or the link went away. A yes left in the gate would be used by the next such call.
+        val drops = body("private fun dropApproval() {")
+        for (line in listOf("approvedAction = null", "supervisor.gate.clearApproval()", "supervisor.gate.cancel()")) assertTrue(line, drops.contains(line))
+        assertTrue(body("private fun dropWaiting() {").contains("dropApproval()"))
+        assertTrue(service.substringAfter("override fun letGo() = mainExecutor.execute {").substringBefore("\n        }\n").contains("dropApproval()"))
+    }
+
     @Test
     fun theTimesAreThePhonesOwn() {
         val main = "android/app/src/main/java/com/fullselfbrowsing/phone"
@@ -137,7 +195,8 @@ class HeldStartTest {
         fun constant(name: String): Long =
             Regex("""private const val $name = (\d+)L?\n""").find(service)?.groupValues?.get(1)?.toLong() ?: 0L
         assertEquals(ActionExecutor.WINDOW_READ_WAIT_MS, constant("ROOTLESS_RETRIES") * constant("ROOTLESS_WAIT_MS"))
-        // Round 3 IN-02: three waits a call, the window in front, a point's start and the sink's first check.
+        // Round 3 IN-02: three waits a call. For a tap the window in front twice and its point, for a drag that window, its
+        // start and the sink's first check.
         assertEquals(3, ActionExecutor.WINDOW_READS)
     }
 

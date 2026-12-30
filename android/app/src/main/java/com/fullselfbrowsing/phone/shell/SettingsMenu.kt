@@ -121,6 +121,7 @@ private class UnderRow(private val density: Float, private val room: ShadowRoom)
  * A row that opens a menu (`<button aria-haspopup="menu">`, `SettingsTimeout.html` lines 68-76): [title], then the
  * [label] of [value] and the chevron-down at its end. TalkBack reads a drop-down list named by the title, with the value
  * as its state (D-30). A tap opens [SettingsMenu] of [choices] under the row; choosing one calls [select] and closes it.
+ * One that [waits] for another row to be set fades while it is not [enabled], as [SettingsRow]'s does.
  */
 @Composable
 internal fun <T> MenuRow(
@@ -129,12 +130,14 @@ internal fun <T> MenuRow(
     choices: List<T>,
     label: (T) -> String,
     note: (T) -> String? = { null },
+    enabled: Boolean = true,
+    waits: Boolean = false,
     select: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     // The menu's popup is anchored to this box, which is the row.
     Box {
-        SettingsRow(title, role = Role.DropdownList, stateText = label(value), onClick = { open = true }) {
+        SettingsRow(title, enabled = enabled, waits = waits, role = Role.DropdownList, stateText = label(value), onClick = { open = true }) {
             RowValue(label(value), said = false)
         }
         if (open) SettingsMenu(title, value, choices, label, note, select) { open = false }

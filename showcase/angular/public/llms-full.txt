@@ -1,4 +1,4 @@
-<!-- generated 2026-12-29 by build-crawler-files.mjs; edit llms-full.source.md -->
+<!-- generated 2026-12-30 by build-crawler-files.mjs; edit llms-full.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
@@ -51,7 +51,7 @@ A new install runs on Complimentary Credits, with no API key. To use another pro
 
 ## Use FSB on an Android phone
 
-FSB for Android gives an agent the phone next to you: it reads the screen, taps, types and scrolls in the apps you are signed in to. [Download the app](https://full-selfbrowsing.com/android), open the file and allow the install, then turn on Full Self Browsing in the accessibility settings. With FSB added to the agent on your computer, tell it "Pair my phone's FSB", scan the code in the app and allow the pairing. The phone is then one more entry in `list_browsers`, with the same tool names. Sends, purchases and deletions wait for your tap, and touching the screen pauses the agent.
+FSB for Android gives an agent the phone next to you: it reads the screen, taps, types and scrolls in the apps you are signed in to. [Download the app](https://full-selfbrowsing.com/android), open the file and allow the install, then turn on Full Self Browsing in the accessibility settings. With FSB added to the agent on your computer, tell it "Pair my phone's FSB", scan the code in the app and allow the pairing. The phone is then one more entry in `list_browsers`, with the same tool names. Sends, purchases and deletions wait for your tap unless you turn on Bypass permissions, and touching the screen pauses the agent.
 
 The phone can also work without a computer. Turn on continuous voice mode in the app's settings and say what you want done. It runs on Complimentary Credits or your own OpenRouter key. [Android guide](https://github.com/fullselfbrowsing/FSB/blob/main/android/README.md)
 

@@ -30,6 +30,47 @@ class ConfirmationGateTest {
         assertEquals(listOf(true to ConfirmationGate.APPROVED, false to ConfirmationGate.DECLINED), heard)
     }
 
+    /** Quick task 261228-prh: the gate keeps what the owner said yes to, for as long as that yes holds. */
+    @Test
+    fun whatAnApprovalIsForIsKnownUntilItIsUsedOrGone() {
+        fun known() = gate.approvedEffect to gate.approvedWords
+        val nothing = null to null
+        fun approve() {
+            gate.open("cdpClickAt", "com.example.mail", effect = Effect.Delete, words = "delete")
+            assertEquals("nobody has answered yet", nothing, known())
+            gate.resolve(true)
+            assertEquals(Effect.Delete to "delete", known())
+        }
+        approve()
+        assertTrue(gate.consumeApproval("cdpClickAt", "com.example.mail"))
+        assertEquals(nothing, known())
+        approve()
+        gate.clearApproval()
+        assertEquals(nothing, known())
+        approve()
+        gate.open("click", "com.example.mail", effect = Effect.Send, words = "send")
+        assertEquals(nothing, known())
+        gate.resolve(false)
+        assertEquals(nothing, known())
+        gate.open("click", "com.example.mail", effect = Effect.Send, words = "send")
+        now += ConfirmationGate.TIMEOUT_MS
+        gate.resolve(true)
+        assertEquals("an answer that came too late", nothing, known())
+        // What asks about no words has none, whatever was asked about before, or still is.
+        gate.open("click", "com.example.mail", effect = Effect.Send)
+        gate.resolve(true)
+        assertEquals(Effect.Send to null, known())
+        gate.open("click", "com.example.mail", effect = Effect.Delete, words = "delete")
+        gate.open("click", "com.example.mail", effect = Effect.Send)
+        gate.resolve(true)
+        assertEquals(Effect.Send to null, known())
+        // A dropped socket closes whatever there is, so a yes that has not run yet goes with it.
+        approve()
+        gate.cancel()
+        assertEquals(nothing, known())
+        assertFalse(gate.matches("cdpClickAt", "com.example.mail"))
+    }
+
     @Test
     fun aPromptNoOneAnsweredInTimeIsATimeout() {
         gate.open("click", "com.example.mail")
@@ -154,7 +195,8 @@ class ConfirmationGateTest {
         val service = source("PhoneAccessibilityService.kt")
         val disconnected = service.substringAfter("client.onDisconnected = {").substringBefore("client.onConfirmation")
         assertTrue(disconnected.contains("dropWaiting()"))
-        val dropped = service.substringAfter("private fun dropWaiting() {").substringBefore("\n    }\n")
+        assertTrue(service.substringAfter("private fun dropWaiting() {").substringBefore("\n    }\n").contains("dropApproval()"))
+        val dropped = service.substringAfter("private fun dropApproval() {").substringBefore("\n    }\n")
         assertTrue(dropped.contains("supervisor.gate.cancel()"))
         assertFalse(dropped.contains("gate.resolve(false)"))
         assertFalse(disconnected.contains("gate.resolve(false)"))
@@ -175,6 +217,35 @@ class ConfirmationGateTest {
         assertFalse(vault.contains("gate.resolve(false)"))
         assertTrue(vault.contains("fill.answer = if (approved) ConfirmationGate.DECLINED else gate.closedAs"))
         assertTrue(vault.contains("if (error == \"vault_timed_out\") ConfirmationGate.TIMEOUT else ConfirmationGate.CANCELLED"))
+    }
+
+    /** Quick task 261228-03e: an action let through unasked is in the audit log as well, once, whoever ran it. */
+    @Test
+    fun whatBypassPermissionsLetsThroughIsWrittenWhereItRan() {
+        val service = source("PhoneAccessibilityService.kt")
+        // The bridge and the executor both decide an action, so neither writes it: the row is written when the call is
+        // over, before a call that stopped the agent returns.
+        val dispatched = service.substringAfter("private fun dispatchAction(").substringBefore("\n    }\n")
+        val row = dispatched.indexOf(
+            "result.bypassed?.let { auditBypassed(it, tool, if (supervisor.selfDisabled) \"self_disabled\" else result.errorCode ?: \"ok\") }")
+        assertTrue(row > dispatched.indexOf("executor.execute(raw"))
+        assertTrue(row < dispatched.indexOf("if (supervisor.selfDisabled) return HandleResult(false, \"self_disabled\")"))
+        assertEquals("one call of it", 2, service.split("auditBypassed(").size - 1)
+        val written = service.substringAfter("private fun auditBypassed(").substringBefore("\n    }\n")
+        assertTrue(written.contains("if (outcome in AppAccess.ACCESS_CODES) return"))
+        assertTrue(written.contains("consent = AuditLog.BYPASSED"))
+        assertTrue(source("vault/VaultController.kt").contains("fill.bypassed -> AuditLog.BYPASSED"))
+        // A capability opens no sheet. Of the checks that follow one, only the owner's answer is left out, and in its
+        // place the switch must still be on when it runs.
+        val capability = source("capability/CapabilityController.kt")
+        val unasked = capability.substringAfter("if (decision.bypassed != null) {").substringBefore("\n        }\n")
+        assertTrue(unasked.contains("val unasked = approval.copy(consent = AuditLog.BYPASSED)"))
+        assertTrue(unasked.contains("resumeAfterDismissal(unasked)"))
+        assertFalse(unasked.contains("showConfirmation"))
+        assertTrue(capability.contains(
+            "val allowed = if (approval.consent == AuditLog.BYPASSED) supervisor.bypassing\n" +
+                "            else gate.matches(TOOL, approval.definition.service, approval.ref)"))
+        assertTrue(capability.contains("if (screenError != null || !allowed) {"))
     }
 
     /** A capability's details end with the agent's own text, so a question there is not the sheet's question. */

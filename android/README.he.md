@@ -69,11 +69,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/he/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/he/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/he/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/he/android-demo-light.avif">
+    <img src="../docs/assets/he/android-demo-still-light.webp" alt="ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב." width="220">
   </picture>
 </p>
 
@@ -442,7 +442,7 @@ flowchart TB
 
 הטלפון שלכם, ולכן ההגנות פועלות בטלפון, במקום שבו מודל שהוטעה לא יכול לאשר אותן.
 
-- **אתם מאשרים את מה שחשוב.** שליחות, רכישות, מחיקות, התקנות, מתן הרשאות ושינויים בחשבון מחכים להקשה שלכם בטלפון.
+- **אתם מאשרים את מה שחשוב.** שליחות, רכישות, מחיקות, התקנות, מתן הרשאות ושינויים בחשבון מחכים להקשה שלכם בטלפון. רק אתם יכולים לוותר על זה, גם עבור כרטיסים שמורים: הפעילו את **עקיפת הרשאות** בהגדרות. אז רק אפליקציות שהוגדרו כבוי נשארות חסומות.
 - **אתם מחליטים לכל אפליקציה.** תחת **הגנה**, כל אפליקציה מוגדרת אוטומטי, לשאול או כבוי, ואפליקציה שלא הגדרתם פועלת לפי ברירת המחדל שבחרתם. בהתחלה כל האפליקציות מוגדרות אוטומטי חוץ מאפליקציות אימות, לכן אם אתם רוצים להשאיר את הבנק, הדואר וההודעות מחוץ לתחום, הגדירו אותם קודם ככבוי או לשאול. אפליקציה שהוגדרה כבוי או לשאול עדיין יכולה להציג לסוכן את ההתראות שלה בלוח ההתראות.
 - **נגיעה משהה.** געו במסך והסוכן ימתין עד שתבחרו **המשך הסוכן**.
 - **עצירה.** הקישו על **עצירה** באפליקציה או בהתראה שלה, או לחצו שלוש פעמים מהר על החלשת עוצמת הקול. הפעולה מסיימת את ההתאמה ומכבה את השירות.

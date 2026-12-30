@@ -67,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Depuis l’écran d’accueil, un agent ouvre l’horloge, lance un minuteur de dix minutes et revient à l’accueil. La lueur orange et la pastille d’état de FSB montrent chaque étape." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/fr/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/fr/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/fr/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/fr/android-demo-light.avif">
+    <img src="../docs/assets/fr/android-demo-still-light.webp" alt="Depuis l’écran d’accueil, un agent ouvre l’horloge, lance un minuteur de dix minutes et revient à l’accueil. La lueur orange et la pastille d’état de FSB montrent chaque étape." width="220">
   </picture>
 </p>
 
@@ -440,7 +440,7 @@ Seul le port 7227 est ouvert à votre réseau. Il accepte les adresses privées 
 
 Le téléphone est à vous : les garde-fous fonctionnent donc sur le téléphone, là où un modèle trompé ne peut pas les approuver.
 
-- **Vous approuvez ce qui compte.** Les envois, achats, suppressions, installations, autorisations et changements de compte attendent que vous touchiez l’écran du téléphone.
+- **Vous approuvez ce qui compte.** Les envois, achats, suppressions, installations, autorisations et changements de compte attendent que vous touchiez l’écran du téléphone. Personne d’autre que vous ne peut lever cette attente, y compris pour les cartes enregistrées : activez **Ignorer les autorisations** dans les Paramètres. Seules les applis sur Désactivé restent alors bloquées.
 - **Vous décidez appli par appli.** Dans **Protection**, chaque appli est sur Auto, Demander ou Désactivé, et une appli que vous n’avez pas réglée suit le choix par défaut que vous avez fait. Au départ, toutes les applis sont sur Auto sauf les applis d’authentification : réglez d’abord votre banque, vos e-mails et vos messages sur Désactivé ou Demander si vous voulez les tenir à l’écart. Une appli sur Désactivé ou Demander peut encore montrer ses notifications à l’agent dans le volet des notifications.
 - **Touchez pour mettre en pause.** Touchez l’écran et l’agent attend que vous choisissiez **Reprendre l’agent**.
 - **Couper.** Touchez **Couper** dans l’appli ou sa notification, ou appuyez trois fois rapidement sur volume bas. Cela met fin à l’association et désactive le service.

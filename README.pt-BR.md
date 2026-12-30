@@ -72,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/pt-BR/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="A configuração inicial do FSB: ative o FSB nas configurações do Android, leia o código do seu agente, permita o pareamento e pronto." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/pt-BR/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/pt-BR/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/pt-BR/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/pt-BR/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/pt-BR/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/pt-BR/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/pt-BR/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/pt-BR/android-setup-light.avif">
+    <img src="docs/assets/pt-BR/android-setup-still-light.webp" alt="A configuração inicial do FSB: ative o FSB nas configurações do Android, leia o código do seu agente, permita o pareamento e pronto." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/pt-BR/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="Na tela inicial, um agente abre o relógio, inicia um timer de dez minutos e volta para o início. O brilho laranja e o indicador de status do FSB mostram cada etapa." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/pt-BR/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/pt-BR/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/pt-BR/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/pt-BR/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/pt-BR/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/pt-BR/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/pt-BR/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/pt-BR/android-demo-light.avif">
+    <img src="docs/assets/pt-BR/android-demo-still-light.webp" alt="Na tela inicial, um agente abre o relógio, inicia um timer de dez minutos e volta para o início. O brilho laranja e o indicador de status do FSB mostram cada etapa." width="220" hspace="8"></picture></a>
   <br>
   Seu agente toca e digita nos seus próprios apps. Toque na tela e ele pausa.<br>
   <a href="https://full-selfbrowsing.com/pt-BR/android"><strong>Baixar o app Android</strong></a>
@@ -264,7 +264,7 @@ O celular também pode trabalhar sem nenhum computador. Nas **Configurações** 
 
 O celular é seu, então as proteções rodam no celular, onde um modelo enganado não consegue aprová-las.
 
-- **Você aprova o que importa.** Envios, compras, exclusões, instalações, permissões e mudanças de conta esperam o seu toque no celular.
+- **Você aprova o que importa.** Envios, compras, exclusões, instalações, permissões e mudanças de conta esperam o seu toque no celular. Só você pode dispensar essa espera, inclusive para os cartões salvos: ative **Ignorar permissões** nas Configurações. Aí só os apps em Desativado continuam bloqueados.
 - **Você decide app por app.** Em **Proteção**, cada app fica em Auto, Perguntar ou Desativado, e um app que você não configurou segue um padrão que você escolhe. De início, todos os apps ficam em Auto, menos os de autenticação, então coloque primeiro seu banco, e-mail e mensagens em Desativado ou Perguntar se quiser deixá-los de fora. Um app em Desativado ou Perguntar ainda pode mostrar as notificações dele ao agente na aba de notificações.
 - **Encerrar.** Toque em **Encerrar** no app ou na notificação dele, ou aperte diminuir volume três vezes seguidas. Isso acaba com o pareamento e desativa o serviço.
 - **Bloqueado significa bloqueado.** Uma chamada que precisa do celular enquanto ele está bloqueado é recusada, e o agente fica sabendo por quê. Você pode deixar o FSB ativar e desbloquear o celular para ele: ative **Permitir que o agente ative o celular** nas Configurações, que antes pede o PIN da sua tela de bloqueio.

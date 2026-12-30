@@ -10227,8 +10227,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills.rules" datatype="html">
-        <source>A saved login fills only on a matching site. Each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
-        <target state="translated">Сохранённые данные для входа подставляются только на соответствующем сайте. Для каждого заполнения данных карты нужны ваше подтверждение и защищённая страница <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source>A saved login fills only on a matching site. In the browser, each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
+        <target state="translated">Сохранённые данные для входа подставляются только на соответствующем сайте. В браузере для каждого заполнения данных карты нужны ваше подтверждение и защищённая страница <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">135,136</context>
@@ -10387,8 +10387,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.injection" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: приложение помечает текст с экрана как ненадёжный и ждёт вашего подтверждения, прежде чем агент что-то отправит, купит, удалит или установит.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something, or fills a saved card. It does not wait while <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is on.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: приложение помечает текст с экрана как ненадёжный и ждёт вашего подтверждения, прежде чем агент что-то отправит, купит, удалит или установит либо заполнит данные сохранённой карты. Пока включён <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Обход разрешений<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, оно не ждёт.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">161,162</context>
@@ -10443,8 +10443,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.consent" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: для каждого приложения можно выбрать «Выкл.», «Спрашивать» или «Авто». Для приложений-аутентификаторов сначала действует «Выкл.». Приложение ведёт собственный журнал аудита, в который никогда не попадают введённый текст и содержимое экрана.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is off by default. While it is on, the agent acts without your approval, also in apps set to Ask, but apps set to Off stay blocked. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: для каждого приложения можно выбрать «Выкл.», «Спрашивать» или «Авто». Для приложений-аутентификаторов сначала действует «Выкл.». <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Обход разрешений<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> по умолчанию выключен. Пока он включён, агент действует без вашего подтверждения, в том числе в приложениях с режимом «Спрашивать», но приложения с режимом «Выкл.» остаются закрытыми. Приложение ведёт собственный журнал аудита, в который никогда не попадают введённый текст и содержимое экрана.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">171,172</context>
@@ -22443,8 +22443,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="support.schema.faq.safety.a" datatype="html">
-        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. What the agent reads does go to your AI provider. The source code is open.</source>
-        <target state="translated">Вы видите каждый шаг и можете остановить работу в любой момент. Пароли и номера карт берутся из зашифрованного хранилища и никогда не попадают к агенту, а сохранённая карта требует вашего одобрения. На телефоне отправка, покупка и удаление ждут вашего нажатия. То, что агент читает, всё же передаётся вашему провайдеру ИИ. Исходный код открыт.</target>
+        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone&apos;s approvals off, with Bypass permissions in the app&apos;s settings. What the agent reads does go to your AI provider. The source code is open.</source>
+        <target state="translated">Вы видите каждый шаг и можете остановить работу в любой момент. Пароли и номера карт берутся из зашифрованного хранилища и никогда не попадают к агенту, а сохранённая карта требует вашего одобрения. На телефоне отправка, покупка и удаление ждут вашего нажатия. Отключить эти подтверждения на телефоне можете только вы: для этого в настройках приложения есть «Обход разрешений». То, что агент читает, всё же передаётся вашему провайдеру ИИ. Исходный код открыт.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">34</context>

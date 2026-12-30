@@ -55,12 +55,14 @@ class PlatformGestureSink(
      * True when a touch starting at this point would reach a window of an app that is not Auto, or a window of one of
      * Android's two system screens other than [approvedScreen]. No tap or stroke starts there, whatever asked for it:
      * a ref's fallback tap or a swipe through the middle of the screen included (review CR-01 of quick task
-     * 261216-600, review CR-02 of quick task 261216-pn4).
+     * 261216-600, review CR-02 of quick task 261216-pn4). A window that cannot be read yet is waited for briefly, which
+     * only a drag may do: a tap is decided by what stands under it, and a dialog that opened since is not what was decided
+     * on (quick task 261228-prh).
      */
     var pointRefused: (Int, Int) -> Boolean = { _, _ -> false }
     /**
-     * [pointRefused] with one read of the windows and no wait, for the check just before a gesture is sent. A window
-     * that cannot be read there is refused. Until it is set, it is [pointRefused] (quick task 261216-pn4, round 3).
+     * [pointRefused] with one read of the windows and no wait, for a tap and for the check just before a gesture is sent. A
+     * window that cannot be read there is refused. Until it is set, it is [pointRefused] (quick task 261216-pn4, round 3).
      */
     var pointRefusedNow: (Int, Int) -> Boolean = { x, y -> pointRefused(x, y) }
     // Set by the executor's thread around one approved dispatch, and read where each stroke starts.
@@ -723,9 +725,9 @@ class PlatformGestureSink(
         (ViewConfiguration.getLongPressTimeout() + LONG_PRESS_EXTRA_MS).coerceIn(MIN_LONG_PRESS_MS, MAX_LONG_PRESS_MS)
 
     private fun dispatchTap(x: Int, y: Int, durationMs: Long): Boolean {
-        // Read before the window check, which may wait, so a stop or the owner's touch in that wait is seen.
+        // Read before any check, so that a stop or the owner's touch during one is seen.
         val seen = generation
-        if (durationMs <= 0 || durationMs > 60_000L || pointRefused(x, y)) return false
+        if (durationMs <= 0 || durationMs > 60_000L || pointRefusedNow(x, y)) return false
         val path = Path()
         path.moveTo(x.toFloat(), y.toFloat())
         val stroke = strokeOf(path, 0, durationMs) ?: return false
@@ -737,7 +739,7 @@ class PlatformGestureSink(
 
     private fun dispatchDoubleTap(x: Int, y: Int): Boolean {
         val seen = generation
-        if (pointRefused(x, y)) return false
+        if (pointRefusedNow(x, y)) return false
         val path = Path()
         path.moveTo(x.toFloat(), y.toFloat())
         val first = strokeOf(path, 0, TAP_MS) ?: return false

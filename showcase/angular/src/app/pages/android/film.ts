@@ -4,6 +4,15 @@
    A browser may refuse to start a clip by itself (an iPhone in Low Power Mode does).
    Then the clip counts as paused, and the next tap anywhere on the page starts it. */
 
+import ANDROID_CLIPS from '../../core/android/android-clips.json';
+
+/** The clips a page shows, and the language their phones speak: its own, or English while it has none
+    (scripts/build-android-clips.mjs records them). */
+export function clipsFor(locale: string): { readonly language: string; readonly folder: string } {
+  const language = ANDROID_CLIPS.languages.includes(locale) ? locale : 'en';
+  return { language, folder: `/assets/android/${language === 'en' ? '' : `${language}/`}` };
+}
+
 export interface FilmOptions {
   /** Address of the clip in the theme the page shows now. */
   source(): string;

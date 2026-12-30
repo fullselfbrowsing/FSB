@@ -69,11 +69,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="من الشاشة الرئيسية، يفتح وكيل الساعة ويبدأ مؤقتًا لعشر دقائق ثم يعود. يُظهر توهج FSB البرتقالي وشارة الحالة كل خطوة." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/ar/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/ar/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/ar/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/ar/android-demo-light.avif">
+    <img src="../docs/assets/ar/android-demo-still-light.webp" alt="من الشاشة الرئيسية، يفتح وكيل الساعة ويبدأ مؤقتًا لعشر دقائق ثم يعود. يُظهر توهج FSB البرتقالي وشارة الحالة كل خطوة." width="220">
   </picture>
 </p>
 
@@ -442,7 +442,7 @@ flowchart TB
 
 الهاتف لك، لذا تعمل الضوابط على الهاتف، حيث لا يستطيع نموذج مخدوع أن يوافق عليها.
 
-- **أنت توافق على ما يهم.** ينتظر الإرسال والشراء والحذف والتثبيت ومنح الأذونات وتغييرات الحساب نقرتك على الهاتف.
+- **أنت توافق على ما يهم.** ينتظر الإرسال والشراء والحذف والتثبيت ومنح الأذونات وتغييرات الحساب نقرتك على الهاتف. أنت وحدك من يمكنه إلغاء ذلك، حتى للبطاقات المحفوظة: شغّل **تجاوز الأذونات** في الإعدادات. وعندها تبقى التطبيقات المضبوطة على «إيقاف» وحدها محظورة.
 - **أنت تقرر لكل تطبيق.** ضمن **الحماية**، يكون كل تطبيق على «تلقائي» أو «سؤال» أو «إيقاف»، والتطبيق الذي لم تضبطه يتبع الإعداد التلقائي الذي تختاره. في البداية تكون كل التطبيقات على «تلقائي» ما عدا تطبيقات المصادقة، لذا اضبط أولًا تطبيقات البنك والبريد والرسائل على «إيقاف» أو «سؤال» إذا أردت إبعاد الوكيل عنها. وقد تظهر للوكيل إشعارات تطبيق مضبوط على «إيقاف» أو «سؤال» في لوحة الإشعارات.
 - **المس لإيقافه مؤقتًا.** المس الشاشة فينتظر الوكيل إلى أن تختار **استئناف الوكيل**.
 - **الإنهاء.** انقر على **إنهاء** في التطبيق أو في إشعاره، أو اضغط زر خفض الصوت ثلاث مرات بسرعة. ينهي ذلك الاقتران ويوقف الخدمة.

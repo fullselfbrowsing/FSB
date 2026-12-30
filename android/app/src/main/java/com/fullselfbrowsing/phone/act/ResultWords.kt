@@ -107,8 +107,8 @@ object ResultWords {
             "Call get_page_snapshot and pass the element's ref as the selector, or call click with text.",
         ),
         "text_not_found" to Words(
-            "Nothing on the current screen shows that text, so nothing was clicked.",
-            "Call get_page_snapshot to read what the screen shows, scroll if it may be further down, then click a ref from it.",
+            "FSB cannot see that text on the current screen, so nothing was clicked.",
+            "Call get_page_snapshot to read what the screen shows, scroll if it may be further down, then click a ref from it. If only a screenshot shows the text, tap it with click_at.",
         ),
         "text_ambiguous" to Words(
             "More than one element on the screen shows that text, so nothing was clicked.",
@@ -161,7 +161,7 @@ object ResultWords {
         ),
         "attribute_unavailable" to Words(
             "The phone cannot read that attribute of an element.",
-            "Ask for one it reads: text, value, contentDescription, hint, resourceId, className, checked, disabled, enabled, selected or clickable.",
+            "Ask for one it reads: text, value, contentDescription, hint, resourceId, className, checked, disabled, enabled, selected, clickable, or on a web page a link's href and an image's src.",
         ),
         "capture_refused" to Words(
             "The phone will not take this screenshot: a secure or password screen, an app set to Off or Ask, the recent apps screen, a window the phone could not read, the FSB app's own screen or the vault is showing, or the capture failed.",
@@ -189,7 +189,7 @@ object ResultWords {
             "Wait for the owner to answer on the phone, then call get_page_snapshot to see what happened. Do not retry in a loop.",
         ),
         "confirmation_target_changed" to Words(
-            "The owner approved the action, but the app in front changed, the phone locked or the connection dropped before it could run, so it did not run.",
+            "The owner approved the action, but the app in front or what it would press changed, the phone locked or the connection dropped before it could run, so it did not run.",
             "If the phone may be locked, ask the user to unlock it. Then call get_page_snapshot, return to the screen you meant, and send the action again; the owner will be asked again.",
         ),
         "confirmation_required" to Words(
@@ -503,6 +503,9 @@ object ResultWords {
 
     /** Why capture_refused when part of what is on screen was too much to read. The next step is that code's own. */
     const val TOO_MUCH = "There is more on this screen than the phone reads at once, so part of a picture would show what it has not checked."
+
+    /** The `note` of a tap that changed nothing FSB can read, at a point where it lists no control and no text. */
+    const val UNSEEN = "FSB sees no control or text at this point, so it cannot tell if the tap did anything. Call capture_screenshot to check. If nothing changed, Android may be hiding the control from FSB and ignoring its taps. Ask the phone's owner to tap it."
 
     fun wordsFor(errorCode: String): Words = table[errorCode] ?: GENERAL
 

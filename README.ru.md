@@ -72,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/ru/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="Первая настройка FSB: включите FSB в настройках Android, отсканируйте код от агента, разрешите связывание, и всё готово." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ru/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ru/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/ru/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/ru/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ru/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/ru/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/ru/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/ru/android-setup-light.avif">
+    <img src="docs/assets/ru/android-setup-still-light.webp" alt="Первая настройка FSB: включите FSB в настройках Android, отсканируйте код от агента, разрешите связывание, и всё готово." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/ru/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="С главного экрана агент открывает часы, запускает таймер на десять минут и возвращается обратно. Оранжевое свечение и индикатор состояния FSB показывают каждый шаг." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ru/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ru/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/ru/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/ru/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ru/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/ru/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/ru/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/ru/android-demo-light.avif">
+    <img src="docs/assets/ru/android-demo-still-light.webp" alt="С главного экрана агент открывает часы, запускает таймер на десять минут и возвращается обратно. Оранжевое свечение и индикатор состояния FSB показывают каждый шаг." width="220" hspace="8"></picture></a>
   <br>
   Ваш агент нажимает и печатает в ваших собственных приложениях. Коснитесь экрана, и он остановится.<br>
   <a href="https://full-selfbrowsing.com/ru/android"><strong>Скачать для Android</strong></a>
@@ -264,7 +264,7 @@ npx -y fsb-mcp-server@latest install --all
 
 Телефон ваш, поэтому защита работает на телефоне, где обманутая модель не может сама себе что-то разрешить.
 
-- **Важное подтверждаете вы.** Отправка, покупки, удаление, установка, выдача разрешений и изменения аккаунта ждут вашего нажатия на телефоне.
+- **Важное подтверждаете вы.** Отправка, покупки, удаление, установка, выдача разрешений и изменения аккаунта ждут вашего нажатия на телефоне. Отменить это можете только вы, в том числе для сохранённых карт: включите **Обход разрешений** в настройках. Тогда закрытыми остаются только приложения с настройкой «Выкл.».
 - **Вы решаете по каждому приложению.** В разделе **Защита** для каждого приложения выбрано «Авто», «Спрашивать» или «Выкл.», а приложение без своей настройки следует выбранному вами значению по умолчанию. Изначально все приложения, кроме аутентификаторов, стоят на «Авто», поэтому сначала выберите «Выкл.» или «Спрашивать» для банка, почты и сообщений, если не хотите пускать туда агента. Приложение с настройкой «Выкл.» или «Спрашивать» всё ещё может показать агенту свои уведомления в шторке уведомлений.
 - **Завершить.** Нажмите **Завершить** в приложении или в его уведомлении либо трижды быстро нажмите кнопку уменьшения громкости. Это разрывает связь и выключает службу.
 - **Заблокирован значит заблокирован.** Вызов, которому нужен телефон, пока тот заблокирован, отклоняется, и агент узнаёт причину. Можно разрешить FSB включать экран и разблокировать телефон для агента: включите **Разрешить агенту включать экран** в настройках, и сначала понадобится PIN-код экрана блокировки.

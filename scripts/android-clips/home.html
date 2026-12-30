@@ -1,0 +1,278 @@
+<!doctype html>
+<!-- The home clip: an agent starts a ten-minute timer and goes back home. The pill, the glow, the target's box and the Clock
+     app are the design's (android/design/phone/html/LiveActing.html). The words are the ones a phone in that language shows.
+     The recorder puts them in; see clip.js. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>The home clip</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--accent:#86d5e2;--ink:#f8fcff;--soft:#93b2b9;--wall:linear-gradient(#ec7a4b,#db6230 35%,#a6370e);--label:#ffffff;
+--plate-a:#2a2e31;--plate-b:#171b1f;--icon-a:#2d3338;--icon-b:#191d20;--box:rgba(134,213,226,.16);
+--dock:#050709;--dot:rgba(255,255,255,.068);--tick:rgba(255,255,255,.31);--mark:rgba(255,255,255,.555);--edge:#ffae86;--search:#1c2024;--bar:rgba(255,255,255,.85);
+--app:#111619;--app-ink:#f3f7f8;--app-soft:#959ba0;--app-accent:#7dcedd;--on:#0b2129;--tile:#1f252a;--quiet:#292f37;--track:#252b30}
+:root[data-theme=light]{--accent:#17788a;--ink:#14191b;--soft:#51707a;--wall:linear-gradient(#ffb18c,#fe9968 35%,#ef7026);--label:#2a120a;
+--plate-a:#fefdf9;--plate-b:#f0ebe6;--icon-a:#ffffff;--icon-b:#eee9e2;--box:rgba(23,120,138,.12);
+--dock:#efe9e4;--dot:rgba(0,0,0,.08);--tick:rgba(42,18,10,.28);--mark:rgba(0,0,0,.43);--edge:#fbf3ea;--search:#ffffff;--bar:rgba(42,18,10,.85);
+--app:#f4f2ec;--app-ink:#1d2126;--app-soft:#66686b;--app-accent:#1b7e8e;--on:#ffffff;--tile:#eae3de;--quiet:#dfd9d1;--track:#ded8d2}
+*,::before,::after{box-sizing:border-box}
+body{margin:0;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+.phone{position:relative;width:384px;height:832px;overflow:hidden;background:var(--wall);color:var(--ink);font-family:Roboto,var(--script,sans-serif);font-size:16px;line-height:20px}
+.home{position:absolute;inset:0;transform-origin:50% 56%}
+
+/* The calendar and the clock face. The page or the README draws the date and the hands over them. */
+.plate{position:absolute;top:112px;width:160px;height:160px;border-radius:28px;background:linear-gradient(var(--plate-a),var(--plate-b));box-shadow:0 6px 20px rgba(85,22,5,.25)}
+.cal{inset-inline-start:24px}
+.dial{inset-inline-end:24px}
+.dial svg{display:block}
+.event{position:absolute;inset-inline:14px;height:34px;padding-inline-start:11px;border-radius:9px;background:var(--box);font-size:10.5px;line-height:13px;font-weight:500;color:var(--soft);white-space:nowrap}
+.event::before{content:'';position:absolute;inset-block:5px;inset-inline-start:3px;width:3px;border-radius:2px;background:var(--accent)}
+.event b{display:block;padding-top:3px;font-size:12px;line-height:14px;font-weight:600;color:var(--ink)}
+
+.app{position:absolute;width:60px;height:60px;border-radius:50%;background:linear-gradient(var(--icon-a),var(--icon-b));color:var(--accent)}
+.app svg{position:absolute;inset:0;margin:auto;fill:currentColor}
+.app span{position:absolute;left:calc(50% - .5px);top:67px;translate:-50% 0;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;color:var(--label)}
+
+.floor{position:absolute;inset:634px 0 0;border-top:2px solid var(--edge);background:radial-gradient(circle,var(--dot) .9px,transparent 1.15px) 187.5px -3px/9px 9px,var(--dock)}
+.dim{position:absolute;inset:0;background:#000000;opacity:0}
+.dock{position:absolute;inset:636px 0 0}
+.dock>svg{position:absolute;left:0;top:-2px;stroke:var(--tick)}
+.name{position:absolute;top:10px;font-size:9px;line-height:12px;font-weight:500;letter-spacing:.5px;color:var(--mark)}
+.name.at{inset-inline-start:24px}
+.name.at::after{content:'';position:absolute;top:4px;inset-inline-start:calc(100% + 7px);width:46px;height:5px;border:solid var(--mark);border-block-width:1px 0;border-inline-width:0 1px}
+.name.id{inset-inline-end:24px}
+.name.id::before{content:'';position:absolute;top:4px;inset-inline-end:calc(100% + 7px);width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.find{position:absolute;inset:106px 22px auto;height:52px;border-radius:26px;background:var(--search);color:var(--accent)}
+.find svg{position:absolute;top:14px;fill:currentColor}
+.nav{position:absolute;left:130px;top:819px;width:124px;height:4px;border-radius:2px;background:var(--bar)}
+
+/* The timer that runs on, on the home screen. */
+.chip{position:absolute;inset:414px 24px auto;height:62px;border-radius:31px;background:linear-gradient(var(--plate-a),var(--plate-b));box-shadow:0 6px 20px rgba(85,22,5,.25)}
+.chip i{position:absolute;inset-inline-start:12px;top:11px;width:40px;height:40px;border-radius:50%;background:var(--box);color:var(--accent)}
+.chip i svg{position:absolute;inset:0;margin:auto;fill:currentColor}
+.chip b{position:absolute;inset-inline-start:64px;top:21px;font-size:15px;line-height:20px;font-weight:600}
+.chip span{position:absolute;inset-inline-end:20px;top:16px;font-size:25px;line-height:30px;font-weight:400;font-variant-numeric:tabular-nums}
+
+/* The Clock app, which opens out of its icon. */
+.window{position:absolute;left:0;top:0;overflow:hidden;background:var(--app)}
+.window>.skin{position:absolute;inset:0;background:linear-gradient(var(--icon-a),var(--icon-b))}
+.window>svg{position:absolute;inset:0;margin:auto;fill:var(--accent)}
+.sheet{position:absolute;left:0;top:0;width:384px;height:832px;transform-origin:0 0;padding:114px 24px 34px;color:var(--app-ink);display:flex;flex-direction:column}
+.sheet h1{margin:0;font-size:28px;line-height:36px;font-weight:500}
+.hint{margin:0;padding-top:4px;font-size:14px;line-height:20px;color:var(--app-soft)}
+.ring{position:relative;align-self:center;width:256px;height:256px;margin-top:32px;border:10px solid var(--track);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:border-color .2s}
+.ring.on{border-color:var(--app-accent)}
+.ring b{font-size:60px;line-height:68px;font-weight:300}
+.ring span{font-size:14px;line-height:20px;color:var(--app-soft)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:36px}
+.tile{height:52px;border-radius:14px;background:var(--tile);display:flex;align-items:center;justify-content:center;font-size:16px}
+.start{height:64px;margin-top:26px;border-radius:20px;background:var(--quiet);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:500}
+.tile,.start{transition:background-color .2s,color .2s}
+.tile.on,.start.on{background:var(--app-accent);color:var(--on)}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:auto;text-align:center;font-size:13px;line-height:20px;color:var(--app-soft)}
+.tabs b{font-weight:600;color:var(--app-ink)}
+
+/* What FSB draws over other apps while an agent works: the glow, a box round what it presses, a ring where it does, and the
+   pill, which says what it is doing. The pill keeps its sides in every language; only its words turn. */
+.glow,.target,.touch{pointer-events:none}
+.glow{position:absolute;inset:0}
+.glow::before,.glow::after{content:'';position:absolute;inset:0}
+.glow::before{box-shadow:inset 0 0 98px rgba(250,144,0,.48);opacity:calc(1 - var(--act,0))}
+.glow::after{box-shadow:inset 0 0 98px rgba(255,121,0,.7);opacity:var(--act,0)}
+.target{position:absolute;border:2.5px solid #ff8c00;border-radius:10px;background:rgba(255,140,0,.04);animation:pulse 1.5s ease-in-out infinite}
+.touch{position:absolute;border:2px solid #ff6600;border-radius:50%;translate:-50% -50%}
+.pill{position:absolute;left:104px;top:40px;width:176px;height:58px;border-radius:18px;background:#000000;box-shadow:0 0 0 1px color-mix(in srgb,rgba(52,211,153,.6) calc(var(--done)*100%),rgba(255,140,0,.42)),0 8px 32px rgba(0,0,0,.4)}
+.head{display:flex;align-items:center;height:36px;padding-block:0;padding-inline:12px 14px;font-family:Mono,monospace;line-height:12px;color:#94a3b8}
+.head>*{flex:none}
+.fsb{position:relative;top:-.5px;display:flex;width:42px}
+.head i{width:1px;height:14px;margin-inline-end:10px;background:rgba(255,255,255,.16)}
+.head b{position:relative;top:.5px;flex:1;font-size:9.6px;font-weight:400;letter-spacing:1.47px}
+.head span:last-child{position:relative;top:.5px;font-size:10.5px;letter-spacing:.42px}
+.tick{margin-inline-end:9px;opacity:var(--done)}
+.line{position:absolute;inset:30.5px 14px auto 12px;font-size:12.5px;line-height:17px;font-weight:500;white-space:nowrap;color:#f1f5f9}
+.track{position:absolute;inset-inline:12px 14px;bottom:4px;height:2px;border-radius:1px;overflow:hidden;background:rgba(255,255,255,.1);opacity:var(--acts)}
+.track i{position:absolute;inset:0 auto 0 0;width:38%;border-radius:1px;background:linear-gradient(90deg,#ff8c00,#ff6600)}
+.track::after{content:'';position:absolute;inset:0;background:#34d399;opacity:var(--done)}
+@keyframes pulse{0%,100%{border-color:rgba(255,140,0,.77);box-shadow:0 0 6px 2px rgba(255,140,0,.55),0 0 16px 4px rgba(255,140,0,.33),0 0 32px 8px rgba(255,140,0,.17),0 0 56px 12px rgba(255,140,0,.09)}50%{border-color:#ff8c00;box-shadow:0 0 10px 2px rgba(255,140,0,.77),0 0 20px 6px rgba(255,140,0,.5),0 0 40px 12px rgba(255,140,0,.28),0 0 64px 16px rgba(255,140,0,.13)}}
+</style>
+</head>
+<body>
+<!-- The icons are Google's Material Symbols, under the Apache License 2.0. -->
+<svg hidden>
+<symbol id="fsb" viewBox="0 0 1591 1000"><g transform="translate(0 806)"><path d="M444-702V-664H127V-371H404V-333H127V0H82V-702Z"/><path d="M489-227H725Q730-166 779-166Q797-166 809.5-174.5Q822-183 822-201Q822-226 795-241.5Q768-257 711-277Q643-301 598.5-324Q554-347 522-391Q490-435 491-504Q491-573 526.5-621.5Q562-670 623.5-695Q685-720 762-720Q892-720 968.5-660Q1045-600 1049-491H810Q809-521 795-534Q781-547 761-547Q747-547 738-537.5Q729-528 729-511Q729-487 755.5-471.5Q782-456 840-434Q907-409 950.5-386Q994-363 1026-322Q1058-281 1058-219Q1058-154 1026-102.5Q994-51 933-22Q872 7 788 7Q661 7 578.5-52.5Q496-112 489-227Z"/><path d="M1095.8-660.2L1359.9-660.2C1478.7-660.2 1557.9-594.2 1557.9-488.5C1557.9-409.3 1505.1-356.5 1425.9-336.7C1518.3-323.5 1571.1-264.1 1571.1-171.7C1571.1-66 1491.9 0 1359.9 0L1095.8 0Z"/></g></symbol>
+<symbol id="photos" viewBox="27 -967 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm94-156h413q9 0 13-8t-1-16L586-457q-5-6-12-6t-12 6L446-302l-81-111q-5-6-12-6t-12 6l-80 113q-6 8-2 16t15 8Z"/></symbol>
+<symbol id="maps" viewBox="27 -967 960 960"><path d="M480-88q-10 0-20-3.5T443-102Q302-222 231-333.5T160-552q0-150 96.5-239T480-880q127 0 223.5 89T800-552q0 107-71 218.5T517-102q-7 7-17 10.500T480-88Zm0-402q29 0 49.500-20.500T550-560q0-29-20.500-49.500T480-630q-29 0-49.500 20.500T410-560q0 29 20.500 49.500T480-490Z"/></symbol>
+<symbol id="notes" viewBox="27 -967 960 960"><path d="M351-250h258q13 0 21.500-8.500T639-280q0-13-8.500-21.500T609-310H351q-13 0-21.500 8.500T321-280q0 13 8.500 21.500T351-250Zm0-170h258q13 0 21.500-8.500T639-450q0-13-8.500-21.500T609-480H351q-13 0-21.500 8.500T321-450q0 13 8.500 21.500T351-420ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12 0 23.500 5t19.500 13l184 184q8 8 13 19.500t5 23.500v495q0 24-18 42t-42 18H220Zm331-584q0 13 8.500 21.500T581-634h159L551-820v156Z"/></symbol>
+<symbol id="phone" viewBox="27 -967 960 960"><path d="M795-120q-122 0-242.500-60T336-336q-96-96-156-216.500T120-795q0-19 13-32t32-13h140q14 0 24.500 9.500T343-805l27 126q2 14-.5 25.500T359-634L259-533q56 93 125.500 162T542-254l95-98q10-11 23-15.500t26-1.500l119 26q15 3.500 25 15.500t10 28v135q0 19-13 32t-32 13Z"/></symbol>
+<symbol id="chat" viewBox="27 -967 960 960"><path d="M240-240 131-131q-14 14-32.500 6.500T80-152v-668q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H240Z"/></symbol>
+<symbol id="globe" viewBox="27 -967 960 960"><path d="M480-80q-83 0-156-31.500T197-197q-54-54-85.500-127T80-480q0-83 31.500-156T197-763q54-54 127-85.500T480-880q83 0 156 31.500T763-763q54 54 85.500 127T880-480q0 83-31.500 156T763-197q-54 54-127 85.500T480-80Zm-43-61v-82q-35 0-59-26t-24-61v-44L149-563q-5 21-7 41.500t-2 41.500q0 130 84.500 227T437-141Zm294-108q22-24 38.500-51t28-56.500q11.500-29.500 17-60.500t5.500-63q0-106-58-192.500T607-799v18q0 35-24 61t-59 26h-87v87q0 17-13.500 28T393-568h-83v88h258q17 0 28 13t11 30v127h43q29 0 51 17t30 44Z"/></symbol>
+<symbol id="clock" viewBox="27 -967 960 960"><path id="clockface" d="M480-80q-82 0-155-31.500t-127.500-86Q143-252 111.500-325T80-480q0-82 31.500-155t86-127.500Q252-817 325-848.500T480-880q82 0 155 31.500t127.500 86Q817-708 848.500-635T880-480q0 82-31.500 155t-86 127.500Q708-143 635-111.500T480-80Zm31-412v-171q0-13-8.500-21.500T481-693q-13 0-21.500 8.500T451-663v183q0 6 2 11t6 10l144 149q9 10 22.500 9.500T647-310q9-9 9-22t-9-22L511-492Z"/></symbol>
+<symbol id="search" viewBox="0 -960 960 960"><path d="M378-329q-108 0-183-75t-75-181q0-106 75-181t181.500-75q106.500 0 181 75T632-585q0 43-14 83t-42 75l242 240q9 9 9 22t-9 22q-9 9-22 9t-22-9L533-384q-30 26-70 40.500T378-329Zm-1-60q81 0 138-57.500T572-585q0-81-57-138.500T377-781q-82 0-139.500 57.500T180-585q0 81 57.500 138.500T377-389Z"/></symbol>
+<symbol id="mic" viewBox="0 -960 960 960"><path d="M480-423q-43 0-72-31t-29-75v-251q0-42 29.500-71t71.500-29q42 0 71.500 29t29.500 71v251q0 44-29 75t-72 31Z"/><path transform="translate(19.2) scale(.96 1)" d="M450-150v-106q-101-10-174-81.500T190-509q-2-14 7-24.500t23-10.500q13 0 22 9t11 22q10 79 74 131t153 52q89 0 153-52t74-131q2-13 11-22t22-9q14 0 23 10.500t7 24.500q-13 100-86 171.500T510-256v106q0 13-8.500 21.500T480-120q-13 0-21.500-8.500T450-150Z"/></symbol>
+<symbol id="stopwatch" viewBox="-25 -979 960 960"><path d="M390-860q-13 0-21.500-8.500T360-890q0-13 8.500-21.500T390-920h180q13 0 21.500 8.500T600-890q0 13-8.500 21.500T570-860H390Zm90 464q13 0 21.500-8.500T510-426v-144q0-13-8.500-21.500T480-600q-13 0-21.500 8.500T450-570v144q0 13 8.500 21.500T480-396Zm0 314q-74 0-139.500-28.500T226-187.500q-49-48.500-77.500-114T120-441q0-74 28.500-139.500t77.500-114q49-48.500 114.500-77T480-800q67 0 126 22.500T711-716l30-30q9-9 21-9t21 9q9 9 9 21t-9 21l-30 30q38 41 62.500 99T840-441q0 74-28.500 139.500t-77.500 114q-49 48.500-114.500 77T480-82Z"/></symbol>
+</svg>
+
+<div class="phone">
+<div class="floor"></div>
+<div class="dim"></div>
+<div class="home">
+<div class="plate cal">
+<div class="event" style="top:78px"><b data-word="home_review"></b><span data-word="home_review_time"></span></div>
+<div class="event" style="top:116px"><b data-word="home_ship"></b><span data-word="home_ship_time"></span></div>
+</div>
+<div class="plate dial"><svg width="160" height="160" fill="none" stroke="var(--accent)" stroke-linecap="round"></svg></div>
+<div class="app" style="inset-inline-start:29px;top:294px"><svg width="28.8" height="28.8"><use href="#photos"/></svg><span data-word="home_photos"></span></div>
+<div class="app" style="inset-inline-start:118px;top:294px"><svg width="28.8" height="28.8"><use href="#maps"/></svg><span data-word="home_maps"></span></div>
+<div class="app" style="inset-inline-start:207px;top:294px"><svg width="28.8" height="28.8"><use href="#notes"/></svg><span data-word="home_notes"></span></div>
+<div class="app" style="inset-inline-start:296px;top:294px"><svg width="36" height="22.6"><use href="#fsb"/></svg><span>FSB</span></div>
+<div class="chip"><i><svg width="22.9" height="22.9"><use href="#stopwatch"/></svg></i><b data-word="android_timer"></b><span></span></div>
+<div class="dock">
+<svg width="384" height="12"></svg>
+<div class="name at" data-word="home_home"></div>
+<div class="name id">FSB-010</div>
+<div class="app" style="inset-inline-start:29px;top:28px"><svg width="28.8" height="28.8"><use href="#phone"/></svg></div>
+<div class="app" style="inset-inline-start:118px;top:28px"><svg width="28.8" height="28.8"><use href="#chat"/></svg></div>
+<div class="app" style="inset-inline-start:207px;top:28px"><svg width="28.8" height="28.8"><use href="#globe"/></svg></div>
+<div class="app clock" style="inset-inline-start:296px;top:28px"><svg width="28.8" height="28.8"><use href="#clock"/></svg></div>
+<div class="find"><svg style="inset-inline-start:17px" width="25" height="25"><use href="#search"/></svg><svg style="inset-inline-end:17px" width="25" height="25"><use href="#mic"/></svg></div>
+</div>
+</div>
+
+<div class="window" hidden>
+<div class="skin"></div>
+<svg viewBox="0 -960 960 960"><use href="#clockface"/></svg>
+<div class="sheet">
+<h1 data-word="android_timer"></h1>
+<p class="hint" data-word="home_pick"></p>
+<div class="ring"><b></b><span data-word="home_minutes"></span><span data-word="home_left"></span></div>
+<div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+<div class="start"><span data-word="android_start"></span><span data-word="android_pause"></span></div>
+<div class="tabs"><span data-word="android_alarm"></span><b data-word="android_timer"></b><span data-word="android_stopwatch"></span></div>
+</div>
+</div>
+
+<div class="nav"></div>
+<div class="glow"></div>
+<div class="target" hidden></div>
+<div class="touch" hidden></div>
+<div class="pill" dir="ltr" hidden>
+<div class="head"><span class="fsb"><svg width="27.05" height="17" fill="#ffffff"><use href="#fsb"/></svg></span><i></i><b>CLAUDE</b><svg class="tick" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.400L5 8.800L9.600 3.600"/></svg><span></span></div>
+<div class="line" dir="auto"></div><div class="line" dir="auto"></div>
+<div class="track"><i hidden></i></div>
+</div>
+</div>
+
+<script>
+const all = selector => [...document.querySelectorAll(selector)], one = selector => document.querySelector(selector);
+const { words } = CLIP;
+clip.fill();
+all('.tile').forEach((tile, i) => { tile.textContent = words.home_min[i]; });
+one('.dial svg').innerHTML = Array.from({ length: 60 }, (_, i) => `<path d="${i % 5 ? 'M80 13v4' : 'M80 12v10.6'}" stroke-width="${i % 5 ? 1.2 : 2.5}"${i % 5 ? ' opacity=".5"' : ''} transform="rotate(${i * 6} 80 80)"/>`).join('')
+  + '<svg x="68.1" y="41" width="23.6" height="14.8" fill="var(--soft)" stroke="none" opacity=".8"><use href="#fsb"/></svg>';
+one('.dock>svg').innerHTML = Array.from({ length: 33 }, (_, i) => `<path d="M${12 + i * 11.25} 3v${i % 4 ? 3 : 6}"/>`).join('');
+
+clip.frames = 804;
+// Nothing moves in these, so the recorder checks there that the words fit.
+clip.rests = [30, 100, 160, 210, 270, 345, 390, 440, 480, 580, 700];
+
+// ---- the story, in milliseconds ----
+const clamp = v => Math.min(1, Math.max(0, v));
+const span = (now, from, length) => clamp((now - from) / length);
+const outQuart = t => 1 - (1 - t) ** 4, inOutCubic = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+const outCubic = t => 1 - (1 - t) ** 3, inQuad = t => t * t, mix = (a, b, t) => a + (b - a) * t;
+
+const PILL = [700, 11000], ACTS = 2000, DONE = 9000, OPENS = 2860, CLOSES = 8100, PICKS = 4800, STARTS = 6600, CHIP = [8520, 12500];
+const LINES = [[700, 'home_looking'], [2000, 'home_opening'], [3700, 'home_choosing'], [5500, 'home_starting'], [7600, 'home_going'], [DONE, 'home_done']];
+// What the agent presses: from when to when it is boxed, when it is pressed, how long the ring shows and how far it gives.
+const TAPS = [
+  { on: '.app.clock', box: [2100, 2735], press: 2740, ring: 180, gives: .1 },
+  { on: '.tile:nth-child(3)', box: [4100, 5348], press: 4745, ring: 850, gives: .03 },
+  { on: '.start', box: [5900, 7150], press: 6545, ring: 850, gives: .03 },
+];
+
+let taps;
+clip.draw = frame => {
+  const now = clip.ms(frame);
+  // Where each control rests, before anything moves.
+  taps ??= (one('.window').hidden = false, TAPS.map(tap => ({ ...tap, at: one(tap.on).getBoundingClientRect() })));
+  // The home screen steps back while the app opens out of its icon, and comes forward when it closes.
+  const open = outQuart(span(now, OPENS, 520)) * (1 - inOutCubic(span(now, CLOSES, 560)));
+  one('.dim').style.opacity = .3 * open;
+  Object.assign(one('.home').style, open > .001 ? { opacity: 1 - .5 * open, transform: `scale(${1 - .1 * open})`, filter: `blur(${8 * open}px)` } : { opacity: '', transform: '', filter: '' });
+  const sheet = one('.window'), icon = one('.app.clock');
+  sheet.hidden = !open;
+  icon.style.opacity = open ? 0 : '';
+  if (open) {
+    // It closes along a low arc.
+    const from = { left: document.documentElement.dir === 'rtl' ? 28 : 296, top: 664 }, lift = 26 * Math.sin(Math.PI * span(now, CLOSES, 560));
+    const width = mix(60, 384, open), height = mix(60, 832, open);
+    Object.assign(sheet.style, { left: `${mix(from.left, 0, open)}px`, top: `${mix(from.top, 0, open) - lift}px`, width: `${width}px`, height: `${height}px`, borderRadius: `${open < 1 ? mix(30, 26, open) : 0}px`, boxShadow: `0 12px 40px rgba(0,0,0,${.37 * Math.sin(Math.PI * open)})` });
+    const content = clamp((open - .08) / .35);
+    Object.assign(one('.sheet').style, { transform: `scale(${width / 384})`, opacity: content });
+    one('.skin').style.opacity = 1 - clamp((open - .1) / .4);
+    const glyph = one('.window>svg');
+    glyph.setAttribute('width', width * .48); glyph.setAttribute('height', width * .48);
+    glyph.style.opacity = 1 - content;
+  }
+
+  // The timer.
+  const picked = now >= PICKS, runs = now >= STARTS, waits = now <= STARTS + 60;
+  const left = now > STARTS ? 599 - Math.floor((now - STARTS) / 1000) : now > PICKS + 40 ? 600 : 300;
+  one('.ring b').textContent = one('.chip span').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  one('.ring').classList.toggle('on', runs);
+  one('[data-word=home_minutes]').hidden = runs;
+  one('[data-word=home_left]').hidden = !runs;
+  all('.tile').forEach((tile, i) => tile.classList.toggle('on', i === (picked ? 2 : 1)));
+  one('.start').classList.toggle('on', !runs);
+  one('[data-word=android_start]').hidden = !waits;
+  one('[data-word=android_pause]').hidden = waits;
+
+  // It runs on in a chip on the home screen.
+  const chip = outCubic(span(now, CHIP[0], 420)) - outCubic(span(now, CHIP[1], 420));
+  Object.assign(one('.chip').style, { opacity: chip, transform: chip < 1 ? `translateY(${10 * (1 - chip)}px) scale(${mix(.94, 1, chip)})` : '' });
+
+  // The pill and the glow.
+  const shown = outCubic(span(now, PILL[0], 300)), gone = inQuad(span(now, PILL[1], 280));
+  const pill = one('.pill'), here = shown * (1 - gone);
+  pill.hidden = !here;
+  Object.assign(pill.style, { opacity: here, transform: `translateY(${-14 * (1 - here)}px) scale(${mix(gone ? .96 : .94, 1, here)})` });
+  pill.style.setProperty('--acts', outCubic(span(now, ACTS, 290)));
+  pill.style.setProperty('--done', outCubic(span(now, DONE, 290)));
+  const bar = one('.track i');
+  bar.hidden = now < ACTS || now > DONE;
+  bar.style.transform = `translateX(${mix(-120, 320, inOutCubic(Math.max(0, now - ACTS) % 1200 / 1200))}%)`;
+  one('.head span:last-child').textContent = `0:${String(Math.max(0, Math.floor((Math.min(now, DONE) - PILL[0]) / 1000))).padStart(2, '0')}`;
+  const at = LINES.findLastIndex(([from]) => now > from), [before, line] = all('.line');
+  const swap = outCubic(span(now, LINES[at]?.[0], 200));
+  line.textContent = words[LINES[at]?.[1]] ?? '';
+  before.textContent = at > 0 && swap < 1 ? words[LINES[at - 1][1]] : '';
+  Object.assign(line.style, { opacity: at > 0 ? swap : 1, transform: at > 0 ? `translateY(${5 * (1 - swap)}px)` : '' });
+  Object.assign(before.style, { opacity: 1 - swap, transform: `translateY(${-5 * swap}px)` });
+  const glow = one('.glow');
+  glow.style.opacity = outCubic(span(now, PILL[0], 600)) * (1 - outCubic(span(now, DONE, 500)));
+  glow.style.setProperty('--act', span(now, ACTS, 500));
+
+  // What it presses: a box round it, a ring from its middle, and the press itself.
+  const box = one('.target'), touch = one('.touch');
+  box.hidden = touch.hidden = true;
+  for (const { on, box: [from, to], press, ring, gives, at: { left, top, width, height } } of taps) {
+    const seen = outCubic(span(now, from, 240)) * (1 - outCubic(span(now, to, 240))), felt = (now - press) / 850;
+    if (seen) {
+      box.hidden = false;
+      const swell = now < from + 110 ? mix(.013, .03, span(now, from, 110)) : .03 * (1 - outCubic(span(now, from + 110, 185)));
+      Object.assign(box.style, { left: `${left - 6}px`, top: `${top - 6}px`, width: `${width + 12}px`, height: `${height + 12}px`, opacity: seen, transform: swell ? `scale(${1 + swell})` : '' });
+    }
+    if (felt > 0 && now < press + ring) {
+      touch.hidden = false;
+      const size = 24 + 31 * felt;
+      Object.assign(touch.style, { left: `${left + width / 2}px`, top: `${top + height / 2}px`, width: `${size}px`, height: `${size}px`, opacity: 1 - felt });
+    }
+    const give = gives * Math.sin(Math.PI * span(now, press, 330));
+    one(on).style.transform = give > .0001 ? `scale(${1 - give})` : '';
+  }
+};
+</script>
+</body>
+</html>

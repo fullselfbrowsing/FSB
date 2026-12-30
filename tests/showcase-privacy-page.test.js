@@ -251,7 +251,7 @@ test('the vault explains which values agents can see and where secret values go'
   }
   assert.match(policy('current.fills.values'), /passwords, one-time codes, full card numbers, and saved security codes directly into the destination page/);
   assert.match(policy('current.fills.values'), /site can read them.*never returns those values to the agent/);
-  assert.match(policy('current.fills.rules'), /matching site.*Each card fill requires your approval.*HTTPS/);
+  assert.match(policy('current.fills.rules'), /matching site.*In the browser, each card fill requires your approval.*HTTPS/);
   assert.match(policy('current.vaultDeletion'), /two recovery copies after two more saves.*reset erases/);
   assert.match(policy('android.vault'), /lock screen PIN.*off by default, and agents never see the PIN/);
 });
@@ -263,6 +263,11 @@ test('the protections against hijacked pages, and the consent settings, say wher
   assert.match(policy('current.consent'), /which sites FSB may call through their own API.*Off, Ask or Auto/);
   assert.match(policy('current.consent'), /do not cover ordinary reading, clicking and typing on a page/);
   assert.match(policy('current.consent.audit'), /excludes cookies, tokens, and request or response bodies/);
+  // The phone waits for an approval until its owner turns on Bypass permissions, which starts off.
+  const app = 'android/app/src/main/java/com/fullselfbrowsing/phone/shell/PhoneSettings.kt';
+  assert.match(read(app), /val bypassPermissions: Boolean = false,/);
+  assert.match(policy('android.injection'), /waits for your approval before the agent sends, buys, deletes or installs something, or fills a saved card\. It does not wait while Bypass permissions is on\.$/);
+  assert.match(policy('android.consent'), /Bypass permissions is off by default\. While it is on, the agent acts without your approval, also in apps set to Ask, but apps set to Off stay blocked/);
   assert.match(policy('current.tracking'), /no third-party analytics, ad trackers, or cross-site fingerprinting/);
   assert.match(policy('current.tracking.sale'), /does not sell your data or use it for advertising/);
 });
@@ -362,6 +367,8 @@ const appSteps = {
   'android.stop': ['shell_tab_settings', 'settings_privacy_data', 'settings_usage_reports'],
   'android.erase': ['shell_tab_settings', 'settings_privacy_data'],
   'android.updates': ['updates_title'],
+  'android.injection': ['settings_bypass'], // Bypass permissions
+  'android.consent': ['settings_bypass'],
 };
 function assertSteps(messages, steps, labels) {
   for (const [id, keys] of Object.entries(steps)) {
@@ -373,9 +380,16 @@ function assertSteps(messages, steps, labels) {
   }
 }
 
+/** The answer on Support that says what waits for an approval names the switch that lifts it. */
+function assertFaq(answer, labels) {
+  assert.ok(shown(answer).includes(labels.get('settings_bypass')), 'Support does not name "' + labels.get('settings_bypass') + '": ' + answer);
+}
+
 test('the steps name the pages and switches as the products show them', () => {
   assertSteps(live, extensionSteps, extensionLabels('en'));
   assertSteps(live, appSteps, appLabels('values'));
+  const support = read(angular + '/src/app/pages/support/support-page.component.ts');
+  assertFaq(support.match(/:@@support\.schema\.faq\.safety\.a:([^`]*)`/)[1], appLabels('values'));
 });
 
 const appFolders = { id: 'in', he: 'iw', 'pt-BR': 'pt-rBR', 'zh-CN': 'zh-rCN', 'zh-TW': 'zh-rTW' };
@@ -396,6 +410,7 @@ for (const locale of ['es', 'de', 'fr', 'nb', 'pt-BR', 'id', 'vi', 'ru', 'he', '
     const appFolder = 'values-' + (appFolders[locale] ?? locale);
     if (existsSync(path.join(root, 'android/app/src/main/res', appFolder))) {
       assertSteps(targets, appSteps, appLabels(appFolder));
+      assertFaq(targets.get('support.schema.faq.safety.a'), appLabels(appFolder));
     }
   });
 }

@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.act
 
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import com.fullselfbrowsing.phone.PhoneEventWiring
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
@@ -323,9 +324,9 @@ class ActionExecutorTest {
 
     private fun harness(
         sdk: Int = 33,
-        targetLookup: (String) -> OverlayBadge.Target? = { null },
+        targetLookup: (String) -> OverlayBadge.Target? = { OverlayBadge.Target(Rect(), editable = false) },
         secrets: TypedSecrets = TypedSecrets(),
-        nodeLookup: (String?) -> MaskNode? = { null },
+        nodeLookup: (String?) -> MaskNode? = { ref -> ref?.let { MaskNode("", takesClick = true, takesHold = true) } },
         focusedNode: () -> MaskNode? = { null },
     ): Harness {
         val sink = RecordingSink()
@@ -386,6 +387,9 @@ class RecordingSink : GestureSink {
     private var armed: String? = null
     /** The ref each click was on. */
     val clicked = ArrayList<String?>()
+    override var approvedScreen: String? = null
+    /** The approved screen as each click saw it. */
+    val screens = ArrayList<String?>()
 
     override fun arm(ref: String?, x: Int, y: Int) { armed = ref }
     override fun outside() = clearOf
@@ -399,6 +403,7 @@ class RecordingSink : GestureSink {
     override fun click() {
         clicks += 1
         clicked.add(armed)
+        screens.add(approvedScreen)
         onClick()
     }
 

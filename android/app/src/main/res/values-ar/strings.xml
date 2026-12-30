@@ -291,7 +291,7 @@
     <string name="player_did_more">تلت ذلك إجراءات أخرى</string>
     <string name="player_did_login">تمت تعبئة بيانات تسجيل دخول محفوظة</string>
     <string name="player_did_card">تمت تعبئة طريقة دفع محفوظة</string>
-    <string name="player_did_capability">تم استخدام قدرة معتمدة في التطبيق</string>
+    <string name="player_did_capability">تم استخدام قدرة في التطبيق</string>
     <string name="player_did_send">تم النقر على \"إرسال\"</string>
     <string name="player_did_chat_view">تم فتح عرض محادثة أو تغييره</string>
     <string name="player_did_chat">تم التفاعل مع محادثة</string>
@@ -305,13 +305,15 @@
     <string name="safeguard_default_title">الإعداد التلقائي للتطبيقات التي لم تضبطها</string>
     <string name="safeguard_default_body">كيف يتعامل الوكيل مع تطبيق لم تضبطه. \"تلقائي\" يسمح له باستخدام التطبيق. \"إيقاف\" يمنعه إلى أن تغيّر ذلك. \"سؤال\" يعلّق كل طلب إلى أن تمنح الإذن.</string>
     <string name="safeguard_default_hint">التطبيقات التي تحمل علامة \"حساس\"، مثل تطبيقات البنوك والبريد الإلكتروني وإدارة كلمات المرور، تتبع هذا الإعداد كأي تطبيق آخر. اضبط أحدها على \"إيقاف\" أو \"سؤال\" أدناه لمنع الوكيل منه. لا تتبعه تطبيقات المصادقة: تبدأ على \"إيقاف\" إلى أن تضبطها أدناه.</string>
+    <string name="safeguard_bypass">\"تجاوز الأذونات\" مفعّل في \"الإعدادات\": يعمل \"سؤال\" مثل \"تلقائي\"، ولا يمنع الوكيل إلا \"إيقاف\".</string>
     <string name="safeguard_pending_title">الطلبات المعلّقة</string>
     <string name="safeguard_pending_body">طلبات تنتظر قرارك. \"منح\" يضبط التطبيق على \"تلقائي\"، ويمكن للوكيل المحاولة مجددًا. \"رفض\" يزيل الطلب.</string>
     <string name="safeguard_pending_empty">لا توجد طلبات معلّقة. عندما يطلب الوكيل استخدام تطبيق مضبوط على \"سؤال\"، يظهر الطلب هنا.</string>
     <string name="safeguard_no_longer_pending">لم يعد الطلب معلّقًا</string>
     <string name="safeguard_apps_title">التطبيقات</string>
     <string name="safeguard_authenticator_hint">تبدأ تطبيقات المصادقة على \"إيقاف\" لأن رموزها تفتح حساباتك الأخرى. اضبط هذا التطبيق على \"سؤال\" أو \"تلقائي\" ليتمكن الوكيل من استخدامه.</string>
-    <string name="safeguard_system_hint">شاشة تابعة لنظام Android نفسه. لا تتبع الإعداد أعلاه وتبقى على \"تلقائي\" إلى أن تضبطها هنا. ما دامت على \"تلقائي\"، تنتظر كل نقرة للوكيل هنا موافقتك على الهاتف.</string>
+    <string name="safeguard_system_hint">شاشة تابعة لنظام Android نفسه. لا تتبع الإعداد أعلاه وتبقى على \"تلقائي\" إلى أن تضبطها هنا.</string>
+    <string name="safeguard_system_asks">ما دامت على \"تلقائي\"، تنتظر كل نقرة للوكيل هنا موافقتك على الهاتف.</string>
     <string name="safeguard_audit_title">سجل التدقيق</string>
     <string name="safeguard_audit_body">سجل بوصول الوكيل على هذا الهاتف: حالات الرفض والموافقات واستدعاءات القدرات والتعبئة من الخزنة وما منحته أو رفضته. لا يتضمن أبدًا ما تمت كتابته أو ما عرضته الشاشة.</string>
     <string name="safeguard_audit_empty">لا توجد إدخالات تدقيق بعد.</string>
@@ -462,6 +464,11 @@
     <string name="settings_models_failed">تعذّر تحميل النماذج</string>
     <string name="settings_approval">مهلة الموافقة</string>
     <string name="settings_approval_hint">يُرفض أي إجراء لا توافق عليه في الوقت المحدد. للدفع بالبطاقة وللقدرات حدود خاصة بها.</string>
+    <string name="settings_bypass">تجاوز الأذونات</string>
+    <string name="settings_bypass_note">يتصرف الوكيل دون أن يسألك. تبقى التطبيقات المضبوطة على \"إيقاف\" محظورة.</string>
+    <string name="settings_bypass_ask">هل تسمح للوكيل بالتصرف دون سؤالك؟</string>
+    <string name="settings_bypass_hint">يُنفَّذ الإرسال والشراء واستخدام البطاقات المحفوظة والحذف والتثبيت وتغيير الأذونات والحسابات دون موافقتك، حتى على هاتف فتح FSB قفله بنفسه. تعمل التطبيقات المضبوطة على \"سؤال\" مثل \"تلقائي\". تبقى التطبيقات المضبوطة على \"إيقاف\" في \"الحماية\" محظورة.</string>
+    <string name="settings_bypass_on">تفعيل</string>
     <string name="settings_screenshot">تفاصيل لقطات الشاشة</string>
     <string name="settings_screenshot_hint">يصل \"عادي\" إلى 720 بكسل على الجانب القصير، و\"أوضح\" إلى 1080 بكسل. يستهلك \"أوضح\" نحو ضعف الرموز المميزة مع النماذج التي تقرأ الصور عالية الدقة.</string>
     <string name="settings_price_as">احتساب السعر على أساس</string>

@@ -207,7 +207,7 @@ internal class SessionJournal(
         fun describe(pkg: String, tool: String, effect: Effect, launchPackage: String?): SessionStep = when {
             tool == "fill_credential" -> SessionStep(pkg, "manual", "Filled saved login")
             tool == "use_payment_method" -> SessionStep(pkg, "manual", "Filled saved payment method")
-            tool == "invoke_capability" -> SessionStep(pkg, "manual", "Invoked approved app capability")
+            tool == "invoke_capability" -> SessionStep(pkg, "manual", "Invoked app capability")
             effect == Effect.Send -> SessionStep(pkg, "manual", "Tapped Send")
             messaging(pkg) -> SessionStep(pkg, "manual",
                 if (tool == "click") "Opened or changed a chat view" else "Interacted with a chat")

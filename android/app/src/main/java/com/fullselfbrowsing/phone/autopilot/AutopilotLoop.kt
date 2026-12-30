@@ -433,7 +433,7 @@ internal class AutopilotLoop(
             return refuse(LoopContext.PAUSED)
         }
         val outcome = tools.outcome(call.name, got.payload)
-        val detail = tools.detail(call.name, got.payload, outcome)
+        val detail = tools.detail(call.name, got.payload, outcome, limits.images)
         val cut = if (detail.length <= budget.resultChars) detail else
             detail.take(budget.resultChars) + "\n[cut by the harness: ${detail.length - budget.resultChars} more characters. Read a smaller part, for example get_text on one element.]"
         val whole = outcome.label + if (cut.isEmpty()) "" else "\n$cut"
