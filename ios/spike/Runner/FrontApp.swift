@@ -115,16 +115,26 @@ extension Commander {
         throw Answer.failed(trouble)
     }
 
-    /// Opens an app from the fixture by its bundle id, by `activate()` or by the call of XCTest's own launcher.
+    /// Opens an app from the fixture by its bundle id, by `activate()` or by the call of XCTest's own launcher. The app has
+    /// opened when the private call names it as the one in front, because its state can still be that of an earlier time.
     func launchApp(_ key: String, isPrivate: Bool) async throws -> Answer {
         let named = try named(key)
-        fixture.activate()
+        guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
+        let earlier = named.app.state
         let began = ContinuousClock.now
         var trouble: String?
         if isPrivate { trouble = try await daemonLaunch(named.id) } else { named.app.activate() }
-        let isOpen = await until(seconds: 5) { named.app.state == .runningForeground }
-        let tookMs = milliseconds(ContinuousClock.now - began)
-        return Answer(value: ["opened": .flag(isOpen), "open_ms": isOpen ? .number(tookMs) : .null], detail: trouble)
+        // It may not be on this phone, and then a launch that failed says nothing about the call.
+        if let trouble, trouble != noCompletion, earlier == .notRunning { throw Answer.failed(trouble) }
+        var openMs: Double?
+        do {
+            openMs = try await ask(for: named.id, by: .private, since: began, seconds: 5).afterMs
+        } catch {
+            // Only the state is left, and one that said "in front" before the launch already proves nothing.
+            guard earlier != .runningForeground else { throw Answer.failed("front_app_not_known") }
+            if await until(seconds: 5, { named.app.state == .runningForeground }) { openMs = milliseconds(ContinuousClock.now - began) }
+        }
+        return Answer(value: ["opened": .flag(openMs != nil), "open_ms": Value(openMs)], detail: trouble)
     }
 
     /// XCTest has no call that lists the apps. The one of Launch Services may be there. Only two counts leave the runner.
@@ -185,11 +195,11 @@ extension Commander {
         return true
     }
 
-    /// Asks every 100 ms, for three seconds at most, until the call names the expected app and no other. After a switch
-    /// it can name the app before it, or both. An app that ends meanwhile can make the call raise, so the call has failed
-    /// only when it raises to the end.
-    private func ask(for expected: String, by route: FrontRoute, since: ContinuousClock.Instant) async throws -> Asked {
-        let end = ContinuousClock.now + .seconds(3)
+    /// Asks every 100 ms, for three seconds unless `seconds` says otherwise, until the call names the expected app and no
+    /// other. After a switch it can name the app before it, or both. An app that ends meanwhile can make the call raise, so
+    /// the call has failed only when it raises to the end.
+    private func ask(for expected: String, by route: FrontRoute, since: ContinuousClock.Instant, seconds: Int = 3) async throws -> Asked {
+        let end = ContinuousClock.now + .seconds(seconds)
         var asked = Asked()
         while true {
             let isLast = ContinuousClock.now >= end
