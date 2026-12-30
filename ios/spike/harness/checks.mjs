@@ -48,26 +48,34 @@ const BARE_SCRIPT = [
 
 /** What the simulator may answer (D-43). Any other status is a fault of the spike. */
 const MAY_ANSWER = ['value', 'not_possible_on_simulator', 'no_call_found', 'probe_missing', 'probe_raised'];
+/** The keys whose effect the simulator shows. It has no volume keys, lock key or camera button, and nothing happens at the action button. */
+const SEEN_KEYS = ['home', 'app_switcher', 'return', 'delete', 'space', 'tab', 'text_a', 'text_1', 'back_edge_swipe', 'back_button'];
+// 18 of 20, and so 1 of 1.
+const hasLanded = ({ landed, times }) => Number.isInteger(landed) && landed * 10 >= times * 9;
 /**
  * Minimum counts: a line of `cmd` whose value holds what `match` says must pass `holds`. They look for faults in the
- * spike and are no evidence. A later plan enters its own together with its commands.
+ * spike and are no evidence. A later plan enters its own together with its commands. With `isThere` our simulator has the
+ * private calls of such a line, so an answer that one is missing is a fault too.
  */
 const MINIMUMS = [
-  { cmd: 'act_series', match: {}, holds: ({ landed }) => Number.isInteger(landed), wants: 'a count of those that landed' },
-  // 18 of 20, and so 1 of 1.
-  ...['tap_element', 'tap_point'].map((gesture) => ({ cmd: 'act_series', match: { gesture }, holds: ({ landed, times }) => landed * 10 >= times * 9, wants: '18 of 20 landed' })),
+  { cmd: 'act_series', match: {}, holds: hasLanded, wants: '18 of 20 landed' },
+  ...[['act_series', { route: 'private' }], ['multi_point_path', {}], ['type_cell', { method: 'private_text' }]].map(([cmd, match]) => (
+    { cmd, match, isThere: true, holds: () => true, wants: 'been made by a call that is there' })),
   { cmd: 'multi_point_path', match: {}, holds: ({ zonesVisited }) => zonesVisited === 5, wants: 'a path through all five zones' },
+  ...SEEN_KEYS.map((key) => ({ cmd: 'press_key', match: { key }, holds: ({ landed }) => landed === 1, wants: 'a key that landed' })),
   ...['fixture_webview', 'safari'].map((target) => ({ cmd: 'web_content', match: { target }, holds: ({ expected_link_found: isFound }) => isFound, wants: 'the link of the known page' })),
-  { cmd: 'type_cell', match: { script: 'ascii', method: 'xctest_text' }, holds: ({ exact }) => exact, wants: 'the exact text' },
   { cmd: 'type_cell', match: {}, holds: textFits, wants: 'the checksum of typing.mjs and an exact that agrees with its own checksums' },
+  ...[{ script: 'ascii' }, { method: 'paste' }].map((match) => ({ cmd: 'type_cell', match, holds: ({ exact }) => exact, wants: 'the exact text' })),
   { cmd: 'switch_series', match: { times: 50 }, holds: ({ right, left_clean: isClean }) => right >= 45 && isClean, wants: '45 of 50 right and a clean screen' },
 ];
 
 /** What a line lacks of its minimum, or null. */
 export function shortfallOf(line) {
-  const missed = MINIMUMS.find(({ cmd, match, holds }) => (
-    line.cmd === cmd && line.status === 'value' && Object.entries(match).every(([key, value]) => line.value[key] === value) && !holds(line.value)));
-  return missed ? `has not ${missed.wants}, which is a bug check and not evidence: ${JSON.stringify(line.value)}` : null;
+  const missed = MINIMUMS.find(({ cmd, match, isThere = false, holds }) => (
+    line.cmd === cmd && Object.entries(match).every(([key, value]) => line.value[key] === value) && (line.status === 'value' ? !holds(line.value) : isThere)));
+  if (!missed) return null;
+  const answer = [...(line.status === 'value' ? [] : [line.status, line.detail]), JSON.stringify(line.value)].join(' ');
+  return `has not ${missed.wants}, which is a bug check and not evidence: ${answer}`;
 }
 
 const DEVICE = { destination: 'generic/platform=iOS', derivedData: join(scratch, 'spike-dd-dev'), products: 'Debug-iphoneos' };

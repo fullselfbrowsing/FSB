@@ -37,31 +37,46 @@ const series = (value) => ({ cmd: 'act_series', status: 'value', value: { gestur
 
 test('a series without its count fails M7, whatever the gesture', () => {
   for (const gesture of Object.keys(GESTURES)) assert.match(shortfallOf(series({ gesture, landed: undefined })), /a bug check and not evidence/, gesture);
-  assert.equal(shortfallOf({ ...series({ landed: undefined }), status: 'probe_missing' }), null);
 });
 
-test('a tap that lands fewer than 18 times of 20 fails M7, by element and by point, on every target', () => {
-  for (const gesture of ['tap_element', 'tap_point']) {
-    for (const target of GESTURES[gesture].targets) {
-      for (const landed of [20, 18]) assert.equal(shortfallOf(series({ gesture, target, landed })), null, `${gesture} ${target} ${landed}`);
-      for (const landed of [17, 0]) assert.match(shortfallOf(series({ gesture, target, landed })), /18 of 20/, `${gesture} ${target} ${landed}`);
+test('a gesture that lands fewer than 18 times of 20 fails M7, on every target and by every route', () => {
+  for (const [gesture, { targets, routes }] of Object.entries(GESTURES)) {
+    for (const target of targets) {
+      for (const route of routes) {
+        for (const landed of [20, 18]) assert.equal(shortfallOf(series({ gesture, target, route, landed })), null, `${gesture} ${target} ${route} ${landed}`);
+        for (const landed of [17, 0]) assert.match(shortfallOf(series({ gesture, target, route, landed })), /18 of 20/, `${gesture} ${target} ${route} ${landed}`);
+      }
     }
-    assert.match(shortfallOf(series({ gesture, times: 1, landed: 0 })), /18 of 20/, 'a single tap that missed');
+    assert.match(shortfallOf(series({ gesture, times: 1, landed: 0 })), /18 of 20/, 'a single one that missed');
     assert.equal(shortfallOf(series({ gesture, times: 1, landed: 1 })), null);
   }
-  assert.equal(shortfallOf(series({ gesture: 'drag', landed: 3 })), null, 'the other gestures have no minimum');
 });
 
-test('a path that comes through fewer than five zones fails M7, unless its call is not there', () => {
+test('a key whose effect the simulator showed every time fails M7 when it does not land, and the other five have no minimum', () => {
+  const press = (key, landed, status = 'value') => ({ cmd: 'press_key', status, value: { key, landed } });
+  const others = ['volume_up', 'volume_down', 'lock', 'action', 'camera'];
+  for (const key of KEYS.filter((name) => !others.includes(name))) {
+    assert.equal(shortfallOf(press(key, 1)), null, key);
+    for (const landed of [0, undefined]) assert.match(shortfallOf(press(key, landed)), /a key that landed/, key);
+  }
+  for (const key of others) assert.equal(shortfallOf(press(key, 0)), null, key);
+});
+
+test('a path that comes through fewer than five zones fails M7, and so does one whose call is not there', () => {
   const path = (zonesVisited, status = 'value') => ({ cmd: 'multi_point_path', status, value: { points: 5, zonesVisited } });
   assert.equal(shortfallOf(path(5)), null);
   for (const zones of [4, 0, 6, undefined]) assert.match(shortfallOf(path(zones)), /five zones/, `${zones}`);
-  assert.equal(shortfallOf(path(undefined, 'probe_missing')), null);
+  assert.match(shortfallOf(path(undefined, 'probe_missing')), /by a call that is there.*: probe_missing/);
 });
 
-test('a tap by the private call has the same minimum, and a call that is not there has none', () => {
-  assert.match(shortfallOf(series({ gesture: 'tap_point', route: 'private', landed: 17 })), /18 of 20/);
-  assert.equal(shortfallOf({ ...series({ gesture: 'tap_point', route: 'private', landed: undefined }), status: 'probe_raised' }), null);
+test('a private call that this runtime has fails M7 when the runner does not find it, and any other call may be missing', () => {
+  for (const status of ['probe_missing', 'probe_raised']) {
+    for (const gesture of ['tap_point', 'long_press']) {
+      assert.match(shortfallOf({ ...series({ gesture, route: 'private', landed: undefined }), status, detail: 'initForTouchAtPoint:offset:' }), /: probe_\w+ initForTouchAtPoint:offset: /);
+    }
+    assert.match(shortfallOf({ cmd: 'type_cell', status, value: { field: 'web', script: 'emoji', method: 'private_text' } }), /by a call that is there/);
+    assert.equal(shortfallOf({ cmd: 'launch_app', status, value: { app: 'settings', route: 'private' } }), null);
+  }
 });
 
 const scriptOf = (name) => JSON.parse(readFileSync(new URL(`../harness/scripts/${name}.json`, import.meta.url), 'utf8'));
@@ -137,13 +152,24 @@ const wholeRun = () => [
   { id: 7, cmd: 'type_run', status: 'value', value: { methods: METHODS, marker: MARKER, cells: 65, ms_per_method: Object.fromEntries(METHODS.map((method) => [method, 50_000])) } },
 ];
 
-test('M7 fails when XCTest cannot type plain ASCII into one of the four fields', () => {
-  for (const field of FIELDS) {
-    assert.equal(shortfallOf(typed(field, 'ascii', 'xctest_text')), null, field);
-    assert.match(shortfallOf(typed(field, 'ascii', 'xctest_text', { exact: false })), /the exact text/, field);
+test('M7 fails when one of the four methods cannot type plain ASCII into one of the four fields', () => {
+  for (const method of METHODS) {
+    for (const field of FIELDS) {
+      assert.equal(shortfallOf(typed(field, 'ascii', method)), null, `${field} ${method}`);
+      assert.match(shortfallOf(typed(field, 'ascii', method, { exact: false })), /the exact text/, `${field} ${method}`);
+    }
   }
   assert.equal(shortfallOf(typed('secure', 'emoji', 'xctest_text', { exact: false })), null, 'iOS drops it, and that is an answer');
-  assert.equal(shortfallOf(typed('plain', 'ascii', 'key_taps', { exact: false })), null);
+});
+
+test('M7 fails when a paste does not deliver every script into every field', () => {
+  for (const script of Object.keys(SCRIPTS)) {
+    for (const field of FIELDS) {
+      assert.equal(shortfallOf(typed(field, script, 'paste')), null, `${field} ${script}`);
+      assert.match(shortfallOf(typed(field, script, 'paste', { exact: false })), /the exact text/, `${field} ${script}`);
+    }
+  }
+  assert.equal(shortfallOf(typed('plain', 'emoji', 'key_taps', { exact: false })), null, 'the English keyboard has no such key');
 });
 
 test('M7 fails when the runner types another text than typing.mjs holds, or does not say whether it was exact', () => {
