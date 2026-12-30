@@ -309,6 +309,7 @@ describe('StatsPageComponent visualization lifecycle', () => {
     expect(globe.setupGlobe.calls.mostRecent().args[0]).toBe(
       fixture.nativeElement.querySelectorAll('canvas')[1]
     );
+    expect(globe.setupGlobe.calls.mostRecent().args[4]?.interactive).toBeTrue();
   });
 
   it('plots published places at the server centroid, tight for a city', async () => {

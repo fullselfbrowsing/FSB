@@ -801,10 +801,10 @@ export class StatsPageComponent implements OnInit, OnDestroy {
         this.lastGlobeKey = key;
         this.stopGlobe = this.zone.runOutsideAngular(() =>
           this.globeService.setupGlobe(
-            globeCanvas,
-            this.buildGlobeRegions(),
+            globeCanvas, this.buildGlobeRegions(),
             undefined,
-            !this.prefersReducedMotion
+            !this.prefersReducedMotion,
+            { interactive: true }
           )
         );
       }

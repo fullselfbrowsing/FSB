@@ -397,6 +397,11 @@
   width: 100%;
   height: 100%;
   display: block;
+  cursor: grab;
+  touch-action: pinch-zoom;
+
+  &:active { cursor: grabbing; }
+  &:focus-visible { outline: 2px solid var(--primary); }
 }
 
 .globe-annotation {

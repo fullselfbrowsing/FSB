@@ -2,9 +2,7 @@
 // Extracted from SiteMapsPageComponent (which drew a hardcoded illustrative
 // version of this) so the Stats page's "Active now" view can drive the same
 // visualization from real region telemetry without duplicating the canvas/
-// projection/animation code. Drawing behavior is unchanged from the original;
-// the new axes are that `regions` is caller-supplied instead of hardcoded and
-// that the jitter PRNG may be passed in (default: a fresh seed-719 stream) so
+// projection/animation code. The jitter PRNG may be passed in so
 // a caller that draws its region counts first can preserve the original
 // combined draw order (see SiteMapsPageComponent).
 //
@@ -15,6 +13,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 
+import { AUTO_SPIN, GlobeMotion } from './globe-motion';
 import {
   GlobeRegion,
   LandGeoJson,
@@ -48,7 +47,7 @@ export class GlobeVisualizationService {
    * Wire the globe into `canvas`, scattering pulsing nodes around `regions`.
    * Starts a requestAnimationFrame loop and a window resize listener. Pass
    * `animate = false` for a single-frame, reduced-motion rendering that still
-   * redraws after resize or coastline load.
+   * redraws after resize, coastline load or a manual turn.
    *
    * `random` drives the per-node jitter. Callers that draw other values from
    * the same seeded stream first (region counts, see SiteMapsPageComponent)
@@ -60,7 +59,8 @@ export class GlobeVisualizationService {
     canvas: HTMLCanvasElement,
     regions: readonly GlobeRegion[],
     random: () => number = createSeededRandom(719),
-    animate = true
+    animate = true,
+    { interactive = false } = {}
   ): () => void {
     const ctx = canvas.getContext('2d');
     if (!ctx) return () => undefined;
@@ -111,12 +111,19 @@ export class GlobeVisualizationService {
       }
     }
 
+    const motion = interactive ? new GlobeMotion(canvas, () => radius, () => redrawStatic?.()) : null;
+    let matrix: DOMMatrix | undefined;
     const project = (theta: number, phi: number, rot: number): ProjectedPoint => {
       const angle = theta + rot;
       const x = -Math.sin(phi) * Math.cos(angle);
       const y = -Math.cos(phi);
       const z = -Math.sin(phi) * Math.sin(angle);
-      return { x: cx + x * radius, y: cy + y * radius, z };
+      if (!matrix) return { x: cx + x * radius, y: cy + y * radius, z };
+      return {
+        x: cx + (matrix.m11 * x + matrix.m21 * y + matrix.m31 * z) * radius,
+        y: cy + (matrix.m12 * x + matrix.m22 * y + matrix.m32 * z) * radius,
+        z: matrix.m13 * x + matrix.m23 * y + matrix.m33 * z,
+      };
     };
 
     let landDots: readonly LandPoint[] = this.cachedLandDots ?? this.createRoughLandDots();
@@ -134,9 +141,14 @@ export class GlobeVisualizationService {
     let rafId: number | null = null;
 
     const draw = (now: number): void => {
-      const dt = Math.min((now - previousTime) / 1000, 0.05);
+      const dt = Math.max(0, Math.min((now - previousTime) / 1000, 0.05));
       previousTime = now;
-      rotation += dt * 0.18;
+      if (motion) {
+        if (animate) motion.advance(dt);
+        matrix = motion.matrix();
+      } else if (animate) {
+        rotation += dt * AUTO_SPIN;
+      }
       ctx.clearRect(0, 0, width, height);
 
       const light = this.doc.documentElement.getAttribute('data-theme') === 'light';
@@ -232,6 +244,7 @@ export class GlobeVisualizationService {
         window.cancelAnimationFrame(rafId);
         rafId = null;
       }
+      motion?.destroy();
       window.removeEventListener('resize', resize);
       redrawStatic = null;
       coastlineAbort?.abort();
