@@ -38,6 +38,8 @@ actor Wire {
     private var unconfirmed: [Data] = []
     /// The ids of the commands that came. The harness sends one again when its connection may have lost it.
     private var taken: Set<Int> = []
+    /// Whether the last line is on its way. Then a harness that closes the connection has all that it wants.
+    private var isEnding = false
     private var isFinished = false
 
     private(set) var report = Report()
@@ -87,7 +89,7 @@ actor Wire {
                 report.connectMs = milliseconds(ContinuousClock.now - began)
                 guard await sayHello(on: link, first: firstHello) else { return true }
                 link.receive()
-                link.tell(.pingDue, after: Self.pingEvery)
+                link.tell(.pingDue, after: isEnding ? 0 : Self.pingEvery)
             case .state(.waiting), .state(.failed), .state(.cancelled), .broken:
                 // A wrong pin ends in `waiting`, and so does a harness that is not there. Nothing has been sent.
                 return isUp
@@ -98,6 +100,7 @@ actor Wire {
                 link.receive()
             case let .closed(code):
                 report.lastCloseCode = code
+                if isEnding { isFinished = true }
                 return true
             case .control:
                 link.receive()
@@ -109,6 +112,7 @@ actor Wire {
                 if number == pings {
                     unanswered = 0
                     unconfirmed.removeFirst(beforePing)
+                    if isEnding, unsent.isEmpty, unconfirmed.isEmpty { isFinished = true }
                     link.tell(.pingDue, after: Self.pingEvery)
                     pings += 1 // Its deadline is still to come and means nothing now.
                 }
@@ -167,9 +171,13 @@ actor Wire {
         }
     }
 
-    /// Ends the socket for good, once every line has been handed over and the harness has seen the end.
-    func finish() async {
-        await wait(seconds: 20) { self.unsent.isEmpty }
+    /// Sends the last line and ends the socket for good, once a pong has confirmed it or the harness has closed. The time
+    /// is enough to notice a dead connection and to dial once more. What is still open then stands in the journal only.
+    func finish(with last: Line) async {
+        isEnding = true
+        await send(last)
+        link?.tell(.pingDue, after: 0)
+        await wait(seconds: 30) { self.isFinished }
         isFinished = true
         link?.close()
         await wait(seconds: 2) { self.link == nil }

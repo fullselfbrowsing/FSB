@@ -274,8 +274,9 @@ async function endedSeries(id, send, heard) {
 }
 
 /**
- * What no script can ask for: a connection that dies without a word, a harness that closes it, a port where nobody
- * listens, a fixture that is ended in the middle of a series, and a line of the runner's own file that was cut short.
+ * What no script can ask for: a connection that dies without a word, also under the answer to `stop`, a harness that
+ * closes it, a port where nobody listens, a fixture that is ended in the middle of a series, and a line of the runner's
+ * own file that was cut short.
  */
 async function tryFaults(id, port) {
   const heard = [];
@@ -322,6 +323,8 @@ async function tryFaults(id, port) {
     const { status, detail, value } = await endedSeries(id, send, heard);
     expect(detail === 'interrupted', `the fixture was ended in the middle of a series, which says ${status} ${detail ?? ''} ${JSON.stringify(value)}`);
 
+    // The last answer goes into a dead connection too. The runner ends only when it has arrived.
+    door.kill();
     await answerTo(send('stop'));
   } finally {
     door.close();

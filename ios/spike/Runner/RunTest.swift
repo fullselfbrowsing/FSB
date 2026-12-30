@@ -33,7 +33,6 @@ final class RunTest: XCTestCase {
             let isLast = await commander.answer(nextCommand)
             if isLast { break }
         }
-        await wire.finish()
     }
 
     /// The runner has no target application, so the fixture is found by its bundle id: the runner's without `.runner`.
@@ -70,7 +69,7 @@ final class Commander {
         fixture = makeApp(fixtureID)
     }
 
-    /// Executes one command and sends its answer. Gives whether it was the last.
+    /// Executes one command and sends its answer. The answer to `stop` ends the socket. Gives whether it was the last.
     func answer(_ request: Request) async -> Bool {
         let began = ContinuousClock.now
         let answer: Answer
@@ -86,8 +85,10 @@ final class Commander {
         }
         let durationMs = milliseconds(ContinuousClock.now - began)
         Evidence.readRecording()
-        await wire.send(.answer(answer, to: request, durationMs: durationMs))
-        return request.cmd == CommandName.stop.rawValue && answer.status == .value
+        let line = Line.answer(answer, to: request, durationMs: durationMs)
+        let isLast = request.cmd == CommandName.stop.rawValue && answer.status == .value
+        if isLast { await wire.finish(with: line) } else { await wire.send(line) }
+        return isLast
     }
 
     private func perform(_ command: CommandName, _ args: [String: Value]) async throws -> Answer {
