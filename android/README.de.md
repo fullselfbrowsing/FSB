@@ -66,11 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/de/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/de/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/de/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/de/android-demo-light.avif">
+    <img src="../docs/assets/de/android-demo-still-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220">
   </picture>
 </p>
 

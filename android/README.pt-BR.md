@@ -66,11 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Na tela inicial, um agente abre o relógio, inicia um timer de dez minutos e volta para o início. O brilho laranja e o indicador de status do FSB mostram cada etapa." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/pt-BR/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/pt-BR/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/pt-BR/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/pt-BR/android-demo-light.avif">
+    <img src="../docs/assets/pt-BR/android-demo-still-light.webp" alt="Na tela inicial, um agente abre o relógio, inicia um timer de dez minutos e volta para o início. O brilho laranja e o indicador de status do FSB mostram cada etapa." width="220">
   </picture>
 </p>
 

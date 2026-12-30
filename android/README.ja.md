@@ -66,11 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/ja/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/ja/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/ja/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/ja/android-demo-light.avif">
+    <img src="../docs/assets/ja/android-demo-still-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220">
   </picture>
 </p>
 

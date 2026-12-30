@@ -24,7 +24,8 @@ const outside = doc => doc.replace(MERMAID, '');
 /** Command, JSON and snapshot blocks. The prompt, in a `text` block, is translated. */
 const commands = doc => all(outside(doc).replace(/^```text\n[\s\S]*?^```$/gm, ''), /^ *(```[\w-]+\n[\s\S]*?```)$/gm).join('\n');
 const anchors = doc => all(doc, /<a id="([^"]+)"/g);
-const images = doc => all(doc, /(?:src|srcset)="([^"]+)"/g);
+/** The pictures, with the clip of the agent at work in its English form: each guide shows it in its own language. */
+const images = (doc, locale) => all(doc, /(?:src|srcset)="([^"]+)"/g).map(image => image.replace(`docs/assets/${locale}/`, 'docs/assets/'));
 const links = doc => [...all(outside(doc), /\]\(([^)\s]+)\)/g), ...all(doc, /href="([^"]+)"/g)]
   .map(link => link.replace(/^README\.[\w-]+\.md$/, 'README.md')).sort();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -43,7 +44,7 @@ for (const locale of Object.keys(LABELS)) {
     const wanted = other === locale ? `<strong>${label}</strong>` : `<a href="${fileOf(other)}">${label}</a>`;
     check(doc.includes(wanted), `${file} language row lacks ${label}`);
   }
-  for (const target of new Set([...links(doc), ...images(doc)])) {
+  for (const target of new Set([...links(doc), ...all(doc, /(?:src|srcset)="([^"]+)"/g)])) {
     if (/^(https?:|mailto:)/.test(target)) continue;
     const [path, hash] = target.split('#');
     if (path) check(existsSync(join(ROOT, path)), `${file} points at ${path}, which does not exist`);
@@ -53,7 +54,7 @@ for (const locale of Object.keys(LABELS)) {
   }
   if (locale === 'en') continue;
   check(same(anchors(doc), anchors(english)), `${file} anchors differ from README.md`);
-  check(same(images(doc), images(english)), `${file} images differ from README.md`);
+  check(same(images(doc, locale), images(english, 'en')), `${file} images differ from README.md`);
   check(same(links(doc), links(english)), `${file} links differ from README.md`);
   check(commands(doc) === commands(english), `${file} commands differ from README.md`);
   check(shape(doc) === shape(english), `${file} chart differs from README.md`);
@@ -70,7 +71,11 @@ for (const theme of THEMES) {
   check(image.includes('ANIM') && image.toString('latin1').split('ANMF').length - 1 >= FRAMES.length, `${rotating(theme)} is not animated`);
   check(statSync(join(ROOT, rotating(theme))).size <= MAX_BYTES, `${rotating(theme)} is over ${MAX_BYTES} bytes`);
   // The clip of the agent at work is the root README's. tests/benchmark-assets-parity.test.js checks how it plays.
-  check(english.includes(`srcset="../docs/assets/android-demo-${theme}.avif"`), `README.md does not show the ${theme} clip`);
+  for (const locale of Object.keys(LABELS)) {
+    const own = `docs/assets/${locale === 'en' ? '' : `${locale}/`}android-demo-${theme}.avif`;
+    const shown = existsSync(join(ROOT, '..', own)) ? own : `docs/assets/android-demo-${theme}.avif`;
+    check(readFileSync(join(ROOT, fileOf(locale)), 'utf8').includes(`srcset="../${shown}"`), `${fileOf(locale)} does not show ${shown}`);
+  }
 }
 
 if (findings.length) {

@@ -66,11 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="홈 화면에서 에이전트가 시계를 열고 10분 타이머를 시작한 뒤 홈으로 돌아갑니다. FSB의 주황색 빛과 상태 표시가 각 단계를 보여 줍니다." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/ko/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/ko/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/ko/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/ko/android-demo-light.avif">
+    <img src="../docs/assets/ko/android-demo-still-light.webp" alt="홈 화면에서 에이전트가 시계를 열고 10분 타이머를 시작한 뒤 홈으로 돌아갑니다. FSB의 주황색 빛과 상태 표시가 각 단계를 보여 줍니다." width="220">
   </picture>
 </p>
 
