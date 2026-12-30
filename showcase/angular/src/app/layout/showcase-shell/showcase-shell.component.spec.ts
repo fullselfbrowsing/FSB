@@ -447,6 +447,36 @@ describe('Showcase shell assistant', () => {
     expect(raised()).toBeTrue();
   });
 
+  it('goes behind the open view picker on Stats, in the blur of the chart', async () => {
+    const { el, loaded, go } = await open('/support', 'en');
+    expect(await loaded()).toBeTrue();
+    await go('/stats');
+    const picker = document.createElement('div');
+    picker.className = 'stats-tab-wrap';
+    el.append(picker);
+    const bar = el.querySelector<HTMLElement>('app-assistant-bar')!;
+    const look = () => {
+      bar.getAnimations().forEach((animation) => animation.finish());
+      const { zIndex, filter, opacity } = getComputedStyle(bar);
+      return { zIndex, filter, opacity };
+    };
+    const atRest = look();
+    expect(Number(atRest.zIndex)).toBeGreaterThan(1);
+    expect(atRest.filter).toBe('none');
+    picker.classList.add('is-open');
+    // main.stats-main is at 1.
+    expect(look()).toEqual({ zIndex: '0', filter: 'blur(6px)', opacity: '0.3' });
+    // Fainter on white, where a black bar would swallow the words of the list.
+    const root = document.documentElement;
+    const theme = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    expect(look().opacity).toBe('0.15');
+    if (theme === null) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', theme);
+    picker.classList.remove('is-open');
+    expect(look()).toEqual(atRest);
+  });
+
   it('stays off a phone, and asks the server nothing there', async () => {
     const { el, loaded } = await open('/support', 'en', true);
     el.querySelector('.nav-brand')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
