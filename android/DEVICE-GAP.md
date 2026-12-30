@@ -1211,6 +1211,40 @@ Run on the Android 15 emulator on 2026-12-28, with the debug app and this reposi
 4. By voice, with the switch on: ask FSB to delete something you can spare. No sheet comes.
 5. The panel in dark, and in Hebrew, where its text is the longest thing on it.
 
+## Quick task 261228-prh: what asks the owner
+
+Run on the Android 15 emulator on 2026-12-28 to 30, as 261228-03e was: a throwaway AVD on port 5592, offline, without Google's apps, with the debug app and this repository's server over the cable. Two small sample apps were made for it, one with the usual Compose controls and one with what is less usual, such as controls on top of each other, a list that moves and a field with a button above the keyboard. The owner's phone was not touched.
+
+**Seen on the emulator,** with Bypass permissions off:
+
+- "Send", "Pay", "Buy" and "Delete" on Compose buttons, on an icon, in a menu and in a dialog, a cart row "3 items, Checkout, $24.50" and a row "Allow messages" with a switch opened the sheet, whether the agent used the ref, the text or a position on the word or beside it. Decline pressed nothing, and Allow pressed once.
+- "Show more", a mail row "Your order has shipped", a chat row "Send me the file", a card and "Passwords & accounts" asked nothing. Only a tap by position on the very words "Your order has shipped" asks.
+- "Delete" in the menu of the Contacts app asked every way. After Allow the menu was still open, and the app then asked its own question.
+- In Settings "Allow from this source" asked at its title and at its switch, and only Allow changed it. "Pair new device" and "Add account" asked. "Network & internet", an app's row and "Passwords, passkeys & accounts" did not.
+- Of two controls on top of each other the upper one was judged, whichever of them the app lists first. A picture that takes only a long press was judged for a click by what stands in its middle. A button that turned from "Delete" into "Open" under the sheet was not pressed after Allow, by a ref or by a position, and the agent was told so.
+- "Send" above the open keyboard asked by position. The keyboard's window reaches from the status bar to the lower edge and takes touches only where its keys are, so FSB looks at the window that takes the touch. The keyboard leaves while the sheet is up, so after Allow FSB waits until the button is back, and pressed it once. When another app came to the front in that moment, nothing was pressed, in either app.
+- A ref still named its own row after another row had come in above it: "Delete" asked, and "Share" and "Rename" were pressed without a sheet.
+- A control that the keyboard covered, or that was scrolled off the screen, was judged as if it showed, by its ref from before: "Place order", "Invoice 123" with "Pay now" under it, "Delete" and "Allow from this source" asked, in an app and on a web page. "Open", "Opening hours" and "Dark theme" were pressed without a sheet.
+- In a list whose rows are no elements of their own, as Compose draws them, the switches of "Delete messages after 30 days" and "Allow from this source" asked, and those of "Dark theme", "Large text" and "Wi-Fi calls" did not. So it was in Material's list rows with a named picture at their start, and for a title above a switch with "Off" beside it.
+- Switches with no words of their own in seven more layouts asked at "Allow from this source" and not at "Dark theme": beside a title, with a summary and an info button, with a summary of several lines, in a box with "Off", one that says "OFF" itself, in a row that is read aloud as a whole, and where every text is a description, as in apps built with Flutter.
+- Switches that a web page draws itself, over a real one that is too small to see or hidden completely, asked at "Allow from this source" and "Allow visits" and not at "Dark theme" and "Bold text", at a position on them and by ref. So did a tick before "I agree to the Terms of use and allow calls", while a tap on the link in that sentence went to the link.
+- The rule for switches also ran over the element trees of 24 real pages saved there: Android's settings and developer options, the clock, FSB's own pages, and web pages with the usual kinds of forms, tables and lists. Each of their more than a hundred switches went by its own title, and in Android's settings only by the words of its own row.
+- A press sent in the moment another sheet closed asked as well, 153 times of 153.
+- "Buy now" on a button that is read aloud as "cta_primary" asked. So did a switch with no words beside a title that opens a page of its own, "Checkout" in the bar of a web page over the links that scroll away under it, and "Delete" at the end of a web page with 17,000 lines.
+- A tick with no words of its own asked nothing beside a "Delete" or "Checkout" button, in a to-do list, on a card and in the table of a web page. A switch under its title "Allow from this source" asked, also with "Learn more" or a "Help" icon beside it.
+- A web address with "pay" in it opened once after Allow and never after Decline, also after three Declines in a row, with the browser in front, and with FSB's own control panel in front that had just been touched. The sheet named the site and the path without the query, and the log has no address. An app with "order" in its package name opened after Allow too.
+- A web page's links ask when the browser gives them a name of their own, as the emulator's WebView does, so a search result "How to buy a house" asked there, as it did before.
+- With Bypass permissions on, the same steps ran with no sheet, and their rows say `bypassed`.
+- A tap took as long as before: 412 ms by ref (448 before) and 437 ms by position (445 before), the medians of 24 taps each.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. A chat app: ask an agent to send a message to yourself, once by the button's name and once by its position with the keyboard open. The sheet comes before anything is sent, and Allow sends it once.
+2. A shop or a food app: opening a product asks nothing, and "Buy" or "Checkout" does.
+3. Settings on a Samsung: "Pair new device" asks, and rows that only lead somewhere do not. "Permission manager" is still open here, since it did not open on the emulator.
+4. A search in the phone's own Chrome: does a result such as "How to buy a house" ask? That depends on how this Chrome names its links.
+5. An address with "pay" in it, with Decline and with Allow, from the browser and from FSB's control panel.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.

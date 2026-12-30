@@ -245,6 +245,20 @@ One known limit: an app set to Off or Ask can still show its notifications to th
 
 A log of the agent’s access stays on the phone, and you can export or clear it. (Changed on 2026-12-16, quick task 261216-pn4: those apps used to start Off and stop the agent when they came to the front, and the two system screens were always blocked.)
 
+## What asks you first
+
+Sends, purchases, deletions, installs, permission grants and account changes wait for your approval on the phone. The sheet waits 20 seconds, or less if you chose so in Settings. With no answer, or a **Decline**, nothing runs.
+
+- **FSB goes by what you read on the control the agent presses:** its title, and any other text on it that is as short as a button’s, three words at most. "Delete" in a menu asks, and so does a cart bar with "Checkout" on it. A mail with the subject "Your order has shipped" opens without asking. A switch with no words of its own goes by the title beside it, and a control as large as a page by its title alone.
+- **It makes no difference how the agent presses it,** by its text, by its ref or by a position, or whether the keyboard or the edge of the screen hides a part of it. Only a tap on the very words "Your order has shipped" asks too, since what is tapped counts as a whole. Where two controls of a web page lie on top of each other, both count, because the browser does not say which one is on top.
+- **A row that only leads somewhere usually does not ask,** such as "Passwords & accounts" or "Installed apps". "Add account" and "Change password" do. A long link on a web page, such as "How to buy a house", asks in some browsers and not in others.
+- **A web address with such a word in it asks before it opens,** and the sheet names the site and the path. The rest of the address, which can hold private details, is not shown.
+- **Your approval is for that one press or that one address, once.** It goes ahead only while that app is still in front and the control still says what you were asked about.
+
+The words alone decide, so a note titled "Buy milk" asks as well. While [Bypass permissions](#bypass-permissions) is on, none of this asks.
+
+One known limit: the words FSB looks for are English, so in an app in another language it seldom asks.
+
 ## Bypass permissions
 
 **Bypass permissions**, in Settings under Agent and safety, lets the agent act without asking you. It is off until you turn it on, and turning it on asks you to confirm, every time. Turning it off takes effect at once. Only you can do either: the agent reads the switch with the `settings` tool and cannot change it.
@@ -269,7 +283,7 @@ In the log under Safeguard, an action that would have asked you is marked `bypas
 
 ## Pausing, stopping and locking
 
-- **You stay in charge:** a touch on the screen pauses the agent until you choose **Resume agent**, on Overview, which also puts the FSB app away, or in FSB’s notification. Sends, purchases, deletions, installs, permission grants, and account changes wait for your approval on the phone, unless [Bypass permissions](#bypass-permissions) is on.
+- **You stay in charge:** a touch on the screen pauses the agent until you choose **Resume agent**, on Overview, which also puts the FSB app away, or in FSB’s notification. Sends, purchases, deletions, installs, permission grants, and account changes [wait for your approval](#what-asks-you-first) on the phone, unless [Bypass permissions](#bypass-permissions) is on.
 - **The pill and glow mean the agent is at work:** they leave 18 seconds after its last call, and its next action brings them back. "Paused" and "Reconnecting to terminal" leave after 18 seconds too. When the phone locks they leave at once, and your unlock does not bring them back, whether you locked it yourself or a touch interrupted the agent on a phone it had woken. FSB’s notification and Overview still say when the agent is paused, and offer **Resume agent**.
 - **Away from your terminal:** FSB’s notification and the app say "Reconnecting" at first, then "Away". With continuous voice on, the notification says "FSB is ready" instead, since you can speak to it. The phone keeps trying and connects by itself once it can reach the terminal, unless you turned off Reconnect automatically.
 - **Kill:** press volume down three times fast (unless that is turned off in Settings), tap **Kill** on Overview, or tap the red **Kill** in FSB’s notification. Each removes the pairing and turns the accessibility service off.
