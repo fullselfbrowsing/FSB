@@ -397,11 +397,20 @@
   width: 100%;
   height: 100%;
   display: block;
+  &:focus-visible { outline: 2px solid var(--primary); }
+}
+
+// Touch scrolling is decided before pointerdown. Only the sphere claims a drag.
+.globe-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  border-radius: 50%;
   cursor: grab;
   touch-action: pinch-zoom;
-
   &:active { cursor: grabbing; }
-  &:focus-visible { outline: 2px solid var(--primary); }
 }
 
 .globe-annotation {

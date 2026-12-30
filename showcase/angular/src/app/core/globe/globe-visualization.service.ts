@@ -13,7 +13,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 
-import { AUTO_SPIN, GlobeMotion } from './globe-motion';
+import { AUTO_SPIN, GlobeMotion, GRIP } from './globe-motion';
 import {
   GlobeRegion,
   LandGeoJson,
@@ -53,17 +53,17 @@ export class GlobeVisualizationService {
    * the same seeded stream first (region counts, see SiteMapsPageComponent)
    * can pass their PRNG in so the combined draw order stays stable.
    *
-   * @returns cleanup function -- call from the caller's ngOnDestroy.
+   * @returns Cleanup with an in-place region refresh that preserves the current gesture.
    */
   setupGlobe(
     canvas: HTMLCanvasElement,
     regions: readonly GlobeRegion[],
     random: () => number = createSeededRandom(719),
     animate = true,
-    { interactive = false } = {}
-  ): () => void {
+    { interactive = false, grip }: { interactive?: boolean; grip?: HTMLElement } = {}
+  ) {
     const ctx = canvas.getContext('2d');
-    if (!ctx) return () => undefined;
+    if (!ctx) return undefined;
 
     let width = 0;
     let height = 0;
@@ -79,7 +79,8 @@ export class GlobeVisualizationService {
       height = rect.height;
       cx = width / 2;
       cy = height / 2;
-      radius = Math.min(width, height) * 0.42;
+      radius = Math.min(width, height) * (interactive ? 0.365 : 0.42);
+      if (grip) grip.style.width = `${2 * GRIP * radius}px`;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -93,25 +94,29 @@ export class GlobeVisualizationService {
     const meridians = 12;
     const segments = 60;
     const degreesToRadians = Math.PI / 180;
-    const rand = (min: number, max: number): number => min + random() * (max - min);
-    const nodes: ProbeNode[] = [];
+    const scatter = (data: readonly GlobeRegion[], rng: () => number): ProbeNode[] => {
+      const rand = (min: number, max: number): number => min + rng() * (max - min);
+      const nodes: ProbeNode[] = [];
 
-    for (const region of regions) {
-      const count = Math.round(region.count);
-      for (let i = 0; i < count; i += 1) {
-        const lon = region.lon + rand(-region.spread, region.spread);
-        const lat = region.lat + rand(-region.spread, region.spread) * 0.8;
-        nodes.push({
-          theta: lon * degreesToRadians,
-          phi: (90 - lat) * degreesToRadians,
-          len: rand(0.16, 0.4),
-          phase: rand(0, Math.PI * 2),
-          speed: rand(0.5, 1.4),
-        });
+      for (const region of data) {
+        const count = Math.round(region.count);
+        for (let i = 0; i < count; i += 1) {
+          const lon = region.lon + rand(-region.spread, region.spread);
+          const lat = region.lat + rand(-region.spread, region.spread) * 0.8;
+          nodes.push({
+            theta: lon * degreesToRadians,
+            phi: (90 - lat) * degreesToRadians,
+            len: interactive ? rand(0.14, 0.31) : rand(0.16, 0.4),
+            phase: rand(0, Math.PI * 2),
+            speed: rand(0.5, 1.4),
+          });
+        }
       }
-    }
+      return nodes;
+    };
+    let nodes = scatter(regions, random);
 
-    const motion = interactive ? new GlobeMotion(canvas, () => radius, () => redrawStatic?.()) : null;
+    const motion = interactive ? new GlobeMotion(canvas, () => radius, () => redrawStatic?.(), animate, grip) : null;
     let matrix: DOMMatrix | undefined;
     const project = (theta: number, phi: number, rot: number): ProjectedPoint => {
       const angle = theta + rot;
@@ -141,7 +146,8 @@ export class GlobeVisualizationService {
     let rafId: number | null = null;
 
     const draw = (now: number): void => {
-      const dt = Math.max(0, Math.min((now - previousTime) / 1000, 0.05));
+      // The closed-form coast can span dropped frames. Bound long gaps after tab suspension.
+      const dt = Math.max(0, Math.min((now - previousTime) / 1000, motion ? 0.25 : 0.05));
       previousTime = now;
       if (motion) {
         if (animate) motion.advance(dt);
@@ -239,7 +245,7 @@ export class GlobeVisualizationService {
       redrawStatic();
     }
 
-    return () => {
+    const stop = () => {
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
         rafId = null;
@@ -249,6 +255,11 @@ export class GlobeVisualizationService {
       redrawStatic = null;
       coastlineAbort?.abort();
     };
+    stop.update = (data: readonly GlobeRegion[]) => {
+      nodes = scatter(data, createSeededRandom(719));
+      redrawStatic?.();
+    };
+    return stop;
   }
 
   private drawLandDots(

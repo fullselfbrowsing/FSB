@@ -474,9 +474,9 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   private chartInstance: any = null;
   private chartRenderErrorView: AnyViewId | null = null;
   private chartRenderErrorMessage = '';
-  // Cleanup for the "Active now" globe, set while it's running (see
-  // GlobeVisualizationService.setupGlobe's return value).
-  private stopGlobe?: () => void;
+  @ViewChild('globeGrip') private globeGrip?: ElementRef<HTMLElement>;
+  // A refresh replaces the probes, not the motion controller attached to this canvas.
+  private stopGlobe: ReturnType<GlobeVisualizationService['setupGlobe']>;
   // JSON snapshot of the popular_regions list backing the running globe --
   // lets redrawChart() keep the globe spinning across redraws that don't
   // change the region data. Meaningful only while stopGlobe is set.
@@ -785,26 +785,26 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       const key = JSON.stringify({
         regions: this.globeRegionList,
         reducedMotion: this.prefersReducedMotion,
-        theme: typeof document === 'undefined'
-          ? ''
-          : document.documentElement.getAttribute('data-theme'),
+        theme: this.doc.documentElement.getAttribute('data-theme'),
       });
       if (this.stopGlobe && key === this.lastGlobeKey) return;
-      this.stopGlobe?.();
-      this.stopGlobe = undefined;
+      this.lastGlobeKey = key;
+      if (this.stopGlobe) {
+        this.stopGlobe.update(this.buildGlobeRegions());
+        return;
+      }
       if (this.chartInstance) {
         try { this.chartInstance.destroy(); } catch { /* swallow */ }
         this.chartInstance = null;
       }
       const globeCanvas = this.globeCanvasRef?.nativeElement;
       if (globeCanvas) {
-        this.lastGlobeKey = key;
         this.stopGlobe = this.zone.runOutsideAngular(() =>
           this.globeService.setupGlobe(
             globeCanvas, this.buildGlobeRegions(),
             undefined,
             !this.prefersReducedMotion,
-            { interactive: true }
+            { interactive: true, grip: this.globeGrip?.nativeElement }
           )
         );
       }

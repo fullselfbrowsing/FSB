@@ -176,6 +176,7 @@ describe('StatsPageComponent visualization lifecycle', () => {
   let github: FakeGitHubStatsService;
   let fsb: FakeFSBTelemetryService;
   let globeStop: jasmine.Spy;
+  let updateRegions: jasmine.Spy;
   let globe: jasmine.SpyObj<GlobeVisualizationService>;
   let chartLoader: Deferred<{ default: typeof FakeChart }>;
   let chartInstances: FakeChart[];
@@ -199,7 +200,8 @@ describe('StatsPageComponent visualization lifecycle', () => {
     fsb = new FakeFSBTelemetryService();
     globeStop = jasmine.createSpy('globeStop');
     globe = jasmine.createSpyObj<GlobeVisualizationService>('globe', ['setupGlobe']);
-    globe.setupGlobe.and.returnValue(globeStop);
+    updateRegions = jasmine.createSpy('updateRegions');
+    globe.setupGlobe.and.returnValue(Object.assign(globeStop, { update: updateRegions }));
     chartLoader = deferred<{ default: typeof FakeChart }>();
     chartInstances = [];
 
@@ -310,6 +312,20 @@ describe('StatsPageComponent visualization lifecycle', () => {
       fixture.nativeElement.querySelectorAll('canvas')[1]
     );
     expect(globe.setupGlobe.calls.mostRecent().args[4]?.interactive).toBeTrue();
+  });
+
+  it('refreshes a changed region without interrupting a drag, then stops on exit', async () => {
+    const fixture = await createFixture('fsb-active-now');
+    fsb.headline$.next(readyState(fsbHeadline()));
+    await settle(fixture);
+    fsb.headline$.next(readyState(fsbHeadline({ popular_regions: [] })));
+    await settle(fixture);
+    expect(updateRegions).toHaveBeenCalledOnceWith([]);
+    expect(globe.setupGlobe).toHaveBeenCalledTimes(1);
+    expect(globeStop).not.toHaveBeenCalled();
+    fixture.componentInstance.setView('stars-cumulative');
+    await settle(fixture);
+    expect(globeStop).toHaveBeenCalledTimes(1);
   });
 
   it('plots published places at the server centroid, tight for a city', async () => {
@@ -462,7 +478,7 @@ describe('StatsPageComponent public status presentation', () => {
     github = new FakeGitHubStatsService();
     fsb = new FakeFSBTelemetryService();
     const globe = jasmine.createSpyObj<GlobeVisualizationService>('globe', ['setupGlobe']);
-    globe.setupGlobe.and.returnValue(() => undefined);
+    globe.setupGlobe.and.returnValue(undefined);
 
     await TestBed.configureTestingModule({
       imports: [StatsPageComponent],

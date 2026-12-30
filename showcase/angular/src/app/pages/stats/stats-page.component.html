@@ -106,9 +106,9 @@
           </div>
           <div class="globe-panel" [class.active]="selectedView === 'fsb-active-now'">
             <div class="globe-mount">
-              <canvas #globeCanvas class="stats-globe-canvas" role="img" tabindex="0" [attr.aria-label]="globeAriaLabel"
-                      [attr.aria-keyshortcuts]="'ArrowLeft ArrowRight ArrowUp ArrowDown Space'"
-                      [attr.aria-describedby]="accessibleGlobeData.length ? 'stats-globe-data' : null"></canvas>
+              <canvas #globeCanvas class="stats-globe-canvas" role="img" tabindex="0" [attr.aria-keyshortcuts]="'ArrowLeft ArrowRight ArrowUp ArrowDown Space'"
+                      [attr.aria-label]="globeAriaLabel" [attr.aria-describedby]="accessibleGlobeData.length ? 'stats-globe-data' : null"></canvas>
+              <span #globeGrip class="globe-grip" aria-hidden="true"></span>
               @if (accessibleGlobeData.length) {
                 <div id="stats-globe-data" class="sr-only">
                   <p>{{ globeAriaLabel }}</p>
