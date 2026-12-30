@@ -141,8 +141,8 @@ function seeded(seed) {
 }
 
 // PixelLoaderComponent spells F, S and B forever, turning its sweep through eight directions,
-// one per letter. These mirror its DIRECTIONS, in order. After 24 letters the pairing repeats,
-// so one 24-letter CSS loop plays the component's sequence without end.
+// one per letter. These mirror along() in its styles, in order. After 24 letters the pairing
+// repeats, so one 24-letter CSS loop plays the component's sequence without end.
 function pixelLoader(theme) {
   const { letters, revealMs, holdMs, exitMs, blankMs, stagger } = pixels;
   const rows = letters[0].length, cols = letters[0][0].length;

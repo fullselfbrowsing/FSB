@@ -48,7 +48,7 @@ module.exports = tseslint.config(
           // Image / element MIME-style flags
           'type', 'role',
           // Video, media-query and SVG rendering tokens
-          'media', 'preload', 'shape-rendering',
+          'media', 'preload', 'poster', 'shape-rendering',
           // The kind of popup a button opens, and the selector the depth stage tilts
           'aria-haspopup', 'depthTilt',
           // What a live element on the Android page's phones shows (time, day, date)

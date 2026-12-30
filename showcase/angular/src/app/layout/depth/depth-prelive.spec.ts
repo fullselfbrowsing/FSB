@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { AboutPageComponent } from '../../pages/about/about-page.component';
+import { AndroidPageComponent } from '../../pages/android/android-page.component';
 import { HomePageComponent } from '../../pages/home/home-page.component';
 import { PrivacyPageComponent } from '../../pages/privacy/privacy-page.component';
 import { SupportPageComponent } from '../../pages/support/support-page.component';
@@ -22,10 +23,18 @@ describe('depth pages before the engine starts', () => {
     ['home', HomePageComponent],
     ['about', AboutPageComponent],
     ['support', SupportPageComponent],
+    ['android', AndroidPageComponent],
   ];
+  /* The tests run in a frame. The styles ask how wide it is: a phone's screen has rules of its own. */
+  const frame = window.frameElement as HTMLElement;
+  let before: string;
+  beforeEach(() => void (before = frame.style.cssText));
+  afterEach(() => void (frame.style.cssText = before));
 
-  for (const [name, component] of pages) {
-    it(`shows nothing from a later plane on ${name}`, async () => {
+  for (const [name, component, width] of pages.flatMap(([name, component]) => [390, 1280].map((width) => [name, component, width] as const))) {
+    it(`shows nothing from a later plane on ${name}, ${width}px wide`, async () => {
+      frame.style.cssText += `; height: 760px; width: ${width}px;`;
+      expect(window.innerWidth).toBe(width);
       await TestBed.configureTestingModule({
         imports: [component],
         providers: [provideRouter([])],

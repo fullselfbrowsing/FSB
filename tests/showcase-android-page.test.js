@@ -5,8 +5,10 @@
  *   - the QR code on the page opens the download the button opens, in each of its three letters,
  *   - each of them is a whole code that looks like the letter,
  *   - a phone that opens Home starts on that page, once, and nothing else is sent there,
- *   - the clips on the page's phones are there in every language that is meant to have them, and
- *   - the captions beside them name the buttons as the phone does.
+ *   - the clips on the page's phones are there in every language that is meant to have them,
+ *   - the captions beside them name the buttons as the phone does,
+ *   - a clip that is still loading shows no play button, and nothing waits for a script that never runs, and
+ *   - no phone blackens Safari's bar on its way past.
  */
 
 const assert = require('node:assert/strict');
@@ -23,6 +25,7 @@ const angular = path.join(root, 'showcase', 'angular');
 const release = JSON.parse(readFileSync(path.join(angular, 'src/app/core/android/android-release.json'), 'utf8'));
 const qr = JSON.parse(readFileSync(path.join(angular, 'src/app/core/android/android-qr.json'), 'utf8'));
 const index = readFileSync(path.join(angular, 'src/index.html'), 'utf8');
+const template = readFileSync(path.join(angular, 'src/app/pages/android/android-page.component.html'), 'utf8');
 
 test('the release file names one version everywhere', () => {
   assert.match(release.version, /^\d+\.\d+\.\d+$/);
@@ -276,7 +279,6 @@ test('the clips on the site are the ones of the languages on the list, and no ot
   const wanted = languages.flatMap((language) => names.flatMap((name) => ['mp4', 'webp'].map((type) => inFolder(language, `${name}.${type}`))));
   const found = readdirSync(clips, { recursive: true }).filter((file) => path.extname(file) && !file.split(path.sep).some((part) => part.startsWith('.')));
   assert.deepEqual(found.sort(), wanted.sort());
-  const template = readFileSync(path.join(angular, 'src/app/pages/android/android-page.component.html'), 'utf8');
   assert.deepEqual([...template.matchAll(/clips\.folder \+ '([\w-]+)\.webp'/g)].map((m) => m[1]).sort(), [...names].sort());
 });
 
@@ -333,4 +335,37 @@ test('the steps on the page and in the READMEs quote the words on the phone', as
       }
     }
   }
+});
+
+// The browser inside Android apps covers a video that has no poster with a grey play button until its first frame.
+// Every clip lies on its still, so its poster is a picture with nothing on it.
+test('a clip that is still loading has a clear pixel for a poster', () => {
+  const clips = template.match(/<video\b[^>]*>/g);
+  assert.equal(clips.length, 2);
+  for (const clip of clips) {
+    const gif = Buffer.from(clip.match(/\sposter="data:image\/gif;base64,([^"]+)"/)?.[1] ?? '', 'base64');
+    assert.equal(gif.toString('latin1', 0, 6), 'GIF89a', clip);
+    assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1, 1], 'one pixel');
+    // Two colours, and a block that says one of them, the first, is see-through. The pixel has that one: after the
+    // code that clears the table (4), its bits say 0, and then 5, the end.
+    assert.equal(gif.toString('hex', 19, 27), '21f9040100000000');
+    assert.equal(gif.toString('hex', 37), '02024401003b');
+  }
+});
+
+test('without JavaScript the phones show their pictures at once', () => {
+  const rules = index.match(/<noscript>\s*<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  for (const [part, rule] of [['unlit', 'display: none'], ['wait', 'display: none'], ['twirl', 'animation: none']]) {
+    assert.match(template, new RegExp(`class="${part}"`), 'the page still has this part');
+    assert.match(rules, new RegExp(`\\.scene \\.${part}\\b[^{}]*\\{ ${rule} !important; \\}`), part);
+  }
+  // Without scripts a browser lays its own player over every video, and these have nothing to play.
+  assert.match(rules, /\.scene video\b[^{}]*\{ display: none !important; \}/, 'the clips');
+});
+
+// Safari on an iPhone paints its bar in the first colour it finds on a fixed element at the window's lower edge, and
+// keeps it. Only a stage that is not fixed is left out, and only on screen: print lays the page out another way.
+test('on an iPhone the stage is not fixed', () => {
+  const styles = readFileSync(path.join(angular, 'src/app/pages/android/android-page.component.scss'), 'utf8');
+  assert.match(styles, /@media screen \{\s*@supports \(-webkit-touch-callout: none\) \{\s*\.fsb-depth \{ position: absolute; \}\s*\}\s*\}/);
 });

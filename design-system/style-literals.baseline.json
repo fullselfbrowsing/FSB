@@ -50,7 +50,7 @@
       "tokenForks": 0
     },
     "showcase/angular/src/app/components/pixel-loader/pixel-loader.component.scss": {
-      "colors": 1,
+      "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0

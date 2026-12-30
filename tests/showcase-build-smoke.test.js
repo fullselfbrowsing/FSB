@@ -77,18 +77,19 @@ function extractJsonLdNodes(html) {
 function checkAndroidMovements(distRoot) {
   const pagePath = path.join(distRoot, 'android', 'index.html');
   const html = fs.existsSync(pagePath) ? fs.readFileSync(pagePath, 'utf8') : '';
-  const css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)]
-    .map(([, text]) => text)
-    .find((text) => /@keyframes \S*androidZoom\b/.test(text)) || '';
-  const keyframes = [...css.matchAll(/@keyframes (_ngcontent-[^_\s{]+_)?([\w-]+)/g)];
-  const used = new Set([...css.matchAll(/[;{]animation(?:-name)?:([^;}]*)/g)]
-    .flatMap(([, value]) => value.split(/[\s,]+/)));
-  const lost = keyframes
-    .filter(([, scope = '', name]) => !used.has(scope + name) || (scope && used.has(name)))
-    .map(([, , name]) => name);
-  check('build: every movement of the Android page finds its keyframes',
-    keyframes.length > 0 && lost.length === 0,
-    keyframes.length ? `lost: ${lost.join(', ')}` : `no keyframes in ${pagePath}`);
+  const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map(([, text]) => text);
+  for (const [what, known] of [['the Android page', 'androidZoom'], ['the pixel letters on it', 'pixel-1']]) {
+    const css = styles.find((text) => new RegExp(`@keyframes \\S*${known}\\b`).test(text)) || '';
+    const keyframes = [...css.matchAll(/@keyframes (_ngcontent-[^_\s{]+_)?([\w-]+)/g)];
+    const used = new Set([...css.matchAll(/[;{]animation(?:-name)?:([^;}]*)/g)]
+      .flatMap(([, value]) => value.split(/[\s,]+/)));
+    const lost = keyframes
+      .filter(([, scope = '', name]) => !used.has(scope + name) || (scope && used.has(name)))
+      .map(([, , name]) => name);
+    check(`build: every movement of ${what} finds its keyframes`,
+      keyframes.length > 0 && lost.length === 0,
+      keyframes.length ? `lost: ${lost.join(', ')}` : `no keyframes in ${pagePath}`);
+  }
 }
 
 function checkPrerenderedLicenseJsonLd(distRoot) {

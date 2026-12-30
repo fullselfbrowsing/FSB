@@ -1,3 +1,55 @@
+@use 'sass:list';
+@use 'sass:math';
+@use 'sass:string';
+
+/* The letters are drawn by styles alone, so they run from the first paint. A script would come too late: on a slow
+   connection its arrival is part of what the reader is waiting for.
+
+   Letters and times are those of pixel-sequence.json. The spec compares the two. */
+$letters: (
+  ('###' '#..' '###' '#..' '#..'),
+  ('###' '#..' '###' '..#' '###'),
+  ('###' '#.#' '###' '#.#' '###')
+);
+$reveal: 470;
+$hold: 260;
+$exit: 240;
+$blank: 340;
+/* The last pixel of a sweep sets off this share of the reveal, or of the exit, after the first. */
+$stagger: 0.34;
+
+/* Every letter is swept in another direction. After 24 letters both the letters and the eight directions begin again. */
+$directions: 8;
+$turns: list.length($letters) * $directions;
+$turn-ms: $reveal + $hold + $exit + $blank;
+
+/* How far along its sweep a pixel lies, from 0 to 1: down, across, up, back, and then from each corner to the one
+   opposite. scripts/build-readme-art.mjs draws the same eight. */
+@function along($turn, $row, $col) {
+  $down: math.div($row, 4);
+  $across: math.div($col, 2);
+  $sweeps: (
+    $down,
+    $across,
+    1 - $down,
+    1 - $across,
+    math.div($down + $across, 2),
+    math.div($down + 1 - $across, 2),
+    math.div(2 - $down - $across, 2),
+    math.div(1 - $down + $across, 2)
+  );
+  @return list.nth($sweeps, $turn % $directions + 1);
+}
+
+/* A moment of the loop, in hundredths of a percent: three milliseconds. */
+@function at($ms) {
+  @return math.div(math.round(math.div($ms, $turns * $turn-ms) * 10000), 100) * 1%;
+}
+
+@function lit($letter, $row, $col) {
+  @return string.slice(list.nth(list.nth($letters, $letter), $row + 1), $col + 1, $col + 1) == '#';
+}
+
 :host {
   display: inline-flex;
   align-items: center;
@@ -6,6 +58,7 @@
 }
 
 .pixel-loader {
+  --faint: 0.13;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,18 +66,67 @@
   line-height: 0;
 }
 
+.pixel-loader.on-dark {
+  --faint: 0.18;
+}
+
+/* On a right-to-left page a grid fills from the right, and the letters would be mirrored. */
 .pixel-loader-grid {
+  direction: ltr;
   display: grid;
   grid-template-columns: repeat(3, 12px);
   grid-auto-rows: 12px;
   gap: 3px;
 }
 
+/* The page around it can start the letters later, with --pixels-delay, and rest them, with --pixels: paused. */
 .pixel-loader-dot {
+  animation-delay: var(--pixels-delay, 0s);
+  animation-duration: #{$turns * $turn-ms}ms;
+  animation-iteration-count: infinite;
+  animation-play-state: var(--pixels, running);
+  /* Smoothstep. */
+  animation-timing-function: cubic-bezier(0.3333, 0, 0.6667, 1);
   width: 12px;
   height: 12px;
-  border-radius: 1px;
-  background: #fb923c;
-  opacity: 0.14;
+  border-radius: var(--dot-radius);
+  background: var(--accent);
+  box-shadow:
+    0 0 4.5px color-mix(in srgb, var(--accent) 27%, transparent),
+    0 0 1.75px color-mix(in srgb, var(--accent) 40%, transparent);
+  opacity: var(--faint);
+  transform: scale(0.82);
   will-change: opacity, transform;
+}
+
+@for $row from 0 to 5 {
+  @for $col from 0 to 3 {
+    $pixel: $row * 3 + $col + 1;
+    $dim: 0% 100%;
+    $bright: ();
+    @for $turn from 0 to $turns {
+      @if lit($turn % list.length($letters) + 1, $row, $col) {
+        $start: $turn * $turn-ms;
+        $late: along($turn, $row, $col) * $stagger;
+        $dim: list.join($dim, at($start + $reveal * $late) at($start + $reveal + $hold + $exit * (1 - $stagger + $late)));
+        $bright: list.join($bright, at($start + $reveal * (1 - $stagger + $late)) at($start + $reveal + $hold + $exit * $late));
+      }
+    }
+    /* The two pixels inside the bowls belong to no letter. */
+    @if list.length($bright) > 0 {
+      @keyframes pixel-#{$pixel} {
+        #{list.join($dim, (), comma)} { opacity: var(--faint); transform: scale(0.82); }
+        #{list.join($bright, (), comma)} { opacity: 1; transform: none; }
+      }
+      .pixel-loader-dot:nth-child(#{$pixel}) { animation-name: pixel-#{$pixel}; }
+    }
+    /* The F that stands when nothing moves. */
+    @if lit(1, $row, $col) {
+      .pixel-loader-dot:nth-child(#{$pixel}) { opacity: 1; transform: none; }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-loader-dot:nth-child(n) { animation: none; }
 }

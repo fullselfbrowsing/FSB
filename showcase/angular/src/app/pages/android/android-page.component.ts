@@ -1,7 +1,8 @@
-import { Component, DOCUMENT, ElementRef, LOCALE_ID, NgZone, OnDestroy, OnInit, Renderer2, afterNextRender, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DOCUMENT, ElementRef, LOCALE_ID, NgZone, OnDestroy, OnInit, Renderer2, WritableSignal, afterNextRender, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
+import { PixelLoaderComponent } from '../../components/pixel-loader/pixel-loader.component';
 import ANDROID_RELEASE from '../../core/android/android-release.json';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
@@ -52,7 +53,7 @@ const ENTRANCE_MS = 250;
 @Component({
   selector: 'app-android-page',
   standalone: true,
-  imports: [RouterLink, DepthStageDirective, DepthRailComponent, DepthEndComponent],
+  imports: [RouterLink, PixelLoaderComponent, DepthStageDirective, DepthRailComponent, DepthEndComponent],
   templateUrl: './android-page.component.html',
   styleUrl: './android-page.component.scss',
 })
@@ -85,8 +86,10 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   readonly qrBox = `0 0 ${QR_SIZE} ${QR_SIZE}`;
   readonly qrPath = codePath(QR_CODES[0]);
   readonly clips = clipsFor(this.localeId);
-  /** The controls of the clips show once the browser can run them. */
-  readonly ready = signal(false);
+
+  /** There is something on the screen of the phone: its clip, or the picture that stands in for it. */
+  readonly homeLit = signal(false);
+  readonly onboardingLit = signal(false);
   /** The first phone is in its place. Once there it stays, also in a window that becomes as narrow as a phone later. */
   readonly landed = signal(false);
   readonly homePaused = signal(false);
@@ -251,7 +254,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     const win = this.doc.defaultView!;
     const still = this.matches(REDUCED_MOTION);
     this.live = createLiveScreen(this.host.nativeElement, this.clips.language);
-    const film = (name: FilmName, video: HTMLVideoElement, paused: { set(value: boolean): void }): Film => {
+    const film = (name: FilmName, video: HTMLVideoElement, paused: WritableSignal<boolean>, lit: WritableSignal<boolean>): Film => {
       paused.set(still);
       return createFilm(video, {
         playing: !still,
@@ -260,17 +263,17 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
         waits: name === 'home' ? () => !this.landed() : undefined,
         onFrame: name === 'home' ? (seconds) => this.live?.onFrame(seconds) : undefined,
         onPausedChange: (value) => paused.set(value),
+        onLit: () => lit.set(true),
       });
     };
     this.films = {
-      home: film('home', this.homeVideo().nativeElement, this.homePaused),
-      onboarding: film('onboarding', this.onboardingVideo().nativeElement, this.onboardingPaused),
+      home: film('home', this.homeVideo().nativeElement, this.homePaused, this.homeLit),
+      onboarding: film('onboarding', this.onboardingVideo().nativeElement, this.onboardingPaused, this.onboardingLit),
     };
     this.films.onboarding.video.defaultPlaybackRate = ONBOARDING_RATE;
     this.films.onboarding.video.playbackRate = ONBOARDING_RATE;
     this.guiding = !still;
     this.codeMoves = !still;
-    this.ready.set(true);
 
     const sync = (): void => this.syncFilms();
     this.listen(this.doc, 'visibilitychange', sync);
@@ -307,9 +310,9 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     this.detach.push(() => target.removeEventListener(type, handler));
   }
 
-  /* The styles bring the first phone in on a phone's screen, and wait four seconds for this: it sets off as
-     soon as the page has loaded and someone can see it. Its clip starts when it has landed. Anywhere else,
-     and for people who asked for less motion, nothing moves here and the phone is in its place at once. */
+  /* The styles bring the first phone in on a phone's screen, and wait twelve seconds for this: it sets off, with
+     its picture on, as soon as that has loaded and someone can see it. Its clip starts when it has landed. Anywhere
+     else, and for people who asked for less motion, nothing moves here and the phone is in its place at once. */
   private bringIn(win: Window): void {
     const moves = this.twirl().nativeElement.getAnimations?.() ?? [];
     if (!moves.length) {
@@ -322,23 +325,31 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     };
     // A window made wider meanwhile ends the entrance early, which counts as landed too.
     Promise.all(moves.map((move) => move.finished)).then(land, land);
+    let pictured = false;
     const launch = (): void => {
       if (this.landed()) return;
-      const { hidden, readyState } = this.doc;
+      const { hidden } = this.doc;
       // Time passes in a hidden tab too: the entrance would be over before anyone comes to look. Only what was
       // held is played, because the styles can no longer end a movement that a script has played (Chrome).
       for (const move of moves) {
         if (hidden && move.playState === 'running') move.pause();
         if (!hidden && move.playState === 'paused') move.play();
       }
-      if (hidden || readyState !== 'complete') return;
+      if (hidden || !pictured) return;
+      // The letters go while the phone still waits to set off.
+      this.homeLit.set(true);
       win.clearTimeout(this.entranceTimer);
       this.entranceTimer = win.setTimeout(() => {
         if (this.landed()) return;
         for (const move of moves) move.currentTime = Math.max(Number(move.currentTime), Number(move.effect?.getTiming().delay));
       }, ENTRANCE_MS);
     };
-    this.listen(win, 'load', launch);
+    // Not for the whole page: its load event waits for the first frame of a clip. A picture that fails holds nothing up.
+    const picture = (): void => {
+      pictured = true;
+      launch();
+    };
+    this.films!.home.still.decode().then(picture, picture);
     this.listen(this.doc, 'visibilitychange', launch);
     launch();
   }
@@ -408,7 +419,8 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     // The last step ends where the clip loops back to its start.
     const over = to === Infinity ? at < this.lastFilmTime - 1 : at >= to;
     this.lastFilmTime = at;
-    this.stepSpent += passed;
+    // The first words wait for the clip they belong to.
+    if (film.started) this.stepSpent += passed;
     let done = hold ? this.stepSpent / hold : (at - from) / (end - from);
     if (hold && over && !film.video.paused) film.video.pause();
     if (hold ? this.stepSpent >= hold : over) {
