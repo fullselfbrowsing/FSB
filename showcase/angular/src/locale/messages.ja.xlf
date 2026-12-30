@@ -22078,6 +22078,14 @@
           <context context-type="linenumber">713</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="stats.globe.approxUsers" datatype="html">
+        <source>Users (approx.): <x id="count" equiv-text="this.fmtNum(region.uniq)"/></source>
+        <target state="translated">ユーザー数：約<x id="count" equiv-text="this.fmtNum(region.uniq)"/>人</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">895</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="stats.chart.cumulativeStars.legend" datatype="html">
         <source>Cumulative stars</source>
         <target state="translated">累計スター数</target>

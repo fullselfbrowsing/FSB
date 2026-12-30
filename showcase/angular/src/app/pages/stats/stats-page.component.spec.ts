@@ -341,9 +341,9 @@ describe('StatsPageComponent visualization lifecycle', () => {
     await settle(fixture);
 
     expect(globe.setupGlobe.calls.mostRecent().args[1]).toEqual([
-      { lon: -121.9, lat: 37.3, spread: 1.5, count: 2 },
-      { lon: 138.3, lat: 36.2, spread: 6, count: 2 },
-      { lon: -99.3, lat: 31.5, spread: 3, count: 2 },
+      { lon: -121.9, lat: 37.3, spread: 1.5, count: 2, tooltip: { place: 'San Jose, CA, United States', users: 'Users (approx.): 5' } },
+      { lon: 138.3, lat: 36.2, spread: 6, count: 2, tooltip: { place: 'Japan', users: 'Users (approx.): 6' } },
+      { lon: -99.3, lat: 31.5, spread: 3, count: 2, tooltip: { place: 'TX, United States', users: 'Users (approx.): 5' } },
     ]);
     expect(fixture.componentInstance.hasPlottableRegions).toBeTrue();
     expect(fixture.componentInstance.accessibleGlobeData.map((d) => d.label))

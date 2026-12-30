@@ -3,8 +3,9 @@ const DRAG = 1.25; // per second
 const FRICTION = 0.3; // radians per second squared
 const MAX_PITCH = Math.PI / 9;
 const KEY_SPEED = 1.2;
-const DWELL = 0.6; // seconds
-const SPIN_UP = 0.4;
+const INSPECT_DWELL = 0.85; // seconds
+const COAST_SETTLE = 0.25; // seconds
+const SPIN_BLEND_TAU = 0.75; // seconds
 const WINDOW_MS = 70;
 export const GRIP = 1.08;
 
@@ -44,8 +45,8 @@ export class GlobeMotion {
   private speed = AUTO_SPIN;
   private pitchSpeed = 0;
   private releasePitch = 0;
-  private elapsed = 0;
-  private restarting = false;
+  private dwell = 0;
+  private uprightTime = 0;
   private pointer: PointerEvent | null = null;
   private readonly samples: Sample[] = [];
   private readonly keys = new Set<string>();
@@ -136,7 +137,7 @@ export class GlobeMotion {
       if (this.keys.size === 1 && this.keys.has(event.key) && !this.speed && !this.pitchSpeed) {
         this.advance(1 / 60);
       }
-      if (this.keys.delete(event.key) && !this.keys.size) this.resume(this.speed);
+      if (this.keys.delete(event.key) && !this.keys.size) this.resume(0);
     }, options);
     canvas.addEventListener('blur', () => {
       if (this.keys.size) {
@@ -172,8 +173,8 @@ export class GlobeMotion {
     this.speed = speed;
     this.pitchSpeed = 0;
     this.releasePitch = this.pitch;
-    this.elapsed = 0;
-    this.restarting = speed === 0;
+    this.dwell = speed === 0 ? INSPECT_DWELL : 0;
+    this.uprightTime = speed === 0 ? 0 : -COAST_SETTLE;
   }
 
   advance(dt: number): void {
@@ -188,30 +189,10 @@ export class GlobeMotion {
       this.pitchSpeed += (pitchTarget - this.pitchSpeed) * blend;
       return;
     }
-    this.elapsed += dt;
-    if (this.releasePitch) {
-      // For a fixed swing axis, slerp is linear in angle. Window the critically
-      // damped response with smootherstep so it lands exactly upright at rest.
-      const duration = 0.70 + 0.65 * Math.abs(this.releasePitch) / Math.PI;
-      const t = Math.min(1, this.elapsed / duration);
-      const ease = t ** 3 * (10 + t * (-15 + 6 * t));
-      const spring = 8 * this.elapsed;
-      this.pitch = this.releasePitch * (1 + spring) * Math.exp(-spring) * (1 - ease);
-      if (t === 1) this.releasePitch = 0;
-    }
-    if (this.restarting) {
-      // Integrate smoothstep across the frame, including either end of the ramp.
-      const travel = (s: number) => {
-        const t = Math.max(0, Math.min(1, (s - DWELL) / SPIN_UP));
-        return AUTO_SPIN * (SPIN_UP * t ** 3 * (1 - 0.5 * t) + Math.max(0, s - DWELL - SPIN_UP));
-      };
-      this.yaw += travel(this.elapsed) - travel(this.elapsed - dt);
-      if (this.elapsed >= DWELL + SPIN_UP) {
-        this.speed = AUTO_SPIN;
-        this.restarting = false;
-      }
-      return;
-    }
+    const pause = Math.min(dt, this.dwell);
+    this.dwell -= pause;
+    dt -= pause;
+    if (!dt) return;
     if (this.speed > AUTO_SPIN || this.speed < 0) {
       // Integrate viscous + bearing friction only up to the handoff (or zero
       // for a reverse spin), leaving the rest of this frame for the motor.
@@ -226,8 +207,17 @@ export class GlobeMotion {
       this.speed = coast === time ? end : this.speed - sign * loss;
       dt -= coast;
     }
-    const blend = 1 - Math.exp(-dt / 0.45);
-    this.yaw += AUTO_SPIN * dt + (this.speed - AUTO_SPIN) * 0.45 * blend;
+    // Only time left after coasting counts towards the settle and upright return.
+    if (this.releasePitch) {
+      this.uprightTime += dt;
+      const duration = 1.25 + 1.35 * Math.sqrt(Math.abs(this.releasePitch) / Math.PI);
+      const u = Math.max(0, Math.min(1, this.uprightTime / duration));
+      const ease = 0.5 * (1 - Math.cos(Math.PI * u));
+      this.pitch = this.releasePitch * (1 - ease);
+      if (u === 1) this.releasePitch = 0;
+    }
+    const blend = -Math.expm1(-dt / SPIN_BLEND_TAU);
+    this.yaw += AUTO_SPIN * dt + (this.speed - AUTO_SPIN) * SPIN_BLEND_TAU * blend;
     this.speed += (AUTO_SPIN - this.speed) * blend;
   }
 

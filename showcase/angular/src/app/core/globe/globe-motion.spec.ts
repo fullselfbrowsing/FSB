@@ -50,11 +50,12 @@ describe('Active now globe motion', () => {
       pointer('pointerdown', 0);
       expect(travel(1)).toBeCloseTo(0, 8);
       pointer('pointerup', 1000);
-      expect(travel(0.6)).toBeCloseTo(0, 8);
-      const firstHalf = travel(0.2);
-      expect(firstHalf).toBeGreaterThan(0);
-      expect(travel(0.2)).toBeGreaterThan(firstHalf);
-      expect(travel(1)).toBeCloseTo(AUTO_SPIN, 7);
+      expect(travel(0.85)).toBeCloseTo(0, 8);
+      const first = travel(0.75);
+      expect(first).toBeCloseTo(AUTO_SPIN * 0.75 / Math.E, 7);
+      expect(travel(0.75)).toBeGreaterThan(first);
+      travel(10);
+      expect(travel(1)).toBeCloseTo(AUTO_SPIN, 6);
     });
   }
 
@@ -80,11 +81,35 @@ describe('Active now globe motion', () => {
     expect(travel(1)).toBeCloseTo(0, 7);
     expect(motion.matrix().m22).toBe(pole);
     pointer('pointerup', 1120, 40, -400);
-    expect(travel(0.25)).toBeCloseTo(0, 7);
-    expect(motion.matrix().m22).toBeGreaterThan(pole);
-    travel(0.55);
-    expect(motion.matrix().m22).toBeCloseTo(1, 8);
+    expect(travel(0.85)).toBeCloseTo(0, 7);
+    expect(motion.matrix().m22).toBe(pole);
+    const tilt = Math.acos(pole);
+    const duration = 1.25 + 1.35 * Math.sqrt(tilt / Math.PI);
+    for (let step = 1; step <= 20; step++) {
+      motion.advance(duration / 20);
+      const expected = -tilt * (1 + Math.cos(Math.PI * step / 20)) / 2;
+      expect(Math.asin(motion.matrix().m23)).toBeCloseTo(expected, 7);
+    }
     expect(yaw()).toBeGreaterThan(Math.asin(0.4));
+    travel(1);
+    expect(motion.matrix().m22).toBe(1);
+  });
+
+  it('keeps a flick tilted throughout its coast and another quarter second, even across a dropped frame', () => {
+    pointer('pointerdown', 0, -45);
+    pointer('pointermove', 15, -15, 20);
+    pointer('pointermove', 30, 15, 40);
+    pointer('pointerup', 32, 15, 40);
+    const tilt = Math.asin(motion.matrix().m23);
+    const coast = Math.log(10.24 / (AUTO_SPIN + 0.24)) / 1.25;
+    motion.advance(coast + 0.24);
+    expect(Math.asin(motion.matrix().m23)).toBeCloseTo(tilt, 8);
+    const duration = 1.25 + 1.35 * Math.sqrt(tilt / Math.PI);
+    motion.advance(0.01 + duration / 2);
+    expect(Math.asin(motion.matrix().m23)).toBeCloseTo(tilt / 2, 8);
+    motion.advance(duration / 2);
+    expect(motion.matrix().m22).toBeCloseTo(1, 8);
+    expect(travel(1)).toBeCloseTo(AUTO_SPIN, 7);
   });
 
   it('ignores a last one-pixel reversal and caps the fitted speed before integrating friction', () => {
@@ -108,7 +133,7 @@ describe('Active now globe motion', () => {
     const later = travel(0.2);
     expect(early).toBeLessThan(later);
     expect(later).toBeLessThan(0);
-    travel(6);
+    travel(9);
     expect(travel(1)).toBeCloseTo(AUTO_SPIN, 4);
   });
 
@@ -132,9 +157,8 @@ describe('Active now globe motion', () => {
     pointer('pointerdown', 300);
     expect(travel(1)).toBeCloseTo(0, 8);
     pointer('lostpointercapture', 1300);
-    expect(travel(0.5)).toBeCloseTo(0, 8);
-    travel(0.5);
-    expect(travel(1)).toBeCloseTo(AUTO_SPIN, 7);
+    expect(travel(0.85)).toBeCloseTo(0, 8);
+    expect(travel(0.75)).toBeCloseTo(AUTO_SPIN * 0.75 / Math.E, 7);
   });
 
   it('does not grab outside the sphere or turn a second touch into a fling', () => {
@@ -165,20 +189,20 @@ describe('Active now globe motion', () => {
     const initialSpeed = 1.2 * (1 - Math.exp(-0.5 / 0.15));
     expect(travel(1)).toBeCloseTo(1.2 - (1.2 - initialSpeed) * 0.15 * (1 - Math.exp(-1 / 0.15)), 6);
     key('keyup', 'ArrowRight');
-    const coast = travel(0.2);
-    expect(coast).toBeGreaterThan(0.18);
-    expect(travel(0.2)).toBeLessThan(coast);
+    expect(travel(0.85)).toBeCloseTo(0, 8);
+    expect(travel(0.75)).toBeCloseTo(AUTO_SPIN * 0.75 / Math.E, 7);
     key('keydown', ' ');
     expect(travel(1)).toBeCloseTo(0, 8);
     key('keyup', ' ');
-    expect(travel(0.6)).toBeCloseTo(0, 8);
-    expect(travel(0.4)).toBeCloseTo(0.036, 7);
+    expect(travel(0.85)).toBeCloseTo(0, 8);
+    expect(travel(0.75)).toBeCloseTo(AUTO_SPIN * 0.75 / Math.E, 7);
   });
 
   it('registers an arrow tap even when keyup arrives before the next animation frame', () => {
     key('keydown', 'ArrowLeft');
     key('keyup', 'ArrowLeft');
-    expect(travel(0.1)).toBeLessThan(0);
+    expect(yaw()).toBeLessThan(0);
+    expect(travel(0.85)).toBeCloseTo(0, 8);
   });
 
   it('redraws only manual movements under reduced motion', () => {

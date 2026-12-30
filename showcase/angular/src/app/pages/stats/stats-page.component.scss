@@ -413,6 +413,31 @@
   &:active { cursor: grabbing; }
 }
 
+.globe-tooltip {
+  position: absolute;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(17rem, 100%);
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hover);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: start;
+
+  span {
+    display: block;
+    color: var(--text-secondary);
+    font: 400 0.8125rem/1.5 var(--font-mono);
+  }
+}
+
 .globe-annotation {
   margin: 0 auto;
   display: flex;

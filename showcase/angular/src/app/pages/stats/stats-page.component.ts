@@ -67,7 +67,7 @@ import {
   StatsViewDataState,
   updateStatsSourceState,
 } from '../../core/stats/stats-view.model';
-import { regionDisplayName, regionPosition, regionSpread } from '../../core/stats/region-geo';
+import { regionDisplayName, regionPlaceName, regionPosition, regionSpread } from '../../core/stats/region-geo';
 import { GlobeVisualizationService } from '../../core/globe/globe-visualization.service';
 import { GlobeRegion } from '../../core/globe/globe-visualization.types';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
@@ -474,6 +474,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   private chartInstance: any = null;
   private chartRenderErrorView: AnyViewId | null = null;
   private chartRenderErrorMessage = '';
+  @ViewChild('globeTooltip') private globeTooltip?: ElementRef<HTMLElement>;
   @ViewChild('globeGrip') private globeGrip?: ElementRef<HTMLElement>;
   // A refresh replaces the probes, not the motion controller attached to this canvas.
   private stopGlobe: ReturnType<GlobeVisualizationService['setupGlobe']>;
@@ -790,7 +791,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       if (this.stopGlobe && key === this.lastGlobeKey) return;
       this.lastGlobeKey = key;
       if (this.stopGlobe) {
-        this.stopGlobe.update(this.buildGlobeRegions());
+        this.zone.runOutsideAngular(() => this.stopGlobe?.update(this.buildGlobeRegions()));
         return;
       }
       if (this.chartInstance) {
@@ -804,7 +805,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
             globeCanvas, this.buildGlobeRegions(),
             undefined,
             !this.prefersReducedMotion,
-            { interactive: true, grip: this.globeGrip?.nativeElement }
+            { interactive: true, grip: this.globeGrip?.nativeElement, tooltip: this.globeTooltip?.nativeElement }
           )
         );
       }
@@ -880,6 +881,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   // for a state or country.
   private buildGlobeRegions(): GlobeRegion[] {
     const list = this.globeRegionList;
+    const countries = new Intl.DisplayNames(this.localeId, { type: 'region' });
     const regions: GlobeRegion[] = [];
     for (const region of list) {
       const position = regionPosition(region);
@@ -888,6 +890,10 @@ export class StatsPageComponent implements OnInit, OnDestroy {
         lon: position.lon,
         lat: position.lat,
         spread: regionSpread(region.label),
+        tooltip: {
+          place: regionPlaceName(region.label, countries),
+          users: $localize`:@@stats.globe.approxUsers:Users (approx.): ${this.fmtNum(region.uniq)}:count:`,
+        },
         count: Math.min(16, Math.max(2, Math.round(region.uniq / 5))),
       });
     }

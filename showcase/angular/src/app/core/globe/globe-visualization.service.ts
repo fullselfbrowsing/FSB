@@ -13,6 +13,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 
+import { GlobeHover } from './globe-hover';
 import { AUTO_SPIN, GlobeMotion, GRIP } from './globe-motion';
 import {
   GlobeRegion,
@@ -60,7 +61,7 @@ export class GlobeVisualizationService {
     regions: readonly GlobeRegion[],
     random: () => number = createSeededRandom(719),
     animate = true,
-    { interactive = false, grip }: { interactive?: boolean; grip?: HTMLElement } = {}
+    { interactive = false, grip, tooltip }: { interactive?: boolean; grip?: HTMLElement; tooltip?: HTMLElement } = {}
   ) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
@@ -104,6 +105,7 @@ export class GlobeVisualizationService {
           const lon = region.lon + rand(-region.spread, region.spread);
           const lat = region.lat + rand(-region.spread, region.spread) * 0.8;
           nodes.push({
+            region,
             theta: lon * degreesToRadians,
             phi: (90 - lat) * degreesToRadians,
             len: interactive ? rand(0.14, 0.31) : rand(0.16, 0.4),
@@ -117,6 +119,7 @@ export class GlobeVisualizationService {
     let nodes = scatter(regions, random);
 
     const motion = interactive ? new GlobeMotion(canvas, () => radius, () => redrawStatic?.(), animate, grip) : null;
+    const hover = interactive && tooltip ? new GlobeHover(canvas, tooltip, () => redrawStatic?.()) : null;
     let matrix: DOMMatrix | undefined;
     const project = (theta: number, phi: number, rot: number): ProjectedPoint => {
       const angle = theta + rot;
@@ -200,25 +203,31 @@ export class GlobeVisualizationService {
       this.drawLandDots(ctx, landDots, project, rotation, landColor, light, true);
 
       const tsec = now / 1000;
-      for (const node of nodes) {
+      const probes = nodes.map(node => {
         const base = project(node.theta, node.phi, rotation);
-        const pulse = (Math.sin(tsec * node.speed + node.phase) + 1) / 2;
         const reach = 1 + node.len;
         const tip = {
           x: cx + (base.x - cx) * reach,
           y: cy + (base.y - cy) * reach,
         };
+        return { node, region: node.region, base, tip };
+      });
+      const selected = hover?.update(probes, width, height);
+      for (const { node, region, base, tip } of probes) {
+        const pulse = (Math.sin(tsec * node.speed + node.phase) + 1) / 2;
         const front = (-base.z + 1) / 2;
-        const alpha = (0.12 + front * 0.5) * (0.4 + pulse * 0.6);
+        const active = selected === region;
+        const emphasis = (opacity: number) => active ? Math.min(1, opacity + 0.36) : selected ? opacity * 0.72 : opacity;
+        const alpha = emphasis((0.12 + front * 0.5) * (0.4 + pulse * 0.6));
 
         ctx.beginPath();
         ctx.moveTo(base.x, base.y);
         ctx.lineTo(tip.x, tip.y);
         ctx.strokeStyle = `rgba(${accent.join(',')},${(alpha * 0.7).toFixed(3)})`;
-        ctx.lineWidth = 0.9;
+        ctx.lineWidth = active ? 1.45 : 0.9;
         ctx.stroke();
 
-        const dotRadius = 1.3 + pulse * 2.2;
+        const dotRadius = (1.3 + pulse * 2.2) * (active ? 1.2 : 1);
         ctx.beginPath();
         ctx.arc(tip.x, tip.y, dotRadius, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${accent.join(',')},${alpha.toFixed(3)})`;
@@ -231,7 +240,7 @@ export class GlobeVisualizationService {
 
         ctx.beginPath();
         ctx.arc(base.x, base.y, 1.1, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${accent.join(',')},${(front * 0.4).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${accent.join(',')},${emphasis(front * 0.4).toFixed(3)})`;
         ctx.fill();
       }
 
@@ -251,6 +260,7 @@ export class GlobeVisualizationService {
         rafId = null;
       }
       motion?.destroy();
+      hover?.destroy();
       window.removeEventListener('resize', resize);
       redrawStatic = null;
       coastlineAbort?.abort();
