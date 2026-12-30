@@ -11,7 +11,7 @@ const WINDOW_MS = 85;
 const STILL_MS = 95;
 export const GRIP = 1.08;
 
-type Sample = { ms: number; x: number; yaw: number };
+type Sample = { ms: number; x: number; turn: number };
 
 function releaseSpeed(samples: Sample[], ms: number): number {
   const last = samples.at(-1);
@@ -29,7 +29,7 @@ function releaseSpeed(samples: Sample[], ms: number): number {
   let covariance = 0, variance = 0;
   for (const sample of recent) {
     const dt = sample.ms - mean;
-    covariance += dt * (sample.yaw - recent[0].yaw);
+    covariance += dt * (sample.turn - recent[0].turn);
     variance += dt * dt;
   }
   return variance ? Math.max(-10, Math.min(10, 1000 * covariance / variance)) : 0;
@@ -87,7 +87,7 @@ export class GlobeMotion {
       this.pointer = event;
       this.speed = this.pitchSpeed = 0;
       this.samples.length = 0;
-      this.samples.push({ ms: event.timeStamp, x: event.clientX, yaw: this.yaw });
+      this.samples.push({ ms: event.timeStamp, x: event.clientX, turn: 0 });
     }, options);
     // Capture can end mid-gesture. Keep tracking the same pointer across the page.
     window.addEventListener('pointermove', event => {
@@ -103,9 +103,12 @@ export class GlobeMotion {
         const y = last.clientY - box.top - box.height / 2;
         const dx = longitude(move.clientX - cx, y, r) - longitude(last.clientX - cx, y, r);
         const dy = move.clientY - last.clientY;
-        if (dx) {
+        const slide = move.clientX - last.clientX;
+        if (slide) {
           this.yaw += dx;
-          this.samples.push({ ms: move.timeStamp, x: move.clientX, yaw: this.yaw });
+          // Past the rim the globe stops following, but the pointer still carries the flick.
+          const turn = this.samples[this.samples.length - 1].turn + (dx || slide / r);
+          this.samples.push({ ms: move.timeStamp, x: move.clientX, turn });
           while (this.samples[0].ms < move.timeStamp - WINDOW_MS) this.samples.shift();
         }
         if (dy) this.nod(0.5 * dy / r);
@@ -240,9 +243,12 @@ export class GlobeMotion {
     this.speed += (AUTO_SPIN - this.speed) * blend;
   }
 
-  matrix(): DOMMatrix {
+  matrix() {
     const degrees = 180 / Math.PI;
-    return new DOMMatrix().rotateAxisAngleSelf(1, 0, 0, this.pitch * degrees)
+    // Plain numbers: DOMMatrix fields are native getters, too slow to read for every point drawn.
+    const { m11, m12, m13, m21, m22, m23, m31, m32, m33 } = new DOMMatrix()
+      .rotateAxisAngleSelf(1, 0, 0, this.pitch * degrees)
       .rotateAxisAngleSelf(0, -1, 0, this.yaw * degrees);
+    return { m11, m12, m13, m21, m22, m23, m31, m32, m33 };
   }
 }

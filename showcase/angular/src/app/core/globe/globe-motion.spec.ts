@@ -156,6 +156,25 @@ describe('Active now globe motion', () => {
     expect(travel(0.5)).toBeCloseTo(0, 8);
   });
 
+  it('carries a flick released beyond the rim at the speed of the pointer', () => {
+    for (const side of [1, -1]) {
+      motion.destroy();
+      motion = new GlobeMotion(canvas, () => 100, () => undefined);
+      swipe(Array.from({ length: 21 }, (_, i) => side * i * 9), 305);
+      expect(yaw()).toBeCloseTo(side * Math.PI / 2, 7);
+      const expected = 6.24 * (1 - Math.exp(-1.25 * 0.5)) / 1.25 - 0.24 * 0.5;
+      expect(travel(0.5)).toBeCloseTo(side * expected, 6);
+    }
+  });
+
+  it('does not replay a flick after the pointer rests or drifts beyond the rim', () => {
+    const outward = Array.from({ length: 11 }, (_, i) => i * 18);
+    swipe(outward, 246);
+    expect(travel(0.5)).toBeCloseTo(0, 8);
+    swipe([...outward, ...Array.from({ length: 10 }, (_, i) => 181 + i)], 305);
+    expect(travel(0.5)).toBeCloseTo(0, 8);
+  });
+
   for (const release of ['pointerup', 'lostpointercapture']) {
     it(`fits the last 85 ms of motion on ${release}, including a delayed release`, () => {
       pointer('pointerdown', 0);
