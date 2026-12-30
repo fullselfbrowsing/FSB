@@ -173,7 +173,7 @@ class VoiceWiringTest {
     @Test
     fun whileTheOwnersVoiceIsRecordedNothingElseListensAndNoAgentLeaves() {
         assertTrue(source("autopilot/VoiceAutopilot.kt").contains("!hears || VoiceRecording.on -> NO_MICROPHONE"))
-        assertTrue(service.of("private fun ownScreen(): OwnScreen {", "\n    }\n").contains("protectedSession.ownScreenShowing || VoiceRecording.on\n"))
+        assertTrue(service.of("private fun ownScreen(sent: Boolean = false): OwnScreen {", "\n    }\n").contains("protectedSession.ownScreenShowing || VoiceRecording.on\n"))
         // The phone's own page for its PIN covers FSB's, which then does not show any more.
         assertTrue(service.of("private fun deviceUiVisible(): Boolean =", "\n\n").contains("VaultSurface.prompting || VoiceRecording.on"))
         val recording = source("voice/VoiceRecording.kt")
