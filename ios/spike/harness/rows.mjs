@@ -40,13 +40,13 @@ export const ROWS = [
     id: 'S5',
     requirement: 'DT-S05',
     question: 'Whether web content is in the tree for Safari and for web views inside apps.',
-    parts: [],
+    parts: runner('fixture_webview', 'safari'),
   },
   {
     id: 'S6',
     requirement: 'DT-S06',
     question: 'Whether a content-keyed ref is the same for the same row after scroll-and-return in a recycled list.',
-    parts: [],
+    parts: runner('same_key'),
   },
   {
     id: 'S7',

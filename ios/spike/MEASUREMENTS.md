@@ -85,11 +85,12 @@ The screen of 600 rows in the fixture, `fixture:eager`:
 
 ### S5 (DT-S05)
 
-- Not checked
+- fixture_webview: Not checked
+- safari: Not checked
 
 ### S6 (DT-S06)
 
-- Not checked
+- same_key: Not checked
 
 ### S7 (DT-S07)
 

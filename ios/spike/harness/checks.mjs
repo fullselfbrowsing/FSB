@@ -52,6 +52,7 @@ const MAY_ANSWER = ['value', 'not_possible_on_simulator', 'no_call_found', 'prob
  */
 const MINIMUMS = [
   { cmd: 'act_series', match: { gesture: 'tap_element', target: 'uikit_button', times: 1 }, holds: ({ landed }) => landed === 1, wants: 'landed 1 of 1' },
+  ...['fixture_webview', 'safari'].map((target) => ({ cmd: 'web_content', match: { target }, holds: ({ expected_link_found: isFound }) => isFound, wants: 'the link of the known page' })),
 ];
 
 const DEVICE = { destination: 'generic/platform=iOS', derivedData: join(scratch, 'spike-dd-dev'), products: 'Debug-iphoneos' };
@@ -205,14 +206,15 @@ function testRunFile() {
   return files.sort((a, b) => statSync(a).mtimeMs - statSync(b).mtimeMs).at(-1);
 }
 
-/** Starts `serve` as a rehearsal, on a free port when none is named. */
+/** Starts `serve` as a rehearsal, on a free port when none is named. The pages always stand on a free one. */
 async function startHarness(name, { script, results, port: wanted = 0 }) {
   const harness = start(name, process.execPath, [join('spike', 'harness', 'run.mjs'), 'serve', '--sitting', 'rehearsal', '--script', script,
-    '--results', results, '--state', IDENTITY.state, '--port', `${wanted}`]);
-  const port = () => /^listening on .*:(\d+)$/m.exec(readFileSync(harness.log, 'utf8'))?.[1];
+    '--results', results, '--state', IDENTITY.state, '--port', `${wanted}`, '--pages-port', '0']);
+  const printed = (line) => line.exec(readFileSync(harness.log, 'utf8'))?.[1];
+  const port = () => printed(/^listening on .*:(\d+)$/m);
   while (!port() && harness.status === undefined) await wait(100);
   expect(port(), 'the harness did not open its port', harness.log);
-  return Object.assign(harness, { port: port() });
+  return Object.assign(harness, { port: port(), pagesPort: printed(/^pages on .*:(\d+)\/a$/m) });
 }
 
 /** The lines of a script that came to its end. `runnerLog` tells more when the runner never said hello. */
@@ -410,6 +412,7 @@ const CHECKS = {
         '-destination', `platform=iOS Simulator,id=${id}`, '-resultBundlePath', join(scratch, 'spike-xcresult', stamp), '-collect-test-diagnostics', 'never'], {
         TEST_RUNNER_SPIKE_HOST: '127.0.0.1',
         TEST_RUNNER_SPIKE_PORT: harness.port,
+        TEST_RUNNER_SPIKE_PAGES_PORT: harness.pagesPort,
         TEST_RUNNER_SPIKE_PIN: pinOf(read('cert.pem')),
         TEST_RUNNER_SPIKE_TOKEN: read('token').trim(),
       });

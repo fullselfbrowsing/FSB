@@ -19,5 +19,8 @@
   { "cmd": "read_series", "args": { "target": "fixture:eager", "mode": "private", "times": 5 }, "row": "S4", "part": "eager", "timeout_s": 120 },
   { "cmd": "screenshot_cost", "args": { "encoding": "png" }, "row": "S9", "part": "cost" },
   { "cmd": "screenshot_cost", "args": { "encoding": "jpeg" }, "row": "S9", "part": "cost" },
+  { "cmd": "web_content", "args": { "target": "fixture_webview" }, "row": "S5", "part": "fixture_webview" },
+  { "cmd": "web_content", "args": { "target": "safari" }, "row": "S5", "part": "safari" },
+  { "cmd": "stable_key", "args": { "row": 250 }, "row": "S6", "part": "same_key", "timeout_s": 300 },
   { "cmd": "stop" }
 ]

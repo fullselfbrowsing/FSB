@@ -12,6 +12,7 @@ struct FixtureApp: App {
             switch screen {
             case "eager": EagerScreen()
             case "recycled": RecycledScreen()
+            case "web": WebScreen()
             default: TapScreen()
             }
         }

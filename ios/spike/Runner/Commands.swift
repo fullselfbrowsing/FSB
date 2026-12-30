@@ -41,7 +41,7 @@ enum Rule: Sendable {
 }
 
 /// The screens of the fixture.
-private let screens = ["tap", "eager", "recycled"]
+private let screens = ["tap", "eager", "recycled", "web"]
 /// The apps that a command may name (D-31). No command holds a bundle id, except `set_apps`.
 private let appKeys = [
     "settings", "messages", "mail", "maps", "appstore", "photos", "safari", "owner_swiftui", "owner_crossplatform", "owner_game",
@@ -66,6 +66,8 @@ extension CommandName {
             "max_depth": .optional(.number([4, 12])),
             "times": .optional(.whole(1...50), .number(20)),
         ],
+        .web_content: ["target": .oneOf(["fixture_webview", "safari"] + appKeys.map { "app:\($0)" })],
+        .stable_key: ["row": .optional(.whole(0...499), .number(250))],
         .screenshot_cost: ["encoding": .oneOf(["png", "jpeg"]), "times": .optional(.whole(1...50), .number(10))],
         .act_series: [
             "gesture": .oneOf(["tap_element"]),

@@ -28,7 +28,7 @@ final class RunTest: XCTestCase {
         Task.detached { await wire.stayConnected() }
         while await !wire.hasSaidHello { try await Task.sleep(for: .seconds(1)) }
 
-        let commander = Commander(wire: wire, fixtureID: Self.fixtureBundleID())
+        let commander = Commander(wire: wire, config: config, fixtureID: Self.fixtureBundleID())
         for await nextCommand in wire.commands {
             let isLast = await commander.answer(nextCommand)
             if isLast { break }
@@ -60,14 +60,16 @@ enum Issues {
 @MainActor
 final class Commander {
     let wire: Wire
+    let config: BuildConfig
     let fixture: XCUIApplication
     /// The screen that the fixture was last opened with.
     private(set) var openScreen: String?
     /// The apps that `set_apps` named, by their keys.
     var apps: [String: XCUIApplication] = [:]
 
-    init(wire: Wire, fixtureID: String) {
+    init(wire: Wire, config: BuildConfig, fixtureID: String) {
         self.wire = wire
+        self.config = config
         fixture = makeApp(fixtureID)
     }
 
@@ -103,6 +105,8 @@ final class Commander {
         case .fixture_state: fixtureState()
         case .read_tree: try await readSeries(args, times: 1)
         case .read_series: try await readSeries(args, times: args.whole("times"))
+        case .web_content: try await webContent(of: args.text("target"))
+        case .stable_key: try await stableKey(row: args.whole("row"))
         case .screenshot_cost: try await screenshotCost(times: args.whole("times"), encoding: args.text("encoding"))
         case .act_series: try await actSeries(times: args.whole("times"))
         case .fail_on_purpose: failOnPurpose()

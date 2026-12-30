@@ -170,6 +170,21 @@ function screenshotAnswer({ last, counting }) {
   return `screen ${screen}: ${there.join(', ')}, public full read median ${ms(median(read.value.durations_ms))}`;
 }
 
+const counted = (number, one, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
+
+/** Only our own two pages have a link that must be there. */
+function webContent({ web_content_present: isThere, expected_link_found: isFound, links, text_fields: fields, static_texts: texts }) {
+  return [
+    isThere ? 'web content in the tree' : 'no web content in the tree',
+    ...(isFound === undefined ? [] : [`the known link ${isFound ? 'found' : 'not found'}`]),
+    counted(links, 'link'), counted(fields, 'text field'), counted(texts, 'text'),
+  ].join(', ');
+}
+
+function stableKey({ row, same_key: isSame, key_before: before, key_after: after }) {
+  return `${isSame ? 'yes' : 'no'}, row ${row} has the key ${before} before and ${isSame ? '' : `${after} `}after`;
+}
+
 /**
  * The rows whose cells need more than the last line of each part.
  * `asks`: what tells two lines of one part apart, so that both are shown. `words`: the value of an answer in words.
@@ -177,6 +192,8 @@ function screenshotAnswer({ last, counting }) {
  */
 const CELLS = {
   S4: { asks: ({ mode, max_depth: depth }) => [mode, depth], answer: readsAnswer, details: readsTable },
+  S5: { words: webContent },
+  S6: { words: stableKey },
   S9: {
     asks: ({ encoding }) => encoding,
     words: (value) => `${screenshot(value)}, ${round(median(value.bytes))} bytes, screen ${value.screen}, private call ${value.encoded_call}${

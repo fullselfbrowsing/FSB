@@ -1,7 +1,8 @@
 // The harness's command line, and the engine that runs a script against the runner (SKELETON.md, "The script engine").
-//   node spike/harness/run.mjs prepare --host <address of this Mac> [--port 18443] [--out <folder>] [--state <folder>]
+//   node spike/harness/run.mjs prepare --host <address of this Mac> [--port 18443] [--pages-port 18080] [--out <folder>]
+//     [--state <folder>]
 //   node spike/harness/run.mjs serve --script <file> --results <file> --sitting <name> [--install-method <name>]
-//     [--build-variant default] [--bind 127.0.0.1] [--port 18443] [--state <folder>]
+//     [--build-variant default] [--bind 127.0.0.1] [--port 18443] [--pages-port 18080] [--state <folder>]
 //   node spike/harness/run.mjs stop
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
@@ -10,6 +11,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinOf, selfSigned } from './cert.mjs';
+import { startPages } from './pages.mjs';
 import {
   LABELS, ROW_IDS, STATUSES, appendResult, buildLine, buildMacLine, isDeviceFile, readResults, validateLine,
 } from './results.mjs';
@@ -25,6 +27,8 @@ export const GENERATED_FILE = join(ios, 'spike', 'Runner', 'Generated', 'SpikeBu
 /** Where `serve` leaves its process id. The rehearsal has a file of its own, so that `stop` never means it. */
 export const pidFileOf = (sitting) => join(CONTEXT, ...(sitting === 'rehearsal' ? ['tmp', 'ios'] : ['ios', 'spike']), 'harness.pid');
 const DAY_MS = 86_400_000;
+/** Where the pages of S5 stand when nobody names another port. */
+const PAGES_PORT = 18080;
 
 /** A mistake in the call. It exits 2, any other fault 1. */
 export class UsageError extends Error {
@@ -60,13 +64,20 @@ function keptIdentity(key, cert) {
   }
 }
 
-/** The runner needs a real port: "any free one" is for the server only. */
-function checkRunnerAddress(host, port) {
+/** The socket and the pages stand on one address, each on a port of its own. */
+function checkAddresses(host, port, pagesPort) {
   checkAddress(host, port);
-  if (port === 0) throw new Error('port must be the one the harness will listen on');
+  checkAddress(host, pagesPort);
+  if (port !== 0 && port === pagesPort) throw new Error('the pages need a port of their own');
 }
 
-const swiftSource = ({ host, port, pin, token }) => `// Written by \`node spike/harness/run.mjs prepare\`. Not in git: it holds the token (D-48).
+/** The runner needs real ports: "any free one" is for the server only. */
+function checkRunnerAddress(host, port, pagesPort) {
+  checkAddresses(host, port, pagesPort);
+  if (port === 0 || pagesPort === 0) throw new Error('port must be the one the harness will listen on');
+}
+
+const swiftSource = ({ host, port, pagesPort, pin, token }) => `// Written by \`node spike/harness/run.mjs prepare\`. Not in git: it holds the token (D-48).
 import Foundation
 
 @objc(SpikeBuildConfig)
@@ -75,6 +86,7 @@ final class SpikeBuildConfig: NSObject {
         [
             "host": "${host}",
             "port": ${port},
+            "pages_port": ${pagesPort},
             "pin": "${pin}",
             "token": "${token}",
         ]
@@ -86,8 +98,8 @@ final class SpikeBuildConfig: NSObject {
  * Makes what both sides must know before they meet: the server's certificate and a token for the runner.
  * A second run keeps both, so that a build made after the first one still fits. `replaced` is true when it could not.
  */
-export function prepare({ host, port, out = dirname(GENERATED_FILE), state = IDENTITY }) {
-  checkRunnerAddress(host, port);
+export function prepare({ host, port, pagesPort = PAGES_PORT, out = dirname(GENERATED_FILE), state = IDENTITY }) {
+  checkRunnerAddress(host, port, pagesPort);
   const files = { key: join(state, 'key.pem'), cert: join(state, 'cert.pem'), token: join(state, 'token') };
   const earlier = { key: readText(files.key), cert: readText(files.cert), token: readText(files.token) };
   const { key, cert } = keptIdentity(earlier.key, earlier.cert) ?? selfSigned();
@@ -100,8 +112,8 @@ export function prepare({ host, port, out = dirname(GENERATED_FILE), state = IDE
   writePrivate(files.key, key);
   writePrivate(files.cert, cert);
   writePrivate(files.token, `${token}\n`);
-  writePrivate(join(state, 'prepare.json'), `${JSON.stringify({ host, port })}\n`);
-  writePrivate(join(out, basename(GENERATED_FILE)), swiftSource({ host, port, pin, token }));
+  writePrivate(join(state, 'prepare.json'), `${JSON.stringify({ host, port, pages_port: pagesPort })}\n`);
+  writePrivate(join(out, basename(GENERATED_FILE)), swiftSource({ host, port, pagesPort, pin, token }));
   return { pin, replaced };
 }
 
@@ -677,6 +689,7 @@ export async function serve({
   buildVariant = 'default',
   bind = '127.0.0.1',
   port = 18443,
+  pagesPort = PAGES_PORT,
   state = IDENTITY,
   say: speak = say,
   print = (text) => process.stdout.write(`${text}\n`),
@@ -695,7 +708,7 @@ export async function serve({
   const isDevice = isDeviceFile(results, { deviceRoot });
   if (isRehearsal && isDevice) throw new UsageError('the results of a rehearsal may not lie among the device results');
   if (!isRehearsal && !isDevice) throw new UsageError('the results of a sitting must lie in spike/results/');
-  orUsageError(() => checkAddress(bind, port));
+  orUsageError(() => checkAddresses(bind, port, pagesPort));
   const identity = readIdentity(state);
   const script = readScript(file);
   checkScript(script, { installMethod });
@@ -713,6 +726,7 @@ export async function serve({
       print(`a message could not be handled: ${error.message}`);
     }
   };
+  const pages = await startPages({ host: bind, port: pagesPort });
   const server = await startServer({
     host: bind,
     port,
@@ -720,6 +734,9 @@ export async function serve({
     onHello: guarded((hello) => sitting.onHello(hello)),
     onMessage: guarded((message) => sitting.onMessage(message)),
     onClose: guarded((closed) => sitting.onClose(closed)),
+  }).catch(async (error) => {
+    await pages.stop();
+    throw error;
   });
   sitting.server = server;
   sitting.openedAt = Date.now();
@@ -734,6 +751,7 @@ export async function serve({
   process.once('SIGTERM', interrupt);
   try {
     writePrivate(pids, `${process.pid}\n`);
+    print(`pages on http://${bind.includes(':') ? `[${bind}]` : bind}:${pages.port}/a`);
     print(`listening on ${bind}:${server.port}`);
     await sitting.run();
     sitting.finish();
@@ -747,7 +765,7 @@ export async function serve({
     process.off('SIGINT', interrupt);
     process.off('SIGTERM', interrupt);
     process.off('exit', removePid);
-    await server.stop();
+    await Promise.all([server.stop(), pages.stop()]);
     removePid();
   }
 }
@@ -777,17 +795,19 @@ const text = { type: 'string' };
 /** The verbs of the command line: the flags of each, and what it does with them. Each may give an exit code. */
 const VERBS = {
   prepare: {
-    options: { host: text, port: text, out: text, state: text },
-    run({ host, port = '18443', ...folders }) {
-      orUsageError(() => checkRunnerAddress(host, Number(port)));
-      const { pin, replaced } = prepare({ host, port: Number(port), ...folders });
+    options: { host: text, port: text, 'pages-port': text, out: text, state: text },
+    run({ host, port = '18443', 'pages-port': pages = `${PAGES_PORT}`, ...folders }) {
+      orUsageError(() => checkRunnerAddress(host, Number(port), Number(pages)));
+      const { pin, replaced } = prepare({ host, port: Number(port), pagesPort: Number(pages), ...folders });
       process.stdout.write(`pin ${pin}\n`);
       if (replaced) process.stderr.write('the earlier certificate or token could not be kept: build and install the runner again\n');
     },
   },
   serve: {
-    options: { script: text, results: text, sitting: text, 'install-method': text, 'build-variant': text, bind: text, port: text, state: text },
-    run: ({ 'install-method': installMethod, 'build-variant': buildVariant, port = '18443', ...flags }) => serve({ ...flags, installMethod, buildVariant, port: Number(port) }),
+    options: { script: text, results: text, sitting: text, 'install-method': text, 'build-variant': text, bind: text, port: text, 'pages-port': text, state: text },
+    run: ({ 'install-method': installMethod, 'build-variant': buildVariant, port = '18443', 'pages-port': pages = `${PAGES_PORT}`, ...flags }) => (
+      serve({ ...flags, installMethod, buildVariant, port: Number(port), pagesPort: Number(pages) })
+    ),
   },
   stop: {
     options: {},

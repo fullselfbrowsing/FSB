@@ -250,12 +250,8 @@ private struct Link: Sendable {
         let parameters = NWParameters(tls: tls)
         parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)
 
-        var address = URLComponents()
-        address.scheme = "wss"
-        address.host = config.host.contains(":") ? "[\(config.host)]" : config.host
-        address.port = Int(config.port)
-        address.path = "/spike"
-        connection = NWConnection(to: address.url.map(NWEndpoint.url) ?? .hostPort(host: "127.0.0.1", port: 9), using: parameters)
+        let address = config.url("wss", port: config.port, path: "/spike")
+        connection = NWConnection(to: address.map(NWEndpoint.url) ?? .hostPort(host: "127.0.0.1", port: 9), using: parameters)
         connection.stateUpdateHandler = { [happened] in happened.yield(.state($0)) }
     }
 

@@ -5,6 +5,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contentKey } from '../harness/key.mjs';
 import { render } from '../harness/render.mjs';
 import { appendResult, buildLine, buildMacLine, median, percentile90 } from '../harness/results.mjs';
 import { APP_KEYS } from '../harness/rows.mjs';
@@ -358,13 +359,17 @@ test('S5 says nothing of a known link where there is none', () => {
 });
 
 /** The key of row 250 before and after the way to the end of the list. */
-const KEY = { row: 250, same_key: true, key_before: '1a55937a5b1c20ff', key_after: '1a55937a5b1c20ff', inputs_before: 'staticText|row-250|Row 250|', inputs_after: 'staticText|row-250|Row 250|', nodes_before: 91, nodes_after: 90 };
+const INPUTS = 'staticText|row-250|Row 250|';
+const keyOf = (inputs) => contentKey(inputs.split('|'));
+const KEY = { row: 250, same_key: true, key_before: keyOf(INPUTS), key_after: keyOf(INPUTS), inputs_before: INPUTS, inputs_after: INPUTS, nodes_before: 91, nodes_after: 90 };
 const keys = (value = {}) => buildLine(answer({ cmd: 'stable_key', value: { ...KEY, ...value } }), { labels: COUNTING_LABELS, row: 'S6', part: 'same_key' });
 
 test('S6 says whether the key is the same after scroll and return', () => {
   const same = table(render([keys()])).S6.answer;
-  assert.match(same, /same_key: yes, row 250 has the key 1a55937a5b1c20ff before and after/);
-  const other = table(render([keys({ same_key: false, key_after: '00000000000000ff', inputs_after: 'staticText|row-250|Row 250|1' })])).S6.answer;
-  assert.match(other, /same_key: no, row 250 has the key 1a55937a5b1c20ff before and 00000000000000ff after/);
+  assert.equal(same, `same_key: yes, row 250 has the key ${keyOf(INPUTS)} before and after`);
+  const changed = `${INPUTS}1`;
+  const other = table(render([keys({ same_key: false, key_after: keyOf(changed), inputs_after: changed })])).S6.answer;
+  assert.equal(other, `same_key: no, row 250 has the key ${keyOf(INPUTS)} before and ${keyOf(changed)} after`);
   assert.equal(table(render([])).S6.answer, 'Not checked');
+  assert.equal(table(render([keys({ key_after: keyOf(changed) })])).S6.answer, 'Not checked', 'a key that does not fit its inputs is an answer');
 });

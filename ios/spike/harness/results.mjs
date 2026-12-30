@@ -3,6 +3,7 @@
 import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contentKey } from './key.mjs';
 import { COMMANDS, ROWS } from './rows.mjs';
 
 const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -53,6 +54,8 @@ const MAY_BE_NULL = ['model', 'debugger', 'minutes_since_restart', 'screen_recor
 const NAME = /^[a-z][a-z0-9_:]*$/;
 /** The four inputs of a content key, joined by a bar. They are text of the fixture, the only text that may hold a space. */
 const KEY_INPUTS = /^[\w .,:-]*(?:\|[\w .,:-]*){3}$/;
+/** What `contentKey` gives. */
+const KEY = /^[0-9a-f]{16}$/;
 /** Such as `17.0`. */
 const VERSION = /^\d{1,3}(?:\.\d{1,3}){1,2}$/;
 const wordOf = (...words) => new RegExp(`^(?:${words.join('|')})$`);
@@ -68,6 +71,8 @@ const TEXT_RULES = {
   host_min_os: VERSION,
   inputs_before: KEY_INPUTS,
   inputs_after: KEY_INPUTS,
+  key_before: KEY,
+  key_after: KEY,
 };
 const MAX_STRING = 120;
 
@@ -76,8 +81,10 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'bytes', 'connect_ms', 'dials', 'durations_ms', 'encoded_ms', 'interruption_handler_off', 'issues', 'landed', 'last_close_code',
-  'max_depth', 'max_depth_seen', 'node_count', 'projected_tokens_estimate', 'reconnects', 'refused', 'report_results_to_ide', 'runner_alive', 'seconds', 'session_identifier_present', 'tap_count', 'times',
+  'bytes', 'connect_ms', 'dials', 'durations_ms', 'encoded_ms', 'expected_link_found', 'interruption_handler_off', 'issues', 'landed',
+  'last_close_code', 'links', 'max_depth', 'max_depth_seen', 'node_count', 'nodes_after', 'nodes_before', 'projected_tokens_estimate',
+  'reconnects', 'refused', 'report_results_to_ide', 'row', 'runner_alive', 'same_key', 'seconds', 'session_identifier_present', 'static_texts',
+  'tap_count', 'text_fields', 'times', 'web_content_present', 'web_views',
 ];
 
 // These look inside longer words too: "id" and "device" end in hex digits, so a boundary would hide what follows them.
@@ -123,6 +130,12 @@ const LINE_RULES = {
 /** `appendResult` gives these two, so a line that was just built has none. */
 const GIVEN_ON_WRITE = ['seq', 'at'];
 
+/** Whether the keys that a runner gives come from the inputs it gives with them, by our own count. */
+function keysFit({ same_key: isSame, key_before: before, key_after: after, inputs_before: first, inputs_after: last }) {
+  const fits = (key, inputs) => typeof inputs === 'string' && inputs.split('|').length === 4 && contentKey(inputs.split('|')) === key;
+  return fits(before, first) && fits(after, last) && isSame === (before === after);
+}
+
 /**
  * Line for a runner's hello or answer. `row` and `part` come from the command when the script names none.
  * `labels` holds the five fields of the harness. What the runner says about them is dropped.
@@ -130,6 +143,8 @@ const GIVEN_ON_WRITE = ['seq', 'at'];
 export function buildLine(message, { labels, row, part, source = 'socket' }) {
   const isHello = message.cmd === 'hello';
   const home = isHello ? { row: 'S1', part: 'start' } : Object.hasOwn(COMMANDS, message.cmd) ? COMMANDS[message.cmd] : null;
+  const isWrongKey = message.cmd === 'stable_key' && message.status === 'value' && !keysFit(message.value ?? {});
+  const { status, detail } = isWrongKey ? { status: 'error', detail: 'key_mismatch' } : message;
   return {
     id: message.id ?? null,
     run: message.run,
@@ -138,9 +153,9 @@ export function buildLine(message, { labels, row, part, source = 'socket' }) {
     row: row ?? home?.row ?? 'meta',
     part: part ?? home?.part ?? null,
     source,
-    status: isHello ? 'value' : message.status,
+    status: isHello ? 'value' : status,
     value: message.value ?? {},
-    detail: message.detail || null,
+    detail: detail || null,
     duration_ms: message.duration_ms ?? null,
     evidence: { ...message.evidence, ...Object.fromEntries(Object.keys(HARNESS_FIELDS).map((field) => [field, labels?.[field]])) },
   };
