@@ -247,7 +247,7 @@ Sobald der Client neu geladen ist, suche in seinen MCP-Tools nach `fsb` und `ope
 1. **Installieren** · [Android-App holen](https://full-selfbrowsing.com/de/android#download)<br>Öffne die Datei und erlaube die Installation. Google Play Protect warnt dich vielleicht vorher.
 2. **Einschalten**<br>Tippe in FSB auf <strong>Loslegen</strong> und dann auf <strong>Einstellungen öffnen</strong>. Schalte <strong>Full Self Browsing</strong> ein.<br>**Android blockiert es?** Öffne in FSB die <strong>App-Info</strong>, tippe auf <strong>⋮</strong> und wähle <strong>Eingeschränkte Einstellungen zulassen</strong>. Versuche es dann noch einmal. <a href="https://support.google.com/android/answer/12623953">Android-Hilfe</a>
 3. **[FSB deinem Agenten hinzufügen](#connect-your-agent)**
-4. **Koppeln**<br>Sag deinem Agenten im selben Wi-Fi: <strong>„Kopple das FSB auf meinem Telefon“</strong>. Tippe in FSB auf <strong>Code scannen</strong> und dann auf <strong>Kopplung erlauben</strong>.
+4. **Koppeln**<br>Sag deinem Agenten im selben Wi-Fi: <strong>„Kopple FSB auf meinem Smartphone“</strong>. Tippe in FSB auf <strong>Code scannen</strong> und dann auf <strong>Kopplung erlauben</strong>.
 
 <!-- android-setup:end -->
 

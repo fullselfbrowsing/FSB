@@ -8,7 +8,7 @@
 |------|---------|
 | `angular/` | Angular 20 app with localized, prerendered marketing and research pages. |
 | `server/` | Express + better-sqlite3 backend that serves the site, telemetry ingest, public stats, and the hosted Jev gateway, plus a temporary `ws` sink for pre-retirement extensions (see below). |
-| `assets/` | Images, logos, provider artwork, OpenTabs art, and Lattice artwork copied into the Angular build. |
+| `assets/` | Images, logos, provider artwork, OpenTabs art, and Lattice artwork copied into the Angular build. `android/` holds the clips of the Android page, with a folder per language. |
 | `css/`, `js/`, `*.html` | Legacy static surfaces plus shared runtime visualizations still kept beside the Angular app. |
 | `dist/` | Build output, populated as `showcase/dist/showcase-angular/`. |
 
@@ -36,6 +36,8 @@ The Angular build prerenders the static routes and runs `scripts/build-crawler-f
 - `/llms-full.txt`
 
 Production assets are emitted under `showcase/dist/showcase-angular/`.
+
+The Angular build copies the assets into the folder of every language. The Android page's clips already exist in each language, so the build leaves them out and `scripts/copy-android-clips.mjs` adds them once afterwards. To record them again after a change to the app's words, run `node scripts/build-android-clips.mjs` at the repository root.
 
 The Angular build copies the shared graph renderer from `showcase/js/knowledge-graph.js` into `/assets`. The About page imports `showcase/js/tested-sites.json` for its prerendered counts, legend and interactive graph. Run `node scripts/build-tested-sites.mjs` at the repository root to regenerate the showcase and extension snapshots from reviewed results.
 

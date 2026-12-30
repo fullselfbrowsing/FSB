@@ -62,7 +62,8 @@
               {
                 "glob": "**/*",
                 "input": "../assets",
-                "output": "assets"
+                "output": "assets",
+                "ignore": ["android/**"]
               },
               {
                 "glob": "knowledge-graph.js",
@@ -112,6 +113,22 @@
               "outputHashing": "all"
             },
             "development": {
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "../assets",
+                  "output": "assets"
+                },
+                {
+                  "glob": "knowledge-graph.js",
+                  "input": "../js",
+                  "output": "assets"
+                }
+              ],
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true

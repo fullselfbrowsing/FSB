@@ -42,8 +42,8 @@
                 <div class="face">
                   <!-- The still under the clip follows the theme by itself, before any script runs. -->
                   <picture aria-hidden="true">
-                    <source media="(prefers-color-scheme: light)" srcset="/assets/android/home-light.webp">
-                    <img src="/assets/android/home-dark.webp" width="768" height="1664" alt="" fetchpriority="high">
+                    <source media="(prefers-color-scheme: light)" [attr.srcset]="clips.folder + 'home-light.webp'">
+                    <img [src]="clips.folder + 'home-dark.webp'" width="768" height="1664" alt="" fetchpriority="high">
                   </picture>
                   <video #home width="768" height="1664" [muted]="true" loop playsinline preload="none"
                     i18n-aria-label="@@android.film.home" aria-label="From the home screen, an agent opens the clock, starts a ten-minute timer and goes back home. FSB’s orange glow and status pill show each step."></video>
@@ -91,8 +91,8 @@
                 <div class="face">
                   <!-- The still under the clip follows the theme by itself, before any script runs. -->
                   <picture aria-hidden="true">
-                    <source media="(prefers-color-scheme: light)" srcset="/assets/android/onboarding-light.webp">
-                    <img src="/assets/android/onboarding-dark.webp" width="768" height="1664" alt="" loading="lazy">
+                    <source media="(prefers-color-scheme: light)" [attr.srcset]="clips.folder + 'onboarding-light.webp'">
+                    <img [src]="clips.folder + 'onboarding-dark.webp'" width="768" height="1664" alt="" loading="lazy">
                   </picture>
                   <video #onboarding width="768" height="1664" [muted]="true" loop playsinline preload="none"
                     i18n-aria-label="@@android.film.onboarding" aria-label="FSB’s onboarding: turn FSB on in Android’s settings, scan the code from your agent, allow pairing, and you’re all set."></video>

@@ -1,3 +1,4 @@
+import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -11,8 +12,8 @@ let frames: Map<number, FrameRequestCallback>;
 /* Opens the page, and returns the part with the QR code. Time stands still from here on: a test ends a
    wait by calling its timer. `moves` stand in for what the styles do to the first phone as the page opens,
    and `sweep` for what they do to the second hand of its clock. */
-async function open(media: { still?: boolean; wide?: boolean; moves?: Movement[]; sweep?: Movement[] } = {}): Promise<HTMLElement> {
-  const { still = false, wide = true, moves = [], sweep = [] } = media;
+async function open(media: { still?: boolean; wide?: boolean; moves?: Movement[]; sweep?: Movement[]; language?: string } = {}): Promise<HTMLElement> {
+  const { still = false, wide = true, moves = [], sweep = [], language = 'en' } = media;
   timers = new Map();
   frames = new Map();
   let id = 0;
@@ -24,7 +25,7 @@ async function open(media: { still?: boolean; wide?: boolean; moves?: Movement[]
   spyOn(Element.prototype, 'getAnimations').and.callFake(function (this: Element) {
     return (movements[this.classList[0]] ?? []) as unknown as Animation[];
   });
-  await TestBed.configureTestingModule({ imports: [AndroidPageComponent], providers: [provideRouter([])] }).compileComponents();
+  await TestBed.configureTestingModule({ imports: [AndroidPageComponent], providers: [provideRouter([]), { provide: LOCALE_ID, useValue: language }] }).compileComponents();
   fixture = TestBed.createComponent(AndroidPageComponent);
   spyOn(window.performance, 'now').and.returnValue(1000);
   spyOn(window, 'setTimeout').and.callFake(((run: () => void, wait = 0) => {
@@ -297,6 +298,36 @@ describe('AndroidPageComponent, the second hand of the clock', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     expect(hand.currentTime).toBe(12_000);
   });
+});
+
+describe('AndroidPageComponent, the language of the phones', () => {
+  afterEach(() => document.documentElement.removeAttribute('dir'));
+
+  const part = (selector: string): HTMLElement => fixture.nativeElement.querySelector(selector);
+  const shown = (): (string | null)[] => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.face picture > *'), (el) => el.getAttribute(el.tagName === 'IMG' ? 'src' : 'srcset'));
+  const stills = (folder: string): string[] => ['home', 'onboarding'].flatMap((name) => ['light', 'dark'].map((theme) => `${folder}${name}-${theme}.webp`));
+
+  for (const [language, spoken, folder] of [['de', 'de', '/assets/android/de/'], ['en', 'en', '/assets/android/'], ['xx', 'en', '/assets/android/']]) {
+    it(`is the page's own, or English where it has no clips (${language})`, async () => {
+      spyOn(HTMLMediaElement.prototype, 'play').and.resolveTo();
+      await open({ language });
+      expect(shown()).toEqual(stills(folder));
+      expect(new URL((part('.hero video') as HTMLVideoElement).src).pathname).toBe(`${folder}home-dark.mp4`);
+      expect(part('[data-now="day"]').textContent).toBe(new Intl.DateTimeFormat(spoken, { weekday: 'long' }).format(new Date()));
+    });
+  }
+
+  /* The phone in the Hebrew and Arabic clips is mirrored: calendar on the right, clock on the left. */
+  for (const [dir, calendar, clock] of [['ltr', 'left', 'right'], ['rtl', 'right', 'left']]) {
+    it(`has the date on its calendar and the hands on its clock (${dir})`, async () => {
+      document.documentElement.dir = dir;
+      await open();
+      const middle = (el: Element): number => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+      const side = (selector: string): string => (middle(part(selector)) < middle(part('.hero .screen')) ? 'left' : 'right');
+      expect([side('.now .day'), side('.now b'), side('.hands')]).toEqual([calendar, calendar, clock]);
+      expect([side('.hero [data-now="time"]'), side('.hero .cell')]).toEqual([calendar, clock]);
+    });
+  }
 });
 
 describe('AndroidPageComponent, the words about Google Play', () => {

@@ -247,7 +247,7 @@ npx -y fsb-mcp-server@latest install --all
 1. **インストールする** · [Android アプリを入手](https://full-selfbrowsing.com/ja/android#download)<br>ファイルを開き、インストールを許可します。先に Google Play Protect の警告が出ることがあります。
 2. **オンにする**<br>FSB で<strong>はじめる</strong>、<strong>設定を開く</strong>の順にタップし、<strong>Full Self Browsing</strong> をオンにします。<br>**Android にブロックされますか？** FSB で<strong>アプリ情報</strong>を開き、<strong>⋮</strong> をタップして<strong>制限付き設定を許可</strong>を選びます。その後もう一度お試しください。<a href="https://support.google.com/android/answer/12623953">Android ヘルプ</a>
 3. **[エージェントに FSB を追加する](#connect-your-agent)**
-4. **ペア設定する**<br>同じ Wi-Fi で、エージェントに<strong>「スマホの FSB をペア設定して」</strong>と伝えます。FSB で<strong>コードをスキャン</strong>、<strong>ペア設定を許可</strong>の順にタップします。
+4. **ペア設定する**<br>同じ Wi-Fi で、エージェントに<strong>「スマートフォンの FSB をペア設定して」</strong>と伝えます。FSB で<strong>コードをスキャン</strong>、<strong>ペア設定を許可</strong>の順にタップします。
 
 <!-- android-setup:end -->
 

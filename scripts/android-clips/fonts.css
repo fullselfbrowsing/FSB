@@ -1,0 +1,41 @@
+/* The fonts of an Android phone: Roboto, Droid Sans Mono for code, and Noto for the scripts Roboto does not have. The
+   Noto files hold only the characters in the clips; see cut-fonts.mjs. */
+@font-face { font-family: Roboto; font-weight: 100 900; src: url(../../android/design/onboarding/html/assets/Roboto.ttf); }
+@font-face { font-family: Mono; src: url(../../android/design/onboarding/html/assets/DroidSansMono.ttf); }
+@font-face { font-family: Poppins; font-weight: 100; src: url(../../android/design/onboarding/html/assets/Poppins-100.ttf); }
+@font-face { font-family: Poppins; font-weight: 900; src: url(../../android/design/onboarding/html/assets/Poppins-900.ttf); }
+@font-face { font-family: Noto Arabic; font-weight: 400; src: url(fonts/ar-400.ttf); }
+@font-face { font-family: Noto Arabic; font-weight: 700; src: url(fonts/ar-700.ttf); }
+@font-face { font-family: Noto Hebrew; font-weight: 400; src: url(fonts/he-400.ttf); }
+@font-face { font-family: Noto Hebrew; font-weight: 700; src: url(fonts/he-700.ttf); }
+@font-face { font-family: Noto Japanese; font-weight: 400; src: url(fonts/ja-400.otf); }
+@font-face { font-family: Noto Japanese; font-weight: 500; src: url(fonts/ja-500.otf); }
+@font-face { font-family: Noto Japanese; font-weight: 600; src: url(fonts/ja-600.otf); }
+@font-face { font-family: Noto Japanese; font-weight: 700; src: url(fonts/ja-700.otf); }
+@font-face { font-family: Noto Japanese; font-weight: 800; src: url(fonts/ja-800.otf); }
+@font-face { font-family: Noto Korean; font-weight: 400; src: url(fonts/ko-400.otf); }
+@font-face { font-family: Noto Korean; font-weight: 500; src: url(fonts/ko-500.otf); }
+@font-face { font-family: Noto Korean; font-weight: 600; src: url(fonts/ko-600.otf); }
+@font-face { font-family: Noto Korean; font-weight: 700; src: url(fonts/ko-700.otf); }
+@font-face { font-family: Noto Korean; font-weight: 800; src: url(fonts/ko-800.otf); }
+@font-face { font-family: Noto Simplified; font-weight: 400; src: url(fonts/zh-CN-400.otf); }
+@font-face { font-family: Noto Simplified; font-weight: 500; src: url(fonts/zh-CN-500.otf); }
+@font-face { font-family: Noto Simplified; font-weight: 600; src: url(fonts/zh-CN-600.otf); }
+@font-face { font-family: Noto Simplified; font-weight: 700; src: url(fonts/zh-CN-700.otf); }
+@font-face { font-family: Noto Simplified; font-weight: 800; src: url(fonts/zh-CN-800.otf); }
+@font-face { font-family: Noto Traditional; font-weight: 400; src: url(fonts/zh-TW-400.otf); }
+@font-face { font-family: Noto Traditional; font-weight: 500; src: url(fonts/zh-TW-500.otf); }
+@font-face { font-family: Noto Traditional; font-weight: 600; src: url(fonts/zh-TW-600.otf); }
+@font-face { font-family: Noto Traditional; font-weight: 700; src: url(fonts/zh-TW-700.otf); }
+@font-face { font-family: Noto Traditional; font-weight: 800; src: url(fonts/zh-TW-800.otf); }
+
+/* --tall is how high such a font stands, and --drop how much lower than Roboto it sits in the middle of its line. */
+[lang=ar] { --script: Noto Arabic; --tall: 1.703; --drop: -.125em; }
+[lang=he] { --script: Noto Hebrew; --tall: 1.362; --drop: .046em; }
+[lang=ja] { --script: Noto Japanese; --tall: 1.448; --drop: .094em; }
+[lang=ko] { --script: Noto Korean; --tall: 1.448; --drop: .094em; }
+[lang=zh-CN] { --script: Noto Simplified; --tall: 1.448; --drop: .094em; }
+[lang=zh-TW] { --script: Noto Traditional; --tall: 1.448; --drop: .094em; }
+
+/* Android spaces out neither Arabic letters nor the words they make. */
+[lang=ar] [data-word] { letter-spacing: 0; }

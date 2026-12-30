@@ -249,7 +249,7 @@ npx -y fsb-mcp-server@latest install --all
 1. **התקנה** · [הורדת אפליקציית Android](https://full-selfbrowsing.com/he/android#download)<br>פתחו את הקובץ ואשרו את ההתקנה. ייתכן ש-Google Play Protect תציג אזהרה קודם.
 2. **הפעלה**<br>ב-FSB, הקישו על <strong>בואו נתחיל</strong> ואז על <strong>פתיחת ההגדרות</strong>. הפעילו את <strong>Full Self Browsing</strong>.<br>**‏Android חוסמת?** ב-FSB, פתחו את <strong>פרטי האפליקציה</strong>, הקישו על <strong>⋮</strong> ובחרו <strong>אישור הגדרות מוגבלות</strong>. אחר כך נסו שוב. <a href="https://support.google.com/android/answer/12623953">העזרה של Android</a>
 3. **[הוספת FSB לסוכן שלכם](#connect-your-agent)**
-4. **התאמה**<br>באותה רשת Wi-Fi, אמרו לסוכן <strong>"תתאים את FSB בטלפון שלי"</strong>. ב-FSB, הקישו על <strong>סריקת קוד</strong> ואז על <strong>אישור ההתאמה</strong>.
+4. **התאמה**<br>באותה רשת Wi-Fi, אמרו לסוכן <strong>"התאם את FSB בטלפון שלי"</strong>. ב-FSB, הקישו על <strong>סריקת קוד</strong> ואז על <strong>אישור ההתאמה</strong>.
 
 <!-- android-setup:end -->
 

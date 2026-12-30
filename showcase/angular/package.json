@@ -7,7 +7,7 @@
     "start": "ng serve",
     "prebuild": "node scripts/build-crawler-files.mjs",
     "build": "ng build",
-    "postbuild": "node scripts/build-concierge-index.mjs",
+    "postbuild": "node scripts/build-concierge-index.mjs && node scripts/copy-android-clips.mjs",
     "test": "ng test",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadless",
     "smoke:crawler": "node scripts/smoke-crawler.mjs",
