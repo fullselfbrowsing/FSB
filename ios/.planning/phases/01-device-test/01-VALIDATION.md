@@ -70,9 +70,9 @@ Each task maps to the checks that cover it. The exact command stands in the task
 | 02-1 | 02 | 2 | RD-SPIKE, DT-S01, DT-S04 and more | T-01-07 to T-01-PID | automated | M2; M7 smoke fails first, by design | green |
 | 02-2 | 02 | 2 | RD-SPIKE, DT-S01, DT-S04 and more | T-01-07 to T-01-PID | automated | M3 to M6, M7 smoke | green |
 | 02-3 | 02 | 2 | RD-SPIKE, DT-S01, DT-S04 and more | T-01-07 to T-01-PID | automated | M8, M1, M2, M9 | green |
-| 03-1 | 03 | 3 | DT-S04, DT-S09 | T-01-13 to T-01-17 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
-| 03-2 | 03 | 3 | DT-S05, DT-S06 | T-01-13 to T-01-17 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
-| 03-3 | 03 | 3 | DT-S16 | T-01-13 to T-01-17 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
+| 03-1 | 03 | 3 | DT-S04, DT-S09 | T-01-13 to T-01-17 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
+| 03-2 | 03 | 3 | DT-S05, DT-S06 | T-01-13 to T-01-17 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
+| 03-3 | 03 | 3 | DT-S16 | T-01-13 to T-01-17 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
 | 04-1 | 04 | 4 | DT-S07 | T-01-18 to T-01-22 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
 | 04-2 | 04 | 4 | DT-S07 | T-01-18 to T-01-22 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
 | 04-3 | 04 | 4 | DT-S08 | T-01-18 to T-01-22 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
