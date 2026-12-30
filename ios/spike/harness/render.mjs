@@ -275,9 +275,14 @@ function typedIn(counting) {
       const [exact, others] = [true, false].map((isExact) => held(place).filter((one) => one.exact === isExact).map(({ method }) => method));
       return [place, { exact, others }];
     }));
-    return { window, by, failed: FIELD_SCRIPTS.filter((place) => by[place].exact.length === 0 && by[place].others.length > 0) };
+    const undelivered = FIELD_SCRIPTS.filter((place) => by[place].exact.length === 0);
+    const failed = undelivered.filter((place) => by[place].others.length > 0);
+    return { window, by, failed, open: undelivered.length - failed.length };
   });
 }
+
+/** A run that was cut short leaves cells that nobody answered. They are no texts that arrived wrong. */
+const notChecked = (open) => (open > 0 ? `, ${open} ${NOT_CHECKED}` : '');
 
 const typedBy = ({ exact, others }) => exact.join(', ') || (others.length > 0 ? `not exact by ${others.join(', ')}` : NOT_CHECKED);
 
@@ -287,16 +292,16 @@ function typedAnswer({ parts, counting }) {
   if (windows.length === 0) return NOT_CHECKED;
   const missing = parts.filter(({ part, by }) => by === 'runner' && !windows.some(({ window }) => window === part)).map(({ part }) => part);
   return [
-    ...windows.map(({ window, by, failed }) => {
+    ...windows.map(({ window, by, failed, open }) => {
       const exact = FIELD_SCRIPTS.filter((place) => by[place].exact.length > 0).length;
-      return `${window}: ${exact} of ${FIELD_SCRIPTS.length} exact${failed.length > 0 ? `, not exact ${failed.join(', ')}` : ''}`;
+      return `${window}: ${exact} of ${FIELD_SCRIPTS.length} exact${failed.length > 0 ? `, not exact ${failed.join(', ')}` : ''}${notChecked(open)}`;
     }),
     ...(missing.length > 0 ? [`${NOT_CHECKED}: ${missing.join(', ')}`] : []),
   ].join('; ');
 }
 
 /** The matrix of one window with what no method delivered below it. */
-function typedMatrix({ window, by, failed }) {
+function typedMatrix({ window, by, failed, open }) {
   const scripts = Object.keys(SCRIPTS);
   return [
     `${window}:`,
@@ -304,7 +309,7 @@ function typedMatrix({ window, by, failed }) {
     ...tableHead(['Field', ...scripts]),
     ...FIELDS.map((field) => tableLine([field, ...scripts.map((script) => typedBy(by[`${field}/${script}`]))], scripts.length + 1)),
     '',
-    `- exact by no method: ${failed.filter((place) => !PASTE_ONLY.includes(place)).join(', ') || 'none'}`,
+    `- exact by no method: ${failed.filter((place) => !PASTE_ONLY.includes(place)).join(', ') || 'none'}${notChecked(open)}`,
     `- iOS drops typed Hangul and emoji in a secure field, and only a paste delivers them: ${PASTE_ONLY.map((place) => `${place}: ${typedBy(by[place])}`).join('; ')}`,
   ];
 }

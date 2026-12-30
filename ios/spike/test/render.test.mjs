@@ -666,20 +666,22 @@ test('one line names the cells that no method delivered, and the two secure ones
   ];
   const { below } = matrixOf(lines, LATE);
   const none = below.filter((line) => line.startsWith('- exact by no method: '));
-  assert.deepEqual(none, ['- exact by no method: web/accented']);
+  assert.deepEqual(none, ['- exact by no method: web/accented, 12 Not checked']);
   const secure = below.filter((line) => line.includes('secure/korean'));
   assert.equal(secure.length, 1);
   assert.match(secure[0], /iOS drops typed Hangul and emoji in a secure field, and only a paste delivers them/);
   assert.match(secure[0], /secure\/korean: paste/);
   assert.match(secure[0], /secure\/emoji: not exact by xctest_text/);
-  assert.ok(matrixOf([cell('paste', 'plain', 'ascii')], LATE).below.includes('- exact by no method: none'));
+  assert.ok(matrixOf([cell('paste', 'plain', 'ascii')], LATE).below.includes('- exact by no method: none, 15 Not checked'));
+  const whole = FIELDS.flatMap((field) => Object.keys(SCRIPTS).map((script) => cell('paste', field, script)));
+  assert.ok(matrixOf(whole, LATE).below.includes('- exact by no method: none'));
 });
 
 test('a cell whose time since the restart was not told is in none of the windows, and is named', () => {
   const lines = [cell('paste', 'plain', 'ascii', true, { minutes: null })];
   for (const window of [EARLY, BETWEEN, LATE, EIGHT_HOURS]) assert.equal(matrixOf(lines, window), null, window);
   assert.equal(matrixOf(lines, 'unknown').cells['plain/ascii'], 'paste');
-  assert.equal(table(render(lines)).S8.answer, 'unknown: 1 of 16 exact; Not checked: early, late, after_eight_hours');
+  assert.equal(table(render(lines)).S8.answer, 'unknown: 1 of 16 exact, 15 Not checked; Not checked: early, late, after_eight_hours');
 });
 
 test('the marker for the log is in no matrix', () => {
@@ -702,11 +704,23 @@ test('a cell that could not be typed, and a call that is not there, are no text 
   assert.match(detailsOf(render([taps]), 'S8'), /key_taps: not exact, key_not_on_keyboard, in 1 cell\n/);
 });
 
+test('a run that was cut short says how many cells were never answered, in its one cell and below the matrix', () => {
+  const early = { minutes: 4, part: 'early' };
+  const cells = FIELDS.map((field) => cell('xctest_text', field, 'ascii', true, early));
+  for (const script of ['accented', 'korean', 'emoji']) {
+    for (const field of FIELDS) cells.push(cell('xctest_text', field, script, false, { ...early, status: 'error', detail: 'other_alert_open', value: { field, script, method: 'xctest_text' } }));
+  }
+  const closing = buildLine(answer({ rseq: nextRseq(), cmd: 'type_run', status: 'error', detail: 'other_alert_open', value: { methods: METHODS, marker: '0a1b2c3d' }, evidence: { ...RUNNER_EVIDENCE, minutes_since_restart: 9 } }), { labels: COUNTING_LABELS, row: 'S8', part: 'early' });
+  const lines = [...cells, closing];
+  assert.equal(table(render(lines)).S8.answer, 'early: 4 of 16 exact, 12 Not checked; Not checked: late, after_eight_hours');
+  assert.ok(matrixOf(lines, EARLY).below.includes('- exact by no method: none, 12 Not checked'));
+});
+
 test('S8 says what counts only, how long each method took, and in its one cell how many of the sixteen were exact', () => {
   const attached = cell('xctest_text', 'plain', 'ascii', true, { labels: { ...COUNTING_LABELS, cable: 'attached' } });
   assert.equal(matrixOf([attached], LATE), null);
   const run = buildLine(answer({ rseq: nextRseq(), cmd: 'type_run', value: { methods: METHODS, marker: '0a1b2c3d', cells: 65, ms_per_method: { xctest_text: 52_934, paste: 93_439 } } }), { labels: COUNTING_LABELS, row: 'S8', part: 'late' });
   const lines = [cell('xctest_text', 'plain', 'ascii'), cell('xctest_text', 'web', 'ascii', false), run];
   assert.match(detailsOf(render(lines), 'S8'), /- late: 65 cells, xctest_text 53 s, paste 93 s/);
-  assert.match(table(render(lines)).S8.answer, /^late: 1 of 16 exact, not exact web\/ascii; Not checked: early, after_eight_hours$/);
+  assert.match(table(render(lines)).S8.answer, /^late: 1 of 16 exact, not exact web\/ascii, 14 Not checked; Not checked: early, after_eight_hours$/);
 });
