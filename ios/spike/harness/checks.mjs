@@ -390,6 +390,13 @@ export function checkTyping(lines, log) {
   }
 }
 
+/** What the lines of the whole rehearsal must hold. A minimum looks at the lines that are there and misses none that is not. */
+export function checkWhole(lines, log) {
+  const missing = FIELDS.filter((field) => !lines.some(({ cmd, status, value }) => (
+    cmd === 'type_cell' && status === 'value' && value.exact && value.field === field && value.script === 'ascii' && value.method === 'xctest_text')));
+  expect(missing.length === 0, `no exact ascii by xctest_text in ${missing.join(', ')}`, log);
+}
+
 /** What must hold for the lines of a rehearsal (M7 and M8). `start` is the evidence of how the runner was started. */
 export function checkLines(lines, journal, start, log) {
   for (const line of lines) {
@@ -472,6 +479,7 @@ const CHECKS = {
       const lines = linesOf(harness, results, test.log);
       expect(await endsWithin(test, 120), 'the test goes on after stop', test.log);
       checkLines(lines, journalOf(id), { start_method: 'xcodebuild', config_source: 'environment' }, harness.log);
+      if (script === 'rehearsal') checkWhole(lines, harness.log);
     });
     return results;
   },

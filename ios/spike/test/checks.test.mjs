@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkLines, checkTyping, shortfallOf } from '../harness/checks.mjs';
+import { checkLines, checkTyping, checkWhole, shortfallOf } from '../harness/checks.mjs';
 import { buildLine } from '../harness/results.mjs';
 import { COMMANDS, FIELDS, GESTURES, KEYS, METHODS, ROWS } from '../harness/rows.mjs';
 import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
@@ -110,6 +110,15 @@ test('the rehearsal presses every key, and goes Home after the two that open som
   assert.equal(steps.at(-1).cmd, 'stop');
 });
 
+test('the rehearsal types every cell of S8 in one run, by all methods and with a marker', () => {
+  const runs = scriptOf('rehearsal').filter(({ cmd }) => cmd === 'type_run');
+  assert.equal(runs.length, 1);
+  const [{ args: { methods = METHODS, marker }, timeout_s: seconds }] = runs;
+  assert.deepEqual(methods, METHODS);
+  assert.match(marker, /^[0-9a-f]{8}$/);
+  assert.equal(seconds, 90);
+});
+
 const MARKER = '0a1b2c3d';
 const typed = (field, script, method, more = {}) => {
   const expected = checksum(script === 'marker' ? markerText(MARKER) : SCRIPTS[script]);
@@ -147,6 +156,15 @@ test('M7 fails on a cell that contradicts itself', () => {
   assert.equal(shortfallOf(typed('secure', 'korean', 'xctest_text', { exact: false })), null, 'a text that did not arrive is an answer');
   assert.match(shortfallOf(typed('secure', 'ascii', 'xctest_text', { got_length: 0, got_checksum: checksum('') })), /its own checksums/, 'exact, although nothing arrived');
   assert.match(shortfallOf(typed('secure', 'korean', 'paste', { exact: false, got_checksum: checksum(SCRIPTS.korean) })), /its own checksums/, 'not exact, although it arrived');
+});
+
+test('a rehearsal is not whole without plain ASCII by XCTest in each of the four fields', () => {
+  assert.doesNotThrow(() => checkWhole(wholeRun()));
+  for (const field of FIELDS) {
+    const isHere = ({ value }) => value.field === field && value.script === 'ascii' && value.method === 'xctest_text';
+    assert.throws(() => checkWhole(wholeRun().filter((line) => !isHere(line))), new RegExp(`no exact ascii by xctest_text in ${field}`), field);
+  }
+  assert.throws(() => checkWhole([typed('secure', 'ascii', 'xctest_text')]), /in plain, multi, web/, 'one type_cell passed for the run');
 });
 
 test('M7 holds a typing run to its cells, its order and its closing line', () => {

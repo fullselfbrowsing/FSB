@@ -580,6 +580,10 @@ test("the cell of the lock key is filled from plan 05's lock_now, and from nothi
   assert.match(evidence, /cable detached/);
   assert.equal(partOf([locked({ ...COUNTING_LABELS, cable: 'attached' })], 'lock'), 'Not checked');
   assert.equal(partOf([press('home', { landed: 1, proof: 'springboard_front' })], 'lock'), 'Not checked');
+  // S2 has a part of the same name: the runner that lives through a locked phone.
+  const lived = buildLine(answer({ rseq: nextRseq(), cmd: 'alive_sample', value: {} }), { labels: COUNTING_LABELS, row: 'S2', part: 'lock' });
+  assert.match(table(render([lived])).S2.answer, /^lock: answered/);
+  assert.equal(partOf([lived], 'lock'), 'Not checked', 'the part of another row');
 });
 
 test('S7 shows how many zones a path of several points went through, and the private calls in lines of their own', () => {
@@ -654,6 +658,7 @@ test('the run after eight hours is a matrix of its own, and neither window fills
   assert.equal(matrixOf(exactLate, EIGHT_HOURS).cells['plain/ascii'], 'not exact by xctest_text');
   assert.equal(matrixOf(exactLate, LATE).cells['plain/ascii'], 'xctest_text');
   assert.equal(matrixOf(exactAtNight.slice(0, 1), LATE), null);
+  assert.equal(matrixOf([cell('xctest_text', 'plain', 'ascii', true, { ...night, age: 28_800 })], EIGHT_HOURS).cells['plain/ascii'], 'xctest_text', 'eight hours to the second');
   const young = [cell('xctest_text', 'plain', 'ascii', true, { ...night, age: 28_799 })];
   assert.equal(matrixOf(young, EIGHT_HOURS), null, 'a process that is younger than eight hours');
   assert.equal(matrixOf(young, LATE).cells['plain/ascii'], 'xctest_text');
