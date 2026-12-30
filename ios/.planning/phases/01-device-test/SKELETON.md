@@ -47,13 +47,17 @@ First frame from the runner: `{"cmd": "hello", "token": "<token>", "run": "<8 he
 
 `run` is made once per runner process (8 random hex digits, not a UUID). It is in the hello, in every answer and in every journal line. `rseq` counts up from 0 inside one `run` and is not reset by a reconnect: the hello of a reconnect carries the next number. A line is identified by `run` and `rseq` together, never by `rseq` alone. Whoever reads the lines of a `run` orders them by `rseq`, because a line that `collect` brings in later stands at the end of the file with a later `at`.
 
+An `id` is given once, also across harnesses, because one runner can meet several of them. A harness counts on from its clock in milliseconds, or from the highest `id` in the folder of its results file when that is above it.
+
+**What is sent again.** A dead connection takes lines and commands for half a minute before anybody notices. The runner keeps each line until a pong shows that the harness has it, and sends the others again behind its next hello; the harness writes each `run` and `rseq` once. The harness sends the step in hand again, under the same `id`, when the same `run` is back and no line of that `id` has come. The runner executes an `id` once, whatever the command, so no press is made twice. Nothing is ever sent again under a new `id`: a step that ended with `no_answer` is over, and so is a turn of `every_s` once the next one is due. A late answer to either is still written. The answer to `stop` is the last answer of a `run`. The runner ends when a pong has confirmed it or the harness has closed, and otherwise after half a minute. What the harness has not got by then is in the runner's own file, for `collect`.
+
 `status` is one of: `value`, `not_possible_on_simulator`, `probe_missing`, `probe_raised`, `no_call_found`, `refused`, `error`. An unknown command, or an argument outside its closed list, is answered `refused` by name and not executed.
 
 `detail` is one word of letters, digits, `_`, `:`, `+` and `-`, 80 characters at most, or an Apple or XCTest error domain followed by `:` and a number. No sentence, no exception reason and no `compactDescription` goes there, because those list the labels on screen.
 
 Each answer repeats its accepted arguments in `value` under the same names, except the ids given to `set_apps`. A plan that adds a key adds it to the lists in `spike/harness/results.mjs` in the same change.
 
-A step ends with the first line of its `id` whose `cmd` is the step's `cmd`. Lines of the same `id` with another `cmd` (the `type_cell` lines of a `type_run`, the samples of a `long_run`) are written and do not end the step. A step's `timeout_s` counts from the last line received for it.
+A step ends with the first line of its `id` whose `cmd` is the step's `cmd`. Lines of the same `id` with another `cmd` (the `type_cell` lines of a `type_run`, the samples of a `long_run`) are written and do not end the step. A step's `timeout_s` counts from the last line received for it, and while none has come from the last time it was sent.
 
 A result line is the runner's answer plus what only the Mac knows: `seq`, `at` (ISO time), `row` (`S1` to `S17` or `meta`), `part`, `source` (`socket`, `journal`, `owner`, `mac`), and inside `evidence` the fields `launched_by`, `install_method`, `cable`, `build_variant`, `sitting`. The hello is written as a line too: `cmd` `hello`, row S1, part `start` for a start, and row `meta`, part `reconnect` for a reconnect; its `id` and `duration_ms` are null, because a hello has neither. An answer that `validateLine` rejects is replaced by a line with status `error` and detail `line_rejected`, and the script goes on by the rules of its mode.
 
@@ -85,6 +89,8 @@ No line may hold a field outside the allowed list in `spike/harness/results.mjs`
 `--from <label>` starts at that step. When the first step there is a `cmd`, the last `wait` before the label is done first, with `allow_running` and, when no runner answers in 60 seconds, a tell `tap_icon`.
 
 Any step may carry `label`, and `only_if` with a key of `owner-choices.json` that must be true. `max_rounds` is 1 when it is absent.
+
+A `goto` that comes round to itself with no `wait` on the way is refused with exit 2 before the port is open, like every other fault of a script. A harness that is stopped while a command has no answer yet writes the `no_answer` line for it, so that the next harness knows where a late answer belongs, and exits 1.
 
 **Timeouts.** A `cmd` has 60 seconds when nothing else is said. In a sitting script it has five times what the rehearsal measured, scaled to the sitting's counts, and never under 60 seconds. A command that waits for a person or for a time of its own has that time plus 60 seconds: `notify_authorize` 180, `notify_timed` 400, `invalidation_watch` with `seconds` 120 has 180, `lock_probe` with `until` has its own `timeout_s` argument plus 60. Every `lock_probe` until `unlocked` waits up to 30 minutes, and until `locked` up to 10.
 
@@ -238,6 +244,8 @@ Every name below is in `COMMANDS` in `spike/harness/rows.mjs`. "Sim" says what t
 | S16 | `front_app`, `switch_series`, `launch_app`, `app_list_probe`, `probe_cost` | value or `no_call_found` |
 | S17 | `surface_read`, `surface_touch`, `interruption_auto_press` | value |
 
+A press that could not be made is no press that missed. When the app of the target leaves the front in the middle of an `act_series`, or its proof cannot be read any more, the series ends with status `error` and detail `interrupted`. When XCTest finds an issue in it, the detail is `xct_issue:<type>`. Such a line holds no `landed` and neither passes nor fails S7.
+
 ## Checks on the Mac
 
 `node spike/harness/checks.mjs <names>` runs M3 to M8 by number, writes full logs under `../.context/tmp/ios/spike-logs/`, and prints one line per check. The commands, from `ios/`:
@@ -251,7 +259,7 @@ Every name below is in `COMMANDS` in `spike/harness/rows.mjs`. "Sim" says what t
 | M5 | the same with `-destination 'generic/platform=iOS'`, `-derivedDataPath ../.context/tmp/ios/spike-dd-dev` and `CODE_SIGNING_ALLOWED=NO` |
 | M6 | `plutil -p` on the host's and the bundle's `Info.plist`; `Frameworks/` absent |
 | M7 | boot the simulator named `FSB Spike` (made once from the iPhone 17 type and the iOS 27.3 runtime, found by that exact name, never another session's), start the harness, `xcodebuild test-without-building` with `TEST_RUNNER_SPIKE_*`, then a Node assertion over the results file, with the minimum counts below. With `--script rehearsal` it takes more than twenty minutes: run it, and `checks.mjs all`, in the background and wait for the exit |
-| M8 | `xcrun simctl install` twice, `xcrun simctl launch` with the two `SIMCTL_CHILD_DYLD_*` paths and the generated config, then a Node assertion that a line with `start_method` `bare` arrived |
+| M8 | `xcrun simctl install` twice, `xcrun simctl launch` with the two `SIMCTL_CHILD_DYLD_*` paths and the generated config, then a Node assertion that a line with `start_method` `bare` arrived. A second start goes through what no script can ask for: a connection that dies under an answer and under the answer to `stop`, a command that comes twice under one `id`, a close with 4001, a port where nobody listens during `wrong_pin_check`, a fixture that is ended in the middle of an `act_series`, and a torn line in the runner's own file. Run it after every change to `Wire.swift`, `Journal.swift`, the loop of `testRun` or `act_series` |
 | M9 | `node spike/harness/render.mjs --check` |
 
 The rehearsal's minimum counts are bug checks and not evidence: `landed` 18 of 20 or more for `tap_element` and `tap_point` on all four targets; `exact` true for `xctest_text` with `ascii` in all four fields; `zonesVisited` 5 when the path's status is `value`; `right` 45 of 50 or more in `switch_series`; `changed` true for `surface_touch` on `permission_alert`.
