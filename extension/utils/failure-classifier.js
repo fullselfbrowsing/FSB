@@ -106,7 +106,11 @@
     RECIPE_CONSENT_SENSITIVE_UNCONFIRMED: 'permission_denied',
     RECIPE_NOT_FOUND: 'route_unavailable', RECIPE_DOM_FALLBACK_PENDING: 'route_unavailable',
     RECIPE_LEARN_PENDING: 'route_unavailable', RECIPE_UNKNOWN_FIELD: 'route_unavailable',
-    RECIPE_OPCODE_INVALID: 'route_unavailable', RECIPE_SIGNATURE_INVALID: 'route_unavailable'
+    RECIPE_OPCODE_INVALID: 'route_unavailable', RECIPE_SIGNATURE_INVALID: 'route_unavailable',
+    // and what the Google Sheets calls say (utils/google-sheets-session.js).
+    GOOGLE_SHEETS_ACTIVE_TAB_REQUIRED: 'invalid_arguments', GOOGLE_SHEETS_TARGET_MISMATCH: 'invalid_arguments',
+    GOOGLE_SHEETS_SESSION_UNAVAILABLE: 'page_unavailable', GOOGLE_SHEETS_INVALID_ARGUMENT: 'invalid_arguments',
+    GOOGLE_SHEETS_REQUEST_TOO_LARGE: 'limit_reached', GOOGLE_SHEETS_RESPONSE_TOO_LARGE: 'limit_reached'
   };
   // Refusals made before anything was done to a page.
   const setupReasons = new Set([
@@ -212,6 +216,9 @@
     if (name === 'execute_js' && !fault && !caughtPrefix.test(error)) return unnamed;
     const exact = label(reasonCodes, error);
     if (exact) return exact;
+    // A capability's message may be the site's own words, so it is read behind
+    // that prefix alone, too.
+    if (label(toolFamilies, name) === 'capability' && !fault && !caughtPrefix.test(error)) return unnamed;
     if (/^(Element not found\b|Input element not found\b|No visible element found\b|Element no longer in DOM\b|Element became stale after scrolling\b|Select element not found\b|Checkbox\/radio element not found\b|(Source|Target|Dropzone) element not found\b|Element ref "|Unknown ref ")/i.test(error)) return 'target_not_found';
     const notReady = /^Element not ready(?: for [a-z ]+)?(?:: (.*))?/is.exec(error);
     if (notReady) return match(readinessReasons, notReady[1] || '') || 'target_not_ready';

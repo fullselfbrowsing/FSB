@@ -1177,15 +1177,15 @@ async function checkCaptureMasking() {
   check(errorPage.result.retryable === false && /^This page runs no script, so FSB cannot hide the values it filled on this site/.test(errorPage.result.error)
       && errorPage.result.error.endsWith('Reason: ' + ERROR_PAGE),
   'and the answer says the page runs no script and is not retryable: a second try would find the same page');
-  // Refused in other words than the overlay script was: one call that
-  // failed, not a page that runs no script.
+  // Any other refusal passes, however the overlay script was refused: Chrome
+  // says "was removed" to every script while the tab changes page.
   const once = await capture(masked, { refuse: (name) => name === 'overlayInstallScript', maskError: 'Frame with ID 0 was removed.' });
   check(once.result.success === false && once.result.retryable === true && !once.calls.includes('Page.captureScreenshot')
       && /could not hide the values it filled on this page/.test(once.result.error),
-  'a dots script refused in other words than the overlay script stays a retryable failure');
+  'a dots script refused because the tab changes page stays a retryable failure');
   const mended = await capture(masked, { refuse: (name, nth) => name === 'overlayInstallScript' ? nth === 1 : name === 'secretFieldsInPage' && nth === 2 });
-  check(mended.result.success === false && mended.result.retryable === true,
-    'and so does one refused after the overlay script ran on its latest try');
+  check(mended.result.success === false && mended.result.retryable === false,
+    'and one refused by an error page is final, also when the overlay script ran just before the tab came to it');
   check(!/maskFilledSecrets|allFrames: true, func: secret/.test(read('extension/utils/screenshot-capture.js')),
     'the capture no longer asks the content script to redraw dots it drew at fill time');
 }

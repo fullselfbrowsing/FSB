@@ -570,18 +570,13 @@
   // FSB's own overlays are hidden for the picture. A page that will not run
   // the script (a browser error page, a page in mid-navigation) is captured
   // all the same: this then resolves false, and the result says so in a
-  // warning. Only the capture deadline rejects. `page` is what this capture
-  // has learnt of the page: here, how it refused the latest try (null once a
-  // try ran), which tells the mask a page that runs no script from one that
-  // failed a single call.
-  async function hideOverlays(scripting, tabId, styleId, bounded, page) {
+  // warning. Only the capture deadline rejects.
+  async function hideOverlays(scripting, tabId, styleId, bounded) {
     try {
       await bounded(executeScript(scripting, tabId, overlayInstallScript, [styleId]));
-      page.overlayRefusal = null;
       return true;
     } catch (error) {
       if (error instanceof ScreenshotError) throw error;
-      page.overlayRefusal = reasonOf(error);
       return false;
     }
   }
@@ -602,7 +597,7 @@
   }
 
   // browser: { webNavigation, tabs }, asked which document the tab shows.
-  function captureMask(secrets, targetTabId, scripting, bounded, page, browser) {
+  function captureMask(secrets, targetTabId, scripting, bounded, browser) {
     const canMask = !!secrets && typeof secrets.maskForCapture === 'function';
     let maskToken = null;
     // The document the tab showed when the latest mask pass began.
@@ -668,13 +663,15 @@
         if (token) maskToken = token;
       } catch (error) {
         if (error instanceof ScreenshotError) throw error;
-        // The page refused this capture's overlay script in the same words:
-        // it runs no script at all (the browser's error page for a site FSB
-        // filled a value on), and a second try would find it no different.
-        if (page.overlayRefusal !== null && page.overlayRefusal === reasonOf(error)) {
+        // The browser's error page for a site FSB filled a value on runs no
+        // script, and a second try would find it no different. Any other
+        // refusal ("Frame with ID 0 was removed" while the tab changes page)
+        // passes, so it stays retryable.
+        const reason = reasonOf(error);
+        if (/\bshowing error page\b/i.test(reason)) {
           fail('SCREENSHOT_CAPTURE_FAILED',
             'This page runs no script, so FSB cannot hide the values it filled on this site and took no screenshot. '
-            + `Trying again changes nothing while the tab shows this page. Reason: ${page.overlayRefusal}`,
+            + `Trying again changes nothing while the tab shows this page. Reason: ${reason}`,
             { cause: error });
         }
         fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not hide the values it filled on this page, so it took no screenshot.',
@@ -747,8 +744,7 @@
     });
     expiry.catch(() => {});
     const bounded = (work) => Promise.race([work, expiry]);
-    const page = { overlayRefusal: null };
-    const mask = captureMask(secrets, targetTabId, scripting, bounded, page, { webNavigation: deps.webNavigation, tabs });
+    const mask = captureMask(secrets, targetTabId, scripting, bounded, { webNavigation: deps.webNavigation, tabs });
     try {
       if (params.mode === 'full_page') {
         fail('INVALID_SCREENSHOT_ARGUMENTS', 'full_page needs chrome.debugger, which this browser does not provide. Use viewport, region or element for what is on screen.');
@@ -768,7 +764,7 @@
 
       if (!params.include_fsb_overlays) {
         overlayStyleId = `fsb-screenshot-hide-${captureId(cryptoApi)}`;
-        await hideOverlays(scripting, targetTabId, overlayStyleId, bounded, page);
+        await hideOverlays(scripting, targetTabId, overlayStyleId, bounded);
       }
       try {
         // The settle wait ends on the page's next painted frame. A window that
@@ -788,7 +784,7 @@
       // tab may show another page by then.
       const prepare = async () => {
         // Hidden again right before the picture. This try decides the warning.
-        overlaysShown = !!overlayStyleId && !(await hideOverlays(scripting, targetTabId, overlayStyleId, bounded, page));
+        overlaysShown = !!overlayStyleId && !(await hideOverlays(scripting, targetTabId, overlayStyleId, bounded));
 
         // Every mode needs the viewport here: it gives the picture its scale.
         try {
@@ -945,9 +941,8 @@
     let expiredError = null;
     let deadlineTimer = null;
     const bounded = (work) => (expiry ? Promise.race([work, expiry]) : work);
-    const page = { overlayRefusal: null };
     const webNavigation = options.webNavigation || (chromeApi && chromeApi.webNavigation);
-    const mask = captureMask(secrets, targetTabId, scripting, bounded, page, { webNavigation, tabs });
+    const mask = captureMask(secrets, targetTabId, scripting, bounded, { webNavigation, tabs });
     const deadlineMs = finite(options.deadlineMs) && options.deadlineMs > 0
       ? options.deadlineMs
       : CAPTURE_DEADLINE_MS;
@@ -1072,13 +1067,11 @@
         }
       }
 
-      // Hides FSB's overlays; resolves whether the page ran the script. A tab
-      // with no live page (its renderer crashed) refuses the script at once
-      // and then answers no CDP command, which would hold this capture to its
-      // deadline, so that tab is answered now. Asked of the browser only when
-      // the script was refused: a page that runs it costs no call for this.
-      const hideOverlaysOfLivePage = async () => {
-        if (await hideOverlays(scripting, targetTabId, overlayStyleId, bounded, page)) return true;
+      // A tab with no live page (its renderer crashed) refuses a script at
+      // once and then answers no CDP command, which would hold this capture to
+      // its deadline, so that tab is answered now. Asked of the browser only
+      // when a script was refused: a page that runs it costs no call for this.
+      const failIfUnloaded = async () => {
         let tab = null;
         try {
           tab = await bounded(tabs.get(targetTabId));
@@ -1088,6 +1081,11 @@
         if (tab && tab.status === 'unloaded') {
           fail('PAGE_UNRESPONSIVE', 'The tab has no page loaded: its page crashed or was unloaded. Navigate the tab or close it to recover it.');
         }
+      };
+      // Hides FSB's overlays; resolves whether the page ran the script.
+      const hideOverlaysOfLivePage = async () => {
+        if (await hideOverlays(scripting, targetTabId, overlayStyleId, bounded)) return true;
+        await failIfUnloaded();
         return false;
       };
 
@@ -1104,6 +1102,8 @@
       } catch (error) {
         // An unsettled page still yields the live frame; a missed deadline ends the capture.
         if (error === expiredError) throw error;
+        // With the overlays left in, this is the first script the page is sent.
+        if (!overlayStyleId) await failIfUnloaded();
         warnings.push({ code: 'SCREENSHOT_SETTLE_INCOMPLETE', message: 'The page settle wait did not complete; the live frame was captured.' });
       }
 

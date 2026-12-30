@@ -166,6 +166,13 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   // The page's security policy refused to compile execute_js code, and FSB
   // could not run it another way (Safari, or a tab the agent does not own).
   'EXECUTE_JS_BLOCKED_BY_CSP',
+  // The other ways execute_js fails, whose text is the script's own or the
+  // browser's, and a field that kept its old value. The extension sends the
+  // next step with each.
+  'EXECUTE_JS_SCRIPT_ERROR',
+  'EXECUTE_JS_PAGE_UNAVAILABLE',
+  'EXECUTE_JS_NO_RESULT',
+  'TEXT_NOT_ENTERED',
   // A paired phone is one of the browsers. A tool that means nothing on a
   // phone is refused for a call routed to one, and nothing is sent.
   'TOOL_NOT_ON_PHONE',

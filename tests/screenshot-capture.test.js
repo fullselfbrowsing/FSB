@@ -438,6 +438,12 @@ test('the tab is asked for its state only when the overlay script was refused', 
   const kept = harness({ tabStatus: () => 'unloaded' });
   assert.equal((await captureEngine.capture({ include_fsb_overlays: true }, 7, kept.options)).success, true);
   assert.deepEqual(kept.browserCalls, ['tabs.get']);
+  // The settle wait is the first script then, and its refusal asks.
+  const crashed = harness({ refuseScript: () => true, tabStatus: () => 'unloaded' });
+  const answer = await captureEngine.capture({ include_fsb_overlays: true }, 7, crashed.options);
+  assert.equal(answer.code, 'PAGE_UNRESPONSIVE');
+  assert.match(answer.error, /no page loaded/);
+  assert.equal(crashed.calls.some((call) => /^(Page|Runtime)\./.test(call[0])), false);
 });
 
 test('a read of the tab\'s state that never answers ends at the deadline', async () => {
@@ -554,6 +560,8 @@ const CARD = '4111111111111111';
 const PAGES = {
   checkout: { url: `${SHOP}/checkout`, scripts: true, showsCard: true, viewport: { pageX: 0, pageY: 300, clientWidth: 640, clientHeight: 480 }, content: { width: 1000, height: 1500 } },
   'the shop\'s error page': { url: `${SHOP}/pay`, scripts: false, showsCard: false, viewport: { pageX: 0, pageY: 0, clientWidth: 640, clientHeight: 480 }, content: { width: 640, height: 480 } },
+  // Chrome's answer to a script sent while the tab changes page.
+  'the shop, changing page': { url: `${SHOP}/home`, scripts: false, refusal: 'Frame with ID 0 was removed.', showsCard: false, viewport: { pageX: 0, pageY: 0, clientWidth: 640, clientHeight: 480 }, content: { width: 640, height: 480 } },
   'an error page of another site': { url: 'https://pay.example/3ds', scripts: false, showsCard: false, viewport: { pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600 }, content: { width: 800, height: 600 } },
   'a page of another site': { url: 'https://pay.example/3ds', scripts: true, showsCard: false, viewport: { pageX: 10, pageY: 20, clientWidth: 800, clientHeight: 600 }, content: { width: 1200, height: 2000 } },
   'a page of a third site': { url: 'https://bank.example/done', scripts: true, showsCard: false, viewport: { pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600 }, content: { width: 1200, height: 2000 } },
@@ -571,7 +579,7 @@ const BACK = 'back to the first document';
 // script is answered ('Page.getLayoutMetrics': [first, second, ...]), or right
 // after the nth picture ('after picture'). A move of the form { elsewhere }
 // is a commit the browser reports of another tab or of a frame inside this
-// one: the tab stays where it is. The browser reports each commit to whoever
+// one: the tab stays where it is; a function is run in its place. The browser reports each commit to whoever
 // listens before it answers the call the move was made at, as Chrome does.
 // Every picture notes the page it shows, whether the card number was readable
 // in it, whether FSB's overlays were hidden, and the clip it was taken with.
@@ -586,6 +594,7 @@ function movingTab(start, moves = {}, extra = {}) {
   let first = null;
   const report = (details) => { for (const listener of [...listeners]) listener(details); };
   const show = (page) => {
+    if (typeof page === 'function') return page();
     if (page && page.elsewhere) return report(page.elsewhere);
     if (tab.documentId === 'doc-1') first = { ...tab };
     if (page === BACK) Object.assign(tab, first);
@@ -609,7 +618,7 @@ function movingTab(start, moves = {}, extra = {}) {
       const page = PAGES[tab.page];
       const wanted = request.target.documentIds;
       if (wanted && wanted[0] !== tab.documentId) throw new Error(`No document with id ${wanted[0]} in tab with id ${request.target.tabId}`);
-      if (!page.scripts) throw new Error(ERROR_PAGE);
+      if (!page.scripts) throw new Error(page.refusal || ERROR_PAGE);
       if (operation === 'unmask') { tab.dotted = false; return [{ result: 1 }]; }
       if (operation) {
         // The page call does nothing in a page of another origin than its values'.
@@ -647,7 +656,8 @@ function movingTab(start, moves = {}, extra = {}) {
       if (method === 'Page.getLayoutMetrics') {
         return { cssVisualViewport: page.viewport, cssLayoutViewport: page.viewport, cssContentSize: page.content };
       }
-      if (method === 'Runtime.evaluate') return { result: { value: 1 } };
+      // extra.scale(page) is the devicePixelRatio that page reads.
+      if (method === 'Runtime.evaluate') return { result: { value: extra.scale ? extra.scale(tab.page) : 1 } };
       if (method === 'Page.captureScreenshot') {
         // Each picture has a length of its own, so a result can be told apart.
         const data = pngBase64(Math.ceil(params.clip.width), Math.ceil(params.clip.height), 24 + pictures.length);
@@ -754,6 +764,50 @@ test('a picture taken again is measured again, on the page the tab shows then', 
   assert.equal(t.pictures.length, 1);
 });
 
+test('a picture taken again has the scale and the warnings of the page it shows', async () => {
+  const read = { 'a page of another site': 1, checkout: 2 };
+  const moved = movingTab('a page of another site', { 'Page.captureScreenshot': ['checkout'] }, { scale: (page) => read[page] });
+  const result = await captureEngine.capture({}, 7, moved.options);
+  assert.equal(moved.pictures.length, 2);
+  assert.equal(result.metadata.effective_emulation.device_scale_factor, 2);
+  // The first page would not tell its scale; the page in the picture did.
+  const unread = movingTab('a page of another site', { 'Page.captureScreenshot': ['checkout'] },
+    { scale: (page) => { if (page !== 'checkout') throw new Error('Cannot find context'); return 2; } });
+  const second = await captureEngine.capture({}, 7, unread.options);
+  assert.equal(unread.pictures.length, 2);
+  assert.deepEqual(second.metadata.warnings, []);
+});
+
+test('a value FSB fills while the capture runs guards it from then on', async () => {
+  // Nothing is kept when the capture begins. The value is filled before the
+  // picture, and the tab leaves the page before the look after it.
+  const t = movingTab('checkout', {
+    'Page.getLayoutMetrics': [() => t.registry.note(7, [CARD], SHOP)],
+    'after picture': ['a page of another site'],
+  }, { filled: false });
+  const result = await captureEngine.capture({}, 7, t.options);
+  assert.equal(result.success, true);
+  assert.equal(t.pictures[0].cardReadable, true);
+  assert.equal(t.pictures.length, 2);
+  assert.equal(t.returned(result), t.pictures[1]);
+  assert.equal(t.returned(result).page, 'a page of another site');
+});
+
+test('only the browser\'s error page is a refusal that trying again cannot change', async () => {
+  // Every script is refused in one wording on both pages, and only the error
+  // page is there to stay. The overlays left in the picture change nothing.
+  for (const params of [{}, { include_fsb_overlays: true }]) {
+    const changing = await captureEngine.capture(params, 7, movingTab('the shop, changing page').options);
+    assert.equal(changing.code, 'SCREENSHOT_CAPTURE_FAILED');
+    assert.equal(changing.retryable, true);
+    assert.match(changing.error, /could not hide the values it filled on this page/);
+    const stays = await captureEngine.capture(params, 7, movingTab('the shop\'s error page').options);
+    assert.equal(stays.code, 'SCREENSHOT_CAPTURE_FAILED');
+    assert.equal(stays.retryable, false);
+    assert.match(stays.error, /Trying again changes nothing while the tab shows this page\. Reason: Frame with ID 0 is showing error page$/);
+  }
+});
+
 test('a page the tab lands on that cannot be dotted gets no screenshot', async () => {
   for (const [mode, params] of Object.entries(MODES)) {
     const t = movingTab('a page of another site', { 'Page.getLayoutMetrics': ['the shop\'s error page'] });
@@ -767,9 +821,9 @@ test('a page the tab lands on that cannot be dotted gets no screenshot', async (
       continue;
     }
     assert.equal(result.code, 'SCREENSHOT_CAPTURE_FAILED', mode);
-    // The overlay script ran on the page before it, so this may be a passing state.
-    assert.equal(result.retryable, true, mode);
-    assert.match(result.error, /could not hide the values it filled/, mode);
+    // The overlay script ran on the page before it, and this one runs none.
+    assert.equal(result.retryable, false, mode);
+    assert.match(result.error, /cannot hide the values it filled/, mode);
     assert.equal(t.pictures.length, 1, mode);
   }
 });

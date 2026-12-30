@@ -3807,7 +3807,7 @@ const tools = {
           const mayHaveExecuted = commandReportedSuccess || observed !== previousValue;
           return {
             success: false,
-            ...(mayHaveExecuted ? { outcome: 'unknown', mayHaveExecuted: true } : { errorCode: 'TEXT_NOT_ENTERED' }),
+            ...(mayHaveExecuted ? { outcome: 'unknown', mayHaveExecuted: true } : { errorCode: 'TEXT_NOT_ENTERED', recoveryHint: 'Type it in the format the field takes (a date field takes 2026-01-31), or set the field through its own picker.' }),
             error: mayHaveExecuted
               ? 'Editable text changed but did not match the requested text. Inspect it before retrying.'
               : 'The editable field did not accept the text.',
@@ -3837,7 +3837,7 @@ const tools = {
         const mayHaveExecuted = textMayHaveExecuted || insertionCheck !== normalizeEditorText(previousValue);
         return {
           success: false,
-          ...(mayHaveExecuted ? { outcome: 'unknown', mayHaveExecuted: true } : { errorCode: 'TEXT_NOT_ENTERED' }),
+          ...(mayHaveExecuted ? { outcome: 'unknown', mayHaveExecuted: true } : { errorCode: 'TEXT_NOT_ENTERED', recoveryHint: 'Type it in the format the field takes (a date field takes 2026-01-31), or set the field through its own picker.' }),
           error: mayHaveExecuted
             ? 'Text insertion was attempted but could not be verified. Inspect the field before retrying.'
             : 'The field did not take the text: its value is the same as before typing. A date, time or number field takes only text in its own format.',

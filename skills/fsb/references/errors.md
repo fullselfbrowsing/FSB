@@ -57,14 +57,15 @@ is ambiguous, report that to the user and leave the action pending.
   if it does not render in the background, bring it forward before a fresh capture.
   SCREENSHOT_PAGE_NOT_SCRIPTABLE: the page runs no script (a browser error page, a
   page in mid-navigation), so the selector was never tried. Take a viewport
-  screenshot. A capture that succeeds with the warning SCREENSHOT_OVERLAYS_NOT_HIDDEN
+  screenshot. In Safari a viewport screenshot answers this too: navigate or wait
+  first. A capture that succeeds with the warning SCREENSHOT_OVERLAYS_NOT_HIDDEN
   may show FSB's own overlays.
-- EXECUTE_JS_SCRIPT_ERROR: the script threw or did not compile. Fix the script.
-  EXECUTE_JS_PAGE_UNAVAILABLE: the page is an error page, is not ready or is gone.
-  Navigate or wait, then run it again. EXECUTE_JS_NO_RESULT: FSB could not run the
-  script or got nothing back. Read the page before running it again.
-- TEXT_NOT_ENTERED: the field kept the value it had. A date, time or number field
-  takes only text in its own format. A success whose note says the page reformatted
+- An `execute_js` failure: Why is the script's own message or the browser's, and Next
+  action tells the cases apart. A script that threw needs fixing. An error page, or a
+  page that is not ready or gone, needs `navigate` or a wait. If FSB got nothing back,
+  read the page before running the script again.
+- A `type_text` failure that says the field did not take the text: the field kept the
+  value it had. A date, time or number field takes only text in its own format. A success whose note says the page reformatted
   the text carries the value the field now holds.
 - FOREIGN_EXTENSION_FRAME: another extension, often a password manager, has a frame of
   its own open on the page, so Chrome lets FSB take no screenshot and send no native

@@ -235,12 +235,13 @@ async function run() {
         assert(/click, type_text and read_page work/.test(text), 'and what works meanwhile');
       },
     },
-    // A field that refused the text is a plain failure. Its code has no
-    // branch here, so its sentence must not read as another problem.
+    // A field that refused the text is a plain failure. The extension says
+    // what to do next, and its sentence must not read as another problem.
     {
       label: 'TEXT_NOT_ENTERED',
-      input: { success: false, errorCode: 'TEXT_NOT_ENTERED', error: textNotEntered, typed: '12/25/2026', actualValue: '', expectedValue: '12/25/2026' },
+      input: { success: false, errorCode: 'TEXT_NOT_ENTERED', error: textNotEntered, recoveryHint: 'Type it in the format the field takes.', typed: '12/25/2026', actualValue: '', expectedValue: '12/25/2026' },
       checks(text) {
+        assert(text.includes('Next action: Type it in the format the field takes.'), 'the extension\'s hint is the next action');
         assert(text.includes('Detected: Page state'), 'a field that refused the text is a state of the page');
         assert(text.includes(`Why: ${textNotEntered}`), 'the refusal keeps its sentence');
         assert(!text.includes('Action outcome unknown') && !text.includes('mayHaveExecuted'), 'and is no unknown outcome');
@@ -263,21 +264,22 @@ async function run() {
         assert(!text.includes('element_not_found') && !text.includes('Refresh page state'), 'the code is not classified by its words');
       },
     },
-    // The other execute_js codes say what kind of failure it was, for the
-    // failure log. The server has no words of its own for them: an agent
-    // reads the script's message, or the browser's, as it did without a code.
+    // The other execute_js failures carry the script's own words, or the
+    // browser's, which could read as any problem. The code keeps them from
+    // being classified, and the extension's hint is the next action.
     {
       label: 'EXECUTE_JS_SCRIPT_ERROR',
-      input: { success: false, errorCode: 'EXECUTE_JS_SCRIPT_ERROR', error: 'boom is not defined' },
+      input: { success: false, errorCode: 'EXECUTE_JS_SCRIPT_ERROR', error: 'boom is not defined', recoveryHint: 'Fix the script.' },
       checks(text) {
         assert(text.includes('Why: boom is not defined'), 'a script error keeps the script\'s own message as the reason');
         for (const [errorCode, error] of [
-          ['EXECUTE_JS_SCRIPT_ERROR', 'boom is not defined'],
-          ['EXECUTE_JS_PAGE_UNAVAILABLE', 'execute_js failed: Frame with ID 0 is showing error page'],
-          ['EXECUTE_JS_NO_RESULT', 'No result from script execution'],
+          ['EXECUTE_JS_SCRIPT_ERROR', "Cannot read properties of undefined (reading 'modelName')"],
+          ['EXECUTE_JS_SCRIPT_ERROR', 'Element not found: no tab, extension not connected'],
+          ['EXECUTE_JS_PAGE_UNAVAILABLE', 'execute_js failed: No tab with id: 4'],
+          ['EXECUTE_JS_NO_RESULT', 'execute_js failed: the queue timed out'],
         ]) {
-          const coded = mapFSBError({ success: false, errorCode, error }).content[0].text;
-          assert(coded === mapFSBError({ success: false, error }).content[0].text, `${errorCode} reads as it did without the code`);
+          const coded = mapFSBError({ success: false, errorCode, error, recoveryHint: 'Do this next.' }).content[0].text;
+          assert(coded === `Detected: Page state\nWhy: ${error}\nNext action: Do this next.`, `${errorCode}: "${error}" is passed on and not read for another problem`);
         }
       },
     },

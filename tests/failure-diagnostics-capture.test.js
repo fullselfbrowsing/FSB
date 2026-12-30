@@ -439,6 +439,13 @@ test('the words of a script that execute_js ran name no target, tab or page as t
   const policy = await autopilot('execute_js', { code: secret }, { script: 'Refused to evaluate a string as JavaScript, says the script' });
   assert.equal(policy.code, 'EXECUTE_JS_BLOCKED_BY_CSP');
   assert.deepEqual(brief(), ['browser_action / execute_js / script_policy / autopilot']);
+  // Only at the start of the message, as the engine writes it.
+  const quoted = await autopilot('execute_js', { code: secret }, { script: 'Caught: Refused to evaluate a string as JavaScript' });
+  assert.equal(quoted.code, 'EXECUTE_JS_SCRIPT_ERROR');
+  assert.deepEqual(brief(), ['browser_action / execute_js / script_error / autopilot']);
+  // And FSB's own prefix counts at the start alone.
+  capture.action('execute_js', {}, { success: false, error: 'x: click failed: No tab with id: 5' });
+  assert.deepEqual(brief(), ['browser_action / execute_js / unknown / autopilot']);
   // A result that came back with no code. Neither surface writes one for a
   // script that threw. If one did, its words would be read only behind the
   // prefix that FSB's own catch writes (the rows of the table above that
@@ -686,7 +693,17 @@ test('a capability call that failed says what the site answered, or what FSB tur
   // a site's API may answer "Element not found".
   for (const words of ['Element not found: #' + secret, 'No tab with id: 5.', 'RECIPE_' + secret, 'RECIPE_CAPTURE_BUSY', secret]) {
     await call('mcp:capabilities-invoke', {}, { success: false, code: 'RECIPE_' + secret, errorCode: 'RECIPE_' + secret, error: words });
-    assert.deepEqual(brief().map(row => row.split(' / ')[1]), ['capability']);
+    await autopilot('invoke_capability', {}, { capability: { success: false, code: 'RECIPE_' + secret, errorCode: 'RECIPE_' + secret, error: words } });
+    assert.deepEqual(brief(), ['mcp', 'autopilot'].map(surface => 'browser_action / capability / unknown / ' + surface));
+  }
+  // The Google Sheets calls have codes of their own.
+  for (const [code, cause] of [
+    ['ACTIVE_TAB_REQUIRED', 'setup / capability / invalid_arguments'], ['TARGET_MISMATCH', 'setup / capability / invalid_arguments'],
+    ['INVALID_ARGUMENT', 'setup / capability / invalid_arguments'], ['SESSION_UNAVAILABLE', 'browser_action / capability / page_unavailable'],
+    ['REQUEST_TOO_LARGE', 'browser_action / capability / limit_reached'], ['RESPONSE_TOO_LARGE', 'browser_action / capability / limit_reached']
+  ]) {
+    await call('mcp:capabilities-invoke', { slug: 'gsheets.read_values' }, recipe('GOOGLE_SHEETS_' + code));
+    assert.deepEqual(brief(), [cause + ' / mcp'], code);
   }
   // A write whose outcome nobody knows is filed as that, as for any tool.
   await call('mcp:capabilities-invoke', {}, { success: false, code: 'RECOVERY_AMBIGUOUS', errorCode: 'RECOVERY_AMBIGUOUS', outcome: 'unknown', mayHaveExecuted: true, error: secret });

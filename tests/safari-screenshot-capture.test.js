@@ -482,8 +482,8 @@ function movingTab(start, moves = {}, extra = {}) {
     const t = movingTab('a page of another site', { captureVisibleTab: ['the shop\'s error page'] });
     const res = await engine.capture({}, 7, t.options);
     passAssertEqual(res.code, 'SCREENSHOT_CAPTURE_FAILED', 'a page the tab lands on that cannot be dotted gets no screenshot');
-    passAssert(res.success === false && !res.image_data && /could not hide the values it filled/.test(res.error), 'and the answer says why');
-    passAssertEqual(res.retryable, true, 'retryably: the overlay script ran on the page before it');
+    passAssert(res.success === false && !res.image_data && /cannot hide the values it filled/.test(res.error), 'and the answer says why');
+    passAssertEqual(res.retryable, false, 'for good: the browser says that it is an error page');
   }
   {
     // Two moves inside one capture: the checkout commits before the picture

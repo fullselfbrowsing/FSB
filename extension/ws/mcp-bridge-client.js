@@ -213,6 +213,19 @@ function executeJsInjectionFailureCode(message) {
   return 'EXECUTE_JS_NO_RESULT';
 }
 
+// The next step after each kind of failure. fsb-mcp-server hands it to the
+// agent as it is.
+const EXECUTE_JS_FAILURE_HINTS = {
+  EXECUTE_JS_SCRIPT_ERROR: 'Fix the script, then run it again. Anything it did before the error stays done.',
+  EXECUTE_JS_PAGE_UNAVAILABLE: 'Navigate the tab, or wait until its page has loaded, then run it again. If the tab is gone, call list_tabs.',
+  EXECUTE_JS_NO_RESULT: 'Read the page with read_page before you run it again, because the script may have run.'
+};
+
+function withExecuteJsHint(result) {
+  const hint = result && EXECUTE_JS_FAILURE_HINTS[result.errorCode];
+  return hint ? { ...result, recoveryHint: hint } : result;
+}
+
 class MCPBridgeClient {
   constructor(options = {}) {
     this._ws = null;
@@ -3086,7 +3099,7 @@ class MCPBridgeClient {
     // answer for another reason (EXECUTE_JS_NO_RESULT). Only a run whose
     // outcome is unknown has none (background.js evaluateExecuteJsWithDebugger).
     if (typeof fsbRunGuardedPageScript !== 'function') {
-      return { success: false, tool: 'execute_js', errorCode: 'EXECUTE_JS_NO_RESULT', error: 'execute_js is unavailable: the page-script runner did not load' };
+      return withExecuteJsHint({ success: false, tool: 'execute_js', errorCode: 'EXECUTE_JS_NO_RESULT', error: 'execute_js is unavailable: the page-script runner did not load' });
     }
 
     try {
@@ -3102,7 +3115,7 @@ class MCPBridgeClient {
       // chrome.scripting.executeScript returns an array of InjectionResult
       const injectionResult = results && results[0];
       if (!injectionResult) {
-        return { success: false, errorCode: 'EXECUTE_JS_NO_RESULT', error: 'No result from script execution' };
+        return withExecuteJsHint({ success: false, errorCode: 'EXECUTE_JS_NO_RESULT', error: 'No result from script execution' });
       }
 
       const resultValue = injectionResult.result;
@@ -3114,7 +3127,7 @@ class MCPBridgeClient {
       }
       if (resultValue && resultValue.error) {
         // The code threw or did not compile. Its message is passed on as it is.
-        return { success: false, errorCode: 'EXECUTE_JS_SCRIPT_ERROR', error: resultValue.error };
+        return withExecuteJsHint({ success: false, errorCode: 'EXECUTE_JS_SCRIPT_ERROR', error: resultValue.error });
       }
 
       return {
@@ -3138,7 +3151,7 @@ class MCPBridgeClient {
         failure.pageType = typeof getPageTypeDescriptionForMcp === 'function'
           ? getPageTypeDescriptionForMcp(currentUrl) : 'Restricted page';
       }
-      return failure;
+      return withExecuteJsHint(failure);
     }
   }
 
@@ -3162,7 +3175,7 @@ class MCPBridgeClient {
     let reason = pageError;
     if (viaDebugger) {
       try {
-        return await globalThis.evaluateExecuteJsWithDebugger(tab.id, code);
+        return withExecuteJsHint(await globalThis.evaluateExecuteJsWithDebugger(tab.id, code));
       } catch (error) {
         // Thrown only before the code could run (no lease, no debugger).
         reason = `${pageError} Running it through the debugger failed too: ${(error && error.message) || String(error)}`;
