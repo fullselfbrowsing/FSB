@@ -1,4 +1,4 @@
-import { regionCentroid, regionDisplayName, regionPosition, regionSpread } from './region-geo';
+import { regionCentroid, regionDisplayName, regionPlaceName, regionPosition, regionSpread } from './region-geo';
 
 describe('region-geo', () => {
   it('falls back from a city label to its state, then its country', () => {
@@ -19,6 +19,16 @@ describe('region-geo', () => {
   it('spreads a city tighter than a state, and a state tighter than a country', () => {
     expect(regionSpread('US-CA/San Jose')).toBeLessThan(regionSpread('US-CA'));
     expect(regionSpread('US-CA')).toBeLessThan(regionSpread('US'));
+  });
+
+  it('localizes countries without inferring a city for coarser regions', () => {
+    const countries = new Intl.DisplayNames('en', { type: 'region' });
+    expect(regionPlaceName('IN/Bengaluru', countries)).toBe('Bengaluru, India');
+    expect(regionPlaceName('US-CA/San Jose', countries)).toBe('San Jose, CA, United States');
+    expect(regionPlaceName('AU-New-South-Wales', countries)).toBe('New South Wales, Australia');
+    expect(regionPlaceName('SG/Singapore', countries)).toBe('Singapore');
+    expect(regionPlaceName('DE', new Intl.DisplayNames('fr', { type: 'region' }))).toBe('Allemagne');
+    expect(regionPlaceName('invalid', countries)).toBe('invalid');
   });
 
   it('names a city before its region', () => {

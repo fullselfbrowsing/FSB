@@ -379,7 +379,7 @@ describe('Showcase shell assistant', () => {
     url: string,
     locale: string,
     mobile = false,
-  ): Promise<{ el: HTMLElement; loaded: () => Promise<boolean>; resize: (mobile: boolean) => void }> {
+  ): Promise<{ el: HTMLElement; loaded: () => Promise<boolean>; resize: (mobile: boolean) => void; go: (url: string) => Promise<void> }> {
     const query = Object.assign(new EventTarget(), { matches: mobile });
     const matchMedia = window.matchMedia.bind(window);
     spyOn(window, 'matchMedia').and.callFake((asked: string) => (asked === MOBILE ? (query as unknown as MediaQueryList) : matchMedia(asked)));
@@ -391,6 +391,7 @@ describe('Showcase shell assistant', () => {
         { provide: LOCALE_ID, useValue: locale },
         provideRouter([
           { path: 'support', component: TestPageComponent, data: { depth: 'support' } },
+          { path: 'stats', component: TestPageComponent, data: { shellless: true } },
           { path: '**', component: TestPageComponent },
         ]),
       ],
@@ -408,6 +409,10 @@ describe('Showcase shell assistant', () => {
           fixture.detectChanges();
         }
         return el.querySelector('app-assistant-bar') !== null;
+      },
+      go: async (to) => {
+        await TestBed.inject(Router).navigateByUrl(to);
+        fixture.detectChanges();
       },
       resize: (to) => {
         query.matches = to;
@@ -429,6 +434,47 @@ describe('Showcase shell assistant', () => {
     expect(await loaded()).toBeFalse();
     el.querySelector('.nav-brand')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
     expect(await loaded()).toBeTrue();
+  });
+
+  it('stays above the view picker on Stats, as above the cue on a depth page', async () => {
+    const { el, loaded, go } = await open('/support', 'en');
+    expect(await loaded()).toBeTrue();
+    const raised = () => el.querySelector('app-assistant-bar')!.classList.contains('over-cue');
+    expect(raised()).toBeTrue();
+    await go('/release-notes');
+    expect(raised()).toBeFalse();
+    await go('/stats');
+    expect(raised()).toBeTrue();
+  });
+
+  it('goes behind the open view picker on Stats, in the blur of the chart', async () => {
+    const { el, loaded, go } = await open('/support', 'en');
+    expect(await loaded()).toBeTrue();
+    await go('/stats');
+    const picker = document.createElement('div');
+    picker.className = 'stats-tab-wrap';
+    el.append(picker);
+    const bar = el.querySelector<HTMLElement>('app-assistant-bar')!;
+    const look = () => {
+      bar.getAnimations().forEach((animation) => animation.finish());
+      const { zIndex, filter, opacity } = getComputedStyle(bar);
+      return { zIndex, filter, opacity };
+    };
+    const atRest = look();
+    expect(Number(atRest.zIndex)).toBeGreaterThan(1);
+    expect(atRest.filter).toBe('none');
+    picker.classList.add('is-open');
+    // main.stats-main is at 1.
+    expect(look()).toEqual({ zIndex: '0', filter: 'blur(6px)', opacity: '0.3' });
+    // Fainter on white, where a black bar would swallow the words of the list.
+    const root = document.documentElement;
+    const theme = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    expect(look().opacity).toBe('0.15');
+    if (theme === null) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', theme);
+    picker.classList.remove('is-open');
+    expect(look()).toEqual(atRest);
   });
 
   it('stays off a phone, and asks the server nothing there', async () => {

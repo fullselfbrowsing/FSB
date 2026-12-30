@@ -87,7 +87,7 @@
             </div>
             @if (lineRange; as range) {
               @if (range.hasData) {
-                <app-chart-explorer [range]="range" [label]="activeViewLabel" />
+                <app-chart-explorer [range]="range" [label]="activeViewLabel" [compact]="selectedView === 'fsb-tokens'" />
               }
             }
             @if (accessibleChartData.length) {
@@ -106,9 +106,10 @@
           </div>
           <div class="globe-panel" [class.active]="selectedView === 'fsb-active-now'">
             <div class="globe-mount">
-              <canvas #globeCanvas class="stats-globe-canvas" role="img"
-                      [attr.aria-label]="globeAriaLabel"
-                      [attr.aria-describedby]="accessibleGlobeData.length ? 'stats-globe-data' : null"></canvas>
+              <canvas #globeCanvas class="stats-globe-canvas" role="img" tabindex="0" [attr.aria-keyshortcuts]="'ArrowLeft ArrowRight ArrowUp ArrowDown Space'"
+                      [attr.aria-label]="globeAriaLabel" [attr.aria-describedby]="accessibleGlobeData.length ? 'stats-globe-data' : null"></canvas>
+              <span #globeGrip class="globe-grip" aria-hidden="true"></span>
+              <div #globeTooltip class="globe-tooltip" hidden aria-hidden="true"><bdi></bdi><span></span></div>
               @if (accessibleGlobeData.length) {
                 <div id="stats-globe-data" class="sr-only">
                   <p>{{ globeAriaLabel }}</p>
@@ -138,7 +139,8 @@
         }
       </div>
 
-      <div class="stats-tab-dock">
+      <footer class="footer stats-footer stats-tab-dock">
+        <p class="footer-version" i18n="@@stats.footer.version"><span class="version-tag" [attr.translate]="'no'">▽{{ appVersion }}</span></p>
         <div #viewPicker class="stats-tab-wrap" [class.is-open]="pickerOpen"
              role="group" i18n-aria-label="@@stats.view.aria" aria-label="Stats view"
              (pointerenter)="onPickerHover($event)" (pointerleave)="onPickerHover($event)"
@@ -160,16 +162,8 @@
             }
           </ul>
         </div>
-      </div>
+        <app-language-picker [mode]="'text'" />
+      </footer>
     </section>
   </main>
-
-  <footer class="footer stats-footer">
-    <div class="container">
-      <div class="footer-bottom">
-        <p class="footer-version" i18n="@@stats.footer.version"><span class="version-tag" [attr.translate]="'no'">▽{{ appVersion }}</span></p>
-        <app-language-picker [mode]="'text'" />
-      </div>
-    </div>
-  </footer>
 </div>

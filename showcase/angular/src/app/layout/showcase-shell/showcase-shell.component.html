@@ -145,6 +145,6 @@
 
 @if (assistantHere()) {
   @defer (on immediate) {
-    <app-assistant-bar [summons]="assistantSummons()" [overCue]="depthPage !== null" />
+    <app-assistant-bar [summons]="assistantSummons()" [overCue]="depthPage !== null || onStats" />
   }
 }
