@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { closestRegion } from './globe-hover';
+import { closestRegion, GlobeHover } from './globe-hover';
+import { GlobeMotion } from './globe-motion';
 import { GlobeVisualizationService } from './globe-visualization.service';
 import { GlobeRegion } from './globe-visualization.types';
 
@@ -19,6 +20,13 @@ describe('Globe pin selection', () => {
     expect(closestRegion({ x: 83, y: 0 }, probes)).toBeUndefined();
   });
 
+  it('gives only the displayed group an eight-pixel margin before leaving', () => {
+    const probes = [{ region: city, base: { x: 0, y: 0, z: -1 }, tip: { x: 0, y: 0 } }];
+    expect(closestRegion({ x: 23, y: 0 }, probes, other)).toBeUndefined();
+    expect(closestRegion({ x: 30, y: 0 }, probes, city)).toBe(city);
+    expect(closestRegion({ x: 31, y: 0 }, probes, city)).toBeUndefined();
+  });
+
   it('ignores back-facing pins and resolves overlaps by distance, then depth', () => {
     const cursor = { x: 0, y: 0 };
     const pin = (region: GlobeRegion, x: number, z: number) => ({ region, base: { x, y: 0, z }, tip: { x, y: 0 } });
@@ -28,7 +36,7 @@ describe('Globe pin selection', () => {
   });
 });
 
-describe('Globe tooltip in a static rendering', () => {
+describe('Globe tooltip', () => {
   let mount: HTMLElement;
   let canvas: HTMLCanvasElement;
   let grip: HTMLElement;
@@ -49,10 +57,14 @@ describe('Globe tooltip in a static rendering', () => {
 
   afterEach(() => stop?.());
 
-  function setup(interactive = true, fine = true): void {
+  function mockPointer(fine: boolean): void {
     const media = window.matchMedia('(any-pointer: fine)');
     spyOnProperty(media, 'matches').and.returnValue(fine);
     spyOn(window, 'matchMedia').and.returnValue(media);
+  }
+
+  function setup(interactive = true, fine = true): void {
+    mockPointer(fine);
     stop = TestBed.inject(GlobeVisualizationService).setupGlobe(
       canvas, [city, other], () => 0.5, false, { grip, tooltip, interactive }
     );
@@ -97,6 +109,47 @@ describe('Globe tooltip in a static rendering', () => {
     stop = undefined;
     move(grip);
     expect(tooltip.hidden).toBeTrue();
+  });
+
+  it('keeps a parked pointer from stopping a fast flick, then pauses while the label shows', () => {
+    mockPointer(true);
+    spyOn(canvas, 'setPointerCapture');
+    const motion = new GlobeMotion(canvas, () => 150, () => undefined, true, grip);
+    const hover = new GlobeHover(canvas, tooltip, motion, () => undefined);
+    const pin = { region: city, base: { x: 200, y: 200, z: -1 }, tip: { x: 200, y: 200 } };
+    const drag = (target: EventTarget, type: string, x: number, ms: number) => {
+      const event = new PointerEvent(type, { clientX: x, clientY: 200, isPrimary: true, pointerId: 1 });
+      Object.defineProperty(event, 'timeStamp', { value: ms });
+      target.dispatchEvent(event);
+    };
+    try {
+      drag(grip, 'pointerdown', 170, 0);
+      move(grip);
+      expect(hover.update([pin], 400, 400)).toBeUndefined();
+      drag(window, 'pointermove', 185, 15);
+      drag(window, 'pointermove', 200, 30);
+      drag(canvas, 'lostpointercapture', 200, 35);
+      move(grip);
+      expect(hover.update([pin], 400, 400)).toBeUndefined();
+      expect(tooltip.hidden).toBeTrue();
+      const start = motion.matrix().m31;
+      motion.advance(0.2);
+      expect(motion.matrix().m31).not.toBe(start);
+      motion.advance(3);
+      expect(hover.update([pin], 400, 400)).toBe(city);
+      expect(tooltip.hidden).toBeFalse();
+      const paused = motion.matrix().m31;
+      motion.advance(1);
+      expect(motion.matrix().m31).toBe(paused);
+      mount.dispatchEvent(new PointerEvent('pointerleave'));
+      motion.advance(0.35);
+      expect(motion.matrix().m31).toBe(paused);
+      motion.advance(0.5);
+      expect(motion.matrix().m31).not.toBe(paused);
+    } finally {
+      hover.destroy();
+      motion.destroy();
+    }
   });
 
   it('does not show a tooltip with a coarse pointer', () => {

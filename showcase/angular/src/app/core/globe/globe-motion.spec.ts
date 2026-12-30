@@ -6,15 +6,20 @@ describe('Active now globe motion', () => {
 
   beforeEach(() => {
     canvas = document.createElement('canvas');
+    document.body.append(canvas);
+    spyOn(canvas, 'getBoundingClientRect').and.returnValue(new DOMRect());
     spyOn(canvas, 'setPointerCapture');
     motion = new GlobeMotion(canvas, () => 100, () => undefined);
   });
-  afterEach(() => motion.destroy());
+  afterEach(() => {
+    motion.destroy();
+    canvas.remove();
+  });
 
-  function pointer(type: string, ms: number, clientX = 0, clientY = 0): void {
-    const event = new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX, clientY });
+  function pointer(type: string, ms: number, clientX = 0, clientY = 0, buttons = 0, target: EventTarget = canvas): void {
+    const event = new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX, clientY, buttons });
     Object.defineProperty(event, 'timeStamp', { value: ms });
-    canvas.dispatchEvent(event);
+    target.dispatchEvent(event);
   }
 
   function key(type: 'keydown' | 'keyup', value: string): void {
@@ -138,7 +143,7 @@ describe('Active now globe motion', () => {
   });
 
   it('does not fling after stillness, a short slip, or fewer than three recent samples', () => {
-    swipe([0, 12, 30], 82);
+    swipe([0, 12, 30], 126);
     expect(travel(0.5)).toBeCloseTo(0, 8);
     swipe([0, 2, 5]);
     expect(travel(0.5)).toBeCloseTo(0, 8);
@@ -151,7 +156,82 @@ describe('Active now globe motion', () => {
     expect(travel(0.5)).toBeCloseTo(0, 8);
   });
 
-  it('catches immediately and forgets the flick when capture is lost', () => {
+  for (const release of ['pointerup', 'lostpointercapture']) {
+    it(`fits the last 85 ms of motion on ${release}, including a delayed release`, () => {
+      pointer('pointerdown', 0);
+      pointer('pointermove', 40, 3);
+      pointer('pointermove', 85, 6);
+      pointer(release, 180, 6);
+      expect(travel(0.2)).toBeGreaterThan(0.1);
+      pointer('pointerdown', 300);
+      pointer('pointermove', 340, 3);
+      pointer('pointermove', 386, 6);
+      pointer(release, 387, 6);
+      expect(travel(0.2)).toBeCloseTo(0, 8);
+    });
+  }
+
+  it('coasts once when capture loss with no buttons precedes pointerup on a short flick', () => {
+    swipe([0, 10, 20], 40);
+    const ordinary = travel(1);
+    expect(ordinary).toBeGreaterThan(1);
+    pointer('pointerdown', 1100);
+    pointer('pointermove', 1115, 10);
+    pointer('pointermove', 1130, 20);
+    pointer('lostpointercapture', 1140, 20);
+    expect(motion.isDragging()).toBeFalse();
+    expect(motion.isCoastingFast()).toBeTrue();
+    pointer('pointerup', 1240, 20, 0, 0, document.body);
+    expect(travel(1)).toBeCloseTo(ordinary, 7);
+  });
+
+  it('tracks only the active pointer off the canvas after losing capture while pressed', () => {
+    pointer('pointerdown', 0);
+    pointer('lostpointercapture', 5, 0, 0, 1);
+    expect(motion.isDragging()).toBeTrue();
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, clientX: 50 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2 }));
+    expect(yaw()).toBeCloseTo(0, 8);
+    pointer('pointermove', 15, -10, 0, 1, document.body);
+    pointer('pointermove', 30, -20, 0, 1, window);
+    expect(yaw()).toBeCloseTo(Math.asin(-0.2), 7);
+    pointer('pointerup', 35, -20, 0, 0, window);
+    expect(motion.isDragging()).toBeFalse();
+    expect(travel(0.2)).toBeLessThan(-0.5);
+  });
+
+  it('stops on a real cancel or a still release after losing capture', () => {
+    for (const release of ['pointercancel', 'lostpointercapture']) {
+      pointer('pointerdown', 0);
+      pointer('pointermove', 15, 12);
+      pointer('pointermove', 30, 25);
+      if (release === 'pointercancel') {
+        pointer('lostpointercapture', 32, 25, 0, 1);
+        pointer('pointercancel', 35, 25, 0, 0, window);
+      } else {
+        pointer('lostpointercapture', 530, 25);
+      }
+      expect(travel(0.5)).toBeCloseTo(0, 8);
+    }
+  });
+
+  it('freezes tilt and longitude for the entire hover, then waits before easing forward', () => {
+    pointer('pointerdown', 0);
+    pointer('pointermove', 10, 20, 40);
+    pointer('pointerup', 200);
+    travel(1.25);
+    const tilt = motion.matrix().m23;
+    motion.setHoverPaused(true);
+    expect(travel(5)).toBe(0);
+    expect(motion.matrix().m23).toBe(tilt);
+    motion.setHoverPaused(false);
+    expect(travel(0.35)).toBeCloseTo(0, 8);
+    expect(motion.matrix().m23).toBeCloseTo(tilt, 8);
+    expect(travel(0.75)).toBeCloseTo(AUTO_SPIN * 0.75 / Math.E, 7);
+    expect(motion.matrix().m23).toBeLessThan(tilt);
+  });
+
+  it('catches immediately and discards old momentum on a still release', () => {
     swipe([0, 12, 25]);
     expect(travel(0.2)).toBeGreaterThan(0.5);
     pointer('pointerdown', 300);

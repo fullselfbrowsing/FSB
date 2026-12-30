@@ -6,15 +6,18 @@ const KEY_SPEED = 1.2;
 const INSPECT_DWELL = 0.85; // seconds
 const COAST_SETTLE = 0.25; // seconds
 const SPIN_BLEND_TAU = 0.75; // seconds
-const WINDOW_MS = 70;
+const HOVER_DWELL = 0.35; // seconds
+const WINDOW_MS = 85;
+const STILL_MS = 95;
 export const GRIP = 1.08;
 
 type Sample = { ms: number; x: number; yaw: number };
 
 function releaseSpeed(samples: Sample[], ms: number): number {
   const last = samples.at(-1);
-  if (!last || ms - last.ms > 50) return 0;
-  const recent = samples.filter(s => ms - s.ms <= WINDOW_MS);
+  if (!last || ms - last.ms > STILL_MS) return 0;
+  // The window ends at the last movement, not at a possibly delayed release.
+  const recent = samples.slice();
   const previous = recent.at(-2);
   if (previous && Math.abs(last.x - previous.x) < 3 && Math.abs(previous.x - recent[0].x) >= 12) {
     recent.pop();
@@ -48,6 +51,7 @@ export class GlobeMotion {
   private dwell = 0;
   private uprightTime = 0;
   private pointer: PointerEvent | null = null;
+  private hoverPaused = false;
   private readonly samples: Sample[] = [];
   private readonly keys = new Set<string>();
   private readonly listeners = new AbortController();
@@ -66,9 +70,6 @@ export class GlobeMotion {
       active.add(event.pointerId);
       if (this.pointer && event.pointerId !== this.pointer.pointerId) this.cancelDrag();
     }, { ...options, capture: true });
-    const forget = (event: PointerEvent) => active.delete(event.pointerId);
-    window.addEventListener('pointerup', forget, { ...options, capture: true });
-    window.addEventListener('pointercancel', forget, { ...options, capture: true });
     window.addEventListener('blur', () => {
       active.clear();
       this.cancelDrag();
@@ -88,10 +89,12 @@ export class GlobeMotion {
       this.samples.length = 0;
       this.samples.push({ ms: event.timeStamp, x: event.clientX, yaw: this.yaw });
     }, options);
-    canvas.addEventListener('pointermove', event => {
+    // Capture can end mid-gesture. Keep tracking the same pointer across the page.
+    window.addEventListener('pointermove', event => {
       let last = this.pointer;
+      if (!last || last.pointerId !== event.pointerId) return;
       const r = radius();
-      if (!last || last.pointerId !== event.pointerId || !r) return;
+      if (!r) return;
       const box = canvas.getBoundingClientRect();
       const cx = box.left + box.width / 2;
       const moves = event.getCoalescedEvents?.();
@@ -110,14 +113,16 @@ export class GlobeMotion {
       }
       this.pointer = event;
       redraw();
-    }, options);
+    }, { ...options, capture: true });
     const release = (event: PointerEvent): void => {
+      if (event.type === 'lostpointercapture' && (event.buttons & 1)) return;
+      active.delete(event.pointerId);
       if (event.pointerId !== this.pointer?.pointerId) return;
       this.pointer = null;
-      this.resume(event.type === 'pointerup' ? releaseSpeed(this.samples, event.timeStamp) : 0);
+      this.resume(event.type === 'pointercancel' ? 0 : releaseSpeed(this.samples, event.timeStamp));
     };
-    canvas.addEventListener('pointerup', release, options);
-    canvas.addEventListener('pointercancel', release, options);
+    window.addEventListener('pointerup', release, { ...options, capture: true });
+    window.addEventListener('pointercancel', release, { ...options, capture: true });
     canvas.addEventListener('lostpointercapture', release, options);
 
     canvas.addEventListener('keydown', event => {
@@ -169,16 +174,30 @@ export class GlobeMotion {
     this.pitch = MAX_PITCH * Math.tanh(Math.atanh(fraction) + angle / MAX_PITCH);
   }
 
-  private resume(speed: number): void {
+  isDragging(): boolean {
+    return this.pointer !== null;
+  }
+
+  isCoastingFast(): boolean {
+    return this.animate && Math.abs(this.speed) > 0.5;
+  }
+
+  setHoverPaused(paused: boolean): void {
+    if (paused === this.hoverPaused) return;
+    this.hoverPaused = paused;
+    if (!paused && !this.pointer && !this.keys.size) this.resume(0, HOVER_DWELL);
+  }
+
+  private resume(speed: number, dwell = INSPECT_DWELL): void {
     this.speed = speed;
     this.pitchSpeed = 0;
     this.releasePitch = this.pitch;
-    this.dwell = speed === 0 ? INSPECT_DWELL : 0;
+    this.dwell = speed === 0 ? dwell : 0;
     this.uprightTime = speed === 0 ? 0 : -COAST_SETTLE;
   }
 
   advance(dt: number): void {
-    if (!this.animate || this.pointer || this.keys.has(' ')) return;
+    if (!this.animate || this.hoverPaused || this.pointer || this.keys.has(' ')) return;
     if (this.keys.size) {
       const yawTarget = KEY_SPEED * this.direction('ArrowRight', 'ArrowLeft');
       const pitchTarget = KEY_SPEED * this.direction('ArrowDown', 'ArrowUp');

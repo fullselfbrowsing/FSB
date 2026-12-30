@@ -1,10 +1,11 @@
+import { GlobeMotion } from './globe-motion';
 import { GlobeRegion, ProjectedPoint } from './globe-visualization.types';
 
 type Point = { x: number; y: number };
 type Probe = { region: GlobeRegion; base: ProjectedPoint; tip: Point };
 
-export function closestRegion(point: Point, probes: readonly Probe[]): GlobeRegion | undefined {
-  let nearest = 22 ** 2; // squared CSS pixels, independent of canvas backing resolution
+export function closestRegion(point: Point, probes: readonly Probe[], displayed?: GlobeRegion): GlobeRegion | undefined {
+  let nearest = Infinity;
   let depth = Infinity;
   let selected: GlobeRegion | undefined;
   for (const { region, base, tip } of probes) {
@@ -16,6 +17,8 @@ export function closestRegion(point: Point, probes: readonly Probe[]): GlobeRegi
     const lengthSquared = dx * dx + dy * dy;
     const t = lengthSquared ? Math.max(0, Math.min(1, (x * dx + y * dy) / lengthSquared)) : 0;
     const distance = (x - t * dx) ** 2 + (y - t * dy) ** 2;
+    // Allow small pointer corrections without repeatedly dismissing the current label.
+    if (distance > (region === displayed ? 30 : 22) ** 2) continue;
     if (distance < nearest || (distance === nearest && base.z < depth)) {
       nearest = distance;
       depth = base.z;
@@ -31,7 +34,12 @@ export class GlobeHover {
   private displayed?: GlobeRegion;
   private positionedAt?: Point;
 
-  constructor(canvas: HTMLCanvasElement, private readonly tooltip: HTMLElement, redraw: () => void) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly tooltip: HTMLElement,
+    private readonly motion: GlobeMotion,
+    redraw: () => void
+  ) {
     const options = { signal: this.listeners.signal };
     const fine = window.matchMedia('(any-pointer: fine)');
     // The circular grip covers the canvas centre, but probe tips can reach beyond it.
@@ -43,12 +51,13 @@ export class GlobeHover {
       redraw();
     };
     mount.addEventListener('pointermove', event => {
-      if (!fine.matches || event.pointerType === 'touch' || event.buttons) return clear();
+      if (!fine.matches || event.pointerType === 'touch' || event.buttons || motion.isDragging()) return clear();
       const rect = canvas.getBoundingClientRect();
       this.point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       redraw();
     }, options);
     mount.addEventListener('pointerdown', clear, options);
+    canvas.addEventListener('keydown', clear, options);
     mount.addEventListener('pointerleave', clear, options);
     mount.addEventListener('pointercancel', clear, options);
     window.addEventListener('blur', clear, options);
@@ -60,7 +69,8 @@ export class GlobeHover {
   update(probes: readonly Probe[], width: number, height: number): GlobeRegion | undefined {
     if (!this.point) return;
     // Rotation can bring another region under a stationary pointer between events.
-    const region = closestRegion(this.point, probes);
+    const region = this.motion.isDragging() || this.motion.isCoastingFast()
+      ? undefined : closestRegion(this.point, probes, this.displayed);
     if (!region?.tooltip) {
       if (this.displayed) this.hide();
       return;
@@ -69,6 +79,7 @@ export class GlobeHover {
     if (region !== this.displayed) {
       this.tooltip.querySelector('bdi')!.textContent = region.tooltip.place;
       this.tooltip.querySelector('span')!.textContent = region.tooltip.users;
+      this.motion.setHoverPaused(true);
       this.tooltip.hidden = false;
       this.displayed = region;
     }
@@ -85,6 +96,7 @@ export class GlobeHover {
   private hide(): void {
     this.displayed = undefined;
     this.tooltip.hidden = true;
+    this.motion.setHoverPaused(false);
   }
 
   destroy(): void {

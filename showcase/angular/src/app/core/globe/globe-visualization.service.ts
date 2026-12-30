@@ -119,7 +119,7 @@ export class GlobeVisualizationService {
     let nodes = scatter(regions, random);
 
     const motion = interactive ? new GlobeMotion(canvas, () => radius, () => redrawStatic?.(), animate, grip) : null;
-    const hover = interactive && tooltip ? new GlobeHover(canvas, tooltip, () => redrawStatic?.()) : null;
+    const hover = motion && tooltip ? new GlobeHover(canvas, tooltip, motion, () => redrawStatic?.()) : null;
     let matrix: DOMMatrix | undefined;
     const project = (theta: number, phi: number, rot: number): ProjectedPoint => {
       const angle = theta + rot;
