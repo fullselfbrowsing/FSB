@@ -266,9 +266,9 @@ private struct Link: Sendable {
 
     /// Asks for the next message. Each gives one event.
     func receive() {
-        connection.receiveMessage { [happened] data, context, _, error in
-            let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
-            guard error == nil, let metadata else {
+        connection.receiveMessage { [happened] data, context, _, _ in
+            // The last message, a close, can come together with the error of a connection that is gone behind it.
+            guard let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata else {
                 happened.yield(.broken)
                 return
             }
