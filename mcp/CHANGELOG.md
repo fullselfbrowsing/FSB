@@ -25,7 +25,8 @@ All notable changes to `fsb-mcp-server` are documented in this file. Each entry 
 
 - **A failed tab or upload call says what failed.** An extension with these fixes answers `tab_unavailable` when a tab or its window is gone, `upload_not_allowed` when the browser's "Allow access to file URLs" setting is off for FSB, and `tool_failed` for any other error a tool met. They read as Tab unavailable, File access and Tool failure, with the browser's own message and the next step. Words in that message such as "not found" or "timeout" no longer decide what the failure is taken for. An older server shows the extension's message, and in most cases its next step.
 - **`SCREENSHOT_PAGE_NOT_SCRIPTABLE` is returned as it is.** `capture_screenshot` in element mode on a page that runs no script answers with this code and the advice to take a viewport screenshot. It used to say that no element matched.
-- **`execute_js` and `type_text` failures keep their own words.** The message of a script that threw, or of a field that refused the text, is passed on with the extension's next step. Words in it such as "model" or "no tab" no longer make it read as another problem.
+- **`execute_js` and `type_text` failures keep their own words.** The message of a script that threw, or of a field that refused the text, is passed on with the extension's next step. Words in it such as "model" or "no tab" no longer make it read as another problem, and neither do words on a disabled button that a script tried to click.
+- **A page cannot write a Next action.** Line breaks in a failure's message are replaced by spaces, so text a page chose stays on the Why line.
 
 - **Results without indentation.** Every success result was JSON indented by two spaces. It is now JSON without indentation, for every client and in both modes, with the same fields; recorded results come to about 17% fewer characters. Error texts are unchanged.
 

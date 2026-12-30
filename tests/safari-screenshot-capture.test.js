@@ -62,6 +62,12 @@ function pngBytes(width, height) {
 }
 const pngDataUrl = (w, h) => 'data:image/png;base64,' + Buffer.from(pngBytes(w, h)).toString('base64');
 
+// Safari's answer for a script it did not run. Chrome rejects the call; Safari
+// resolves it, with the reason beside an empty result (WebKit:
+// toInjectionResultParameters).
+const NO_ACCESS = 'Failed to execute script. Extension does not have access to this frame.';
+const notRun = (error = NO_ACCESS) => [{ result: null, frameId: 0, error }];
+
 function harness(opts = {}) {
   const view = Object.assign({ x: 0, y: 1000, width: 800, height: 600, contentWidth: 800, contentHeight: 4000 }, opts.view);
   const dpr = opts.dpr || 2;
@@ -92,7 +98,7 @@ function harness(opts = {}) {
         // opts.refuse(name, nth) picks the scripts a page will not run: nth
         // counts the calls of that name.
         const nth = calls.scripts.filter((script) => script.name === func.name).length;
-        if (opts.refuse && opts.refuse(func.name, nth)) throw new Error('Frame with ID 0 is showing error page');
+        if (opts.refuse && opts.refuse(func.name, nth)) return notRun(opts.reason);
         if (func.name === 'viewportScript') return [{ result: view }];
         if (func.name === 'elementRectScript') return [{ result: opts.elementRect === undefined ? null : opts.elementRect }];
         return [{ result: true }];
@@ -173,7 +179,7 @@ function movingTab(start, moves = {}, extra = {}) {
       const operation = func.name === 'secretFieldsInPage' ? args[0] : null;
       calls.push(operation ? func.name + ':' + operation : func.name);
       const page = PAGES[tab.page];
-      if (!page.scripts || (extra.refuse && extra.refuse(func.name))) throw new Error('Frame with ID 0 is showing error page');
+      if (!page.scripts || (extra.refuse && extra.refuse(func.name, args))) return notRun();
       if (operation === 'unmask') { tab.dotted = false; return [{ result: 1 }]; }
       if (operation) {
         // The page call does nothing in a page of another origin than its values'.
@@ -434,8 +440,10 @@ function movingTab(start, moves = {}, extra = {}) {
     const none = harness({ refuse: () => true });
     const res2 = await engine.capture({}, 7, none.options);
     passAssertEqual(res2.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE', 'a page that runs no script at all cannot be captured here');
-    passAssert(/reads its viewport/.test(res2.error) && /showing error page$/.test(res2.error), 'and the message says which script, and why');
+    passAssert(/reads its viewport/.test(res2.error) && res2.error.endsWith(NO_ACCESS), 'and the message says which script, and why');
     passAssertEqual(res2.retryable, false, 'not retryable');
+    const unborn = await engine.capture({}, 7, harness({ refuse: () => true, reason: 'Failed to execute script.' }).options);
+    passAssert(unborn.code === 'SCREENSHOT_PAGE_NOT_SCRIPTABLE' && unborn.retryable === true, 'a tab without a page yet may have one the next time');
     passAssertEqual(none.calls.captures.length, 0, 'nothing is captured');
     passAssertEqual(none.names()[none.names().length - 1], 'overlayRemoveScript', 'and the restore is still asked for');
   }
@@ -482,8 +490,21 @@ function movingTab(start, moves = {}, extra = {}) {
     const t = movingTab('a page of another site', { captureVisibleTab: ['the shop\'s error page'] });
     const res = await engine.capture({}, 7, t.options);
     passAssertEqual(res.code, 'SCREENSHOT_CAPTURE_FAILED', 'a page the tab lands on that cannot be dotted gets no screenshot');
-    passAssert(res.success === false && !res.image_data && /cannot hide the values it filled/.test(res.error), 'and the answer says why');
-    passAssertEqual(res.retryable, false, 'for good: the browser says that it is an error page');
+    passAssert(res.success === false && !res.image_data && /could not hide the values it filled/.test(res.error), 'and the answer says why');
+    passAssertEqual(res.retryable, true, 'Safari does not say that it is an error page, so the next try may find another page');
+  }
+  {
+    // A script Safari did not run comes back as an answer, not an error. Taken
+    // for a mask it would let the value through: the dots script before the
+    // picture, or the check after it.
+    const silent = (operation) => movingTab('checkout', {}, { refuse: (name, args) => name === 'secretFieldsInPage' && args[0] === operation });
+    const unmasked = silent('mask');
+    const res = await engine.capture({}, 7, unmasked.options);
+    passAssert(res.success === false && !res.image_data && res.retryable === true && unmasked.pictures.length === 0,
+      'a dots script Safari did not run gets no picture');
+    const unchecked = await engine.capture({}, 7, silent('verify').options);
+    passAssert(unchecked.success === false && !unchecked.image_data && /could not check that the values it filled stayed hidden/.test(unchecked.error),
+      'and a check Safari did not run returns none');
   }
   {
     // Two moves inside one capture: the checkout commits before the picture

@@ -299,6 +299,7 @@ async function disabledControlCases() {
   const { client, helperCalls } = loadBridgeClient({ cdp: true, pageResult: inPage, helper: async () => ({ success: true }) });
   const res = await client._handleExecuteJS({ id: 7, incognito: false }, { code }, { agentId: 'agent_a' });
   passAssert(res.success === false && res.errorCode === 'TARGET_DISABLED' && /button#send "Send"/.test(res.error || ''), 'and MCP is told which control');
+  passAssert(/^Do what the page asks for first/.test(res.recoveryHint || ''), 'and what to do next');
   passAssertEqual(helperCalls.length, 0, 'with no second run');
   const { evaluate } = loadHelper({ sendCommand: async (params) => ({ result: { value: vm.runInContext(params.expression, pageContext({})) } }) });
   const debugged = await evaluate(7, code);
@@ -316,6 +317,7 @@ async function failureCodeCases() {
   const PAGE = 'EXECUTE_JS_PAGE_UNAVAILABLE';
   const NONE = 'EXECUTE_JS_NO_RESULT';
   const RESTRICTED = 'restricted_active_tab';
+  const mayHaveRun = (result) => /^Read the page with read_page before you run it again/.test(result.recoveryHint || '');
 
   // The script's own error, as the real page function reports it.
   {
@@ -334,18 +336,54 @@ async function failureCodeCases() {
     passAssert(runtime.errorCode === SCRIPT && runtime.error === 'boom', 'and so is a thrown one');
   }
 
+  // A message that is no text is made one, so the debugger path, which looks
+  // for text, does not take a script that threw for one that worked.
+  {
+    const code = 'throw { message: { status: 500 } }';
+    const inPage = await run({ pageResult: pageFunction({})(code) });
+    const { evaluate } = loadHelper({ sendCommand: async (params) => ({ result: { value: vm.runInContext(params.expression, pageContext({})) } }) });
+    const debugged = await evaluate(7, code);
+    passAssert([inPage, debugged].every((res) => res.success === false && res.errorCode === SCRIPT && res.error === '[object Object]'),
+      'a script that throws an object with no text in it is a script error on both paths');
+  }
+
   // The browser did not inject: Chrome's own sentences for a page that cannot run a script now.
   for (const message of [
     'Frame with ID 0 is showing error page',
-    'Frame with ID 0 was removed.',
     'Frame with ID 0 is not ready',
-    'Tab containing frame with ID 0 was removed.',
     'No frame with ID: 0',
     'No tab with id: 7.'
   ]) {
     const res = await run({ executeScript: rejects(message) });
     passAssert(res.success === false && res.errorCode === PAGE, `"${message}" is a page that cannot run a script`);
     passAssertEqual(res.error, `execute_js failed: ${message}`, 'with the text it had before');
+    passAssert(!mayHaveRun(res) && /run it again/.test(res.recoveryHint), 'and the script never ran, so it may simply be run again');
+  }
+
+  // Chrome says these of a page that went away with the script in it, too: a
+  // script that sends a form and stays busy. Running it again could send twice.
+  for (const message of ['Frame with ID 0 was removed.', 'Tab containing frame with ID 0 was removed.']) {
+    const res = await run({ executeScript: rejects(message) });
+    passAssert(res.success === false && res.errorCode === NONE && res.error === `execute_js failed: ${message}`, `"${message}" does not say whether the script ran`);
+    passAssert(mayHaveRun(res), 'so the agent is told to look at the page before it runs the script again');
+  }
+
+  // Safari does not reject. It answers with the reason beside an empty result
+  // (WebKit: toInjectionResultParameters), which is no script that worked.
+  {
+    const answers = (error) => async () => [{ result: null, frameId: 0, documentId: 'd', ...(error ? { error } : {}) }];
+    const safari = (error) => run({ cdp: false, executeScript: answers(error), tabUrl: 'https://shop.example/' });
+    const noPage = await safari('Failed to execute script.');
+    passAssert(noPage.success === false && noPage.errorCode === PAGE && noPage.error === 'execute_js failed: Failed to execute script.',
+      'Safari: a tab without a page to run it in');
+    const kept = await safari('Failed to execute script. Extension does not have access to this frame.');
+    passAssert(kept.success === false && kept.errorCode === RESTRICTED && kept.currentUrl === 'https://shop.example/', 'Safari: a page FSB may not script');
+    const other = await safari('The WebContent process crashed');
+    passAssert(other.success === false && other.errorCode === NONE && mayHaveRun(other), 'Safari: any other reason leaves open whether it ran');
+    const silent = await safari();
+    passAssert(silent.success === false && silent.errorCode === NONE && mayHaveRun(silent), 'an empty result without a reason is no success either');
+    const nothing = await run({ cdp: false, pageResult: pageFunction({})('') });
+    passAssert(nothing.success === true && nothing.result === 'undefined', 'a script that returns nothing still worked');
   }
 
   // A page no extension may script keeps the code restricted pages already have.

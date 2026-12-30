@@ -57,13 +57,14 @@ is ambiguous, report that to the user and leave the action pending.
   if it does not render in the background, bring it forward before a fresh capture.
   SCREENSHOT_PAGE_NOT_SCRIPTABLE: the page runs no script (a browser error page, a
   page in mid-navigation), so the selector was never tried. Take a viewport
-  screenshot. In Safari a viewport screenshot answers this too: navigate or wait
-  first. A capture that succeeds with the warning SCREENSHOT_OVERLAYS_NOT_HIDDEN
+  screenshot, or with `retryable: true` try again once the page has loaded. In
+  Safari a viewport screenshot answers this too: navigate or wait first. A capture that succeeds with the warning SCREENSHOT_OVERLAYS_NOT_HIDDEN
   may show FSB's own overlays.
 - An `execute_js` failure: Why is the script's own message or the browser's, and Next
   action tells the cases apart. A script that threw needs fixing. An error page, or a
-  page that is not ready or gone, needs `navigate` or a wait. If FSB got nothing back,
-  read the page before running the script again.
+  page that is not ready, needs `navigate` or a wait. If FSB got nothing back, or the
+  page went away while the script was in it, the script may have run: read the page
+  before running it again. For a disabled control, do what the page asks for first.
 - A `type_text` failure that says the field did not take the text: the field kept the
   value it had. A date, time or number field takes only text in its own format. A success whose note says the page reformatted
   the text carries the value the field now holds.

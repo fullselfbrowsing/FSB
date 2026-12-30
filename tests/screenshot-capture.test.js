@@ -75,7 +75,7 @@ function harness(options = {}) {
       // refuseScript(name, nth) picks the calls: nth counts calls of that name.
       if (options.refuseScript) {
         const nth = calls.filter((call) => call[0] === 'script' && call[1] === request.func.name).length;
-        if (options.refuseScript(request.func.name, nth)) throw new Error(ERROR_PAGE);
+        if (options.refuseScript(request.func.name, nth)) throw new Error(options.refusal || ERROR_PAGE);
       }
       if (request.func.name === 'elementRectScript') {
         return [{ result: options.elementRect === undefined
@@ -366,6 +366,14 @@ test('a page that will not run the element lookup is not reported as a missing t
   const errorPage = await captureEngine.capture({ mode: 'element', selector: '#card' }, 7,
     harness({ refuseScript: () => true }).options);
   assert.equal(errorPage.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE');
+
+  // A page that is changing refuses it too, and the next one may not.
+  for (const passing of ['Frame with ID 0 was removed.', 'Frame with ID 0 is not ready', 'No frame with ID: 0', 'No document with id 5F in tab with id 7']) {
+    const changing = await captureEngine.capture({ mode: 'element', selector: '#card' }, 7,
+      harness({ refuseScript: (name) => name === 'elementRectScript', refusal: passing }).options);
+    assert.equal(changing.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE', passing);
+    assert.equal(changing.retryable, true, passing);
+  }
 
   // A lookup that ran and found nothing is still a missing target.
   const missing = await captureEngine.capture({ mode: 'element', selector: '#missing' }, 7,

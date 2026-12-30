@@ -188,6 +188,8 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   'EXECUTE_JS_PAGE_UNAVAILABLE',
   'EXECUTE_JS_NO_RESULT',
   'TEXT_NOT_ENTERED',
+  // A disabled control, named by the text the page gave it.
+  'TARGET_DISABLED',
   // A paired phone is one of the browsers. A tool that means nothing on a
   // phone is refused for a call routed to one, and nothing is sent.
   'TOOL_NOT_ON_PHONE',
@@ -939,7 +941,9 @@ export function mapFSBError(
     return { isError: true, content: [{ type: 'text', text: JSON.stringify(fsbResult) }] };
   }
 
-  const errorMsg = String(fsbResult?.error ?? '');
+  // On one line: the text may be a page's own, and a line break in it could
+  // start a "Next action" that FSB did not write.
+  const errorMsg = String(fsbResult?.error ?? '').replace(/[\r\n\u2028\u2029]+/g, ' ');
   const errorKey = resolveErrorKey(fsbResult, errorMsg);
   // A phone that is away gets words of its own, never the browser's: it has no extension to open or to check.
   const phoneText = errorKey === 'BROWSER_NOT_CONNECTED' ? phoneNotConnectedText(fsbResult) : null;
@@ -985,7 +989,7 @@ export function mapFSBError(
       isError: true,
       content: [{
         type: 'text',
-        text: `Detected: Action outcome unknown\nWhy: ${String(fsbResult.error || 'The action was dispatched but its result was not confirmed.')}\nNext action: ${nextAction}\n\n${JSON.stringify({ outcome: 'unknown', mayHaveExecuted: true })}`,
+        text: `Detected: Action outcome unknown\nWhy: ${errorMsg || 'The action was dispatched but its result was not confirmed.'}\nNext action: ${nextAction}\n\n${JSON.stringify({ outcome: 'unknown', mayHaveExecuted: true })}`,
       }],
     };
   }

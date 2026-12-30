@@ -689,9 +689,9 @@ test('a capability call that failed says what the site answered, or what FSB tur
   await call('mcp:capabilities-invoke', { slug: 'slack.post_message' }, slack);
   await autopilot('invoke_capability', { slug: 'slack.post_message' }, { capability: slack });
   assert.deepEqual(brief(), ['browser_action / capability / site_error / mcp', 'browser_action / capability / site_error / autopilot']);
-  // Words in place of the code say nothing, FSB's own sentences among them:
-  // a site's API may answer "Element not found".
-  for (const words of ['Element not found: #' + secret, 'No tab with id: 5.', 'RECIPE_' + secret, 'RECIPE_CAPTURE_BUSY', secret]) {
+  // Words in place of the code say nothing, FSB's own sentences and codes
+  // among them: a site's API may answer "Element not found".
+  for (const words of ['Element not found: #' + secret, 'No tab with id: 5.', 'TAB_NOT_OWNED', 'payment failed: No tab with id: 5.', 'RECIPE_' + secret, 'RECIPE_CAPTURE_BUSY', secret]) {
     await call('mcp:capabilities-invoke', {}, { success: false, code: 'RECIPE_' + secret, errorCode: 'RECIPE_' + secret, error: words });
     await autopilot('invoke_capability', {}, { capability: { success: false, code: 'RECIPE_' + secret, errorCode: 'RECIPE_' + secret, error: words } });
     assert.deepEqual(brief(), ['mcp', 'autopilot'].map(surface => 'browser_action / capability / unknown / ' + surface));

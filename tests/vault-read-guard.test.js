@@ -1086,6 +1086,7 @@ async function checkCaptureMasking() {
             const nth = calls.filter((call) => call && call.name === request.func.name).length;
             if (extra.refuse(request.func.name, nth)) throw new Error(ERROR_PAGE);
           }
+          if (extra && extra.answers && request.func.name === 'secretFieldsInPage' && request.args[0] in extra.answers) return extra.answers[request.args[0]];
           if (extra && extra.maskError && request.func.name === 'secretFieldsInPage' && request.args[0] === 'mask') throw new Error(extra.maskError);
           if (request.func.name === 'secretFieldsInPage' && request.args[0] === 'verify') {
             if (extra && extra.verifyError) throw new Error(extra.verifyError);
@@ -1143,6 +1144,20 @@ async function checkCaptureMasking() {
   const unchecked = await capture(masked, { verifyError: 'Frame with ID 0 was removed.' });
   check(unchecked.result.success === false && unchecked.result.code === 'SCREENSHOT_CAPTURE_FAILED' && !unchecked.result.image_data,
     'a page that cannot be checked after the picture gets no screenshot either');
+  // An answer that is no count: Safari's for a script it did not run (the
+  // reason beside an empty result), an empty one, and none at all.
+  for (const [label, answer] of [
+    ['a reason', [{ result: null, frameId: 0, error: 'Failed to execute script. Extension does not have access to this frame.' }]],
+    ['an empty result', [{ result: null }]],
+    ['no result', []],
+  ]) {
+    const undotted = await capture(masked, { answers: { mask: answer } });
+    check(undotted.result.success === false && undotted.result.retryable === true && !undotted.result.image_data && !undotted.calls.includes('Page.captureScreenshot'),
+      'the dots script answered with ' + label + ': it did not finish, so no picture is taken');
+    const undone = await capture(masked, { answers: { verify: answer } });
+    check(undone.result.success === false && undone.result.retryable === true && !undone.result.image_data,
+      'the check after the picture answered with ' + label + ': the picture is not returned');
+  }
   const restricted = await capture(masked, { maskError: 'Cannot access a chrome:// URL' });
   check(restricted.result.success === true, 'a page Chrome keeps scripts off (where FSB filled nothing) is captured as before');
 

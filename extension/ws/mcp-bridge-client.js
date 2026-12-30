@@ -190,14 +190,16 @@ function isPlainMcpClientInventory(value) {
     && Object.prototype.toString.call(value) === '[object Object]';
 }
 
-// Chrome's own sentences for a script it did not inject, matched by their
-// fixed start; the id or URL inside is never read. The first set is a page
-// that cannot take a script now: a browser error page, or a frame or tab that
-// is gone or not ready, as when a navigation replaces the document. The second
-// is a page no extension may script (chrome://, the Web Store, a site the
-// user or a policy keeps extensions off).
-const EXECUTE_JS_PAGE_UNAVAILABLE_ERRORS = /^(?:Frame with ID -?\d+ (?:is showing error page|is not ready|was removed)|Tab containing frame with ID -?\d+ was removed|No frame with ID: |No tab with id: )/;
-const EXECUTE_JS_RESTRICTED_PAGE_ERRORS = /^(?:Cannot access |The extensions gallery cannot be scripted|The New Tab Page cannot be scripted|This page cannot be scripted)/;
+// The browser's own sentences for a script it never sent to the page, matched
+// by their fixed start; the id or URL inside is never read. The first set is a
+// page that cannot take a script now: a browser error page, or a frame or tab
+// that is not there or not ready. The second is a page no extension may script
+// (chrome://, the Web Store, a site the user or a policy keeps extensions
+// off). "Failed to execute script." is Safari's. "Frame with ID 0 was removed."
+// is in neither: Chrome also says it of a page that went away with the script
+// already running in it.
+const EXECUTE_JS_PAGE_UNAVAILABLE_ERRORS = /^(?:Frame with ID -?\d+ (?:is showing error page|is not ready)|No frame with ID: |No tab with id: |Failed to execute script\.$)/;
+const EXECUTE_JS_RESTRICTED_PAGE_ERRORS = /^(?:Cannot access |The extensions gallery cannot be scripted|The New Tab Page cannot be scripted|This page cannot be scripted|Failed to execute script\. Extension does not have access )/;
 
 /**
  * The code of an execute_js call whose injection the browser refused or lost.
@@ -218,7 +220,7 @@ function executeJsInjectionFailureCode(message) {
 const EXECUTE_JS_FAILURE_HINTS = {
   EXECUTE_JS_SCRIPT_ERROR: 'Fix the script, then run it again. Anything it did before the error stays done.',
   EXECUTE_JS_PAGE_UNAVAILABLE: 'Navigate the tab, or wait until its page has loaded, then run it again. If the tab is gone, call list_tabs.',
-  EXECUTE_JS_NO_RESULT: 'Read the page with read_page before you run it again, because the script may have run.'
+  EXECUTE_JS_NO_RESULT: 'Read the page with read_page before you run it again, because the script may have run. If the tab is gone, call list_tabs.'
 };
 
 function withExecuteJsHint(result) {
@@ -3114,25 +3116,28 @@ class MCPBridgeClient {
 
       // chrome.scripting.executeScript returns an array of InjectionResult
       const injectionResult = results && results[0];
-      if (!injectionResult) {
+      const resultValue = injectionResult && injectionResult.result;
+      if (!resultValue) {
+        // The page function always answers with an object, so it did not
+        // finish. Safari says why beside the empty result; Chrome rejects.
+        const reason = injectionResult && injectionResult.error;
+        if (typeof reason === 'string' && reason) throw new Error(reason);
         return withExecuteJsHint({ success: false, errorCode: 'EXECUTE_JS_NO_RESULT', error: 'No result from script execution' });
       }
-
-      const resultValue = injectionResult.result;
-      if (resultValue && resultValue.blockedByPolicy) {
+      if (resultValue.blockedByPolicy) {
         return this._executeJsPastPagePolicy(tab, code, resultValue.error, routeParams);
       }
-      if (resultValue && Array.isArray(resultValue.blocked) && resultValue.blocked.length > 0) {
+      if (Array.isArray(resultValue.blocked) && resultValue.blocked.length > 0) {
         return blockedPageScriptResult(resultValue);
       }
-      if (resultValue && resultValue.error) {
+      if (resultValue.error) {
         // The code threw or did not compile. Its message is passed on as it is.
         return withExecuteJsHint({ success: false, errorCode: 'EXECUTE_JS_SCRIPT_ERROR', error: resultValue.error });
       }
 
       return {
         success: true,
-        result: resultValue ? resultValue.value : 'undefined',
+        result: resultValue.value,
         tool: 'execute_js',
       };
     } catch (err) {

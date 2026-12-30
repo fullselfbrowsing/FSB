@@ -43,12 +43,17 @@
     throw new ScreenshotError(code, message, options);
   }
 
+  // Refusals of a page that is changing, which the next page may not repeat.
+  // "Failed to execute script." is Safari's, for a tab without a page yet.
+  const PASSING_REFUSAL = /\b(?:was removed|is not ready|no (?:frame|document) with id)\b|^Failed to execute script\.$/i;
+
   // The page refused a script this capture cannot do without. That says
   // nothing about what the caller asked for, a selector included.
   const LOOKUP_REFUSED = 'The page would not run the element lookup, so the selector was never tried. Take a viewport screenshot instead.';
   const VIEWPORT_REFUSED = 'The page would not run the script that reads its viewport, and this browser cannot take a screenshot without it.';
   function failNotScriptable(message, error) {
-    fail('SCREENSHOT_PAGE_NOT_SCRIPTABLE', `${message} Reason: ${error && error.message ? error.message : String(error)}`, { cause: error });
+    const reason = error && error.message ? error.message : String(error);
+    fail('SCREENSHOT_PAGE_NOT_SCRIPTABLE', `${message} Reason: ${reason}`, { retryable: PASSING_REFUSAL.test(reason), cause: error });
   }
 
   function own(object, key) {
@@ -156,8 +161,12 @@
     return params;
   }
 
+  // Throws for a script the page did not run. Chrome rejects the call for one;
+  // Safari answers it, with the reason beside an empty result.
   function scriptResult(results) {
-    return Array.isArray(results) && results[0] ? results[0].result : undefined;
+    const first = Array.isArray(results) ? results[0] : null;
+    if (first && typeof first.error === 'string' && first.error) throw new Error(first.error);
+    return first ? first.result : undefined;
   }
 
   async function executeScript(scripting, tabId, func, args = []) {

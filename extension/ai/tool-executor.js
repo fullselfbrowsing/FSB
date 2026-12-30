@@ -126,7 +126,7 @@ function autopilotTriggerHadEffect(toolName, response) {
  */
 function fsbRunGuardedPageScript(__fsbCode, __fsbMode, __fsbCompiled) {
   function __fsbDescribe(error) {
-    var message = (error && error.message) || String(error);
+    var message = String((error && error.message) || error);
     if (/Trusted ?Type/i.test(message)) {
       return message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.';
     }
@@ -457,6 +457,7 @@ function blockedPageScriptResult(value) {
     tool: 'execute_js',
     errorCode: 'TARGET_DISABLED',
     error: describeBlockedPageActivations(value.blocked),
+    recoveryHint: 'Do what the page asks for first, such as filling its required fields, and wait until the control is enabled.',
     blocked: value.blocked,
     result: value.error ? undefined : value.value
   };
