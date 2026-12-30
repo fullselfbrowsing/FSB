@@ -346,6 +346,30 @@ test('a command that was lost with its connection is sent again under its id', a
   }
 });
 
+test('the time of a step that is sent again counts from then', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'act_series', timeout_s: 14 }] });
+  let isLost = true;
+  const runner = await sitting.runner({
+    answers: {
+      async act_series(_command, own) {
+        if (!isLost) {
+          await pause(8000);
+          return {};
+        }
+        isLost = false;
+        own.received.pop(); // It went into a dead connection and never came.
+        await pause(8000);
+        own.drop();
+        await own.dial();
+        return null;
+      },
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), ['hello value', 'hello value', 'act_series value']);
+  assert.deepEqual(runner.names(), ['act_series']);
+});
+
 test('a command is not sent again to a runner that has lost its place', async (t) => {
   const sitting = await startSitting(t, { script: [ICON, { cmd: 'read_series', timeout_s: 8 }, { cmd: 'evidence' }] });
   const first = await sitting.runner({ answers: { read_series: null } }).dial();

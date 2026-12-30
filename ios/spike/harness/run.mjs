@@ -343,7 +343,7 @@ class Sitting {
   async command(step) {
     this.lastId += 1;
     const home = { cmd: step.cmd, row: step.row ?? COMMANDS[step.cmd].row, part: step.part ?? COMMANDS[step.cmd].part };
-    const current = { id: this.lastId, home, args: step.args ?? {}, runner: null, heardAt: null, answer: null };
+    const current = { id: this.lastId, home, args: step.args ?? {}, runner: null, sentAt: null, heardAt: null, answer: null };
     this.step = current;
     try {
       this.settle();
@@ -354,7 +354,7 @@ class Sitting {
         const lostAt = () => (step.cmd === 'long_run' ? Infinity : this.lostAt(current.runner));
         // A stop ends the step like a silence: its line tells the next harness where a late answer belongs.
         const isOver = () => current.answer !== null || this.signal.aborted;
-        await this.until(isOver, () => Math.min(current.heardAt + timeoutMs, lostAt()));
+        await this.until(isOver, () => Math.min((current.heardAt ?? current.sentAt) + timeoutMs, lostAt()));
       }
       if (current.answer === null) this.unanswered(current, isSent);
       else this.answered(current, step.expect ?? []);
@@ -385,13 +385,15 @@ class Sitting {
         continue;
       }
       this.homes.set(`${runner.run} ${id}`, home);
-      Object.assign(current, { runner, heardAt: Date.now() });
+      current.runner = runner;
       if (MAY_END_THE_RUNNER.includes(home.cmd)) runner.mayHaveEnded = true;
       return true;
     }
   }
 
-  sendStep({ id, home, args }) {
+  sendStep(current) {
+    const { id, home, args } = current;
+    current.sentAt = Date.now();
     return this.server.send({ id, cmd: home.cmd, args });
   }
 
@@ -462,8 +464,9 @@ class Sitting {
     if (this.openWait) this.judgeRunning(runner);
     else if (this.step) {
       this.settle();
-      // The step in hand may have gone into a connection that was dead already. A runner does nothing twice for one id.
-      if (runner === this.runner && runner === this.step.runner && this.step.answer === null) this.sendStep(this.step);
+      // A step with no line yet may have gone into a connection that was dead already. Its time starts again, and a runner
+      // does nothing twice for one id.
+      if (runner === this.runner && runner === this.step.runner && this.step.heardAt === null) this.sendStep(this.step);
     }
   }
 
