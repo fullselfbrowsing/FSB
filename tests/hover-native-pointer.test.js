@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const actions = fs.readFileSync(path.join(__dirname, '../extension/content/actions.js'), 'utf8');
 const hoverStart = actions.indexOf('  hover: async (params) => {');
@@ -22,7 +23,7 @@ const hoverEnd = actions.indexOf('  // Select dropdown option with verification'
 assert(hoverStart >= 0 && hoverEnd > hoverStart, 'hover action found in actions.js');
 const hoverSource = actions.slice(hoverStart, hoverEnd);
 
-const background = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+const background = readWorkerSource();
 const moveStart = background.indexOf('async function handleCDPMouseMoveUnlocked(');
 const moveEnd = background.indexOf('/**\n * Handle CDP-based mouse click and hold', moveStart);
 assert(moveStart >= 0 && moveEnd > moveStart, 'native pointer move handler found in background.js');

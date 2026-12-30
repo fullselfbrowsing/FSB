@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -688,7 +689,7 @@ async function testOrphanTabsCanBeListedClosedAndTakenOver() {
 // becomes the user's.
 async function testBackgroundKeepsOrphanChromeBringsForward() {
   console.log('\n--- background: an orphan Chrome brings forward after a close stays an orphan ---');
-  const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const source = readWorkerSource();
   const start = source.indexOf('// An orphan (a tab an agent opened and then left) becomes the user\'s once the');
   const end = source.indexOf('// Send periodic heartbeats to keep port connections validated', start);
   check(start !== -1 && end > start, 'background.js orphan listener block found');

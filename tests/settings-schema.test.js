@@ -18,6 +18,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const CONFIG_PATH = path.join(__dirname, '..', 'extension', 'config', 'config.js');
 const CONFIG_SOURCE = fs.readFileSync(CONFIG_PATH, 'utf8');
@@ -2053,7 +2054,7 @@ async function runAsyncChecks() {
     'extension/_locales/en/messages.json']) {
     check(!/2captcha|solveCaptcha|captchaApiKey|captchaSolver/i.test(read(rel)), `${rel} has no 2Captcha solver left`);
   }
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   check(!/https:\/\/2captcha\.com|handleSolveCaptcha|TWOCAPTCHA_ERRORS|'solveCaptcha'/.test(background),
     'background.js no longer relays CAPTCHAs to 2captcha.com');
   const purgeStart = background.indexOf('const RETIRED_CAPTCHA_STORAGE_KEYS');

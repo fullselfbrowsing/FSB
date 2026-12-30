@@ -14,8 +14,9 @@ const path = require('path');
 const vm = require('vm');
 
 const DelegationTabSeed = require('../extension/utils/delegation-tab-seed.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
-const backgroundSource = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+const backgroundSource = readWorkerSource();
 
 let passed = 0;
 let failed = 0;

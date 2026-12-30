@@ -10,6 +10,7 @@ const { spawnSync } = require('child_process');
 const vm = require('vm');
 
 const locale = require('../extension/utils/ui-locale.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 const root = path.join(__dirname, '..');
 
 let passed = 0;
@@ -165,7 +166,7 @@ check(!source.includes('document.cookie'), 'resolver does not read document.cook
 
 // Nothing in the service worker translates, so it does not load the module.
 // Content scripts do, right before the overlay that uses it.
-const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+const background = readWorkerSource();
 check(!background.includes("importScripts('utils/ui-locale.js')"), 'the service worker does not load ui-locale.js');
 const contentScriptOrder = /'utils\/ui-locale\.js',\s*'content\/visual-feedback\.js'/;
 check(contentScriptOrder.test(background),
@@ -972,7 +973,7 @@ function extractNamedFunction(source, name) {
   vm.runInContext(fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8'), sandbox);
   const shipped = sandbox.fsbUiLocale;
   const optionsSource = fs.readFileSync(path.join(root, 'extension/ui/options.js'), 'utf8');
-  const backgroundSource = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const codesSource = backgroundSource.match(/const FSB_AGENT_CONNECTION_FAILURE_CODES = Object\.freeze\(\{[\s\S]*?\}\);/)[0];
   const providerLabels = { 'claude-code': 'Claude Code', 'grok-build': 'Grok Build' };
   const bg = {

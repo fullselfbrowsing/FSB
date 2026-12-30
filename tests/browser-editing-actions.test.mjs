@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { fsbRunGuardedPageScript, blockedPageScriptResult } from '../extension/ai/tool-executor.js';
+import { readWorkerSource } from './helpers/worker-source.js';
 
 // Node 20 has no global WebSocket; reuse the mcp package's ws client there.
 const WebSocketClient = globalThis.WebSocket
@@ -544,7 +545,7 @@ test('recording playback reads keyframes from the parts store, and recordings st
 // Runs the extension's CDP text path against the fixture tab: the injected
 // target lookup goes through Runtime.evaluate, Input commands over the socket.
 function loadCdpTextInsertion(ws, edit = source => source) {
-  const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf('async function prepareCdpTextTarget(');
   const end = background.indexOf('\nasync function handleCDPInsertTextUnlocked', start);
   const input = [];
@@ -1037,7 +1038,7 @@ test('execute_js runs code on a strict-CSP page through the debugger', { skip: !
     assert.equal(refused.blockedByPolicy, true, JSON.stringify(refused));
     assert.match(refused.error, /unsafe-eval/);
 
-    const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const background = readWorkerSource();
     const helperStart = background.indexOf('const EXECUTE_JS_DEBUGGER_TIMEOUT_MS');
     const helperEnd = background.indexOf('\n}\n', background.indexOf('async function evaluateExecuteJsWithDebugger(', helperStart)) + 3;
     const context = vm.createContext({
@@ -1875,7 +1876,7 @@ test('drag_drop fails plainly when nothing was delivered, and rejects what it ca
 test('Chrome can recover a hung renderer over an established debugger session', { skip: !chrome }, async () => {
   const { ws, close } = await openFixture('nested-text-editor.html');
   try {
-    const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const background = readWorkerSource();
     const start = background.indexOf('async function recoverStalledTabNavigation(');
     const end = background.indexOf('\nasync function requireForegroundNativeInput', start);
     const recover = vm.runInNewContext(`${background.slice(start, end)}\nrecoverStalledTabNavigation`, {
@@ -1908,7 +1909,7 @@ test('Chrome recovery stays bounded when attaching to an already-hung renderer',
   let recoverySocket;
   let released = false;
   try {
-    const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const background = readWorkerSource();
     const start = background.indexOf('async function recoverStalledTabNavigation(');
     const end = background.indexOf('\nasync function requireForegroundNativeInput', start);
     const recover = vm.runInNewContext(`${background.slice(start, end)}\nrecoverStalledTabNavigation`, {
@@ -1967,7 +1968,7 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
       'utils/keyboard-emulator.js', 'utils/screenshot-capture.js', 'ws/mcp-tool-dispatcher.js']) {
       cpSync(new URL('../extension/' + file, import.meta.url), join(extensionDir, file));
     }
-    const source = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const source = readWorkerSource();
     const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
     const workerSource = `
       importScripts('utils/cdp-lease.js', 'utils/debugger-sessions.js', 'utils/agent-registry.js', 'utils/keyboard-emulator.js', 'utils/screenshot-capture.js', 'ws/mcp-tool-dispatcher.js');
@@ -2367,7 +2368,7 @@ test('the live pill docks at six positions, opens into the bar and saves only co
 
     // Use the service worker's actual routing wrapper around a native click
     // at Stop's coordinates. The document under the pill should receive it.
-    const background = read('background.js');
+    const background = readWorkerSource();
     const start = background.indexOf('async function withPagePointerInput(');
     const end = background.indexOf('async function runLegacyCdpMessageWithLease(', start);
     const route = vm.runInNewContext(background.slice(start, end) + '\nwithPagePointerInput', {

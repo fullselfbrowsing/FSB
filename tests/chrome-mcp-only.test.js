@@ -23,6 +23,7 @@ const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const test = require('node:test');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const source = file => fs.readFileSync(path.join(ROOT, 'extension', file), 'utf8');
@@ -50,7 +51,7 @@ function cut(script, signature) {
 }
 // Values built inside a vm context have that realm's prototypes; compare plain copies.
 const plain = value => JSON.parse(JSON.stringify(value));
-const background = source('background.js');
+const background = readWorkerSource();
 const dispatcher = source('ws/mcp-tool-dispatcher.js');
 
 test('each browser ships with its switch on, and off it refuses', () => {

@@ -118,7 +118,7 @@ function autopilotTriggerHadEffect(toolName, response) {
  *   (autopilot shape), or runs code with a top-level return as a function
  *   body; 'function' runs the code as a function body (MCP shape)
  * @param {Function} [__fsbCompiled] - The code already compiled, in place of
- *   __fsbCode: background.js evaluateExecuteJsWithDebugger writes it into the
+ *   __fsbCode: background/cdp-tools.js evaluateExecuteJsWithDebugger writes it into the
  *   expression it evaluates, on a page whose policy refuses to compile a string
  * @returns {Object} The caller's usual result shape, plus `blocked` when an
  *   activation was dropped, or `blockedByPolicy` when the page's policy refused
@@ -447,7 +447,7 @@ function describeBlockedPageActivations(blocked) {
 
 /**
  * MCP's execute_js result when the guard dropped an activation. The page and
- * the debugger path (background.js evaluateExecuteJsWithDebugger) share it.
+ * the debugger path (background/cdp-tools.js evaluateExecuteJsWithDebugger) share it.
  * @param {Object} value - fsbRunGuardedPageScript() result with `blocked`
  * @returns {Object}
  */
@@ -585,7 +585,7 @@ async function executeContentTool(tool, params, tabId) {
  * Dispatch a CDP-route tool via the injected cdpHandler callback.
  *
  * The executor does NOT reimplement CDP logic -- it delegates to
- * background.js executeCDPToolDirect via options.cdpHandler.
+ * background/cdp-tools.js executeCDPToolDirect via options.cdpHandler.
  *
  * @param {Object} tool - Tool definition from registry
  * @param {Object} params - Tool parameters

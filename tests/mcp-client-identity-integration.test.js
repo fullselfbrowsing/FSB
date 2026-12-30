@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const agentScopeBuildPath = path.join(repoRoot, 'mcp', 'build', 'agent-scope.js');
@@ -21,7 +22,6 @@ const providersPath = path.join(repoRoot, 'extension', 'utils', 'mcp-agent-provi
 const registryPath = path.join(repoRoot, 'extension', 'utils', 'agent-registry.js');
 const dispatcherPath = path.join(repoRoot, 'extension', 'ws', 'mcp-tool-dispatcher.js');
 const bridgeClientPath = path.join(repoRoot, 'extension', 'ws', 'mcp-bridge-client.js');
-const backgroundPath = path.join(repoRoot, 'extension', 'background.js');
 
 function clone(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -201,7 +201,7 @@ async function readCachedMcpClientsOffline(providers, registry) {
 }
 
 function loadRuntimeQueryHarness(providers, registry) {
-  const source = fs.readFileSync(backgroundPath, 'utf8');
+  const source = readWorkerSource();
   const handler = extractBetween(
     source,
     'const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {',

@@ -8,15 +8,15 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const OPTIONS_PATH = path.resolve(__dirname, '..', 'extension', 'ui', 'options.js');
 const HTML_PATH = path.resolve(__dirname, '..', 'extension', 'ui', 'control_panel.html');
 const HEADSUP_PATH = path.resolve(__dirname, '..', 'extension', 'utils', 'heads-up-controller.js');
-const BACKGROUND_PATH = path.resolve(__dirname, '..', 'extension', 'background.js');
 const options = fs.readFileSync(OPTIONS_PATH, 'utf8');
 const html = fs.readFileSync(HTML_PATH, 'utf8');
 const headsUp = fs.readFileSync(HEADSUP_PATH, 'utf8');
-const background = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+const background = readWorkerSource();
 
 let passed = 0;
 let failed = 0;

@@ -9,8 +9,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
-const background = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+const background = readWorkerSource();
 const accessibility = fs.readFileSync(path.join(__dirname, '../extension/content/accessibility.js'), 'utf8');
 
 function sliceFunction(source, signature) {

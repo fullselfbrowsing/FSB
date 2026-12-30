@@ -7,6 +7,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const redaction = require('../extension/utils/spreadsheet-record-redaction.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 const ROOT = path.resolve(__dirname, '..');
 const SENTINEL = 'PRIVATE_SHEET_SENTINEL_9f61';
 const ID = 'privateSpreadsheetIdentifier123456789';
@@ -770,7 +771,7 @@ test('unrelated records pass through unchanged', () => {
 });
 
 test('both recording hooks call the shared ingress sanitizer and fail closed for Sheets', () => {
-  const background = fs.readFileSync(path.join(ROOT, 'extension/background.js'), 'utf8');
+  const background = readWorkerSource();
   const dispatcher = fs.readFileSync(path.join(ROOT, 'extension/ws/mcp-tool-dispatcher.js'), 'utf8');
   const bridge = fs.readFileSync(path.join(ROOT, 'extension/ws/mcp-bridge-client.js'), 'utf8');
   assert.ok(background.indexOf("importScripts('utils/spreadsheet-record-redaction.js')")

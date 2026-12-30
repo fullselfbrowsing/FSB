@@ -7,15 +7,12 @@
  */
 
 const assert = require('assert');
-const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-
-const REPO_ROOT = path.resolve(__dirname, '..');
-const BACKGROUND_PATH = path.join(REPO_ROOT, 'extension', 'background.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 function extractExecuteUploadFileSource() {
-  const src = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+  const src = readWorkerSource();
   const start = src.indexOf('async function executeUploadFile');
   const end = src.indexOf('/**\n * Direct CDP tool dispatcher', start);
   assert(start >= 0, 'executeUploadFile function exists in background.js');

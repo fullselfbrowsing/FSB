@@ -10,16 +10,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const aliasesPath = path.join(repoRoot, 'extension', 'utils', 'mcp-client-aliases.js');
 const delegationProvidersPath = path.join(repoRoot, 'extension', 'utils', 'delegation-providers.js');
 const providersPath = path.join(repoRoot, 'extension', 'utils', 'mcp-agent-providers.js');
-const backgroundPath = path.join(repoRoot, 'extension', 'background.js');
 const aliasesSource = fs.readFileSync(aliasesPath, 'utf8');
 const delegationProvidersSource = fs.readFileSync(delegationProvidersPath, 'utf8');
 const providersSource = fs.readFileSync(providersPath, 'utf8');
-const backgroundSource = fs.readFileSync(backgroundPath, 'utf8');
+const backgroundSource = readWorkerSource();
 
 function clone(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));

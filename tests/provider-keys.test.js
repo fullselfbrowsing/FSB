@@ -24,6 +24,7 @@ const { webcrypto } = require('node:crypto');
 const { IDBFactory, IDBObjectStore } = require('fake-indexeddb');
 const { cutFunction } = require('./fixtures/loop-harness.js');
 const { openPanel } = require('./helpers/settings-panel-harness');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const EXTENSION = path.join(__dirname, '..', 'extension');
 const read = (file) => fs.readFileSync(path.join(EXTENSION, file), 'utf8');
@@ -214,7 +215,7 @@ test('the readable copy stays until the encrypted one is known to open', async (
 });
 
 test('the worker converts at an update and at each browser start, and logs no key', async () => {
-  const background = read('background.js');
+  const background = readWorkerSource();
   const between = (from, to) => background.slice(background.indexOf(from), background.indexOf(to, background.indexOf(from)));
   assert.match(between('chrome.runtime.onInstalled.addListener(async (details) => {', '\n});'), /\n  await encryptSavedProviderKeys\(\);/);
   assert.match(between('chrome.runtime.onStartup.addListener(async () => {', '\n});'), /\n  await encryptSavedProviderKeys\(\);/);

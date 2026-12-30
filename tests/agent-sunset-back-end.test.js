@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const RETIRED_ANNOTATION = 'DEPRECATED v0.9.45rc1';
@@ -67,13 +68,13 @@ const sourceFiles = [
 ];
 
 for (const rel of sourceFiles) {
-  const src = read(rel);
+  const src = rel === 'extension/background.js' ? readWorkerSource() : read(rel);
   if (!src.includes(RETIRED_ANNOTATION)) pass('no retired-agent annotation left in ' + rel);
   else fail('retired-agent annotation still present in ' + rel);
 }
 
 {
-  const src = read('extension/background.js');
+  const src = readWorkerSource();
   const leftovers = ['agentScheduler', 'agentManager', 'agentExecutor', 'serverSync.', 'executeAutomationTask']
     .filter((token) => src.includes(token));
   if (leftovers.length === 0) pass('background.js has no background-agent code paths');
@@ -90,7 +91,7 @@ for (const rel of sourceFiles) {
 
 // ---- Section 3: the update-time cleanup ----
 
-const bgSource = read('extension/background.js');
+const bgSource = readWorkerSource();
 
 {
   const start = bgSource.indexOf('const RETIRED_AGENT_STORAGE_KEYS');

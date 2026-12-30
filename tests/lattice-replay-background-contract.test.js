@@ -3,9 +3,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const root = path.resolve(__dirname, '..');
-const background = fs.readFileSync(path.join(root, 'extension', 'background.js'), 'utf8');
+const background = readWorkerSource();
 const controller = fs.readFileSync(path.join(root, 'extension', 'utils', 'heads-up-controller.js'), 'utf8');
 const card = fs.readFileSync(path.join(root, 'extension', 'ui', 'heads-up.js'), 'utf8');
 const visualFeedback = fs.readFileSync(path.join(root, 'extension', 'content', 'visual-feedback.js'), 'utf8');

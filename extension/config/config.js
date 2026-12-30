@@ -821,7 +821,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
     // The value a provider-group rule compares against: the stored string,
     // else the effective default (a non-string counts as absent, as in
-    // background.js fsbReadAuthoritativeProviderConfig).
+    // background/delegation.js fsbReadAuthoritativeProviderConfig).
     function currentText(key, stored) {
       if (isStored(stored, key) && typeof stored[key] === 'string') return stored[key];
       var fallback = effectiveDefault(key);

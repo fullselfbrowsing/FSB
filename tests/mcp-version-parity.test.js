@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
 const { pathToFileURL } = require('url');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -258,7 +259,7 @@ async function run() {
   const manifest = readJson('extension/manifest.json');
   const extensionVersion = manifest.version;
   const canonicalVersion = packageJson.version;
-  const backgroundSource = readText('extension/background.js');
+  const backgroundSource = readWorkerSource();
   const bridgeSource = readText('extension/ws/mcp-bridge-client.js');
   const delegationUiSpec = readText('.planning/milestones/v0.9.91-phases/61-delegation-ux-sw-eviction-persistence/61-UI-SPEC.md');
   const extProtocolSource = readText('mcp/src/ext-protocol.ts');

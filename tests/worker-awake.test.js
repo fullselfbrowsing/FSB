@@ -24,6 +24,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const FILE = path.join(ROOT, 'extension', 'utils', 'worker-awake.js');
@@ -159,7 +160,7 @@ test('a second holder keeps it going, and the last release ends it', async () =>
 });
 
 test('the worker wires it to its page ports, its running tasks and its keep-alive', () => {
-  const background = fs.readFileSync(path.join(ROOT, 'extension', 'background.js'), 'utf8');
+  const background = readWorkerSource();
   const at = background.indexOf('if (globalThis.FsbWorkerAwake) {');
   assert.ok(at > 0, 'only where the module is loaded');
   const wiring = background.slice(at, background.indexOf('\n}\n', at));

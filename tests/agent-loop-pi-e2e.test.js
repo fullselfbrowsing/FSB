@@ -29,6 +29,8 @@ const { turn, say, call, fail, hang, after } = H;
 const WIRES = ['xai', 'anthropic'];
 const PI_FILE = 'ai/agent-loop-pi.js';
 const loaders = process.env.FSB_LOADER ? [process.env.FSB_LOADER] : H.LOADERS;
+// H.readExtension('background.js') is that file alone, without the parts in extension/background/:
+// a fault is planted in one file, so the code these scenarios look for stays in it.
 const fault = process.env.FSB_PI_FAULT ? require('./tools/agent-loop-pi-faults.js').overridesFor(process.env.FSB_PI_FAULT) : null;
 const scenarios = [];
 

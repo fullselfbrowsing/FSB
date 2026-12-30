@@ -32,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -146,7 +147,7 @@ console.log('\n=== 5. only a compile the page refused is marked blockedByPolicy 
 
 // ---- the debugger path (extension/background.js) ---------------------------
 
-const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+const bg = readWorkerSource();
 const helperStart = bg.indexOf('const EXECUTE_JS_DEBUGGER_TIMEOUT_MS');
 const helperFn = bg.indexOf('async function evaluateExecuteJsWithDebugger(', helperStart);
 const helperEnd = helperFn >= 0 ? bg.indexOf('\n}\n', helperFn) + 3 : -1;

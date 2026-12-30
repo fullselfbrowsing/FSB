@@ -39,6 +39,7 @@ Google Sheets capabilities reuse an already signed-in, agent-owned spreadsheet t
 |------|------|
 | `manifest.json` | MV3 manifest, permissions, entry points, and web-accessible resources. |
 | `background.js` | Service worker for sessions, model calls, MCP bridge handling, storage, and orchestration. |
+| `background/` | Parts of the service worker. `background.js` loads each one at the line its code was cut from. |
 | `content/` | DOM analysis, action execution, messaging, lifecycle, visual feedback, and the bar. |
 | `ui/` | Control panel (including the Vault page), onboarding, the frames of the bar and of the credential sheet FSB shows on pages, and shared UI behavior. |
 | `ai/` | Provider integration, model discovery, tool registry, agent loop, transcripts, and state emitters. |

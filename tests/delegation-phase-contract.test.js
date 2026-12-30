@@ -4,6 +4,7 @@ const assert = require('assert');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const PHASE_DIR = '.planning/milestones/v0.9.91-phases/61-delegation-ux-sw-eviction-persistence';
@@ -243,6 +244,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/vault-autopilot-cards.test.js',
   'node tests/vault-no-onepassword.test.js',
   'node tests/worker-script-globals.test.js',
+  'node tests/worker-dead-code.test.js',
+  'node tests/worker-parts.test.js',
   'node tests/page-recording-store.test.js',
   'node tests/page-recorder-content.test.js',
   'node tests/page-recorder-host.test.js',
@@ -485,7 +488,8 @@ function extractFrozenTrueKeys(source, name) {
 }
 
 function hasEvidence(relativePath, pattern) {
-  return exists(relativePath) && pattern.test(read(relativePath));
+  const source = relativePath === 'extension/background.js' ? readWorkerSource : () => read(relativePath);
+  return exists(relativePath) && pattern.test(source());
 }
 
 function checkEvidence(label, rows) {
@@ -1518,7 +1522,7 @@ function runPhase63FinalContract() {
       && installRouter63.includes("from './native-host-install/index.js'")
       && installRouter63.includes("from './native-host-install/platform.js'"),
   'production import links connect only the intended host and installer leaves');
-  check(read('extension/background.js').includes("importScripts('utils/native-host-wake.js')")
+  check(readWorkerSource().includes("importScripts('utils/native-host-wake.js')")
       && read('mcp/src/diagnostics.ts').includes('collectNativeHostDoctor')
       && read('mcp/src/index.ts').includes("lines.push('Native messaging host:');"),
   'background, diagnostics, and doctor formatter retain their exact integration links');
@@ -2837,7 +2841,7 @@ for (const pattern of [
   check(!pattern.test(extensionAuthorityScope), `extension delegation has no native/shell/process authority matching ${pattern}`);
 }
 
-const startFunction = extractFunction(read('extension/background.js'), 'fsbDelegationStartCommand');
+const startFunction = extractFunction(readWorkerSource(), 'fsbDelegationStartCommand');
 check(startFunction.includes("fsbDelegationHasExactKeys(request, ['challengeId', 'task', 'type'])"),
   'start accepts only challenge id, task, and type');
 check(!/confirmed|consent\s*:|trusted\s*:/.test(startFunction),
@@ -2845,7 +2849,7 @@ check(!/confirmed|consent\s*:|trusted\s*:/.test(startFunction),
 check(!/fallback/i.test(read('extension/utils/delegation-preflight.js')),
   'provider preflight has no agent-to-API fallback');
 
-const backgroundSource = read('extension/background.js');
+const backgroundSource = readWorkerSource();
 const headsUpSource = read('extension/utils/heads-up-controller.js');
 const optionsSource = read('extension/ui/options.js');
 const setTrustFunction = extractFunction(backgroundSource, 'fsbDelegationSetTrustCommand');
@@ -3342,7 +3346,7 @@ const nativePlatformSource = read('mcp/src/native-host/platform.ts');
 const nativeDaemonSource = read('mcp/src/native-host/daemon.ts');
 const nativeInstallSource = read('mcp/src/native-host-install/index.ts');
 const nativeWakeSource = read('extension/utils/native-host-wake.js');
-const backgroundSource63 = read('extension/background.js');
+const backgroundSource63 = readWorkerSource();
 const barSource63 = read('extension/ui/heads-up.js') + read('extension/utils/heads-up-controller.js');
 const bridgeSource63 = read('extension/ws/mcp-bridge-client.js');
 
@@ -3529,7 +3533,7 @@ for (const durableEvidence of [
   check(providerStorageTests.includes(durableEvidence),
     `durable compatibility contract retains: ${durableEvidence}`);
 }
-const backgroundSource62 = read('extension/background.js');
+const backgroundSource62 = readWorkerSource();
 const backgroundCompatibilitySource = between(
   backgroundSource62,
   'let fsbMcpCompatibilityRefreshPromise = null;',

@@ -7,6 +7,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const ui = require('../extension/utils/google-sheets-ui.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 const ROOT = path.resolve(__dirname, '..');
 const ACTIONS_SOURCE = fs.readFileSync(path.join(ROOT, 'extension/content/actions.js'), 'utf8');
 
@@ -537,7 +538,7 @@ test('fixed DOM actions reject caller-supplied option values outside the typed e
 test('content action exposes only the fixed Sheets UI operations and protects value-bearing logs', () => {
   const actions = ACTIONS_SOURCE;
   const messaging = fs.readFileSync(path.join(ROOT, 'extension/content/messaging.js'), 'utf8');
-  const background = fs.readFileSync(path.join(ROOT, 'extension/background.js'), 'utf8');
+  const background = readWorkerSource();
   const legacySheetsActions = actions.slice(
     actions.indexOf('fillsheet: async'),
     actions.indexOf('dragdrop: async')
