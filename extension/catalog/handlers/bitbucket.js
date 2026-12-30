@@ -5,6 +5,7 @@
   var BITBUCKET_SERVICE = 'bitbucket.org';
   var BITBUCKET_API_BASE = BITBUCKET_ORIGIN + '/!api/2.0';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
+  var WORKSPACE_ID = /^(?:[a-z0-9_-]+|\{[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\})$/i;
 
   function schema(properties, required) {
     var out = {
@@ -125,10 +126,18 @@
     path: stringField('File path relative to repository root'),
     ref: stringField('Branch name, tag, or commit SHA')
   }, ['workspace', 'repo_slug', 'path']);
-  var SEARCH_CODE_PARAMS = schema(withPaging({
+  var SEARCH_CODE_PARAMS = schema({
     workspace: WORKSPACE,
-    search_query: stringField('Search query string')
-  }), ['workspace', 'search_query']);
+    search_query: stringField('Search term, at most 1024 characters (keep it unchanged when paging)'),
+    pagelen: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 100,
+      description: 'Maximum number of matched files per page (1 to 100, default 50)'
+    },
+    request_id: stringField('Pass back the previous response\'s request_id, together with next_cursor, to fetch the next page'),
+    next_cursor: stringField('Pass back the previous response\'s next_cursor, together with request_id, to fetch the next page')
+  }, ['workspace', 'search_query']);
 
   var CREATE_BRANCH_PARAMS = schema({
     workspace: WORKSPACE,
@@ -211,12 +220,6 @@
     return encodeURIComponent(String(value));
   }
 
-  function encodePath(value) {
-    return String(value).split('/').map(function(part) {
-      return encodeURIComponent(part);
-    }).join('/');
-  }
-
   function buildQuery(pairs) {
     var parts = [];
     for (var i = 0; i < pairs.length; i++) {
@@ -228,16 +231,16 @@
     return parts.length ? ('?' + parts.join('&')) : '';
   }
 
-  function buildGetSpec(url, raw) {
+  function buildGetSpec(url) {
     return {
       url: url,
       method: 'GET',
-      headers: raw ? { 'Accept': 'text/plain,*/*' } : { 'Accept': 'application/json' },
+      headers: { 'Accept': 'application/json' },
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
       origin: BITBUCKET_ORIGIN,
-      extract: raw ? null : '@'
+      extract: '@'
     };
   }
 
@@ -247,14 +250,6 @@
         || Object.prototype.hasOwnProperty.call(data, 'error')
         || typeof data.message === 'string'
         || Array.isArray(data.errors));
-  }
-
-  function textFromResult(result) {
-    if (!result) { return ''; }
-    if (typeof result.text === 'string') { return result.text; }
-    if (typeof result.body === 'string') { return result.body; }
-    if (typeof result.data === 'string') { return result.data; }
-    return '';
   }
 
   function guardPage(result, slug) {
@@ -280,18 +275,36 @@
     return ok ? result : fallback(slug, 'bitbucket-logged-out-or-shape-mismatch');
   }
 
-  function guardRaw(result, slug) {
-    if (!result || result.success !== true) { return result; }
-    var text = textFromResult(result);
-    var data = result.data;
-    var ok = typeof text === 'string' && text.length > 0;
-    if (!ok && data && typeof data === 'object' && looksLikeBitbucketError(data)) {
-      return fallback(slug, 'bitbucket-logged-out-or-shape-mismatch');
+  function copyOwn(source) {
+    var out = {};
+    for (var k in source) {
+      if (Object.prototype.hasOwnProperty.call(source, k)) { out[k] = source[k]; }
     }
-    return ok ? result : fallback(slug, 'bitbucket-logged-out-or-shape-mismatch');
+    return out;
   }
 
-  function readHandler(slug, params, pathBuilder, guard, raw) {
+  // /user/workspaces pages workspace_access entries ({ administrator, workspace }).
+  // Each value is flattened to its workspace object plus the administrator flag so
+  // callers keep the workspace shape; the API may omit `name`, so it defaults to ''.
+  function guardWorkspaceAccess(result, slug) {
+    var page = guardPage(result, slug);
+    if (!page || page.success !== true) { return page; }
+    var data = copyOwn(page.data);
+    data.values = [];
+    page.data.values.forEach(function(value) {
+      var ws = value && value.workspace;
+      if (!ws || typeof ws !== 'object' || Array.isArray(ws)) { return; }
+      var out = copyOwn(ws);
+      if (out.name === undefined || out.name === null) { out.name = ''; }
+      out.administrator = value.administrator === true;
+      data.values.push(out);
+    });
+    var mapped = copyOwn(page);
+    mapped.data = data;
+    return mapped;
+  }
+
+  function readHandler(slug, params, pathBuilder, guard) {
     return {
       tier: 'T1a',
       origin: BITBUCKET_ORIGIN,
@@ -302,7 +315,7 @@
           return fallback(slug, 'bitbucket-execute-bound-spec-unavailable');
         }
         var url = BITBUCKET_API_BASE + pathBuilder(args || {});
-        var res = await ctx.executeBoundSpec(buildGetSpec(url, raw), ctx.tabId);
+        var res = await ctx.executeBoundSpec(buildGetSpec(url), ctx.tabId);
         return guard(res, slug);
       }
     };
@@ -318,6 +331,214 @@
         return fallback(slug, reason);
       }
     };
+  }
+
+  var CODE_SEARCH_TERM_MAX = 1024;
+  var CODE_SEARCH_ENDPOINT = '/!api/2.0/workspaces/{{workspace}}/codesearch';
+  var CODE_SEARCH_HEADERS = Object.freeze({ Accept: 'application/json', 'Content-Type': 'application/json' });
+  var CODE_SEARCH_CSRF = Object.freeze({ from: 'cookie', selector: 'csrftoken', header: 'X-CSRFToken' });
+
+  function isPlainObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function listOf(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
+  function textOf(value) {
+    return value === undefined || value === null ? '' : String(value);
+  }
+
+  function numbersOf(value) {
+    return listOf(value).filter(function(n) { return typeof n === 'number' && Number.isFinite(n); });
+  }
+
+  // Builds the codesearch body, or returns null when the args cannot form a valid
+  // request. The URL workspace scopes the search, so the body never carries a
+  // namespace filter. Paging sends the previous response's id as request_id with
+  // its next_cursor; the server rejects a cursor without request_id.
+  function codeSearchBody(a) {
+    var term = textOf(a.search_query).trim();
+    if (!term || term.length > CODE_SEARCH_TERM_MAX) { return null; }
+    var requestId = textOf(a.request_id);
+    var nextCursor = textOf(a.next_cursor);
+    if (nextCursor && !requestId) { return null; }
+    var body = { query: { search_term: term } };
+    if (a.pagelen !== undefined && a.pagelen !== null && a.pagelen !== '') {
+      var size = Math.trunc(Number(a.pagelen));
+      // max_results must be a JSON integer from 1 to 100; a string is rejected.
+      if (Number.isFinite(size)) { body.config = { max_results: Math.min(100, Math.max(1, size)) }; }
+    }
+    if (nextCursor) {
+      body.request_id = requestId;
+      body.pagination = { next_cursor: nextCursor };
+    }
+    return body;
+  }
+
+  // Bitbucket's web app is Django-based, so a session-cookie POST may need the
+  // csrftoken cookie echoed as X-CSRFToken. The header is only added when the
+  // cookie exists.
+  function codeSearchSpec(workspace, body) {
+    return {
+      url: BITBUCKET_ORIGIN + CODE_SEARCH_ENDPOINT.replace('{{workspace}}', encodeSegment(workspace)),
+      method: 'POST',
+      headers: copyOwn(CODE_SEARCH_HEADERS),
+      body: JSON.stringify(body),
+      query: {},
+      authStrategy: 'same-origin-cookie',
+      csrfSource: CODE_SEARCH_CSRF,
+      origin: BITBUCKET_ORIGIN,
+      extract: '@'
+    };
+  }
+
+  function mapCodeSearchChunk(c) {
+    c = isPlainObject(c) ? c : {};
+    var range = isPlainObject(c.line_range) ? c.line_range : null;
+    return {
+      source_code: textOf(c.source_code),
+      line_range: range ? {
+        start: typeof range.start === 'number' ? range.start : null,
+        end: typeof range.end === 'number' ? range.end : null
+      } : null,
+      matched_line_numbers: numbersOf(c.matched_line_numbers),
+      matched_ranges: listOf(c.matched_ranges).filter(Array.isArray).map(numbersOf)
+    };
+  }
+
+  // branch_or_tag_name and is_default_branch are omitted when unknown, and
+  // language can be null; those stay null rather than guessing a value.
+  function mapCodeSearchFile(f) {
+    f = isPlainObject(f) ? f : {};
+    return {
+      path: textOf(f.path),
+      name: textOf(f.name),
+      language: typeof f.language === 'string' ? f.language : null,
+      url: textOf(f.url),
+      repository_id: textOf(f.repositoryId),
+      version: textOf(f.version),
+      branch_or_tag_name: typeof f.branch_or_tag_name === 'string' ? f.branch_or_tag_name : null,
+      is_default_branch: typeof f.is_default_branch === 'boolean' ? f.is_default_branch : null,
+      matched_chunks: listOf(f.matched_chunks).map(mapCodeSearchChunk)
+    };
+  }
+
+  function mapCodeSearchRepository(r) {
+    r = isPlainObject(r) ? r : {};
+    return { url: textOf(r.url), host: textOf(r.host), ns: textOf(r.ns), name: textOf(r.name) };
+  }
+
+  // Maps only the response fields Bitbucket documents as stable; total_count is
+  // approximate and only meaningful on the first page.
+  function guardCodeSearch(result, slug) {
+    if (!result || result.success !== true) { return result; }
+    var data = result.data;
+    if (!isPlainObject(data) || looksLikeBitbucketError(data) || !Array.isArray(data.matched_files)) {
+      return fallback(slug, 'bitbucket-logged-out-or-shape-mismatch');
+    }
+    var pagination = isPlainObject(data.pagination) ? data.pagination : {};
+    var metadata = isPlainObject(data.metadata) ? data.metadata : {};
+    var mapped = copyOwn(result);
+    mapped.data = {
+      request_id: textOf(data.id),
+      next_cursor: textOf(pagination.next_cursor),
+      has_more: pagination.has_more === true,
+      total_count: typeof metadata.total_count === 'number' && Number.isFinite(metadata.total_count)
+        ? metadata.total_count : null,
+      repositories: listOf(data.repositories).map(mapCodeSearchRepository),
+      matched_files: data.matched_files.map(mapCodeSearchFile)
+    };
+    return mapped;
+  }
+
+  // Atlassian enforces repository permissions and the workspace in the URL.
+  // Only the lexical term, page size and returned cursor pair enter the body.
+  var codeSearchContract = Object.freeze({
+    kind: 'bitbucket-code-search',
+    endpoint: CODE_SEARCH_ENDPOINT,
+    headers: CODE_SEARCH_HEADERS,
+    matches: function (recipe) {
+      var request = recipe.request;
+      var headers = request && request.header;
+      return recipe.schemaVersion === 3 && recipe.id === 'bitbucket.search_code'
+        && recipe.origin === BITBUCKET_ORIGIN && recipe.endpoint === CODE_SEARCH_ENDPOINT
+        && recipe.responseDecoder === 'bitbucket-code-search' && recipe.method === 'POST'
+        && recipe.authStrategy === 'same-origin-cookie' && !recipe.tenantFamily
+        && !recipe.sessionContext && !recipe.dashboardRead
+        && JSON.stringify(recipe.emptyAsMissing) === '["request_id","next_cursor"]'
+        && !!headers && Object.keys(request).length === 1 && Object.keys(headers).length === 2
+        && headers.Accept === CODE_SEARCH_HEADERS.Accept && headers['Content-Type'] === CODE_SEARCH_HEADERS['Content-Type'];
+    },
+    bind: function (args) {
+      var workspace = args.workspace;
+      var body = codeSearchBody(args);
+      if (typeof workspace !== 'string' || !WORKSPACE_ID.test(workspace) || !body) {
+        return null;
+      }
+      return codeSearchSpec(workspace, body);
+    },
+    decode: function (result) { return guardCodeSearch(result, 'bitbucket.search_code'); }
+  });
+
+  function codeSearchHandler(slug) {
+    return {
+      tier: 'T1a',
+      origin: BITBUCKET_ORIGIN,
+      sideEffectClass: 'read',
+      params: SEARCH_CODE_PARAMS,
+      responseContract: codeSearchContract,
+      async handle(args, ctx) {
+        var a = args || {};
+        var body = codeSearchBody(a);
+        if (!textOf(a.workspace).trim() || !body) {
+          return fallback(slug, 'bitbucket-search-code-invalid-args');
+        }
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'bitbucket-execute-bound-spec-unavailable');
+        }
+        var res = await ctx.executeBoundSpec(codeSearchSpec(a.workspace, body), ctx.tabId);
+        return guardCodeSearch(res, slug);
+      }
+    };
+  }
+
+  // Runs in the selected page. Bitbucket answers with a redirect to the diff between the two commits
+  // of the pull request, and the target keeps the repository path and names the pull request.
+  async function readPullRequestDiffInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var bootstrap = document.getElementById('bb-bootstrap');
+    var user = bootstrap && kit.parseJson(bootstrap.getAttribute('data-current-user'));
+    if (user && user.isAuthenticated === false) { return kit.failure('bitbucket-signed-out', 'RECIPE_LOGGED_OUT'); }
+
+    var id = String(kit.args.pull_request_id);
+    var repository = request.origin + '/!api/2.0/repositories/' + encodeURIComponent(kit.args.workspace)
+      + '/' + encodeURIComponent(kit.args.repo_slug);
+    var response = await kit.fetchText(repository + '/pullrequests/' + id + '/diff',
+      { headers: { Accept: 'text/plain,*/*' }, timeoutMs: 25000 });
+    if (response.status === 404 || response.status === 410) {
+      return kit.failure('bitbucket-pull-request-unavailable', 'RECIPE_HTTP_NOT_FOUND');
+    }
+    // Bitbucket documents 555 for a diff that is too large to produce in time.
+    if (response.status === 555) { return kit.failure('bitbucket-diff-too-large', 'RECIPE_RESPONSE_TOO_LARGE'); }
+    if (!response.success) { return response; }
+    if (!response.url.startsWith(repository + '/diff/') || new URL(response.url).searchParams.get('from_pullrequest_id') !== id) {
+      return kit.failure('bitbucket-diff-mismatch');
+    }
+    // A pull request without changes has an empty diff.
+    if (!/^text\/plain\b/i.test(response.contentType) || (response.text && !response.text.startsWith('diff --git '))) {
+      return kit.failure('bitbucket-diff-shape-mismatch');
+    }
+    return { success: true, status: response.status, data: { diff: response.text } };
+  }
+
+  function getPullRequestDiff(args, ctx) {
+    if (!WORKSPACE_ID.test(args.workspace) || !(WORKSPACE_ID.test(args.repo_slug) || /^(?!\.\.?$)[\w.-]+$/.test(args.repo_slug))
+        || args.pull_request_id < 1) {
+      return ctx.failure('invalid-bitbucket-pull-request', 'RECIPE_SCHEMA_INVALID');
+    }
+    return ctx.runInPage(readPullRequestDiffInPage, { args: args });
   }
 
   function repoPath(a) {
@@ -356,18 +577,47 @@
     'bitbucket.get_commit': readHandler('bitbucket.get_commit', GET_COMMIT_PARAMS, function(a) {
       return repoPath(a) + '/commit/' + encodeSegment(a.commit_hash);
     }, guardObject),
-    'bitbucket.get_file_content': readHandler('bitbucket.get_file_content', GET_FILE_CONTENT_PARAMS, function(a) {
-      return repoPath(a) + '/src/' + encodePath(a.ref || 'HEAD') + '/' + encodePath(a.path);
-    }, guardRaw, true),
+    'bitbucket.get_file_content': {
+      tier: 'T1a',
+      origin: BITBUCKET_ORIGIN,
+      sideEffectClass: 'read',
+      params: GET_FILE_CONTENT_PARAMS,
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback('bitbucket.get_file_content', 'bitbucket-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: BITBUCKET_ORIGIN, namespace: 'bitbucket', action: 'get_file_content', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'bitbucket.get_pipeline': readHandler('bitbucket.get_pipeline', PIPELINE_PARAMS, function(a) {
       return repoPath(a) + '/pipelines/' + encodeSegment(a.pipeline_uuid);
     }, guardObject),
     'bitbucket.get_pull_request': readHandler('bitbucket.get_pull_request', PULL_REQUEST_PARAMS, function(a) {
       return repoPath(a) + '/pullrequests/' + encodeSegment(a.pull_request_id);
     }, guardObject),
-    'bitbucket.get_pull_request_diff': readHandler('bitbucket.get_pull_request_diff', PULL_REQUEST_PARAMS, function(a) {
-      return repoPath(a) + '/pullrequests/' + encodeSegment(a.pull_request_id) + '/diff';
-    }, guardRaw, true),
+    'bitbucket.get_pull_request_diff': {
+      tier: 'T1a',
+      origin: BITBUCKET_ORIGIN,
+      sideEffectClass: 'read',
+      params: PULL_REQUEST_PARAMS,
+      boundRead: {
+        requests: [
+          { method: 'GET', origin: BITBUCKET_ORIGIN, path: '/!api/2.0/repositories/*/*/pullrequests/*/diff', redirect: 'follow' },
+          { method: 'GET', origin: BITBUCKET_ORIGIN, path: '/!api/2.0/repositories/*/*/diff/**' }
+        ],
+        execute: getPullRequestDiff
+      },
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback('bitbucket.get_pull_request_diff', 'bitbucket-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: BITBUCKET_ORIGIN, namespace: 'bitbucket', action: 'get_pull_request_diff', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'bitbucket.get_repository': readHandler('bitbucket.get_repository', REPOSITORY_PARAMS, function(a) {
       return repoPath(a);
     }, guardObject),
@@ -422,16 +672,15 @@
         ['page', a.page], ['pagelen', a.pagelen]
       ]);
     }, guardPage),
+    // The cross-workspace /workspaces listing is retired; /user/workspaces lists
+    // the workspaces the signed-in user can access.
     'bitbucket.list_workspaces': readHandler('bitbucket.list_workspaces', LIST_WORKSPACES_PARAMS, function(a) {
-      return '/workspaces' + buildQuery([
+      return '/user/workspaces' + buildQuery([
         ['page', a.page], ['pagelen', a.pagelen]
       ]);
-    }, guardPage),
-    'bitbucket.search_code': readHandler('bitbucket.search_code', SEARCH_CODE_PARAMS, function(a) {
-      return '/workspaces/' + encodeSegment(a.workspace) + '/search/code' + buildQuery([
-        ['search_query', a.search_query], ['page', a.page], ['pagelen', a.pagelen]
-      ]);
-    }, guardPage)
+    }, guardWorkspaceAccess),
+    // The old GET code-search route is retired; POST /codesearch replaces it.
+    'bitbucket.search_code': codeSearchHandler('bitbucket.search_code')
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

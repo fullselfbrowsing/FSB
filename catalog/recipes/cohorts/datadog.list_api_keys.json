@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.list_api_keys",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v2/api_keys",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+}

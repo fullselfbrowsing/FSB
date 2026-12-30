@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "bitbucket.get_user_profile",
+  "origin": "https://bitbucket.org",
+  "endpoint": "/!api/2.0/user",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && (contains(keys(@), 'uuid') || contains(keys(@), 'slug') || contains(keys(@), 'name') || contains(keys(@), 'id') || contains(keys(@), 'hash') || contains(keys(@), 'type'))) || `null`"
+}

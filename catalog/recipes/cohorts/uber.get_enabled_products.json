@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "uber.get_enabled_products",
+  "origin": "https://www.uber.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "uber",
+    "action": "get_enabled_products"
+  }
+}

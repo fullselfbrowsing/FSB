@@ -9,7 +9,7 @@
     "get message in discord",
     "get a message by id in discord"
   ],
-  "description": "Get a specific message by its ID from a Discord channel.",
+  "description": "Get a specific message by its ID from a Discord channel. The Discord web app (discord.com/app) must be open in the selected tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

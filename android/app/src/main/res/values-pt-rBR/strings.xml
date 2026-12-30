@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Sem computador</string>
     <string name="onboarding_voice_title">Fale com o FSB</string>
     <string name="onboarding_voice_lead">Toque na onda sonora na notificação do FSB e diga o que você quer.</string>
-    <string name="onboarding_voice_trial_text">Uso limitado, e expiram em até %1$s dias. Você não precisa de conta nem de chave.</string>
+    <string name="onboarding_voice_trial_text">Uso limitado. Você não precisa de conta nem de chave.</string>
     <string name="onboarding_voice_where">Para onde vai o que você diz</string>
     <string name="onboarding_voice_turn_on">Ativar a voz</string>
     <string name="onboarding_voice_on">A voz está ativada</string>
@@ -282,7 +282,7 @@
     <string name="player_did_more">Houve mais ações</string>
     <string name="player_did_login">Preencheu um login salvo</string>
     <string name="player_did_card">Preencheu uma forma de pagamento salva</string>
-    <string name="player_did_capability">Usou uma função aprovada do app</string>
+    <string name="player_did_capability">Usou uma função do app</string>
     <string name="player_did_send">Tocou em Enviar</string>
     <string name="player_did_chat_view">Abriu ou mudou a visualização de um chat</string>
     <string name="player_did_chat">Interagiu com um chat</string>
@@ -296,13 +296,15 @@
     <string name="safeguard_default_title">Padrão para apps que você não ajustou</string>
     <string name="safeguard_default_body">Como o agente trata um app que você não ajustou. Auto deixa que ele use o app. Desativado impede o uso até você mudar. Perguntar segura cada solicitação até você conceder.</string>
     <string name="safeguard_default_hint">Apps marcados como Sensível, como os de banco, e-mail e gerenciadores de senhas, seguem este padrão como qualquer outro. Coloque um em Desativado ou Perguntar abaixo para que o agente não o use. Apps de autenticação não seguem o padrão: começam em Desativado até você ajustá-los abaixo.</string>
+    <string name="safeguard_bypass">Ignorar permissões está ativado em Configurações: Perguntar funciona como Auto, e só Desativado impede o agente.</string>
     <string name="safeguard_pending_title">Solicitações pendentes</string>
     <string name="safeguard_pending_body">Solicitações que aguardam sua decisão. Conceder coloca o app em Auto, e o agente pode tentar de novo. Negar descarta a solicitação.</string>
     <string name="safeguard_pending_empty">Nenhuma solicitação pendente. Quando o agente pedir para usar um app em Perguntar, isso aparece aqui.</string>
     <string name="safeguard_no_longer_pending">A solicitação não está mais pendente</string>
     <string name="safeguard_apps_title">Apps</string>
     <string name="safeguard_authenticator_hint">Apps de autenticação começam em Desativado porque os códigos deles dão acesso às suas outras contas. Coloque este em Perguntar ou Auto para que o agente possa usá-lo.</string>
-    <string name="safeguard_system_hint">Tela do próprio Android. Ela não segue o padrão acima e fica em Auto até você ajustá-la aqui. Enquanto estiver em Auto, cada toque do agente aqui aguarda sua aprovação no celular.</string>
+    <string name="safeguard_system_hint">Tela do próprio Android. Ela não segue o padrão acima e fica em Auto até você ajustá-la aqui.</string>
+    <string name="safeguard_system_asks">Enquanto estiver em Auto, cada toque do agente aqui aguarda sua aprovação no celular.</string>
     <string name="safeguard_audit_title">Registro de auditoria</string>
     <string name="safeguard_audit_body">Um registro do acesso do agente neste celular: recusas, aprovações, chamadas de funções, preenchimentos do cofre e o que você concede ou nega. Nunca guarda o que foi digitado nem o que a tela mostrava.</string>
     <string name="safeguard_audit_empty">Ainda não há entradas de auditoria.</string>
@@ -396,16 +398,11 @@
     <string name="settings_trial">Créditos de cortesia</string>
     <string name="settings_trial_left">Restam %1$s</string>
     <string name="settings_trial_over">Encerrados</string>
+    <string name="settings_trial_paused">Temporariamente em pausa</string>
     <string name="settings_trial_waits">Indisponível</string>
     <string name="settings_trial_unused">Não está em uso</string>
-    <plurals name="settings_trial_days">
-        <item quantity="one">Resta %1$d dia</item>
-        <item quantity="many">Restam %1$d de dias</item>
-        <item quantity="other">Restam %1$d dias</item>
-    </plurals>
-    <string name="settings_trial_new">Seus créditos começam na primeira vez que você falar com o FSB.</string>
     <string name="settings_trial_what">Fale com o FSB sem chave de API. As tarefas usam o DeepSeek V4.1 Flash, e o Whisper Large V3 Turbo escreve o que você diz, na conta do FSB no OpenRouter.</string>
-    <string name="settings_trial_terms">Os créditos de cortesia têm uso limitado e expiram em até %1$s dias.</string>
+    <string name="settings_trial_terms">Os créditos de cortesia têm uso limitado. Quando acabarem, conecte a sua própria conta do OpenRouter para continuar.</string>
     <string name="settings_trial_data">Com os créditos de cortesia, o que você diz e o conteúdo das telas em que o FSB trabalha passam pelo servidor do FSB até o OpenRouter. O FSB não guarda nada disso, só quanto dos créditos você já usou. Com a sua própria chave, vão direto deste celular para o OpenRouter.</string>
     <string name="settings_model">Modelo</string>
     <string name="settings_voice_model">Modelo de voz</string>
@@ -469,6 +466,11 @@
     <string name="settings_models_failed">Não foi possível carregar os modelos</string>
     <string name="settings_approval">Tempo para aprovar</string>
     <string name="settings_approval_hint">Uma ação que você não aprova a tempo é recusada. Pagamentos com cartão e funções têm limites próprios.</string>
+    <string name="settings_bypass">Ignorar permissões</string>
+    <string name="settings_bypass_note">O agente age sem perguntar a você. Apps em Desativado continuam bloqueados.</string>
+    <string name="settings_bypass_ask">Deixar o agente agir sem perguntar?</string>
+    <string name="settings_bypass_hint">Envios, compras, uso de cartões salvos, exclusões, instalações e alterações de permissões e contas acontecem sem sua aprovação, mesmo em um celular que o FSB desbloqueou sozinho. Apps em Perguntar funcionam como em Auto. Apps em Desativado em Proteção continuam bloqueados.</string>
+    <string name="settings_bypass_on">Ativar</string>
     <string name="settings_screenshot">Detalhe das capturas de tela</string>
     <string name="settings_screenshot_hint">Padrão vai até 720 px no lado menor, e Mais nítido, até 1080 px. Mais nítido custa cerca do dobro de tokens em modelos que leem imagens de alta resolução.</string>
     <string name="settings_price_as">Calcular preço como</string>
@@ -978,8 +980,7 @@
     <string name="voice_why_provider">O OpenRouter não respondeu. Verifique sua conexão</string>
     <string name="voice_why_phone">Um agente pareado está usando este celular</string>
     <string name="voice_why_trial_spent">Seus créditos de cortesia acabaram. Conecte o OpenRouter no FSB</string>
-    <string name="voice_why_trial_expired">Seus créditos de cortesia expiraram. Conecte o OpenRouter no FSB</string>
-    <string name="voice_why_trial_paused">Os créditos de cortesia estão em pausa até o mês que vem. Conecte o OpenRouter no FSB</string>
+    <string name="voice_why_trial_paused">Os créditos de cortesia estão temporariamente em pausa. Conecte o OpenRouter no FSB</string>
     <string name="voice_why_trial_limit">Esta rede não pode iniciar mais créditos de cortesia hoje. Tente em outra, ou amanhã</string>
     <string name="voice_why_trial_unavailable">Os créditos de cortesia não estão disponíveis no momento</string>
     <string name="voice_why_trial_busy">Os créditos de cortesia estão sobrecarregados. Tente de novo daqui a pouco</string>

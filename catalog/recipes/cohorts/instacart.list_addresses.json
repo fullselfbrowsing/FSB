@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "instacart.list_addresses",
+  "origin": "https://www.instacart.com",
+  "endpoint": "/graphql",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "operationName": "UserAddresses",
+      "variables": "{{variables}}",
+      "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"22e6dfa5cb0c9e731bfb696f34f573c1c2e31b8191e96c2b14329c33400a0ddc\"}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "x-client-identifier": "web"
+    }
+  },
+  "responseDecoder": "storefront-get"
+}

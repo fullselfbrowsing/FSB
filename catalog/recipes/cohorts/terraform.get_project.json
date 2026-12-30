@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "terraform.get_project",
+  "origin": "https://app.terraform.io",
+  "endpoint": "/api/v2/projects/{{project_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "project_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/vnd.api+json",
+      "Content-Type": "application/vnd.api+json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+}

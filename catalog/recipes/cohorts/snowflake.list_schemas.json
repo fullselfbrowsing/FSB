@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "snowflake.list_schemas",
+  "origin": "https://app.snowflake.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "database": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "database"
+    ]
+  },
+  "pageRead": {
+    "namespace": "snowflake",
+    "action": "list_schemas"
+  }
+}

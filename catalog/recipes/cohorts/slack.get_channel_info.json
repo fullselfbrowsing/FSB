@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "slack.get_channel_info",
+  "origin": "https://app.slack.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "channel": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "channel"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "slack",
+    "action": "get_channel_info"
+  }
+}

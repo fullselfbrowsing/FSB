@@ -6,6 +6,7 @@ import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.MaskNode
 import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import com.fullselfbrowsing.phone.safety.WebAddress
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.roundToInt
@@ -23,6 +24,10 @@ data class Element(
     val checked: Boolean,
     /** A control of its own, not plain text or a list. */
     val interactive: Boolean = false,
+    /** A web link's address, as far as an agent may be given it (WebAddress); "" for everything else. */
+    val href: String = "",
+    /** A web image's or video's address, on the same terms, and that of the one picture a link holds. */
+    val src: String = "",
 ) {
     fun line(): String = buildString {
         append('`').append(ref).append(": ").append(role)
@@ -31,6 +36,10 @@ data class Element(
         if (value != null) append(" = \"").append(value).append('"')
         append('`')
     }
+
+    /** Whether this line is what stands at a point: a control or a text there. A list only holds them. */
+    fun standsAt(x: Int, y: Int): Boolean =
+        role != "list" && x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
 }
 
 /** What one pass over the windows found: the lines, the header facts, and what did not fit. */
@@ -126,8 +135,11 @@ class Projector(
         )
     }
 
-    /** Walks the shown windows once and returns every line, in screen-reading order. */
-    fun collect(fixture: Fixture, elementCap: Int = 150): Collected {
+    /**
+     * Walks the shown windows once and returns every line, in screen-reading order. [addresses]: also what a link or
+     * a picture leads to. Only the DOM snapshot prints that, and every other caller is spared the work.
+     */
+    fun collect(fixture: Fixture, elementCap: Int = 150, addresses: Boolean = false): Collected {
         val roots = fixture.nodes.map { stamp(it, fixture.packageName) }.filter { WindowFilter.keep(it) }
         refs.publish(roots)
         val shown = shownWindows(roots, fixture.windowId)
@@ -159,7 +171,7 @@ class Projector(
             otpContext: Boolean,
             windowArea: Long,
         ) {
-            if (isKeyboard(node)) {
+            if (TextNodes.isKeyboard(node)) {
                 keyboard = true
                 return
             }
@@ -176,17 +188,17 @@ class Projector(
                         // A code anywhere under a control is masked wherever that control speaks for its text.
                         val rowOtp = otp || subtreeOtp(node)
                         val mask = mask(node, rowOtp)
-                        val own = ownName(node, mask)
+                        val own = TextNodes.name(node, mask)
                         val inRow = if (clickable(node) || node.checkable) descendantTexts(node, rowOtp) else emptyList()
                         // A row at the edge of its list can show a strip of itself and none of its text.
-                        val texts = if (inRow.isEmpty() && own.isBlank() && (clickable(node) || node.checkable)) cutOffTexts(node, rowOtp) else inRow
+                        val texts = if (inRow.isEmpty() && own.isBlank() && (clickable(node) || node.checkable)) names(TextNodes.cutOff(node), rowOtp) else inRow
                         val sole = if (clickable(node)) soleCheckable(node)?.takeIf { !clickable(it) } else null
                         val candidate = ArrayList<String>()
                         fun offer(text: String) {
                             if (text.isNotBlank() && candidate.none { it.equals(text, ignoreCase = true) }) candidate.add(text)
                         }
                         offer(own)
-                        sole?.let { offer(ownName(it, mask(it, rowOtp))) }
+                        sole?.let { offer(TextNodes.name(it, mask(it, rowOtp))) }
                         texts.forEach(::offer)
                         // A row speaks for the text inside it. A container the size of a screen, a list holder, or
                         // one whose text would not fit on a line keeps its text as lines of their own.
@@ -208,6 +220,7 @@ class Projector(
                         }
                         val target = if (merged) sole!! else node
                         emit(node) {
+                            val address = if (addresses) WebAddress.of(node, secrets, rowOtp) else WebAddress.NONE
                             Element(
                                 ref = refs.assign(node),
                                 role = role(target),
@@ -219,6 +232,8 @@ class Projector(
                                 enabled = node.enabled && target.enabled,
                                 checked = target.checkable && target.checked,
                                 interactive = true,
+                                href = address.href,
+                                src = address.src,
                             )
                         }
                         if (merged) return
@@ -237,9 +252,10 @@ class Projector(
                         )
                     }
                     !consumed -> {
-                        val name = ownName(node, mask(node, otp))
+                        val name = TextNodes.name(node, mask(node, otp))
                         if (name.isNotBlank()) {
                             emit(node) {
+                                val address = if (addresses) WebAddress.of(node, secrets, otp) else WebAddress.NONE
                                 Element(
                                     ref = refs.assign(node),
                                     role = role(node),
@@ -250,6 +266,8 @@ class Projector(
                                     bounds = node.bounds,
                                     enabled = node.enabled,
                                     checked = false,
+                                    href = address.href,
+                                    src = address.src,
                                 )
                             }
                         }
@@ -313,19 +331,10 @@ class Projector(
         PasswordMask.matchesOtp(MaskNode(node.text, node.hint, node.contentDescription)) || node.children.any(::subtreeOtp)
 
     /** The names of the plain text inside a node, stopping at anything that is its own control. */
-    private fun descendantTexts(node: UiNode, otp: Boolean): List<String> {
-        val out = ArrayList<String>()
-        fun walk(parent: UiNode) {
-            for (child in parent.children) {
-                if (actionable(child) || scrolls(child) || isKeyboard(child) || !WindowFilter.keep(child)) continue
-                // A box that is not on screen can hold text that is (ScreenCapture).
-                if (child.visible) ownName(child, mask(child, otp)).takeIf { it.isNotBlank() }?.let(out::add)
-                walk(child)
-            }
-        }
-        walk(node)
-        return out
-    }
+    private fun descendantTexts(node: UiNode, otp: Boolean): List<String> = names(TextNodes.shown(node), otp)
+
+    private fun names(nodes: List<UiNode>, otp: Boolean): List<String> =
+        nodes.map { TextNodes.name(it, mask(it, otp)) }.filter { it.isNotBlank() }
 
     /**
      * The title beside an unnamed control, looked for among its siblings and then its parent's. A field's
@@ -347,7 +356,7 @@ class Projector(
                         val child = siblings[index]
                         if (!child.visible || !WindowFilter.keep(child)) continue
                         if (actionable(child) || scrolls(child) || holdsControl(child)) break
-                        val own = ownName(child, mask(child, context))
+                        val own = TextNodes.name(child, mask(child, context))
                         if (own.isNotBlank()) return own
                         descendantTexts(child, context).firstOrNull()?.let { return it }
                     }
@@ -370,14 +379,6 @@ class Projector(
 
     private fun holdsControl(node: UiNode): Boolean =
         node.children.any { it.visible && (actionable(it) || scrolls(it) || holdsControl(it)) }
-
-    private fun ownName(node: UiNode, mask: MaskNode): String {
-        return when {
-            node.editable -> mask.hint.ifBlank { mask.contentDescription }
-            node.range != null -> listOf(mask.contentDescription, mask.text).firstOrNull { it.isNotBlank() && !numeric(it) }.orEmpty()
-            else -> mask.text.ifBlank { mask.contentDescription }
-        }
-    }
 
     private fun value(node: UiNode, mask: MaskNode): String? {
         if (node.editable) {
@@ -454,11 +455,6 @@ class Projector(
         }
     }
 
-    private fun isKeyboard(node: UiNode): Boolean {
-        val blob = node.className.lowercase()
-        return blob.contains("keyboard") || blob.contains("inputmethod")
-    }
-
     /**
      * The line for what [main] holds below its lower edge (quick task 261225-rqs).
      *
@@ -475,7 +471,7 @@ class Projector(
         val inside = Collections.newSetFromMap(IdentityHashMap<UiNode, Boolean>())
         val found = ArrayList<Pair<Int, String>>()
         fun walk(node: UiNode) {
-            if (isKeyboard(node) || !WindowFilter.keep(node)) return
+            if (TextNodes.isKeyboard(node) || !WindowFilter.keep(node)) return
             inside.add(node)
             val under = !node.visible && node.bounds.top >= main.bounds.bottom &&
                 node.bounds.left < main.bounds.right && node.bounds.right > main.bounds.left
@@ -501,34 +497,15 @@ class Projector(
     private fun unseenName(node: UiNode): String? {
         fun first(at: UiNode): String {
             // Any number shaped like a code is masked, as a read of one element masks it.
-            ownName(at, mask(at, otp = true)).takeIf { it.isNotBlank() }?.let { return it }
+            TextNodes.name(at, mask(at, otp = true)).takeIf { it.isNotBlank() }?.let { return it }
             for (child in at.children) {
-                if (isKeyboard(child) || !WindowFilter.keep(child)) continue
+                if (TextNodes.isKeyboard(child) || !WindowFilter.keep(child)) continue
                 first(child).takeIf { it.isNotBlank() }?.let { return it }
             }
             return ""
         }
         // Looked at before the name is cut: a mask past the cut hides the name as well.
         return first(node).takeIf { MASKED !in it }?.let { clip(it, BELOW_NAME_CHARS) }?.takeIf { it.isNotBlank() }
-    }
-
-    /**
-     * The text inside a row that the edge of its list cut off. Such text is not visible, and its box is left with its
-     * real top and the edge as its bottom, or the other way round above the list. As [descendantTexts], it stops at a
-     * control.
-     */
-    private fun cutOffTexts(node: UiNode, otp: Boolean): List<String> {
-        val out = ArrayList<String>()
-        fun walk(parent: UiNode) {
-            for (child in parent.children) {
-                if (actionable(child) || scrolls(child) || isKeyboard(child) || !WindowFilter.keep(child)) continue
-                val cut = child.bounds.top > child.bounds.bottom || child.bounds.left > child.bounds.right
-                if (!child.visible && cut) ownName(child, mask(child, otp)).takeIf { it.isNotBlank() }?.let(out::add)
-                walk(child)
-            }
-        }
-        walk(node)
-        return out
     }
 
     /**
@@ -548,8 +525,6 @@ class Projector(
         val height = (node.bounds.bottom - node.bounds.top).coerceAtLeast(0).toLong()
         return width * height
     }
-
-    private fun numeric(value: String): Boolean = value.trim().matches(numericPattern)
 
     /**
      * A name or value on one line, without backticks or quotes that would end the line early. Text is cut
@@ -576,7 +551,6 @@ class Projector(
         private const val MASKED = "••••"
         private const val SYSTEM_UI = "com.android.systemui"
         private val whitespace = Regex("\\s+")
-        private val numericPattern = Regex("[\\d.,%\\s+-]+")
 
         internal fun clickable(node: UiNode): Boolean = node.clickable || node.longClickable
 
@@ -588,20 +562,21 @@ class Projector(
 
         /**
          * The one control inside a row, when that control is a switch, check box or radio with nothing to act
-         * on inside it. A checkable container holding its own controls is not merged into the row.
+         * on inside it. A checkable container holding its own controls is not merged into the row. Only what [counts] is
+         * looked at.
          */
-        internal fun soleCheckable(node: UiNode): UiNode? {
+        internal fun soleCheckable(node: UiNode, counts: (UiNode) -> Boolean = { it.visible }): UiNode? {
             val found = ArrayList<UiNode>()
             fun walk(parent: UiNode) {
                 for (child in parent.children) {
                     if (found.size > 1) return
-                    if (!child.visible) continue
+                    if (!counts(child)) continue
                     if (actionable(child) || scrolls(child)) found.add(child) else walk(child)
                 }
             }
             walk(node)
             val only = found.singleOrNull() ?: return null
-            fun inner(parent: UiNode): Boolean = parent.children.any { it.visible && (actionable(it) || scrolls(it) || inner(it)) }
+            fun inner(parent: UiNode): Boolean = parent.children.any { counts(it) && (actionable(it) || scrolls(it) || inner(it)) }
             return only.takeIf { it.checkable && !it.editable && !inner(it) }
         }
 

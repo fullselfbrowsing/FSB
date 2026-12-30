@@ -14,6 +14,7 @@ import { after, before, beforeEach, test } from 'node:test';
 const require = createRequire(import.meta.url);
 // Node 20 has no global WebSocket; reuse the mcp package's ws client there.
 const WebSocketClient = globalThis.WebSocket ?? require('../mcp/node_modules/ws');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const chrome = [process.env.FSB_CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -21,7 +22,7 @@ const chrome = [process.env.FSB_CHROME_BIN,
 const fixture = new URL('./fixtures/read-tools.html', import.meta.url).href;
 const layout = new URL('./fixtures/read-layout.html', import.meta.url).href;
 const extensionRoot = new URL('../extension/', import.meta.url);
-const background = readFileSync(new URL('background.js', extensionRoot), 'utf8');
+const background = readWorkerSource();
 const contentScripts = [...background.match(/const CONTENT_SCRIPT_FILES = \[([\s\S]*?)\];/)[1]
   .matchAll(/'([^']+\.js)'/g)].map(match => readFileSync(new URL(match[1], extensionRoot), 'utf8'));
 

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "discord.list_guilds",
+  "origin": "https://discord.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200
+      },
+      "before": {
+        "type": "string"
+      },
+      "after": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "discord",
+    "action": "list_guilds"
+  }
+}

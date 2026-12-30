@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.get_viewer",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "GetViewer",
+        "query": "query GetViewer { viewer { id name email displayName active admin organization { name urlKey } } }"
+      }
+    ]
+  }
+}

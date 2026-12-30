@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 3,
+  "id": "wikipedia.compare_revisions",
+  "origin": "https://en.wikipedia.org",
+  "endpoint": "/w/api.php",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "from_rev": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Source revision ID (older)"
+      },
+      "to_rev": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Target revision ID (newer)"
+      }
+    },
+    "required": [
+      "from_rev",
+      "to_rev"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "format": "json",
+      "formatversion": "2",
+      "action": "compare",
+      "fromrev": "{{from_rev}}",
+      "torev": "{{to_rev}}",
+      "prop": "diff|title|ids"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && contains(keys(@), 'compare')) || `null`"
+}

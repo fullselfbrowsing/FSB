@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_project_updates",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of results to return"
+      },
+      "after": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListProjectUpdates",
+        "query": "query ListProjectUpdates($id: String!, $first: Int, $after: String) { project(id: $id) { projectUpdates(first: $first, after: $after) { nodes { id body health createdAt updatedAt user { name displayName } } pageInfo { hasNextPage endCursor } } } }"
+      }
+    ]
+  }
+}

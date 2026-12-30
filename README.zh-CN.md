@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  扩展程序、网站和 README 均提供 14 种语言版本。<br>
+  扩展程序、网站和 README 均提供 15 种语言版本。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -71,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/zh-CN/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="FSB 的初始设置：在 Android 设置中开启 FSB，扫描智能体给出的代码，允许配对，即告完成。" width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-CN/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-CN/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/zh-CN/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/zh-CN/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-CN/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/zh-CN/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/zh-CN/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/zh-CN/android-setup-light.avif">
+    <img src="docs/assets/zh-CN/android-setup-still-light.webp" alt="FSB 的初始设置：在 Android 设置中开启 FSB，扫描智能体给出的代码，允许配对，即告完成。" width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/zh-CN/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-CN/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-CN/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/zh-CN/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/zh-CN/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-CN/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/zh-CN/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/zh-CN/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/zh-CN/android-demo-light.avif">
+    <img src="docs/assets/zh-CN/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220" hspace="8"></picture></a>
   <br>
   你的智能体在你自己的应用里点按和输入。触摸屏幕，它就会暂停。<br>
   <a href="https://full-selfbrowsing.com/zh-CN/android"><strong>获取 Android 应用</strong></a>
@@ -263,7 +264,7 @@ npx -y fsb-mcp-server@latest install --all
 
 手机是你的，所以防护措施都在手机上运行，被误导的模型无法在那里自行批准。
 
-- **重要的事由你批准。** 发送、购买、删除、安装、授予权限和账号变更，都会等你在手机上点按。
+- **重要的事由你批准。** 发送、购买、删除、安装、授予权限和账号变更，都会等你在手机上点按。只有你能免去这一步，已保存的卡片也包括在内：在设置中开启 **绕过权限**。此时只有设为“关闭”的应用仍被阻止。
 - **每个应用由你决定。** 在 **防护** 中，每个应用设为“自动”“询问”或“关闭”，你没有设置过的应用则遵循你选择的默认值。初始状态下，除身份验证器外的所有应用都是“自动”，所以如果不想让智能体接触银行、邮件和短信应用，请先把它们设为“关闭”或“询问”。设为“关闭”或“询问”的应用，其通知仍可能在通知栏中被智能体看到。
 - **终止。** 在应用或其通知中点按 **终止**，或快速按三次音量减小键。这会结束配对并关闭服务。
 - **锁定就是锁定。** 手机锁定时，需要用到手机的调用会被拒绝，智能体会得知原因。你也可以让 FSB 替它唤醒并解锁手机：在设置中开启 **允许代理唤醒手机**，它会先要求你的锁屏 PIN。

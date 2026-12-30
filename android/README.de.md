@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Die App und diese README gibt es in 14 Sprachen.<br>
+  Die App und diese README gibt es in 15 Sprachen.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <strong>Deutsch</strong> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -66,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/de/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/de/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/de/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/de/android-demo-light.avif">
+    <img src="../docs/assets/de/android-demo-still-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220">
   </picture>
 </p>
 
@@ -414,7 +415,7 @@ flowchart TB
 - **Overlay.** Die Statusanzeige, das Leuchten am Rand und die Hervorhebung der Aktionen, die du siehst, während der Agent arbeitet.
 - **Tresor.** Zugangsdaten und Karten in einer verschlüsselten KeePass-Datei (.kdbx), hinter einer PIN. Der Agent sieht Titel, Benutzernamen und die letzten vier Ziffern einer Karte, nie ein Passwort oder eine volle Nummer. [Der Tresor](docs/phone-capabilities.md#the-vault)
 - **Aufzeichnungen.** Der Tab Sitzungen spielt ab, was der Agent getan hat. Aufzeichnungen bleiben auf dem Telefon, außer du speicherst eine in deiner Galerie. [Sitzungen abspielen](docs/phone-capabilities.md#session-playback)
-- **Einstellungen.** Design, 14 Sprachen, Aufbewahrung, Freigabezeit, Datenschutzschalter und mehr. [Alle Einstellungen](docs/phone-capabilities.md#settings-in-the-app)
+- **Einstellungen.** Design, 15 Sprachen, Aufbewahrung, Freigabezeit, Datenschutzschalter und mehr. [Alle Einstellungen](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ Nur 7227 ist für dein Netzwerk offen. Der Port nimmt private Adressen an und is
 
 Das Telefon gehört dir, deshalb laufen die Schutzmaßnahmen auf dem Telefon, wo ein getäuschtes Modell sie nicht freigeben kann.
 
-- **Du gibst frei, was zählt.** Senden, Kaufen, Löschen, Installieren, Berechtigungen und Kontoänderungen warten darauf, dass du auf dem Telefon tippst.
+- **Du gibst frei, was zählt.** Senden, Kaufen, Löschen, Installieren, Berechtigungen und Kontoänderungen warten darauf, dass du auf dem Telefon tippst. Nur du kannst das aufheben, auch für gespeicherte Karten: Schalte dazu in den Einstellungen **Berechtigungen umgehen** ein. Dann bleiben nur noch Apps auf Aus gesperrt.
 - **Du entscheidest pro App.** Unter **Schutz** steht jede App auf Automatisch, Fragen oder Aus, und eine App ohne eigene Einstellung folgt dem Standard, den du wählst. Anfangs steht jede App außer Authenticator-Apps auf Automatisch. Stelle Bank, E-Mail und Nachrichten also zuerst auf Aus oder Fragen, wenn sie außen vor bleiben sollen. Eine App auf Aus oder Fragen kann dem Agenten in der Benachrichtigungsleiste trotzdem ihre Benachrichtigungen zeigen.
 - **Berühren pausiert.** Berühre den Bildschirm, und der Agent wartet, bis du **Agent fortsetzen** wählst.
 - **Beenden.** Tippe in der App oder ihrer Benachrichtigung auf **Beenden**, oder drück dreimal schnell die Leiser-Taste. Das löst die Kopplung und schaltet den Dienst aus.

@@ -394,38 +394,57 @@
     };
   }
 
-  var handlers = {
-    'walmart.search_products': readHandler(
-      'walmart.search_products',
-      SEARCH_PARAMS,
-      async function (args, ctx) {
-        var query = str(args.query).trim();
-        if (!query) { return fallback('walmart.search_products', 'walmart-invalid-query'); }
-        var page = Math.max(1, num(args.page) || 1);
-        var sort = SORT_MAP[args.sort] || 'best_match';
-        var payload = await readPage('walmart.search_products', htmlSpec('/search', [
-          ['q', query],
-          ['page', page],
-          ['sort', sort]
-        ]), ctx);
-        if (!payload || payload.success === false) { return payload; }
-        var searchResult = findSearchResult(pagePropsCandidates(payload));
-        if (!searchResult) { return fallback('walmart.search_products', 'walmart-public-html-shape-mismatch'); }
-        var stacks = list(searchResult.itemStacks);
-        var rawItems = stacks.length ? list(stacks[0] && stacks[0].items) : [];
-        var items = rawItems.map(mapSearchItem).filter(Boolean);
-        if (!items.length) { return fallback('walmart.search_products', 'walmart-public-html-shape-mismatch'); }
-        return {
-          success: true,
-          data: {
-            items: items,
-            total_results: num(searchResult.count) || items.length,
-            max_page: num(nested(searchResult, ['paginationV2', 'maxPage'])) || 1,
-            current_page: page
-          }
-        };
+  var SEARCH_SLUG = 'walmart.search_products';
+  var SEARCH_ENDPOINT = '/search';
+
+  function searchPage(args) {
+    return Math.max(1, num(args.page) || 1);
+  }
+
+  var searchContract = {
+    endpoint: SEARCH_ENDPOINT,
+    headers: { Accept: 'text/html' },
+    query: { q: '{{query}}', page: '{{page?}}', sort: '{{sort?}}' },
+    maxBytes: 4 * 1024 * 1024,
+    bind: function (args) {
+      var query = str(args.query).trim();
+      if (!query) { return null; }
+      return htmlSpec(SEARCH_ENDPOINT, [
+        ['q', query],
+        ['page', searchPage(args)],
+        ['sort', SORT_MAP[args.sort] || 'best_match']
+      ]);
+    },
+    decode: function (result, args) {
+      return decodeSearchPage(textFromResult(result, SEARCH_SLUG), args);
+    }
+  };
+
+  function decodeSearchPage(payload, args) {
+    if (!payload || payload.success === false) { return payload; }
+    var searchResult = findSearchResult(pagePropsCandidates(payload));
+    if (!searchResult) { return fallback(SEARCH_SLUG, 'walmart-public-html-shape-mismatch'); }
+    var stacks = list(searchResult.itemStacks);
+    var rawItems = stacks.length ? list(stacks[0] && stacks[0].items) : [];
+    var items = rawItems.map(mapSearchItem).filter(Boolean);
+    if (!items.length) { return fallback(SEARCH_SLUG, 'walmart-public-html-shape-mismatch'); }
+    return {
+      success: true,
+      data: {
+        items: items,
+        total_results: num(searchResult.count) || items.length,
+        max_page: num(nested(searchResult, ['paginationV2', 'maxPage'])) || 1,
+        current_page: searchPage(args)
       }
-    ),
+    };
+  }
+
+  var handlers = {
+    'walmart.search_products': readHandler(SEARCH_SLUG, SEARCH_PARAMS, async function (args, ctx) {
+      var spec = searchContract.bind(args);
+      if (!spec) { return fallback(SEARCH_SLUG, 'walmart-invalid-query'); }
+      return decodeSearchPage(await readPage(SEARCH_SLUG, spec, ctx), args);
+    }),
     'walmart.get_product': readHandler(
       'walmart.get_product',
       PRODUCT_PARAMS,
@@ -484,6 +503,8 @@
       }
     )
   };
+
+  handlers[SEARCH_SLUG].storefrontRead = searchContract;
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
       && typeof FsbCapabilityCatalog.registerHandler === 'function') {

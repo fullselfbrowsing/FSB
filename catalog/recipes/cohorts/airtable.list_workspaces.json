@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "airtable.list_workspaces",
+  "origin": "https://airtable.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "airtable",
+    "action": "list_workspaces"
+  }
+}

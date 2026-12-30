@@ -4,11 +4,9 @@
   /**
    * Steam same-origin T1 head.
    *
-   * Public Steam Store reads execute as first-party GET specs on
-   * store.steampowered.com. Account/session reads use the same first-party origin
-   * or the bounded MAIN-world page-read primitive. Wishlist, follow, ignore, and
-   * discovery-queue POST-shaped rows remain guarded fail-closed until live
-   * mutation-body UAT records Steam's sessionid/CSRF carrier and redaction proof.
+   * Steam Store reads use first-party GETs or the bounded page-read primitive.
+   * Public reviews use the anonymous Steamworks Web API. Wishlist, follow,
+   * ignore, and discovery-queue writes require live mutation-body evidence.
    */
 
   var ORIGIN = 'https://store.steampowered.com';
@@ -24,7 +22,7 @@
     count: integerSchema('Maximum number of results to return', 1, 25)
   }, ['term']);
   var REVIEWS_PARAMS = schema({
-    appid: integerSchema('Steam app ID', 1, INT_LIMIT),
+    appid: integerSchema('Steam app ID', 1, 4294967295),
     language: { type: 'string', description: 'Language filter' },
     num_per_page: integerSchema('Reviews per page', 1, 100),
     cursor: { type: 'string', description: 'Pagination cursor' },
@@ -142,13 +140,6 @@
     return { error: fallback(slug, prefix + '-empty') };
   }
 
-  async function readJson(slug, spec, ctx, prefix) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return { error: fallback(slug, 'steam-execute-bound-spec-unavailable') };
-    }
-    return resultData(await ctx.executeBoundSpec(spec, ctx.tabId), slug, prefix || 'steam');
-  }
-
   function mapPrice(raw) {
     if (!isObject(raw)) { return null; }
     return {
@@ -247,7 +238,7 @@
       written_during_early_access: bool(review && review.written_during_early_access),
       author: {
         steamid: str(author.steamid),
-        num_games_owned: num(author.num_games_owned),
+        num_games_owned: null,
         num_reviews: num(author.num_reviews),
         playtime_forever: num(author.playtime_forever),
         playtime_at_review: num(author.playtime_at_review),
@@ -256,13 +247,86 @@
     };
   }
 
+  var REVIEW_FILTERS = { all: 0, recent: 1, updated: 2 };
+  var REVIEW_TYPES = { all: 0, positive: 1, negative: 2 };
+
+  function reviewCursor(value) {
+    return typeof value === 'string' && value.length <= 2048 && !/[\u0000-\u001f\u007f]/.test(value);
+  }
+
+  function bindPublicReviews(args) {
+    if (!isObject(args) || Object.keys(args).some(function (key) { return !Object.hasOwn(REVIEWS_PARAMS.properties, key); })
+        || !Number.isInteger(args.appid) || args.appid < 1 || args.appid > REVIEWS_PARAMS.properties.appid.maximum
+        || (args.language !== undefined && typeof args.language !== 'string')) { return null; }
+    var language = (args.language || 'all').trim().toLowerCase();
+    var filter = args.filter === undefined ? 'all' : args.filter;
+    var reviewType = args.review_type === undefined ? 'all' : args.review_type;
+    var pageSize = args.num_per_page === undefined ? 20 : args.num_per_page;
+    var cursor = args.cursor === undefined ? '' : args.cursor;
+    if (!/^[a-z][a-z0-9_-]{0,31}$/.test(language) || typeof filter !== 'string' || !Object.hasOwn(REVIEW_FILTERS, filter)
+        || typeof reviewType !== 'string' || !Object.hasOwn(REVIEW_TYPES, reviewType)
+        || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100 || !reviewCursor(cursor)) { return null; }
+
+    var url = new URL('https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/');
+    url.searchParams.set('input_json', JSON.stringify({ appid: args.appid, filter: REVIEW_FILTERS[filter],
+      languages: [language], num_per_page: pageSize, cursor: cursor || '*',
+      review_type: REVIEW_TYPES[reviewType], purchase_type: 0 }));
+    return url;
+  }
+
+  function steamReviewId(value) {
+    return (typeof value === 'string' || Number.isSafeInteger(value)) && /^[1-9]\d{0,19}$/.test(String(value));
+  }
+
+  function countOrNull(value) {
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  }
+
+  function decodePublicReviews(text, args) {
+    var payload = parseJson(text);
+    var data = payload && payload.response;
+    var slug = 'steam.get_app_reviews';
+    if (!isObject(data) || payload.error || data.error || (data.cursor !== undefined && !reviewCursor(data.cursor))) {
+      return fallback(slug, 'steam-reviews-response-shape');
+    }
+    var summary = isObject(data.query_summary) ? data.query_summary : {};
+    var reviews = data.reviews === undefined && summary.num_reviews === 0 ? [] : data.reviews;
+    if (!Array.isArray(reviews) || reviews.length > (args.num_per_page || 20)
+        || (summary.num_reviews !== undefined && summary.num_reviews !== reviews.length)
+        || reviews.some(function (review) {
+          return !isObject(review) || !steamReviewId(review.recommendationid) || typeof review.review !== 'string'
+            || !isObject(review.author) || !steamReviewId(review.author.steamid);
+        })) { return fallback(slug, 'steam-reviews-response-shape'); }
+
+    return { success: true, status: 200, data: {
+      summary: {
+        total_reviews: countOrNull(summary.total_reviews),
+        total_positive: countOrNull(summary.total_positive),
+        total_negative: countOrNull(summary.total_negative),
+        review_score_desc: str(summary.review_score_desc)
+      },
+      reviews: reviews.map(mapReview),
+      cursor: reviews.length ? data.cursor || '' : ''
+    } };
+  }
+
   function normalizeAppId(value) {
     var n = Number(value);
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   }
 
-  function readHandler(slug, params, pathForArgs, mapData, prefix) {
-    return {
+  // A reviewed read also exposes its projection as a response decoder, so a
+  // bundled recipe for the same endpoint returns exactly what this handler
+  // returns. responseParams names arguments that shape only the result.
+  function readHandler(slug, params, pathForArgs, mapData, prefix, reviewed) {
+    function decode(result, args) {
+      var out = resultData(result, slug, prefix);
+      if (out.error) { return out.error; }
+      var mapped = mapData(out.data, args || {});
+      if (mapped && mapped.success === false) { return mapped; }
+      return { success: true, status: 200, data: mapped };
+    }
+    var handler = {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
@@ -270,13 +334,21 @@
       async handle(args, ctx) {
         var spec = pathForArgs(args || {});
         if (!spec) { return fallback(slug, prefix + '-invalid-args'); }
-        var out = await readJson(slug, spec, ctx, prefix);
-        if (out.error) { return out.error; }
-        var mapped = mapData(out.data, args || {});
-        if (mapped && mapped.success === false) { return mapped; }
-        return { success: true, status: 200, data: mapped };
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'steam-execute-bound-spec-unavailable');
+        }
+        return decode(await ctx.executeBoundSpec(spec, ctx.tabId), args || {});
       }
     };
+    if (reviewed) {
+      handler.responseContract = Object.freeze({
+        kind: 'steam-store',
+        endpoint: reviewed.endpoint,
+        responseParams: Object.freeze(reviewed.responseParams || []),
+        decode: decode
+      });
+    }
+    return handler;
   }
 
   function pageReadHandler(slug, params, action) {
@@ -329,7 +401,8 @@
           items: list(data && data.items).slice(0, count).map(mapSearchItem)
         };
       },
-      'steam-search'
+      'steam-search',
+      { endpoint: '/api/storesearch/', responseParams: ['count'] }
     ),
     'steam.get_app_details': readHandler(
       'steam.get_app_details',
@@ -346,7 +419,8 @@
         }
         return { app: mapAppDetails(entry.data) };
       },
-      'steam-app-details'
+      'steam-app-details',
+      { endpoint: '/api/appdetails' }
     ),
     'steam.get_featured': readHandler(
       'steam.get_featured',
@@ -360,7 +434,8 @@
           featured_linux: list(data && data.featured_linux).map(mapFeaturedGame)
         };
       },
-      'steam-featured'
+      'steam-featured',
+      { endpoint: '/api/featured/' }
     ),
     'steam.get_featured_categories': readHandler(
       'steam.get_featured_categories',
@@ -374,43 +449,17 @@
           coming_soon: mapCategory(data && data.coming_soon)
         };
       },
-      'steam-featured-categories'
+      'steam-featured-categories',
+      { endpoint: '/api/featuredcategories/' }
     ),
-    'steam.get_app_reviews': readHandler(
-      'steam.get_app_reviews',
-      REVIEWS_PARAMS,
-      function (args) {
-        var appid = normalizeAppId(args.appid);
-        return appid ? jsonSpec('/appreviews/' + encodeURIComponent(String(appid)), [
-          ['json', 1],
-          ['language', args.language || 'all'],
-          ['num_per_page', args.num_per_page || 20],
-          ['cursor', args.cursor || '*'],
-          ['filter', args.filter || 'all'],
-          ['review_type', args.review_type || 'all']
-        ]) : null;
-      },
-      function (data) {
-        var qs = isObject(data && data.query_summary) ? data.query_summary : {};
-        return {
-          summary: {
-            total_reviews: num(qs.total_reviews),
-            total_positive: num(qs.total_positive),
-            total_negative: num(qs.total_negative),
-            review_score_desc: str(qs.review_score_desc)
-          },
-          reviews: list(data && data.reviews).map(mapReview),
-          cursor: str(data && data.cursor)
-        };
-      },
-      'steam-app-reviews'
-    ),
+    'steam.get_app_reviews': pageReadHandler('steam.get_app_reviews', REVIEWS_PARAMS, 'get_app_reviews'),
     'steam.get_popular_tags': readHandler(
       'steam.get_popular_tags',
       EMPTY_PARAMS,
       function () { return jsonSpec('/tagdata/populartags/english', []); },
       function (data) { return { tags: list(data).map(mapTag) }; },
-      'steam-popular-tags'
+      'steam-popular-tags',
+      { endpoint: '/tagdata/populartags/english' }
     ),
     'steam.get_user_data': readHandler(
       'steam.get_user_data',
@@ -430,7 +479,8 @@
           }
         };
       },
-      'steam-user-data'
+      'steam-user-data',
+      { endpoint: '/dynamicstore/userdata/' }
     ),
     'steam.get_app_user_details': readHandler(
       'steam.get_app_user_details',
@@ -460,7 +510,8 @@
           }
         };
       },
-      'steam-app-user-details'
+      'steam-app-user-details',
+      { endpoint: '/api/appuserdetails/' }
     ),
     'steam.get_current_user': pageReadHandler('steam.get_current_user', EMPTY_PARAMS, 'get_current_user'),
 
@@ -501,6 +552,12 @@
       'unverified-steam-remove-from-wishlist-mutation'
     )
   };
+
+  handlers['steam.get_app_reviews'].publicReviews = Object.freeze({
+    bind: bindPublicReviews,
+    decode: decodePublicReviews,
+    maxBytes: 4 * 1024 * 1024
+  });
 
   if (global.FsbCapabilityCatalog && typeof global.FsbCapabilityCatalog.registerHandler === 'function') {
     for (var slug in handlers) {

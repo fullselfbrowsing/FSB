@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "slack.list_users",
+  "origin": "https://app.slack.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "cursor": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "slack",
+    "action": "list_users"
+  }
+}

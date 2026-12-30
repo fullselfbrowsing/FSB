@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 3,
+  "id": "wikipedia.get_section_content",
+  "origin": "https://en.wikipedia.org",
+  "endpoint": "/w/api.php",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "Wikipedia article title"
+      },
+      "section": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Section index"
+      }
+    },
+    "required": [
+      "title",
+      "section"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "format": "json",
+      "formatversion": "2",
+      "action": "parse",
+      "page": "{{title}}",
+      "prop": "text",
+      "section": "{{section}}",
+      "disableeditsection": "1",
+      "disabletoc": "1"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && contains(keys(@), 'parse')) || `null`"
+}

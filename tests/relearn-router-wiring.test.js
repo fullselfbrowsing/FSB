@@ -10,7 +10,7 @@
  * discovery.runDiscovery(origin, { tabId }) FIRE-AND-FORGET on EVERY broken verdict
  * -- so the per-origin coalescing (thundering-herd prevention) and the recurrence
  * counter NEVER ran in production. This test drives the REAL router on a REAL broken
- * (404) verdict and proves the re-learn now flows THROUGH the scheduler:
+ * (410) verdict and proves the re-learn now flows THROUGH the scheduler:
  *
  *   - COALESCING (N->1) ON THE LIVE PATH: N broken verdicts for ONE origin (N
  *     ROUTER.invoke calls that each rot) schedule the re-learn through
@@ -100,7 +100,7 @@ function installCatalog(entriesBySlug) {
 }
 function clearCatalog() { delete globalThis.FsbCapabilityCatalog; }
 
-// A T1b recipe whose executeBoundSpec we force to a 404 (a real rot -> broken:true).
+// A T1b recipe whose executeBoundSpec we force to a 410 (a real rot -> broken:true).
 const ROT_RECIPE = {
   schemaVersion: 1,
   id: 'acme.notifications',
@@ -114,10 +114,10 @@ const ROT_RECIPE = {
 (async function run() {
   console.log('--- SCALE-02 HI-01: the live broken-verdict path routes THROUGH the scheduler (coalesce N->1, record recurrence) ---');
 
-  // Force every executeBoundSpec to a 404 so the REAL rot detector classifies broken.
+  // Force every executeBoundSpec to a 410 so the REAL rot detector classifies broken.
   globalThis.FsbCapabilityFetch = {
     executeBoundSpec: async function () {
-      return { success: true, status: 404, finalUrl: 'https://acme.example/notifications', redirected: false, data: null, text: 'gone' };
+      return { success: true, status: 410, finalUrl: 'https://acme.example/notifications', redirected: false, data: null, text: 'gone' };
     }
   };
 
@@ -143,8 +143,8 @@ const ROT_RECIPE = {
   for (let i = 0; i < N; i++) {
     const out = await ROUTER.invoke('acme.notifications', {}, { origin: 'https://acme.example', tabId: 7 });
     if (i === 0) {
-      check(out && out.success === false && out.code === 'RECIPE_DOM_FALLBACK_PENDING',
-        'LIVE PATH: a broken (404) T1b verdict returns dual-field RECIPE_DOM_FALLBACK_PENDING (the rot path fired)');
+      check(out && out.success === false && out.code === 'RECIPE_ENDPOINT_RETIRED',
+        'LIVE PATH: a broken (410) T1b verdict returns dual-field RECIPE_ENDPOINT_RETIRED (the rot path fired)');
     }
   }
 

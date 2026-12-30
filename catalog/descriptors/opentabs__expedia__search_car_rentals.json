@@ -6,7 +6,7 @@
     "navigate to car rental search results in expedia",
     "navigate to the expedia car rental search results page for the given location and dates in expedia"
   ],
-  "description": "Navigate to the Expedia car rental search results page for the given location and dates. Returns the search URL.",
+  "description": "Get a link to Expedia car rental search results for a pickup location and dates. Does not navigate and returns no cars or prices: open the returned search_url in the browser to see them.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

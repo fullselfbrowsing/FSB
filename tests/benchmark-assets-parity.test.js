@@ -20,6 +20,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
+const { videoTrack } = require('./helpers/video-track');
+
 const ROOT = path.resolve(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(ROOT, relative), 'utf8');
 
@@ -40,35 +42,6 @@ function pngSize(file) {
   const bytes = fs.readFileSync(file);
   const signature = bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   return { signature, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
-}
-
-/** The picture track of an animated AVIF: how long each frame stays, in seconds, and the longest run from one key frame to the next. */
-function avifFrames(bytes) {
-  const boxes = (from, to) => {
-    const found = [];
-    for (let at = from; at + 8 <= to;) {
-      const size = bytes.readUInt32BE(at);
-      if (size < 8) break;
-      found.push({ type: bytes.toString('latin1', at + 4, at + 8), from: at + 8, to: at + size });
-      at += size;
-    }
-    return found;
-  };
-  const inside = (box, ...path) => path.reduce((held, type) => held && boxes(held.from, held.to).find(child => child.type === type), box);
-  const track = inside({ from: 0, to: bytes.length }, 'moov', 'trak', 'mdia');
-  const [clock, table] = [inside(track, 'mdhd'), inside(track, 'minf', 'stbl')];
-  if (!clock || !table) return { times: [], longestRun: Infinity };
-  const timescale = bytes.readUInt32BE(clock.from + (bytes[clock.from] === 1 ? 20 : 12));
-  const [durations, keys] = [inside(table, 'stts'), inside(table, 'stss')];
-  const times = [];
-  for (let i = 0; i < bytes.readUInt32BE(durations.from + 4); i++) {
-    const entry = durations.from + 8 + i * 8;
-    times.push(...Array(bytes.readUInt32BE(entry)).fill(bytes.readUInt32BE(entry + 4) / timescale));
-  }
-  // Without a list of key frames, every frame is one.
-  if (!keys) return { times, longestRun: 1 };
-  const starts = Array.from({ length: bytes.readUInt32BE(keys.from + 4) }, (_, i) => bytes.readUInt32BE(keys.from + 8 + i * 4));
-  return { times, longestRun: Math.max(...starts.map((start, i) => (starts[i + 1] ?? times.length + 1) - start)) };
 }
 
 async function main() {
@@ -184,7 +157,8 @@ async function main() {
   const phones = await import(pathToFileURL(path.join(ROOT, 'scripts/build-readme-phones.mjs')).href);
   const SITE = 'https://full-selfbrowsing.com';
   const ids = doc => [...doc.matchAll(/<a id="([^"]+)"/g)].map(m => m[1]).join(' ');
-  const assetsOf = doc => [...doc.matchAll(/\b(?:src|srcset)="([^"]+)"/g)].map(m => m[1]).join(' ');
+  // A translation shows the phones in its own language; compare them in their English form.
+  const assetsOf = (doc, locale) => [...doc.matchAll(/\b(?:src|srcset)="([^"]+)"/g)].map(m => m[1].replace(`docs/assets/${locale}/`, 'docs/assets/')).join(' ');
   const markers = doc => [...doc.matchAll(/<!-- ([\w-]+:(?:start|end)) -->/g)].map(m => m[1]).join(' ');
   // The architecture diagram's labels are translated, so its structure is compared on its own.
   const architecture = /<!-- architecture:start -->([\s\S]*?)<!-- architecture:end -->/;
@@ -205,20 +179,23 @@ async function main() {
     const still = `docs/assets/screenshots/${screens.SCREENS[0]}${theme === 'dark' ? '-dark' : ''}.webp`;
     check(`README hero holds the ${theme} first screen for reduced motion`, sections[0].includes(file) && sections[0].includes(`srcset="${still}"`), still);
   }
-  // The phone app follows the video with two clips. Safari draws every frame since the last key frame again to show
-  // the next one, so a clip with too few of them starts at full speed there and then falls behind.
+  // The phone app follows the video with two clips, which speak the README's language. Safari draws every frame since the
+  // last key frame again to show the next one, so a clip with too few of them starts at full speed there and then falls behind.
   check('README shows the phones right after the video', /<!-- featured-video:end -->\s*<!-- android-screens:start -->/.test(sections[0]), 'phones moved');
-  for (const [name, theme] of Object.keys(phones.CLIPS).flatMap(name => phones.THEMES.map(theme => [name, theme]))) {
-    const [file, still] = [phones.clip(name, theme), phones.still(name, theme)];
+  for (const [locale, name, theme] of locales.LOCALES.flatMap(locale => Object.keys(phones.CLIPS).flatMap(name => phones.THEMES.map(theme => [locale, name, theme])))) {
+    const [file, still] = [phones.clip(name, theme, locale), phones.still(name, theme, locale)];
     const [bytes, held] = [file, still].map(asset => fs.existsSync(path.join(ROOT, asset)) ? fs.readFileSync(path.join(ROOT, asset)) : Buffer.alloc(0));
-    const { times, longestRun } = avifFrames(bytes);
-    check(`${theme} phone ${name} plays at exactly ${phones.FPS} frames per second`, times.length > phones.FPS && times.every(time => time === 1 / phones.FPS), `${times.length} frames; rerun node scripts/build-readme-phones.mjs (${file})`);
-    check(`${theme} phone ${name} has a key frame every ${phones.KEY_EVERY} frames`, longestRun <= phones.KEY_EVERY, `${longestRun} frames without one; Safari falls behind`);
-    check(`${theme} phone ${name} stays within budget`, bytes.length > 0 && bytes.length <= phones.MAX_BYTES, `${bytes.length} bytes`);
-    check(`README holds a still of the ${theme} phone ${name} for reduced motion`, held.length > 0 && !held.includes(Buffer.from('ANIM'))
-      && sections[0].includes(`type="image/avif" srcset="${file}"`) && sections[0].includes(`(prefers-reduced-motion: reduce)" srcset="${still}"`), still);
+    const { width, height, times, longestRun } = videoTrack(bytes);
+    const label = `${locale} ${theme} phone ${name}`, rerun = `rerun node scripts/build-readme-phones.mjs (${file})`;
+    check(`${label} plays at exactly ${phones.FPS} frames per second`, times.length > phones.FPS && times.every(time => time === 1 / phones.FPS), `${times.length} frames; ${rerun}`);
+    check(`${label} has a key frame every ${phones.KEY_EVERY} frames`, longestRun <= phones.KEY_EVERY, `${longestRun} frames without one; Safari falls behind`);
+    check(`${label} is as large as it is drawn`, width === phones.WIDTH && height === phones.HEIGHT, `${width} by ${height}; ${rerun}`);
+    check(`${label} stays within budget`, bytes.length > 0 && bytes.length <= phones.MAX_BYTES, `${bytes.length} bytes`);
+    const header = fs.existsSync(path.join(ROOT, locales.readmePath(locale))) ? read(locales.readmePath(locale)).split('<!-- android-screens:end -->')[0] : '';
+    check(`${locales.readmePath(locale)} shows the ${theme} phone ${name}, and a still for reduced motion`, held.length > 0 && !held.includes(Buffer.from('ANIM'))
+      && header.includes(`type="image/avif" srcset="${file}"`) && header.includes(`(prefers-reduced-motion: reduce)" srcset="${still}"`), still);
   }
-  const english = { ids: ids(readme), assets: assetsOf(readme), markers: markers(readme), fences: fences(readme), links: links(readme), diagram: diagramShape(readme) };
+  const english = { ids: ids(readme), assets: assetsOf(readme, 'en'), markers: markers(readme), fences: fences(readme), links: links(readme), diagram: diagramShape(readme) };
   for (const locale of locales.LOCALES) {
     const file = locales.readmePath(locale);
     const exists = fs.existsSync(path.join(ROOT, file));
@@ -233,7 +210,7 @@ async function main() {
       : header.includes(`<a href="${locales.readmePath(other)}">${locales.LABELS[other]}</a>`)), 'language row drift');
     if (locale === 'en') continue;
     check(`${file} keeps the English anchors`, ids(doc) === english.ids, 'anchor list differs from README.md');
-    check(`${file} shows the same images`, assetsOf(doc) === english.assets, 'image list differs from README.md');
+    check(`${file} shows the same images`, assetsOf(doc, locale) === english.assets, 'image list differs from README.md');
     check(`${file} keeps every generated block`, markers(doc) === english.markers, 'marker list differs from README.md');
     check(`${file} keeps the code and commands`, fences(doc) === english.fences, 'fenced blocks differ from README.md');
     check(`${file} draws the same architecture`, english.diagram.includes('flowchart TB') && diagramShape(doc) === english.diagram, 'Mermaid nodes or edges differ from README.md');

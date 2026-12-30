@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "teams.get_conversation_details",
+  "origin": "https://teams.live.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "conversation_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "conversation_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "teams",
+    "action": "get_conversation_details"
+  }
+}

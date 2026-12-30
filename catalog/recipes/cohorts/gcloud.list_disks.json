@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.list_disks",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string"
+      },
+      "zone": {
+        "type": "string"
+      },
+      "max_results": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "description": "Max results"
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "list_disks"
+  }
+}

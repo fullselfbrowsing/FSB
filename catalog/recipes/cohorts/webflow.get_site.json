@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.get_site",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/sites/{{site_short_name}}/domains",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "site_short_name": {
+        "type": "string",
+        "description": "Site short name / URL slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "site_short_name"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{site: {id: to_string(not_null(site._id, '')), name: to_string(not_null(site.name, '')), short_name: to_string(not_null(site.shortName, '')), archived: site.archived == `true`, created_on: to_string(not_null(site.createdOn, '')), last_updated: to_string(not_null(site.lastUpdated, '')), last_published: to_string(not_null(site.lastPublished, '')), preview_url: to_string(not_null(site.previewUrl, '')), workspace_id: to_string(not_null(site.workspace, '')), timezone: to_string(not_null(site.timezone, '')), ssl_hosting: site.sslHosting == `true`, form_submissions: (site.formSubmissions == `true` && `1` || (to_number(site.formSubmissions) >= `-1.7976931348623157e308` && to_number(site.formSubmissions) <= `1.7976931348623157e308` && to_number(site.formSubmissions)) || `0`), style_count: (site.styleCount == `true` && `1` || (to_number(site.styleCount) >= `-1.7976931348623157e308` && to_number(site.styleCount) <= `1.7976931348623157e308` && to_number(site.styleCount)) || `0`), asset_size: (site.assetSize == `true` && `1` || (to_number(site.assetSize) >= `-1.7976931348623157e308` && to_number(site.assetSize) <= `1.7976931348623157e308` && to_number(site.assetSize)) || `0`)}}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(site) == 'object'"
+}

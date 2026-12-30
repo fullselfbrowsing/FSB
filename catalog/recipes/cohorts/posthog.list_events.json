@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 3,
+  "id": "posthog.list_events",
+  "origin": "https://us.posthog.com",
+  "endpoint": "/api/projects/{{context_id}}/events/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "event": {
+        "type": "string",
+        "description": "Filter by event name"
+      },
+      "person_id": {
+        "type": "string",
+        "description": "Filter by person distinct ID"
+      },
+      "after": {
+        "type": "string",
+        "description": "Only return events after this timestamp"
+      },
+      "before": {
+        "type": "string",
+        "description": "Only return events before this timestamp"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum events to return",
+        "default": 20
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "orderBy": "[\"-timestamp\"]",
+      "limit": "{{limit}}",
+      "event": "{{event?}}",
+      "person_id": "{{person_id?}}",
+      "after": "{{after?}}",
+      "before": "{{before?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "sessionContext": "posthog-project",
+  "emptyAsMissing": [
+    "event",
+    "person_id",
+    "after",
+    "before"
+  ],
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+}

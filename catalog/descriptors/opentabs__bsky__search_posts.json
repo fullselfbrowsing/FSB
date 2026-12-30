@@ -6,7 +6,7 @@
     "search posts in bluesky",
     "search posts by keyword in bsky"
   ],
-  "description": "Search for posts matching a query. Supports filtering by author, mentions, language, URL, domain, and tags. Results can be sorted by latest or top.",
+  "description": "Search for posts matching a query. Supports filtering by author, language, URL, domain, tag, and date, and sorting by latest or top. Only the first page is available without a signed-in, Bluesky-hosted account; a cursor needs one in the selected tab.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

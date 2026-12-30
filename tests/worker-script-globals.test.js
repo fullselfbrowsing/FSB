@@ -41,6 +41,8 @@ function check(cond, msg) {
 
 const ROOT = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+// The file itself, not tests/helpers/worker-source.js: the lines that load the
+// parts in extension/background/ are among those this test follows.
 const BACKGROUND = read('extension/background.js');
 
 // Every file background.js loads, in load order, background.js first.

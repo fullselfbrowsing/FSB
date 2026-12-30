@@ -23,6 +23,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const FILE = path.join(ROOT, 'extension', 'utils', 'port-pair.js');
@@ -173,7 +174,8 @@ test('only Safari\'s worker gets the file', () => {
   const build = fs.readFileSync(path.join(ROOT, 'scripts', 'build-safari.mjs'), 'utf8');
   assert.match(build, /path: 'utils\/port-pair\.js',/, 'the Safari build inlines it into the worker');
   for (const file of ['background.js', 'ui/control_panel.html', 'ui/heads-up.html', 'offscreen/lattice-host.html', 'manifest.json']) {
-    assert.ok(!fs.readFileSync(path.join(ROOT, 'extension', file), 'utf8').includes('port-pair'), file + ' does not load it');
+    const text = file === 'background.js' ? readWorkerSource() : fs.readFileSync(path.join(ROOT, 'extension', file), 'utf8');
+    assert.ok(!text.includes('port-pair'), file + ' does not load it');
   }
   // As a module, for the suites that need a pair: the same object.
   const api = require(FILE);

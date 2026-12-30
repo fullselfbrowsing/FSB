@@ -167,7 +167,8 @@ class RulesCopyTest {
         val titles = listOf(RulesCopy.DEFAULT_TITLE, RulesCopy.PENDING_TITLE, RulesCopy.APPS_TITLE, RulesCopy.AUDIT_TITLE,
             RulesCopy.CLEAR_TITLE)
         val sentences = listOf(RulesCopy.DEFAULT_BODY, RulesCopy.DEFAULT_HINT, RulesCopy.PENDING_BODY,
-            RulesCopy.PENDING_EMPTY, RulesCopy.AUTHENTICATOR_HINT, RulesCopy.SYSTEM_HINT, RulesCopy.AUDIT_BODY,
+            RulesCopy.PENDING_EMPTY, RulesCopy.AUTHENTICATOR_HINT, RulesCopy.systemHint(bypass = false),
+            RulesCopy.systemHint(bypass = true), RulesCopy.BYPASS, RulesCopy.AUDIT_BODY,
             RulesCopy.AUDIT_EMPTY, RulesCopy.CLEAR_BODY)
         // Review IN-08: the default covers every app with no mode of its own, not only new ones.
         assertEquals("Default for apps you have not set", RulesCopy.DEFAULT_TITLE)
@@ -189,9 +190,28 @@ class RulesCopyTest {
         // Review B WR-03 and IN-02: the two system rows never follow the default, and the sheet is promised only
         // while a row is Auto.
         // Plan 11-06: each system row says so itself, so a phone without the screen has no sentence about it either.
-        assertTrue(RulesCopy.SYSTEM_HINT.contains("does not follow the default"))
-        assertTrue(RulesCopy.SYSTEM_HINT.contains("While it is Auto, every tap"))
-        assertFalse(RulesCopy.SYSTEM_HINT.contains("no app icon"))
+        val hint = RulesCopy.systemHint(bypass = false)
+        assertTrue(hint.contains("does not follow the default"))
+        assertTrue(hint.contains("While it is Auto, every tap"))
+        assertFalse(hint.contains("no app icon"))
+    }
+
+    @Test fun whileBypassPermissionsIsOnTheTabSaysSoAndPromisesNoApproval() {
+        // Quick task 261228-03e: a tap on a system screen then waits for nobody, so its row stops saying that it does.
+        val asks = RulesCopy.systemHint(bypass = false)
+        val runs = RulesCopy.systemHint(bypass = true)
+        assertTrue(asks, asks.startsWith("$runs "))
+        assertTrue(asks, asks.endsWith("waits for your approval on the phone."))
+        assertFalse(runs, runs.contains("approval"))
+        assertEquals("Bypass permissions is on in Settings: Ask works as Auto, and only Off keeps the agent out.", RulesCopy.BYPASS)
+        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/SafeguardTab.kt").readText()
+        // Read through the settings' own listener, so the tab follows the switch.
+        assertTrue(panel.contains("val bypass = phoneSettings().bypassPermissions"))
+        // Right under the default's three choices, where Ask still shows, and before the default's own note.
+        val first = panel.substringAfter("Text(RulesCopy.DEFAULT_TITLE").substringBefore("PendingCard(")
+        val said = first.indexOf("if (bypass) Text(RulesCopy.BYPASS, fontSize = 13.sp, color = killWarning())")
+        assertTrue(said in first.indexOf("Choice(RulesCopy.modes")..first.indexOf("Text(RulesCopy.DEFAULT_HINT"))
+        assertTrue(panel.contains("RulesCopy.systemHint(bypass), shownMode.name)"))
     }
 
     @Test fun theConsentFactsDescribePerAppAccess() {

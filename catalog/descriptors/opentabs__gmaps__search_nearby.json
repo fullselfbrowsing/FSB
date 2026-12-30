@@ -7,7 +7,7 @@
     "search a nearby in google maps",
     "search by category near coordinates in gmaps"
   ],
-  "description": "Open a Google Maps search for a category of places near specific coordinates. Navigates the browser to show results on the map. Common categories: restaurants, hotels, gas stations, coffee, pharmacies, ATMs, grocery stores, parking, hospitals, banks.",
+  "description": "Get the Google Maps URL that shows a category of places, such as restaurants, hotels, gas stations, pharmacies, ATMs, or parking, near given coordinates or the center of the open map. The tab does not change; open the returned URL to see the results, or use search_places to get them as data. A Google Maps tab (www.google.com/maps) must be selected.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

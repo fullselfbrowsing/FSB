@@ -2,49 +2,13 @@
   'use strict';
 
   /**
-   * Phase 29 Plan 03 (v0.9.99 Native Capability Catalog) -- catalog/handlers/github.js
+   * GitHub issue heads for the signed-in github.com tab.
    *
-   * GitHub bundled-head handler module (CAT-02, T1a). Reviewed imperative CODE shipped
-   * in the extension bundle -- NOT a recipe. github.notifications stays a T1b recipe
-   * (catalog/recipes/github-notifications.json, the proven single-GET seed); THIS
-   * module hosts the github.issues.* slugs whose mechanics the closed declarative
-   * schema cannot express:
-   *   - github.issues.list  (read)  : a same-origin GET of the issues feed.
-   *   - github.issues.create (write): registered as a T1a handler, but intentionally
-   *     fails closed to the DOM fallback seam until a real live-captured GitHub
-   *     frontend mutation body is available. A placeholder GraphQL mutation must never
-   *     report success for an issue that was not created.
-   *
-   * THE DECISIVE CONSTRAINT (D-09 + the origin-pin, Pitfall 3 credential-replay):
-   * every spec targets GitHub's OWN first-party origin https://github.com, because
-   * ctx.executeBoundSpec re-pins the active tab and the session cookie is scoped to
-   * that origin. The documented public REST/GraphQL API on the SEPARATE api subdomain
-   * does NOT carry the first-party session and is FORBIDDEN here (that separate-origin
-   * host never appears in this file -- asserted by the test). The handler NEVER injects
-   * into a page itself (no browser-extension scripting/tabs APIs are referenced); it
-   * only builds bound spec(s) and calls ctx.executeBoundSpec, so the active-tab
-   * origin-pin (inside executeBoundSpec) stays on the head path (D-12).
-   *
-   * SECURITY (T-29-08, block-on-high): github.issues.create does not scrape CSRF or
-   * issue a mutation while the endpoint/body remain unverified. When the live capture
-   * replaces this fallback, token material must still stay only inside the bound spec
-   * and never in logs/diagnostics.
-   *
-   * [ASSUMED] -- internal endpoint paths are training/inference-derived (RESEARCH
-   * Assumption A2) and MUST be confirmed against a live authenticated github.com tab
-   * before the head is trusted (29-03 Task 4, recorded as human_needed live-UAT in
-   * 29-HUMAN-UAT.md). Registry/public-API existence does NOT confer verified status
-   * for an INTERNAL endpoint. The origin-separation fact (the public api subdomain is
-   * a separate origin) IS web-search-verified.
-   *
-   * Module shell: the dual-export IIFE mirror of capability-interpreter.js:372-385 --
-   * the service worker reads global.FsbHandlerGithub after importScripts and (the
-   * shipped path) the module self-registers its slugs into FsbCapabilityCatalog via
-   * registerHandler at load; Node tests require() the module.exports slug-keyed object.
-   * Eval-free, no chrome.*, no network of its own. NO EMOJIS, ASCII-only source.
+   * github.issues.list reads GitHub's own issue search page. github.issues.create stays
+   * closed until GitHub's web mutation has been recorded, so that a placeholder request can
+   * never report an issue that was not created. github.notifications is a separate recipe.
    */
 
-  // ---- Shared spec defaults -------------------------------------------------
   var GITHUB_ORIGIN = 'https://github.com';
   var ISSUES_LIST_PARAMS = {
     type: 'object',
@@ -74,6 +38,122 @@
     return out;
   }
 
+  // Runs in the page. The search document names the account it was rendered for and embeds the
+  // results, so one response settles both.
+  async function listAssignedIssuesInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+
+    function accountOf(doc) {
+      var meta = doc.querySelector('meta[name="user-login"]');
+      return meta && meta.getAttribute('content');
+    }
+
+    // Titles and labels arrive as HTML, with <em> around the matched words.
+    function plainText(html) {
+      return new DOMParser().parseFromString(html, 'text/html').body.textContent;
+    }
+
+    var login = accountOf(document);
+    if (login === null) { return kit.failure('github-account-unknown'); }
+    if (!login) { return kit.failure('github-signed-out', 'RECIPE_LOGGED_OUT'); }
+
+    // GitHub answers many searches with a wrong list and no error. A second or negated assignee widens
+    // the search to other people, and is:pr replaces is:issue. The hyphen in -word has no effect.
+    // Nothing matches when a filter stands in parentheses or beside OR, AND or NOT, when parentheses
+    // follow a filter name, when an operator has no word to act on, or when there are more than five
+    // operators. A filter name with a space after its colon matches nothing either, or is ignored.
+    // GitHub documents that a hyphen before no: does not work, nor does NOT before a number or a date,
+    // such as 404 or 2026-12-28T10:00Z.
+    var query = (kit.args.query || '').trim();
+    var ownFilters = ['assignee:@me', 'assignee:' + login.toLowerCase()];
+    var words = query.match(/(?:[a-z-]+:|-)?\(|\)|(?:"[^"]*"|[^\s()])+/gi) || [];
+    var operators = { OR: '|', AND: '&', NOT: '!' };
+    // An operator needs a space on both sides. GitHub reads the NOT of (NOT word) as a plain word, but
+    // the NOT of NOT"word" as an operator, which the signs below would miss.
+    var touching = /(?:^|[\s"()])(?:OR|AND|NOT)["()]|["()](?:OR|AND|NOT)(?:$|[\s"()])/.test(query.replace(/"[^"]*"/g, '"'));
+    var filterName = new RegExp('^-?(?:archived|assignee|author|base|category|closed|commenter|comments|created|draft|has|head|in'
+      + '|interactions|involves|is|label|language|linked|mentions|merged|milestone|no|org|project|reactions|reason|repo|review'
+      + '|review-involves|review-requested|reviewed-by|sort|state|status|team|team-review-requested|team-review-requested-user'
+      + '|type|updated|user|user-review-requested):', 'i');
+    var depth = 0;
+    // One sign per word: f is a filter, u may be one, w is text, x is a word that GitHub would misread.
+    // GitHub reads any other name:value as text, so -read:org finds read:org. It may add filters, so u
+    // passes only where a filter and a word both narrow the search.
+    var shape = words.map(function (word, index) {
+      var filter = word.toLowerCase();
+      var name = (filterName.exec(word) || [''])[0];
+      if (word === '(') { depth += 1; }
+      if (word === ')') { depth -= 1; }
+      if (/^(?:[()]|OR|AND|NOT)$/.test(word)) { return operators[word] || word; }
+      if (/\($/.test(word) || name === word || /^(?:is|type):"?(?:pr|pull|pull-request)"?$/.test(filter)
+          || (/assignee:|no:assignee|^-no:/.test(filter) && !ownFilters.includes(filter)) || (!name && /^-[^-]/.test(word))
+          || (words[index - 1] === 'NOT' && /^[^\p{L}]*\d(?:[^\p{L}]|[TZ])*$/u.test(word))) { return 'x'; }
+      if (name || /^[a-z-]+:(?!\/\/)./i.test(word)) { return depth > 0 ? 'x' : name ? 'f' : 'u'; }
+      return 'w';
+    }).join('');
+    // GitHub ignores parentheses around text. That changes nothing while every word narrows the search,
+    // except after NOT. OR works only when it joins all words, or a group followed by NOT words.
+    var narrows = /^(?:[fu]|!?w(?:&!?w)*)*$/.test(shape.replace(/[()]/g, '')) && !/![()]/.test(shape);
+    var widens = /^f*(?:w(?:\|w)+f*|\(w(?:\|w)+\)(?:f|!w)*)$/.test(shape);
+    var unsupported = touching || !(narrows || widens) || shape.split(/[|&!]/).length > 6;
+    if (unsupported) { return kit.failure('github-query-unsupported', 'RECIPE_SCHEMA_INVALID'); }
+    // GitHub limits the text to 256 characters and does not count filters. Longer text matches nothing.
+    var text = words.filter(function (word) { return !filterName.test(word); }).join(' ');
+    if (text.length > 256) { return kit.failure('github-query-too-long', 'RECIPE_SCHEMA_INVALID'); }
+    var search = 'is:issue assignee:' + login + ' ' + (query || 'is:open');
+
+    // Without X-Requested-With, GitHub can send a signed-in page that loads its data later.
+    var response = await kit.fetchText('/search?type=issues&q=' + encodeURIComponent(search) + '&p=1',
+      { headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' } });
+    if (!response.success) { return response; }
+    var doc = new DOMParser().parseFromString(response.text, 'text/html');
+    var answeredFor = accountOf(doc);
+    if (answeredFor === '') { return kit.failure('github-signed-out', 'RECIPE_LOGGED_OUT'); }
+    if (answeredFor !== login) { return kit.failure('github-account-mismatch'); }
+
+    var script = doc.querySelector('script[data-target="react-app.embeddedData"]');
+    var embedded = script && kit.parseJson(script.textContent);
+    var found = embedded?.payload?.blackbirdSearchRoute;
+    if (!kit.isObject(found) || found.type !== 'issues' || found.page !== 1 || !Number.isInteger(found.result_count)
+        || !Array.isArray(found.errors) || !Array.isArray(found.results)) {
+      return kit.failure('github-search-response');
+    }
+    if (found.errors.length) { return kit.failure('github-search-error'); }
+
+    var issues = [];
+    for (var row of found.results) {
+      var repository = row?.repo?.repository;
+      if (row?.issue?.issue?.pull_request_id !== null || !Number.isInteger(row.number) || !repository?.owner_login
+          || !repository.name || typeof row.hl_title !== 'string' || typeof row.state !== 'string' || !Array.isArray(row.labels)) {
+        return kit.failure('github-search-response');
+      }
+      var fullName = repository.owner_login + '/' + repository.name;
+      issues.push({
+        number: row.number,
+        title: plainText(row.hl_title),
+        state: row.state,
+        repository: fullName,
+        html_url: request.origin + '/' + fullName + '/issues/' + row.number,
+        user_login: row.author_name,
+        labels: row.labels.map(plainText),
+        comments: row.num_comments,
+        created_at: row.created
+      });
+    }
+    return {
+      success: true,
+      status: response.status,
+      data: {
+        issues: issues,
+        total_count: found.result_count,
+        // One page holds ten results. The other two fields say that GitHub may have left some out.
+        incomplete: found.result_count > issues.length || found.protected_org_logins?.length > 0
+          || found.warn_limited_results === true,
+        query: search
+      }
+    };
+  }
+
   var handlers = {
     // ---- github.issues.list (read) -----------------------------------------
     'github.issues.list': {
@@ -81,26 +161,12 @@
       origin: GITHUB_ORIGIN,
       sideEffectClass: 'read',
       params: ISSUES_LIST_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var url = GITHUB_ORIGIN + '/issues';
-        if (a.query) {
-          url += '?q=' + encodeURIComponent(String(a.query));
-        }
-        var spec = {
-          // [ASSUMED-ENDPOINT: capture live in 29-03 Task 4] -- the issues feed read
-          // path on github.com (NOT the public api subdomain) so the first-party
-          // session cookie attaches.
-          url: url,
-          method: 'GET',
-          headers: { 'Accept': 'application/json' },
-          body: null,
-          query: {},
-          authStrategy: 'same-origin-cookie',
-          origin: GITHUB_ORIGIN,
-          extract: '@'
-        };
-        return await ctx.executeBoundSpec(spec, ctx.tabId);
+      boundRead: {
+        requests: [{ method: 'GET', origin: GITHUB_ORIGIN, path: '/search', query: { type: ['issues'], p: ['1'] } }],
+        execute: function (args, ctx) { return ctx.runInPage(listAssignedIssuesInPage, { args: args }); }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'github', action: 'issues.list', args: args || {} }, ctx.tabId);
       }
     },
 

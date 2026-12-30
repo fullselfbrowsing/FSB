@@ -106,7 +106,8 @@ internal class VaultController(
         ))
         if (!decision.success) return finish(fill, decision.code)
         if (!checkFields(fill)) return finish(fill, "manual_entry_required")
-        if (fill.entry.kind == VaultKind.Card) {
+        fill.bypassed = fill.entry.kind == VaultKind.Card && service.supervisor.bypassing
+        if (fill.entry.kind == VaultKind.Card && !fill.bypassed) {
             fill.waitingForApproval = true
             // The card as FSB's approval names it, its title with its brand and last four, then the other fields
             // this fill types.
@@ -118,7 +119,8 @@ internal class VaultController(
                 finish(fill, "vault_approval_unavailable")
             }
         } else {
-            // A login fills as FSB's extension fills it, with no prompt: the vault thread opens the file.
+            // A login fills as FSB's extension fills it, with no prompt: the vault thread opens the file. So does a card
+            // while Bypass permissions is on.
             open(fill)
         }
     }
@@ -240,9 +242,10 @@ internal class VaultController(
             service.screenRefusal() == null &&
             tree.vaultField(ref, fill.target.app, fill.target.window, kind, value)
 
+    /** A card that Bypass permissions fills with no sheet is live only while the owner leaves that on. */
     private fun live(fill: Fill): Boolean =
         pending === fill && SystemClock.elapsedRealtime() < fill.deadline &&
-            service.bridge.linkUp(fill.generation) &&
+            service.bridge.linkUp(fill.generation) && (!fill.bypassed || service.supervisor.bypassing) &&
             !service.supervisor.selfDisabled && !service.pauseLatch.paused && !locked()
 
     private fun blocked(target: VaultForeground): Boolean =
@@ -277,6 +280,7 @@ internal class VaultController(
                 if (error == "vault_timed_out") ConfirmationGate.TIMEOUT else ConfirmationGate.CANCELLED
             error == "vault_approval_denied" -> fill.answer ?: ConfirmationGate.DECLINED
             fill.approved -> ConfirmationGate.APPROVED
+            fill.bypassed -> AuditLog.BYPASSED
             else -> "auto"
         }
         AuditLog.current?.record(
@@ -308,6 +312,8 @@ internal class VaultController(
         val deadline: Long,
         var waitingForApproval: Boolean = false,
         var approved: Boolean = false,
+        /** A card that Bypass permissions fills with no sheet. */
+        var bypassed: Boolean = false,
         /** How the card's approval closed when it did not approve, for the audit row. */
         var answer: String? = null,
     )

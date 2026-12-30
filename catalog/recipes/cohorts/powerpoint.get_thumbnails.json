@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "powerpoint.get_thumbnails",
+  "origin": "https://powerpoint.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "item_id": {
+        "type": "string",
+        "description": "Item ID of the PowerPoint file or OneDrive item"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "item_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "powerpoint",
+    "action": "get_thumbnails"
+  }
+}

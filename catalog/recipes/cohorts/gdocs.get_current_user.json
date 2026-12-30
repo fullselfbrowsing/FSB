@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "gdocs.get_current_user",
+  "origin": "https://docs.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gdocs",
+    "action": "get_current_user"
+  }
+}

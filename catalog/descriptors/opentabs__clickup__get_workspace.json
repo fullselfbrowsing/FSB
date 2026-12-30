@@ -9,7 +9,7 @@
     "get workspace in clickup",
     "get workspace details in clickup"
   ],
-  "description": "Get detailed information about a ClickUp workspace including name, owner, plan, and member count. If no workspace_id is provided, returns the current workspace.",
+  "description": "Get a ClickUp workspace: name, color, creation date, owner, plan ID, and the number of users billed this cycle (member_count). Use get_workspace_members to count the members. If no workspace_id is provided, returns the workspace open in the selected tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

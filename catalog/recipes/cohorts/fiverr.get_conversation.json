@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "fiverr.get_conversation",
+  "origin": "https://www.fiverr.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The Fiverr username"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "username"
+    ]
+  },
+  "pageRead": {
+    "namespace": "fiverr",
+    "action": "get_conversation"
+  }
+}

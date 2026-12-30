@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.list_workspace_members",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/workspaces/{{workspace_slug}}/members",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace_slug": {
+        "type": "string",
+        "description": "Workspace URL slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workspace_slug"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{members: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), email: to_string(not_null(email, '')), first_name: to_string(not_null(firstName, '')), last_name: to_string(not_null(lastName, '')), username: to_string(not_null(username, '')), workspace_role: to_string(not_null(roles.workspace, '')), site_role: to_string(not_null(roles.site, '')), two_factor_enabled: twoFactorEnabled == `true`, last_login: (lastLogin == `true` && `1` || (to_number(lastLogin) >= `-1.7976931348623157e308` && to_number(lastLogin) <= `1.7976931348623157e308` && to_number(lastLogin)) || `0`)}), members), invites: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), email: to_string(not_null(email, '')), status: to_string(not_null(status, '')), workspace_role: to_string(not_null(role, ''))}), invites)}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(members) == 'array' && type(invites) == 'array'"
+}

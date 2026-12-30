@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "hackernews.get_user",
+  "origin": "https://news.ycombinator.com",
+  "endpoint": "/user",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Username (case-sensitive)"
+      }
+    },
+    "required": [
+      "username"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "id": "{{username}}"
+    },
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "hackernews-html"
+}

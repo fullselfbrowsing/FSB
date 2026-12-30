@@ -434,13 +434,15 @@ function initializeDatabase(db) {
   db.exec(`
     -- trial_ids: one row per trial key. trial_key is a hash of the extension's random trial
     -- ID; no prompt, answer, audio, transcript, trial ID or IP is ever stored. started_at is
-    -- the epoch ms of the first admitted call. Kept 400 days from then.
+    -- the epoch ms of the first admitted call. held_usd is what its calls in flight may
+    -- still cost: it is part of no total until a call ends. Kept 400 days from the start.
     CREATE TABLE IF NOT EXISTS trial_ids (
       trial_key TEXT PRIMARY KEY,
       started_at INTEGER NOT NULL,
       used_usd REAL NOT NULL DEFAULT 0,
       chat_requests INTEGER NOT NULL DEFAULT 0,
-      speech_requests INTEGER NOT NULL DEFAULT 0
+      speech_requests INTEGER NOT NULL DEFAULT 0,
+      held_usd REAL NOT NULL DEFAULT 0
     );
 
     -- trial_monthly: per UTC month ('YYYY-MM'), kind ('chat', 'speech', 'status', 'other') and
@@ -560,6 +562,11 @@ function initializeDatabase(db) {
   // The assistant's microphone came after its text box.
   try {
     db.exec(`ALTER TABLE concierge_ip_daily ADD COLUMN clips INTEGER NOT NULL DEFAULT 0`);
+  } catch { /* column already exists */ }
+
+  // A free trial's call holds what it may cost while it runs (src/trial/ledger.js).
+  try {
+    db.exec(`ALTER TABLE trial_ids ADD COLUMN held_usd REAL NOT NULL DEFAULT 0`);
   } catch { /* column already exists */ }
 
   // Existing GitHub cache rows predate traversal-completeness metadata. They

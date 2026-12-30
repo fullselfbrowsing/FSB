@@ -8,7 +8,7 @@
     "see all my orders in eventbrite",
     "show me my eventbrite orders in eventbrite"
   ],
-  "description": "List your Eventbrite orders and registrations. Optionally filter by status (upcoming, past, cancelled).",
+  "description": "List your Eventbrite orders and registrations. Optionally filter by status (upcoming, past, cancelled). Returns at most 50 orders, and truncated is true when more may exist.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {
@@ -34,10 +34,8 @@
   },
   "backing": "handler",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/eventbrite/src/tools/list-orders.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/eventbrite.js",
     "signals": {
       "transportHelper": "api",
       "httpMethod": "GET",

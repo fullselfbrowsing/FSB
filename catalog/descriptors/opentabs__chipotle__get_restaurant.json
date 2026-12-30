@@ -9,7 +9,7 @@
     "get restaurant in chipotle",
     "get restaurant details with hours and status in chipotle"
   ],
-  "description": "Get detailed information about a specific Chipotle restaurant including address, hours, phone number, online ordering status, and Chipotlane availability.",
+  "description": "Get detailed information about a specific Chipotle restaurant including address, hours, status, online ordering availability, and Chipotlane availability. The phone number is usually empty.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

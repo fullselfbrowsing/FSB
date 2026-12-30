@@ -19,8 +19,14 @@
         "type": "number"
       },
       "from": {
-        "description": "Pagination cursor — project ID to start from (from previous response)",
+        "description": "Filter projects updated after this Unix timestamp in milliseconds",
         "type": "string"
+      },
+      "until": {
+        "description": "Pass pagination.next from the previous page as a Unix timestamp in milliseconds",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
       },
       "search": {
         "description": "Search projects by name",

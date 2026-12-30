@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 3,
+  "id": "gitlab.list_merge_requests",
+  "origin": "https://gitlab.com",
+  "endpoint": "/api/v4/projects/{{project}}/merge_requests",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "opened",
+          "closed",
+          "locked",
+          "merged",
+          "all"
+        ]
+      },
+      "labels": {
+        "type": "string"
+      },
+      "author_username": {
+        "type": "string"
+      },
+      "assignee_id": {
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "source_branch": {
+        "type": "string"
+      },
+      "target_branch": {
+        "type": "string"
+      },
+      "search": {
+        "type": "string"
+      },
+      "order_by": {
+        "type": "string"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "project"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "state": "{{state?}}",
+      "labels": "{{labels?}}",
+      "author_username": "{{author_username?}}",
+      "assignee_id": "{{assignee_id?}}",
+      "source_branch": "{{source_branch?}}",
+      "target_branch": "{{target_branch?}}",
+      "search": "{{search?}}",
+      "order_by": "{{order_by?}}",
+      "sort": "{{sort?}}",
+      "per_page": "{{per_page?}}",
+      "page": "{{page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

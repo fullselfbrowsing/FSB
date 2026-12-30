@@ -6,7 +6,7 @@
     "find foreclosure properties in zillow",
     "search for foreclosure and pre-foreclosure properties on zillow in zillow"
   ],
-  "description": "Search for foreclosure and pre-foreclosure properties on Zillow. Requires either a region_id (from search_locations) or map_bounds.",
+  "description": "Search for foreclosure properties for sale on Zillow. Pre-foreclosures are not included. Requires map_bounds, or a region_id that you already know.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

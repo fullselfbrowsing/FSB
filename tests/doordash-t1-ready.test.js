@@ -48,120 +48,6 @@ function descriptorForSlug(slug) {
   return readJson(path.join(descriptorsDir, 'opentabs__' + slug.replace('.', '__') + '.json'));
 }
 
-function parseBody(spec) {
-  return JSON.parse(String(spec && spec.body || '{}'));
-}
-
-function orderFixture(id) {
-  return {
-    id: id || 'order-test',
-    orderUuid: 'uuid-' + (id || 'order-test'),
-    deliveryUuid: 'delivery-test',
-    createdAt: '2026-06-30T18:00:00Z',
-    submittedAt: '2026-06-30T18:01:00Z',
-    fulfilledAt: '2026-06-30T18:35:00Z',
-    isGroup: false,
-    isGift: false,
-    isPickup: false,
-    isRetail: false,
-    fulfillmentType: 'delivery',
-    isReorderable: true,
-    creator: { id: 'consumer-test', firstName: 'Door', lastName: 'Dash' },
-    deliveryAddress: { id: 'address-test', formattedAddress: '123 Market St' },
-    store: { id: 'store-test', name: 'DoorDash Fixture Kitchen' },
-    orders: [{ items: [{ id: 'item-test', name: 'Fixture Bowl', quantity: 2, originalItemPrice: 1394 }] }],
-    paymentCard: { id: 'card-test', type: 'visa', last4: '4242' },
-    grandTotal: { unitAmount: 2788, currency: 'USD', displayString: '$27.88' }
-  };
-}
-
-function dataForSpec(spec) {
-  const op = parseBody(spec).operationName;
-  if (op === 'consumer') {
-    return {
-      data: {
-        consumer: {
-          id: 'consumer-test',
-          userId: 'user-test',
-          firstName: 'Door',
-          lastName: 'Dash',
-          email: 'doordash@example.invalid',
-          phoneNumber: '+15025550100',
-          timezone: 'America/New_York',
-          defaultCountry: 'US',
-          isGuest: false,
-          defaultAddress: {
-            id: 'address-test',
-            street: '123 Market St',
-            city: 'Louisville',
-            state: 'KY',
-            zipCode: '40202',
-            printableAddress: '123 Market St, Louisville, KY 40202'
-          }
-        }
-      }
-    };
-  }
-  if (op === 'getAvailableAddresses') {
-    return {
-      data: {
-        getAvailableAddresses: [{
-          id: 'address-test',
-          addressId: 'address-id-test',
-          street: '123 Market St',
-          city: 'Louisville',
-          state: 'KY',
-          zipCode: '40202',
-          country: 'United States',
-          lat: 38.2527,
-          lng: -85.7585,
-          timezone: 'America/New_York',
-          shortname: 'Home',
-          printableAddress: '123 Market St',
-          driverInstructions: 'Leave at door'
-        }]
-      }
-    };
-  }
-  if (op === 'getConsumerOrdersWithDetails') {
-    return { data: { getConsumerOrdersWithDetails: [orderFixture('order-test')] } };
-  }
-  if (op === 'getPaymentMethodList') {
-    return {
-      data: {
-        getPaymentMethodList: [{
-          id: 'payment-test',
-          isDefault: true,
-          type: 'visa',
-          last4: '4242',
-          expYear: 2030,
-          expMonth: 12,
-          metadata: { isDashCard: false, isHsaFsaCard: false }
-        }]
-      }
-    };
-  }
-  if (op === 'getHasNewNotifications') {
-    return { data: { getHasNewNotifications: { hasNewNotifications: true, numUnreadNotifications: 3 } } };
-  }
-  return { data: {} };
-}
-
-function makeCtx(responseFactory) {
-  const calls = [];
-  return {
-    calls,
-    ctx: {
-      origin: 'https://www.doordash.com',
-      tabId: 101,
-      async executeBoundSpec(spec, tabId) {
-        calls.push({ spec, tabId });
-        return { success: true, status: 200, data: responseFactory ? responseFactory(spec) : dataForSpec(spec) };
-      }
-    }
-  };
-}
-
 async function main() {
   const src = fs.readFileSync(handlerPath, 'utf8');
   check(fs.existsSync(extensionHandlerPath), 'extension DoorDash handler mirror exists');
@@ -181,85 +67,31 @@ async function main() {
   check(MUTATION_SLUGS.every((slug) => descriptorForSlug(slug).backing !== 'handler'),
     'DoorDash mutation descriptors are not handler-backed');
 
-  const user = makeCtx();
-  const userOut = await handlers['doordash.get_current_user'].handle({}, user.ctx);
-  const userSpec = user.calls[0].spec;
-  check(user.calls.length === 1
-    && userSpec.method === 'POST'
-    && userSpec.url === 'https://www.doordash.com/graphql/consumer'
-    && userSpec.origin === 'https://www.doordash.com'
-    && userSpec.authStrategy === 'same-origin-cookie'
-    && userSpec.csrfSource.selector === 'csrf_token'
-    && userSpec.csrfSource.header === 'x-csrftoken'
-    && userSpec.headers['x-channel-id'] === 'marketplace'
-    && userSpec.headers['x-experience-id'] === 'doordash'
-    && parseBody(userSpec).operationName === 'consumer',
-    'get_current_user builds one same-origin GraphQL spec with CSRF metadata');
-  check(userOut.success === true
-    && userOut.data.consumer.id === 'consumer-test'
-    && userOut.data.consumer.email === 'doordash@example.invalid'
-    && userOut.data.consumer.default_address.zip_code === '40202',
-    'get_current_user maps consumer fields');
-
-  const addresses = makeCtx();
-  const addressesOut = await handlers['doordash.list_addresses'].handle({}, addresses.ctx);
-  check(parseBody(addresses.calls[0].spec).operationName === 'getAvailableAddresses'
-    && addressesOut.success === true
-    && addressesOut.data.addresses[0].address_id === 'address-id-test'
-    && addressesOut.data.addresses[0].driver_instructions === 'Leave at door',
-    'list_addresses maps saved addresses');
-
-  const orders = makeCtx();
-  const ordersOut = await handlers['doordash.list_orders'].handle({ offset: 2, limit: 5, include_cancelled: false }, orders.ctx);
-  const orderBody = parseBody(orders.calls[0].spec);
-  check(orderBody.operationName === 'getConsumerOrdersWithDetails'
-    && orderBody.variables.offset === 2
-    && orderBody.variables.limit === 5
-    && orderBody.variables.includeCancelled === false
-    && ordersOut.success === true
-    && ordersOut.data.orders[0].items[0].name === 'Fixture Bowl'
-    && ordersOut.data.orders[0].grand_total_display === '$27.88',
-    'list_orders builds bounded pagination variables and maps orders');
-
-  const order = makeCtx();
-  const orderOut = await handlers['doordash.get_order'].handle({ order_id: 'order-test' }, order.ctx);
-  check(parseBody(order.calls[0].spec).variables.limit === 20
-    && parseBody(order.calls[0].spec).variables.includeCancelled === true
-    && orderOut.success === true
-    && orderOut.data.order.store_name === 'DoorDash Fixture Kitchen',
-    'get_order searches recent orders and maps the matching order');
-
-  const payments = makeCtx();
-  const paymentsOut = await handlers['doordash.list_payment_methods'].handle({}, payments.ctx);
-  check(parseBody(payments.calls[0].spec).operationName === 'getPaymentMethodList'
-    && paymentsOut.success === true
-    && paymentsOut.data.payment_methods[0].id === 'payment-test'
-    && paymentsOut.data.payment_methods[0].last4 === '4242',
-    'list_payment_methods maps saved payment methods');
-
-  const notifications = makeCtx();
-  const notificationsOut = await handlers['doordash.get_notifications'].handle({}, notifications.ctx);
-  check(parseBody(notifications.calls[0].spec).operationName === 'getHasNewNotifications'
-    && notificationsOut.success === true
-    && notificationsOut.data.status.has_new_notifications === true
-    && notificationsOut.data.status.num_unread_notifications === 3,
-    'get_notifications maps notification status');
-
-  const badShape = makeCtx(() => ({ data: { consumer: null } }));
-  const badShapeOut = await handlers['doordash.get_current_user'].handle({}, badShape.ctx);
-  check(badShapeOut.success === false
-    && badShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-    && badShapeOut.reason === 'doordash-graphql-shape-mismatch',
-    'unexpected GraphQL shapes fail closed to DOM fallback');
-
-  const noPrimitiveOut = await handlers['doordash.get_order'].handle({ order_id: 'order-test' }, {
-    origin: 'https://www.doordash.com',
-    tabId: 102
-  });
-  check(noPrimitiveOut.success === false
-    && noPrimitiveOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-    && noPrimitiveOut.reason === 'doordash-execute-bound-spec-unavailable',
-    'missing executeBoundSpec fails closed to DOM fallback');
+  // tests/bound-reads/doordash.test.js covers the page requests, refusals and projections.
+  for (const slug of READ_SLUGS) {
+    const calls = [];
+    const pageResult = { success: true, status: 200, data: { fixture: slug } };
+    const args = { fixture: slug };
+    const out = await handlers[slug].handle(args, {
+      origin: 'https://www.doordash.com',
+      tabId: 101,
+      async executeBoundSpec(spec) { calls.push({ spec }); },
+      async executeBoundPageRead(request, tabId) {
+        calls.push({ request, tabId });
+        return pageResult;
+      }
+    });
+    check(out === pageResult && JSON.stringify(calls) === JSON.stringify([{
+      request: { origin: 'https://www.doordash.com', namespace: 'doordash', action: slug.slice('doordash.'.length), args },
+      tabId: 101
+    }]), slug + ' delegates once to its page-bound read and returns the result unchanged');
+    const requests = handlers[slug].boundRead.requests;
+    check(requests.length <= 2 && requests[0].path === '/graphql/consumer'
+      && requests.every((rule) => rule.method === 'POST' && rule.origin === 'https://www.doordash.com'
+        && rule.graphql.length === 1 && rule.path === '/graphql/' + rule.graphql[0]
+        && JSON.stringify(rule.query) === JSON.stringify({ operation: rule.graphql })),
+      slug + ' may send only the session query and its own named query');
+  }
 }
 
 main().then(() => {

@@ -127,8 +127,8 @@ function check(cond, msg) {
     '(a) FsbHandlerFacebook origin parsed as https://www.facebook.com');
   check(byGlobal.FsbHandlerStackoverflow === 'https://stackoverflow.com',
     '(a) FsbHandlerStackoverflow origin parsed as https://stackoverflow.com');
-  check(byGlobal.FsbHandlerTwilio === 'https://www.twilio.com',
-    '(a) FsbHandlerTwilio origin parsed as https://www.twilio.com');
+  check(byGlobal.FsbHandlerTwilio === 'https://console.twilio.com',
+    '(a) FsbHandlerTwilio origin parsed as https://console.twilio.com');
   check(byGlobal.FsbHandlerTumblr === 'https://www.tumblr.com',
     '(a) FsbHandlerTumblr origin parsed as https://www.tumblr.com');
   check(byGlobal.FsbHandlerPriceline === 'https://www.priceline.com',
@@ -270,11 +270,6 @@ function check(cond, msg) {
     && typeof bskyPublicBad.reason === 'string'
     && bskyPublicBad.reason.indexOf('CORS_SEPARATE_ORIGIN') === 0,
     '(b) the Bluesky public CORS accommodation still rejects bases outside the bsky.app registrable family');
-  const chipotlePublic = gate.classifyOriginPattern('https://www.chipotle.com', 'https://services.chipotle.com', { publicCorsRead: true });
-  check(chipotlePublic.sameOrigin === true && chipotlePublic.separate === false
-    && typeof chipotlePublic.reason === 'string'
-    && chipotlePublic.reason.indexOf('PUBLIC_CORS_READ_NO_AUTH') === 0,
-    '(b) www.chipotle.com vs services.chipotle.com public services -> sameOrigin:true through the explicit no-auth public CORS read accommodation');
   const h2hStorage = gate.classifyOriginPattern('https://www.hack2hire.com', 'https://api.hack2hire.com/algro/v1', { storageBearerRead: true });
   check(h2hStorage.sameOrigin === true && h2hStorage.separate === false
     && typeof h2hStorage.reason === 'string'
@@ -305,51 +300,12 @@ function check(cond, msg) {
     && typeof powerpointGraph.reason === 'string'
     && powerpointGraph.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
     '(b) powerpoint.cloud.microsoft vs graph.microsoft.com Graph GETs -> sameOrigin:true through the explicit page-bearer Graph read accommodation');
-  const powerpointGraphBad = gate.classifyOriginPattern('https://word.cloud.microsoft', 'https://graph.microsoft.com/v1.0', { pageBearerGraphRead: true });
-  check(powerpointGraphBad.sameOrigin === false && powerpointGraphBad.separate === true
-    && typeof powerpointGraphBad.reason === 'string'
-    && powerpointGraphBad.reason.indexOf('CORS_SEPARATE_ORIGIN') === 0,
-    '(b) the PowerPoint page-bearer Graph accommodation rejects non-PowerPoint head origins');
-  const wordGraph = gate.classifyOriginPattern('https://word.cloud.microsoft', 'https://graph.microsoft.com/v1.0', { pageBearerGraphRead: true, pageBearerGraphApp: 'microsoft-word' });
-  check(wordGraph.sameOrigin === true && wordGraph.separate === false
-    && typeof wordGraph.reason === 'string'
-    && wordGraph.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) word.cloud.microsoft vs graph.microsoft.com Graph GETs -> sameOrigin:true through the explicit Microsoft Word page-bearer Graph read accommodation');
-  const wordGraphBad = gate.classifyOriginPattern('https://docs.example.com', 'https://graph.microsoft.com/v1.0', { pageBearerGraphRead: true, pageBearerGraphApp: 'microsoft-word' });
-  check(wordGraphBad.sameOrigin === false && wordGraphBad.separate === true
-    && typeof wordGraphBad.reason === 'string'
-    && wordGraphBad.reason.indexOf('CORS_SEPARATE_ORIGIN') === 0,
-    '(b) the Microsoft Word page-bearer Graph accommodation rejects non-Word head origins');
-  const outlookGraph = gate.classifyOriginPattern('https://outlook.cloud.microsoft', 'https://graph.microsoft.com/v1.0', { pageBearerGraphRead: true, pageBearerGraphApp: 'outlook' });
-  check(outlookGraph.sameOrigin === true && outlookGraph.separate === false
-    && typeof outlookGraph.reason === 'string'
-    && outlookGraph.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) outlook.cloud.microsoft vs graph.microsoft.com Graph GETs -> sameOrigin:true through the explicit page-bearer Graph read accommodation');
-  const outlookGraphBad = gate.classifyOriginPattern('https://mail.example.com', 'https://graph.microsoft.com/v1.0', { pageBearerGraphRead: true, pageBearerGraphApp: 'outlook' });
-  check(outlookGraphBad.sameOrigin === false && outlookGraphBad.separate === true
-    && typeof outlookGraphBad.reason === 'string'
-    && outlookGraphBad.reason.indexOf('CORS_SEPARATE_ORIGIN') === 0,
-    '(b) the Outlook page-bearer Graph accommodation rejects non-Outlook head origins');
-  const onenoteGraph = gate.classifyOriginPattern('https://onenote.cloud.microsoft', 'https://graph.microsoft.com/v1.0', { pageBearerGraphRead: true, pageBearerGraphApp: 'onenote' });
-  check(onenoteGraph.sameOrigin === true && onenoteGraph.separate === false
-    && typeof onenoteGraph.reason === 'string'
-    && onenoteGraph.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) onenote.cloud.microsoft vs graph.microsoft.com Graph GETs -> sameOrigin:true through the explicit page-bearer Graph read accommodation');
-  const onenoteGraphBad = gate.classifyOriginPattern('https://notes.example.com', 'https://graph.microsoft.com/v1.0', { pageBearerGraphRead: true, pageBearerGraphApp: 'onenote' });
-  check(onenoteGraphBad.sameOrigin === false && onenoteGraphBad.separate === true
-    && typeof onenoteGraphBad.reason === 'string'
-    && onenoteGraphBad.reason.indexOf('CORS_SEPARATE_ORIGIN') === 0,
-    '(b) the OneNote page-bearer Graph accommodation rejects non-OneNote head origins');
-  const spotifyPageBearer = gate.classifyOriginPattern('https://open.spotify.com', 'https://api.spotify.com/v1', { pageBearerRead: true });
-  check(spotifyPageBearer.sameOrigin === true && spotifyPageBearer.separate === false
-    && typeof spotifyPageBearer.reason === 'string'
-    && spotifyPageBearer.reason.indexOf('SAME_REGISTRABLE_DOMAIN_PAGE_BEARER_READ') === 0,
-    '(b) open.spotify.com vs api.spotify.com page-bearer API -> sameOrigin:true through the explicit page-bearer read accommodation');
-  const spotifyPageBearerBad = gate.classifyOriginPattern('https://open.spotify.com', 'https://evil.example.com', { pageBearerRead: true });
-  check(spotifyPageBearerBad.sameOrigin === false && spotifyPageBearerBad.separate === true
-    && typeof spotifyPageBearerBad.reason === 'string'
-    && spotifyPageBearerBad.reason.indexOf('CORS_SEPARATE_ORIGIN') === 0,
-    '(b) the Spotify page-bearer read accommodation still rejects bases outside the spotify.com registrable family');
+  const graphRefused = ['word', 'excel', 'outlook', 'onenote'].map((app) => 'https://' + app + '.cloud.microsoft')
+    .concat('https://teams.live.com', 'https://docs.example.com')
+    .map((origin) => gate.classifyOriginPattern(origin, 'https://graph.microsoft.com/v1.0', { pageBearerGraphRead: true }));
+  check(graphRefused.every((result) => result.sameOrigin === false && result.separate === true
+    && String(result.reason).startsWith('CORS_SEPARATE_ORIGIN')),
+    '(b) the PowerPoint page-bearer Graph accommodation rejects every other head origin, the other Office apps included');
   const supabasePageBearer = gate.classifyOriginPattern('https://supabase.com', 'https://api.supabase.com/v1', { pageBearerRead: true });
   check(supabasePageBearer.sameOrigin === true && supabasePageBearer.separate === false
     && typeof supabasePageBearer.reason === 'string'
@@ -365,6 +321,10 @@ function check(cond, msg) {
     && typeof twitchPageBearer.reason === 'string'
     && twitchPageBearer.reason.indexOf('SAME_REGISTRABLE_DOMAIN_PAGE_BEARER_READ') === 0,
     '(b) www.twitch.tv vs gql.twitch.tv page-bearer GraphQL -> sameOrigin:true through the explicit page-bearer read accommodation');
+  const twitchPageBearerBad = gate.classifyOriginPattern('https://www.twitch.tv', 'https://evil.example.com', { pageBearerRead: true });
+  check(twitchPageBearerBad.sameOrigin === false && twitchPageBearerBad.separate === true
+    && String(twitchPageBearerBad.reason).startsWith('CORS_SEPARATE_ORIGIN'),
+    '(b) the Twitch page-bearer read accommodation still rejects bases outside the twitch.tv registrable family');
 
   const sheetsSession = gate.classifyOriginPattern(
     'https://docs.google.com',
@@ -601,13 +561,13 @@ function check(cond, msg) {
     && realTerraform.classification && realTerraform.classification.sameOrigin === true,
     '(b) the REAL Terraform Cloud head joins the vendored /api/v2 base to app.terraform.io and classifies same-origin');
   const realX = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerX') : null;
-  check(!!realX && realX.apiBaseUrl === 'https://x.com/'
-    && realX.classification && realX.classification.sameOrigin === true,
-    '(b) the REAL X head uses the X-only public relative page-read proof and classifies same-origin');
+  check(!!realX && realX.classification && realX.classification.reason.startsWith('DECLARED_BOUND_READS'),
+    '(b) the REAL X head sends only the requests that its bound reads declare');
   const realInstagram = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerInstagram') : null;
-  check(!!realInstagram && realInstagram.apiBaseUrl === 'https://www.instagram.com/'
-    && realInstagram.classification && realInstagram.classification.sameOrigin === true,
-    '(b) the REAL Instagram head uses the Instagram-only public page/search proof and classifies same-origin');
+  check(!!realInstagram && realInstagram.classification && realInstagram.classification.sameOrigin === true
+    && realInstagram.classification.reason === 'DECLARED_BOUND_READS: the selected https://www.instagram.com page '
+      + 'sends only declared requests (https://www.instagram.com)',
+    '(b) the REAL Instagram head passes on its declared www.instagram.com requests');
   const realTiktok = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTiktok') : null;
   check(!!realTiktok && realTiktok.apiBaseUrl === 'https://www.tiktok.com/'
     && realTiktok.classification && realTiktok.classification.sameOrigin === true,
@@ -621,9 +581,9 @@ function check(cond, msg) {
     && realStackoverflow.classification && realStackoverflow.classification.sameOrigin === true,
     '(b) the REAL Stack Overflow head uses the Stack Overflow-only public relative page-read proof and classifies same-origin');
   const realTwilio = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTwilio') : null;
-  check(!!realTwilio && realTwilio.apiBaseUrl === 'https://www.twilio.com'
-    && realTwilio.classification && realTwilio.classification.sameOrigin === true,
-    '(b) the REAL Twilio head uses the first-party dashboard project-info base and classifies same-origin');
+  check(!!realTwilio && realTwilio.apiBaseUrl === 'https://console.twilio.com'
+    && realTwilio.classification && realTwilio.classification.reason.startsWith('DECLARED_BOUND_READS'),
+    '(b) the REAL Twilio head sends only the requests that its account read declares');
   const realTumblr = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTumblr') : null;
   check(!!realTumblr && realTumblr.apiBaseUrl === 'https://www.tumblr.com/api/v2'
     && realTumblr.classification && realTumblr.classification.sameOrigin === true,
@@ -633,17 +593,25 @@ function check(cond, msg) {
     && realPriceline.classification && realPriceline.classification.sameOrigin === true,
     '(b) the REAL Priceline head verifies against the vendored www.priceline.com first-party base and classifies same-origin');
   const realExpedia = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerExpedia') : null;
-  check(!!realExpedia && realExpedia.apiBaseUrl === 'https://www.expedia.com/'
-    && realExpedia.classification && realExpedia.classification.sameOrigin === true,
-    '(b) the REAL Expedia head uses the Expedia-only public search-page proof and classifies same-origin');
+  check(!!realExpedia && realExpedia.classification && realExpedia.classification.sameOrigin === true
+    && realExpedia.classification.reason === 'DECLARED_BOUND_READS: the selected https://www.expedia.com page sends only declared requests ()',
+    '(b) the REAL Expedia head passes on reads that declare no request at all');
   const realBooking = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerBooking') : null;
   check(!!realBooking && realBooking.apiBaseUrl === 'https://www.booking.com/'
     && realBooking.classification && realBooking.classification.sameOrigin === true,
     '(b) the REAL Booking head uses the Booking-only public search/property page proof and classifies same-origin');
   const realKayak = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerKayak') : null;
-  check(!!realKayak && realKayak.apiBaseUrl === 'https://www.kayak.com/v1'
-    && realKayak.classification && realKayak.classification.sameOrigin === true,
-    '(b) the REAL Kayak head uses the Kayak-only metadata /v1 proof and classifies same-origin');
+  check(!!realKayak && realKayak.apiBaseUrl === 'https://www.kayak.com'
+    && realKayak.classification.reason.startsWith('DECLARED_BOUND_READS')
+    && realKayak.classification.reason.endsWith('sends only declared requests (tab)'),
+    '(b) the REAL Kayak head sends only declared requests to its own origin');
+  const executingHead = gate.checkOriginClassification(
+    [{ global: 'TestInert', origin: 'https://gitlab.com' }],
+    { appMap: { TestInert: { fallbackBaseUrl: 'https://gitlab.com', inertHandlerFile: 'gitlab.js' } } }
+  );
+  check(executingHead.failures.length === 1
+    && executingHead.failures[0].startsWith('CORS_INERT_HEAD_MISMATCH'),
+    '(b) an executable handler cannot use the inert-head mapping');
   const realMongodb = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerMongodb') : null;
   check(!!realMongodb && realMongodb.apiBaseUrl === 'https://cloud.mongodb.com'
     && realMongodb.classification && realMongodb.classification.sameOrigin === true,
@@ -685,11 +653,11 @@ function check(cond, msg) {
     && realDatadog.classification && realDatadog.classification.sameOrigin === true,
     '(b) the REAL Datadog head joins the reviewed /api runtime base to app.datadoghq.com and classifies same-origin');
   const realChipotle = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerChipotle') : null;
-  check(!!realChipotle && realChipotle.apiBaseUrl === 'https://services.chipotle.com'
-    && realChipotle.classification && realChipotle.classification.sameOrigin === true
+  check(!!realChipotle && realChipotle.classification && realChipotle.classification.sameOrigin === true
     && typeof realChipotle.classification.reason === 'string'
-    && realChipotle.classification.reason.indexOf('PUBLIC_CORS_READ_NO_AUTH') === 0,
-    '(b) the REAL Chipotle head uses the explicit no-auth public services read accommodation');
+    && realChipotle.classification.reason.indexOf('DECLARED_BOUND_READS') === 0
+    && realChipotle.classification.reason.indexOf('(https://services.chipotle.com)') !== -1,
+    '(b) the REAL Chipotle head passes on its declared reads, which name only the public services host');
   const realPandaexpress = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerPandaexpress') : null;
   check(!!realPandaexpress && realPandaexpress.apiBaseUrl === 'https://www.pandaexpress.com/'
     && realPandaexpress.classification && realPandaexpress.classification.sameOrigin === true,
@@ -711,9 +679,10 @@ function check(cond, msg) {
     && realLucid.classification.reason.indexOf('SAME_REGISTRABLE_DOMAIN_FIRST_PARTY_AUTH_READ') === 0,
     '(b) the REAL Lucid head uses the explicit first-party authenticated read accommodation');
   const realTarget = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTarget') : null;
-  check(!!realTarget && realTarget.apiBaseUrl === 'https://www.target.com/'
-    && realTarget.classification && realTarget.classification.sameOrigin === true,
-    '(b) the REAL Target head joins the reviewed public HTML runtime base to www.target.com and classifies same-origin');
+  check(!!realTarget && realTarget.classification && realTarget.classification.sameOrigin === true
+    && realTarget.classification.reason.startsWith('DECLARED_BOUND_READS')
+    && realTarget.classification.reason.endsWith('(https://redsky.target.com)'),
+    '(b) the REAL Target head passes on its declared reads, which reach only the product catalog host');
   const realWalmart = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerWalmart') : null;
   check(!!realWalmart && realWalmart.apiBaseUrl === 'https://www.walmart.com/'
     && realWalmart.classification && realWalmart.classification.sameOrigin === true,
@@ -758,23 +727,24 @@ function check(cond, msg) {
     && realPowerpoint.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
     '(b) the REAL PowerPoint head uses the explicit page-bearer Microsoft Graph read accommodation');
   const realOutlook = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerOutlook') : null;
-  check(!!realOutlook && realOutlook.apiBaseUrl === 'https://graph.microsoft.com/v1.0'
+  check(!!realOutlook && realOutlook.apiBaseUrl === 'https://outlook.cloud.microsoft'
     && realOutlook.classification && realOutlook.classification.sameOrigin === true
     && typeof realOutlook.classification.reason === 'string'
-    && realOutlook.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) the REAL Outlook head uses the explicit page-bearer Microsoft Graph read accommodation');
+    && realOutlook.classification.reason.indexOf('DECLARED_BOUND_READS') === 0
+    && realOutlook.classification.reason.includes('https://graph.microsoft.com')
+    && realOutlook.classification.reason.includes('https://outlook.office.com'),
+    '(b) the REAL Outlook head declares its Microsoft Graph and Outlook REST reads and guards every write');
   const realExcel = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerExcel') : null;
-  check(!!realExcel && realExcel.apiBaseUrl === 'https://graph.microsoft.com/v1.0'
-    && realExcel.classification && realExcel.classification.sameOrigin === true
-    && typeof realExcel.classification.reason === 'string'
-    && realExcel.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) the REAL Excel head uses the explicit page-bearer Microsoft Graph read accommodation');
+  check(!!realExcel && realExcel.classification && realExcel.classification.sameOrigin === true
+    && realExcel.classification.reason === 'DECLARED_BOUND_READS: the selected https://excel.cloud.microsoft page '
+      + 'sends only declared requests (https://graph.microsoft.com)',
+    '(b) the REAL Excel head passes on declared Microsoft Graph reads that run in the selected page');
   const realMsword = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerMsword') : null;
-  check(!!realMsword && realMsword.apiBaseUrl === 'https://graph.microsoft.com/v1.0'
-    && realMsword.classification && realMsword.classification.sameOrigin === true
+  check(!!realMsword && realMsword.classification && realMsword.classification.sameOrigin === true
     && typeof realMsword.classification.reason === 'string'
-    && realMsword.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) the REAL Microsoft Word head uses the explicit page-bearer Microsoft Graph read accommodation');
+    && realMsword.classification.reason.indexOf('DECLARED_BOUND_READS') === 0
+    && realMsword.classification.reason.includes('https://graph.microsoft.com'),
+    '(b) the REAL Microsoft Word head passes through its declared page-bound requests');
   const realCalendly = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerCalendly') : null;
   check(!!realCalendly && realCalendly.apiBaseUrl === 'https://calendly.com/api'
     && realCalendly.classification && realCalendly.classification.sameOrigin === true,
@@ -784,11 +754,10 @@ function check(cond, msg) {
     && realAirtable.classification && realAirtable.classification.sameOrigin === true,
     '(b) the REAL Airtable head joins the reviewed /v0.3 runtime base to airtable.com and classifies same-origin');
   const realSpotify = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerSpotify') : null;
-  check(!!realSpotify && realSpotify.apiBaseUrl === 'https://api.spotify.com/v1'
-    && realSpotify.classification && realSpotify.classification.sameOrigin === true
-    && typeof realSpotify.classification.reason === 'string'
-    && realSpotify.classification.reason.indexOf('SAME_REGISTRABLE_DOMAIN_PAGE_BEARER_READ') === 0,
-    '(b) the REAL Spotify head uses the explicit page-bearer api.spotify.com read accommodation');
+  check(!!realSpotify && realSpotify.classification && realSpotify.classification.sameOrigin === true
+    && realSpotify.classification.reason === 'DECLARED_BOUND_READS: the selected https://open.spotify.com page '
+      + 'sends only declared requests (https://open.spotifycdn.com, https://api-partner.spotify.com, https://api.spotify.com)',
+    '(b) the REAL Spotify head passes on declared requests that its selected page sends');
   const realSupabase = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerSupabase') : null;
   check(!!realSupabase && realSupabase.apiBaseUrl === 'https://api.supabase.com/v1'
     && realSupabase.classification && realSupabase.classification.sameOrigin === true
@@ -968,21 +937,21 @@ function check(cond, msg) {
     && badBskyOverride.failures[0].indexOf('CORS_PUBLIC_APPVIEW_OVERRIDE_MISMATCH') === 0,
     '(b) a malformed Bluesky public AppView override fails closed instead of broadening the CORS gate');
 
-  const badChipotleOverride = gate.checkOriginClassification(
-    [{ global: 'FsbHandlerChipotleBad', origin: 'https://www.chipotle.com' }],
-    {
-      appMap: {
-        FsbHandlerChipotleBad: {
-          app: 'chipotle',
-          fallbackBaseUrl: 'https://www.chipotle.com',
-          publicCorsReadBaseUrl: 'https://evil.example.com'
-        }
-      }
-    }
-  );
-  check(badChipotleOverride && badChipotleOverride.failures.length === 1
-    && badChipotleOverride.failures[0].indexOf('CORS_PUBLIC_READ_OVERRIDE_MISMATCH') === 0,
-    '(b) a malformed Chipotle public-services override fails closed instead of broadening the CORS gate');
+  // These values passed while each app had its own source check. Without that check the option
+  // has nothing to prove, so it must fail even for the app and base it was written for.
+  for (const [app, origin, option, expected] of [
+    ['chipotle', 'https://www.chipotle.com', { publicCorsReadBaseUrl: 'https://services.chipotle.com' }, 'CORS_PUBLIC_READ_OVERRIDE_MISMATCH'],
+    ['target', 'https://www.target.com', { relativeRuntimeBaseUrl: '/', ignoreVendoredBaseUrl: true }, 'CORS_RELATIVE_RUNTIME_OVERRIDE_MISMATCH'],
+    ['instagram', 'https://www.instagram.com', { relativeRuntimeBaseUrl: '/', ignoreVendoredBaseUrl: true }, 'CORS_RELATIVE_RUNTIME_OVERRIDE_MISMATCH'],
+    ['grafana', 'https://grafana.com', { relativeRuntimeBaseUrl: '/api' }, 'CORS_RELATIVE_RUNTIME_OVERRIDE_MISMATCH'],
+    ['microsoft-word', 'https://word.cloud.microsoft', { graphBearerRuntimeBaseUrl: 'https://graph.microsoft.com/v1.0' }, 'CORS_GRAPH_BEARER_OVERRIDE_MISMATCH'],
+    ['spotify', 'https://open.spotify.com', { pageBearerReadBaseUrl: 'https://api.spotify.com/v1' }, 'CORS_PAGE_BEARER_READ_OVERRIDE_MISMATCH']
+  ]) {
+    const out = gate.checkOriginClassification([{ global: 'FsbHandlerSynthetic', origin: origin }],
+      { appMap: { FsbHandlerSynthetic: { app: app, fallbackBaseUrl: origin, ...option } } });
+    check(out.failures.length === 1 && out.failures[0].startsWith(expected),
+      '(b) a ' + Object.keys(option)[0] + ' override for ' + app + ' fails without a source check for that app');
+  }
 
   const badPandaOverride = gate.checkOriginClassification(
     [{ global: 'FsbHandlerPandaexpressBad', origin: 'https://www.pandaexpress.com' }],
@@ -1032,23 +1001,6 @@ function check(cond, msg) {
     && badInstacartOverride.failures[0].indexOf('CORS_RELATIVE_RUNTIME_OVERRIDE_MISMATCH') === 0,
     '(b) a malformed Instacart relative GraphQL override fails closed instead of broadening the CORS gate');
 
-  const badTargetOverride = gate.checkOriginClassification(
-    [{ global: 'FsbHandlerTargetBad', origin: 'https://www.target.com' }],
-    {
-      appMap: {
-        FsbHandlerTargetBad: {
-          app: 'target',
-          fallbackBaseUrl: 'https://www.target.com',
-          relativeRuntimeBaseUrl: '/api',
-          ignoreVendoredBaseUrl: true
-        }
-      }
-    }
-  );
-  check(badTargetOverride && badTargetOverride.failures.length === 1
-    && badTargetOverride.failures[0].indexOf('CORS_RELATIVE_RUNTIME_OVERRIDE_MISMATCH') === 0,
-    '(b) a malformed Target public page-read override fails closed instead of broadening the CORS gate');
-
   const badWalmartOverride = gate.checkOriginClassification(
     [{ global: 'FsbHandlerWalmartBad', origin: 'https://www.walmart.com' }],
     {
@@ -1082,22 +1034,6 @@ function check(cond, msg) {
   check(badStackoverflowOverride && badStackoverflowOverride.failures.length === 1
     && badStackoverflowOverride.failures[0].indexOf('CORS_RELATIVE_RUNTIME_OVERRIDE_MISMATCH') === 0,
     '(b) a malformed Stack Overflow relative-runtime override fails closed instead of broadening the CORS gate');
-
-  const badInstagramOverride = gate.checkOriginClassification(
-    [{ global: 'FsbHandlerInstagramBad', origin: 'https://www.instagram.com' }],
-    {
-      appMap: {
-        FsbHandlerInstagramBad: {
-          app: 'instagram-bad',
-          fallbackBaseUrl: 'https://www.instagram.com',
-          relativeRuntimeBaseUrl: '/api'
-        }
-      }
-    }
-  );
-  check(badInstagramOverride && badInstagramOverride.failures.length === 1
-    && badInstagramOverride.failures[0].indexOf('CORS_RELATIVE_RUNTIME_OVERRIDE_MISMATCH') === 0,
-    '(b) a malformed Instagram relative-runtime override fails closed instead of broadening the CORS gate');
 
   const badTiktokOverride = gate.checkOriginClassification(
     [{ global: 'FsbHandlerTiktokBad', origin: 'https://www.tiktok.com' }],
@@ -1202,10 +1138,69 @@ function check(cond, msg) {
   check(unmapped && unmapped.failures.length === 1
     && unmapped.failures[0].indexOf('CORS_UNMAPPED_HEAD') === 0,
     '(d) an UNMAPPED head global -> exactly 1 CORS_UNMAPPED_HEAD failure (fail closed, never silently pass)');
+  const realHead = (name) => realHeads.find((head) => head.global === name);
+  const unmappedDeclared = gate.checkOriginClassification([realHead('FsbHandlerKayak')], { appMap: {} });
+  check(unmappedDeclared.failures.length === 1 && unmappedDeclared.failures[0].startsWith('CORS_UNMAPPED_HEAD'),
+    '(d) an unmapped head fails even when its handler declares every request');
   const unresolvable = gate.classifyOriginPattern('https://app.slack.com', 'not-a-url');
   check(unresolvable.sameOrigin === false && unresolvable.separate === true
     && typeof unresolvable.reason === 'string' && unresolvable.reason.indexOf('CORS_UNRESOLVABLE_ORIGIN') === 0,
     '(d) classifyOriginPattern(x, "not-a-url") -> CORS_UNRESOLVABLE_ORIGIN (an unparseable origin is demoted to T3-DOM)');
+
+  // ===== (e) reads that declare their requests ==============================
+  const pageRead = [
+    "  async function readItemInPage(request) {",
+    "    var token = localStorage.getItem('session');",
+    "    return globalThis.FsbPageKit.open(request).fetchJson('/v1/item', { headers: { Authorization: 'Bearer ' + token } });",
+    "  }",
+    "  function readItem(args, ctx) { return ctx.runInPage(readItemInPage, { args: args }); }",
+    "  var rule = { method: 'POST', origin: 'https://api.fixture.example', path: '/search/**', purpose: 'Searches items.' };"
+  ].join('\n');
+  const stripped = gate.withoutBoundReadParts(pageRead);
+  check(!/localStorage|Bearer|method:/.test(stripped) && stripped.includes('function readItem(args, ctx)'),
+    '(e) the source checks skip a page function and a declared POST, and keep the code around them');
+  check(gate.withoutBoundReadParts(pageRead.replace('globalThis.FsbPageKit.open(request).fetchJson(', 'fetch(')).includes('localStorage'),
+    '(e) a page function that sends its own request stays subject to the source checks');
+  check(!gate.withoutBoundReadParts(pageRead.replace("{ headers: { ", "{ headers: { 'X-Requested-With': 'XMLHttpRequest', ")).includes('localStorage')
+    && gate.withoutBoundReadParts(pageRead.replace('return globalThis', 'new XMLHttpRequest(); return globalThis')).includes('localStorage'),
+    '(e) a page function may name XMLHttpRequest in a header, but not use it');
+  check(gate.withoutBoundReadParts("ctx.executeBoundSpec({ url: url, method: 'POST', origin: ORIGIN, body: body });").includes("method: 'POST'"),
+    '(e) a POST request that is not a declared route stays subject to the source checks');
+
+  const FIXTURE_ORIGIN = 'https://app.fixture.example';
+  const fallback = () => ({ success: false });
+  const slug = 'fixture.write';
+  const reason = 'unverified';
+  const fixtureHead = { global: 'FsbHandlerFixture', handlerOrigin: FIXTURE_ORIGIN };
+  const boundEntry = { origin: FIXTURE_ORIGIN, sideEffectClass: 'read', params: {}, handle() {}, boundRead: {
+    requests: [{ method: 'POST', origin: 'https://api.fixture.example', path: '/search/**', purpose: 'Searches items for the page.' }],
+    execute() {}
+  } };
+  const guardedEntry = { origin: FIXTURE_ORIGIN, sideEffectClass: 'write', params: {}, async handle() { return fallback(slug, reason); } };
+  const declared = (entries, source) => gate.classifyDeclaredReads(fixtureHead, { ...entries }, source || pageRead);
+  const accepted = declared([boundEntry, guardedEntry]);
+  check(accepted && accepted.sameOrigin === true && accepted.reason.includes('https://api.fixture.example'),
+    '(e) a head passes when each read declares its requests and each write is guarded');
+  for (const [name, entries, source] of [
+    ['no declared read', [guardedEntry]],
+    ['an incomplete contract', [{ ...boundEntry, boundRead: { ...boundEntry.boundRead, requests: [{ method: 'POST', origin: 'tab', path: '/search' }] } }]],
+    ['another origin', [{ ...boundEntry, origin: 'https://other.fixture.example' }]],
+    ['a handler that runs without a contract', [boundEntry, { ...guardedEntry, async handle(args, ctx) { return ctx.executeBoundSpec(args); } }]],
+    ['a request outside the page function', [boundEntry], pageRead + '\n  function send() { return fetch(url); }'],
+    ['a credential outside the page function', [boundEntry], pageRead + "\n  var spec = { headers: { Authorization: token } };"]
+  ]) {
+    check(declared(entries, source) === null, '(e) a head does not pass on declared requests with ' + name);
+  }
+  // GitLab would pass on its vendored base, so only the marker makes its handler count.
+  for (const [name, head] of [
+    ['a handler that declares nothing', realHead('FsbHandlerGitlab')],
+    ['reads bound to another origin', { ...realHead('FsbHandlerKayak'), origin: 'https://kayak.example.com' }],
+    ['no handler file', { global: 'FsbHandlerFixture', origin: FIXTURE_ORIGIN }]
+  ]) {
+    const out = gate.checkOriginClassification([head], { appMap: { [head.global]: { declaredReads: true } } });
+    check(out.failures.length === 1 && out.failures[0].startsWith('CORS_DECLARED_READS_MISMATCH'),
+      '(e) a head marked declaredReads fails with ' + name);
+  }
 
   console.log('\nverify-origin-classification: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);

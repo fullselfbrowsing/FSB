@@ -341,17 +341,13 @@ async function run() {
   // next iteration: makeResult.result is the router response carrying the typed code,
   // and makeResult.error reflects response.error || response.errorCode.
   //
-  // RED TODAY (the correct Wave 0 state): the real router has NO post-executeBoundSpec
-  // classify hook yet (Plan 03), so a broken 404 passes through as { success:true,
-  // status:404, tier:'T1b' } -> result.code is undefined and error is null -> the
-  // typed-reason assertions RED. Turns GREEN once Plan 03 emits
-  // RECIPE_DOM_FALLBACK_PENDING (+ fellBackToDom) on the broken verdict.
+  // A retired endpoint carries the typed 410 outcome and a DOM fallback marker.
   // -------------------------------------------------------------------------
   console.log('\n--- PHASE 32: the autopilot door surfaces the typed reason / fellBackToDom on a broken fetch (HEAL-01, D-02) ---');
 
   const fs = require('fs');
   const vm = require('vm');
-  const BROKEN_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
+  const BROKEN_CODE = 'RECIPE_ENDPOINT_RETIRED';
 
   const priorRouter32 = globalThis.FsbCapabilityRouter;
   const priorChrome32 = globalThis.chrome;
@@ -383,7 +379,7 @@ async function run() {
   };
   globalThis.FsbCapabilityFetch = {
     async executeBoundSpec() {
-      return { success: true, status: 404, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'not found' };
+      return { success: true, status: 410, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'gone' };
     }
   };
 
@@ -415,6 +411,39 @@ async function run() {
   if (priorFetch32 === undefined) { delete globalThis.FsbCapabilityFetch; } else { globalThis.FsbCapabilityFetch = priorFetch32; }
   if (priorInterp32 === undefined) { delete globalThis.FsbCapabilityInterpreter; } else { globalThis.FsbCapabilityInterpreter = priorInterp32; }
   if (priorJmespath32 === undefined) { delete globalThis.jmespath; } else { globalThis.jmespath = priorJmespath32; }
+
+  // -------------------------------------------------------------------------
+  // The classifier names why the site or the network turned a call down. Each
+  // front door words those codes itself: MCP in mcp/src/errors.ts, the autopilot
+  // in ai/loop-tools.js. A code that only one of them knows reaches the other's
+  // model as a bare word. mcp/build is missing on a clean checkout, so the MCP
+  // list is read from its source.
+  // -------------------------------------------------------------------------
+  console.log('\n--- every failure code the classifier returns is explained at both front doors ---');
+
+  const detector = require(path.join(REPO_ROOT, 'extension', 'utils', 'capability-rot-detector.js'));
+  const loopTools = require(path.join(REPO_ROOT, 'extension', 'ai', 'loop-tools.js'));
+  const mcpErrors = fs.readFileSync(path.join(REPO_ROOT, 'mcp', 'src', 'errors.ts'), 'utf8');
+  const guidance = /const CAPABILITY_ERROR_GUIDANCE = new Map[^\n]*\n([\s\S]*?)\n\]\);/.exec(mcpErrors);
+  const mcpCodes = new Set(guidance ? Array.from(guidance[1].matchAll(/^\s*\['(RECIPE_[A-Z0-9_]+)'/gm), (m) => m[1]) : []);
+
+  const failures = [null, { success: true, redirected: true }, { success: false, bodyLimitExceeded: true },
+    { success: false }, { success: true, status: 200, responseShapeMismatch: true }];
+  for (let status = 400; status <= 599; status++) { failures.push({ success: true, status }); }
+  ['auth', 'timeout', 'network'].forEach((failureKind) => failures.push({ success: false, failureKind }));
+  const codes = Array.from(new Set(failures.map((result) => detector.classifyRecipeBroken(result, null).code))).sort();
+  check(codes.length === 12 && !codes.includes(null), 'the classifier names 12 kinds of failure (got ' + codes.join(', ') + ')');
+
+  codes.forEach((code) => {
+    const response = { success: false, code, errorCode: code, error: code };
+    const raw = { success: false, error: code, result: response };
+    const text = loopTools.detail('invoke_capability', raw, loopTools.classify('invoke_capability', raw, {}), {});
+    check(mcpCodes.has(code), 'MCP guidance covers ' + code);
+    check(/\bpage tools\.$/.test(text), 'the autopilot is told what to do after ' + code);
+    // The Sheets tools share some of these codes and are no capability call.
+    check(loopTools.detail('fill_sheet', raw, loopTools.classify('fill_sheet', raw, {}), {}) === '', code + ' from another tool gets no capability advice');
+  });
+  check(mcpCodes.size === codes.length, 'MCP guidance lists no code the classifier cannot return');
 
   console.log('\ncapability-autopilot-parity: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);

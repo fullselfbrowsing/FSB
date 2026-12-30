@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "ebay.get_seller_profile",
+  "origin": "https://www.ebay.com",
+  "endpoint": "/usr/{{seller_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "seller_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "eBay seller username"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "seller_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "storefront-get",
+  "maxBytes": 2097152
+}

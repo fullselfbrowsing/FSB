@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "medium.get_tag_feed",
+  "origin": "https://medium.com",
+  "endpoint": "/_/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "tag_slug": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Medium tag slug"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25,
+        "description": "Maximum results to return",
+        "default": 10
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "tag_slug"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "TagFeedQuery",
+      "query": "query TagFeedQuery($tagSlug: String!, $paging: PagingOptions!) { personalisedTagFeed(tagSlug: $tagSlug, paging: $paging) { items { feedId post { id title uniqueSlug mediumUrl firstPublishedAt readingTime clapCount voterCount isLocked creator { id name username } collection { id name slug } extendedPreviewContent { subtitle } } } pagingInfo { next { limit page } } } }",
+      "variables": {
+        "tagSlug": "{{tag_slug}}",
+        "paging": {
+          "limit": "{{limit}}"
+        }
+      },
+      "singleElementBatch": true
+    }
+  },
+  "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+  "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.personalisedTagFeed) == 'object')"
+}

@@ -14,16 +14,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { cutFunction } = require('./fixtures/loop-harness.js');
 const { validatePublicLatticePin } = require('./helpers/lattice-public-pin.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const EXTENSION = path.join(ROOT, 'extension');
 const read = (rel) => fs.readFileSync(path.join(EXTENSION, rel), 'utf8');
-const background = read('background.js');
+const background = readWorkerSource();
 const options = read('ui/options.js');
 const count = (source, pattern) => (source.match(pattern) || []).length;
 
 test('the worker loads each script once, and every one exists', () => {
-  const code = background.split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n');
+  // The file itself: `background` has the parts put back in place of the lines that load them.
+  const code = read('background.js').split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n');
   const loaded = [...code.matchAll(/importScripts\(([^)]*)\)/g)].flatMap((call) => [...call[1].matchAll(/'([^']+)'/g)].map((name) => name[1]));
   assert.ok(loaded.length > 200, `read ${loaded.length} loads`);
   assert.deepEqual(loaded.filter((file, at) => loaded.indexOf(file) !== at), [], 'none twice');

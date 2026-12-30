@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 3,
+  "id": "reddit.search_subreddits",
+  "origin": "https://www.reddit.com",
+  "endpoint": "/subreddits/search.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of results",
+        "default": 25
+      },
+      "after": {
+        "type": "string",
+        "description": "Pagination cursor",
+        "minLength": 1,
+        "maxLength": 2048
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "q": "{{query}}",
+      "limit": "{{limit}}",
+      "after": "{{after?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{subreddits: map(&(data | {display_name: to_string(not_null(((display_name == `0` || display_name == `false` || display_name == '' || display_name == `null`) && [''] || [display_name]) | [0], '')), title: to_string(not_null(((title == `0` || title == `false` || title == '' || title == `null`) && [''] || [title]) | [0], '')), public_description: to_string(not_null(((public_description == `0` || public_description == `false` || public_description == '' || public_description == `null`) && [''] || [public_description]) | [0], '')), description: to_string(not_null(((description == `0` || description == `false` || description == '' || description == `null`) && [''] || [description]) | [0], '')), subscribers: (subscribers == `true` && `1` || (to_number(subscribers) >= `-1.7976931348623157e308` && to_number(subscribers) <= `1.7976931348623157e308` && to_number(subscribers)) || `0`), active_user_count: (active_user_count == `true` && `1` || (to_number(active_user_count) >= `-1.7976931348623157e308` && to_number(active_user_count) <= `1.7976931348623157e308` && to_number(active_user_count)) || `0`), created_utc: (created_utc == `true` && `1` || (to_number(created_utc) >= `-1.7976931348623157e308` && to_number(created_utc) <= `1.7976931348623157e308` && to_number(created_utc)) || `0`), over18: !contains(`[null, false, 0, \"\"]`, over18), url: to_string(not_null(((url == `0` || url == `false` || url == '' || url == `null`) && [''] || [url]) | [0], '')), subreddit_type: to_string(not_null(((subreddit_type == `0` || subreddit_type == `false` || subreddit_type == '' || subreddit_type == `null`) && [''] || [subreddit_type]) | [0], ''))}), data.children[?!contains(`[null, false, 0, \"\"]`, data)]), after: data.after}",
+  "emptyAsMissing": [
+    "after"
+  ],
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data.children) == 'array'",
+  "pagination": {
+    "param": "after",
+    "next": "data.after"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_issue_relations",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "issue_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "issue_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListIssueRelations",
+        "query": "query ListIssueRelations($id: String!) { issue(id: $id) { relations { nodes { id type relatedIssue { id identifier title state { name } } } } } }"
+      },
+      {
+        "operationName": "ListIssueRelationsByIdentifier",
+        "query": "query ListIssueRelationsByIdentifier($identifier: String!) { searchIssues(term: $identifier, first: 1) { nodes { relations { nodes { id type relatedIssue { id identifier title state { name } } } } } } }"
+      }
+    ]
+  }
+}

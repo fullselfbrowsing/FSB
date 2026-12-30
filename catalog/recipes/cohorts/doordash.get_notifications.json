@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "doordash.get_notifications",
+  "origin": "https://www.doordash.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "doordash",
+    "action": "get_notifications"
+  }
+}

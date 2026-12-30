@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.get_pipeline",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/pipeline/{{pipeline_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "pipeline_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "pipeline_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug'))) || `null`"
+}

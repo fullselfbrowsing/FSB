@@ -104,33 +104,20 @@
         || Array.isArray(data.errors));
   }
 
-  function guardGraphqlResult(result, slug, key, extraGuard) {
+  function guardGraphqlResult(result, slug, key, responseKind) {
     if (!result || result.success !== true) { return result; }
     var data = result.data;
     if (!isPlainObject(data) || looksLikeError(data) || !hasOwn(data, key)) {
       return fallback(slug, 'meticulous-graphql-shape-mismatch');
     }
-    if (typeof extraGuard === 'function') {
-      var checked = extraGuard(data, slug);
+    if ((responseKind === 'object' && !isPlainObject(data[key])) || (responseKind === 'array' && !Array.isArray(data[key]))) {
+      return fallback(slug, 'meticulous-graphql-shape-mismatch');
+    }
+    if (responseKind === 'signed-in-user') {
+      var checked = currentUserGuard(data, slug);
       if (checked && checked.success === false) { return checked; }
     }
     return result;
-  }
-
-  function requireObjectKey(key) {
-    return function(data, slug) {
-      return isPlainObject(data[key])
-        ? { success: true }
-        : fallback(slug, 'meticulous-graphql-shape-mismatch');
-    };
-  }
-
-  function requireArrayKey(key) {
-    return function(data, slug) {
-      return Array.isArray(data[key])
-        ? { success: true }
-        : fallback(slug, 'meticulous-graphql-shape-mismatch');
-    };
   }
 
   function currentUserGuard(data, slug) {
@@ -141,19 +128,20 @@
     return { success: true };
   }
 
-  function readHandler(slug, params, query, variablesForArgs, expectedKey, extraGuard) {
+  function readHandler(slug, params, query, variablesForArgs, expectedKey, responseKind) {
     return {
       tier: 'T1a',
       origin: METICULOUS_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      queryContract: Object.freeze({ query: query, responseKey: expectedKey, responseKind: responseKind }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'meticulous-execute-bound-spec-unavailable');
         }
         var variables = typeof variablesForArgs === 'function' ? variablesForArgs(args || {}) : {};
         var res = await ctx.executeBoundSpec(querySpec(query, variables), ctx.tabId);
-        return guardGraphqlResult(res, slug, expectedKey, extraGuard);
+        return guardGraphqlResult(res, slug, expectedKey, responseKind);
       }
     };
   }
@@ -255,22 +243,22 @@
   }, ['project_id', 'query']);
 
   var handlers = {
-    'meticulous.get_current_user': readHandler('meticulous.get_current_user', EMPTY_PARAMS, queries.currentUser, null, 'authInfo', currentUserGuard),
-    'meticulous.list_organizations': readHandler('meticulous.list_organizations', EMPTY_PARAMS, queries.organizations, null, 'organizations', requireArrayKey('organizations')),
+    'meticulous.get_current_user': readHandler('meticulous.get_current_user', EMPTY_PARAMS, queries.currentUser, null, 'authInfo', 'signed-in-user'),
+    'meticulous.list_organizations': readHandler('meticulous.list_organizations', EMPTY_PARAMS, queries.organizations, null, 'organizations', 'array'),
     'meticulous.list_organization_members': readHandler('meticulous.list_organization_members', stringParams('organization_name', 'Organization name'), queries.organizationMembers, function(args) {
       return { organizationName: args.organization_name };
-    }, 'organizationMemberships', requireArrayKey('organizationMemberships')),
-    'meticulous.list_projects': readHandler('meticulous.list_projects', EMPTY_PARAMS, queries.projects, null, 'projects', requireArrayKey('projects')),
+    }, 'organizationMemberships', 'array'),
+    'meticulous.list_projects': readHandler('meticulous.list_projects', EMPTY_PARAMS, queries.projects, null, 'projects', 'array'),
     'meticulous.get_project': readHandler('meticulous.get_project', projectByNameParams, queries.project, function(args) {
       return { organizationName: args.organization_name, projectName: args.project_name };
-    }, 'project', requireObjectKey('project')),
+    }, 'project', 'object'),
     'meticulous.get_project_pull_request': readHandler('meticulous.get_project_pull_request', projectPullRequestParams, queries.projectPullRequest, function(args) {
       return { organizationName: args.organization_name, projectName: args.project_name, pullRequestId: args.pull_request_id };
-    }, 'project', requireObjectKey('project')),
-    'meticulous.list_github_repositories': readHandler('meticulous.list_github_repositories', EMPTY_PARAMS, queries.githubRepositories, null, 'gitHubRepositories', requireArrayKey('gitHubRepositories')),
+    }, 'project', 'object'),
+    'meticulous.list_github_repositories': readHandler('meticulous.list_github_repositories', EMPTY_PARAMS, queries.githubRepositories, null, 'gitHubRepositories', 'array'),
     'meticulous.get_test_run': readHandler('meticulous.get_test_run', TEST_RUN_PARAMS, queries.testRun, function(args) {
       return { testRunId: args.test_run_id };
-    }, 'testRun', requireObjectKey('testRun')),
+    }, 'testRun', 'object'),
     'meticulous.get_test_run_screenshots': readHandler('meticulous.get_test_run_screenshots', testRunScreenshotsParams, queries.testRunScreenshots, function(args) {
       return {
         testRunId: args.test_run_id,
@@ -279,37 +267,37 @@
         testCaseResultLimit: valueOrDefault(args.test_case_limit, 50),
         testCaseResultOffset: valueOrDefault(args.test_case_offset, 0)
       };
-    }, 'testRun', requireObjectKey('testRun')),
+    }, 'testRun', 'object'),
     'meticulous.get_test_run_diffs': readHandler('meticulous.get_test_run_diffs', testRunDiffsParams, queries.testRunDiffs, function(args) {
       return { testRunId: args.test_run_id, limit: valueOrDefault(args.limit, 100), offset: valueOrDefault(args.offset, 0) };
-    }, 'testRun', requireObjectKey('testRun')),
+    }, 'testRun', 'object'),
     'meticulous.get_test_run_test_cases': readHandler('meticulous.get_test_run_test_cases', testRunTestCasesParams, queries.testRunTestCases, function(args) {
       return { testRunId: args.test_run_id, limit: valueOrDefault(args.limit, 100), offset: valueOrDefault(args.offset, 0), excludePasses: !args.include_passes };
-    }, 'testRun', requireObjectKey('testRun')),
+    }, 'testRun', 'object'),
     'meticulous.get_test_run_coverage': readHandler('meticulous.get_test_run_coverage', testRunCoverageParams, queries.testRunCoverage, function(args) {
       return { testRunId: args.test_run_id, prMode: valueOrDefault(args.pr_mode, true), replayId: args.replay_id };
-    }, 'testRun', requireObjectKey('testRun')),
+    }, 'testRun', 'object'),
     'meticulous.get_test_run_source_code': readHandler('meticulous.get_test_run_source_code', sourceCodeParams, queries.testRunSourceCode, function(args) {
       return { testRunId: args.test_run_id, path: args.path };
-    }, 'testRun', requireObjectKey('testRun')),
+    }, 'testRun', 'object'),
     'meticulous.get_test_run_pr_description': readHandler('meticulous.get_test_run_pr_description', TEST_RUN_PARAMS, queries.testRunPrDescription, function(args) {
       return { testRunId: args.test_run_id };
-    }, 'testRun', requireObjectKey('testRun')),
+    }, 'testRun', 'object'),
     'meticulous.get_replay': readHandler('meticulous.get_replay', REPLAY_PARAMS, queries.replay, function(args) {
       return { replayId: args.replay_id };
-    }, 'replay', requireObjectKey('replay')),
+    }, 'replay', 'object'),
     'meticulous.list_replays': readHandler('meticulous.list_replays', projectCountParams, queries.replaysForProject, function(args) {
       return { projectId: args.project_id, n: valueOrDefault(args.count, 50) };
-    }, 'replaysForProject', requireArrayKey('replaysForProject')),
+    }, 'replaysForProject', 'array'),
     'meticulous.get_replay_screenshots': readHandler('meticulous.get_replay_screenshots', REPLAY_PARAMS, queries.replayScreenshots, function(args) {
       return { replayId: args.replay_id };
-    }, 'replay', requireObjectKey('replay')),
+    }, 'replay', 'object'),
     'meticulous.list_sessions': readHandler('meticulous.list_sessions', projectCountParams, queries.sessionsForProject, function(args) {
       return { projectId: args.project_id, n: valueOrDefault(args.count, 50) };
-    }, 'sessionsForProject', requireArrayKey('sessionsForProject')),
+    }, 'sessionsForProject', 'array'),
     'meticulous.get_session': readHandler('meticulous.get_session', SESSION_PARAMS, queries.session, function(args) {
       return { sessionId: args.session_id };
-    }, 'session', requireObjectKey('session')),
+    }, 'session', 'object'),
     'meticulous.search_sessions': readHandler('meticulous.search_sessions', searchSessionsParams, queries.searchSessions, function(args) {
       return {
         projectId: args.project_id,
@@ -319,10 +307,10 @@
         includeEmptySessions: valueOrDefault(args.include_empty_sessions, false),
         includeAutomatedSessions: valueOrDefault(args.include_automated_sessions, false)
       };
-    }, 'sessionsBySearch', requireArrayKey('sessionsBySearch')),
+    }, 'sessionsBySearch', 'array'),
     'meticulous.get_session_events': readHandler('meticulous.get_session_events', SESSION_PARAMS, queries.sessionEvents, function(args) {
       return { sessionId: args.session_id };
-    }, 'session', requireObjectKey('session'))
+    }, 'session', 'object')
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

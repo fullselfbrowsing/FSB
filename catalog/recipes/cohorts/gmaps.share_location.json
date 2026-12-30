@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "gmaps.share_location",
+  "origin": "https://www.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "lat": {
+        "type": "number",
+        "description": "Latitude"
+      },
+      "lng": {
+        "type": "number",
+        "description": "Longitude"
+      },
+      "zoom": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 21,
+        "description": "Zoom level"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gmaps",
+    "action": "share_location"
+  }
+}

@@ -9,7 +9,7 @@
     "list users for workspace in asana",
     "list users in a workspace in asana"
   ],
-  "description": "List all users in a workspace.",
+  "description": "List the users in a workspace, sorted by name. total is the number of users Asana returned, at most 2000. If truncated is true, raise limit to get the rest.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {
@@ -21,10 +21,10 @@
         "description": "Workspace GID to list users for"
       },
       "limit": {
-        "description": "Maximum number of users to return (default 20, max 100)",
+        "description": "Maximum number of users to return (default 20, max 2000)",
         "type": "integer",
         "minimum": 1,
-        "maximum": 100
+        "maximum": 2000
       },
       "offset": {
         "description": "Pagination offset token from a previous response",

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "figma.get_team_info",
+  "origin": "https://www.figma.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "team_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Figma team ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "team_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "figma",
+    "action": "get_team_info"
+  }
+}

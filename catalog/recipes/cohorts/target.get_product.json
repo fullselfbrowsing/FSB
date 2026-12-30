@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "target.get_product",
+  "origin": "https://www.target.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "tcin": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Target item number (TCIN)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "tcin"
+    ]
+  },
+  "pageRead": {
+    "namespace": "target",
+    "action": "get_product"
+  }
+}

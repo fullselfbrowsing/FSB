@@ -299,6 +299,21 @@
     return isObject(data) && Array.isArray(data.rows) ? data.rows : null;
   }
 
+  // Carta's Django API can describe a failure in an otherwise successful body:
+  // a REST framework `detail` message, or an `error`, `errors` or `message`
+  // field. Reads that also run as bundled recipes wrap their mapper with this
+  // guard, so the handler and the recipe reject the same bodies.
+  function vendorError(data) {
+    return isObject(data) && (typeof data.detail === 'string' || typeof data.error === 'string' ||
+      typeof data.message === 'string' || Array.isArray(data.errors));
+  }
+
+  function rejectVendorError(mapper) {
+    return function(data) {
+      return vendorError(data) ? null : mapper(data);
+    };
+  }
+
   function readHandler(slug, params, build, mapper) {
     return {
       tier: 'T1a',
@@ -506,13 +521,13 @@
       'carta.check_favourite',
       CORPORATION_ID_PARAMS,
       function(args) { return { endpoint: '/api/favourites/PORTFOLIO_COMPANIES/is-favourite/' + encodeURIComponent(String(args.corporation_id)) + '/' }; },
-      mapFavourite
+      rejectVendorError(mapFavourite)
     ),
     'carta.get_company_profile': readHandler(
       'carta.get_company_profile',
       CORPORATION_ID_PARAMS,
       function(args) { return { endpoint: '/api/portfolio/v1/issuers/' + encodeURIComponent(String(args.corporation_id)) + '/profile/' }; },
-      mapProfile
+      rejectVendorError(mapProfile)
     ),
     'carta.get_current_user': readHandler('carta.get_current_user', EMPTY_PARAMS, pendoConfig, mapUser),
     'carta.get_entities': readHandler(
@@ -530,7 +545,7 @@
       }),
       mapDashboard
     ),
-    'carta.get_inbox_count': readHandler('carta.get_inbox_count', EMPTY_PARAMS, inboxCount, mapInboxCount),
+    'carta.get_inbox_count': readHandler('carta.get_inbox_count', EMPTY_PARAMS, inboxCount, rejectVendorError(mapInboxCount)),
     'carta.get_qsbs_eligibility': readHandler(
       'carta.get_qsbs_eligibility',
       CORPORATION_ID_PARAMS,
@@ -541,7 +556,7 @@
       }),
       mapResults
     ),
-    'carta.get_tasks': readHandler('carta.get_tasks', EMPTY_PARAMS, tasks, mapTasks),
+    'carta.get_tasks': readHandler('carta.get_tasks', EMPTY_PARAMS, tasks, rejectVendorError(mapTasks)),
     'carta.get_tax_documents': readHandler(
       'carta.get_tax_documents',
       EMPTY_PARAMS,
@@ -554,7 +569,7 @@
       portfolioEndpoint(function(p) { return '/common/api/witness-signatures/portfolio/' + p.portfolioId + '/'; }),
       mapWitness
     ),
-    'carta.list_accounts': readHandler('carta.list_accounts', EMPTY_PARAMS, accountSwitcher, mapAccounts),
+    'carta.list_accounts': readHandler('carta.list_accounts', EMPTY_PARAMS, accountSwitcher, rejectVendorError(mapAccounts)),
     'carta.list_companies': readHandler(
       'carta.list_companies',
       EMPTY_PARAMS,

@@ -57,8 +57,8 @@
  *   deliver(tabId, message, { inject })  sends to the tab's top frame;
  *   status(tabId, data)                  the status pill's line;
  *   missingKey()             the AI provider that still needs a key, or '';
- *   trialOver()              'trial_spent' or 'trial_expired' once the free
- *                            trial the tasks run on is over, else '';
+ *   trialOver()              'trial_spent' once the free trial the tasks run
+ *                            on is used up, else '';
  *   restricted(url), openPanel(tab, section), openTab(url);
  *   searchHome(tabId)        the homepage of the browser's search engine, asked
  *                            for through that tab, or ''. Null where the browser
@@ -182,11 +182,11 @@
 
   // The reasons FSB's server gives for refusing a task on the free trial that
   // a key of the user's own gets around (utils/fsb-trial.js): the trial is
-  // used up, past its last day, paused for the month, or this network began
-  // too many trials today. ui/heads-up.js has a line for each.
-  const TRIAL_ENDS = ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit'];
-  // The two that are for good, which a start knows before it asks the server.
-  const TRIAL_OVER = ['trial_spent', 'trial_expired'];
+  // used up, paused for a while, or this network began too many trials today.
+  // ui/heads-up.js has a line for each.
+  const TRIAL_ENDS = ['trial_spent', 'trial_paused', 'new_id_limit'];
+  // The one that is for good, which a start knows before it asks the server.
+  const TRIAL_OVER = 'trial_spent';
 
   function addToQueue(st, words, spoken) {
     st.spokenQueue = !!spoken && (!st.queue || st.spokenQueue);
@@ -957,7 +957,7 @@
       // The free trial is over: the task would only be refused by FSB's server.
       const over = spoken || typeof deps.trialOver !== 'function' ? '' : await deps.trialOver().catch(() => '');
       if (!current()) return false;
-      if (TRIAL_OVER.indexOf(over) !== -1) return failStart(tabId, { view: 'error', trial: over });
+      if (over === TRIAL_OVER) return failStart(tabId, { view: 'error', trial: over });
 
       const conversationId = await conversationFor(tabId);
       const agent = await deps.dispatch({ action: 'ensureLegacyAgent', surface: 'headsup' }).catch(() => null);

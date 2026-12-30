@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "gitlab.list_pipeline_jobs",
+  "origin": "https://gitlab.com",
+  "endpoint": "/api/v4/projects/{{project}}/pipelines/{{pipeline_id}}/jobs",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1
+      },
+      "pipeline_id": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project",
+      "pipeline_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "per_page": "{{per_page?}}",
+      "page": "{{page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

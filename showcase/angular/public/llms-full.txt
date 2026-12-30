@@ -1,11 +1,11 @@
-<!-- generated 2026-12-28 by build-crawler-files.mjs; edit llms-full.source.md -->
+<!-- generated 2026-12-30 by build-crawler-files.mjs; edit llms-full.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
 
 FSB also has an agent of its own, Autopilot. Click FSB in the toolbar and Heads up, a bar on the page, takes the task: type it, or say it once voice input is on. A new install runs on Complimentary Credits, so it needs no API key. FSB for Android lets an agent work in the apps on your phone.
 
-Source versions: FSB v1.1.0 (extension) with fsb-mcp-server 1.1.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
+Source versions: FSB v1.2.0 (extension) with fsb-mcp-server 1.2.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
 
@@ -41,7 +41,7 @@ The server offers resources for DOM state, tabs, site guides, memory, and config
 
 Use Node.js 18.20+ for the MCP package and desktop Chromium 116+ for the extension. Most clients launch `npx` with the arguments `-y fsb-mcp-server@latest` over stdio. The extension connects to the local WebSocket bridge on port 7225. Optional Streamable HTTP serves a local MCP endpoint. Use `npx -y fsb-mcp-server@latest doctor` for a diagnostic and `npx -y fsb-mcp-server@latest status --watch` to follow the connection. [Client configurations](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Local MCP server](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md)
 
-The installable FSB Agent Skill explains the fields for each action, tab ownership, verification, and vault-backed fills. Its package includes local reference files. Frontmatter ships with `name: fsb`, `version: 1.1.0` under metadata, and the project homepage. [Install the skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/USAGE.md)
+The installable FSB Agent Skill explains the fields for each action, tab ownership, verification, and vault-backed fills. Its package includes local reference files. Frontmatter ships with `name: fsb`, `version: 1.2.0` under metadata, and the project homepage. [Install the skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/USAGE.md)
 
 ## Use the extension directly
 
@@ -51,7 +51,7 @@ A new install runs on Complimentary Credits, with no API key. To use another pro
 
 ## Use FSB on an Android phone
 
-FSB for Android gives an agent the phone next to you: it reads the screen, taps, types and scrolls in the apps you are signed in to. [Download the app](https://full-selfbrowsing.com/android), open the file and allow the install, then turn on Full Self Browsing in the accessibility settings. With FSB added to the agent on your computer, tell it "Pair my phone's FSB", scan the code in the app and allow the pairing. The phone is then one more entry in `list_browsers`, with the same tool names. Sends, purchases and deletions wait for your tap, and touching the screen pauses the agent.
+FSB for Android gives an agent the phone next to you: it reads the screen, taps, types and scrolls in the apps you are signed in to. [Download the app](https://full-selfbrowsing.com/android), open the file and allow the install, then turn on Full Self Browsing in the accessibility settings. With FSB added to the agent on your computer, tell it "Pair my phone's FSB", scan the code in the app and allow the pairing. The phone is then one more entry in `list_browsers`, with the same tool names. Sends, purchases and deletions wait for your tap unless you turn on Bypass permissions, and touching the screen pauses the agent.
 
 The phone can also work without a computer. Turn on continuous voice mode in the app's settings and say what you want done. It runs on Complimentary Credits or your own OpenRouter key. [Android guide](https://github.com/fullselfbrowsing/FSB/blob/main/android/README.md)
 
@@ -82,7 +82,7 @@ FSB: AI-reviewed result (277/300). Other values are transcribed from the leaderb
 
 ### Is FSB free?
 
-Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage and for up to 30 days. After that, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
+Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage. Once they are used up, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
 
 ### What leaves my device?
 
@@ -223,6 +223,29 @@ Yes. [Nine agents in nine tabs with FSB](https://full-selfbrowsing.com/videos/ni
 - [Webwright et FSB | Deux approches des sessions de navigateur](https://full-selfbrowsing.com/fr/blog/webwright-real-sessions): Comparez Webwright de Microsoft, qui transforme le travail dans le navigateur en scripts réutilisables, avec FSB, qui connecte un client MCP à votre profil Chrome existant.
 - [Pourquoi FSB utilise une extension Chrome pour l'automatisation du navigateur](https://full-selfbrowsing.com/fr/blog/why-fsb-runs-in-chrome): Découvrez comment FSB utilise votre session Chrome existante, en quoi cela diffère d'un navigateur sans interface ou d'une connexion CDP, et pourquoi l'extension demande ses autorisations.
 - [Benchmark de navigateur de Grok Bot | FSB et automatisation par captures d'écran](https://full-selfbrowsing.com/fr/blog/grok-bot-benchmark): Grok Bot a comparé FSB à son navigateur piloté par captures d'écran. Lisez le résumé publié des résultats globaux et par catégorie, des résultats de tâches sélectionnées et des réserves.
+
+### nb
+
+- [Full Self-Browsing (FSB) | Chrome-automatisering og MCP](https://full-selfbrowsing.com/nb): FSB er en Chrome-utvidelse og Android-app med åpen kildekode. Automatiser oppgaver med vanlig språk, eller koble til en AI-agent via MCP, så den kan jobbe i Chrome-økten du allerede har, og på telefonen din.
+- [Last ned FSB for Android | Agenten din på telefonen](https://full-selfbrowsing.com/nb/android): Med FSB for Android kan AI-agenten du allerede bruker, trykke, skrive og rulle i dine egne apper. Last ned appen, koble den sammen via Wi-⁠Fi, og ta på skjermen for å sette agenten på pause.
+- [Om FSB | Nettleserdemo, testede nettsteder og handlinger](https://full-selfbrowsing.com/nb/about): Se FSB jobbe i Chrome, utforsk nettsteder der FSB har fullført oppgaver, og se hvilke nettleserhandlinger en AI-agent kan bruke via MCP.
+- [Ni agenter i ni faner med FSB](https://full-selfbrowsing.com/nb/videos/nine-agents): Se ni AI-agenter jobbe parallelt i to Chrome-profiler og ett Brave-vindu. Hver agent bruker sin egen fane til å finne maler, ikoner eller skrifttyper til tre prosjekter.
+- [Koble Cursor til Chrome med FSB](https://full-selfbrowsing.com/nb/videos/onboarding): Installer FSB-utvidelsen i Chrome, velg Cursor, og kjør MCP-kommandoen for oppsett i terminalen. Videoen viser også hvordan du kobler til alle støttede klienter på én gang.
+- [Støtte for FSB | Oppsett i Chrome og feilsøking av MCP](https://full-selfbrowsing.com/nb/support): Finn svar på hvordan du installerer FSB, kobler til en MCP-klient, velger modelleverandør, holder styr på kostnadene og løser vanlige oppsettsproblemer.
+- [Personvernerklæring | FSB](https://full-selfbrowsing.com/nb/privacy): Se hva som blir på enheten din, hva agenten eller modelleverandøren mottar, og hvordan du slår av bruksrapportering eller sletter dataene dine.
+- [FSBs versjonsnotater | Oppdateringer av Chrome-utvidelsen og MCP](https://full-selfbrowsing.com/nb/release-notes): Utforsk FSBs utgivelser, og se hvordan nettleserhandlinger, MCP-broen, fanekontroll for flere agenter og utvidelsens grensesnitt har endret seg over tid.
+- [Lattice | SDK med funksjonskjøretid for AI-apper](https://full-selfbrowsing.com/nb/lattice): Lattice hjelper multimodale AI-apper med å rute forespørsler til leverandører, kjøre verktøy og undersøke utførelsesplaner. Utforsk typede resultater, artefakter og revisjonskvitteringer.
+- [Concierge | Samtykke og signerte handlinger for nettapper](https://full-selfbrowsing.com/nb/concierge): Med Concierge kan nettapper publisere typede handlinger for agenter. Se hvordan sanntidskatalogen, samtykkekontrollene og de signerte buntene styrer hvilke handlinger som kan kjøres.
+- [PhantomStream | Direktespeiling av nettleseren med DOM](https://full-selfbrowsing.com/nb/phantom-stream): Se hvordan PhantomStream speiler en nettleserfane med et første øyeblikksbilde av DOM-en og løpende oppdateringer, og hvordan det skiller seg fra å strømme skjermbilder.
+- [Prometheus | En egen nettleser for AI-agenter, nå arkivert](https://full-selfbrowsing.com/nb/prometheus): Prometheus la FSBs nettleserkjøretid inn i en egen nettleser for AI-agenter. Prosjektet er nå arkivert, koden blir liggende på GitHub, og arbeidet fortsetter i FSB.
+- [Nettstedskart fra fellesskapet for nettleserautomatisering | FSB](https://full-selfbrowsing.com/nb/sitemaps): FSB utvikler nettstedskart fra fellesskapet som lærer nettleseragenten hvordan enkeltnettsteder fungerer.
+- [FSB-bloggen | Veiledninger og forskning om nettleserautomatisering](https://full-selfbrowsing.com/nb/blog): Les oppsettsveiledninger for FSB, forskning på nettleserautomatisering og tekniske notater om MCP, ekte Chrome-økter, benchmarker og prosjektets MIT-lisens.
+- [FSB og MIT-lisensen | Dette kan du bruke videre](https://full-selfbrowsing.com/nb/blog/fsb-is-mit): Les hva FSBs MIT-lisens tillater for Chrome-utvidelsen, MCP-serveren og nettstedet, og hvordan du oppdaterer omtaler av den forrige lisensen.
+- [Koble Claude Code til Chrome-profilen din med FSB](https://full-selfbrowsing.com/nb/blog/claude-code-real-chrome): Installer FSB-utvidelsen, registrer MCP-serveren i Claude Code, og prøv en nettleseroppgave i en Chrome-økt der du allerede er pålogget.
+- [Handlingskvitteringer i nettleser-MCP og prompt caching | FSB](https://full-selfbrowsing.com/nb/blog/action-receipts): Gregory Shevchenko sammenlignet handlingskvitteringer med rå HTML i en kontrollert nettlesertest. Se hva stabile svar betyr for MCP-verktøy og prompt caching.
+- [Webwright og FSB | To tilnærminger til nettleserøkter](https://full-selfbrowsing.com/nb/blog/webwright-real-sessions): Sammenlign Microsofts Webwright, som gjør nettleserarbeid om til skript som kan brukes på nytt, med FSB, som kobler en MCP-klient til Chrome-profilen du allerede har.
+- [Derfor bruker FSB en Chrome-utvidelse til nettleserautomatisering](https://full-selfbrowsing.com/nb/blog/why-fsb-runs-in-chrome): Se hvordan FSB bruker Chrome-økten du allerede har, hva som skiller det fra en hodeløs nettleser eller en CDP-tilkobling, og hvorfor utvidelsen ber om tillatelsene sine.
+- [Grok Bots nettlesertest | FSB og automatisering med skjermbilder](https://full-selfbrowsing.com/nb/blog/grok-bot-benchmark): Grok Bot sammenlignet FSB med sin egen skjermbildebaserte nettleser. Les det publiserte sammendraget med resultater totalt og per kategori, utvalgte oppgaveresultater og forbehold.
 
 ### pt-BR
 

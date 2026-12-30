@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.get_workflow_runs",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/insights/{{project_slug}}/workflows/{{workflow_name}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_slug": {
+        "type": "string"
+      },
+      "workflow_name": {
+        "type": "string"
+      },
+      "branch": {
+        "type": "string"
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "project_slug",
+      "workflow_name"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "branch": "{{branch?}}",
+      "page-token": "{{page_token?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "circleciProjectSlug": true
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.list_builds",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/builds",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "site_id": {
+        "type": "string"
+      },
+      "page": {
+        "type": "number"
+      },
+      "per_page": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "site_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page": "{{page?}}",
+      "per_page": "{{per_page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "terraform.list_team_access",
+  "origin": "https://app.terraform.io",
+  "endpoint": "/api/v2/team-workspaces",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "filter[workspace][id]": "{{workspace_id}}"
+    },
+    "header": {
+      "Accept": "application/vnd.api+json",
+      "Content-Type": "application/vnd.api+json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+}

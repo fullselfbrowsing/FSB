@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "clickup.get_folders",
+  "origin": "https://app.clickup.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "space_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Space ID to list folders for"
+      },
+      "include_archived": {
+        "type": "boolean",
+        "description": "Whether to include archived folders"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "space_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "clickup",
+    "action": "get_folders"
+  }
+}

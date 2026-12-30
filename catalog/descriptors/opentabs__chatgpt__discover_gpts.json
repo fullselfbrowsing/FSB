@@ -6,7 +6,7 @@
     "explore the gpt store in chatgpt",
     "browse the chatgpt gpt store to discover custom gpts in chatgpt"
   ],
-  "description": "Browse the ChatGPT GPT store to discover custom GPTs. Returns categorized lists of featured GPTs.",
+  "description": "Browse the ChatGPT GPT store to discover custom GPTs. Returns each store category with up to limit GPTs (10 by default, at most 50) and has_more; there is no next page, and a cursor above 0 is refused. Without a locale, the store answers in the language it chooses, which may not be English.",
   "actionVerb": "discover",
   "sideEffectClass": "read",
   "params": {

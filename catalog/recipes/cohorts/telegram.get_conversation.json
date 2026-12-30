@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.get_conversation",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "peer_id": {
+        "type": "number"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "peer_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "get_conversation"
+  }
+}

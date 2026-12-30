@@ -9,7 +9,7 @@
     "get channel info in discord",
     "get detailed information about a channel in discord"
   ],
-  "description": "Get detailed information about a specific Discord channel",
+  "description": "Get detailed information about a specific Discord channel. The Discord web app (discord.com/app) must be open in the selected tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

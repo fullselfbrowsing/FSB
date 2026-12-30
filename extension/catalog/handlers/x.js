@@ -2,12 +2,12 @@
   'use strict';
 
   /**
-   * X public same-origin READ head.
+   * X public READ head.
    *
-   * Ports only public tweet/profile reads that can be fetched from first-party
-   * x.com HTML pages through executeBoundSpec. Authenticated timelines, search,
-   * bookmarks, engagement lists, and mutation-like rows stay in the tail until the
-   * dynamic GraphQL operation-hash and write-UAT evidence is available.
+   * A post comes from X's documented oEmbed API, which answers anonymous callers. A
+   * profile comes from the tags that the X web client writes into the head of the open
+   * profile page. The client signs its own API requests, so timelines, search, bookmarks,
+   * engagement lists and writes stay in the discovery tail.
    */
 
   var X_ORIGIN = 'https://x.com';
@@ -21,24 +21,6 @@
     screen_name: { type: 'string', minLength: 1, description: 'Username without @' }
   }, ['screen_name']);
 
-  function typedRecipeError(code, extra) {
-    var out = { success: false, code: code, errorCode: code, error: code };
-    if (extra) {
-      for (var k in extra) {
-        if (Object.prototype.hasOwnProperty.call(extra, k)) { out[k] = extra[k]; }
-      }
-    }
-    return out;
-  }
-
-  function fallback(slug, reason) {
-    return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-      slug: slug,
-      reason: reason || 'x-public-html-shape-mismatch',
-      fellBackToDom: true
-    });
-  }
-
   function withProps(properties, required) {
     return {
       type: 'object',
@@ -48,260 +30,110 @@
     };
   }
 
-  function pathSegment(value) {
-    return encodeURIComponent(String(value || '').replace(/^@+/, '').trim());
-  }
+  async function readTweetInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var id = kit.args.tweet_id;
+    if (typeof id !== 'string' || !/^[1-9]\d{0,19}$/.test(id)) { return kit.failure('invalid-x-tweet-id', 'RECIPE_SCHEMA_INVALID'); }
+    var response = await kit.fetchJson('https://publish.x.com/oembed?' + new URLSearchParams({
+      url: 'https://x.com/i/status/' + id, omit_script: 'true', dnt: 'true', lang: 'en'
+    }));
+    if (response.status === 404 || response.status === 410) { return kit.failure('x-tweet-not-public'); }
+    if (!response.success) { return response; }
 
-  function buildGetSpec(path) {
-    return {
-      url: X_ORIGIN + path,
-      method: 'GET',
-      headers: { 'Accept': 'text/html' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: X_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function htmlDecode(value) {
-    var str = String(value || '');
-    return str.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, function(match, entity) {
-      var lower = String(entity || '').toLowerCase();
-      if (lower === 'amp') { return '&'; }
-      if (lower === 'lt') { return '<'; }
-      if (lower === 'gt') { return '>'; }
-      if (lower === 'quot') { return '"'; }
-      if (lower === 'apos' || lower === '#39' || lower === '#x27') { return '\''; }
-      if (lower === 'nbsp') { return ' '; }
-      if (lower.charAt(0) === '#') {
-        var base = lower.charAt(1) === 'x' ? 16 : 10;
-        var raw = lower.charAt(1) === 'x' ? lower.slice(2) : lower.slice(1);
-        var code = parseInt(raw, base);
-        if (Number.isFinite(code) && code > 0 && code <= 0x10ffff) {
-          try { return String.fromCodePoint(code); } catch (e) { return match; }
-        }
-      }
-      return match;
+    var embed = kit.isObject(response.data) ? response.data : {};
+    var link = /^https:\/\/x\.com\/(\w{1,20})\/status\/(\d+)$/.exec(embed.url);
+    if (!link || link[2] !== id || embed.author_url !== 'https://x.com/' + link[1]
+        || typeof embed.author_name !== 'string' || typeof embed.html !== 'string') {
+      return kit.failure('x-tweet-response-mismatch');
+    }
+    // <blockquote><p>text</p>&mdash; name (@handle) <a href="post link">March 21, 2006</a></blockquote>
+    var page = new DOMParser().parseFromString(embed.html.replace(/<br\s*\/?>/gi, '\n'), 'text/html');
+    var body = page.querySelector('p');
+    var dateLink = Array.from(page.querySelectorAll('a')).pop();
+    var day = dateLink && dateLink.getAttribute('href').split('?')[0] === embed.url ? Date.parse(dateLink.textContent + ' UTC') : NaN;
+    if (!body || !Number.isFinite(day)) { return kit.failure('x-tweet-response-mismatch'); }
+    var date = new Date(day).toISOString().slice(0, 10);
+    // A Snowflake ID holds its creation time. Earlier IDs were a plain sequence of up to 11 digits.
+    var time = id.length > 11 ? new Date(Number(BigInt(id) >> BigInt(22)) + 1288834974657).toISOString() : '';
+    var text = body.textContent.trim();
+    // X cuts a long post and marks the cut with an ellipsis. Media links can follow it.
+    Array.from(body.querySelectorAll('a')).forEach(function (anchor) {
+      if (/^(?:https?:|pic\.)/.test(anchor.textContent)) { anchor.remove(); }
     });
+    return { success: true, status: response.status, data: { tweet: {
+      id: id,
+      text: text,
+      text_may_be_truncated: body.textContent.trim().endsWith('\u2026'),
+      url: embed.url,
+      created_at: time.startsWith(date) ? time : date,
+      author: { name: embed.author_name, screen_name: link[1] }
+    } } };
   }
 
-  function stripTags(value) {
-    return htmlDecode(String(value || '').replace(/<[^>]+>/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
+  function readProfileInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var wanted = String(kit.args.screen_name).trim().replace(/^@/, '').toLowerCase();
+    if (!/^\w{1,20}$/.test(wanted)) { return kit.failure('invalid-x-screen-name', 'RECIPE_SCHEMA_INVALID'); }
 
-  function attrValue(attrs, name) {
-    var quoted = new RegExp('\\b' + name + '\\s*=\\s*([\'"])([\\s\\S]*?)\\1', 'i').exec(attrs || '');
-    if (quoted) { return htmlDecode(quoted[2]); }
-    var bare = new RegExp('\\b' + name + '\\s*=\\s*([^\\s>]+)', 'i').exec(attrs || '');
-    return bare ? htmlDecode(bare[1]) : '';
-  }
-
-  function metaContent(html, key, value) {
-    var re = /<meta\b([^>]*)>/gi;
-    var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
-      var attrs = m[1] || '';
-      var prop = attrValue(attrs, key);
-      if (prop && prop.toLowerCase() === String(value || '').toLowerCase()) {
-        return attrValue(attrs, 'content');
-      }
+    function meta(attribute, key) {
+      var tag = document.querySelector('meta[' + attribute + '="' + key + '"]');
+      return (tag && tag.getAttribute('content')) || '';
     }
-    return '';
-  }
 
-  function linkHref(html, relValue) {
-    var re = /<link\b([^>]*)>/gi;
-    var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
-      var attrs = m[1] || '';
-      var rel = attrValue(attrs, 'rel');
-      if (rel && rel.toLowerCase() === String(relValue || '').toLowerCase()) {
-        return attrValue(attrs, 'href');
-      }
+    // Only a loaded profile has the username tag. Missing and suspended accounts have none.
+    var screenName = meta('property', 'profile:username');
+    var name = meta('name', 'author');
+    if (screenName.toLowerCase() !== wanted || !name) {
+      return kit.failure(location.pathname.split('/')[1].toLowerCase() === wanted ? 'x-profile-not-available' : 'x-profile-not-open');
     }
-    return '';
-  }
-
-  function parseLdJsonObjects(html) {
-    var out = [];
-    var re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-    var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
-      var attrs = m[1] || '';
-      if (attrValue(attrs, 'type').toLowerCase() !== 'application/ld+json') { continue; }
-      try {
-        var parsed = JSON.parse(htmlDecode(m[2] || '').trim());
-        if (Array.isArray(parsed)) {
-          for (var i = 0; i < parsed.length; i++) { out.push(parsed[i]); }
-        } else if (parsed && typeof parsed === 'object') {
-          if (Array.isArray(parsed['@graph'])) {
-            for (var j = 0; j < parsed['@graph'].length; j++) { out.push(parsed['@graph'][j]); }
-          } else {
-            out.push(parsed);
-          }
-        }
-      } catch (e) {
-        // Ignore malformed structured data and fall back to meta tags.
-      }
-    }
-    return out;
-  }
-
-  function firstLdObject(html, types) {
-    var wanted = {};
-    for (var i = 0; i < types.length; i++) { wanted[String(types[i]).toLowerCase()] = true; }
-    var objects = parseLdJsonObjects(html);
-    for (var j = 0; j < objects.length; j++) {
-      var item = objects[j] || {};
-      var type = item['@type'];
-      if (Array.isArray(type)) {
-        for (var k = 0; k < type.length; k++) {
-          if (wanted[String(type[k]).toLowerCase()]) { return item; }
-        }
-      } else if (wanted[String(type || '').toLowerCase()]) {
-        return item;
-      }
-    }
-    return null;
-  }
-
-  function cleanTitle(value) {
-    return String(value || '')
-      .replace(/\s*\/\s*X\s*$/i, '')
-      .replace(/\s+on\s+X\s*$/i, '')
-      .trim();
-  }
-
-  function parseAuthorFromTitle(title) {
-    var text = cleanTitle(title);
-    var m = /^(.*?)\s*\(@([A-Za-z0-9_]{1,20})\)/.exec(text);
-    if (m) {
-      return { name: m[1].trim(), screen_name: m[2] };
-    }
-    var onX = /^(.*?)\s+on\s+X\s*:/i.exec(String(title || ''));
-    return onX ? { name: onX[1].trim(), screen_name: '' } : { name: text, screen_name: '' };
-  }
-
-  function tweetTextFromTitle(title) {
-    var m = /on\s+X\s*:\s*["“]([\s\S]*?)["”]\s*$/i.exec(String(title || ''));
-    return m ? htmlDecode(m[1]).trim() : '';
-  }
-
-  function urlPathParts(url) {
-    try {
-      var u = new URL(url, X_ORIGIN);
-      return u.pathname.split('/').filter(Boolean);
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function parseTweet(html, args) {
-    var ld = firstLdObject(html, ['SocialMediaPosting', 'Article']);
-    var ogUrl = metaContent(html, 'property', 'og:url') || linkHref(html, 'canonical');
-    var title = metaContent(html, 'property', 'og:title') || metaContent(html, 'name', 'twitter:title');
-    var description = metaContent(html, 'property', 'og:description') || metaContent(html, 'name', 'twitter:description');
-    var image = metaContent(html, 'property', 'og:image') || metaContent(html, 'name', 'twitter:image');
-    var parts = urlPathParts(ogUrl);
-    var statusIndex = parts.indexOf('status');
-    var screenName = statusIndex > 0 ? parts[statusIndex - 1] : '';
-    var tweetId = statusIndex !== -1 && parts[statusIndex + 1] ? parts[statusIndex + 1] : String(args && args.tweet_id || '');
-    var ldAuthor = ld && ld.author && typeof ld.author === 'object' ? ld.author : null;
-    var titleAuthor = parseAuthorFromTitle(title);
-    var author = {
-      name: String((ldAuthor && ldAuthor.name) || titleAuthor.name || ''),
-      screen_name: String((ldAuthor && ldAuthor.alternateName ? String(ldAuthor.alternateName).replace(/^@+/, '') : '') || titleAuthor.screen_name || screenName || '')
+    // Without a bio, the description is a generated summary and the card text does not repeat it.
+    var description = meta('name', 'description');
+    var card = meta('name', 'twitter:description');
+    var user = {
+      screen_name: screenName,
+      name: name,
+      description: card && description.startsWith(card) ? description : '',
+      url: 'https://x.com/' + screenName,
+      // X's own logo is the default image and has no alternative text.
+      avatar_url: meta('property', 'og:image:alt') ? meta('property', 'og:image') : ''
     };
-    var text = String((ld && (ld.articleBody || ld.text || ld.description)) || tweetTextFromTitle(title) || description || '').trim();
-
-    if (!tweetId || (!text && !author.screen_name && !author.name)) { return null; }
-    return {
-      tweet: {
-        id: tweetId,
-        text: stripTags(text),
-        url: ogUrl || (X_ORIGIN + '/i/status/' + pathSegment(tweetId)),
-        created_at: String((ld && ld.datePublished) || ''),
-        author: author,
-        image_url: image || ''
-      }
-    };
-  }
-
-  function parseUserProfile(html, args) {
-    var ld = firstLdObject(html, ['Person', 'ProfilePage']);
-    var title = metaContent(html, 'property', 'og:title') || metaContent(html, 'name', 'twitter:title');
-    var description = metaContent(html, 'property', 'og:description') || metaContent(html, 'name', 'twitter:description');
-    var image = metaContent(html, 'property', 'og:image') || metaContent(html, 'name', 'twitter:image');
-    var url = metaContent(html, 'property', 'og:url') || linkHref(html, 'canonical') || (X_ORIGIN + '/' + pathSegment(args && args.screen_name));
-    var parts = urlPathParts(url);
-    var titleAuthor = parseAuthorFromTitle(title);
-    var screenName = String((ld && ld.alternateName ? String(ld.alternateName).replace(/^@+/, '') : '') || titleAuthor.screen_name || parts[0] || (args && args.screen_name) || '').replace(/^@+/, '');
-    var name = String((ld && ld.name) || titleAuthor.name || screenName || '');
-    var bio = String((ld && (ld.description || ld.disambiguatingDescription)) || description || '').trim();
-
-    if (!screenName || (!name && !bio)) { return null; }
-    return {
-      user: {
-        screen_name: screenName,
-        name: cleanTitle(name),
-        description: stripTags(bio),
-        url: url,
-        avatar_url: image || '',
-        verified: /\bverified\b/i.test(String(title || '') + ' ' + String(description || ''))
-      }
-    };
-  }
-
-  function guardHtml(result, slug) {
-    if (!result || result.success !== true) { return result; }
-    if (result.redirected || (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'x-redirect-or-http-error');
+    // The badge sits beside the name in the page header.
+    var heading = Array.from(document.querySelectorAll('h1')).find(function (h1) { return h1.textContent.trim() === name.trim(); });
+    if (heading) {
+      user.verified = Array.from(heading.parentNode.querySelectorAll('use')).some(function (icon) {
+        return /^#icon-verified-/.test(icon.getAttribute('href'));
+      });
     }
-    if (typeof result.text !== 'string' || result.text.indexOf('<') === -1) {
-      return fallback(slug, 'x-public-html-shape-mismatch');
-    }
-    return { success: true, text: result.text, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
+    // The header shows the counts as links, abbreviated from 10,000 and in the language of the page. The label follows the count.
+    [['followers_count', 'verified_followers'], ['following_count', 'following']].forEach(function (field) {
+      var link = document.querySelector('a[href="/' + screenName + '/' + field[1] + '"]');
+      var count = link && Array.from(link.querySelectorAll('span')).find(function (span) { return !span.children.length; });
+      if (count) { user[field[0]] = count.textContent; }
+    });
+    return { success: true, status: 200, data: { user: user } };
   }
 
-  function htmlHandler(slug, params, pathForArgs, parseResult) {
+  function pageRead(action, params, requests, readInPage) {
     return {
       tier: 'T1a',
       origin: X_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback(slug, 'x-execute-bound-spec-unavailable');
-        }
-        var path = pathForArgs(args || {});
-        if (!path) { return fallback(slug, 'x-invalid-args'); }
-        var res = await ctx.executeBoundSpec(buildGetSpec(path), ctx.tabId);
-        var html = guardHtml(res, slug);
-        if (!html || html.success !== true) { return html; }
-        var data = parseResult(html.text, args || {});
-        if (!data) { return fallback(slug, 'x-public-html-shape-mismatch'); }
-        return {
-          success: true,
-          status: html.status,
-          finalUrl: html.finalUrl,
-          redirected: html.redirected,
-          data: data
-        };
+      boundRead: {
+        requests: requests,
+        execute: function (args, ctx) { return ctx.runInPage(readInPage, { args: args }); }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'x', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
 
   var handlers = {
-    'x.get_tweet': htmlHandler('x.get_tweet', TWEET_PARAMS, function(args) {
-      return '/i/status/' + pathSegment(args.tweet_id);
-    }, parseTweet),
-    'x.get_user_profile': htmlHandler('x.get_user_profile', USER_PROFILE_PARAMS, function(args) {
-      return '/' + pathSegment(args.screen_name);
-    }, parseUserProfile)
+    'x.get_tweet': pageRead('get_tweet', TWEET_PARAMS, [
+      { method: 'GET', origin: 'https://publish.x.com', path: '/oembed', credentials: 'omit' }
+    ], readTweetInPage),
+    'x.get_user_profile': pageRead('get_user_profile', USER_PROFILE_PARAMS, [], readProfileInPage)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

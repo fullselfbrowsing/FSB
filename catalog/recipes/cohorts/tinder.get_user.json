@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "tinder.get_user",
+  "origin": "https://www.tinder.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "user_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Tinder user ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "user_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "tinder",
+    "action": "get_user"
+  }
+}

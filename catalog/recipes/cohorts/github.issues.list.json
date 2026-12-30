@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "github.issues.list",
+  "origin": "https://github.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "github",
+    "action": "issues.list"
+  }
+}

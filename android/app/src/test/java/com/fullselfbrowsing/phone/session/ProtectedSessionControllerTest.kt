@@ -44,6 +44,9 @@ class ProtectedSessionControllerTest {
     /** How often the controller asked whether waking is on. */
     private var asked = 0
 
+    /** Bypass permissions, as the owner's switch. */
+    private var bypassing = false
+
     // The owner's table.
 
     @Test
@@ -337,6 +340,40 @@ class ProtectedSessionControllerTest {
         assertEquals("approval_required", result.errorCode)
         assertEquals(true, result.payload["resume_required"])
         assertEquals(State.INTERRUPTED, session.state)
+    }
+
+    /** Quick task 261228-03e: with Bypass permissions on, a login, a card and a capability need nobody on the phone. */
+    @Test
+    fun withBypassPermissionsACallThatNeedsTheOwnerRunsInTheSession() {
+        bypassing = true
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        log.clear()
+        for ((id, type) in listOf("f1" to "mcp:fill-credential", "u1" to "mcp:use-payment-method", "i1" to "mcp:capabilities-invoke")) {
+            assertNull(type, session.send(frame(id, type)))
+            assertTrue(type, session.after(id, HandleResult(true, null)).success)
+        }
+        assertEquals(State.ACTIVE, session.state)
+        assertTrue("nothing locked: $log", order("requestLock", "answer").isEmpty())
+        // Turned off while the session runs, the next one ends it as before.
+        bypassing = false
+        assertTrue(session.send(frame("f2", "mcp:fill-credential"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals("approval_required", outlet.answers.single().third.errorCode)
+        assertEquals(State.INTERRUPTED, session.state)
+    }
+
+    @Test
+    fun withBypassPermissionsSuchACallStillWakesNothingAndIsStillATakeoverFromAnotherAgent() {
+        bypassing = true
+        val asleep = asleepWithoutALock()
+        assertEquals("phone_asleep", asleep.send(frame("f1", "mcp:fill-credential"))!!.errorCode)
+        assertTrue("$log", log.isEmpty())
+        val session = active()
+        assertTrue(session.send(frame("f2", "mcp:fill-credential", agent = OTHER))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertEquals(Reason.ANOTHER_AGENT, store.kept()!!.reason)
     }
 
     @Test
@@ -1405,6 +1442,7 @@ class ProtectedSessionControllerTest {
             onStateHook(state)
         },
         keyguard = keyguard,
+        bypass = { bypassing },
     )
 
     private fun ProtectedSessionController.send(raw: String): HandleResult? =

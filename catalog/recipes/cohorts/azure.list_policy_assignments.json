@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.list_policy_assignments",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subscription_id": {
+        "type": "string",
+        "description": "Subscription ID (GUID)"
+      },
+      "filter": {
+        "type": "string",
+        "description": "OData filter expression"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "subscription_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "list_policy_assignments"
+  }
+}

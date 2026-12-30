@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "bsky.get_user_profiles",
+  "origin": "https://bsky.app",
+  "endpoint": "/xrpc/app.bsky.actor.getProfiles",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "actors": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 25,
+        "items": {
+          "type": "string"
+        },
+        "description": "DIDs or handles of users to look up"
+      }
+    },
+    "required": [
+      "actors"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "actors": "{{actors}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "publicAppView": true,
+    "repeatQuery": [
+      "actors"
+    ]
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(profiles) == 'array') || `null`"
+}

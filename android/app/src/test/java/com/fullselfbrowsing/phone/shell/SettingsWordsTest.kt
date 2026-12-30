@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * Phase 13, plan 13-01 (D-01, D-31): the words the Settings redesign adds. Each is the design's English, each formatter
- * fills its places, and the 26 keys sit in one block right after the `settings_days` plural in all 14 files, so the
+ * fills its places, and the 26 keys sit in one block right after the `settings_days` plural in all 15 files, so the
  * merge with Phase 12's string deletions stays clean.
  */
 class SettingsWordsTest {
@@ -23,9 +23,9 @@ class SettingsWordsTest {
         "settings_close_menu", "settings_licence_unreadable",
     )
 
-    /** English first, then the 13 other languages, by Android's folder names. */
+    /** English first, then the 14 other languages, by Android's folder names. */
     private val folders = listOf(
-        "values", "values-ar", "values-de", "values-es", "values-fr", "values-in", "values-iw", "values-ja", "values-ko",
+        "values", "values-ar", "values-de", "values-es", "values-fr", "values-in", "values-iw", "values-ja", "values-ko", "values-nb",
         "values-pt-rBR", "values-ru", "values-vi", "values-zh-rCN", "values-zh-rTW",
     )
 
@@ -118,7 +118,7 @@ class SettingsWordsTest {
     /**
      * 13-13 (D-28, D-31, D-37): the old tab's words are gone from every language: the Save bar's, the group titles,
      * Listed as, the old Detail and debug "on" hints, the Help caption, Help's Back and the licences dialog's Close. The
-     * three that look as old stay in all 14 files, because something still reads each of them.
+     * three that look as old stay in all 15 files, because something still reads each of them.
      *
      * 13-16: `common_accessibility` is gone too. 13-13 kept it for ConsentCopy.ACCESSIBILITY, and Phase 12's 12-09 kept it
      * for SettingsCopy.ACCESSIBILITY; each phase deleted the other reader, so after the merge nothing reads it.

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "clickhouse.get_organization",
+  "origin": "https://console.clickhouse.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "clickhouse",
+    "action": "get_organization"
+  }
+}

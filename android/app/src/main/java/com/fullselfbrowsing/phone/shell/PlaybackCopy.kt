@@ -67,6 +67,8 @@ internal object PlaybackCopy {
         "More actions followed" to R.string.player_did_more,
         "Filled saved login" to R.string.player_did_login,
         "Filled saved payment method" to R.string.player_did_card,
+        "Invoked app capability" to R.string.player_did_capability,
+        // What a recording made before Bypass permissions says: every capability then had the owner's approval.
         "Invoked approved app capability" to R.string.player_did_capability,
         "Tapped Send" to R.string.player_did_send,
         "Opened or changed a chat view" to R.string.player_did_chat_view,

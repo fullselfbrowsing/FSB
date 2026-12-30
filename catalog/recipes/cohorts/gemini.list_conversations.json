@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "gemini.list_conversations",
+  "origin": "https://gemini.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gemini",
+    "action": "list_conversations"
+  }
+}

@@ -4,14 +4,26 @@
   /**
    * Expedia public same-origin search-page READ head.
    *
-   * Ports only deterministic first-party search page URL builders. Account,
-   * trips, typeahead, and GraphQL hotel rows stay in the discovery tail until
-   * their authenticated page-state shape is reviewed.
+   * Each read returns the link of an Expedia search page for the caller to open. The
+   * link depends only on the arguments, so nothing is sent to Expedia and no account is
+   * involved. Account, trips, typeahead, and GraphQL hotel rows stay in the discovery
+   * tail until their authenticated page state is reviewed.
+   *
+   * The /go/ links are the ones Expedia documents for other sites:
+   * https://developers.expediagroup.com/white-label-travel-platform/traffic-growth/deeplinking
    */
 
   var EXPEDIA_ORIGIN = 'https://www.expedia.com';
   var EXPEDIA_SERVICE = 'expedia.com';
   var INT_LIMIT = 9007199254740991;
+  var FLIGHT_CLASS = { coach: 3, business: 2, first: 1 };
+  // The region numbers in the "View all sailings" links of Expedia's cruise destination pages.
+  var CRUISE_REGIONS = new Map([
+    ['alaska', 1], ['africa', 2], ['bahamas', 7], ['bermuda', 8], ['caribbean', 9], ['europe', 15], ['asia', 19],
+    ['hawaii', 21], ['mexico', 24], ['canada', 26], ['new england', 26], ['australia', 29], ['new zealand', 29],
+    ['middle east', 31], ['south america', 32], ['central america', 42], ['south pacific', 44], ['panama canal', 49],
+    ['galapagos', 60], ['arctic', 65], ['antarctic', 65], ['antarctica', 65]
+  ]);
 
   var FLIGHT_PARAMS = schema({
     origin: { type: 'string', minLength: 1, description: 'Origin airport code or city name' },
@@ -30,8 +42,8 @@
     pickup_location: { type: 'string', minLength: 1, description: 'Pickup location airport code or city' },
     pickup_date: { type: 'string', minLength: 1, description: 'Pickup date in YYYY-MM-DD format' },
     dropoff_date: { type: 'string', minLength: 1, description: 'Drop-off date in YYYY-MM-DD format' },
-    pickup_time: { type: 'string', description: 'Pickup time in HH:MM format' },
-    dropoff_time: { type: 'string', description: 'Drop-off time in HH:MM format' }
+    pickup_time: { type: 'string', description: 'Pickup time in HH:MM format, 24-hour (default "10:00")' },
+    dropoff_time: { type: 'string', description: 'Drop-off time in HH:MM format, 24-hour (default "10:00"). A same-day rental must end after the pickup time' }
   }, ['pickup_location', 'pickup_date', 'dropoff_date']);
 
   var PACKAGE_PARAMS = schema({
@@ -50,7 +62,12 @@
   }, ['destination']);
 
   var CRUISE_PARAMS = schema({
-    destination: { type: 'string', description: 'Cruise destination' },
+    destination: {
+      type: 'string',
+      description: 'Cruise region: Africa, Alaska, Antarctica, Arctic, Asia, Australia, Bahamas, Bermuda, Canada, Caribbean, '
+        + 'Central America, Europe, Galapagos, Hawaii, Mexico, Middle East, New England, New Zealand, Panama Canal, '
+        + 'South America or South Pacific. Separate several with commas. For the Mediterranean, use Europe.'
+    },
     departure_month: { type: 'string', description: 'Departure month in YYYY-MM format' }
   });
 
@@ -81,24 +98,6 @@
     };
   }
 
-  function typedRecipeError(code, extra) {
-    var out = { success: false, code: code, errorCode: code, error: code };
-    if (extra) {
-      for (var k in extra) {
-        if (Object.prototype.hasOwnProperty.call(extra, k)) { out[k] = extra[k]; }
-      }
-    }
-    return out;
-  }
-
-  function fallback(slug, reason) {
-    return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-      slug: slug,
-      reason: reason || 'expedia-public-search-page-shape-mismatch',
-      fellBackToDom: true
-    });
-  }
-
   function appendQuery(parts, key, value) {
     if (value === undefined || value === null || value === '') { return; }
     parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
@@ -112,157 +111,161 @@
     return parts.length ? '?' + parts.join('&') : '';
   }
 
-  function enc(value) {
-    return encodeURIComponent(String(value === undefined || value === null ? '' : value));
+  function isDate(value) {
+    var date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + 'T00:00:00Z') : null;
+    return !!date && !isNaN(date) && date.toISOString().slice(0, 10) === value;
   }
 
-  function intValue(value, fallbackValue) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { return fallbackValue; }
-    return Math.floor(n);
+  function isDateRange(first, last) {
+    return isDate(first) && isDate(last) && first <= last;
   }
 
-  function dateForUrl(value) {
-    var s = String(value || '');
-    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    return m ? (m[2] + '/' + m[3] + '/' + m[1]) : s;
+  // Expedia writes a whole hour as 10AM and any other time as 1030AM.
+  function clockTime(value) {
+    var match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value);
+    if (!match) { return ''; }
+    var hour = String(Number(match[1]) % 12 || 12);
+    return (match[2] === '00' ? hour : hour.padStart(2, '0') + match[2]) + (Number(match[1]) < 12 ? 'AM' : 'PM');
   }
 
-  function htmlSpec(path) {
-    return {
-      url: EXPEDIA_ORIGIN + path,
-      method: 'GET',
-      headers: { 'Accept': 'text/html' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: EXPEDIA_ORIGIN,
-      extract: null
-    };
-  }
-
-  function resultText(result) {
-    if (typeof result.text === 'string') { return result.text; }
-    if (typeof result.body === 'string') { return result.body; }
-    if (typeof result.data === 'string') { return result.data; }
-    return '';
-  }
-
-  function searchResult(result, slug, url) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'expedia-public-search-request-failed');
-    }
-    if (result.redirected || (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'expedia-public-search-http-error');
-    }
-    var text = resultText(result);
-    if (!text || text.indexOf('<') === -1) {
-      return fallback(slug, 'expedia-public-search-html-missing');
-    }
-    return {
-      success: true,
-      status: result.status,
-      data: {
-        search_url: url,
-        navigated: false
-      }
-    };
-  }
-
-  async function readSearchPage(slug, path, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'expedia-execute-bound-spec-unavailable');
-    }
-    var spec = htmlSpec(path);
-    var result = await ctx.executeBoundSpec(spec, ctx.tabId);
-    return searchResult(result, slug, spec.url);
+  function flightLeg(from, to, date) {
+    var parts = date.split('-').map(Number);
+    return 'from:' + from + ',to:' + to + ',departure:' + parts[1] + '/' + parts[2] + '/' + parts[0] + 'TANYT';
   }
 
   function flightPath(args) {
-    var adults = intValue(args.adults, 1);
-    var depDate = dateForUrl(args.departure_date);
+    // Expedia needs both dates in the path. A one-way link repeats the departure date.
+    var back = args.return_date || args.departure_date;
+    if (!isDateRange(args.departure_date, back)) { return invalid('dates'); }
     var trip = args.return_date ? 'roundtrip' : 'oneway';
-    var path = '/Flights-Search?trip=' + enc(trip) +
-      '&leg1=from:' + enc(args.origin) +
-      ',to:' + enc(args.destination) +
-      ',departure:' + enc(depDate);
-    if (args.return_date) {
-      path += '&leg2=from:' + enc(args.destination) +
-        ',to:' + enc(args.origin) +
-        ',departure:' + enc(dateForUrl(args.return_date));
+    var adults = args.adults || 1;
+    // The documented link has no premium economy class, so this one opens the results page itself.
+    if (args.cabin_class === 'premium-economy') {
+      return '/Flights-Search' + buildQuery([
+        ['trip', trip],
+        ['leg1', flightLeg(args.origin, args.destination, args.departure_date)],
+        ['leg2', args.return_date && flightLeg(args.destination, args.origin, args.return_date)],
+        ['options', 'cabinclass:premium_economy'],
+        ['passengers', 'adults:' + adults + ',infantinlap:N'],
+        ['mode', 'search']
+      ]);
     }
-    path += '&passengers=adults:' + enc(adults);
-    if (args.cabin_class) { path += '&class=' + enc(args.cabin_class); }
-    return path + '&mode=search';
+    return '/go/flight/search/' + trip + '/' + args.departure_date + '/' + back + buildQuery([
+      ['FromAirport', args.origin],
+      ['ToAirport', args.destination],
+      ['NumAdult', adults],
+      ['Class', FLIGHT_CLASS[args.cabin_class]]
+    ]);
   }
 
   function carPath(args) {
-    return '/Cars-Search' + buildQuery([
-      ['loc', args.pickup_location],
-      ['date1', dateForUrl(args.pickup_date)],
-      ['date2', dateForUrl(args.dropoff_date)],
-      ['time1', args.pickup_time || '10:00'],
-      ['time2', args.dropoff_time || '10:00']
+    if (!isDateRange(args.pickup_date, args.dropoff_date)) { return invalid('dates'); }
+    var from = args.pickup_time || '10:00';
+    var to = args.dropoff_time || '10:00';
+    var pickup = clockTime(from);
+    var dropoff = clockTime(to);
+    if (!pickup || !dropoff) { return invalid('time'); }
+    // The hour can have one digit, so the times are padded before they are compared.
+    if (args.pickup_date === args.dropoff_date && to.padStart(5, '0') <= from.padStart(5, '0')) { return invalid('time'); }
+    // A three-letter code is an airport. Any other text is a place, searched within 10 miles.
+    var isAirport = /^(?:[A-Z]{3}|[a-z]{3})$/.test(args.pickup_location);
+    return '/go/car/search/' + (isAirport ? 'Airport' : 'Place') + '/' + args.pickup_date + '/' + args.dropoff_date + buildQuery([
+      ['PickUpLoc', args.pickup_location],
+      isAirport ? ['DiffDropLoc', 0] : ['Distance', 10],
+      ['PickUpTime', pickup],
+      ['DropTime', dropoff]
     ]);
   }
 
   function packagePath(args) {
-    return '/Vacation-Packages-Search' + buildQuery([
-      ['origin', args.origin],
-      ['destination', args.destination],
-      ['d1', dateForUrl(args.departure_date)],
-      ['d2', dateForUrl(args.return_date)],
-      ['adults', intValue(args.adults, 2)]
+    if (!isDateRange(args.departure_date, args.return_date) || args.departure_date === args.return_date) { return invalid('dates'); }
+    return '/go/package/search/FlightHotel/' + args.departure_date + '/' + args.return_date + buildQuery([
+      ['FromAirport', args.origin],
+      ['Destination', args.destination],
+      ['NumRoom', 1],
+      ['NumAdult', args.adults || 2]
     ]);
   }
 
   function activityPath(args) {
-    return '/Activities-Search' + buildQuery([
+    if ((args.start_date || args.end_date) && !isDateRange(args.start_date, args.end_date || args.start_date)) { return invalid('dates'); }
+    if (args.region_id && !/^\d+$/.test(args.region_id)) { return invalid('region'); }
+    // The documented link has no region, so a region ID goes to the results page itself.
+    return (args.region_id ? '/things-to-do/search' : '/go/activity/search') + buildQuery([
       ['location', args.destination],
-      ['regionId', args.region_id],
-      ['startDate', dateForUrl(args.start_date)],
-      ['endDate', dateForUrl(args.end_date)]
+      ['rid', args.region_id],
+      ['startDate', args.start_date],
+      ['endDate', args.end_date]
     ]);
   }
 
   function cruisePath(args) {
-    return '/Cruise-Search' + buildQuery([
-      ['destination', args.destination],
-      ['departureMonth', args.departure_month]
+    var month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(args.departure_month);
+    if (args.departure_month && !month) { return invalid('month'); }
+    // Expedia names some regions in pairs, such as Canada / New England. A comma before "and" leaves an empty name.
+    var names = (args.destination || '').toLowerCase().split(/[\/,&]|\band\b/).filter(function (name) { return name.trim(); });
+    var regions = names.map(function (name) { return CRUISE_REGIONS.get(name.trim().replace(/^the /, '')); });
+    if ((args.destination && !names.length) || regions.includes(undefined)) { return invalid('cruise-destination'); }
+    // The old /Cruise-Search address drops the destination and dates and redirects here. The siid is Expedia's US site.
+    return '/swift/cruise' + buildQuery([
+      ['siid', 1207601],
+      ['destinations', Array.from(new Set(regions)).join(',')],
+      ['startdate', month && month[2] + '-01-' + month[1]],
+      ['enddate', month && month[2] + '-' + new Date(Date.UTC(month[1], month[2], 0)).getUTCDate() + '-' + month[1]]
     ]);
   }
 
   function hotelPath(args) {
-    var pairs = [
+    if ((args.check_in_date || args.check_out_date)
+        && (!isDateRange(args.check_in_date, args.check_out_date) || args.check_in_date === args.check_out_date)) { return invalid('dates'); }
+    if (args.region_id && !/^\d+$/.test(args.region_id)) { return invalid('region'); }
+    return '/Hotel-Search' + buildQuery([
       ['destination', args.hotel_name],
       ['regionId', args.region_id],
-      ['startDate', dateForUrl(args.check_in_date)],
-      ['endDate', dateForUrl(args.check_out_date)],
+      // Expedia searches by region ID when there is one, so the property filter names the hotel.
+      ['hotelName', args.region_id && args.hotel_name],
+      ['startDate', args.check_in_date],
+      ['endDate', args.check_out_date],
       ['rooms', 1],
-      ['adults', intValue(args.adults, 2)]
-    ];
-    return '/Hotel-Search' + buildQuery(pairs);
+      ['adults', args.adults || 2]
+    ]);
   }
 
-  function searchPageHandler(slug, params, pathForArgs) {
+  function invalid(field) {
+    return { reason: 'expedia-invalid-' + field };
+  }
+
+  // pathForArgs returns the path of the link, or invalid() for arguments Expedia cannot use.
+  function searchLinkHandler(action, params, pathForArgs) {
     return {
       tier: 'T1a',
       origin: EXPEDIA_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        return readSearchPage(slug, pathForArgs(args || {}), ctx);
+      boundRead: {
+        requests: [],
+        execute: async function (args, ctx) {
+          var isBlank = (params.required || []).some(function (name) { return !args[name].trim(); });
+          var path = isBlank ? invalid('blank') : pathForArgs(args);
+          if (path.reason) { return ctx.failure(path.reason, 'RECIPE_SCHEMA_INVALID'); }
+          // A tab can leave Expedia before Chrome updates its address, so the page confirms where it is.
+          var page = await ctx.runInPage(function () { return { success: true }; });
+          return page.success ? { success: true, status: 200, data: { search_url: EXPEDIA_ORIGIN + path, navigated: false } } : page;
+        }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'expedia', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
 
   var handlers = {
-    'expedia.search_flights': searchPageHandler('expedia.search_flights', FLIGHT_PARAMS, flightPath),
-    'expedia.search_car_rentals': searchPageHandler('expedia.search_car_rentals', CAR_PARAMS, carPath),
-    'expedia.search_packages': searchPageHandler('expedia.search_packages', PACKAGE_PARAMS, packagePath),
-    'expedia.search_activities': searchPageHandler('expedia.search_activities', ACTIVITY_PARAMS, activityPath),
-    'expedia.search_cruises': searchPageHandler('expedia.search_cruises', CRUISE_PARAMS, cruisePath),
-    'expedia.navigate_to_hotel': searchPageHandler('expedia.navigate_to_hotel', HOTEL_NAV_PARAMS, hotelPath)
+    'expedia.search_flights': searchLinkHandler('search_flights', FLIGHT_PARAMS, flightPath),
+    'expedia.search_car_rentals': searchLinkHandler('search_car_rentals', CAR_PARAMS, carPath),
+    'expedia.search_packages': searchLinkHandler('search_packages', PACKAGE_PARAMS, packagePath),
+    'expedia.search_activities': searchLinkHandler('search_activities', ACTIVITY_PARAMS, activityPath),
+    'expedia.search_cruises': searchLinkHandler('search_cruises', CRUISE_PARAMS, cruisePath),
+    'expedia.navigate_to_hotel': searchLinkHandler('navigate_to_hotel', HOTEL_NAV_PARAMS, hotelPath)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

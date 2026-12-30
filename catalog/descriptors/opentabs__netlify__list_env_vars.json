@@ -8,7 +8,7 @@
     "see all my env vars in netlify",
     "list environment variables in netlify"
   ],
-  "description": "List all environment variables for a Netlify account. Optionally scope to a specific site. Returns variable names, scopes, context-specific values, and secret status.",
+  "description": "List environment variable metadata for a Netlify account or site, including keys, scopes, deploy contexts, secret status, and update time.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

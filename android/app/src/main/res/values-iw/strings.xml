@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">בלי מחשב</string>
     <string name="onboarding_voice_title">דברו אל FSB</string>
     <string name="onboarding_voice_lead">הקישו על גל הקול בהתראה של FSB ואמרו מה אתם רוצים שייעשה.</string>
-    <string name="onboarding_voice_trial_text">השימוש מוגבל, ותוקפו פג בתוך %1$s ימים. לא צריך חשבון או מפתח.</string>
+    <string name="onboarding_voice_trial_text">השימוש מוגבל. לא צריך חשבון או מפתח.</string>
     <string name="onboarding_voice_where">לאן הולכות המילים שלכם</string>
     <string name="onboarding_voice_turn_on">הפעלת הקול</string>
     <string name="onboarding_voice_on">הקול פועל</string>
@@ -282,7 +282,7 @@
     <string name="player_did_more">היו פעולות נוספות אחר כך</string>
     <string name="player_did_login">מולאו פרטי התחברות שמורים</string>
     <string name="player_did_card">מולא אמצעי תשלום שמור</string>
-    <string name="player_did_capability">הופעלה יכולת מאושרת של אפליקציה</string>
+    <string name="player_did_capability">הופעלה יכולת של אפליקציה</string>
     <string name="player_did_send">הוקש \"שליחה\"</string>
     <string name="player_did_chat_view">תצוגת צ׳אט נפתחה או השתנתה</string>
     <string name="player_did_chat">פעולה בצ׳אט</string>
@@ -296,13 +296,15 @@
     <string name="safeguard_default_title">ברירת מחדל לאפליקציות שלא הגדרתם</string>
     <string name="safeguard_default_body">איך הסוכן מתייחס לאפליקציה שלא הגדרתם. \"אוטומטי\" מאפשר לו להשתמש באפליקציה. \"כבוי\" חוסם אותו עד שתשנו זאת. \"לשאול\" מעכב כל בקשה עד שתאשרו אותה.</string>
     <string name="safeguard_default_hint">אפליקציות שמסומנות \"רגיש\", כמו בנקים, אימייל ומנהלי סיסמאות, פועלות לפי ברירת המחדל הזו כמו כל אפליקציה אחרת. הגדירו למטה \"כבוי\" או \"לשאול\" כדי לחסום אותן לסוכן. אפליקציות אימות לא פועלות לפיה: הן מתחילות כ\"כבוי\" עד שתגדירו אותן למטה.</string>
+    <string name="safeguard_bypass">\"עקיפת הרשאות\" פועלת ב\"הגדרות\": \"לשאול\" פועל כמו \"אוטומטי\", ורק \"כבוי\" חוסם את הסוכן.</string>
     <string name="safeguard_pending_title">בקשות ממתינות</string>
     <string name="safeguard_pending_body">בקשות שממתינות להחלטה שלכם. \"מתן הרשאה\" מעביר את האפליקציה ל\"אוטומטי\", והסוכן יכול לנסות שוב. \"דחייה\" מסיר את הבקשה.</string>
     <string name="safeguard_pending_empty">אין בקשות ממתינות. כשהסוכן יבקש להשתמש באפליקציה שהוגדרה \"לשאול\", הבקשה תופיע כאן.</string>
     <string name="safeguard_no_longer_pending">הבקשה כבר לא ממתינה</string>
     <string name="safeguard_apps_title">אפליקציות</string>
     <string name="safeguard_authenticator_hint">אפליקציות אימות מתחילות כ\"כבוי\" כי הקודים שלהן מכניסים לחשבונות האחרים שלכם. הגדירו את זו כ\"לשאול\" או \"אוטומטי\" כדי שהסוכן יוכל להשתמש בה.</string>
-    <string name="safeguard_system_hint">מסך של Android עצמו. הוא לא פועל לפי ברירת המחדל שלמעלה ונשאר \"אוטומטי\" עד שתגדירו אותו כאן. כל עוד הוא \"אוטומטי\", כל הקשה של הסוכן כאן ממתינה לאישור שלכם בטלפון.</string>
+    <string name="safeguard_system_hint">מסך של Android עצמו. הוא לא פועל לפי ברירת המחדל שלמעלה ונשאר \"אוטומטי\" עד שתגדירו אותו כאן.</string>
+    <string name="safeguard_system_asks">כל עוד הוא \"אוטומטי\", כל הקשה של הסוכן כאן ממתינה לאישור שלכם בטלפון.</string>
     <string name="safeguard_audit_title">יומן ביקורת</string>
     <string name="safeguard_audit_body">תיעוד הגישה של הסוכן בטלפון הזה: סירובים, אישורים, קריאות ליכולות, מילויים מהכספת, וההרשאות והדחיות שלכם. אף פעם לא נשמר בו מה הוקלד או מה הוצג במסך.</string>
     <string name="safeguard_audit_empty">אין עדיין רשומות ביקורת.</string>
@@ -396,16 +398,11 @@
     <string name="settings_trial">קרדיט חינם</string>
     <string name="settings_trial_left">נותרו %1$s</string>
     <string name="settings_trial_over">הסתיים</string>
+    <string name="settings_trial_paused">מושהה זמנית</string>
     <string name="settings_trial_waits">לא זמינה</string>
     <string name="settings_trial_unused">לא בשימוש</string>
-    <plurals name="settings_trial_days">
-        <item quantity="one">נותר יום אחד</item>
-        <item quantity="two">נותרו יומיים</item>
-        <item quantity="other">נותרו %1$d ימים</item>
-    </plurals>
-    <string name="settings_trial_new">תוקף הקרדיט מתחיל בפעם הראשונה שתדברו אל FSB.</string>
     <string name="settings_trial_what">דברו אל FSB בלי מפתח API. המשימות רצות על DeepSeek V4.1 Flash, ו־Whisper Large V3 Turbo כותב את מה שאתם אומרים, דרך החשבון של FSB ב־OpenRouter.</string>
-    <string name="settings_trial_terms">השימוש בקרדיט החינמי מוגבל, ותוקפו פג בתוך %1$s ימים.</string>
+    <string name="settings_trial_terms">השימוש בקרדיט החינמי מוגבל. כשהוא ינוצל עד תום, חברו חשבון OpenRouter משלכם כדי להמשיך.</string>
     <string name="settings_trial_data">עם הקרדיט החינמי, מה שאתם אומרים ותוכן המסכים ש־FSB עובד בהם עוברים דרך השרת של FSB אל OpenRouter. FSB לא שומר מזה דבר, רק כמה כבר נוצל. עם מפתח משלכם הם עוברים ישירות מהטלפון הזה אל OpenRouter.</string>
     <string name="settings_model">מודל</string>
     <string name="settings_voice_model">מודל קולי</string>
@@ -469,6 +466,11 @@
     <string name="settings_models_failed">לא ניתן לטעון את המודלים</string>
     <string name="settings_approval">זמן לאישור</string>
     <string name="settings_approval_hint">פעולה שלא תאשרו בזמן תידחה. לתשלומים בכרטיס וליכולות יש מגבלות משלהם.</string>
+    <string name="settings_bypass">עקיפת הרשאות</string>
+    <string name="settings_bypass_note">הסוכן פועל בלי לשאול אתכם. אפליקציות שהוגדרו כ\"כבוי\" נשארות חסומות.</string>
+    <string name="settings_bypass_ask">לאפשר לסוכן לפעול בלי לשאול?</string>
+    <string name="settings_bypass_hint">שליחות, רכישות, שימוש בכרטיסים שמורים, מחיקות, התקנות ושינויים בהרשאות ובחשבונות מתבצעים בלי האישור שלכם, גם בטלפון ש-FSB ביטל את נעילתו בעצמו. אפליקציות שהוגדרו כ\"לשאול\" פועלות כמו \"אוטומטי\". אפליקציות שהוגדרו כ\"כבוי\" ב\"הגנה\" נשארות חסומות.</string>
+    <string name="settings_bypass_on">הפעלה</string>
     <string name="settings_screenshot">פירוט צילומי המסך</string>
     <string name="settings_screenshot_hint">\"רגיל\" הוא עד ⁦720 px⁩ בצד הקצר, ו\"חד יותר\" עד ⁦1080 px⁩. \"חד יותר\" עולה בערך פי שניים בטוקנים במודלים שקוראים תמונות ברזולוציה גבוהה.</string>
     <string name="settings_price_as">חישוב המחיר לפי</string>
@@ -978,8 +980,7 @@
     <string name="voice_why_provider">OpenRouter לא ענה. בדקו את החיבור</string>
     <string name="voice_why_phone">סוכן מותאם משתמש בטלפון הזה</string>
     <string name="voice_why_trial_spent">הקרדיט החינמי נוצל עד תום. חברו את OpenRouter ב־FSB</string>
-    <string name="voice_why_trial_expired">תוקף הקרדיט החינמי פג. חברו את OpenRouter ב־FSB</string>
-    <string name="voice_why_trial_paused">הקרדיט החינמי מושהה עד החודש הבא. חברו את OpenRouter ב־FSB</string>
+    <string name="voice_why_trial_paused">הקרדיט החינמי מושהה זמנית. חברו את OpenRouter ב־FSB</string>
     <string name="voice_why_trial_limit">מהרשת הזו אי אפשר להתחיל היום עוד קרדיט חינם. נסו מרשת אחרת, או מחר</string>
     <string name="voice_why_trial_unavailable">הקרדיט החינמי אינו זמין כרגע</string>
     <string name="voice_why_trial_busy">הקרדיט החינמי עמוס. נסו שוב בעוד רגע</string>

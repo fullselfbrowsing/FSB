@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">パソコン不要</string>
     <string name="onboarding_voice_title">FSB に話しかける</string>
     <string name="onboarding_voice_lead">FSB の通知にある波形をタップして、してほしいことを話してください。</string>
-    <string name="onboarding_voice_trial_text">利用量には上限があり、%1$s 日以内に期限が切れます。アカウントもキーも不要です。</string>
+    <string name="onboarding_voice_trial_text">利用量には上限があります。アカウントもキーも不要です。</string>
     <string name="onboarding_voice_where">話した内容の送信先</string>
     <string name="onboarding_voice_turn_on">音声をオンにする</string>
     <string name="onboarding_voice_on">音声はオンです</string>
@@ -276,7 +276,7 @@
     <string name="player_did_more">この後にも操作がありました</string>
     <string name="player_did_login">保存したログインを入力しました</string>
     <string name="player_did_card">保存した支払い方法を入力しました</string>
-    <string name="player_did_capability">承認済みのアプリ機能を使いました</string>
+    <string name="player_did_capability">アプリの機能を使いました</string>
     <string name="player_did_send">送信をタップしました</string>
     <string name="player_did_chat_view">チャットの表示を開いたか変更しました</string>
     <string name="player_did_chat">チャットを操作しました</string>
@@ -290,13 +290,15 @@
     <string name="safeguard_default_title">未設定のアプリの既定値</string>
     <string name="safeguard_default_body">設定していないアプリをエージェントがどう扱うかです。「自動」はアプリの使用を認めます。「オフ」は変更するまで使わせません。「確認」は許可するまでリクエストを保留します。</string>
     <string name="safeguard_default_hint">「機密」の付いたアプリ（銀行、メール、パスワード管理など）も、ほかのアプリと同じくこの既定値に従います。エージェントに使わせないアプリは、下で「オフ」か「確認」にしてください。認証アプリはこれに従わず、下で設定するまでは「オフ」です。</string>
+    <string name="safeguard_bypass">「設定」で「許可の確認を省略」がオンです。「確認」は「自動」として動作し、エージェントを止めるのは「オフ」だけです。</string>
     <string name="safeguard_pending_title">保留中のリクエスト</string>
     <string name="safeguard_pending_body">あなたの判断を待っているリクエストです。「許可」はアプリを「自動」にし、エージェントは再試行できます。「拒否」はリクエストを消します。</string>
     <string name="safeguard_pending_empty">保留中のリクエストはありません。「確認」にしたアプリをエージェントが使おうとすると、ここに表示されます。</string>
     <string name="safeguard_no_longer_pending">このリクエストはもう保留中ではありません</string>
     <string name="safeguard_apps_title">アプリ</string>
     <string name="safeguard_authenticator_hint">認証アプリのコードはほかのアカウントへのログインに使われるため、最初は「オフ」です。エージェントに使わせるには「確認」か「自動」にしてください。</string>
-    <string name="safeguard_system_hint">Android 自体の画面です。上の既定値には従わず、ここで設定するまで「自動」のままです。「自動」の間は、ここでのエージェントのタップは毎回、スマートフォンでの承認を待ちます。</string>
+    <string name="safeguard_system_hint">Android 自体の画面です。上の既定値には従わず、ここで設定するまで「自動」のままです。</string>
+    <string name="safeguard_system_asks">「自動」の間は、ここでのエージェントのタップは毎回、スマートフォンでの承認を待ちます。</string>
     <string name="safeguard_audit_title">監査ログ</string>
     <string name="safeguard_audit_body">このスマートフォンでのエージェントのアクセス記録です。拒否、承認、機能の呼び出し、保管庫からの入力、あなたが許可または拒否した内容が残ります。入力された文字や画面の内容が残ることはありません。</string>
     <string name="safeguard_audit_empty">監査の記録はまだありません。</string>
@@ -384,14 +386,11 @@
     <string name="settings_trial">無料クレジット</string>
     <string name="settings_trial_left">残り %1$s</string>
     <string name="settings_trial_over">終了</string>
+    <string name="settings_trial_paused">一時停止中</string>
     <string name="settings_trial_waits">利用できません</string>
     <string name="settings_trial_unused">未使用</string>
-    <plurals name="settings_trial_days">
-        <item quantity="other">残り %1$d 日</item>
-    </plurals>
-    <string name="settings_trial_new">有効期間は、初めて FSB に話しかけたときから始まります。</string>
     <string name="settings_trial_what">API キーなしで FSB に話しかけられます。タスクは DeepSeek V4.1 Flash で動き、話した内容は Whisper Large V3 Turbo が文字にします。どちらも OpenRouter の FSB のアカウントを使います。</string>
-    <string name="settings_trial_terms">無料クレジットの利用量には上限があり、%1$s 日以内に期限が切れます。</string>
+    <string name="settings_trial_terms">無料クレジットの利用量には上限があります。使い切った後も続けるには、自分の OpenRouter アカウントを接続してください。</string>
     <string name="settings_trial_data">無料クレジットでは、話した内容と FSB が作業する画面の内容は、FSB のサーバーを通って OpenRouter に送られます。FSB が残すのはクレジットの利用量だけで、内容は何も残しません。自分のキーを使うと、このスマートフォンから OpenRouter に直接送られます。</string>
     <string name="settings_model">モデル</string>
     <string name="settings_voice_model">音声モデル</string>
@@ -455,6 +454,11 @@
     <string name="settings_models_failed">モデルを読み込めませんでした</string>
     <string name="settings_approval">承認の制限時間</string>
     <string name="settings_approval_hint">時間内に承認しなかった操作は拒否されます。カードの支払いと機能には、それぞれの制限時間があります。</string>
+    <string name="settings_bypass">許可の確認を省略</string>
+    <string name="settings_bypass_note">エージェントは確認なしで操作します。「オフ」のアプリは引き続き使えません。</string>
+    <string name="settings_bypass_ask">確認なしでエージェントに操作させますか？</string>
+    <string name="settings_bypass_hint">送信、購入、保存したカードの使用、削除、インストール、権限とアカウントの変更は、承認なしで実行されます。FSB が自分でロックを解除したスマートフォンでも同じです。「確認」のアプリは「自動」として動作します。「保護」で「オフ」にしたアプリは引き続き使えません。</string>
+    <string name="settings_bypass_on">オンにする</string>
     <string name="settings_screenshot">スクリーンショットの画質</string>
     <string name="settings_screenshot_hint">「標準」は短辺が最大 720 px、「高精細」は最大 1080 px です。高解像度の画像を読むモデルでは、「高精細」のトークンは約 2 倍になります。</string>
     <string name="settings_price_as">料金の計算に使うモデル</string>
@@ -948,8 +952,7 @@
     <string name="voice_why_provider">OpenRouter から応答がありません。接続を確認してください</string>
     <string name="voice_why_phone">ペア設定済みのエージェントがこのスマートフォンを使用中です</string>
     <string name="voice_why_trial_spent">無料クレジットを使い切りました。FSB で OpenRouter を接続してください</string>
-    <string name="voice_why_trial_expired">無料クレジットの有効期限が切れました。FSB で OpenRouter を接続してください</string>
-    <string name="voice_why_trial_paused">無料クレジットは来月まで一時停止しています。FSB で OpenRouter を接続してください</string>
+    <string name="voice_why_trial_paused">無料クレジットは一時的に停止しています。FSB で OpenRouter を接続してください</string>
     <string name="voice_why_trial_limit">このネットワークでは今日はこれ以上無料クレジットを始められません。別のネットワークか、明日お試しください</string>
     <string name="voice_why_trial_unavailable">無料クレジットは現在ご利用いただけません</string>
     <string name="voice_why_trial_busy">無料クレジットが混み合っています。少し待ってからお試しください</string>

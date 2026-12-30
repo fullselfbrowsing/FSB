@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "id": "bsky.get_post_thread",
+  "origin": "https://bsky.app",
+  "endpoint": "/xrpc/app.bsky.feed.getPostThread",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "uri": {
+        "type": "string",
+        "minLength": 1,
+        "description": "AT URI of the post"
+      },
+      "depth": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000,
+        "description": "Reply depth to fetch"
+      },
+      "parent_height": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000,
+        "description": "Parent height to fetch"
+      }
+    },
+    "required": [
+      "uri"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "uri": "{{uri}}",
+      "depth": "{{depth?}}",
+      "parentHeight": "{{parent_height?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "publicAppView": true
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(thread) == 'object' || type(thread) == 'array')) || `null`"
+}

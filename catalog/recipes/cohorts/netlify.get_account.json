@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.get_account",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/access-control/bb-api/api/v1/accounts/{{account_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "account_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+}

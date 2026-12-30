@@ -5,15 +5,19 @@
    * Domino's same-origin GraphQL READ head.
    *
    * Ports only explicit-input menu/store/deal reads over the first-party
-   * /api/web-bff/graphql endpoint. Cart mutations, order placement, checkout
-   * navigation, account profile, saved addresses/cards, and loyalty rows stay in
-   * the discovery tail until their state carriers or mutation evidence are
-   * separately reviewed.
+   * /api/web-bff/graphql endpoint. The Deal query names a cart, so get_deal
+   * accepts only the cart that the selected page shows. Cart mutations, order
+   * placement, checkout navigation, account profile, saved addresses/cards, and
+   * loyalty rows stay in the discovery tail until their state carriers or
+   * mutation evidence are separately reviewed.
    */
 
   var DOMINOS_ORIGIN = 'https://www.dominos.com';
   var DOMINOS_SERVICE = 'dominos.com';
-  var GQL_URL = DOMINOS_ORIGIN + '/api/web-bff/graphql';
+  var GQL_ENDPOINT = '/api/web-bff/graphql';
+  var GQL_URL = DOMINOS_ORIGIN + GQL_ENDPOINT;
+  // The site's own Deal query, cut down to the returned fields and the codes that identify the deal.
+  var DEAL_QUERY = 'query Deal($dealCode: String!, $storeId: String!, $cartId: String!) { deal(dealCode: $dealCode, storeId: $storeId, cartId: $cartId) { code virtualCode name description detailImageBase { url } } }';
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = schema({});
@@ -108,7 +112,7 @@
     };
   }
 
-  function graphqlData(result, slug) {
+  function projectGraphqlResponse(result, slug, parser) {
     if (!result || result.success !== true) { return result; }
     if (result.redirected || result.status === 401 || result.status === 403 ||
         (typeof result.status === 'number' && result.status >= 500)) {
@@ -124,7 +128,12 @@
     if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) {
       return fallback(slug, 'dominos-graphql-data-missing');
     }
-    return body.data;
+    if (body.success === false || body.data.success === false) {
+      return fallback(slug, 'dominos-graphql-shape-mismatch');
+    }
+    var parsed = parser(body.data);
+    if (!parsed) { return fallback(slug, 'dominos-graphql-shape-mismatch'); }
+    return { success: true, data: parsed };
   }
 
   function str(value) {
@@ -225,15 +234,43 @@
     };
   }
 
-  function mapDeal(raw) {
-    var d = raw || {};
+  function mapDeal(d) {
+    var image = d.detailImageBase && d.detailImageBase.url;
     return {
       code: str(d.code),
       name: str(d.name),
       description: str(d.description),
-      image: str(d.image),
-      visual_description: str(d.visualDescription)
+      // The site stores many images under a path without a host.
+      image: image ? new URL(image, DOMINOS_ORIGIN).href : ''
     };
+  }
+
+  function isDeal(deal, code) {
+    return !!deal && [deal.code, deal.virtualCode].some(function (value) {
+      return str(value).toUpperCase() === code.toUpperCase();
+    });
+  }
+
+  // Runs in the page. The site itself reads its cart and store from these two cookies.
+  function readDealInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var cartId = kit.cookie('cartId');
+    var storeId = kit.cookie('storeId');
+    if (!cartId || !storeId) { return kit.failure('dominos-cart-unknown'); }
+    if (cartId !== kit.args.cart_id || storeId !== kit.args.store_id) { return kit.failure('dominos-cart-mismatch'); }
+    return kit.fetchJson(request.spec.url, { method: request.spec.method, headers: request.spec.headers, body: request.spec.body });
+  }
+
+  async function readDeal(args, ctx) {
+    var spec = gqlSpec('Deal', DEAL_QUERY, { dealCode: args.deal_code, storeId: args.store_id, cartId: args.cart_id });
+    var result = await ctx.runInPage(readDealInPage, { args: args, spec: spec });
+    var codes = list(result.success && result.data && result.data.errors).map(function (error) { return error?.extensions?.code; });
+    if (codes.includes('deal.not.found')) { return fallback(ctx.slug, 'dominos-deal-unavailable'); }
+    // The server sends this code for an unknown cart, so it does not prove that the deal is missing.
+    if (codes.includes('resource.not.found')) { return fallback(ctx.slug, 'dominos-cart-or-deal-not-found'); }
+    return projectGraphqlResponse(result, ctx.slug, function (data) {
+      return isDeal(data.deal, args.deal_code) ? { deal: mapDeal(data.deal) } : null;
+    });
   }
 
   async function callGraphql(slug, operationName, query, variables, ctx, parser) {
@@ -241,15 +278,11 @@
       return fallback(slug, 'dominos-execute-bound-spec-unavailable');
     }
     var res = await ctx.executeBoundSpec(gqlSpec(operationName, query, variables), ctx.tabId);
-    var data = graphqlData(res, slug);
-    if (!data || data.success === false) { return data; }
-    var parsed = parser(data);
-    if (!parsed) { return fallback(slug, 'dominos-graphql-shape-mismatch'); }
-    return { success: true, data: parsed };
+    return projectGraphqlResponse(res, slug, parser);
   }
 
   function readHandler(slug, operationName, query, variableFn, params, parser) {
-    return {
+    var handler = {
       tier: 'T1a',
       origin: DOMINOS_ORIGIN,
       sideEffectClass: 'read',
@@ -259,6 +292,67 @@
         return callGraphql(slug, operationName, query, variableFn ? variableFn(a) : {}, ctx, parser);
       }
     };
+    handler.queryContract = reviewedQuery(slug, operationName, query, handler.params, variableFn, parser);
+    return handler;
+  }
+
+  function reviewedQuery(slug, operationName, query, params, bindVariables, parser) {
+    var markers = Object.fromEntries(Object.keys(params.properties).map(function (name) {
+      var optional = !(params.required || []).includes(name);
+      return [name, '{{' + name + (optional ? '?' : '') + '}}'];
+    }));
+    var template = bindVariables(markers);
+    function bind(args) { return gqlSpec(operationName, query, bindVariables(args)); }
+    return Object.freeze({
+      operationName: operationName,
+      query: query,
+      bind: bind,
+      decode: function (result) { return projectGraphqlResponse(result, slug, parser); },
+      matches: function (recipe) {
+        var request = recipe.request;
+        var graphql = request && request.graphql;
+        var header = request && request.header;
+        return recipe.id === slug && recipe.schemaVersion === 3 && recipe.origin === DOMINOS_ORIGIN
+          && recipe.endpoint === GQL_ENDPOINT && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
+          && recipe.responseDecoder === 'dominos-graphql'
+          && Object.keys(recipe).length === 9
+          && JSON.stringify(recipe.params) === JSON.stringify(params)
+          && request && Object.keys(request).length === 2
+          && header && Object.keys(header).length === 2 && header.Accept === 'application/json'
+          && header['Content-Type'] === 'application/json'
+          && graphql && Object.keys(graphql).length === 3 && graphql.operationName === operationName && graphql.query === query
+          && JSON.stringify(graphql.variables) === JSON.stringify(template);
+      },
+      matchesBound: function (spec) {
+        var decoder = spec.reviewedDecoder;
+        if (!decoder || decoder.id !== slug || !decoder.args || decoder.kind !== 'dominos-graphql'
+            || Object.keys(decoder).length !== 3 || spec.schemaVersion !== 3
+            || spec.origin !== DOMINOS_ORIGIN || spec.url !== GQL_URL || spec.method !== 'POST'
+            || spec.authStrategy !== 'same-origin-cookie' || spec.credentials !== 'include'
+            || !spec.headers || Object.keys(spec.headers).length !== 3
+            || spec.headers.Accept !== 'application/json' || spec.headers['Content-Type'] !== 'application/json'
+            || spec.headers['x-dpz-api'] !== operationName
+            || Object.keys(spec).some(function (key) {
+              return !['schemaVersion', 'url', 'origin', 'method', 'authStrategy', 'credentials', 'headers', 'body', 'reviewedDecoder'].includes(key);
+            })) {
+          return false;
+        }
+        var args = decoder.args;
+        if (typeof args !== 'object' || Array.isArray(args)
+            || (params.required || []).some(function (key) { return !Object.hasOwn(args, key); })
+            || Object.keys(args).some(function (key) {
+              if (!Object.hasOwn(params.properties, key)) { return true; }
+              var param = params.properties[key];
+              var value = args[key];
+              return typeof value !== 'string' || value.length < (param.minLength || 0)
+                || (param.enum && !param.enum.includes(value));
+            })) {
+          return false;
+        }
+        return typeof spec.body === 'string' && new TextEncoder().encode(spec.body).length <= 65536
+          && spec.body === bind(args).body;
+      }
+    });
   }
 
   var handlers = {
@@ -326,17 +420,20 @@
         return mapProductBuilder(data.product);
       }
     ),
-    'dominos.get_deal': readHandler(
-      'dominos.get_deal',
-      'Deal',
-      'query Deal($dealCode: String!, $storeId: String!, $cartId: String!) { deal(dealCode: $dealCode, storeId: $storeId, cartId: $cartId) { code name description image visualDescription } }',
-      function (a) { return { dealCode: a.deal_code, storeId: a.store_id, cartId: a.cart_id }; },
-      DEAL_PARAMS,
-      function (data) {
-        if (!data.deal || typeof data.deal !== 'object') { return null; }
-        return { deal: mapDeal(data.deal) };
+    'dominos.get_deal': {
+      tier: 'T1a',
+      origin: DOMINOS_ORIGIN,
+      sideEffectClass: 'read',
+      params: DEAL_PARAMS,
+      boundRead: {
+        requests: [{ method: 'POST', origin: DOMINOS_ORIGIN, path: GQL_ENDPOINT, graphql: ['Deal'],
+          purpose: 'Reads one deal. The site changes the cart with other operations.' }],
+        execute: readDeal
+      },
+      handle(args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'dominos', action: 'get_deal', args: args || {} }, ctx.tabId);
       }
-    )
+    }
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

@@ -16,6 +16,9 @@ type ScreenshotMetadata = Record<string, unknown> & {
 const SCREENSHOT_ERROR_CODES = new Set([
   'INVALID_SCREENSHOT_ARGUMENTS',
   'SCREENSHOT_TARGET_NOT_FOUND',
+  // A page that would not run a script the capture needs. Its text says what
+  // to do; the general error mapper would go by the browser's words in it.
+  'SCREENSHOT_PAGE_NOT_SCRIPTABLE',
   'SCREENSHOT_REGION_OUT_OF_BOUNDS',
   'SCREENSHOT_TOO_LARGE',
   'SCREENSHOT_DEBUGGER_BUSY',

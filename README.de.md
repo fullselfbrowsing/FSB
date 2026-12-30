@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Die Erweiterung, die Website und diese README sind in 14 Sprachen verfügbar.<br>
+  Die Erweiterung, die Website und diese README sind in 15 Sprachen verfügbar.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <strong>Deutsch</strong> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -71,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/de/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="Die Einrichtung von FSB: FSB in den Android-Einstellungen einschalten, den Code deines Agenten scannen, die Kopplung erlauben, fertig." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/de/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/de/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/de/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/de/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/de/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/de/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/de/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/de/android-setup-light.avif">
+    <img src="docs/assets/de/android-setup-still-light.webp" alt="Die Einrichtung von FSB: FSB in den Android-Einstellungen einschalten, den Code deines Agenten scannen, die Kopplung erlauben, fertig." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/de/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/de/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/de/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/de/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/de/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/de/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/de/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/de/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/de/android-demo-light.avif">
+    <img src="docs/assets/de/android-demo-still-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220" hspace="8"></picture></a>
   <br>
   Dein Agent tippt und schreibt in deinen eigenen Apps. Berühre den Bildschirm, und er pausiert.<br>
   <a href="https://full-selfbrowsing.com/de/android"><strong>Android-App holen</strong></a>
@@ -247,7 +248,7 @@ Sobald der Client neu geladen ist, suche in seinen MCP-Tools nach `fsb` und `ope
 1. **Installieren** · [Android-App holen](https://full-selfbrowsing.com/de/android#download)<br>Öffne die Datei und erlaube die Installation. Google Play Protect warnt dich vielleicht vorher.
 2. **Einschalten**<br>Tippe in FSB auf <strong>Loslegen</strong> und dann auf <strong>Einstellungen öffnen</strong>. Schalte <strong>Full Self Browsing</strong> ein.<br>**Android blockiert es?** Öffne in FSB die <strong>App-Info</strong>, tippe auf <strong>⋮</strong> und wähle <strong>Eingeschränkte Einstellungen zulassen</strong>. Versuche es dann noch einmal. <a href="https://support.google.com/android/answer/12623953">Android-Hilfe</a>
 3. **[FSB deinem Agenten hinzufügen](#connect-your-agent)**
-4. **Koppeln**<br>Sag deinem Agenten im selben Wi-Fi: <strong>„Kopple das FSB auf meinem Telefon“</strong>. Tippe in FSB auf <strong>Code scannen</strong> und dann auf <strong>Kopplung erlauben</strong>.
+4. **Koppeln**<br>Sag deinem Agenten im selben Wi-Fi: <strong>„Kopple FSB auf meinem Smartphone“</strong>. Tippe in FSB auf <strong>Code scannen</strong> und dann auf <strong>Kopplung erlauben</strong>.
 
 <!-- android-setup:end -->
 
@@ -263,7 +264,7 @@ Das Telefon kann auch ganz ohne Computer arbeiten. Schalte in den **Einstellunge
 
 Das Telefon gehört dir, deshalb laufen die Schutzmaßnahmen auf dem Telefon, wo ein getäuschtes Modell sie nicht freigeben kann.
 
-- **Du gibst frei, was zählt.** Senden, Kaufen, Löschen, Installieren, Berechtigungen und Kontoänderungen warten darauf, dass du auf dem Telefon tippst.
+- **Du gibst frei, was zählt.** Senden, Kaufen, Löschen, Installieren, Berechtigungen und Kontoänderungen warten darauf, dass du auf dem Telefon tippst. Nur du kannst das aufheben, auch für gespeicherte Karten: Schalte dazu in den Einstellungen **Berechtigungen umgehen** ein. Dann bleiben nur noch Apps auf Aus gesperrt.
 - **Du entscheidest pro App.** Unter **Schutz** steht jede App auf Automatisch, Fragen oder Aus, und eine App ohne eigene Einstellung folgt dem Standard, den du wählst. Anfangs steht jede App außer Authenticator-Apps auf Automatisch. Stelle Bank, E-Mail und Nachrichten also zuerst auf Aus oder Fragen, wenn sie außen vor bleiben sollen. Eine App auf Aus oder Fragen kann dem Agenten in der Benachrichtigungsleiste trotzdem ihre Benachrichtigungen zeigen.
 - **Beenden.** Tippe in der App oder ihrer Benachrichtigung auf **Beenden**, oder drück dreimal schnell die Leiser-Taste. Das löst die Kopplung und schaltet den Dienst aus.
 - **Gesperrt heißt gesperrt.** Ein Aufruf, der das Telefon braucht, während es gesperrt ist, wird abgelehnt, und der Agent erfährt, warum. Du kannst FSB das Telefon für ihn aufwecken und entsperren lassen: Schalte in den Einstellungen **Agent darf Smartphone aufwecken** ein. Dafür wird zuerst die PIN deiner Displaysperre abgefragt.

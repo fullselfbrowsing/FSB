@@ -8,7 +8,7 @@
     "see all my recent documents in msword",
     "list recent documents in microsoft word"
   ],
-  "description": "List recently accessed documents from OneDrive.",
+  "description": "List Word documents that the user opened recently. Other file types are not included. A returned ID works with get_item and the other file reads only if the document is in the user's own OneDrive; otherwise open its web_url.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

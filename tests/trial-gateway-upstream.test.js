@@ -6,7 +6,9 @@
  *   - a streamed answer reaches the sink piece by piece, byte for byte, and
  *     its usage is read on the way; a whole answer reaches it in one piece;
  *   - one POST with only the Authorization, Content-Type, Accept and (when
- *     well-formed) x-session-id headers, and the body as it was given;
+ *     well-formed) x-session-id headers, and the body as it was given, as an
+ *     object or already serialised;
+ *   - a cost the upstream reports is believed, however high;
  *   - every failure before the answer starts is a typed reason and nothing
  *     reaches the sink: statuses, an error envelope with 200, a body that is
  *     not JSON, no answer before the deadline;
@@ -19,7 +21,10 @@
  *     builds, with the model, the format, temperature 0 and the provider order;
  *   - the answer is the transcript, and with the long format the language and
  *     each segment's two scores, and nothing else of the upstream's reply;
- *   - failures are typed reasons; neither function ever rejects.
+ *   - failures are typed reasons; neither function ever rejects;
+ *   both
+ *   - once fetch has a request, nothing of the call keeps it while the answer
+ *     is waited for.
  *
  * Run: node tests/trial-gateway-upstream.test.js
  */
@@ -28,6 +33,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const v8 = require('v8');
+const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 const TRIAL_DIR = path.join(ROOT, 'showcase', 'server', 'src', 'trial');
@@ -35,6 +42,7 @@ const UPSTREAM_PATH = path.join(TRIAL_DIR, 'upstream.js');
 const { callChat, callSpeech, classifyStatus, readUsage, createUsageReader, createLeakWatch, SPEECH_PROVIDERS } = require(UPSTREAM_PATH);
 const { loadTrialConfig } = require(path.join(TRIAL_DIR, 'config.js'));
 const { CONTRACT } = require(path.join(TRIAL_DIR, 'contract.js'));
+const { MAX_METERED_USD } = require(path.join(TRIAL_DIR, 'ledger.js'));
 const fake = require('./fixtures/trial-fake-upstream');
 
 let passed = 0;
@@ -79,9 +87,29 @@ function makeSink(options = {}) {
   return sink;
 }
 
-function isFailure(result, reason) {
-  return !!result && result.ok === false && result.reason === reason
-    && show(Object.keys(result)) === show(['ok', 'reason', 'upstreamStatus', 'upstreamLatencyMs']);
+/** A failure with its exact keys. `timedOut` is whether this server gave up waiting, which only its own deadline is. */
+function isFailure(result, reason, timedOut = false) {
+  return !!result && result.ok === false && result.reason === reason && result.timedOut === timedOut
+    && show(Object.keys(result)) === show(['ok', 'reason', 'upstreamStatus', 'upstreamLatencyMs', 'timedOut']);
+}
+
+/** An upstream that sends its headers and then nothing. */
+const silentAfterHeaders = (contentType) => async () => new Response(new ReadableStream({}), { status: 200, headers: { 'Content-Type': contentType } });
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function until(test, ms = 3000) {
+  const end = Date.now() + ms;
+  while (!test() && Date.now() < end) await wait(10);
+  return test();
+}
+
+/** The garbage collector, switched on from inside: the suites run as plain `node file`. */
+function collector() {
+  v8.setFlagsFromString('--expose-gc');
+  return vm.runInNewContext('gc');
 }
 
 // ---------------------------------------------------------------------------
@@ -102,8 +130,16 @@ function helpersSection() {
   check('readUsage reads tokens and cost',
     show(readUsage({ prompt_tokens: 10, completion_tokens: 2, cost: 0.001 })) === show({ inputTokens: 10, outputTokens: 2, cost: 0.001 }));
   check('readUsage gives null for what is missing or implausible',
-    show(readUsage({ prompt_tokens: -1, completion_tokens: 1.5, cost: 99 })) === show({ inputTokens: null, outputTokens: null, cost: null })
+    show(readUsage({ prompt_tokens: -1, completion_tokens: 1.5, cost: -0.5 })) === show({ inputTokens: null, outputTokens: null, cost: null })
       && show(readUsage(null)) === show({ inputTokens: null, outputTokens: null, cost: null }));
+  // Were a cost above what a call can cost dropped, the call would be metered
+  // by a small estimate: the one case that must be charged in full.
+  check('a reported cost is believed, however high', readUsage({ cost: 10.01 }).cost === 10.01 && readUsage({ cost: 99 }).cost === 99);
+  check('...up to what the ledger can hold', readUsage({ cost: 5000 }).cost === MAX_METERED_USD && readUsage({ cost: MAX_METERED_USD }).cost === MAX_METERED_USD);
+  check('a free call costs nothing', readUsage({ cost: 0 }).cost === 0);
+  for (const bad of ['1', NaN, Infinity, -Infinity, null, true, {}]) {
+    check(`a cost of ${show(bad)} (${typeof bad}) is none`, readUsage({ cost: bad }).cost === null);
+  }
 
   const reader = createUsageReader();
   reader.push('data: {"choices":[{"delta":{"content":"the \\"usage\\" word"}}]}\n\ndata: {"choices":[],"usa');
@@ -181,6 +217,31 @@ async function chatOkSection(upstream) {
       && answer.choices[0].message.content === fake.DEFAULT_PIECES.join(''));
   check('its usage is read', r.usage.inputTokens === 1200 && r.usage.cost === 0.0000274);
   check('a whole call accepts JSON', upstream.requests[upstream.requests.length - 1].headers.accept === 'application/json');
+
+  // The router serialises the body itself, so that it need not keep the object.
+  for (const [label, payload] of [['bytes', Buffer.from(JSON.stringify(BODY), 'utf8')], ['text', JSON.stringify(BODY)]]) {
+    sink = makeSink();
+    const before = upstream.requests.length;
+    r = await callChat({ config, payload, stream: true, sink, sessionId: 'sess-123' });
+    const got = upstream.requests[upstream.requests.length - 1];
+    check(`a body given as ${label} is answered as a stream`,
+      r.ok === true && r.cut === null && show(sink.started) === show(['text/event-stream']) && sink.text().endsWith('data: [DONE]\n\n'), show(r));
+    check('...is sent once, as it is', upstream.requests.length === before + 1 && show(got.body) === show(BODY) && got.rawBody === JSON.stringify(BODY));
+    check('...with the same headers', got.headers.accept === 'text/event-stream' && got.headers['content-type'] === 'application/json'
+      && got.headers.authorization === 'Bearer ' + KEY && got.headers['x-session-id'] === 'sess-123');
+    check('...and its usage is read', show(r.usage) === show({ inputTokens: 1200, outputTokens: 34, cost: 0.0000274 }), show(r.usage));
+  }
+  sink = makeSink();
+  r = await callChat({ config, payload: JSON.stringify(whole), sink });
+  check('serialised, a call is a stream only when it is said to be',
+    r.ok === true && show(sink.started) === show(['application/json'])
+      && upstream.requests[upstream.requests.length - 1].headers.accept === 'application/json', show(r));
+  const sentBefore = upstream.requests.length;
+  for (const bad of [Buffer.alloc(0), '', 42, { messages: [] }, null, true]) {
+    check(`a serialised body of ${Buffer.isBuffer(bad) ? 'no bytes' : show(bad)} is server_error`,
+      isFailure(await callChat({ config, payload: bad, stream: true, sink: makeSink() }), 'server_error'));
+  }
+  check('...and none of them is sent', upstream.requests.length === sentBefore);
 }
 
 async function chatFailureSection(upstream) {
@@ -210,6 +271,14 @@ async function chatFailureSection(upstream) {
     const r = await callChat({ config, body: BODY, sink });
     check(`an error envelope with 200 and code ${show(code)} is ${reason}`, isFailure(r, reason) && r.upstreamStatus === 200 && untouched(sink), show(r));
   }
+  // The upstream saying that it ran out of time is not this server giving up on it.
+  for (const [name, mode] of [['an HTTP 408', { mode: 'status', status: 408, errorBody: 'slow' }],
+    ['an error envelope with 200 and code 408', { mode: 'error-200', errorBody: undefined, errorCode: 408, errorMessage: 'slow' }]]) {
+    upstream.setMode(mode);
+    const sink = makeSink();
+    const r = await callChat({ config, body: BODY, sink });
+    check(`${name} is a timeout, and not one of this server's`, isFailure(r, 'timeout', false) && untouched(sink), show(r));
+  }
   upstream.setMode({ mode: 'garbage' });
   let sink = makeSink();
   let r = await callChat({ config, body: BODY, sink });
@@ -219,7 +288,15 @@ async function chatFailureSection(upstream) {
   sink = makeSink();
   const started = Date.now();
   r = await callChat({ config, body: BODY, sink });
-  check('no answer before the deadline is a timeout', isFailure(r, 'timeout') && untouched(sink) && Date.now() - started < 3000, show(r));
+  check('no answer before the deadline is a timeout', isFailure(r, 'timeout', true) && untouched(sink) && Date.now() - started < 3000, show(r));
+  const silent = await Promise.all(['text/event-stream', 'application/json'].map(async (type) => {
+    const quiet = makeSink();
+    return { type, sink: quiet, result: await callChat({ config, body: BODY, sink: quiet, fetchImpl: silentAfterHeaders(type) }) };
+  }));
+  for (const each of silent) {
+    check(`...and so is ${each.type} that stops after its headers`,
+      isFailure(each.result, 'timeout', true) && each.result.upstreamStatus === 200 && untouched(each.sink), show(each.result));
+  }
 
   upstream.setMode({ mode: 'echo', echoStatus: 401 });
   sink = makeSink();
@@ -353,9 +430,12 @@ async function speechSection(upstream) {
   upstream.setMode({ mode: 'ok-no-usage' });
   r = await callSpeech({ config, audio: WAV, format: 'json' });
   check('an answer without a usage is ok with nulls', r.ok === true && r.seconds === null && r.cost === null);
-  upstream.setMode({ mode: 'ok', seconds: -4, cost: 500 });
+  upstream.setMode({ mode: 'ok', seconds: -4, cost: -3 });
   r = await callSpeech({ config, audio: WAV, format: 'json' });
   check('an implausible usage is dropped', r.ok === true && r.seconds === null && r.cost === null);
+  upstream.setMode({ mode: 'ok', seconds: 1.5, cost: 500 });
+  r = await callSpeech({ config, audio: WAV, format: 'json' });
+  check('a reported cost is believed, however high', r.ok === true && r.cost === 500, show(r.cost));
   upstream.setMode({ seconds: undefined, cost: undefined });
 
   console.log('\n--- callSpeech: failures ---');
@@ -367,6 +447,12 @@ async function speechSection(upstream) {
     upstream.setMode({ mode: 'status', status, errorBody });
     r = await callSpeech({ config, audio: WAV, format: 'json' });
     check(`HTTP ${status} is ${reason}`, isFailure(r, reason) && r.upstreamStatus === status, show(r));
+  }
+  for (const [name, mode] of [['an HTTP 408', { mode: 'status', status: 408, errorBody: 'slow' }],
+    ['an error envelope with 200 and code 408', { mode: 'error-200', errorBody: undefined, errorCode: 408, errorMessage: 'slow' }]]) {
+    upstream.setMode(mode);
+    r = await callSpeech({ config, audio: WAV, format: 'json' });
+    check(`${name} is a timeout, and not one of this server's`, isFailure(r, 'timeout', false), show(r));
   }
   upstream.setMode({ mode: 'error-200', errorBody: undefined, errorCode: 503, errorMessage: 'provider down' });
   check('an error envelope with 200 is classified by its code',
@@ -386,7 +472,9 @@ async function speechSection(upstream) {
   upstream.setMode({ mode: 'hang' });
   const started = Date.now();
   r = await callSpeech({ config, audio: WAV, format: 'json' });
-  check('no answer before the deadline is a timeout', isFailure(r, 'timeout') && Date.now() - started < 3000, show(r));
+  check('no answer before the deadline is a timeout', isFailure(r, 'timeout', true) && Date.now() - started < 3000, show(r));
+  r = await callSpeech({ config, audio: WAV, format: 'json', fetchImpl: silentAfterHeaders('application/json') });
+  check('...and so is an answer that stops after its headers', isFailure(r, 'timeout', true) && r.upstreamStatus === 200, show(r));
 
   upstream.setMode({ mode: 'ok' });
   const before = upstream.requests.length;
@@ -398,6 +486,70 @@ async function speechSection(upstream) {
   check('none of those reached the upstream', upstream.requests.length === before);
   const throwing = await callSpeech({ config, audio: WAV, format: 'json', fetchImpl: () => { throw new Error('KEY ' + KEY); } });
   check('a fetch that throws is upstream_error, without its message', isFailure(throwing, 'upstream_error') && !show(throwing).includes(KEY));
+}
+
+/**
+ * Starts a call with a request made here, and gives back the request held
+ * weakly. Not an async function, so that nothing of it outlives its return: an
+ * async one would keep the request itself, which is the fault looked for.
+ */
+function startCall(kind, config, fetchImpl) {
+  if (kind === 'chat') {
+    const payload = Buffer.from(JSON.stringify(Object.assign({}, BODY, { messages: [{ role: 'user', content: 'x'.repeat(100000) }] })), 'utf8');
+    return { request: new WeakRef(payload), call: callChat({ config, payload, stream: true, sink: makeSink(), fetchImpl }) };
+  }
+  const audio = fake.makeWav(3, 0x11);
+  return { request: new WeakRef(audio), call: callSpeech({ config, audio, format: 'json', fetchImpl }) };
+}
+
+// An answer can take ten minutes and a request can be two megabytes. Kept for
+// the length of the call, twelve of them were 24 MB of a 256 MB machine, and
+// they were kept: an async function holds what it was called with for as long
+// as it waits, whatever its code does with the names.
+async function letGoSection(upstream) {
+  console.log('\n--- the request while its call waits ---');
+  const gc = collector();
+  const config = configFor(upstream, { TRIAL_CHAT_IDLE_TIMEOUT_MS: '20000', TRIAL_SPEECH_TIMEOUT_MS: '20000' });
+  const answers = {
+    chat: () => new Response('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+    speech: () => new Response(JSON.stringify({ text: 'hello' }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+  };
+  // [the call, whether the upstream keeps what it was given, whether the request is then still held]
+  const cases = [
+    ['chat', false, false],
+    ['speech', false, false],
+    // The form that goes upstream has a copy of the recording, so the recording
+    // itself is let go even while fetch holds the form.
+    ['speech', true, false],
+    // The check can tell: a request that fetch still holds is not collected.
+    ['chat', true, true],
+  ];
+  for (const [kind, keeps, held] of cases) {
+    let answer = null;
+    const kept = [];
+    // An upstream that has the request and has not answered yet.
+    const fetchImpl = (url, init) => {
+      if (keeps) kept.push(init.body);
+      return new Promise((resolve) => { answer = resolve; });
+    };
+    const started = startCall(kind, config, fetchImpl);
+    await until(() => answer !== null);
+    const gone = await until(() => { gc(); return started.request.deref() === undefined; }, held ? 300 : 3000);
+    const what = kind === 'chat' ? 'a chat request' : 'a recording';
+    if (held) {
+      check(`(${what} that fetch still holds is not collected: the check can tell)`, answer !== null && gone === false && kept.length === 1);
+    } else {
+      check(`${what} is kept by nothing of its call once fetch has it${keeps ? ', also while fetch holds what it was given' : ''}`,
+        answer !== null && gone === true, show({ started: answer !== null, gone }));
+    }
+    answer(answers[kind]());
+    const r = await started.call;
+    check('...and the call ends as any other', r.ok === true && (kind === 'chat' ? r.cut === null : r.body.text === 'hello'), show(r));
+  }
+  for (const odd of [null, 7, 'x', []]) {
+    check(`called with ${show(odd)}, neither function throws or rejects`,
+      isFailure(await callChat(odd), 'not_configured') && isFailure(await callSpeech(odd), 'not_configured'));
+  }
 }
 
 function sourceSection() {
@@ -417,6 +569,7 @@ async function main() {
     await chatFailureSection(upstream);
     await chatCutSection(upstream);
     await speechSection(upstream);
+    await letGoSection(upstream);
     sourceSection();
   } finally {
     await upstream.close();

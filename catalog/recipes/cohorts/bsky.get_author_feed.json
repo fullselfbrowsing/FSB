@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 3,
+  "id": "bsky.get_author_feed",
+  "origin": "https://bsky.app",
+  "endpoint": "/xrpc/app.bsky.feed.getAuthorFeed",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "actor": {
+        "type": "string",
+        "minLength": 1,
+        "description": "DID or handle of the user"
+      },
+      "filter": {
+        "type": "string",
+        "enum": [
+          "posts_with_replies",
+          "posts_no_replies",
+          "posts_with_media",
+          "posts_and_author_threads"
+        ],
+        "description": "Filter posts by type"
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of posts to return"
+      }
+    },
+    "required": [
+      "actor"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "actor": "{{actor}}",
+      "filter": "{{filter?}}",
+      "cursor": "{{cursor?}}",
+      "limit": "{{limit?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "publicAppView": true
+  },
+  "extract": "@",
+  "emptyAsMissing": [
+    "cursor"
+  ],
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(feed) == 'array') || `null`"
+}

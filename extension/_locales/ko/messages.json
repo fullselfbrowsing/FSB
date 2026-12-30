@@ -207,18 +207,12 @@
     "message": "자동은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 무료 크레딧이 남아 있는 동안 이를 쓰고, 그다음에는 브라우저의 음성 인식을 씁니다."
   },
   "panel_voice_trial_active": {
-    "message": "지금 마이크는 무료 크레딧을 사용합니다. $LEFT$ 남음, $DATE$까지.",
+    "message": "지금 마이크는 무료 크레딧을 사용합니다. $LEFT$ 남음.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "지금 마이크는 무료 크레딧을 사용합니다. 유효 기간은 처음 사용할 때 시작됩니다."
   },
   "panel_1a5481a21d": {
     "message": "내 키(OpenRouter 또는 OpenAI)"
@@ -230,12 +224,7 @@
     "message": "무료 크레딧"
   },
   "panel_trial_terms": {
-    "message": "무료 크레딧은 사용량이 제한되며 $DAYS$일 이내에 만료됩니다.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "무료 크레딧은 사용량이 제한됩니다. 모두 사용한 뒤 계속하려면 직접 API 키를 추가하세요."
   },
   "panel_trial_meter": {
     "message": "남은 무료 크레딧"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "무료 크레딧을 쓸 때는 지시 내용, 작업에 필요한 페이지 내용, 음성 녹음이 FSB 서버를 거쳐 OpenRouter로 전달됩니다. FSB는 그중 어느 것도 보관하지 않으며 크레딧 사용량만 기록합니다. 직접 등록한 키를 쓰면 브라우저에서 공급자로 바로 전달됩니다."
   },
-  "panel_trial_new": {
-    "message": "$LEFT$, $DAYS$ 남음. 유효 기간은 처음 사용할 때 시작됩니다.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "$LEFT$, $DAYS$ 남음, $DATE$까지.",
+    "message": "$LEFT$ 남음.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "무료 크레딧을 모두 사용했습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
   },
-  "panel_trial_expired": {
-    "message": "무료 크레딧이 만료되었습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
-  },
   "panel_trial_paused": {
-    "message": "무료 크레딧은 $DATE$까지 일시 중지됩니다. FSB가 이번 달에 제공할 수 있는 분량을 모두 제공했습니다. 지금 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요.",
+    "message": "$LEFT$ 남음. 무료 크레딧이 일시적으로 중지되었습니다. 지금 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +934,14 @@
   "panel_6e133ee86d": {
     "message": "새 사이트의 기본값"
   },
-  "panel_9693a6dbf3": {
-    "message": "금융 및 정부 서비스는 이 설정과 관계없이 항상 차단됩니다. 출고 값은 자동이며, 끄기로 바꾸면 엄격한 선택 가입으로 돌아갑니다."
+  "panel_a4a0956a58": {
+    "message": "FSB가 금융 또는 정부 사이트로 인식한 곳에서는 무언가를 변경하는 API 호출에 승인도 필요합니다. 일부 서비스는 항상 차단됩니다. 기본값은 자동이며, 끄기를 선택하면 각 사이트를 직접 켜야 합니다."
   },
   "panel_01914d2038": {
     "message": "출처별 동의"
   },
-  "panel_96db3ff001": {
-    "message": "여기서 바꾸지 않으면 각 사이트는 위의 기본값을 따릅니다. 사이트를 끄기로 두면 FSB가 그 사이트에서 동작하지 않습니다."
+  "panel_8c11a35305": {
+    "message": "여기서 바꾸지 않으면 각 사이트는 위의 기본값을 따릅니다. 사이트를 끄기로 두면 FSB가 그 사이트의 API를 호출하지 않습니다. 페이지를 클릭하고 읽는 것은 계속할 수 있습니다."
   },
   "panel_48cfb671aa": {
     "message": "사이트가 아직 없습니다. FSB가 동작한 모든 사이트가 여기에 나타나며 끄기로 둘 수 있습니다. 새 사이트는 위의 기본값을 따릅니다."
@@ -2824,7 +2793,7 @@
     "message": "chrome://extensions의 이름은 브라우저 언어를 따릅니다."
   },
   "lang_auto_hint": {
-    "message": "FSB는 Chrome 언어 목록을 따릅니다. 여기서 언어를 고르면 그 언어로 바뀝니다."
+    "message": "FSB는 브라우저의 언어 목록을 따릅니다. 여기서 언어를 고르면 그 언어로 바뀝니다."
   },
   "copy_89858f87f6": {
     "message": "로그인이 필요합니다"
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "무료 크레딧을 모두 사용했습니다. 계속하려면 직접 API 키를 추가하세요."
   },
-  "headsup_trial_expired": {
-    "message": "무료 크레딧이 만료되었습니다. 계속하려면 직접 API 키를 추가하세요."
-  },
   "headsup_trial_paused": {
-    "message": "무료 크레딧은 다음 달까지 일시 중지됩니다. 지금 계속하려면 직접 API 키를 추가하세요."
+    "message": "무료 크레딧이 일시적으로 중지되었습니다. 지금 계속하려면 직접 API 키를 추가하세요."
   },
   "headsup_trial_day": {
     "message": "이 네트워크에서는 오늘 무료 크레딧을 더 시작할 수 없습니다. 내일 다시 시도하거나 직접 API 키를 추가하세요."
@@ -5701,5 +5667,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "글로벌 개인정보 보호 제어에 의해 비활성화되었습니다"
+  },
+  "capability_observation_label": {
+    "message": "레시피 상태 관찰"
+  },
+  "capability_observation_description": {
+    "message": "읽기 상태만 이 기기에 저장합니다."
+  },
+  "capability_observation_stale": {
+    "message": "일부 레시피가 오래되었을 수 있습니다."
   }
 }

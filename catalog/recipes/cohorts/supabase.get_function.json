@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "supabase.get_function",
+  "origin": "https://supabase.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "ref": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project reference ID"
+      },
+      "function_slug": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Function slug (URL-friendly name)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "ref",
+      "function_slug"
+    ]
+  },
+  "pageRead": {
+    "namespace": "supabase",
+    "action": "get_function"
+  }
+}

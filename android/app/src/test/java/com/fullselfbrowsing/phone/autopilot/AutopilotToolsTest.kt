@@ -131,6 +131,20 @@ class AutopilotToolsTest {
     }
 
     @Test
+    fun aTapWhereThePhoneListsNothingSaysSoInWhatThisAgentCanDo() {
+        // It cannot ask the user, and a model that takes no images is not offered a picture. The rest stands.
+        val answer = yes("hadEffect" to false, "status" to "ok", "note" to ResultWords.UNSEEN)
+        val outcome = appTools.outcome("click_at", answer)
+        assertEquals("sent · no change seen", outcome.label)
+        val blind = "FSB sees no control or text at this point, so it cannot tell if the tap did anything."
+        val hidden = "If nothing changed, Android may be hiding the control from FSB and ignoring its taps."
+        val end = "If you cannot go on without the user, end with partial_task and say what they should do."
+        assertEquals("hint: $blind Call capture_screenshot to check. $hidden $end", appTools.detail("click_at", answer, outcome, images = true))
+        assertEquals("hint: $blind $hidden $end", appTools.detail("click_at", answer, outcome, images = false))
+        assertEquals("", appTools.detail("click_at", yes("hadEffect" to false), outcome))
+    }
+
+    @Test
     fun noHintAsksForWhatOnlyATerminalsAgentCanDo() {
         val theirs = Regex("list_browsers|pair_phone|get_logs|list_sessions|stop_trigger|\\bin chat\\b|\\bask (?:the|them) ", RegexOption.IGNORE_CASE)
         for (code in ResultWords.codes) {

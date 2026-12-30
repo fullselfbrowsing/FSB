@@ -284,11 +284,17 @@ async function run() {
     check(refused.result.errorCode === 'element_not_found' && refused.result.selector === '#nowhere',
       'as an element that was not found, not as a route that is missing');
     check(/ref from an outline/.test(refused.result.recoveryHint), 'and says what to pass');
+    // These two read mcp_route_unavailable until the route named its
+    // failures: the route is there, and it is the page that gave no outline.
     const broken = await snapshotWith({ success: false, error: 'Unknown action: getOutline' }, { format: 'outline' });
-    check(broken.result.success === false && broken.result.errorCode === 'mcp_route_unavailable'
-      && broken.result.error === 'Unknown action: getOutline', 'a page that cannot build an outline is a route error');
+    check(broken.result.success === false && broken.result.errorCode === 'tool_failed'
+      && broken.result.error === 'get_page_snapshot failed: Unknown action: getOutline',
+    'a page that cannot build an outline fails the tool, with what the page said');
     const silent = await snapshotWith({ success: true }, { format: 'outline' });
-    check(silent.result.success === false && silent.result.error === 'Outline unavailable', 'so is an answer without an outline');
+    check(silent.result.success === false && silent.result.errorCode === 'tool_failed'
+      && silent.result.error === 'get_page_snapshot failed: Outline unavailable', 'so does an answer without an outline');
+    check(!/route/i.test(broken.result.recoveryHint) && !/route/i.test(silent.result.recoveryHint),
+      'and neither sends the agent looking for a route');
     const framesNote = 'This page has 1 frame that FSB does not read.';
     const frames = await snapshotWith({
       success: true, outline: '# Frames', elementCount: 0, totalElements: 0, truncated: false,
@@ -296,6 +302,36 @@ async function run() {
     }, { format: 'outline' });
     check(frames.result.framesSkipped && frames.result.framesSkipped.count === 1 && frames.result.note === framesNote,
       'skipped frames and their note are passed on');
+  }
+
+  console.log('\n--- a snapshot that fails says why, with the page\'s own code ---');
+  {
+    const hung = { success: false, errorCode: 'PAGE_UNRESPONSIVE', error: 'The page did not answer before the delivery deadline.' };
+    for (const [label, payload] of [['the outline', { format: 'outline' }], ['the snapshot', {}]]) {
+      const { result } = await snapshotWith(hung, payload);
+      check(result.success === false && result.errorCode === 'PAGE_UNRESPONSIVE' && result.error === hung.error,
+        `${label} of a page that does not answer keeps PAGE_UNRESPONSIVE and the page's words`);
+      check(result.tool === 'get_page_snapshot' && result.routeFamily === 'read-only', `${label}: the result still names its tool`);
+    }
+    const hidden = await snapshotWith({ success: false, code: 'TAB_HIDDEN', error: 'The page is hidden.' });
+    check(hidden.result.errorCode === 'TAB_HIDDEN', 'a code the page sends as `code` is passed on too');
+    const refused = await snapshotWith({ success: false, error: 'The page would not be read' });
+    check(refused.result.errorCode === 'tool_failed' && refused.result.error === 'get_page_snapshot failed: The page would not be read',
+      'a snapshot the page refuses without a code fails the tool, with what the page said');
+    const empty = await snapshotWith({ success: true });
+    check(empty.result.success === false && empty.result.errorCode === 'tool_failed'
+      && empty.result.error === 'get_page_snapshot failed: Snapshot unavailable', 'so does an answer without a snapshot');
+    const thrown = await dispatcher.dispatchMcpMessageRoute({
+      type: 'mcp:get-page-snapshot',
+      payload: { agentId: 'agent_read' },
+      client: { async _sendToContentScript() { throw new Error('The message port closed'); } }
+    });
+    check(thrown.success === false && thrown.errorCode === 'tool_failed'
+      && thrown.error === 'get_page_snapshot failed: The message port closed', 'and a send that throws');
+    for (const result of [refused.result, empty.result, thrown]) {
+      check(result.errorCode !== 'mcp_route_unavailable' && !/route/i.test(result.recoveryHint),
+        'none of them reads as a missing route');
+    }
   }
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);

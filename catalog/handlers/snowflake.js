@@ -4,16 +4,29 @@
   /**
    * Snowflake same-origin read head.
    *
-   * Snowflake's Snowsight app stores session context in first-party MAIN-world
-   * state and executes SQL through the authenticated app backend. This handler
-   * keeps all credentialed work behind the router's bounded primitives, fails
-   * closed when page state or response shapes are unavailable, and constrains
-   * run_query to read-only SQL forms.
+   * Snowsight executes SQL through the app server of the account that the tab shows.
+   * The metadata lists and get_query run in the selected page, which keeps the account
+   * record there. run_query and get_object_details send their request through the
+   * router's bounded primitives, and run_query accepts read-only SQL forms only.
+   * Every read fails closed when page state or a response shape is unavailable.
    */
 
   var ORIGIN = 'https://app.snowflake.com';
   var SERVICE = 'app.snowflake.com';
   var INT_LIMIT = 9007199254740991;
+  // A SHOW statement can list 10,000 objects, and a result chunk can be as large.
+  var MAX_RESULT_BYTES = 16 * 1024 * 1024;
+  var SUBMIT_REQUEST = {
+    method: 'POST', origin: 'https://*.app.snowflake.com', path: '/v1/queries', credentials: 'include',
+    purpose: 'Runs one SHOW statement, which only lists metadata.'
+  };
+  var RESULT_REQUEST = {
+    method: 'GET', origin: 'https://*.app.snowflake.com', path: '/v1/queries/*', credentials: 'include',
+    query: { includeFirstChunkData: ['true'] }
+  };
+  var CHUNK_REQUEST = {
+    method: 'GET', origin: 'https://*.app.snowflake.com', path: '/v1/queries/*/chunks/*', credentials: 'include'
+  };
 
   var STRING = { type: 'string', minLength: 1 };
   var OPTIONAL_STRING = { type: 'string' };
@@ -42,6 +55,7 @@
     cursor: OPTIONAL_STRING
   }, []);
   var SEARCH_PARAMS = schema({ query: STRING }, ['query']);
+  var DATABASE_COLUMNS = { name: 'name', owner: 'owner', kind: 'kind', created_on: 'created_on', comment: 'comment' };
 
   function schema(properties, required) {
     var out = {
@@ -122,8 +136,19 @@
     return quoted.join('.');
   }
 
-  function singleQuoted(value) {
-    return "'" + String(value || '').replace(/'/g, "''") + "'";
+  function exactName(value) {
+    return '"' + value.replace(/"/g, '""') + '"';
+  }
+
+  // Snowflake stores a name that was created without quotes in upper case. Spaces around a name are rarely part of it.
+  function storedName(value) {
+    var name = value.trim();
+    return exactName(/^[A-Za-z_][A-Za-z0-9_$]*$/.test(name) ? name.toUpperCase() : name);
+  }
+
+  // A backslash starts an escape sequence inside a Snowflake string literal.
+  function stringLiteral(value) {
+    return "'" + value.replace(/\\/g, '\\\\').replace(/'/g, "''") + "'";
   }
 
   function normalizeReadSql(sql) {
@@ -332,43 +357,6 @@
     return { success: true, status: 200, data: mapResult(result, args || {}) };
   }
 
-  function mapDatabase(row) {
-    row = list(row);
-    return {
-      name: str(row[1]),
-      owner: str(row[5]),
-      kind: str(row[9]) || 'STANDARD',
-      created_on: str(row[0]),
-      comment: str(row[6])
-    };
-  }
-
-  function mapSchemaInfo(row) {
-    row = list(row);
-    return {
-      name: str(row[1]),
-      database_name: str(row[4]),
-      owner: str(row[5]),
-      created_on: str(row[0]),
-      comment: str(row[6])
-    };
-  }
-
-  function mapWarehouse(row) {
-    row = list(row);
-    return {
-      name: str(row[0]),
-      state: str(row[1]),
-      type: str(row[2]),
-      size: str(row[3]),
-      auto_suspend: str(row[11]),
-      auto_resume: str(row[12]),
-      owner: str(row[20]),
-      running: str(row[7]) || '0',
-      queued: str(row[8]) || '0'
-    };
-  }
-
   function mapTableColumn(row) {
     row = list(row);
     return {
@@ -383,56 +371,168 @@
     };
   }
 
-  function mapWorksheet(entity) {
-    var info = entity && entity.info ? entity.info : {};
-    return {
-      entityId: str(entity && entity.entityId),
-      name: str(info.name),
-      created: str(info.created),
-      modified: str(info.modified),
-      queryLanguage: str(info.queryLanguage) || 'sql',
-      role: str(info.role),
-      url: str(info.url),
-      visibility: str(info.visibility),
-      folderId: info.folderId === undefined ? null : info.folderId
-    };
-  }
+  // Runs in the page. Reads one chunk of a stored result when it gets args, and runs a SHOW statement otherwise.
+  async function readResultInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
 
-  function mapFolder(entity) {
-    var info = entity && entity.info ? entity.info : {};
-    return {
-      entityId: str(entity && entity.entityId),
-      name: str(info.name),
-      created: str(info.created),
-      modified: str(info.modified),
-      url: str(info.url),
-      visibility: str(info.visibility)
-    };
-  }
-
-  function mapDashboard(entity) {
-    return mapFolder(entity);
-  }
-
-  async function listEntities(slug, args, ctx, location, types, key, mapper, entityType) {
-    var res = await pageRead(slug, 'list_entities', {
-      location: location,
-      types: types,
-      limit: positiveInt(args && args.limit, 50, 100),
-      cursor: args && args.cursor
-    }, ctx);
-    if (!res || res.success !== true) { return res; }
-    var data = res.data;
-    if (!isObject(data) || !Array.isArray(data.entities)) {
-      return fallback(slug, 'snowflake-entities-shape-mismatch');
+    function isRowList(value) {
+      return Array.isArray(value) && value.every(row => Array.isArray(row)
+        && row.every(cell => cell === null || typeof cell !== 'object'));
     }
-    var entities = data.entities.filter(function (entity) {
-      return entity && entity.info && (!entityType || entity.entityType === entityType);
-    }).map(mapper);
-    var out = {};
-    out[key] = entities;
-    out.cursor = str(data.next);
-    return { success: true, status: 200, data: out };
+
+    function isQueryId(value) {
+      return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+    }
+
+    // The tab's own key selects one of the accounts that this browser is signed in to.
+    const accounts = kit.parseJson(kit.storage('localStorage', 'loggedInAccounts'));
+    const contextKey = kit.storage('sessionStorage', 'snowflakeContext');
+    const account = kit.isObject(accounts) && accounts[contextKey];
+    if (!kit.isObject(account) || !(account.expiresAt > Date.now())) {
+      return kit.failure('snowflake-signed-out', 'RECIPE_LOGGED_OUT');
+    }
+    const shown = location.pathname.split('/').slice(1, 3).join('/').toLowerCase();
+    if (![account.snowflakeOrgName + '/' + account.accountAlias, account.region + '/' + account.account]
+      .some(name => name.toLowerCase() === shown)) {
+      return kit.failure('snowflake-account-mismatch');
+    }
+
+    const endpoint = account.appServerUrl + '/v1/queries';
+    const headers = {
+      'X-Snowflake-Context': contextKey,
+      'X-Snowflake-Context-Encoded': '1#' + encodeURIComponent((account.decodedUsername || account.username) + '::' + account.url)
+    };
+
+    // A chunk is the rows without the enclosing brackets.
+    async function readChunk(queryId, index) {
+      const response = await kit.fetchText(endpoint + '/' + queryId + '/chunks/' + index, { headers });
+      if (response.status === 404 || response.status === 410) { return kit.failure('snowflake-result-not-found'); }
+      if (!response.success) { return response; }
+      const rows = kit.parseJson('[' + response.text + ']');
+      return isRowList(rows) ? { success: true, rows } : kit.failure('snowflake-response-shape');
+    }
+
+    if (request.args) {
+      if (!isQueryId(kit.args.queryId)) { return kit.failure('snowflake-invalid-query-id', 'RECIPE_SCHEMA_INVALID'); }
+      const chunk = await readChunk(kit.args.queryId, kit.args.chunkIndex);
+      return chunk.success ? { success: true, status: 200, data: { rows: chunk.rows, rowCount: chunk.rows.length } } : chunk;
+    }
+
+    function tabValue(key) {
+      const value = kit.storage('sessionStorage', key);
+      return value && value !== 'null' ? value : undefined;
+    }
+
+    function summaryOf(response) {
+      return response.success && kit.isObject(response.data) && kit.isObject(response.data.status) ? response.data.status.summary : '';
+    }
+
+    function isRefused(response) {
+      return response.status === 422 || summaryOf(response) === 'ERROR';
+    }
+
+    async function submit(sqlText) {
+      let response = await kit.fetchJson(endpoint, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sqlText,
+          executionContext: { role: tabValue('currentrole'), secondaryRoles: tabValue('currentsecondaryroles') },
+          deadlineInMs: 12000
+        }),
+        timeoutMs: 20000
+      });
+      for (let tries = 0; tries < 20 && summaryOf(response) === 'RUNNING' && isQueryId(response.data.queryId); tries += 1) {
+        const queryId = response.data.queryId;
+        await new Promise(resolve => setTimeout(resolve, 500));
+        response = await kit.fetchJson(endpoint + '/' + queryId + '?includeFirstChunkData=true', { headers });
+        if (summaryOf(response) && response.data.queryId !== queryId) { return kit.failure('snowflake-query-mismatch'); }
+      }
+      return response;
+    }
+
+    let response;
+    for (const statement of request.statements) {
+      response = await submit(statement);
+      if (!isRefused(response)) { break; }
+    }
+    if (isRefused(response)) { return kit.failure(request.refusal); }
+    // The app server sends 410 when it lost the session that ran the query.
+    if (response.status === 410) { return kit.failure('snowflake-query-session-lost'); }
+    if (!response.success) { return response; }
+    if (summaryOf(response) === 'RUNNING') { return kit.failure('snowflake-query-still-running', 'RECIPE_TIMEOUT'); }
+    const { queryId, result } = response.data || {};
+    if (summaryOf(response) !== 'SUCCESS' || !isQueryId(queryId) || !kit.isObject(result) || !Array.isArray(result.resultColumnMetadata)) {
+      return kit.failure('snowflake-response-shape');
+    }
+
+    // The answer can hold only part of the first chunk, and no other chunk.
+    const chunks = Array.isArray(result.chunkFileMetadatas) && result.chunkFileMetadatas.length
+      ? result.chunkFileMetadatas.map(chunk => chunk.rowCount || 0) : [result.firstChunkRowCount || 0];
+    let rows = [];
+    for (let index = 0; index < chunks.length; index += 1) {
+      let part = index === 0 ? kit.parseJson(result.firstChunkData || '[]') : null;
+      if (!isRowList(part) || part.length !== chunks[index]) {
+        const chunk = await readChunk(queryId, index);
+        if (!chunk.success) { return chunk; }
+        part = chunk.rows;
+      }
+      if (part.length !== chunks[index]) { return kit.failure('snowflake-response-shape'); }
+      rows = rows.concat(part);
+    }
+
+    // The server sends a timestamp as seconds since 1970.
+    function cellText(cell, base) {
+      return /^TIMESTAMP/.test(base) && /^\d{10}(?:\.\d+)?$/.test(cell)
+        ? new Date(Math.round(cell * 1000)).toISOString() : String(cell ?? '');
+    }
+
+    const names = result.resultColumnMetadata.map(column => column.name);
+    const fields = Object.entries(request.columns).map(([field, column]) => [field, names.indexOf(column)]);
+    if (fields.some(([, position]) => position < 0) || rows.some(row => row.length !== names.length)) {
+      return kit.failure('snowflake-response-shape');
+    }
+    return { success: true, status: 200, data: {
+      [request.listName]: rows.map(row => Object.fromEntries(fields.map(([field, position]) =>
+        [field, cellText(row[position], result.resultColumnMetadata[position].base)]))),
+      truncated: rows.length >= 10000
+    } };
+  }
+
+  function pageBoundRead(action, params, requests, execute) {
+    return {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      boundRead: { requests: requests, maxBytes: MAX_RESULT_BYTES, execute: execute },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'snowflake', action: action, args: args || {} }, ctx.tabId);
+      }
+    };
+  }
+
+  // statementFor(args, quote) builds the SHOW statement with one way of quoting object names.
+  function showRead(action, params, listName, columns, statementFor) {
+    return pageBoundRead(action, params, [SUBMIT_REQUEST, RESULT_REQUEST, CHUNK_REQUEST], function (args, ctx) {
+      if ((params.required || []).some(function (name) { return !args[name].trim(); })) {
+        return ctx.failure('snowflake-blank-argument', 'RECIPE_SCHEMA_INVALID');
+      }
+      var exact = statementFor(args, exactName);
+      var stored = statementFor(args, storedName);
+      return ctx.runInPage(readResultInPage, {
+        statements: exact === stored ? [exact] : [exact, stored],
+        refusal: args.database ? 'snowflake-object-not-found-or-denied' : 'snowflake-statement-refused',
+        listName: listName,
+        columns: columns
+      });
+    });
+  }
+
+  function pageReadHandler(action, params) {
+    return readHandler('snowflake.' + action, params, function (args, ctx) {
+      return pageRead('snowflake.' + action, action, args, ctx);
+    });
   }
 
   function readHandler(slug, params, fn) {
@@ -448,86 +548,39 @@
   }
 
   var handlers = {
-    'snowflake.diagnose': readHandler('snowflake.diagnose', EMPTY_PARAMS, async function (_args, ctx) {
-      return pageRead('snowflake.diagnose', 'diagnose', {}, ctx);
+    'snowflake.diagnose': pageReadHandler('diagnose', EMPTY_PARAMS),
+    'snowflake.get_session': pageReadHandler('get_session', EMPTY_PARAMS),
+    'snowflake.browse_data': showRead('browse_data', EMPTY_PARAMS, 'databases', DATABASE_COLUMNS, function () {
+      return 'SHOW DATABASES LIMIT 10000';
     }),
-    'snowflake.get_session': readHandler('snowflake.get_session', EMPTY_PARAMS, async function (_args, ctx) {
-      var session = await getContext('snowflake.get_session', ctx);
-      if (!session || session.success === false) { return session; }
-      return {
-        success: true,
-        status: 200,
-        data: {
-          userEmail: str(session.userEmail),
-          role: str(session.role),
-          orgId: str(session.orgId),
-          orgShortName: str(session.orgShortName),
-          appServerUrl: str(session.appServerUrl)
-        }
-      };
+    'snowflake.search_data': showRead('search_data', SEARCH_PARAMS, 'databases', DATABASE_COLUMNS, function (args) {
+      var pattern = args.query.indexOf('%') === -1 ? '%' + args.query + '%' : args.query;
+      return 'SHOW DATABASES LIKE ' + stringLiteral(pattern) + ' LIMIT 10000';
     }),
-    'snowflake.browse_data': readHandler('snowflake.browse_data', EMPTY_PARAMS, async function (args, ctx) {
-      return executeQueryResponse('snowflake.browse_data', 'SHOW DATABASES', args, ctx, function (result) {
-        return { databases: result.rows.map(mapDatabase) };
-      });
+    'snowflake.list_schemas': showRead('list_schemas', DATABASE_PARAMS, 'schemas', {
+      name: 'name', database_name: 'database_name', owner: 'owner', created_on: 'created_on', comment: 'comment'
+    }, function (args, quote) {
+      return 'SHOW SCHEMAS IN DATABASE ' + quote(args.database) + ' LIMIT 10000';
     }),
-    'snowflake.search_data': readHandler('snowflake.search_data', SEARCH_PARAMS, async function (args, ctx) {
-      var pattern = String(args.query || '').indexOf('%') === -1 ? '%' + args.query + '%' : args.query;
-      return executeQueryResponse('snowflake.search_data', 'SHOW DATABASES LIKE ' + singleQuoted(pattern), args, ctx, function (result) {
-        return { databases: result.rows.map(mapDatabase) };
-      });
+    'snowflake.list_tables': showRead('list_tables', TABLES_PARAMS, 'tables', {
+      name: 'name', database_name: 'database_name', schema_name: 'schema_name', kind: 'kind', owner: 'owner',
+      rows: 'rows', created_on: 'created_on', comment: 'comment'
+    }, function (args, quote) {
+      return 'SHOW TABLES' + (args.pattern ? ' LIKE ' + stringLiteral(args.pattern) : '')
+        + ' IN SCHEMA ' + quote(args.database) + '.' + quote(args.schema) + ' LIMIT 10000';
     }),
-    'snowflake.list_schemas': readHandler('snowflake.list_schemas', DATABASE_PARAMS, async function (args, ctx) {
-      var db = qualifiedName(args.database, 1, 1);
-      if (!db) { return fallback('snowflake.list_schemas', 'snowflake-invalid-database'); }
-      return executeQueryResponse('snowflake.list_schemas', 'SHOW SCHEMAS IN DATABASE ' + db, args, ctx, function (result) {
-        return { schemas: result.rows.map(mapSchemaInfo) };
-      });
+    // SHOW WAREHOUSES has no LIMIT clause.
+    'snowflake.list_warehouses': showRead('list_warehouses', EMPTY_PARAMS, 'warehouses', {
+      name: 'name', state: 'state', type: 'type', size: 'size', auto_suspend: 'auto_suspend', auto_resume: 'auto_resume',
+      owner: 'owner', running: 'running', queued: 'queued'
+    }, function () {
+      return 'SHOW WAREHOUSES';
     }),
-    'snowflake.list_tables': readHandler('snowflake.list_tables', TABLES_PARAMS, async function (args, ctx) {
-      var db = qualifiedName(args.database, 1, 1);
-      var sch = qualifiedName(args.schema, 1, 1);
-      if (!db || !sch) { return fallback('snowflake.list_tables', 'snowflake-invalid-schema'); }
-      var likeClause = args.pattern ? ' LIKE ' + singleQuoted(args.pattern) : '';
-      return executeQueryResponse('snowflake.list_tables', 'SHOW TABLES' + likeClause + ' IN SCHEMA ' + db + '.' + sch, args, ctx, function (result) {
-        return {
-          tables: result.rows.map(function (row) {
-            row = list(row);
-            return {
-              name: str(row[1]),
-              database_name: str(row[2]),
-              schema_name: str(row[3]),
-              kind: str(row[4]) || 'TABLE',
-              owner: str(row[9]),
-              rows: str(row[7]) || '0',
-              created_on: str(row[0]),
-              comment: str(row[5])
-            };
-          })
-        };
-      });
-    }),
-    'snowflake.list_warehouses': readHandler('snowflake.list_warehouses', EMPTY_PARAMS, async function (args, ctx) {
-      return executeQueryResponse('snowflake.list_warehouses', 'SHOW WAREHOUSES', args, ctx, function (result) {
-        return { warehouses: result.rows.map(mapWarehouse) };
-      });
-    }),
-    'snowflake.list_shared_objects': readHandler('snowflake.list_shared_objects', EMPTY_PARAMS, async function (args, ctx) {
-      return executeQueryResponse('snowflake.list_shared_objects', 'SHOW SHARES', args, ctx, function (result) {
-        return {
-          shares: result.rows.map(function (row) {
-            row = list(row);
-            return {
-              name: str(row[1]),
-              kind: str(row[2]),
-              databaseName: str(row[4]),
-              ownerAccount: str(row[3]),
-              created_on: str(row[0]),
-              comment: str(row[6])
-            };
-          })
-        };
-      });
+    'snowflake.list_shared_objects': showRead('list_shared_objects', EMPTY_PARAMS, 'shares', {
+      name: 'name', kind: 'kind', databaseName: 'database_name', ownerAccount: 'owner_account',
+      created_on: 'created_on', comment: 'comment'
+    }, function () {
+      return 'SHOW SHARES LIMIT 10000';
     }),
     'snowflake.get_object_details': readHandler('snowflake.get_object_details', OBJECT_PARAMS, async function (args, ctx) {
       var objectName = qualifiedName(args.objectName, 3, 3);
@@ -567,26 +620,12 @@
         }
       };
     }),
-    'snowflake.get_query': readHandler('snowflake.get_query', QUERY_CHUNK_PARAMS, async function (args, ctx) {
-      if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-        return fallback('snowflake.get_query', 'snowflake-execute-bound-spec-unavailable');
-      }
-      var context = await getContext('snowflake.get_query', ctx);
-      if (!context || context.success === false) { return context; }
-      var chunk = await ctx.executeBoundSpec(buildChunkSpec(context, args.queryId, args.chunkIndex), ctx.tabId);
-      var rows = parseChunkRows(chunk, 'snowflake.get_query');
-      if (!rows || rows.success === false) { return rows; }
-      return { success: true, status: 200, data: { rows: rows, rowCount: rows.length } };
+    'snowflake.get_query': pageBoundRead('get_query', QUERY_CHUNK_PARAMS, [CHUNK_REQUEST], function (args, ctx) {
+      return ctx.runInPage(readResultInPage, { args: args });
     }),
-    'snowflake.list_worksheets': readHandler('snowflake.list_worksheets', ENTITY_PARAMS, async function (args, ctx) {
-      return listEntities('snowflake.list_worksheets', args, ctx, 'worksheets', ['query'], 'worksheets', mapWorksheet, 'query');
-    }),
-    'snowflake.list_folders': readHandler('snowflake.list_folders', ENTITY_PARAMS, async function (args, ctx) {
-      return listEntities('snowflake.list_folders', args, ctx, 'worksheets', ['folder'], 'folders', mapFolder, 'folder');
-    }),
-    'snowflake.list_dashboards': readHandler('snowflake.list_dashboards', ENTITY_PARAMS, async function (args, ctx) {
-      return listEntities('snowflake.list_dashboards', args, ctx, 'dashboards', ['dashboard'], 'dashboards', mapDashboard, null);
-    })
+    'snowflake.list_worksheets': pageReadHandler('list_worksheets', ENTITY_PARAMS),
+    'snowflake.list_folders': pageReadHandler('list_folders', ENTITY_PARAMS),
+    'snowflake.list_dashboards': pageReadHandler('list_dashboards', ENTITY_PARAMS)
   };
 
   if (global.FsbCapabilityCatalog && typeof global.FsbCapabilityCatalog.registerHandler === 'function') {

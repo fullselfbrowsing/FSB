@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "ebay.get_watchlist",
+  "origin": "https://www.ebay.com",
+  "endpoint": "/mye/myebay/Watchlist",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "storefront-get",
+  "maxBytes": 2097152
+}

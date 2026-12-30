@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "ynab.list_accounts",
+  "origin": "https://app.ynab.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "include_closed": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "ynab",
+    "action": "list_accounts"
+  }
+}

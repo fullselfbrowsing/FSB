@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Приложение и этот README доступны на 14 языках.<br>
+  Приложение и этот README доступны на 15 языках.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -66,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="С главного экрана агент открывает часы, запускает таймер на десять минут и возвращается обратно. Оранжевое свечение и индикатор состояния FSB показывают каждый шаг." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/ru/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/ru/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/ru/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/ru/android-demo-light.avif">
+    <img src="../docs/assets/ru/android-demo-still-light.webp" alt="С главного экрана агент открывает часы, запускает таймер на десять минут и возвращается обратно. Оранжевое свечение и индикатор состояния FSB показывают каждый шаг." width="220">
   </picture>
 </p>
 
@@ -414,7 +415,7 @@ flowchart TB
 - **Индикация.** Индикатор состояния, свечение по краям и подсветка действий, которые вы видите, пока агент работает.
 - **Хранилище.** Логины и карты в одном зашифрованном файле KeePass (.kdbx) под защитой PIN-кода. Агент видит названия, имена пользователей и последние четыре цифры карты, но никогда не видит пароль или полный номер. [Хранилище](docs/phone-capabilities.md#the-vault)
 - **Записи.** Вкладка «Сессии» воспроизводит то, что сделал агент. Записи остаются на телефоне, если вы не сохраните какую-то из них в галерею. [Воспроизведение сессий](docs/phone-capabilities.md#session-playback)
-- **Настройки.** Тема, 14 языков, срок хранения, время на подтверждение, переключатели конфиденциальности и другое. [Все настройки](docs/phone-capabilities.md#settings-in-the-app)
+- **Настройки.** Тема, 15 языков, срок хранения, время на подтверждение, переключатели конфиденциальности и другое. [Все настройки](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ flowchart TB
 
 Телефон ваш, поэтому защита работает на телефоне, где обманутая модель не может сама себе что-то разрешить.
 
-- **Важное подтверждаете вы.** Отправка, покупки, удаление, установка, выдача разрешений и изменения аккаунта ждут вашего нажатия на телефоне.
+- **Важное подтверждаете вы.** Отправка, покупки, удаление, установка, выдача разрешений и изменения аккаунта ждут вашего нажатия на телефоне. Отменить это можете только вы, в том числе для сохранённых карт: включите **Обход разрешений** в настройках. Тогда закрытыми остаются только приложения с настройкой «Выкл.».
 - **Вы решаете по каждому приложению.** В разделе **Защита** для каждого приложения выбрано «Авто», «Спрашивать» или «Выкл.», а приложение без своей настройки следует выбранному вами значению по умолчанию. Изначально все приложения, кроме аутентификаторов, стоят на «Авто», поэтому сначала выберите «Выкл.» или «Спрашивать» для банка, почты и сообщений, если не хотите пускать туда агента. Приложение с настройкой «Выкл.» или «Спрашивать» всё ещё может показать агенту свои уведомления в шторке уведомлений.
 - **Касание ставит на паузу.** Коснитесь экрана, и агент будет ждать, пока вы не выберете **Возобновить**.
 - **Завершить.** Нажмите **Завершить** в приложении или в его уведомлении либо трижды быстро нажмите кнопку уменьшения громкости. Это разрывает связь и выключает службу.

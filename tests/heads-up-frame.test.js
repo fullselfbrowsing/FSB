@@ -97,6 +97,7 @@ function makeFrame() {
   vm.runInContext(SCRIPT, context, { filename: 'ui/heads-up.js' });
   Object.assign(f, {
     window: context.window,
+    locale,
     port: () => f.ports[f.ports.length - 1],
     hello(role, token, source, bar) {
       const link = bar || { postMessage: (message) => f.toBar.push(structuredClone(message)), onmessage: null };
@@ -311,6 +312,17 @@ test('a row with no outcome says only when, with a plain dot', async () => {
   assert.strictEqual(f.inner.querySelector('.dot').className, 'dot');
 });
 
+test('a language whose narrow style is a bare minus says when in words', async () => {
+  for (const [code, when] of [['nb', 'for 36 min siden'], ['fr', 'il y a 36 min'], ['ru', '36 мин. назад'], ['en', '36m ago']]) {
+    const f = open('card');
+    if (code !== 'en') f.locale.setCatalog(code, {});
+    f.locale.setOverride(code);
+    f.sight(true);
+    f.worker({ type: 'card', busy: false, returned: null, view: 'list', rows: [Object.assign({}, ROW, { tone: null, steps: 0 })] });
+    assert.ok(f.says().replace(/\s/g, ' ').endsWith('Cheapest kettle' + when), code + ': ' + f.says());
+  }
+});
+
 test('a result: how it went, how long, and Try again when it did not finish', async () => {
   const done = card({ view: 'result', result: { tone: 'done', text: 'The kettle is $22.40.', steps: 5, ms: 10000 } });
   assert.match(done.says(), /Result5 steps · 0:10.*The kettle is \$22\.40\./);
@@ -396,25 +408,19 @@ test('why a task did not start, with the command to copy', async () => {
 });
 
 test('a free trial that is over says so, with the settings first', () => {
-  for (const [trial, words] of [
-    ['trial_spent', /Not started.*Your Complimentary Credits are used up\. Add your own API key to keep going\./],
-    ['trial_expired', /Not started.*Your Complimentary Credits have expired\. Add your own API key to keep going\./]
-  ]) {
-    const over = card({ view: 'error', trial });
-    assert.match(over.says(), words);
-    assert.deepStrictEqual(over.missing, [], trial);
-    assert.ok(over.button('Open settings').classList.contains('go') && !over.button('Try again').classList.contains('go'), 'the settings come first');
-    over.button('Open settings').click();
-    assert.deepStrictEqual(over.last(), { type: 'settings', section: 'api-config' });
-  }
+  const over = card({ view: 'error', trial: 'trial_spent' });
+  assert.match(over.says(), /Not started.*Your Complimentary Credits are used up\. Add your own API key to keep going\./);
+  assert.deepStrictEqual(over.missing, []);
+  assert.ok(over.button('Open settings').classList.contains('go') && !over.button('Try again').classList.contains('go'), 'the settings come first');
+  over.button('Open settings').click();
+  assert.deepStrictEqual(over.last(), { type: 'settings', section: 'api-config' });
   assert.match(card({ view: 'error', trial: 'constructor', text: 'No.' }).says(), /Not started.*No\./, 'a reason that is none of the trial\'s reads as any other error');
 });
 
 test('a task the free trial refused shows the reason in the catalog\'s words, not the worker\'s', () => {
   for (const [trial, words] of [
     ['trial_spent', /Your Complimentary Credits are used up\. Add your own API key to keep going\./],
-    ['trial_expired', /Your Complimentary Credits have expired\. Add your own API key to keep going\./],
-    ['trial_paused', /Complimentary Credits are paused until next month\. Add your own API key to keep going now\./],
+    ['trial_paused', /Complimentary Credits are temporarily paused\. Add your own API key to keep going now\./],
     ['new_id_limit', /No more Complimentary Credits can start on this network today\. Try again tomorrow, or add your own API key\./]
   ]) {
     const refused = card({ view: 'result', result: { tone: 'failed', text: 'In English, from the worker.', settings: true, trial } });
@@ -619,7 +625,7 @@ test('every end of voice input has its words', () => {
   assert.match(over.says(), /Your Complimentary Credits are used up\. Add your own API key to keep going\. The mic now uses your browser's speech recognition\. Press the mic to dictate again\./);
   over.button('Open settings').click();
   assert.deepStrictEqual(over.last(), { type: 'settings', section: 'api-config' });
-  const ends = ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit', 'unavailable'].map((reason) => says({ why: 'refused', service: 'fsb', reason, next: 'none' }));
+  const ends = ['trial_spent', 'trial_paused', 'new_id_limit', 'unavailable'].map((reason) => says({ why: 'refused', service: 'fsb', reason, next: 'none' }));
   assert.ok(ends.every((text) => /Complimentary Credits/.test(text) && !/dictate again|OpenRouter did not accept/.test(text)), ends.join(' | '));
   assert.match(says({ why: 'refused', service: 'fsb', reason: 'made_up', next: 'none' }), /Complimentary Credits are not available right now\./);
   const f = card({ view: 'voice', why: 'refused', service: 'openai', reason: 'auth', next: 'browser' });
@@ -656,7 +662,7 @@ test('Safari: the Mac\'s microphone has words of its own, and one thing to press
 
 test('every line the frames can say is in every catalog', async () => {
   const locales = fs.readdirSync(path.join(root, 'extension/_locales'), { withFileTypes: true }).filter((one) => one.isDirectory()).map((one) => one.name);
-  assert.strictEqual(locales.length, 14);
+  assert.strictEqual(locales.length, 15);
   const keys = new Set(Array.from(SCRIPT.matchAll(/say\('(\w+)'/g), (m) => m[1]));
   assert.ok(keys.size > 40);
   for (const code of locales) {

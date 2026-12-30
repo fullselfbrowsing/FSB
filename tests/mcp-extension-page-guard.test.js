@@ -10,7 +10,7 @@
  *    that resolves to an extension page (relative URLs resolve against the
  *    extension's own origin, as chrome.tabs.update does), and switch_tab
  *    refuses to claim a tab that shows one.
- * 2. extension/background.js executeCDPToolDirectUnlocked: native input,
+ * 2. extension/background/cdp-tools.js executeCDPToolDirectUnlocked: native input,
  *    typing and capture refuse a tab whose page is an extension page, whoever
  *    asks (MCP or autopilot).
  * 3. Both hold beside the vault sheet guard (fsbVaultFill.sheetGuard). FSB's
@@ -21,9 +21,9 @@
  * Node 20-safe: fake chrome only; no ports, no global WebSocket.
  */
 
-const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -148,7 +148,7 @@ async function run() {
     'switch_tab to a tab still loading the Control Panel is refused');
 
   console.log('\n--- the CDP executor refuses an extension page for every caller ---');
-  const background = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf('async function executeCDPToolDirectUnlocked(');
   const end = background.indexOf('\nasync function handleMonacoEditorInsert', start);
   check(start !== -1 && end > start, 'executeCDPToolDirectUnlocked is found in background.js');

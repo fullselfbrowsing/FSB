@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "gmaps.toggle_layer",
+  "origin": "https://www.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "layer": {
+        "type": "string",
+        "enum": [
+          "traffic",
+          "transit",
+          "bicycling",
+          "terrain"
+        ],
+        "description": "Maps layer"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "layer"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gmaps",
+    "action": "toggle_layer"
+  }
+}

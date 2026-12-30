@@ -54,8 +54,10 @@
     const units = [['day', 86400], ['hour', 3600], ['minute', 60]];
     const [unit, size] = units.find((u) => Math.abs(seconds) >= u[1]) || ['minute', 60];
     try {
-      return new Intl.RelativeTimeFormat(locale ? locale.current() : 'en', { style: 'narrow', numeric: 'auto' })
+      const said = (style) => new Intl.RelativeTimeFormat(locale ? locale.current() : 'en', { style, numeric: 'auto' })
         .format(Math.round(seconds / size), unit);
+      // French, Norwegian and Russian shorten "3 hours ago" to a bare "-3 h".
+      return /^[-\u2212]/.test(said('narrow')) ? said('short') : said('narrow');
     } catch (_error) {
       return '';
     }
@@ -614,8 +616,7 @@
   // Own names only, so a reason such as "constructor" reads as none.
   const TRIAL_LINES = {
     trial_spent: () => say('headsup_trial_spent', 'Your Complimentary Credits are used up. Add your own API key to keep going.'),
-    trial_expired: () => say('headsup_trial_expired', 'Your Complimentary Credits have expired. Add your own API key to keep going.'),
-    trial_paused: () => say('headsup_trial_paused', 'Complimentary Credits are paused until next month. Add your own API key to keep going now.'),
+    trial_paused: () => say('headsup_trial_paused', 'Complimentary Credits are temporarily paused. Add your own API key to keep going now.'),
     new_id_limit: () => say('headsup_trial_day', 'No more Complimentary Credits can start on this network today. Try again tomorrow, or add your own API key.')
   };
   const trialLine = (reason) => (typeof reason === 'string' && Object.prototype.hasOwnProperty.call(TRIAL_LINES, reason) ? TRIAL_LINES[reason]() : '');

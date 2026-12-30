@@ -9,6 +9,7 @@ import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
+import com.fullselfbrowsing.phone.safety.TypedSecrets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -211,6 +212,189 @@ class PerceptionTest {
         assertEquals("<<untrusted-content>>Wi-Fi calling, Use Wi-Fi when mobile is weak<</untrusted-content>>", text.text)
         val checked = perception.handle(frame("mcp:execute-action", "getAttribute", """{"ref":"$ref","attribute":"checked"}"""))
         assertEquals("<<untrusted-content>>true<</untrusted-content>>", checked.text)
+    }
+
+    @Test
+    fun aLinksAddressIsReadAsHrefAnImagesAsSrcAndNoOtherElementHasEither() {
+        // Quick task 261229-u7k. Chrome puts a link's, image's or video's address on the node (WindowMapper.targetUrl).
+        // The phone answers get_attribute from it and carries it in get_dom_snapshot, under the browser's two names.
+        val perception = webPage(TypedSecrets())
+        val read = perception.handle(frame("mcp:read-page", "read_page", "{}"))
+        val linkRef = Regex("`(e\\d+): link \"FSB home\"`").find(read.text)!!.groupValues[1]
+        val imageRef = Regex("`(e\\d+): img \"Logo\"`").find(read.text)!!.groupValues[1]
+        val textRef = Regex("`(e\\d+): text \"Just text\"`").find(read.text)!!.groupValues[1]
+        // The snapshot's text is as it was: an address is in the two reads that are asked for it.
+        assertFalse(read.text, read.text.contains("example.com"))
+
+        assertEquals("<<untrusted-content>>https://example.com/welcome<</untrusted-content>>", attribute(perception, linkRef, "href").text)
+        assertEquals("<<untrusted-content>>https://example.com/logo.png<</untrusted-content>>", attribute(perception, imageRef, "src").text)
+        // A link has no src and an image no href, and a node without an address has neither. Each reads as empty, as
+        // in the browser and as a hint does here on a node without one: a call that failed would end a voice reply.
+        for ((ref, name) in listOf(linkRef to "src", imageRef to "href", textRef to "href", textRef to "src", textRef to "hint")) {
+            val empty = attribute(perception, ref, name)
+            assertTrue("$ref $name", empty.success)
+            assertEquals("$ref $name", "<<untrusted-content>><</untrusted-content>>", empty.text)
+        }
+        assertEquals("attribute_unavailable", attribute(perception, linkRef, "style").errorCode)
+
+        // get_dom_snapshot carries each address last, after selectors, and only where there is one.
+        val dom = perception.handle("""{"id":"1","type":"mcp:get-dom","payload":{"options":{"maxElements":50}}}""")
+        assertTrue(dom.text, dom.text.contains("\"type\":\"link\",\"text\":\"FSB home\""))
+        assertTrue(dom.text, dom.text.contains("\"selectors\":[],\"href\":\"https://example.com/welcome\"}"))
+        assertTrue(dom.text, dom.text.contains("\"selectors\":[],\"src\":\"https://example.com/logo.png\"}"))
+        assertEquals(dom.text, 1, Regex("\"href\":").findAll(dom.text).count())
+        assertEquals(dom.text, 1, Regex("\"src\":").findAll(dom.text).count())
+    }
+
+    @Test
+    fun anAddressThePhoneHoldsBackReachesNeitherRead() {
+        // What is held back and why is WebAddressTest's. Here: both reads ask, on the line of a control and on a plain one.
+        val secrets = TypedSecrets().apply { rememberVaultValue("topsecrettoken") }
+        val perception = webPage(
+            secrets,
+            linkUrl = "https://example.com/welcome?token=topsecrettoken",
+            imageUrl = "https://example.com/logo.png?owner=topsecrettoken",
+        )
+        val read = perception.handle(frame("mcp:read-page", "read_page", "{}"))
+        val linkRef = Regex("`(e\\d+): link \"FSB home\"`").find(read.text)!!.groupValues[1]
+        val imageRef = Regex("`(e\\d+): img \"Logo\"`").find(read.text)!!.groupValues[1]
+        for ((ref, name) in listOf(linkRef to "href", imageRef to "src")) {
+            val held = attribute(perception, ref, name)
+            assertTrue(name, held.success)
+            assertEquals(name, "<<untrusted-content>><</untrusted-content>>", held.text)
+        }
+        val dom = perception.handle("""{"id":"1","type":"mcp:get-dom","payload":{"options":{"maxElements":50}}}""")
+        assertFalse(dom.text, dom.text.contains("topsecrettoken"))
+        assertFalse(dom.text, dom.text.contains("\"href\"") || dom.text.contains("\"src\""))
+        // The elements themselves are still listed.
+        assertTrue(dom.text, dom.text.contains("\"accessibilityName\":\"FSB home\"") && dom.text.contains("\"accessibilityName\":\"Logo\""))
+    }
+
+    @Test
+    fun whereTheScreenNamesACodeBothReadsHoldBackAnAddressWithANumberLikeOne() {
+        // The line beside the link reads as dots, and the link's address repeats its number. The image's has none.
+        val perception = webPage(
+            TypedSecrets(),
+            linkUrl = "https://accounts.example.com/confirm/739201",
+            linkText = "Confirm sign-in",
+            plainText = "Your verification code is 739201",
+        )
+        val read = perception.handle(frame("mcp:read-page", "read_page", "{}"))
+        assertFalse(read.text, read.text.contains("739201"))
+        val linkRef = Regex("`(e\\d+): link \"Confirm sign-in\"`").find(read.text)!!.groupValues[1]
+        val imageRef = Regex("`(e\\d+): img \"Logo\"`").find(read.text)!!.groupValues[1]
+        assertEquals("<<untrusted-content>><</untrusted-content>>", attribute(perception, linkRef, "href").text)
+        assertEquals("<<untrusted-content>>https://example.com/logo.png<</untrusted-content>>", attribute(perception, imageRef, "src").text)
+        val dom = perception.handle("""{"id":"1","type":"mcp:get-dom","payload":{}}""")
+        assertFalse(dom.text, dom.text.contains("739201") || dom.text.contains("\"href\""))
+        assertTrue(dom.text, dom.text.contains("\"src\":\"https://example.com/logo.png\""))
+
+        // A plain line asks the same way a control's does: here the picture's address holds the number.
+        val pictured = webPage(TypedSecrets(), imageUrl = "https://example.com/img/739201.png", plainText = "Your verification code is 739201")
+        val picturedRef = Regex("`(e\\d+): img \"Logo\"`").find(pictured.handle(frame("mcp:read-page", "read_page", "{}")).text)!!.groupValues[1]
+        assertEquals("<<untrusted-content>><</untrusted-content>>", attribute(pictured, picturedRef, "src").text)
+        assertFalse(pictured.handle("""{"id":"1","type":"mcp:get-dom","payload":{}}""").text.contains("\"src\""))
+
+        // Where nothing names a code, the same address is given, by both reads alike.
+        val plain = webPage(TypedSecrets(), linkUrl = "https://accounts.example.com/confirm/739201", linkText = "Confirm sign-in")
+        val plainRef = Regex("`(e\\d+): link \"Confirm sign-in\"`").find(plain.handle(frame("mcp:read-page", "read_page", "{}")).text)!!.groupValues[1]
+        assertEquals("<<untrusted-content>>https://accounts.example.com/confirm/739201<</untrusted-content>>", attribute(plain, plainRef, "href").text)
+        assertTrue(plain.handle("""{"id":"1","type":"mcp:get-dom","payload":{}}""").text.contains("\"href\":\"https://accounts.example.com/confirm/739201\""))
+    }
+
+    @Test
+    fun bothReadsGiveTheSameAddressWhereTheSnapshotShowsANumberAsTheLinksText() {
+        // get_text of one element masks any number shaped like a code. The address follows the snapshot, which shows
+        // such a number where nothing around it names a code, so that one element has one answer in both reads.
+        val perception = webPage(TypedSecrets(), linkUrl = "https://example.com/next", linkText = "482913")
+        val read = perception.handle(frame("mcp:read-page", "read_page", "{}"))
+        val linkRef = Regex("`(e\\d+): link \"482913\"`").find(read.text)!!.groupValues[1]
+        assertEquals("<<untrusted-content>>••••<</untrusted-content>>", perception.handle(frame("mcp:execute-action", "getText", """{"ref":"$linkRef"}""")).text)
+        assertEquals("<<untrusted-content>>https://example.com/next<</untrusted-content>>", attribute(perception, linkRef, "href").text)
+        val dom = perception.handle("""{"id":"1","type":"mcp:get-dom","payload":{}}""")
+        assertTrue(dom.text, dom.text.contains("\"text\":\"482913\"") && dom.text.contains("\"href\":\"https://example.com/next\""))
+
+        // Beside a line that names a code the number is masked, and the address with it, in both reads.
+        val named = webPage(TypedSecrets(), linkUrl = "https://example.com/next", linkText = "482913", plainText = "Enter this code")
+        val namedRead = named.handle(frame("mcp:read-page", "read_page", "{}"))
+        val namedRef = Regex("`(e\\d+): link \"••••\"`").find(namedRead.text)!!.groupValues[1]
+        assertEquals("<<untrusted-content>><</untrusted-content>>", attribute(named, namedRef, "href").text)
+        assertFalse(named.handle("""{"id":"1","type":"mcp:get-dom","payload":{}}""").text.contains("\"href\""))
+    }
+
+    @Test
+    fun aLinkAnswersForThePictureInsideIt() {
+        // A row takes what is inside it, so the picture has no line and no ref. The link's line carries both addresses.
+        val picture = UiNode(
+            windowId = 1, className = "android.widget.ImageView", webRole = "image", contentDescription = "Blue kettle",
+            targetUrl = "https://shop.example/img/kettle.jpg", bounds = Bounds(0, 100, 300, 400), index = 0,
+        )
+        val card = UiNode(
+            windowId = 1, className = "android.view.View", webRole = "link", clickable = true,
+            targetUrl = "https://shop.example/p/kettle", bounds = Bounds(0, 100, 300, 400), index = 0, children = listOf(picture),
+        )
+        val perception = chrome(TypedSecrets(), card)
+        val read = perception.handle(frame("mcp:read-page", "read_page", "{}"))
+        val ref = Regex("`(e\\d+): link \"Blue kettle\"`").find(read.text)!!.groupValues[1]
+        assertEquals(read.text, 1, Regex("`e\\d+: ").findAll(read.text).count())
+        assertEquals("<<untrusted-content>>https://shop.example/p/kettle<</untrusted-content>>", attribute(perception, ref, "href").text)
+        assertEquals("<<untrusted-content>>https://shop.example/img/kettle.jpg<</untrusted-content>>", attribute(perception, ref, "src").text)
+        val dom = perception.handle("""{"id":"1","type":"mcp:get-dom","payload":{}}""")
+        assertTrue(dom.text, dom.text.contains("\"selectors\":[],\"href\":\"https://shop.example/p/kettle\",\"src\":\"https://shop.example/img/kettle.jpg\"}"))
+    }
+
+    @Test
+    fun onlyTheDomSnapshotWorksOutAddresses() {
+        // The text snapshot prints none, and it is taken many times a second while a screen settles.
+        val link = UiNode(
+            windowId = 1, className = "android.view.View", webRole = "link", clickable = true, text = "FSB home",
+            targetUrl = "https://example.com/welcome", bounds = Bounds(0, 100, 1080, 160), index = 0,
+        )
+        val root = UiNode(
+            windowId = 1, className = "android.widget.FrameLayout", packageName = "com.android.chrome",
+            bounds = Bounds(0, 0, 1080, 2340), children = listOf(link),
+        )
+        val fixture = Fixture(listOf(root), "com.android.chrome", "Chrome", ".Main", windowId = 1)
+        assertEquals(listOf(""), Projector(RefTable(), TypedSecrets()).collect(fixture, 50).elements.map { it.href })
+        assertEquals(listOf("https://example.com/welcome"), Projector(RefTable(), TypedSecrets()).collect(fixture, 50, addresses = true).elements.map { it.href })
+    }
+
+    private fun attribute(perception: Perception, ref: String, name: String): PerceptionResult =
+        perception.handle(frame("mcp:execute-action", "getAttribute", """{"ref":"$ref","attribute":"$name"}"""))
+
+    /** A Chrome window with a link, an image and a plain text node, sharing one [secrets] between the reader and the snapshot. */
+    private fun webPage(
+        secrets: TypedSecrets,
+        linkUrl: String = "https://example.com/welcome",
+        imageUrl: String = "https://example.com/logo.png",
+        linkText: String = "FSB home",
+        plainText: String = "Just text",
+    ): Perception {
+        val link = UiNode(
+            windowId = 1, className = "android.view.View", webRole = "link", clickable = true, text = linkText,
+            targetUrl = linkUrl, bounds = Bounds(0, 100, 1080, 160), index = 0,
+        )
+        val image = UiNode(
+            windowId = 1, className = "android.widget.ImageView", webRole = "image", contentDescription = "Logo",
+            targetUrl = imageUrl, bounds = Bounds(0, 200, 200, 400), index = 1,
+        )
+        val plain = UiNode(windowId = 1, className = "android.widget.TextView", text = plainText, bounds = Bounds(0, 500, 1080, 560), index = 2)
+        return chrome(secrets, link, image, plain)
+    }
+
+    private fun chrome(secrets: TypedSecrets, vararg children: UiNode): Perception {
+        val root = UiNode(
+            windowId = 1, className = "android.widget.FrameLayout", packageName = "com.android.chrome",
+            bounds = Bounds(0, 0, 1080, 2340), children = children.toList(),
+        )
+        val refs = RefTable()
+        return Perception(
+            supervisor = SafetySupervisor(),
+            projector = Projector(refs, secrets),
+            refs = refs,
+            secrets = secrets,
+            fixture = Fixture(listOf(root), "com.android.chrome", "Chrome", ".Main", windowId = 1),
+        )
     }
 
     private fun shot(perception: Perception, payload: String): PerceptionResult =

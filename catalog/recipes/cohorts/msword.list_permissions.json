@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "msword.list_permissions",
+  "origin": "https://word.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "item_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "File or folder ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "item_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "msword",
+    "action": "list_permissions"
+  }
+}

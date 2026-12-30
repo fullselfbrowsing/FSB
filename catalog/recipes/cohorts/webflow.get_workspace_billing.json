@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.get_workspace_billing",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/billing/plans/workspace/{{workspace_slug}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace_slug": {
+        "type": "string",
+        "description": "Workspace URL slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workspace_slug"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "webflow-dashboard"
+}

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "hackernews.list_job_stories",
+  "origin": "https://news.ycombinator.com",
+  "endpoint": "/jobs",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number (default 1)"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "p": "{{page?}}"
+    },
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "hackernews-html"
+}

@@ -6,7 +6,7 @@
     "search for sale in zillow",
     "search properties for sale in zillow"
   ],
-  "description": "Search for properties currently for sale on Zillow. Requires either a region_id (from search_locations) or map_bounds. Supports filtering by price, beds, baths, square footage, home type, and more. Returns up to 41 results per page with pagination support.",
+  "description": "Search for properties currently for sale on Zillow. Requires map_bounds, or a region_id that you already know. Supports filtering by price, beds, baths, square footage, and home type, and returns up to 41 results per page and at most 20 pages, so narrow the search when total is higher.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

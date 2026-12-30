@@ -8,6 +8,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const vm = require('node:vm');
 const smoke = require('./mcp-smoke-harness');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const WebSocket = require(path.join(repoRoot, 'mcp', 'node_modules', 'ws'));
@@ -4353,7 +4354,7 @@ async function runReleaseWaitsForASleepingBrowser(WebSocketBridge) {
 }
 
 function startRealExtension(port, profileStorage, label) {
-  const background = fs.readFileSync(path.join(repoRoot, 'extension', 'background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf('let mcpInstallInstanceIdPromise = null;');
   const end = background.indexOf('async function collectMcpDiagnosticsSnapshot()');
   if (start === -1 || end <= start) throw new Error('getMcpAttachmentMetadata was not found in background.js');

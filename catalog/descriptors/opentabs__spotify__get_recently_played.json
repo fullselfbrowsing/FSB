@@ -9,7 +9,7 @@
     "get recently played in spotify",
     "get recently played tracks in spotify"
   ],
-  "description": "Get tracks the user has recently played. Returns up to 50 items with track details and the timestamp of each play. Use before/after cursors for pagination.",
+  "description": "Get tracks the user has recently played, with track details and the timestamp of each play. Returns 20 items unless limit asks for up to 50. For another page, pass either before or after from the returned cursors, not both.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

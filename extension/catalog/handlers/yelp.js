@@ -213,19 +213,28 @@
     return { success: true, data: parsed };
   }
 
-  function publicHandler(slug, params, requestForArgs, parser) {
+  function publicHandler(slug, params, contract, requestForArgs, parser) {
+    function decode(result, args) {
+      return handleParsed(slug, result, function (res) { return parser(res, args); });
+    }
     return {
       tier: 'T1a',
       origin: YELP_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      responseContract: Object.assign({
+        kind: 'yelp-read',
+        bindQuery: function (args) { return buildQuery(requestForArgs(args).query); },
+        decode: decode
+      }, contract),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'yelp-execute-bound-spec-unavailable');
         }
-        var req = requestForArgs(args || {});
-        var res = await ctx.executeBoundSpec(buildGetSpec(req.path, req.query, req.accept), ctx.tabId);
-        return handleParsed(slug, res, parser);
+        var input = args || {};
+        var req = requestForArgs(input);
+        var res = await ctx.executeBoundSpec(buildGetSpec(req.path, req.query, contract.accept), ctx.tabId);
+        return decode(res, input);
       }
     };
   }
@@ -233,16 +242,14 @@
   function autocompleteRequest(args) {
     return {
       path: '/search_suggest/v2/prefetch',
-      query: [['prefix', args.prefix], ['loc', args.location]],
-      accept: 'application/json'
+      query: [['prefix', args.prefix], ['loc', args.location]]
     };
   }
 
   function businessRequest(args) {
     return {
       path: '/biz/' + pathSegment(args.alias),
-      query: [],
-      accept: 'text/html'
+      query: []
     };
   }
 
@@ -255,38 +262,34 @@
       ['attrs', args.price ? 'RestaurantsPriceRange2.' + args.price : undefined],
       ['open_now', args.open_now ? true : undefined]
     ];
-    return { path: '/search', query: query, accept: 'text/html' };
+    return { path: '/search', query: query };
   }
 
   var handlers = {
-    'yelp.autocomplete': publicHandler('yelp.autocomplete', AUTOCOMPLETE_PARAMS, autocompleteRequest, function (result) {
+    'yelp.autocomplete': publicHandler('yelp.autocomplete', AUTOCOMPLETE_PARAMS, {
+      endpoint: '/search_suggest/v2/prefetch', accept: 'application/json',
+      query: { prefix: '{{prefix}}', loc: '{{location}}' }
+    }, autocompleteRequest, function (result) {
       return parseAutocomplete(result.data);
     }),
-    'yelp.search_businesses': publicHandler('yelp.search_businesses', SEARCH_PARAMS, searchRequest, function (result) {
+    'yelp.get_business': publicHandler('yelp.get_business', BUSINESS_PARAMS, {
+      endpoint: '/biz/{{alias}}', accept: 'text/html', query: {}
+    }, businessRequest, function (result, args) {
+      var data = extractPageData(result);
+      return data ? extractBusiness(data, args.alias) : null;
+    }),
+    'yelp.search_businesses': publicHandler('yelp.search_businesses', SEARCH_PARAMS, {
+      endpoint: '/search', accept: 'text/html',
+      query: {
+        find_desc: '{{query}}', find_loc: '{{location}}', start: '{{start?}}', sortby: '{{sort_by?}}',
+        attrs: '{{price?}}', open_now: '{{open_now?}}'
+      }
+    }, searchRequest, function (result) {
       var data = extractPageData(result);
       if (!data) { return null; }
       var parsed = extractSearchResults(data);
       return parsed.businesses.length ? parsed : null;
     })
-  };
-
-  handlers['yelp.get_business'] = {
-    tier: 'T1a',
-    origin: YELP_ORIGIN,
-    sideEffectClass: 'read',
-    params: BUSINESS_PARAMS,
-    async handle(args, ctx) {
-      var input = args || {};
-      if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-        return fallback('yelp.get_business', 'yelp-execute-bound-spec-unavailable');
-      }
-      var req = businessRequest(input);
-      var res = await ctx.executeBoundSpec(buildGetSpec(req.path, req.query, req.accept), ctx.tabId);
-      return handleParsed('yelp.get_business', res, function (result) {
-        var data = extractPageData(result);
-        return data ? extractBusiness(data, input.alias) : null;
-      });
-    }
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

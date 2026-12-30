@@ -200,16 +200,13 @@ const trackingHtml = [
 
   const reportMod = await import(pathToFileURL(REPORT_PATH).href);
   const report = reportMod.reportReadiness(require(CATALOG_PATH));
-  const ready = [
-    'amazon.search_products',
-    'amazon.get_product',
-    'amazon.list_orders',
-    'amazon.track_order'
-  ];
-  for (const slug of ready) {
+  const trackingRow = bySlug(report.rows, 'amazon.track_order');
+  check(trackingRow && trackingRow.readiness === 't1-ready' && trackingRow.resolvedTier === 'T1a' && trackingRow.hasHandlerProof === true,
+    'amazon.track_order is t1-ready with handler proof');
+  for (const slug of ['amazon.get_product', 'amazon.list_orders', 'amazon.search_products']) {
     const row = bySlug(report.rows, slug);
-    check(row && row.readiness === 't1-ready' && row.resolvedTier === 'T1a' && row.hasHandlerProof === true,
-      slug + ' is t1-ready with handler proof');
+    check(row && row.readiness === 't1-ready' && row.resolvedTier === 'T1b' && row.hasRecipeProof === true,
+      slug + ' is t1-ready with reviewed recipe proof');
   }
   for (const slug of ['amazon.place_order', 'amazon.cancel_order']) {
     const row = bySlug(report.rows, slug);

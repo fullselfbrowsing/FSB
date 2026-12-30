@@ -9,7 +9,7 @@
     "list recent in powerpoint",
     "list recently accessed files in powerpoint"
   ],
-  "description": "List recently accessed files across OneDrive. Returns the most recently viewed or edited files with their metadata.",
+  "description": "List the Word, Excel, PowerPoint, OneNote, Visio, and PDF files that the user most recently viewed or edited, with their metadata. Other file types and folders are not included. Load the PowerPoint start page first, because the read reuses the sign-in of its Recent list.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

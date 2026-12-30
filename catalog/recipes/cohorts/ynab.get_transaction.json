@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "ynab.get_transaction",
+  "origin": "https://app.ynab.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "transaction_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "transaction_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "ynab",
+    "action": "get_transaction"
+  }
+}

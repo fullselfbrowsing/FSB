@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.navigate_to_checkout",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "starbucks",
+    "action": "navigate_to_checkout"
+  }
+}

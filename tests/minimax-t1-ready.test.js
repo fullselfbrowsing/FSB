@@ -182,9 +182,10 @@ async function testReadiness() {
 
   const readResolved = Catalog.resolve('minimax.get_current_user', 'https://agent.minimax.io');
   const guardedResolved = Catalog.resolve('minimax.send_message', 'https://agent.minimax.io');
-  check(readResolved && readResolved.tier === 'T1a'
-    && readResolved.handler && typeof readResolved.handler.handle === 'function',
-    'resolver upgrades minimax.get_current_user to T1a handler');
+  check(readResolved && readResolved.tier === 'T1b'
+    && readResolved.recipe.pageRead.action === 'get_current_user'
+    && typeof readResolved.legacyHandler.handler.handle === 'function',
+    'resolver selects the MiniMax page-read recipe and keeps its rollback handler');
   check(guardedResolved && guardedResolved.tier === 'T1a'
     && guardedResolved.descriptor && guardedResolved.descriptor.sideEffectClass === 'write',
     'resolver upgrades guarded MiniMax rows while preserving side-effect class');
@@ -193,7 +194,7 @@ async function testReadiness() {
   const report = reportMod.reportReadiness(catalog);
   const readRow = bySlug(report.rows, 'minimax.get_current_user');
   const guardedRows = GUARDED.map((slug) => bySlug(report.rows, slug));
-  check(readRow && readRow.readiness === 't1-ready' && readRow.resolvedTier === 'T1a',
+  check(readRow && readRow.readiness === 't1-ready' && readRow.resolvedTier === 'T1b' && readRow.hasRecipeProof,
     'readiness marks minimax.get_current_user t1-ready');
   check(guardedRows.every((row) => row && row.readiness === 't1-guarded-fail-closed'),
     'readiness marks all MiniMax POST/mutation rows guarded fail-closed');

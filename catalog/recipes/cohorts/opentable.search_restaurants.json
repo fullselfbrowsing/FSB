@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "opentable.search_restaurants",
+  "origin": "https://www.opentable.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "type": "string",
+        "minLength": 1,
+        "description": "City, neighborhood, or restaurant name to search"
+      },
+      "date": {
+        "type": "string",
+        "description": "Reservation date (YYYY-MM-DD)"
+      },
+      "time": {
+        "type": "string",
+        "description": "Desired time (HH:MM, 24h)"
+      },
+      "party_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Number of diners"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "location"
+    ]
+  },
+  "pageRead": {
+    "namespace": "opentable",
+    "action": "search_restaurants"
+  }
+}

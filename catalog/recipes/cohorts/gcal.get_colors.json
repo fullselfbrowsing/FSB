@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "gcal.get_colors",
+  "origin": "https://calendar.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcal",
+    "action": "get_colors"
+  }
+}

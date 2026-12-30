@@ -6,7 +6,7 @@
     "search users, hashtags, and places in instagram",
     "search instagram for users, hashtags, and places in instagram"
   ],
-  "description": "Search Instagram for users, hashtags, and places. Returns blended results ranked by relevance.",
+  "description": "Get the suggestions of Instagram's search box for a query: about five accounts, and sometimes hashtags and places. A plain keyword usually returns accounts only; start the query with # to get hashtags. An empty section does not mean that nothing exists.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 3,
+  "id": "expedia.navigate_to_hotel",
+  "origin": "https://www.expedia.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "hotel_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Hotel name to search for on Expedia"
+      },
+      "region_id": {
+        "type": "string",
+        "description": "Gaia region ID for the destination"
+      },
+      "check_in_date": {
+        "type": "string",
+        "description": "Check-in date in YYYY-MM-DD format"
+      },
+      "check_out_date": {
+        "type": "string",
+        "description": "Check-out date in YYYY-MM-DD format"
+      },
+      "adults": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 14,
+        "description": "Number of adults"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "hotel_name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "expedia",
+    "action": "navigate_to_hotel"
+  }
+}

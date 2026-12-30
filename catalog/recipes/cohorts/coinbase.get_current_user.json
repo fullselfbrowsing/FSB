@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "coinbase.get_current_user",
+  "origin": "https://www.coinbase.com",
+  "endpoint": "/graphql/query",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "CB-CLIENT": "CoinbaseWeb",
+      "cb-version": "2021-01-11",
+      "X-CB-Platform": "web",
+      "X-CB-Project-Name": "consumer"
+    },
+    "graphql": {
+      "operationName": "GetCurrentUser",
+      "query": "query GetCurrentUser {\n  viewer { userProperties { uuid name email nativeCurrency avatarUrl createdAt country { code name } } }\n}",
+      "variables": {}
+    }
+  },
+  "responseDecoder": "coinbase-graphql"
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "notion.loadPage",
+  "origin": "https://app.notion.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "pageId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "cursor": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "pageId"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "notion",
+    "action": "loadPage"
+  }
+}

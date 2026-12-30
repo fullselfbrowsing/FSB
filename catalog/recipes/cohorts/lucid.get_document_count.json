@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "lucid.get_document_count",
+  "origin": "https://lucid.app",
+  "endpoint": "/users/{{context_id}}/documents/{{product}}/count",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "product": {
+        "type": "string",
+        "enum": [
+          "chart",
+          "press",
+          "spark"
+        ],
+        "description": "Product type (default: chart)",
+        "default": "chart"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "lucidHost": "documents.lucid.app"
+  },
+  "extract": "@",
+  "sessionContext": "lucid-user",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && (!contains(keys(@), 'count') || type(count) == 'number')"
+}

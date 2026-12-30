@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 3,
+  "id": "airbnb.get_inbox_filters",
+  "origin": "https://www.airbnb.com",
+  "endpoint": "/api/v3/FetchInboxFiltersConfig/5c1689bbbba34a5d01635a50d4a57827d840985612adcd7be7a3dbb6e7ede536",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {},
+  "responseDecoder": "airbnb-persisted"
+}

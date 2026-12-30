@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "todoist.get_label",
+  "origin": "https://app.todoist.com",
+  "endpoint": "/api/v1/labels/{{label_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "label_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Label ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "label_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "todoist"
+  }
+}

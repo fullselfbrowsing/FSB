@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "spotify.get_queue",
+  "origin": "https://open.spotify.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "spotify",
+    "action": "get_queue"
+  }
+}

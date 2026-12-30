@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "aws.get_current_user",
+  "origin": "https://console.aws.amazon.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "aws",
+    "action": "get_current_user"
+  }
+}

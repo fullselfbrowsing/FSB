@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { fsbRunGuardedPageScript, blockedPageScriptResult } from '../extension/ai/tool-executor.js';
+import { readWorkerSource } from './helpers/worker-source.js';
 
 // Node 20 has no global WebSocket; reuse the mcp package's ws client there.
 const WebSocketClient = globalThis.WebSocket
@@ -544,7 +545,7 @@ test('recording playback reads keyframes from the parts store, and recordings st
 // Runs the extension's CDP text path against the fixture tab: the injected
 // target lookup goes through Runtime.evaluate, Input commands over the socket.
 function loadCdpTextInsertion(ws, edit = source => source) {
-  const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf('async function prepareCdpTextTarget(');
   const end = background.indexOf('\nasync function handleCDPInsertTextUnlocked', start);
   const input = [];
@@ -882,6 +883,178 @@ test('Enter/Tab consumption, empty rich text, and refused editor CDP preserve tr
 // The page's keyboard requests run through the shipped KeyboardEmulator, whose
 // debugger commands go to this page, so the keys Chrome delivers are the
 // emulator's own. Only a trusted Enter submits a plain form.
+test('type_text tells a field that refused the text from one whose page reformatted it',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('editing-regressions.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const out = {};
+        const add = (id, type, rewrite) => {
+          const field = Object.assign(document.createElement('input'), { id, type });
+          if (rewrite) field.addEventListener('input', () => { field.value = rewrite(field.value); });
+          document.body.appendChild(field);
+        };
+        add('date', 'date');
+        add('phone', 'tel', value => { const d = value.replace(/\\D/g, ''); return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6, 10); });
+        add('plate', 'text', value => value.toUpperCase());
+        add('short', 'text', value => value.slice(0, 5));
+        const type = (selector, text) => FSB.tools.type({ selector, text });
+        out.date = await type('#date', '12/25/2026');
+        out.isoDate = await type('#date', '2026-12-25');
+        out.lostDate = await type('#date', 'tomorrow');
+        out.number = await type('#number', 'twelve');
+        out.phone = await type('#phone', '5551234567');
+        out.plate = await type('#plate', 'ab12 cde');
+        out.email = await type('#email', '  ada@example.com ');
+        out.short = await type('#short', 'hello world');
+        return out;
+      })()`);
+      // Chrome's own date and number fields keep their value when the text does not fit them.
+      for (const id of ['date', 'number']) {
+        assert.equal(results[id].success, false, id);
+        assert.equal(results[id].errorCode, 'TEXT_NOT_ENTERED', id);
+        assert.equal(results[id].outcome, undefined, id);
+        assert.equal(results[id].mayHaveExecuted, undefined, id);
+        assert.equal(results[id].actualValue, '', id);
+      }
+      assert.equal(results.isoDate.success, true, results.isoDate.error);
+      assert.equal(results.isoDate.actualValue, '2026-12-25');
+      assert.equal(results.isoDate.note, undefined);
+      // The date it held is gone, so the field changed.
+      assert.equal(results.lostDate.outcome, 'unknown');
+      assert.equal(results.lostDate.mayHaveExecuted, true);
+      assert.equal(results.lostDate.errorCode, undefined);
+      for (const [id, held] of [['phone', '(555) 123-4567'], ['plate', 'AB12 CDE'], ['email', 'ada@example.com']]) {
+        assert.equal(results[id].success, true, results[id].error);
+        assert.equal(results[id].actualValue, held, id);
+        assert.match(results[id].note, /reformatted/, id);
+      }
+      assert.equal(results.short.success, false);
+      assert.equal(results.short.outcome, 'unknown');
+      assert.equal(results.short.actualValue, 'hello');
+    } finally { await close(); }
+  });
+
+// A mask that regroups typed digits, or a field that keeps digits only, can
+// leave another date or another number than the one asked for. Enter must
+// not follow such text.
+test('type_text keeps a regrouped date and a joined number an unknown outcome, and sends no Enter after them',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('editing-regressions.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const out = {};
+        const enters = {};
+        const add = (id, rewrite) => {
+          const field = Object.assign(document.createElement('input'), { id, type: 'text' });
+          field.addEventListener('input', () => { field.value = rewrite(field.value); });
+          field.addEventListener('keydown', event => { if (event.key === 'Enter') enters[id] = (enters[id] || 0) + 1; });
+          document.body.appendChild(field);
+        };
+        // Digits only, with a slash put back after the second and the fourth.
+        add('dob', value => { const d = value.replace(/\\D/g, '').slice(0, 8); return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/'); });
+        add('expiry', value => { const d = value.replace(/\\D/g, '').slice(0, 4); return d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; });
+        add('digits', value => value.replace(/\\D/g, ''));
+        add('phone', value => { const d = value.replace(/\\D/g, ''); return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6, 10); });
+        const type = async (id, text) => {
+          const before = enters[id] || 0;
+          const result = await FSB.tools.type({ selector: '#' + id, text, pressEnter: true });
+          return { success: result.success, outcome: result.outcome, mayHaveExecuted: result.mayHaveExecuted, errorCode: result.errorCode,
+            actualValue: result.actualValue, note: result.note, error: result.error, enters: (enters[id] || 0) - before };
+        };
+        // Each call waits several seconds in a real page, so the wider list
+        // of pairs lives in tests/text-editing-contract.test.js.
+        out.unknown = [
+          ['dob', '1/2/1990', '12/19/90'], ['expiry', '1/27', '12/7'],
+          ['digits', '12/3', '123'], ['digits', '0,125', '0125']
+        ];
+        out.reformatted = [
+          ['dob', '01021990', '01/02/1990'], ['digits', '555-123-4567', '5551234567'],
+          ['phone', '555-123-4567', '(555) 123-4567']
+        ];
+        out.exact = [['dob', '01/02/1990']];
+        for (const list of [out.unknown, out.reformatted, out.exact]) {
+          for (const row of list) row.push(await type(row[0], row[1]));
+        }
+        return out;
+      })()`);
+      for (const [id, text, held, result] of results.unknown) {
+        const about = `${id} given ${text}`;
+        assert.equal(result.success, false, about);
+        assert.equal(result.outcome, 'unknown', about);
+        assert.equal(result.mayHaveExecuted, true, about);
+        assert.equal(result.errorCode, undefined, about);
+        assert.equal(result.actualValue, held, about);
+        assert.equal(result.note, undefined, about);
+        assert.equal(result.enters, 0, `no Enter after ${about}`);
+      }
+      for (const [id, text, held, result] of results.reformatted) {
+        const about = `${id} given ${text}`;
+        assert.equal(result.success, true, `${about}: ${result.error}`);
+        assert.equal(result.actualValue, held, about);
+        assert.match(result.note, /reformatted/, about);
+        assert.equal(result.enters, 1, `Enter after ${about}`);
+      }
+      for (const [id, text, result] of results.exact) {
+        const about = `${id} given ${text}`;
+        assert.equal(result.success, true, `${about}: ${result.error}`);
+        assert.equal(result.actualValue, text, about);
+        assert.equal(result.note, undefined, about);
+        assert.equal(result.enters, 1, `Enter after ${about}`);
+      }
+    } finally { await close(); }
+  });
+
+test('a recipient field whose page rewrote the address reports a chip only when the address left the field',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('editing-regressions.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const out = {};
+        // A recipient list as a mail page builds it. The page writes addresses in
+        // small letters as they arrive; onTab is what it does on the Tab key.
+        const make = (id, { onTab = null, earlierChip = false } = {}) => {
+          const list = document.createElement('div');
+          list.setAttribute('role', 'list');
+          if (earlierChip) list.appendChild(Object.assign(document.createElement('span'), { textContent: 'Bob' })).setAttribute('data-hovercard-id', 'bob@example.com');
+          const field = Object.assign(document.createElement('input'), { id, type: 'text' });
+          field.setAttribute('aria-label', 'To recipients');
+          field.addEventListener('input', () => { field.value = field.value.toLowerCase(); });
+          field.addEventListener('keydown', event => { if (event.key === 'Tab' && onTab) onTab(field, list); });
+          list.appendChild(field);
+          document.body.appendChild(list);
+        };
+        const type = async (id, text) => {
+          const result = await FSB.tools.type({ selector: '#' + id, text });
+          return { success: result.success, actualValue: result.actualValue, note: result.note, method: result.method,
+            error: result.error, value: document.getElementById(id).value };
+        };
+        // Each call waits about ten seconds in a real page; the other cases
+        // are in tests/text-editing-contract.test.js.
+        make('beside', { earlierChip: true });
+        out.beside = await type('beside', 'Ada@Example.com');
+        make('separated', { onTab: field => { field.value += ', '; } });
+        out.separated = await type('separated', 'Ada@Example.com');
+        make('chipped', { onTab: (field, list) => {
+          list.insertBefore(document.createElement('span'), field).setAttribute('data-hovercard-id', field.value);
+          field.value = '';
+        } });
+        out.chipped = await type('chipped', 'Ada@Example.com');
+        return out;
+      })()`);
+      // The address is still loose text in the field: no chip is claimed,
+      // not beside the chip of an earlier address and not after a separator.
+      for (const [id, held] of [['beside', 'ada@example.com'], ['separated', 'ada@example.com, ']]) {
+        assert.equal(results[id].success, true, `${id}: ${results[id].error}`);
+        assert.equal(results[id].value, held, id);
+        assert.equal(results[id].actualValue, held, id);
+        assert.match(results[id].note, /reformatted/, id);
+        assert.equal(results[id].method, undefined, id);
+      }
+      assert.deepEqual([results.chipped.success, results.chipped.method, results.chipped.note], [true, 'recipient_chip', 'recipient_chip_confirmed']);
+    } finally { await close(); }
+  });
+
 test('a plain form submits on press_enter and on press_key Enter', { skip: !chrome }, async () => {
   const { ws, close } = await openFixture('enter-forms.html');
   const require = createRequire(import.meta.url);
@@ -1037,7 +1210,7 @@ test('execute_js runs code on a strict-CSP page through the debugger', { skip: !
     assert.equal(refused.blockedByPolicy, true, JSON.stringify(refused));
     assert.match(refused.error, /unsafe-eval/);
 
-    const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const background = readWorkerSource();
     const helperStart = background.indexOf('const EXECUTE_JS_DEBUGGER_TIMEOUT_MS');
     const helperEnd = background.indexOf('\n}\n', background.indexOf('async function evaluateExecuteJsWithDebugger(', helperStart)) + 3;
     const context = vm.createContext({
@@ -1875,7 +2048,7 @@ test('drag_drop fails plainly when nothing was delivered, and rejects what it ca
 test('Chrome can recover a hung renderer over an established debugger session', { skip: !chrome }, async () => {
   const { ws, close } = await openFixture('nested-text-editor.html');
   try {
-    const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const background = readWorkerSource();
     const start = background.indexOf('async function recoverStalledTabNavigation(');
     const end = background.indexOf('\nasync function requireForegroundNativeInput', start);
     const recover = vm.runInNewContext(`${background.slice(start, end)}\nrecoverStalledTabNavigation`, {
@@ -1908,7 +2081,7 @@ test('Chrome recovery stays bounded when attaching to an already-hung renderer',
   let recoverySocket;
   let released = false;
   try {
-    const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const background = readWorkerSource();
     const start = background.indexOf('async function recoverStalledTabNavigation(');
     const end = background.indexOf('\nasync function requireForegroundNativeInput', start);
     const recover = vm.runInNewContext(`${background.slice(start, end)}\nrecoverStalledTabNavigation`, {
@@ -1967,7 +2140,7 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
       'utils/keyboard-emulator.js', 'utils/screenshot-capture.js', 'ws/mcp-tool-dispatcher.js']) {
       cpSync(new URL('../extension/' + file, import.meta.url), join(extensionDir, file));
     }
-    const source = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const source = readWorkerSource();
     const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
     const workerSource = `
       importScripts('utils/cdp-lease.js', 'utils/debugger-sessions.js', 'utils/agent-registry.js', 'utils/keyboard-emulator.js', 'utils/screenshot-capture.js', 'ws/mcp-tool-dispatcher.js');
@@ -2367,7 +2540,7 @@ test('the live pill docks at six positions, opens into the bar and saves only co
 
     // Use the service worker's actual routing wrapper around a native click
     // at Stop's coordinates. The document under the pill should receive it.
-    const background = read('background.js');
+    const background = readWorkerSource();
     const start = background.indexOf('async function withPagePointerInput(');
     const end = background.indexOf('async function runLegacyCdpMessageWithLease(', start);
     const route = vm.runInNewContext(background.slice(start, end) + '\nwithPagePointerInput', {

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 3,
+  "id": "bitbucket.list_pipeline_steps",
+  "origin": "https://bitbucket.org",
+  "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/{{pipeline_uuid}}/steps/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace": {
+        "type": "string",
+        "description": "Workspace slug or UUID"
+      },
+      "repo_slug": {
+        "type": "string",
+        "description": "Repository slug"
+      },
+      "pipeline_uuid": {
+        "type": "string",
+        "description": "Pipeline UUID"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Page number for pagination (default 1)"
+      },
+      "pagelen": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Number of results per page (default 25, max 100)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workspace",
+      "repo_slug",
+      "pipeline_uuid"
+    ]
+  },
+  "request": {
+    "query": {
+      "page": "{{page?}}",
+      "pagelen": "{{pagelen?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "msword.list_recent_documents",
+  "origin": "https://word.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum recent documents to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "msword",
+    "action": "list_recent_documents"
+  }
+}

@@ -13,6 +13,12 @@
   var SERVICE = 'one.newrelic.com';
   var GRAPHQL_URL = ORIGIN + '/graphql';
   var MAX_INT = 9007199254740991;
+  var GRAPHQL_HEADERS = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'newrelic-requesting-services': 'platform|nr1-ui',
+    'x-requested-with': 'XMLHttpRequest',
+    'Accept': 'application/json'
+  };
 
   var STRING = { type: 'string' };
   var NUMBER = { type: 'number' };
@@ -104,30 +110,34 @@
   }
 
   function objectAt(keys) {
-    return function(data) { return isObject(pathValue(data, keys)); };
+    var guard = function(data) { return isObject(pathValue(data, keys)); };
+    guard.responseShape = "type(data." + keys.join('.') + ") == 'object'";
+    return guard;
   }
 
   function arrayAt(keys) {
-    return function(data) { return Array.isArray(pathValue(data, keys)); };
+    var guard = function(data) { return Array.isArray(pathValue(data, keys)); };
+    guard.responseShape = "type(data." + keys.join('.') + ") == 'array'";
+    return guard;
   }
 
   function optionalArrayAt(keys) {
-    return function(data) {
+    var guard = function(data) {
       var value = pathValue(data, keys);
       return value === undefined || Array.isArray(value);
     };
+    var parent = 'data.' + keys.slice(0, -1).join('.');
+    var field = keys[keys.length - 1];
+    guard.responseShape = "(type(" + parent + ") == 'object' && (!contains(keys(" + parent
+      + "), '" + field + "') || type(" + parent + '.' + field + ") == 'array'))";
+    return guard;
   }
 
   function graphqlSpec(operationName, query, variables) {
     return {
       url: GRAPHQL_URL,
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'newrelic-requesting-services': 'platform|nr1-ui',
-        'x-requested-with': 'XMLHttpRequest',
-        'Accept': 'application/json'
-      },
+      headers: Object.assign({}, GRAPHQL_HEADERS),
       body: JSON.stringify({
         operationName: operationName,
         query: query,
@@ -172,8 +182,8 @@
     return out;
   }
 
-  function readHandler(slug, params, operationName, query, buildVariables, guard) {
-    return {
+  function readHandler(slug, params, operationName, query, buildVariables, guard, recipeVariables, omitEmptyVariables) {
+    var handler = {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
@@ -187,6 +197,37 @@
         return guardGraphqlResult(res, slug, guard);
       }
     };
+    if (recipeVariables) {
+      var responseShape = "type(data) == 'object' && type(data.errors) == 'null'"
+        + " && type(data.error) == 'null' && type(data.message) == 'null'"
+        + " && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && " + guard.responseShape;
+      handler.queryContract = {
+        query: query,
+        responseShape: responseShape,
+        omitEmptyVariables: omitEmptyVariables,
+        matches: function(recipe) {
+          var request = recipe.request;
+          if (!request || !request.graphql) { return false; }
+          var gql = request.graphql;
+          var headers = request.header;
+          return recipe.id === slug && recipe.schemaVersion === 3 && recipe.origin === ORIGIN && recipe.endpoint === '/graphql'
+            && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
+            && recipe.extract === 'data' && recipe.responseShape === responseShape
+            && JSON.stringify(recipe.params) === JSON.stringify(params)
+            && !recipe.sessionContext && !recipe.tenantFamily && !recipe.dashboardRead && !recipe.pageRead
+            && !recipe.responseDecoder && !recipe.expectedShape && !recipe.emptyAsMissing && !recipe.pagination
+            && Object.keys(request).length === 2 && headers && Object.keys(headers).length === 4
+            && Object.keys(GRAPHQL_HEADERS).every(function(name) {
+              var key = name === 'x-requested-with' ? 'X-Requested-With' : name;
+              return Object.hasOwn(headers, key) && headers[key] === GRAPHQL_HEADERS[name];
+            })
+            && !gql.singleElementBatch && gql.query === query && gql.operationName === operationName
+            && JSON.stringify(gql.variables) === JSON.stringify(recipeVariables)
+            && JSON.stringify(gql.omitEmptyVariables) === JSON.stringify(omitEmptyVariables);
+        }
+      };
+    }
+    return handler;
   }
 
   function isReadOnlyNrql(query) {
@@ -204,9 +245,9 @@
   }
 
   var queries = {
-    currentUser: '{ actor { user { email name id } accounts { id name } organization { id name } } }',
-    organization: '{ actor { organization { id name } } }',
-    accounts: '{ currentUser { accounts { id name } } }',
+    currentUser: 'query NewRelicCurrentUser { actor { user { email name id } accounts { id name } organization { id name } } }',
+    organization: 'query NewRelicOrganization { actor { organization { id name } } }',
+    accounts: 'query NewRelicListAccounts { currentUser { accounts { id name } } }',
     searchEntities: 'query SearchEntities($query: String!, $cursor: String) { actor { entitySearch(query: $query) { count results(cursor: $cursor) { entities { guid name type domain entityType alertSeverity reporting permalink tags { key values } } nextCursor } } } }',
     getEntity: 'query GetEntity($guid: EntityGuid!) { actor { entity(guid: $guid) { guid name type domain entityType alertSeverity reporting permalink tags { key values } } } }',
     getDashboard: 'query GetDashboard($guid: EntityGuid!) { actor { entity(guid: $guid) { guid name ... on DashboardEntity { description permissions owner { email } createdAt updatedAt pages { guid name widgets { id title visualization { id } } } } } } }',
@@ -220,31 +261,33 @@
 
   var handlers = {
     'newrelic.get_current_user': readHandler('newrelic.get_current_user', EMPTY_PARAMS,
-      'NewRelicCurrentUser', queries.currentUser, null, objectAt(['actor', 'user'])),
+      'NewRelicCurrentUser', queries.currentUser, null, objectAt(['actor', 'user']), {}),
     'newrelic.get_organization': readHandler('newrelic.get_organization', EMPTY_PARAMS,
       'NewRelicOrganization', queries.organization, null, objectAt(['actor', 'organization'])),
     'newrelic.list_accounts': readHandler('newrelic.list_accounts', EMPTY_PARAMS,
-      'NewRelicListAccounts', queries.accounts, null, arrayAt(['currentUser', 'accounts'])),
+      'NewRelicListAccounts', queries.accounts, null, arrayAt(['currentUser', 'accounts']), {}),
     'newrelic.search_entities': readHandler('newrelic.search_entities', SEARCH_ENTITIES_PARAMS,
       'SearchEntities', queries.searchEntities, function(a) {
         return variablesFrom(a, { query: 'query', cursor: 'cursor' });
-      }, arrayAt(['actor', 'entitySearch', 'results', 'entities'])),
+      }, arrayAt(['actor', 'entitySearch', 'results', 'entities']), { query: '{{query}}', cursor: '{{cursor?}}' }),
     'newrelic.get_entity': readHandler('newrelic.get_entity', GUID_PARAMS,
       'GetEntity', queries.getEntity, function(a) {
         return variablesFrom(a, { guid: 'guid' });
-      }, objectAt(['actor', 'entity'])),
+      }, objectAt(['actor', 'entity']), { guid: '{{guid}}' }),
     'newrelic.get_dashboard': readHandler('newrelic.get_dashboard', GUID_PARAMS,
       'GetDashboard', queries.getDashboard, function(a) {
         return variablesFrom(a, { guid: 'guid' });
-      }, objectAt(['actor', 'entity'])),
+      }, objectAt(['actor', 'entity']), { guid: '{{guid}}' }),
     'newrelic.list_dashboards': readHandler('newrelic.list_dashboards', DASHBOARD_LIST_PARAMS,
       'ListDashboards', queries.listDashboards, function(a) {
         return variablesFrom(a, { cursor: 'cursor' });
-      }, arrayAt(['actor', 'entitySearch', 'results', 'entities'])),
+      }, arrayAt(['actor', 'entitySearch', 'results', 'entities']), { cursor: '{{cursor?}}' }),
     'newrelic.list_alert_policies': readHandler('newrelic.list_alert_policies', ALERT_POLICY_PARAMS,
       'ListPolicies', queries.listPolicies, function(a) {
         return variablesFrom(a, { accountId: 'account_id', cursor: 'cursor' });
-      }, arrayAt(['actor', 'account', 'alerts', 'policiesSearch', 'policies'])),
+      }, arrayAt(['actor', 'account', 'alerts', 'policiesSearch', 'policies']), {
+        accountId: '{{account_id}}', cursor: '{{cursor?}}'
+      }),
     'newrelic.list_nrql_conditions': readHandler('newrelic.list_nrql_conditions', LIST_NRQL_CONDITIONS_PARAMS,
       'ListNrqlConditions', queries.listNrqlConditions, function(a) {
         var criteria = {};
@@ -252,15 +295,17 @@
         var out = variablesFrom(a, { accountId: 'account_id', cursor: 'cursor' });
         if (Object.keys(criteria).length) { out.searchCriteria = criteria; }
         return out;
-      }, arrayAt(['actor', 'account', 'alerts', 'nrqlConditionsSearch', 'nrqlConditions'])),
+      }, arrayAt(['actor', 'account', 'alerts', 'nrqlConditionsSearch', 'nrqlConditions']), {
+        accountId: '{{account_id}}', cursor: '{{cursor?}}', searchCriteria: { policyId: '{{policy_id?}}' }
+      }, ['searchCriteria']),
     'newrelic.list_entity_tags': readHandler('newrelic.list_entity_tags', GUID_PARAMS,
       'ListEntityTags', queries.listEntityTags, function(a) {
         return variablesFrom(a, { guid: 'guid' });
-      }, optionalArrayAt(['actor', 'entity', 'tags'])),
+      }, optionalArrayAt(['actor', 'entity', 'tags']), { guid: '{{guid}}' }),
     'newrelic.list_event_types': readHandler('newrelic.list_event_types', ACCOUNT_PARAMS,
       'ListEventTypes', queries.listEventTypes, function(a) {
         return variablesFrom(a, { accountId: 'account_id' });
-      }, arrayAt(['actor', 'account', 'nrql', 'results'])),
+      }, arrayAt(['actor', 'account', 'nrql', 'results']), { accountId: '{{account_id}}' }),
     'newrelic.run_nrql_query': {
       tier: 'T1a',
       origin: ORIGIN,

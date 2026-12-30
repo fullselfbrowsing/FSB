@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "lyft.list_rides",
+  "origin": "https://www.lyft.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "active",
+          "completed",
+          "cancelled"
+        ],
+        "description": "Filter rides by status"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of rides to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "lyft",
+    "action": "list_rides"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.list_organization_members",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "organization_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Organization name"
+      }
+    },
+    "required": [
+      "organization_name"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetOrganizationMemberships",
+      "query": "query GetOrganizationMemberships($organizationName: String!) { organizationMemberships(organizationName: $organizationName) { id role createdAt user { id sub email firstName lastName isAdmin canAccessMetrics createdAt updatedAt } } }",
+      "variables": {
+        "organizationName": "{{organization_name}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'organizationMemberships') && type(organizationMemberships) == 'array')"
+}

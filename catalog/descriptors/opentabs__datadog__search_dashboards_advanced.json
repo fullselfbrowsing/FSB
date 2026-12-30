@@ -6,7 +6,7 @@
     "search dashboards advanced in datadog",
     "search dashboards with author filter in datadog"
   ],
-  "description": "Search dashboards with advanced filters including author handle. Performs client-side filtering across all dashboards.",
+  "description": "Search dashboards by title, description, and author handle. One call searches 100 dashboards. If next_start is not null, more dashboards remain: call again with start set to it. truncated is true when limit left out matches.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {
@@ -25,6 +25,11 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 100
+      },
+      "start": {
+        "description": "Number of dashboards to skip (default 0). Pass the next_start of the previous result.",
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false

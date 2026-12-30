@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.list_form_submissions",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/access-control/bb-api/api/v1/forms/{{form_id}}/submissions",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "form_id": {
+        "type": "string"
+      },
+      "page": {
+        "type": "number"
+      },
+      "per_page": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "form_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page": "{{page?}}",
+      "per_page": "{{per_page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

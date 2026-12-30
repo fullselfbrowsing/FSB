@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "retool.get_workflow_releases",
+  "origin": "https://retool.com",
+  "endpoint": "/api/workflow/{{workflow_id}}/releases",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "string",
+        "description": "Workflow ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workflow_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "retool-cookie"
+  },
+  "extract": "@",
+  "tenantFamily": "retool.com",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

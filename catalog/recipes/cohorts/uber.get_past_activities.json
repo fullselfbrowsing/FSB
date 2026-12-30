@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "uber.get_past_activities",
+  "origin": "https://www.uber.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "show_only_trip": {
+        "description": "Only show trips (exclude Uber Eats, etc.). Default false.",
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "uber",
+    "action": "get_past_activities"
+  }
+}

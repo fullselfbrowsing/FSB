@@ -9,7 +9,7 @@
     "get current document in gdocs",
     "get the document open in the editor in gdocs"
   ],
-  "description": "Get metadata, revision info, and available tabs for the Google Doc currently open in the editor. This is the recommended first step before reading or editing the active document.",
+  "description": "Get metadata for the Google Doc currently open in the editor, including title, owner, creation and modification times, last editor, and sharing status. Only the selected document tab is listed, even if the document has more (tabs_complete is false). This is the recommended first step before reading the active document.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

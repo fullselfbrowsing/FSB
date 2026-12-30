@@ -21,6 +21,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { readWorkerSource, workerPartFiles } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const EXT = path.join(ROOT, 'extension');
@@ -175,6 +176,13 @@ const REQUIRED_REASON_APIS = {
     passAssert(outBg.slice(0, idx).includes('FsbPlatform.install()'), 'preamble calls install()');
     passAssertEqual(outBg.slice(idx + srcBg.length), '', 'no provider host starts after the worker');
 
+    // The parts that background.js loads from extension/background/ ship next to it.
+    const parts = workerPartFiles();
+    const changed = parts.filter((rel) => !builtSet.has(rel)
+      || !fs.readFileSync(path.join(tmp, rel)).equals(fs.readFileSync(path.join(EXT, rel))));
+    passAssert(parts.length > 0 && changed.length === 0,
+      `each of the worker's ${parts.length} parts ships to Safari unchanged` + (changed.length ? ' -- ' + changed.join(', ') : ''));
+
     console.log('\n=== 6. Chrome pins are unaffected by the transform ===');
     // tests/autopilot-one-engine.test.js checks the same loads one by one.
     // 223 and 221 since the old provider stack left (its provider files, the
@@ -186,11 +194,14 @@ const REQUIRED_REASON_APIS = {
     // request watch (utils/net-quiet.js, #223), and one each for the module
     // that encrypts the provider keys (utils/provider-keys.js) and the one that
     // closes the storage to page scripts (utils/page-settings-host.js, both
-    // decision 0075).
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 229,
-      'extension/background.js still has exactly 229 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 227,
-      'extension/background.js still has exactly 227 script-import call sites');
+    // decision 0075). Three more of each for the verified app reads: the page
+    // kit, the bound-read dispatcher and the local capability observer. Then one
+    // of each for every part of the worker in extension/background/, which
+    // background.js loads with a line of its own.
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 240,
+      'extension/background.js still has exactly 240 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 238,
+      'extension/background.js still has exactly 238 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');
@@ -212,10 +223,12 @@ const REQUIRED_REASON_APIS = {
     const fileReader = fs.readFileSync(path.join(EXT, 'utils', 'native-file-reader.js'), 'utf8');
     passAssert(outBg.includes(fileReader), 'native file reader is inlined verbatim');
     passAssertEqual(info.nativeFileReaderSha256.length, 64, 'BUILD-INFO records the file-reader sha256');
-    // executeUploadFile() resolves FsbNativeFileReader off the global, and it
-    // lives in background.js itself, so the reader must precede the body.
-    const readerAt = outBg.indexOf('globalScope.FsbNativeFileReader = api');
-    const bodyAt = outBg.indexOf('async function executeUploadFile');
+    // executeUploadFile() resolves FsbNativeFileReader off the global. It lives
+    // in a part of the worker, so this looks at the built worker with its parts
+    // put back: the reader must precede the body.
+    const wholeBg = outBg.replace(srcBg, () => readWorkerSource());
+    const readerAt = wholeBg.indexOf('globalScope.FsbNativeFileReader = api');
+    const bodyAt = wholeBg.indexOf('async function executeUploadFile');
     passAssert(readerAt > -1 && bodyAt > -1 && readerAt < bodyAt,
       'FsbNativeFileReader is defined BEFORE executeUploadFile');
     // _createSocket() resolves FsbNativeBridgeSocket off the global, so the

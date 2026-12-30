@@ -1,0 +1,1319 @@
+{
+  "publicCases": [
+    {
+      "id": "hackernews-comments",
+      "slug": "hackernews.get_story_comments",
+      "url": "https://news.ycombinator.com/item?id=8863",
+      "params": {
+        "story_id": 8863
+      },
+      "expect": {
+        "path": [
+          "comments"
+        ],
+        "kind": "nonempty-array"
+      }
+    },
+    {
+      "id": "hackernews-top-stories",
+      "slug": "hackernews.list_top_stories",
+      "url": "https://news.ycombinator.com/news",
+      "params": {},
+      "expect": {
+        "path": [
+          "stories"
+        ],
+        "kind": "nonempty-array"
+      }
+    },
+    {
+      "id": "wikipedia-featured",
+      "slug": "wikipedia.get_featured_content",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "params": {
+        "date": "2026/11/30"
+      },
+      "expect": {
+        "path": [
+          "mostread",
+          "articles"
+        ],
+        "kind": "nonempty-array"
+      }
+    },
+    {
+      "id": "wikipedia-article-sections",
+      "slug": "wikipedia.get_article_sections",
+      "url": "https://en.wikipedia.org/wiki/JavaScript",
+      "params": {
+        "title": "JavaScript"
+      },
+      "expect": {
+        "path": [
+          "parse",
+          "sections"
+        ],
+        "kind": "nonempty-array"
+      }
+    },
+    {
+      "id": "stackoverflow-answer",
+      "slug": "stackoverflow.get_answer",
+      "url": "https://stackoverflow.com/",
+      "params": {
+        "answer_id": 11227902
+      },
+      "expect": {
+        "path": [
+          "answer",
+          "answer_id"
+        ],
+        "kind": "positive-number"
+      }
+    }
+  ],
+  "accountCases": [
+    {
+      "item": "A",
+      "slug": "supabase.get_project_logs",
+      "status": "pending-authorized-session",
+      "requiredParams": [
+        "ref",
+        "source"
+      ],
+      "check": "Use an authorized project with recent logs. Run postgres and edge-functions separately. Confirm event rows for both sources and no error payload reported as an empty success."
+    },
+    {
+      "item": "B",
+      "slug": "instacart.get_order",
+      "status": "pending-authorized-session",
+      "requiredParams": [
+        "order_id"
+      ],
+      "check": "Use a known order from the same signed-in account. Confirm the call returns its details using the order_delivery_id variable."
+    },
+    {
+      "item": "C",
+      "slug": "sentry.list_alerts",
+      "status": "pending-authorized-session",
+      "requiredParams": [],
+      "check": "Open an organization with known workflows. Confirm the replacement endpoint returns the expected workflows and, when offered, the cursor retrieves the next page."
+    },
+    {
+      "item": "D",
+      "slug": "bitbucket.list_workspaces",
+      "status": "pending-authorized-session",
+      "requiredParams": [],
+      "check": "Use an account with a known workspace membership. Confirm the workspace slug and administrator field come from the membership result."
+    },
+    {
+      "item": "E",
+      "slug": "bitbucket.search_code",
+      "status": "pending-authorized-session",
+      "requiredParams": [
+        "workspace",
+        "search_query"
+      ],
+      "check": "Use an authorized workspace and a known query with enough matches for two pages. Confirm repositories and matches on page one. Replay its request_id and next_cursor with the same query and confirm a distinct second page."
+    },
+    {
+      "item": "F",
+      "slug": "jira.search_issues",
+      "status": "pending-authorized-session",
+      "requiredParams": [
+        "jql"
+      ],
+      "check": "Use a bounded JQL query with more results than max_results. Pass the first response next_page_token to the same query and confirm a distinct page of issues plus consistent is_last."
+    },
+    {
+      "item": "G",
+      "slug": "datadog.list_metrics",
+      "status": "pending-authorized-session",
+      "requiredParams": [
+        "query"
+      ],
+      "check": "Use a prefix with known matches. Confirm the returned metric names all match the prefix."
+    },
+    {
+      "item": "G",
+      "slug": "datadog.search_services",
+      "status": "pending-authorized-session",
+      "requiredParams": [
+        "query"
+      ],
+      "check": "Use a substring with a known service match and different letter case. Confirm only matching service names are returned."
+    },
+    {
+      "item": "H",
+      "slug": "datadog.list_slos",
+      "status": "pending-authorized-session",
+      "requiredParams": [],
+      "check": "Use a tag with a known match and confirm every returned SLO matches the filter."
+    },
+    {
+      "item": "H",
+      "slug": "datadog.list_monitors",
+      "status": "pending-authorized-session",
+      "requiredParams": [],
+      "check": "Use a small per_page value. Confirm the response respects it and page two advances."
+    },
+    {
+      "item": "H",
+      "slug": "circleci.list_pipelines",
+      "status": "pending-authorized-session",
+      "requiredParams": [
+        "project_slug"
+      ],
+      "check": "Use a project with known pipelines. Compare the standard read against mine=true and confirm the latter returns the signed-in owner’s pipelines."
+    },
+    {
+      "item": "H",
+      "slug": "asana.list_users_for_workspace",
+      "status": "pending-authorized-session",
+      "requiredParams": [
+        "workspace_gid"
+      ],
+      "check": "Use an authorized workspace with more users than the requested limit. Confirm the returned list is sliced to the requested size."
+    }
+  ],
+  "apps": [
+    {
+      "app": "airbnb",
+      "services": [
+        "airbnb.com"
+      ],
+      "candidateSlug": "airbnb.get_header_info",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "airtable",
+      "services": [
+        "airtable.com"
+      ],
+      "candidateSlug": "airtable.get_base_schema",
+      "requiredParams": [
+        "base_id"
+      ],
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "amazon",
+      "services": [
+        "www.amazon.com"
+      ],
+      "candidateSlug": "amazon.search_products",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "amplitude",
+      "services": [
+        "app.amplitude.com"
+      ],
+      "candidateSlug": "amplitude.list_orgs",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "asana",
+      "services": [
+        "app.asana.com"
+      ],
+      "candidateSlug": "asana.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "aws",
+      "services": [
+        "console.aws.amazon.com"
+      ],
+      "candidateSlug": "aws.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "azure",
+      "services": [
+        "portal.azure.com"
+      ],
+      "candidateSlug": "azure.list_subscriptions",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "bestbuy",
+      "services": [
+        "bestbuy.com"
+      ],
+      "candidateSlug": "bestbuy.get_customer_plans",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "bitbucket",
+      "services": [
+        "bitbucket.org"
+      ],
+      "candidateSlug": "bitbucket.get_user_profile",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "booking",
+      "services": [
+        "booking.com"
+      ],
+      "candidateSlug": "booking.search_destinations",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "bsky",
+      "services": [
+        "bsky.app"
+      ],
+      "candidateSlug": "bsky.get_user_profile",
+      "requiredParams": [
+        "actor"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "calendly",
+      "services": [
+        "calendly.com"
+      ],
+      "candidateSlug": "calendly.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "carta",
+      "services": [
+        "app.carta.com"
+      ],
+      "candidateSlug": "carta.list_accounts",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "chatgpt",
+      "services": [
+        "chatgpt.com"
+      ],
+      "candidateSlug": "chatgpt.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "chipotle",
+      "services": [
+        "chipotle.com"
+      ],
+      "candidateSlug": "chipotle.get_ordering_status",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "circleci",
+      "services": [
+        "app.circleci.com"
+      ],
+      "candidateSlug": "circleci.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "claude",
+      "services": [
+        "claude.ai"
+      ],
+      "candidateSlug": "claude.list_organizations",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "clickhouse",
+      "services": [
+        "console.clickhouse.cloud"
+      ],
+      "candidateSlug": "clickhouse.get_scaling_limits",
+      "requiredParams": [
+        "region"
+      ],
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "clickup",
+      "services": [
+        "app.clickup.com"
+      ],
+      "candidateSlug": "clickup.get_current_user",
+      "pendingReason": "The audit found no supported session path. Review the authorized transport before running."
+    },
+    {
+      "app": "cloudflare",
+      "services": [
+        "dash.cloudflare.com"
+      ],
+      "candidateSlug": "cloudflare.get_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "cockroachdb",
+      "services": [
+        "cockroachlabs.cloud"
+      ],
+      "candidateSlug": "cockroachdb.get_organization",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "coinbase",
+      "services": [
+        "coinbase.com"
+      ],
+      "candidateSlug": "coinbase.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "confluence",
+      "services": [
+        "atlassian.net"
+      ],
+      "candidateSlug": "confluence.get_user_profile",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "costco",
+      "services": [
+        "costco.com"
+      ],
+      "candidateSlug": "costco.get_product",
+      "requiredParams": [
+        "item_number"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "craigslist",
+      "services": [
+        "craigslist.org"
+      ],
+      "candidateSlug": "craigslist.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "datadog",
+      "services": [
+        "datadoghq.com"
+      ],
+      "candidateSlug": "datadog.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "discord",
+      "services": [
+        "discord.com"
+      ],
+      "candidateSlug": "discord.list_guilds",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "dockerhub",
+      "services": [
+        "hub.docker.com"
+      ],
+      "candidateSlug": "dockerhub.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "dominos",
+      "services": [
+        "dominos.com"
+      ],
+      "candidateSlug": "dominos.get_menu_categories",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "doordash",
+      "services": [
+        "doordash.com"
+      ],
+      "candidateSlug": "doordash.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "ebay",
+      "services": [
+        "ebay.com"
+      ],
+      "candidateSlug": "ebay.get_item",
+      "requiredParams": [
+        "item_id"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "etsy",
+      "services": [
+        "www.etsy.com"
+      ],
+      "candidateSlug": "etsy.get_listing",
+      "requiredParams": [
+        "listing_id"
+      ],
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "eventbrite",
+      "services": [
+        "www.eventbrite.com"
+      ],
+      "candidateSlug": "eventbrite.get_event",
+      "requiredParams": [
+        "event_id"
+      ],
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "excel",
+      "services": [
+        "excel.cloud.microsoft"
+      ],
+      "candidateSlug": "excel.list_worksheets",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "expedia",
+      "services": [
+        "expedia.com"
+      ],
+      "candidateSlug": "expedia.search_cruises",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "facebook",
+      "services": [
+        "facebook.com"
+      ],
+      "candidateSlug": "facebook.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "fidelity",
+      "services": [
+        "digital.fidelity.com"
+      ],
+      "pendingReason": "The direct brokerage read handlers are intentionally inactive under current policy."
+    },
+    {
+      "app": "figma",
+      "services": [
+        "figma.com"
+      ],
+      "candidateSlug": "figma.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "fiverr",
+      "services": [
+        "fiverr.com"
+      ],
+      "candidateSlug": "fiverr.list_conversations",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "ganalytics",
+      "services": [
+        "analytics.google.com"
+      ],
+      "candidateSlug": "ganalytics.get_metadata",
+      "requiredParams": [
+        "property_id"
+      ],
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "gcal",
+      "services": [
+        "calendar.google.com"
+      ],
+      "candidateSlug": "gcal.list_calendars",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "gcloud",
+      "services": [
+        "console.cloud.google.com"
+      ],
+      "candidateSlug": "gcloud.list_projects",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "gdocs",
+      "services": [
+        "docs.google.com"
+      ],
+      "candidateSlug": "gdocs.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "gdrive",
+      "services": [
+        "drive.google.com"
+      ],
+      "candidateSlug": "gdrive.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "gemini",
+      "services": [
+        "gemini.google.com"
+      ],
+      "candidateSlug": "gemini.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "github",
+      "services": [
+        "github.com"
+      ],
+      "candidateSlug": "github.issues.list",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "gitlab",
+      "services": [
+        "gitlab.com"
+      ],
+      "candidateSlug": "gitlab.get_user_profile",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "glama",
+      "services": [
+        "glama.ai"
+      ],
+      "candidateSlug": "glama.list_server_categories",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "gmaps",
+      "services": [
+        "www.google.com"
+      ],
+      "candidateSlug": "gmaps.search_places",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "grafana",
+      "services": [
+        "grafana.com"
+      ],
+      "pendingReason": "The audit found no known-good direct read. Verify the tenant origin and a supported read path before running."
+    },
+    {
+      "app": "grubhub",
+      "services": [
+        "www.grubhub.com"
+      ],
+      "candidateSlug": "grubhub.get_restaurant",
+      "requiredParams": [
+        "restaurant_id"
+      ],
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "gsheets",
+      "services": [
+        "docs.google.com"
+      ],
+      "candidateSlug": "gsheets.get_spreadsheet",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "hack2hire",
+      "services": [
+        "hack2hire.com"
+      ],
+      "candidateSlug": "hack2hire.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "hackernews",
+      "services": [
+        "news.ycombinator.com"
+      ],
+      "publicCases": [
+        "hackernews-comments",
+        "hackernews-top-stories"
+      ]
+    },
+    {
+      "app": "homedepot",
+      "services": [
+        "homedepot.com"
+      ],
+      "candidateSlug": "homedepot.search_stores",
+      "requiredParams": [
+        "zip_code"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "instacart",
+      "services": [
+        "instacart.com"
+      ],
+      "candidateSlug": "instacart.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "instagram",
+      "services": [
+        "instagram.com"
+      ],
+      "candidateSlug": "instagram.search_users",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "jira",
+      "services": [
+        "atlassian.net"
+      ],
+      "candidateSlug": "jira.get_myself",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "kayak",
+      "services": [
+        "www.kayak.com"
+      ],
+      "candidateSlug": "kayak.search_hotels",
+      "requiredParams": [
+        "destination",
+        "check_in",
+        "check_out"
+      ],
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "leetcode",
+      "services": [
+        "leetcode.com"
+      ],
+      "candidateSlug": "leetcode.get_daily_challenge",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "linear",
+      "services": [
+        "linear.app"
+      ],
+      "candidateSlug": "linear.get_viewer",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "linkedin",
+      "services": [
+        "linkedin.com"
+      ],
+      "candidateSlug": "linkedin.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "lucid",
+      "services": [
+        "lucid.app"
+      ],
+      "candidateSlug": "lucid.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "lyft",
+      "services": [
+        "lyft.com"
+      ],
+      "candidateSlug": "lyft.list_rides",
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "mastodon",
+      "services": [
+        "mastodon.social"
+      ],
+      "candidateSlug": "mastodon.get_status",
+      "requiredParams": [
+        "status_id"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "medium",
+      "services": [
+        "medium.com"
+      ],
+      "candidateSlug": "medium.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "meticulous",
+      "services": [
+        "app.meticulous.ai"
+      ],
+      "candidateSlug": "meticulous.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "minimax",
+      "services": [
+        "agent.minimax.io"
+      ],
+      "candidateSlug": "minimax.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "mongodb",
+      "services": [
+        "cloud.mongodb.com"
+      ],
+      "candidateSlug": "mongodb.list_clusters",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "msword",
+      "services": [
+        "word.cloud.microsoft"
+      ],
+      "candidateSlug": "msword.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "netflix",
+      "services": [
+        "netflix.com"
+      ],
+      "pendingReason": "Catalog policy blocks direct invocation."
+    },
+    {
+      "app": "netlify",
+      "services": [
+        "app.netlify.com"
+      ],
+      "candidateSlug": "netlify.list_accounts",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "newrelic",
+      "services": [
+        "one.newrelic.com"
+      ],
+      "candidateSlug": "newrelic.search_entities",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "notebooklm",
+      "services": [
+        "notebooklm.google.com"
+      ],
+      "candidateSlug": "notebooklm.list_notebooks",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "notion",
+      "services": [
+        "app.notion.com",
+        "notion.so"
+      ],
+      "candidateSlug": "notion.getSpaces",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "npm",
+      "services": [
+        "www.npmjs.com"
+      ],
+      "candidateSlug": "npm.search_packages",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "onenote",
+      "services": [
+        "onenote.cloud.microsoft"
+      ],
+      "candidateSlug": "onenote.list_notebooks",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "onlyfans",
+      "services": [
+        "onlyfans.com"
+      ],
+      "pendingReason": "Catalog policy blocks direct invocation."
+    },
+    {
+      "app": "opentable",
+      "services": [
+        "www.opentable.com"
+      ],
+      "candidateSlug": "opentable.list_reservations",
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "outlook",
+      "services": [
+        "outlook.cloud.microsoft"
+      ],
+      "candidateSlug": "outlook.list_folders",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "pandaexpress",
+      "services": [
+        "pandaexpress.com"
+      ],
+      "candidateSlug": "pandaexpress.find_restaurants",
+      "requiredParams": [
+        "latitude",
+        "longitude"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "pinterest",
+      "services": [
+        "pinterest.com"
+      ],
+      "candidateSlug": "pinterest.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "posthog",
+      "services": [
+        "us.posthog.com"
+      ],
+      "candidateSlug": "posthog.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "powerpoint",
+      "services": [
+        "powerpoint.cloud.microsoft"
+      ],
+      "candidateSlug": "powerpoint.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "priceline",
+      "services": [
+        "priceline.com"
+      ],
+      "candidateSlug": "priceline.search_airports",
+      "requiredParams": [
+        "keyword"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "reddit",
+      "services": [
+        "www.reddit.com"
+      ],
+      "candidateSlug": "reddit.get_me",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "redfin",
+      "services": [
+        "redfin.com"
+      ],
+      "candidateSlug": "redfin.search_locations",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "retool",
+      "services": [
+        "retool.com"
+      ],
+      "candidateSlug": "retool.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "robinhood",
+      "services": [
+        "robinhood.com"
+      ],
+      "pendingReason": "The direct brokerage read handlers are intentionally inactive under current policy."
+    },
+    {
+      "app": "sentry",
+      "services": [
+        "sentry.io"
+      ],
+      "candidateSlug": "sentry.list_organizations",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "shopify",
+      "services": [
+        "shopify.com"
+      ],
+      "candidateSlug": "shopify.list_products",
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "shortcut",
+      "services": [
+        "app.shortcut.com"
+      ],
+      "candidateSlug": "shortcut.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "slack",
+      "services": [
+        "app.slack.com",
+        "slack.com"
+      ],
+      "candidateSlug": "slack.list_channels",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "snowflake",
+      "services": [
+        "app.snowflake.com"
+      ],
+      "candidateSlug": "snowflake.list_warehouses",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "spotify",
+      "services": [
+        "open.spotify.com"
+      ],
+      "candidateSlug": "spotify.get_available_devices",
+      "pendingReason": "The audit found users may not have a supported session path. Verify access in an authorized tab before running."
+    },
+    {
+      "app": "stackoverflow",
+      "services": [
+        "stackoverflow.com"
+      ],
+      "publicCases": [
+        "stackoverflow-answer"
+      ]
+    },
+    {
+      "app": "starbucks",
+      "services": [
+        "starbucks.com"
+      ],
+      "candidateSlug": "starbucks.find_stores",
+      "requiredParams": [
+        "lat",
+        "lng"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "steam",
+      "services": [
+        "store.steampowered.com"
+      ],
+      "candidateSlug": "steam.get_user_data",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "stripe",
+      "services": [
+        "dashboard.stripe.com"
+      ],
+      "candidateSlug": "stripe.get_account",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "stubhub",
+      "services": [
+        "www.stubhub.com"
+      ],
+      "candidateSlug": "stubhub.search_events",
+      "requiredParams": [
+        "keyword"
+      ],
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "supabase",
+      "services": [
+        "supabase.com"
+      ],
+      "candidateSlug": "supabase.list_projects",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "target",
+      "services": [
+        "target.com"
+      ],
+      "candidateSlug": "target.get_product",
+      "requiredParams": [
+        "tcin"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "teams",
+      "services": [
+        "teams.live.com"
+      ],
+      "candidateSlug": "teams.list_conversations",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "telegram",
+      "services": [
+        "web.telegram.org"
+      ],
+      "candidateSlug": "telegram.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "temporal",
+      "services": [
+        "cloud.temporal.io"
+      ],
+      "candidateSlug": "temporal.count_workflows",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "terraform",
+      "services": [
+        "app.terraform.io"
+      ],
+      "candidateSlug": "terraform.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "threads",
+      "services": [
+        "www.threads.net"
+      ],
+      "candidateSlug": "threads.get_thread",
+      "requiredParams": [
+        "thread_id"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "ticketmaster",
+      "services": [
+        "www.ticketmaster.com"
+      ],
+      "candidateSlug": "ticketmaster.search_events",
+      "requiredParams": [
+        "keyword"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "tiktok",
+      "services": [
+        "tiktok.com"
+      ],
+      "candidateSlug": "tiktok.get_user_profile",
+      "requiredParams": [
+        "username"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "tinder",
+      "services": [
+        "tinder.com"
+      ],
+      "candidateSlug": "tinder.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "todoist",
+      "services": [
+        "app.todoist.com"
+      ],
+      "candidateSlug": "todoist.list_projects",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "tripadvisor",
+      "services": [
+        "tripadvisor.com"
+      ],
+      "candidateSlug": "tripadvisor.get_breadcrumbs",
+      "requiredParams": [
+        "url"
+      ],
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "tumblr",
+      "services": [
+        "tumblr.com"
+      ],
+      "candidateSlug": "tumblr.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "twilio",
+      "services": [
+        "console.twilio.com"
+      ],
+      "candidateSlug": "twilio.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "twitch",
+      "services": [
+        "twitch.tv"
+      ],
+      "candidateSlug": "twitch.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "uber",
+      "services": [
+        "uber.com"
+      ],
+      "candidateSlug": "uber.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "ubereats",
+      "services": [
+        "www.ubereats.com"
+      ],
+      "candidateSlug": "ubereats.list_orders",
+      "pendingReason": "The audit flags this endpoint as unverified. Confirm a supported read path before running."
+    },
+    {
+      "app": "vercel",
+      "services": [
+        "vercel.com"
+      ],
+      "candidateSlug": "vercel.get_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "walmart",
+      "services": [
+        "walmart.com"
+      ],
+      "candidateSlug": "walmart.search_products",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "webflow",
+      "services": [
+        "webflow.com"
+      ],
+      "candidateSlug": "webflow.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "whatsapp",
+      "services": [
+        "web.whatsapp.com"
+      ],
+      "candidateSlug": "whatsapp.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "wikipedia",
+      "services": [
+        "wikipedia.org"
+      ],
+      "publicCases": [
+        "wikipedia-featured",
+        "wikipedia-article-sections"
+      ]
+    },
+    {
+      "app": "x",
+      "services": [
+        "x.com"
+      ],
+      "candidateSlug": "x.get_tweet",
+      "requiredParams": [
+        "tweet_id"
+      ],
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "yelp",
+      "services": [
+        "www.yelp.com"
+      ],
+      "candidateSlug": "yelp.autocomplete",
+      "requiredParams": [
+        "prefix",
+        "location"
+      ],
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "ynab",
+      "services": [
+        "app.ynab.com"
+      ],
+      "candidateSlug": "ynab.get_current_user",
+      "pendingReason": "Review the selected read under the sensitive-origin policy and verify in an authorized tab."
+    },
+    {
+      "app": "youtube",
+      "services": [
+        "youtube.com"
+      ],
+      "candidateSlug": "youtube.search_videos",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "The selected read is discovery-pending in the packaged catalog."
+    },
+    {
+      "app": "ytmusic",
+      "services": [
+        "music.youtube.com"
+      ],
+      "candidateSlug": "ytmusic.search",
+      "requiredParams": [
+        "query"
+      ],
+      "pendingReason": "The selected read is discovery-pending in the packaged catalog."
+    },
+    {
+      "app": "zendesk",
+      "services": [
+        "zendesk.com"
+      ],
+      "candidateSlug": "zendesk.get_current_user",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    },
+    {
+      "app": "zillow",
+      "services": [
+        "zillow.com"
+      ],
+      "candidateSlug": "zillow.search_for_sale",
+      "pendingReason": "Confirm the tab context and expected response in an authorized Chrome session."
+    }
+  ]
+}

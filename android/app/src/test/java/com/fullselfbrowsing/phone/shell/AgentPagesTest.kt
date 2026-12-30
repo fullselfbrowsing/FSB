@@ -22,7 +22,9 @@ class AgentPagesTest {
             "GroupHeading(SettingsCopy.KILL)",
             "SwitchRow(SettingsCopy.VOLUME",
             "GroupHeading(SettingsCopy.APPROVALS)",
-            "MenuRow(SettingsCopy.APPROVAL",
+            "SwitchRow(SettingsCopy.BYPASS,",
+            "MenuRow(SettingsCopy.APPROVAL,",
+            "CardNote(SettingsCopy.APPROVAL_HINT)",
             "GroupHeading(SettingsCopy.LOCKED_PHONE)",
             "SwitchRow(SettingsCopy.WAKE",
             "SwitchRow(SettingsCopy.COVER",
@@ -58,6 +60,31 @@ class AgentPagesTest {
             "openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))"))
         assertEquals("Open accessibility settings", SettingsCopy.OPEN_ACCESSIBILITY)
         assertEquals("Kill", SettingsCopy.KILL)
+    }
+
+    /**
+     * Quick task 261228-03e: Bypass permissions is turned on only by its question's own button, and off at once. What it
+     * leaves blocked is always under it, and what it lets through is said before it is on and for as long as it is.
+     */
+    @Test fun bypassPermissionsIsTurnedOnOnlyThroughItsQuestion() {
+        val agent = body(repoFile("$shell/AgentPages.kt"), "internal fun AgentPage(")
+        val row = agent.substringAfter("SwitchRow(SettingsCopy.BYPASS, phone.bypassPermissions, note = SettingsCopy.BYPASS_NOTE) { on ->")
+            .substringBefore("CardDivider()")
+        assertTrue(row, row.contains("if (on) askingBypass = true"))
+        assertTrue(row, row.contains("else scope.settingsWrite { SettingsWrites.phone(app) { it.copy(bypassPermissions = false) } }"))
+        val asked = agent.substringAfter("if (askingBypass) {")
+        assertTrue(asked, asked.contains(
+            "ConfirmPanel(SettingsCopy.BYPASS_ASK, SettingsCopy.BYPASS_HINT, SettingsCopy.BYPASS_ON, cancel = { askingBypass = false }) {"))
+        assertTrue(asked, asked.contains("scope.settingsWrite { SettingsWrites.phone(app) { it.copy(bypassPermissions = true) } }"))
+        // Nothing else in the app turns it on: no other screen, no tool and no notification.
+        val sources = File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "android/app/src/main/java")
+            .walkTopDown().filter { it.extension == "kt" }
+        assertEquals(listOf("AgentPages.kt"), sources.filter { it.readText().contains("bypassPermissions = true") }.map { it.name }.toList())
+        assertEquals(1, agent.split("bypassPermissions = true").size - 1)
+        // With nothing to approve the timeout waits, faded, and the note is what runs unasked, in the warning's colour.
+        assertTrue(agent.contains("note = { null }, enabled = !phone.bypassPermissions, waits = true) { seconds ->"))
+        assertTrue(agent.contains(
+            "if (phone.bypassPermissions) CardNote(SettingsCopy.BYPASS_HINT, killWarning()) else CardNote(SettingsCopy.APPROVAL_HINT)"))
     }
 
     /**
@@ -122,7 +149,7 @@ class AgentPagesTest {
         assertTrue(agent.contains("val notificationShows = agentNotificationShows()"))
         assertFalse(agent.contains("SettingsCopy.VOLUME_HINT"))
         // Dark is the warning hue; light is the HTML's #a14f04, not the warning hue's #d97706.
-        val warning = body(source, "private fun killWarning(")
+        val warning = body(source, "internal fun killWarning(")
         assertTrue(warning.contains("if (settingsPalette() === SettingsPalette.Dark) warningHue() else SettingsPalette.KILL_WARN_LIGHT"))
         assertEquals("#a14f04", SettingsPalette.KILL_WARN_LIGHT_CSS)
         assertEquals("Kill on Overview always works. Notifications are off, so the notification shows no Kill.",

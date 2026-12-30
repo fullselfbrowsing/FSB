@@ -9,7 +9,7 @@
     "get ordering status in chipotle",
     "check online ordering availability flags in chipotle"
   ],
-  "description": "Get the current online ordering status for Chipotle including delivery, group order, and catering availability flags.",
+  "description": "Get whether Chipotle currently accepts online orders and delivery orders in the US or Canada. The group order and catering flags are always null, because Chipotle's status does not report them.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

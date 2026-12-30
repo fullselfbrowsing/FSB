@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.list_replays",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project ID"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Number of rows to return",
+        "default": 50
+      }
+    },
+    "required": [
+      "project_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetReplaysForProject",
+      "query": "query GetReplaysForProject($projectId: String!, $n: Int!) { replaysForProject(input: { projectId: $projectId, n: $n }) { id commitSha meticulousSha status version createdAt updatedAt isAccurate project { id name organization { name } } parameters { appUrl originalAppUrl } session { id } } }",
+      "variables": {
+        "projectId": "{{project_id}}",
+        "n": "{{count}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'replaysForProject') && type(replaysForProject) == 'array')"
+}

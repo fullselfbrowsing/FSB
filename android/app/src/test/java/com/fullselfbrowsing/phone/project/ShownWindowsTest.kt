@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.project
 
 import android.view.accessibility.AccessibilityWindowInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,6 +67,21 @@ class ShownWindowsTest {
         assertEquals("com.example.ask", ShownWindows.at(listOf(pip, top), 800, 900)?.pkg)
         val magnifier = ShownWindow("com.android.systemui", AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY, 10, Bounds(0, 0, 1080, 2400))
         assertEquals("com.example.mail", ShownWindows.at(listOf(magnifier, top), 10, 10)?.pkg)
+    }
+
+    @Test
+    fun aWindowTakesATouchWhereTheWindowListSaysAndNotWhereItsRootReaches() {
+        // Quick task 261228-prh, measured on Android 15: a keyboard's root starts under the status bar, over the whole app.
+        val keys = Bounds(0, 1499, 1080, 2274)
+        val keyboard = AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        assertTrue(ShownWindows.mayTake(keyboard, keys, 540, 1499))
+        for ((x, y) in listOf(540 to 1498, 540 to 2274, 1080 to 1600, -1 to 1600)) assertFalse("$x, $y", ShownWindows.mayTake(keyboard, keys, x, y))
+        assertFalse(ShownWindows.mayTake(keyboard, null, 540, 1600))
+        // Another app's accessibility overlay can have a button, though it is not the app a touch there is checked for.
+        val overlay = AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+        assertTrue(ShownWindows.mayTake(overlay, keys, 540, 1600))
+        assertNull(ShownWindows.at(listOf(ShownWindow("com.example.menu", overlay, 9, keys)), 540, 1600))
+        assertFalse(ShownWindows.mayTake(AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY, keys, 540, 1600))
     }
 
     @Test

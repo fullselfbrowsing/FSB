@@ -4,15 +4,20 @@
   /**
    * Claude same-origin API head.
    *
-   * Read descriptors execute against Claude's first-party /api paths with
-   * same-origin cookies. Mutations remain guarded fail-closed until live
-   * mutation-body UAT records their exact request shape.
+   * Reads use Claude's first-party /api paths with same-origin cookies. All but the
+   * organization list run in the selected page, for the organization that it has open.
+   * Mutations remain guarded fail-closed until live mutation-body UAT records their
+   * exact request shape.
    */
 
   var ORIGIN = 'https://claude.ai';
   var SERVICE = 'claude.ai';
   var API_BASE = ORIGIN + '/api';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
+  var UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+  // A conversation of 2,447 messages has been measured at 8.1 MB.
+  var MAX_BYTES = 16 * 1024 * 1024;
+  var START_QUERY = '?statsig_hashing_algorithm=djb2';
 
   var EMPTY_PARAMS = schema({}, []);
   var CONVERSATION_PARAMS = schema({
@@ -80,15 +85,6 @@
     return value === undefined || value === null ? '' : String(value);
   }
 
-  function bool(value) {
-    return value === true;
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
   function list(value) {
     return Array.isArray(value) ? value : [];
   }
@@ -97,28 +93,9 @@
     return !!value && typeof value === 'object' && !Array.isArray(value);
   }
 
-  function hasOwn(obj, key) {
-    return isObject(obj) && Object.prototype.hasOwnProperty.call(obj, key);
-  }
-
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      var key = pairs[i][0];
-      var value = pairs[i][1];
-      if (value === undefined || value === null || value === '') { continue; }
-      parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function apiSpec(path, pairs) {
+  function apiSpec(path) {
     return {
-      url: API_BASE + path + buildQuery(pairs || []),
+      url: API_BASE + path,
       method: 'GET',
       headers: { 'Accept': 'application/json' },
       body: null,
@@ -153,11 +130,11 @@
     );
   }
 
-  async function callApi(slug, ctx, path, pairs) {
+  async function callApi(slug, ctx, path) {
     if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
       return fallback(slug, 'claude-execute-bound-spec-unavailable');
     }
-    var result = await ctx.executeBoundSpec(apiSpec(path, pairs || []), ctx.tabId);
+    var result = await ctx.executeBoundSpec(apiSpec(path), ctx.tabId);
     if (resultFailed(result)) { return fallback(slug, 'claude-http-error'); }
     var data = parseData(result);
     if (data === null || data === undefined || errorEnvelope(data)) {
@@ -186,109 +163,130 @@
     };
   }
 
-  function mapAccount(a) {
-    a = a || {};
-    return {
-      uuid: str(a.uuid),
-      email_address: str(a.email_address),
-      full_name: a.full_name === undefined ? null : a.full_name,
-      display_name: a.display_name === undefined ? null : a.display_name,
-      created_at: str(a.created_at),
-      is_verified: bool(a.is_verified)
-    };
-  }
+  // Runs in the selected page from its source text, so it uses nothing declared outside it.
+  async function readOrganizationInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    // claude.ai names the organization the user works in here. The cookie is absent when signed out.
+    var organization = kit.cookie('lastActiveOrg').toLowerCase();
+    if (!organization) { return kit.failure('claude-signed-out', 'RECIPE_LOGGED_OUT'); }
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(organization)) { return kit.failure('claude-organization-unknown'); }
 
-  function mapConversation(c) {
-    c = c || {};
-    return {
-      uuid: str(c.uuid),
-      name: str(c.name),
-      summary: str(c.summary),
-      model: str(c.model),
-      created_at: str(c.created_at),
-      updated_at: str(c.updated_at),
-      is_starred: bool(c.is_starred),
-      project_uuid: c.project_uuid === undefined ? null : c.project_uuid
-    };
-  }
+    // All tabs share the cookie. The page's latest request shows which organization this tab has open now.
+    var opened = performance.getEntriesByType('resource').map(function (entry) {
+      return /^https:\/\/claude\.ai\/(?:edge-)?api\/(?:organizations|bootstrap)\/([0-9a-f-]{36})(?:[/?]|$)/.exec(entry.name);
+    }).filter(Boolean).pop();
+    if (opened && opened[1] !== organization) { return kit.failure('claude-tab-organization-differs'); }
 
-  function mapMessage(m) {
-    m = m || {};
-    var content = list(m.content);
-    var text = str(m.text);
-    if (!text) {
-      for (var i = 0; i < content.length; i++) {
-        if (content[i] && content[i].type === 'text') {
-          text = str(content[i].text);
-          break;
-        }
-      }
+    var response = await kit.fetchJson(request.url.replace('{organization}', organization));
+    if (!response.success) {
+      return request.id && (response.status === 404 || response.status === 410) ? kit.failure('claude-item-unavailable') : response;
     }
-    return {
-      uuid: str(m.uuid),
-      text: text,
-      sender: str(m.sender),
-      index: num(m.index),
-      created_at: str(m.created_at),
-      parent_message_uuid: str(m.parent_message_uuid)
-    };
+    var data = response.data || {};
+
+    function text(value) { return value === undefined || value === null ? '' : String(value); }
+    function count(value) { return Number.isFinite(value) ? value : null; }
+    function nullable(value) { return value === undefined ? null : value; }
+    function isRecord(value) { return kit.isObject(value) && typeof value.uuid === 'string' && !!value.uuid; }
+    function areRecords(value) { return Array.isArray(value) && value.every(isRecord); }
+    function done(result) { return { success: true, status: response.status, data: result }; }
+
+    function conversation(item) {
+      return {
+        uuid: item.uuid, name: text(item.name), summary: text(item.summary), model: text(item.model),
+        created_at: text(item.created_at), updated_at: text(item.updated_at), is_starred: item.is_starred === true,
+        project_uuid: item.project_uuid || (item.project && item.project.uuid) || null
+      };
+    }
+
+    function message(item) {
+      // A reply that used tools has several text blocks. Its own text field is usually empty.
+      var blocks = Array.isArray(item.content) ? item.content : [];
+      return {
+        uuid: item.uuid,
+        text: text(item.text) || blocks.filter(function (block) { return block && block.type === 'text'; })
+          .map(function (block) { return text(block.text); }).join('\n\n'),
+        sender: text(item.sender), index: count(item.index), created_at: text(item.created_at),
+        parent_message_uuid: text(item.parent_message_uuid)
+      };
+    }
+
+    function project(item) {
+      return {
+        uuid: item.uuid, name: text(item.name), description: text(item.description),
+        is_private: item.is_private === true, is_starred: item.is_starred === true,
+        created_at: text(item.created_at), updated_at: text(item.updated_at), archived_at: nullable(item.archived_at),
+        docs_count: count(item.docs_count), files_count: count(item.files_count)
+      };
+    }
+
+    if (request.id && data.uuid !== request.id) { return kit.failure('claude-item-mismatch'); }
+    if (request.action === 'list_conversations') {
+      // Without the flag a list that was cut off would look complete.
+      if (!areRecords(data.data) || typeof data.has_more !== 'boolean') { return kit.failure('claude-conversations-shape-mismatch'); }
+      return done({ conversations: data.data.map(conversation), has_more: data.has_more });
+    }
+    if (request.action === 'get_conversation') {
+      if (!areRecords(data.chat_messages)) { return kit.failure('claude-conversation-shape-mismatch'); }
+      return done(Object.assign(conversation(data), { messages: data.chat_messages.map(message) }));
+    }
+    if (request.action === 'list_projects') {
+      return areRecords(data) ? done({ projects: data.map(project) }) : kit.failure('claude-projects-shape-mismatch');
+    }
+    if (request.action === 'get_project') { return done({ project: project(data) }); }
+
+    // The remaining reads use the start-up data. It must describe a member of the requested organization.
+    var account = data.account;
+    var membership = isRecord(account) && Array.isArray(account.memberships) && account.memberships.find(function (item) {
+      return item && item.organization && item.organization.uuid === organization;
+    });
+    if (!membership) { return kit.failure('claude-account-mismatch'); }
+    if (request.action === 'get_current_user') {
+      return done({ account: {
+        uuid: account.uuid, email_address: text(account.email_address), full_name: nullable(account.full_name),
+        display_name: nullable(account.display_name), created_at: text(account.created_at), is_verified: account.is_verified === true
+      } });
+    }
+
+    // The model picker reads model_selector_config, one list per surface. The older list misses newer models.
+    var configured = Array.isArray(data.model_selector_config)
+      ? data.model_selector_config.flatMap(function (surface) { return surface && Array.isArray(surface.models) ? surface.models : []; })
+      : membership.organization.claude_ai_bootstrap_models_config;
+    var models = new Map();
+    (Array.isArray(configured) ? configured : []).forEach(function (item) {
+      var id = item && (item.id || item.model);
+      if (!id || models.has(id) || item.disabled === true || item.disabled_reason || item.inactive === true) { return; }
+      models.set(id, { model: text(id), name: text(item.name), description: text(item.description) });
+    });
+    return models.size ? done({ models: Array.from(models.values()) }) : kit.failure('claude-models-missing');
   }
 
-  function mapProject(p) {
-    p = p || {};
-    return {
-      uuid: str(p.uuid),
-      name: str(p.name),
-      description: str(p.description),
-      is_private: bool(p.is_private),
-      is_starred: bool(p.is_starred),
-      created_at: str(p.created_at),
-      updated_at: str(p.updated_at),
-      archived_at: p.archived_at === undefined ? null : p.archived_at,
-      docs_count: num(p.docs_count),
-      files_count: num(p.files_count)
-    };
-  }
-
-  function mapModel(m) {
-    m = m || {};
-    return {
-      model: str(m.model),
-      name: str(m.name),
-      description: str(m.description)
-    };
-  }
-
-  async function getOrganizations(slug, ctx) {
-    var api = await callApi(slug, ctx, '/organizations', []);
-    if (!api || api.success === false) { return api; }
-    if (!Array.isArray(api.data)) { return fallback(slug, 'claude-organizations-shape-mismatch'); }
-    return api;
-  }
-
-  async function getOrgId(slug, ctx) {
-    var api = await getOrganizations(slug, ctx);
-    if (!api || api.success === false) { return api; }
-    var orgs = list(api.data);
-    var first = orgs.length ? orgs[0] : null;
-    if (!first || !first.uuid) { return fallback(slug, 'claude-organization-missing'); }
-    return { success: true, orgId: str(first.uuid) };
-  }
-
-  async function callOrgApi(slug, ctx, path, pairs) {
-    var org = await getOrgId(slug, ctx);
-    if (!org || org.success === false) { return org; }
-    return callApi(slug, ctx, '/organizations/' + encodeSegment(org.orgId) + path, pairs || []);
-  }
-
-  function readHandler(slug, params, reader) {
+  // The first "*" of the route is the organization, which only the page fills in. A second one is the requested ID.
+  function organizationRead(action, params, route, query) {
+    var idField = params.required && params.required[0];
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      boundRead: {
+        requests: [{ method: 'GET', origin: ORIGIN, path: route }],
+        maxBytes: MAX_BYTES,
+        execute: function(args, ctx) {
+          var id = idField ? String(args[idField]).toLowerCase() : '';
+          if (idField && !UUID.test(id)) { return ctx.failure('invalid-claude-uuid', 'RECIPE_SCHEMA_INVALID'); }
+          return ctx.runInPage(readOrganizationInPage, {
+            action: action, id: id,
+            url: ORIGIN + route.replace('*', '{organization}').replace('*', id) + query
+          });
+        }
+      },
       async handle(args, ctx) {
-        return reader(args || {}, ctx, slug);
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback('claude.' + action, 'claude-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'claude', action: action, args: args || {}
+        }, ctx.tabId);
       }
     };
   }
@@ -306,70 +304,29 @@
   }
 
   var handlers = {
-    'claude.list_organizations': readHandler('claude.list_organizations', EMPTY_PARAMS, async function(_args, ctx, slug) {
-      var api = await getOrganizations(slug, ctx);
-      if (!api || api.success === false) { return api; }
-      return withData(api.result, { organizations: api.data.map(mapOrganization) });
-    }),
-    'claude.get_current_user': readHandler('claude.get_current_user', EMPTY_PARAMS, async function(_args, ctx, slug) {
-      var org = await getOrgId(slug, ctx);
-      if (!org || org.success === false) { return org; }
-      var api = await callApi(slug, ctx, '/bootstrap/' + encodeSegment(org.orgId) + '/app_start', []);
-      if (!api || api.success === false) { return api; }
-      if (!isObject(api.data.account)) { return fallback(slug, 'claude-account-shape-mismatch'); }
-      return withData(api.result, { account: mapAccount(api.data.account) });
-    }),
-    'claude.list_models': readHandler('claude.list_models', EMPTY_PARAMS, async function(_args, ctx, slug) {
-      var org = await getOrgId(slug, ctx);
-      if (!org || org.success === false) { return org; }
-      var api = await callApi(slug, ctx, '/bootstrap/' + encodeSegment(org.orgId) + '/app_start', []);
-      if (!api || api.success === false) { return api; }
-      var memberships = list(api.data.account && api.data.account.memberships);
-      var membership = null;
-      for (var i = 0; i < memberships.length; i++) {
-        var candidate = memberships[i];
-        if (candidate && candidate.organization && candidate.organization.uuid === org.orgId) {
-          membership = candidate;
-          break;
-        }
+    'claude.list_organizations': {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: EMPTY_PARAMS,
+      async handle(_args, ctx) {
+        var slug = 'claude.list_organizations';
+        var api = await callApi(slug, ctx, '/organizations');
+        if (!api || api.success === false) { return api; }
+        if (!Array.isArray(api.data)) { return fallback(slug, 'claude-organizations-shape-mismatch'); }
+        return withData(api.result, { organizations: api.data.map(mapOrganization) });
       }
-      if (!membership) { membership = memberships[0] || null; }
-      var models = list(membership && membership.organization && membership.organization.claude_ai_bootstrap_models_config);
-      return withData(api.result, { models: models.map(mapModel) });
-    }),
-    'claude.list_conversations': readHandler('claude.list_conversations', EMPTY_PARAMS, async function(_args, ctx, slug) {
-      var api = await callOrgApi(slug, ctx, '/chat_conversations', []);
-      if (!api || api.success === false) { return api; }
-      if (!Array.isArray(api.data)) { return fallback(slug, 'claude-conversations-shape-mismatch'); }
-      return withData(api.result, { conversations: api.data.map(mapConversation) });
-    }),
-    'claude.get_conversation': readHandler('claude.get_conversation', CONVERSATION_PARAMS, async function(args, ctx, slug) {
-      var api = await callOrgApi(slug, ctx, '/chat_conversations/' + encodeSegment(args.conversation_uuid), [
-        ['tree', 'True'],
-        ['rendering_mode', 'messages']
-      ]);
-      if (!api || api.success === false) { return api; }
-      if (!isObject(api.data) || !hasOwn(api.data, 'uuid')) {
-        return fallback(slug, 'claude-conversation-shape-mismatch');
-      }
-      var base = mapConversation(api.data);
-      base.messages = list(api.data.chat_messages).map(mapMessage);
-      return withData(api.result, base);
-    }),
-    'claude.list_projects': readHandler('claude.list_projects', EMPTY_PARAMS, async function(_args, ctx, slug) {
-      var api = await callOrgApi(slug, ctx, '/projects', []);
-      if (!api || api.success === false) { return api; }
-      if (!Array.isArray(api.data)) { return fallback(slug, 'claude-projects-shape-mismatch'); }
-      return withData(api.result, { projects: api.data.map(mapProject) });
-    }),
-    'claude.get_project': readHandler('claude.get_project', PROJECT_PARAMS, async function(args, ctx, slug) {
-      var api = await callOrgApi(slug, ctx, '/projects/' + encodeSegment(args.project_uuid), []);
-      if (!api || api.success === false) { return api; }
-      if (!isObject(api.data) || !hasOwn(api.data, 'uuid')) {
-        return fallback(slug, 'claude-project-shape-mismatch');
-      }
-      return withData(api.result, { project: mapProject(api.data) });
-    }),
+    },
+    'claude.get_current_user': organizationRead('get_current_user', EMPTY_PARAMS, '/api/bootstrap/*/app_start', START_QUERY),
+    'claude.list_models': organizationRead('list_models', EMPTY_PARAMS, '/api/bootstrap/*/app_start', START_QUERY),
+    // One request with this limit returns the whole conversation list; the answer says when it does not.
+    'claude.list_conversations': organizationRead('list_conversations', EMPTY_PARAMS,
+      '/api/organizations/*/chat_conversations_v2', '?limit=10000&offset=0'),
+    // As when claude.ai opens a conversation, the strong read includes a message that was just sent.
+    'claude.get_conversation': organizationRead('get_conversation', CONVERSATION_PARAMS,
+      '/api/organizations/*/chat_conversations/*', '?tree=True&rendering_mode=messages&render_all_tools=true&consistency=strong'),
+    'claude.list_projects': organizationRead('list_projects', EMPTY_PARAMS, '/api/organizations/*/projects', ''),
+    'claude.get_project': organizationRead('get_project', PROJECT_PARAMS, '/api/organizations/*/projects/*', ''),
 
     'claude.create_conversation': guarded('claude.create_conversation', CREATE_CONVERSATION_PARAMS, 'write', 'unverified-claude-create-conversation-mutation'),
     'claude.create_project': guarded('claude.create_project', CREATE_PROJECT_PARAMS, 'write', 'unverified-claude-create-project-mutation'),

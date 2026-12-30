@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.get_instance",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "zone": {
+        "type": "string"
+      },
+      "instance_name": {
+        "type": "string"
+      },
+      "project_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "zone",
+      "instance_name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "get_instance"
+  }
+}

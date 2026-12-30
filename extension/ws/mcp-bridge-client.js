@@ -190,6 +190,44 @@ function isPlainMcpClientInventory(value) {
     && Object.prototype.toString.call(value) === '[object Object]';
 }
 
+// The browser's own sentences for a script it never sent to the page, matched
+// by their fixed start; the id or URL inside is never read. The first set is a
+// page that cannot take a script now: a browser error page, or a frame or tab
+// that is not there or not ready. The second is a page no extension may script
+// (chrome://, the Web Store, a site the user or a policy keeps extensions
+// off). The last ones in each are Safari's. "Frame with ID 0 was removed." is
+// in neither: Chrome also says it of a page that went away with the script
+// already running in it.
+const EXECUTE_JS_PAGE_UNAVAILABLE_ERRORS = /^(?:Frame with ID -?\d+ (?:is showing error page|is not ready)|No frame with ID: |No tab with id: |Failed to execute script\.$|Invalid call to scripting\.executeScript\(\)\. (?:Tab not found|Could not execute script on this tab))/;
+const EXECUTE_JS_RESTRICTED_PAGE_ERRORS = /^(?:Cannot access |The extensions gallery cannot be scripted|The New Tab Page cannot be scripted|This page cannot be scripted|Failed to execute script\. Extension does not have access |Invalid call to scripting\.executeScript\(\)\. This extension does not have access )/;
+
+/**
+ * The code of an execute_js call whose injection the browser refused or lost.
+ * An error of the script itself never comes this way: the page function
+ * catches it and returns it as its result.
+ * @param {string} message - the browser's error message
+ * @returns {string} one of three fixed codes, never any part of the message
+ */
+function executeJsInjectionFailureCode(message) {
+  const text = typeof message === 'string' ? message : '';
+  if (EXECUTE_JS_PAGE_UNAVAILABLE_ERRORS.test(text)) return 'EXECUTE_JS_PAGE_UNAVAILABLE';
+  if (EXECUTE_JS_RESTRICTED_PAGE_ERRORS.test(text)) return 'restricted_active_tab';
+  return 'EXECUTE_JS_NO_RESULT';
+}
+
+// The next step after each kind of failure. fsb-mcp-server hands it to the
+// agent as it is.
+const EXECUTE_JS_FAILURE_HINTS = {
+  EXECUTE_JS_SCRIPT_ERROR: 'Fix the script, then run it again. Anything it did before the error stays done.',
+  EXECUTE_JS_PAGE_UNAVAILABLE: 'Navigate the tab, or wait until its page has loaded, then run it again. If the tab is gone, call list_tabs.',
+  EXECUTE_JS_NO_RESULT: 'Read the page with read_page before you run it again, because the script may have run. If the tab is gone, call list_tabs.'
+};
+
+function withExecuteJsHint(result) {
+  const hint = result && EXECUTE_JS_FAILURE_HINTS[result.errorCode];
+  return hint ? { ...result, recoveryHint: hint } : result;
+}
+
 class MCPBridgeClient {
   constructor(options = {}) {
     this._ws = null;
@@ -3056,8 +3094,14 @@ class MCPBridgeClient {
       throw new Error('execute_js requires a "code" parameter (string)');
     }
 
+    // A failure names its kind in errorCode: the script's own error
+    // (EXECUTE_JS_SCRIPT_ERROR), a page that cannot run one
+    // (EXECUTE_JS_PAGE_UNAVAILABLE, restricted_active_tab,
+    // EXECUTE_JS_BLOCKED_BY_CSP), a disabled control (TARGET_DISABLED), or no
+    // answer for another reason (EXECUTE_JS_NO_RESULT). Only a run whose
+    // outcome is unknown has none (background/cdp-tools.js evaluateExecuteJsWithDebugger).
     if (typeof fsbRunGuardedPageScript !== 'function') {
-      return { success: false, tool: 'execute_js', error: 'execute_js is unavailable: the page-script runner did not load' };
+      return withExecuteJsHint({ success: false, tool: 'execute_js', errorCode: 'EXECUTE_JS_NO_RESULT', error: 'execute_js is unavailable: the page-script runner did not load' });
     }
 
     try {
@@ -3072,32 +3116,48 @@ class MCPBridgeClient {
 
       // chrome.scripting.executeScript returns an array of InjectionResult
       const injectionResult = results && results[0];
-      if (!injectionResult) {
-        return { success: false, error: 'No result from script execution' };
+      const resultValue = injectionResult && injectionResult.result;
+      if (!resultValue) {
+        // The page function always answers with an object, so it did not
+        // finish. Safari says why beside the empty result, where Chrome mostly
+        // rejects. Chrome says nothing of a site it blocks JavaScript on.
+        const reason = injectionResult && injectionResult.error;
+        if (typeof reason === 'string' && reason) throw new Error(reason);
+        return withExecuteJsHint({ success: false, errorCode: 'EXECUTE_JS_NO_RESULT', error: 'No result from script execution. The browser may block JavaScript on this site.' });
       }
-
-      const resultValue = injectionResult.result;
-      if (resultValue && resultValue.blockedByPolicy) {
+      if (resultValue.blockedByPolicy) {
         return this._executeJsPastPagePolicy(tab, code, resultValue.error, routeParams);
       }
-      if (resultValue && Array.isArray(resultValue.blocked) && resultValue.blocked.length > 0) {
+      if (Array.isArray(resultValue.blocked) && resultValue.blocked.length > 0) {
         return blockedPageScriptResult(resultValue);
       }
-      if (resultValue && resultValue.error) {
-        return { success: false, error: resultValue.error };
+      if (resultValue.error) {
+        // The code threw or did not compile. Its message is passed on as it is.
+        return withExecuteJsHint({ success: false, errorCode: 'EXECUTE_JS_SCRIPT_ERROR', error: resultValue.error });
       }
 
       return {
         success: true,
-        result: resultValue ? resultValue.value : 'undefined',
+        result: resultValue.value,
         tool: 'execute_js',
       };
     } catch (err) {
-      // chrome.scripting.executeScript can throw for restricted pages (chrome://, etc.)
-      return {
+      // The browser refused or lost the injection, or FSB itself failed.
+      const message = (err && err.message) || String(err);
+      const failure = {
         success: false,
-        error: `execute_js failed: ${err.message || String(err)}`,
+        errorCode: executeJsInjectionFailureCode(message),
+        error: `execute_js failed: ${message}`,
       };
+      if (failure.errorCode === 'restricted_active_tab') {
+        // The page a restricted-page result names (buildRestrictedMcpResponse).
+        let currentUrl = '';
+        try { currentUrl = (await chrome.tabs.get(tab.id)).url || ''; } catch (_e) { /* the tab is gone */ }
+        failure.currentUrl = currentUrl;
+        failure.pageType = typeof getPageTypeDescriptionForMcp === 'function'
+          ? getPageTypeDescriptionForMcp(currentUrl) : 'Restricted page';
+      }
+      return withExecuteJsHint(failure);
     }
   }
 
@@ -3121,7 +3181,7 @@ class MCPBridgeClient {
     let reason = pageError;
     if (viaDebugger) {
       try {
-        return await globalThis.evaluateExecuteJsWithDebugger(tab.id, code);
+        return withExecuteJsHint(await globalThis.evaluateExecuteJsWithDebugger(tab.id, code));
       } catch (error) {
         // Thrown only before the code could run (no lease, no debugger).
         reason = `${pageError} Running it through the debugger failed too: ${(error && error.message) || String(error)}`;

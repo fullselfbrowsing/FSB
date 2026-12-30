@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.get_resource",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "resource_id": {
+        "type": "string",
+        "description": "Full Azure resource ID"
+      },
+      "api_version": {
+        "type": "string",
+        "description": "API version for the resource provider"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "resource_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "get_resource"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "newrelic.get_organization",
+  "origin": "https://one.newrelic.com",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
+      "newrelic-requesting-services": "platform|nr1-ui",
+      "X-Requested-With": "XMLHttpRequest"
+    },
+    "graphql": {
+      "operationName": "NewRelicOrganization",
+      "query": "query NewRelicOrganization { actor { organization { id name } } }"
+    }
+  },
+  "extract": "data",
+  "expectedShape": "(type(actor.organization) == 'object') || `null`"
+}

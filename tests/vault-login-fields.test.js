@@ -178,6 +178,19 @@ async function scans() {
     check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'parts', 'Vietnamese day, month and year selects under one "' + label + '" label');
   }
   {
+    const p = page('<form><label for="k">Medlemsnummer</label><input id="k"><label for="b">Fødselsdato</label><input id="b" placeholder="DD.MM.ÅÅÅÅ"><button>Logg inn</button></form>', { lang: 'en' });
+    check((await p.scan()).fields[1].format === 'DD.MM.YYYY', 'a Norwegian DD.MM.ÅÅÅÅ hint gives the date format');
+    const q = page('<form><label for="k">Medlemsnummer</label><input id="k"><fieldset><legend>Fødselsdato</legend><select aria-label="Dag"><option>1</option></select><select aria-label="Måned"><option>1</option></select><select aria-label="År"><option>1980</option></select></fieldset><button>Logg inn</button></form>');
+    const scan = await q.scan();
+    check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'parts', 'Norwegian day, month and year selects are one date of birth');
+  }
+  {
+    // "Kode på 6 siffer" gives the length of the code, not a place in it.
+    const p = page('<form><p>Skriv inn koden på 6 siffer</p><div>' + '<input maxlength="1">'.repeat(6) + '</div></form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'code' && scan.fields[0].split === 6, 'a Norwegian six-digit code in split boxes is one code');
+  }
+  {
     const p = page('<form><p>Enter characters from your memorable information</p><label for="a">Character 2</label><select id="a"><option>a</option></select><label for="b">Character 5</label><select id="b"></select><label for="c">Character 7</label><select id="c"></select></form>');
     const scan = await p.scan();
     check(scan.fields.length === 0 && scan.needsPerson.indexOf('partial_characters') >= 0, 'characters picked by position are the user\'s step, never filled');
@@ -300,6 +313,16 @@ async function scans() {
     // Capital Đ has no decomposition, so it folds to d by hand.
     ['vi', '<form><label for="u">TÊN ĐĂNG NHẬP</label><input id="u"><label for="s">Mã PIN</label><input id="s" type="password"><button>ĐĂNG NHẬP</button></form>', 'username,pin'],
     ['vi', '<form><label for="t">Số căn cước công dân</label><input id="t"><label for="b">Ngày sinh</label><input id="b"><label for="p">Mật khẩu</label><input id="p" type="password"><button>Tiếp tục</button></form>', 'identifier,birthdate,password'],
+    ['nb', '<form><label for="k">Kundenummer</label><input id="k"><label for="u">Brukernavn</label><input id="u"><label for="p">Passord</label><input id="p" type="password"><label for="c">Postnummer</label><input id="c"><button>Logg inn</button></form>', 'identifier,username,password,postcode'],
+    // ø does not decompose either, so it folds to o by hand.
+    ['nb', '<form><label for="t">Fødselsnummer (11 siffer)</label><input id="t"><label for="p">PIN-kode</label><input id="p" type="password"><button>LOGG PÅ</button></form>', 'identifier,pin'],
+    ['nb', '<form><label for="m">Medlemsnr.</label><input id="m"><label for="b">FØDSELSDATO</label><input id="b"><label for="p">Passord</label><input id="p" type="password"><button>Fortsett</button></form>', 'identifier,birthdate,password'],
+    ['nb', '<form><label for="u">E-postadressen din</label><input id="u"><label for="p">Passord</label><input id="p" type="password"><button>Neste</button></form>', 'username,password'],
+    ['nb', '<form><label for="u">Brukernavn</label><input id="u"><input id="c" type="password" aria-label="Engangspassord"><button>Bekreft</button></form>', 'username,code'],
+    ['nb', '<form><label for="u">Brukernavn</label><input id="u"><label for="p">Passord Glemt passord?</label><input id="p" type="password"><button>Logg på</button></form>', 'username,password'],
+    ['nb', '<form><label for="u">Brukernavn</label><input id="u"><label for="a">Sikkerhetsspørsmål: Hva het det første kjæledyret ditt</label><input id="a"><button>Logg på</button></form>', 'username,answer'],
+    // "Postnummer" is a customer number at German DHL.
+    ['de', '<form><label for="u">E-Mail oder Postnummer</label><input id="u"><label for="p">Passwort</label><input id="p" type="password"><button>Anmelden</button></form>', 'username,password'],
     ['ru', '<form><label for="k">Номер клиента</label><input id="k"><label for="p">ПИН-код</label><input id="p" type="password"><button>Войти</button></form>', 'identifier,pin'],
     ['zh-CN', '<form><label for="k">客户号</label><input id="k"><label for="p">密码</label><input id="p" type="password"><button>登录</button></form>', 'identifier,password'],
     ['zh-TW', '<form><label for="k">客戶編號</label><input id="k"><label for="p">密碼</label><input id="p" type="password"><button>登入</button></form>', 'identifier,password'],

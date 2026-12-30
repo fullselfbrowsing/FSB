@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "whatsapp.list_contacts",
+  "origin": "https://web.whatsapp.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Maximum number of contacts to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "whatsapp",
+    "action": "list_contacts"
+  }
+}

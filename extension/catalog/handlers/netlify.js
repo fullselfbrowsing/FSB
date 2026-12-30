@@ -201,6 +201,25 @@
     };
   }
 
+  function environmentMetadataRead(action, params) {
+    return {
+      tier: 'T1a',
+      origin: NETLIFY_ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
+            slug: 'netlify.' + action, reason: 'netlify-page-read-primitive-unavailable', fellBackToDom: true
+          });
+        }
+        return ctx.executeBoundPageRead({
+          origin: NETLIFY_ORIGIN, namespace: 'netlify', action: action, args: args || {}
+        }, ctx.tabId);
+      }
+    };
+  }
+
   function guardedWrite(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
@@ -238,11 +257,7 @@
     'netlify.get_dns_zone': readHandler('netlify.get_dns_zone', ZONE_ID_PARAMS, function(a) {
       return '/dns_zones/' + encodeSegment(a.zone_id);
     }, null, 'object'),
-    'netlify.get_env_var': readHandler('netlify.get_env_var', GET_ENV_VAR_PARAMS, function(a) {
-      return '/accounts/' + encodeSegment(a.account_id) + '/env/' + encodeSegment(a.key);
-    }, function(a) {
-      return [['site_id', a.site_id]];
-    }, 'object'),
+    'netlify.get_env_var': environmentMetadataRead('get_env_var', GET_ENV_VAR_PARAMS),
     'netlify.get_member': readHandler('netlify.get_member', GET_MEMBER_PARAMS, function(a) {
       return '/' + encodeSegment(a.account_slug) + '/members/' + encodeSegment(a.member_id);
     }, null, 'object'),
@@ -279,11 +294,7 @@
     }, function(a) {
       return [['account_slug', a.account_slug]];
     }, 'array'),
-    'netlify.list_env_vars': readHandler('netlify.list_env_vars', LIST_ENV_VARS_PARAMS, function(a) {
-      return '/accounts/' + encodeSegment(a.account_id) + '/env';
-    }, function(a) {
-      return [['site_id', a.site_id]];
-    }, 'array'),
+    'netlify.list_env_vars': environmentMetadataRead('list_env_vars', LIST_ENV_VARS_PARAMS),
     'netlify.list_form_submissions': readHandler('netlify.list_form_submissions', FORM_PAGING_PARAMS, function(a) {
       return '/forms/' + encodeSegment(a.form_id) + '/submissions';
     }, pagingPairs, 'array'),

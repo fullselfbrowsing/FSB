@@ -12,17 +12,22 @@
 
   var PANDAEXPRESS_ORIGIN = 'https://www.pandaexpress.com';
   var PANDAEXPRESS_SERVICE = 'pandaexpress.com';
+  var RESTAURANT_BY_SLUG = '/restaurants/byslug/{{slug}}';
+  var RESTAURANT_BY_REF = '/restaurants/byref/{{ext_ref}}';
+  var DEFAULT_RADIUS = 10;
+  var DEFAULT_LIMIT = 10;
   var INT_LIMIT = 9007199254740991;
 
   var FIND_RESTAURANTS_PARAMS = schema({
     latitude: { type: 'number', description: 'Latitude coordinate of the search center' },
     longitude: { type: 'number', description: 'Longitude coordinate of the search center' },
-    radius: { type: 'number', description: 'Search radius in miles (default 10)' },
+    radius: { type: 'number', description: 'Search radius in miles (default 10)', default: DEFAULT_RADIUS },
     limit: {
       type: 'integer',
       minimum: -INT_LIMIT,
       maximum: INT_LIMIT,
-      description: 'Maximum number of results (default 10)'
+      description: 'Maximum number of results (default 10)',
+      default: DEFAULT_LIMIT
     }
   }, ['latitude', 'longitude']);
   var GET_RESTAURANT_PARAMS = schema({
@@ -213,29 +218,41 @@
     };
   }
 
-  async function callOlo(slug, spec, ctx, parser) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'pandaexpress-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(spec, ctx.tabId);
-    var data = responseData(res, slug);
+  function decodeOlo(result, slug, parser) {
+    var data = responseData(result, slug);
     if (!data || data.success === false) { return data; }
     var parsed = parser(data);
     if (!parsed) { return fallback(slug, 'pandaexpress-public-olo-shape-mismatch'); }
     return { success: true, data: parsed };
   }
 
-  function readHandler(slug, params, specFn, parser) {
+  function readHandler(slug, params, specFn, parser, endpoint, query, alternateEndpoint) {
     return {
       tier: 'T1a',
       origin: PANDAEXPRESS_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      responseContract: Object.freeze({
+        kind: 'pandaexpress-olo',
+        endpoint: endpoint,
+        query: Object.freeze(query || {}),
+        alternateEndpoint: alternateEndpoint,
+        emptyAsMissing: alternateEndpoint ? Object.freeze(['slug', 'ext_ref']) : undefined,
+        decode: function (result) {
+          if (result.data && result.data.success === false) {
+            return fallback(slug, 'pandaexpress-public-olo-request-failed');
+          }
+          return decodeOlo(result, slug, parser);
+        }
+      }),
       async handle(args, ctx) {
         var a = args || {};
         var spec = specFn(a);
         if (!spec) { return fallback(slug, 'pandaexpress-required-input-missing'); }
-        return callOlo(slug, spec, ctx, parser);
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'pandaexpress-execute-bound-spec-unavailable');
+        }
+        return decodeOlo(await ctx.executeBoundSpec(spec, ctx.tabId), slug, parser);
       }
     };
   }
@@ -249,21 +266,23 @@
         return oloSpec('/restaurants/near', [
           ['lat', a.latitude],
           ['long', a.longitude],
-          ['radius', a.radius === undefined ? 10 : a.radius],
-          ['limit', a.limit === undefined ? 10 : a.limit]
+          ['radius', a.radius === undefined ? DEFAULT_RADIUS : a.radius],
+          ['limit', a.limit === undefined ? DEFAULT_LIMIT : a.limit]
         ]);
       },
       function (data) {
         if (!isObject(data) || !Array.isArray(data.restaurants)) { return null; }
         return { restaurants: data.restaurants.map(mapRestaurant) };
-      }
+      },
+      '/restaurants/near',
+      { lat: '{{latitude}}', long: '{{longitude}}', radius: '{{radius}}', limit: '{{limit}}' }
     ),
     'pandaexpress.get_restaurant': readHandler(
       'pandaexpress.get_restaurant',
       GET_RESTAURANT_PARAMS,
       function (a) {
-        if (a.slug) { return oloSpec('/restaurants/byslug/' + encodeSegment(a.slug)); }
-        if (a.ext_ref) { return oloSpec('/restaurants/byref/' + encodeSegment(a.ext_ref)); }
+        if (a.slug) { return oloSpec(RESTAURANT_BY_SLUG.replace('{{slug}}', encodeSegment(a.slug))); }
+        if (a.ext_ref) { return oloSpec(RESTAURANT_BY_REF.replace('{{ext_ref}}', encodeSegment(a.ext_ref))); }
         return null;
       },
       function (data) {
@@ -272,7 +291,8 @@
         else if (isObject(data)) { restaurant = data; }
         if (!restaurant || (restaurant.id === undefined && restaurant.name === undefined)) { return null; }
         return { restaurant: mapRestaurant(restaurant) };
-      }
+      },
+      RESTAURANT_BY_SLUG, {}, RESTAURANT_BY_REF
     ),
     'pandaexpress.get_restaurant_menu': readHandler(
       'pandaexpress.get_restaurant_menu',
@@ -294,7 +314,8 @@
           }
         }
         return { categories: categories, products: products };
-      }
+      },
+      '/restaurants/{{restaurant_id}}/menu'
     ),
     'pandaexpress.get_product_modifiers': readHandler(
       'pandaexpress.get_product_modifiers',
@@ -306,7 +327,8 @@
       function (data) {
         if (!isObject(data) || !Array.isArray(data.optiongroups)) { return null; }
         return { groups: data.optiongroups.map(mapModifierGroup) };
-      }
+      },
+      '/products/{{product_id}}/modifiers'
     )
   };
 

@@ -18,6 +18,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const CONFIG_PATH = path.join(__dirname, '..', 'extension', 'config', 'config.js');
 const CONFIG_SOURCE = fs.readFileSync(CONFIG_PATH, 'utf8');
@@ -106,7 +107,7 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'bottom-center',
     values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
   { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
-    values: ['auto', 'en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
+    values: ['auto', 'en', 'es', 'de', 'fr', 'nb', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
 ];
 const EXPECTED_KEYS = EXPECTED_ENTRIES.map((entry) => entry.key);
 const SECRET_KEYS = ['apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey', 'customApiKey'];
@@ -437,8 +438,8 @@ check(schema.describe('fsbMcpSessionRetentionDays', {}, {}).range.min === 30, 'a
 check(schema.describe('fsbMcpSessionRetentionDays', { fsbMcpSessionRetentionDays: 900 }, {}).range.min === 365,
   'an out-of-bounds stored retention never widens the range past the maximum');
 checkDeep(schema.describe('fsbUiLocale', {}, {}),
-  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
-  'describe(fsbUiLocale) lists auto and the fourteen interface languages');
+  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'fr', 'nb', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
+  'describe(fsbUiLocale) lists auto and the fifteen interface languages');
 check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'de' }, {}) === 'de', 'a stored interface language is read as-is');
 check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'xx' }, {}) === 'auto',
   'a stored value that is not one of its languages reads as auto, as ui-locale.js treats it');
@@ -1271,7 +1272,7 @@ runSection('planWrite: an enum unset value removes the key (fsbUiLocale auto)', 
   expectPlanOk(plan('fsbUiLocale', 'de', { fsbUiLocale: 'de' }),
     { key: 'fsbUiLocale', value: 'de', previous: 'de', patch: {}, changed: [] }, 're-stating the stored language is a no-op');
   const bad = expectPlanFail(plan('fsbUiLocale', 'it', {}), 'SETTING_VALUE_INVALID', 'planWrite(fsbUiLocale, it)');
-  check(endsWith(bad.error, ' Allowed: auto, en, es, de, fr, pt-BR, id, vi, ru, he, ar, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
+  check(endsWith(bad.error, ' Allowed: auto, en, es, de, fr, nb, pt-BR, id, vi, ru, he, ar, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
   check(planSuccesses.filter((result) => Array.isArray(result.remove)).every((result) => result.key === 'fsbUiLocale'
     && result.remove.every((key) => key === 'fsbUiLocale')), 'only fsbUiLocale ever plans a removal, and only of itself');
 });
@@ -2053,7 +2054,7 @@ async function runAsyncChecks() {
     'extension/_locales/en/messages.json']) {
     check(!/2captcha|solveCaptcha|captchaApiKey|captchaSolver/i.test(read(rel)), `${rel} has no 2Captcha solver left`);
   }
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   check(!/https:\/\/2captcha\.com|handleSolveCaptcha|TWOCAPTCHA_ERRORS|'solveCaptcha'/.test(background),
     'background.js no longer relays CAPTCHAs to 2captcha.com');
   const purgeStart = background.indexOf('const RETIRED_CAPTCHA_STORAGE_KEYS');

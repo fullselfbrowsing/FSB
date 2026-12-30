@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "asana.list_workspaces",
+  "origin": "https://app.asana.com",
+  "endpoint": "/api/1.0/workspaces",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+}

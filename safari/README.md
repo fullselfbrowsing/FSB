@@ -13,10 +13,9 @@ npm run test:safari       # includes native bridge tests on macOS
 ## Why there is no fork
 
 15 test files read `extension/` source and assert on its exact contents. Two
-pin counts: `background.js` is pinned to 329 script-import mentions / 326 call
-sites, and the tool registry is pinned by SHA-256 (cross-checked against
-`mcp/ai/tool-definitions.cjs`). So Safari behaviour is delivered by, in order
-of preference:
+pin more than text: `background.js` by its number of script imports, and the
+tool registry by SHA-256 (cross-checked against `mcp/ai/tool-definitions.cjs`).
+So Safari behaviour is delivered by, in order of preference:
 
 1. **Runtime shim** — `extension/utils/platform-adapter.js` installs stand-ins
    for `chrome.debugger` and `system.memory`. It is a
@@ -616,7 +615,10 @@ as upside, not a dependency.
   (2.4 s on a covered window, where it used to hang until the caller's 45 s
   timeout). A browser that returns no frame within 5 s gives a retryable
   `SCREENSHOT_CAPTURE_FAILED`, and a page that answers nothing hits the same
-  15 s deadline as the CDP path, as `PAGE_UNRESPONSIVE`.
+  15 s deadline as the CDP path, as `PAGE_UNRESPONSIVE`. A page that will not
+  run the script that reads its viewport (an error page, a page in
+  mid-navigation) returns `SCREENSHOT_PAGE_NOT_SCRIPTABLE`: without CDP there is
+  no picture without that script.
 - **Trusted input** — `press_key`, the drag family and `scroll_at` dispatch
   untrusted DOM events. They report `trusted:false, degraded:true` rather than
   claiming success, and will not work on sites gating on `event.isTrusted` or
@@ -633,7 +635,9 @@ as upside, not a dependency.
 - **Background tabs.** Chrome keeps a page drawing in a tab behind another
   through the debugger (`utils/visibility-lease.js`). Safari cannot, so a page
   that renders only while visible stays as it was until its tab is in front.
-  The autopilot brings its tab forward as in Chrome.
+  The autopilot brings its tab forward as in Chrome. The Control Panel leaves
+  the **Background Tabs** setting out in Safari, and the `settings` tool lists
+  it as read-only.
 
 ## File uploads
 
@@ -688,7 +692,7 @@ which files can be read hold either way.
 
 **Two independent constraints apply, in this order (the first one twice):**
 
-1. `background.js executeUploadFile()` runs the sensitive-path denylist + audit
+1. `background/cdp-tools.js executeUploadFile()` runs the sensitive-path denylist + audit
    chokepoint, in the service worker, before any native message is sent. This is
    unchanged from Chrome. A denied path never reaches the native host.
 2. `FileReadService` serves the file only if it is contained by a granted root.

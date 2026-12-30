@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 3,
+  "id": "cloudflare.list_dns_records",
+  "origin": "https://dash.cloudflare.com",
+  "endpoint": "/api/v4/zones/{{zone_id}}/dns_records",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "zone_id": {
+        "type": "string",
+        "description": "Zone ID (32-char hex string)"
+      },
+      "type": {
+        "type": "string",
+        "enum": [
+          "A",
+          "AAAA",
+          "CNAME",
+          "MX",
+          "TXT",
+          "NS",
+          "SRV",
+          "CAA",
+          "PTR",
+          "SOA"
+        ],
+        "description": "Filter by record type"
+      },
+      "name": {
+        "type": "string",
+        "description": "Filter by record name (e.g., \"www.example.com\")"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number (default 1)",
+        "default": 1
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 100,
+        "description": "Results per page (default 50, max 100)",
+        "default": 50
+      }
+    },
+    "required": [
+      "zone_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "type": "{{type?}}",
+      "name": "{{name?}}",
+      "page": "{{page}}",
+      "per_page": "{{per_page}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "dashboardRead": "cloudflare",
+  "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+}

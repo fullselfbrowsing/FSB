@@ -116,11 +116,11 @@ check(badAuth && badAuth.success === false && badAuth.code === 'RECIPE_OPCODE_IN
 //        OUT-OF-ENUM version is still rejected; a schemaVersion:2 recipe carrying
 //        the new optional fields validates.
 //
-// 8a. Out-of-enum versions (3 and 0) -> RECIPE_SCHEMA_INVALID (an unknown version
+// 8a. Unsupported versions (4 and 0) -> RECIPE_SCHEMA_INVALID (an unknown version
 //     is still rejected -- the enum did not open the gate to any integer).
-const outOfEnum3 = M.validateRecipe(Object.assign({}, valid, { schemaVersion: 3 }));
-check(outOfEnum3 && outOfEnum3.success === false && outOfEnum3.code === 'RECIPE_SCHEMA_INVALID',
-  'out-of-enum schemaVersion 3 -> RECIPE_SCHEMA_INVALID (got ' + (outOfEnum3 && outOfEnum3.code) + ')');
+const outOfEnum4 = M.validateRecipe(Object.assign({}, valid, { schemaVersion: 4 }));
+check(outOfEnum4 && outOfEnum4.success === false && outOfEnum4.code === 'RECIPE_SCHEMA_INVALID',
+  'unsupported schemaVersion 4 -> RECIPE_SCHEMA_INVALID (got ' + (outOfEnum4 && outOfEnum4.code) + ')');
 const outOfEnum0 = M.validateRecipe(Object.assign({}, valid, { schemaVersion: 0 }));
 check(outOfEnum0 && outOfEnum0.success === false && outOfEnum0.code === 'RECIPE_SCHEMA_INVALID',
   'out-of-enum schemaVersion 0 -> RECIPE_SCHEMA_INVALID (got ' + (outOfEnum0 && outOfEnum0.code) + ')');
@@ -144,6 +144,36 @@ const v2Fixture = readFixture('valid-recipe-v2.json');
 const v2FixtureResult = M.validateRecipe(v2Fixture);
 check(v2FixtureResult && v2FixtureResult.success === true,
   'valid-recipe-v2.json (schemaVersion:2 + capturedAt + expectedShape) -> valid (got ' + JSON.stringify(v2FixtureResult) + ')');
+
+const v3 = {
+  schemaVersion: 3,
+  id: 'example.search',
+  origin: 'https://example.com',
+  endpoint: '/api/search',
+  method: 'POST',
+  authStrategy: 'same-origin-cookie',
+  request: { body: { filters: { labels: ['demo'] } } },
+  maxBytes: 4096,
+  timeoutMs: 1000
+};
+check(M.BUNDLED_RECIPE_SCHEMA_VERSION === 3 && M.validateRecipe(v3).success === true,
+  'v3 is available alongside the frozen legacy schema');
+[
+  ['unknown request opcode', { request: { connect: 'https://example.com' } }],
+  ['foreign tenant family', { tenantFamily: 'example.com' }],
+  ['non-HTTPS origin', { origin: 'http://example.com' }],
+  ['ambiguous endpoint URL', { endpoint: '/api/search?other=value' }],
+  ['GET containing a body', { method: 'GET' }],
+  ['overlapping request forms', { request: { body: {}, graphql: {operationName: 'Read', query: 'query Read { id }'} } }],
+  ['unapproved header', { request: { header: { Authorization: 'value' } } }],
+  ['unapproved auth strategy', { authStrategy: 'bearer-from-storage' }],
+  ['mutation method', { method: 'DELETE' }],
+  ['unbounded body limit', { maxBytes: 4194305 }],
+  ['unbounded timeout', { timeoutMs: 15001 }],
+  ['unknown pagination opcode', { pagination: { param: 'cursor', next: 'cursor', follow: true } }]
+].forEach(([label, patch]) => {
+  check(M.validateRecipe(Object.assign({}, v3, patch)).success === false, 'v3 rejects ' + label);
+});
 
 const missingVersion = Object.assign({}, valid);
 delete missingVersion.schemaVersion;

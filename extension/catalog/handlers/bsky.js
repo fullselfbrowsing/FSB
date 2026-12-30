@@ -4,7 +4,8 @@
   /**
    * Bluesky public AppView READ head.
    *
-   * Ports only public app.bsky.* GET endpoints that work without a user token.
+   * Ports only public app.bsky.* GET endpoints. All but post search work without a
+   * user token: Bluesky serves signed-out visitors just the first page of a search.
    * Private account, notification, timeline, chat, write, and destructive rows
    * stay in the discovery tail until their auth/write evidence is available.
    */
@@ -240,6 +241,63 @@
     return [['uri', args.uri], ['depth', args.depth], ['parentHeight', args.parent_height]];
   }
   function postsPairs(args) { return [['uris', args.uris]]; }
+
+  // As in the web client, a signed-in search goes to the account's own server, which passes it
+  // on to the AppView. Only Bluesky's servers are declared. Accounts on other servers, like
+  // signed-out visitors, get the one page that the AppView serves without a token.
+  async function searchPostsInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var path = '/xrpc/app.bsky.feed.searchPosts' + kit.args.query;
+    var session = kit.parseJson(kit.storage('localStorage', 'BSKY_STORAGE'))?.session;
+    var did = session?.currentAccount?.did;
+    // Signing out removes the tokens of an account but keeps its entry.
+    var account = session?.accounts?.find(function(entry) { return entry.did === did && entry.refreshJwt; });
+    var response;
+    if (account) {
+      var claims = kit.jwtClaims(account.accessJwt);
+      // The server answers an expired token with 400, which would read as invalid arguments.
+      if (!(claims?.exp > Date.now() / 1000 + 60)) { return kit.failure('bsky-session-expired'); }
+      if (claims.sub !== did) { return kit.failure('bsky-session-account-mismatch'); }
+      response = await kit.fetchJson((account.pdsUrl || account.service).replace(/\/$/, '') + path, {
+        headers: { Authorization: 'Bearer ' + account.accessJwt, 'atproto-proxy': 'did:web:api.bsky.app#bsky_appview' }
+      });
+    }
+    if (!account || response.reason === 'unreviewed-request') {
+      if (kit.args.hasCursor) {
+        return account ? kit.failure('bsky-account-server-not-supported') : kit.failure('bsky-signed-out', 'RECIPE_LOGGED_OUT');
+      }
+      response = await kit.fetchJson('https://api.bsky.app' + path);
+    }
+    if (!response.success) { return response; }
+    var data = response.data;
+    if (!Array.isArray(data?.posts) || !['undefined', 'string'].includes(typeof data.cursor)
+        || !data.posts.every(function(post) {
+          return typeof post?.uri === 'string' && typeof post.author?.did === 'string' && kit.isObject(post.record);
+        })) {
+      return kit.failure('bsky-search-shape-mismatch');
+    }
+    // Both routes return the same fields: what the account follows, blocks or liked, and the
+    // view counts of its own posts, are left out.
+    var result = { posts: JSON.parse(JSON.stringify(data.posts, function(key, value) {
+      return key === 'viewer' || key === 'viewCount' ? undefined : value;
+    })) };
+    if (data.cursor) { result.cursor = data.cursor; }
+    if (Number.isSafeInteger(data.hitsTotal)) { result.hitsTotal = data.hitsTotal; }
+    return { success: true, status: response.status, data: result };
+  }
+
+  // The AppView ignores a date that it cannot parse and would return unfiltered posts.
+  function isDateFilter(value) {
+    return !value || (/^\d{4}-\d{2}-\d{2}/.test(value) && Number.isFinite(Date.parse(value)));
+  }
+
+  function searchPosts(args, ctx) {
+    if (!args.q.trim() || !isDateFilter(args.since) || !isDateFilter(args.until)) {
+      return typedRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-bsky-search-arguments' });
+    }
+    return ctx.runInPage(searchPostsInPage, { args: { query: buildQuery(searchPostsPairs(args)), hasCursor: !!args.cursor } });
+  }
+
   function searchPostsPairs(args) {
     return [
       ['q', args.q],
@@ -268,7 +326,22 @@
     'bsky.get_posts': readHandler('bsky.get_posts', POSTS_PARAMS, 'app.bsky.feed.getPosts', postsPairs, hasArray('posts')),
     'bsky.get_user_profile': readHandler('bsky.get_user_profile', ACTOR_PARAMS, 'app.bsky.actor.getProfile', actorPairs, hasProfile),
     'bsky.get_user_profiles': readHandler('bsky.get_user_profiles', ACTORS_PARAMS, 'app.bsky.actor.getProfiles', actorsPairs, hasArray('profiles')),
-    'bsky.search_posts': readHandler('bsky.search_posts', SEARCH_POSTS_PARAMS, 'app.bsky.feed.searchPosts', searchPostsPairs, hasArray('posts')),
+    'bsky.search_posts': {
+      tier: 'T1a',
+      origin: BSKY_ORIGIN,
+      sideEffectClass: 'read',
+      params: SEARCH_POSTS_PARAMS,
+      boundRead: {
+        // Bluesky's account servers, its shared sign-in server, and the AppView.
+        requests: ['https://*.host.bsky.network', 'https://bsky.social', BSKY_APPVIEW_ORIGIN].map(function(origin) {
+          return { method: 'GET', origin: origin, path: '/xrpc/app.bsky.feed.searchPosts', credentials: 'omit' };
+        }),
+        execute: searchPosts
+      },
+      async handle(args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'bsky', action: 'search_posts', args: args || {} }, ctx.tabId);
+      }
+    },
     'bsky.search_users': readHandler('bsky.search_users', SEARCH_USERS_PARAMS, 'app.bsky.actor.searchActors', searchUsersPairs, hasArray('actors')),
     'bsky.search_users_typeahead': readHandler('bsky.search_users_typeahead', TYPEAHEAD_PARAMS, 'app.bsky.actor.searchActorsTypeahead', typeaheadPairs, hasArray('actors'))
   };

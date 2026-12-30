@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "twitch.get_user_clips",
+  "origin": "https://www.twitch.tv",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "login": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Broadcaster login name"
+      },
+      "period": {
+        "type": "string",
+        "enum": [
+          "LAST_DAY",
+          "LAST_WEEK",
+          "LAST_MONTH",
+          "ALL_TIME"
+        ],
+        "description": "Clip time period"
+      },
+      "first": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25,
+        "description": "Number of clips to return"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "login"
+    ]
+  },
+  "pageRead": {
+    "namespace": "twitch",
+    "action": "get_user_clips"
+  }
+}

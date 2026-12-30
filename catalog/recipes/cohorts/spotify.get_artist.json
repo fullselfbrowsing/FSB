@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "spotify.get_artist",
+  "origin": "https://open.spotify.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "uri": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Spotify URI"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "uri"
+    ]
+  },
+  "pageRead": {
+    "namespace": "spotify",
+    "action": "get_artist"
+  }
+}

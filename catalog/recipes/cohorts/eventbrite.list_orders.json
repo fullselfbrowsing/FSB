@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "eventbrite.list_orders",
+  "origin": "https://www.eventbrite.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "upcoming",
+          "past",
+          "cancelled"
+        ],
+        "description": "Filter orders by status"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of orders to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "eventbrite",
+    "action": "list_orders"
+  }
+}

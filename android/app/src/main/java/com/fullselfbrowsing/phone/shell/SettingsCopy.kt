@@ -53,7 +53,7 @@ internal object SettingsCopy {
     /** The choice of the phone's own language. */
     val SAME_AS_PHONE: String get() = words(R.string.settings_language_phone)
 
-    /** The Language page's heading over the 14 languages. */
+    /** The Language page's heading over the 15 languages. */
     val ALL_LANGUAGES: String get() = words(R.string.settings_all_languages)
     val PILL: String get() = words(R.string.settings_pill)
     val PILL_HINT: String get() = words(R.string.settings_pill_hint)
@@ -191,14 +191,13 @@ internal object SettingsCopy {
     // The FSB free trial. Its models' names are the same in every language, and its figures are the server's.
     val TRIAL: String get() = words(R.string.settings_trial)
     val TRIAL_OVER: String get() = words(R.string.settings_trial_over)
+    val TRIAL_PAUSED: String get() = words(R.string.settings_trial_paused)
     val TRIAL_WAITS: String get() = words(R.string.settings_trial_waits)
     val TRIAL_UNUSED: String get() = words(R.string.settings_trial_unused)
-    val TRIAL_NEW: String get() = words(R.string.settings_trial_new)
     val TRIAL_WHAT: String get() = words(R.string.settings_trial_what)
+    val TRIAL_TERMS: String get() = words(R.string.settings_trial_terms)
     val TRIAL_DATA: String get() = words(R.string.settings_trial_data)
     fun trialLeft(percent: String): String = words(R.string.settings_trial_left, percent)
-    fun trialDays(left: Int): String = wordsFor(R.plurals.settings_trial_days, left)
-    fun trialTerms(days: Int): String = words(R.string.settings_trial_terms, Figures.grouped(days.toLong()))
 
     val MODEL: String get() = words(R.string.settings_model)
     val VOICE_MODEL: String get() = words(R.string.settings_voice_model)
@@ -277,6 +276,15 @@ internal object SettingsCopy {
 
     /** No single wait is claimed: card payments and capabilities keep their own deadlines (amendment 17). */
     val APPROVAL_HINT: String get() = words(R.string.settings_approval_hint)
+
+    /** Bypass permissions, and the line that is always under it: what it does, and what stays blocked. */
+    val BYPASS: String get() = words(R.string.settings_bypass)
+    val BYPASS_NOTE: String get() = words(R.string.settings_bypass_note)
+    val BYPASS_ASK: String get() = words(R.string.settings_bypass_ask)
+
+    /** All it lets through: said before it is turned on, and under the card while it is on. */
+    val BYPASS_HINT: String get() = words(R.string.settings_bypass_hint)
+    val BYPASS_ON: String get() = words(R.string.settings_bypass_on)
     val SCREENSHOT: String get() = words(R.string.settings_screenshot)
     val SCREENSHOT_HINT: String get() = words(R.string.settings_screenshot_hint)
     val PRICE_AS: String get() = words(R.string.settings_price_as)

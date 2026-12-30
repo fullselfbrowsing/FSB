@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "pinterest.get_pin",
+  "origin": "https://www.pinterest.com",
+  "endpoint": "/resource/PinResource/get/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "pin_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pinterest pin ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "pin_id"
+    ]
+  },
+  "request": {
+    "pinterestResource": {
+      "source": "pin",
+      "options": {
+        "id": "{{pin_id}}",
+        "field_set_key": "detailed"
+      }
+    }
+  },
+  "responseDecoder": "pinterest-resource"
+}

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 3,
+  "id": "leetcode.list_problems",
+  "origin": "https://leetcode.com",
+  "endpoint": "/graphql/",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "categorySlug": {
+        "type": "string",
+        "description": "Category slug",
+        "default": ""
+      },
+      "skip": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Number of problems to skip (default 0)",
+        "default": 0
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of problems to return (default 20, max 100)",
+        "default": 20
+      },
+      "difficulty": {
+        "type": "string",
+        "enum": [
+          "EASY",
+          "MEDIUM",
+          "HARD"
+        ],
+        "description": "Filter by difficulty"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "NOT_STARTED",
+          "AC",
+          "TRIED"
+        ],
+        "description": "Filter by status"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Filter by topic tag slugs"
+      },
+      "searchKeywords": {
+        "type": "string",
+        "description": "Search by keyword in problem title"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "leetcode-cookie",
+    "graphql": {
+      "operationName": "problemsetQuestionList",
+      "query": "query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) { problemsetQuestionList: questionList(categorySlug: $categorySlug, limit: $limit, skip: $skip, filters: $filters) { totalNum data { acRate difficulty freqBar frontendQuestionId: questionFrontendId isFavor paidOnly: isPaidOnly status title titleSlug topicTags { name slug } hasSolution hasVideoSolution } } }",
+      "variables": {
+        "categorySlug": "{{categorySlug}}",
+        "skip": "{{skip}}",
+        "limit": "{{limit}}",
+        "filters": {
+          "difficulty": "{{difficulty?}}",
+          "status": "{{status?}}",
+          "tags": "{{tags?}}",
+          "searchKeywords": "{{searchKeywords?}}"
+        }
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'problemsetQuestionList'))",
+  "emptyAsMissing": [
+    "searchKeywords",
+    "tags"
+  ]
+}

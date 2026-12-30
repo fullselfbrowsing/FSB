@@ -59,7 +59,6 @@ internal object VoiceCopy {
             Ending.PROVIDER, "timeout", "network", "unavailable" -> R.string.voice_why_provider
             Ending.PHONE -> R.string.voice_why_phone
             FsbTrial.SPENT -> R.string.voice_why_trial_spent
-            FsbTrial.EXPIRED -> R.string.voice_why_trial_expired
             FsbTrial.PAUSED -> R.string.voice_why_trial_paused
             FsbTrial.NEW_LIMIT -> R.string.voice_why_trial_limit
             FsbTrial.UNAVAILABLE -> R.string.voice_why_trial_unavailable

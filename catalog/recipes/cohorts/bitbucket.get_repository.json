@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "bitbucket.get_repository",
+  "origin": "https://bitbucket.org",
+  "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace": {
+        "type": "string",
+        "description": "Workspace slug or UUID"
+      },
+      "repo_slug": {
+        "type": "string",
+        "description": "Repository slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workspace",
+      "repo_slug"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && (contains(keys(@), 'uuid') || contains(keys(@), 'slug') || contains(keys(@), 'name') || contains(keys(@), 'id') || contains(keys(@), 'hash') || contains(keys(@), 'type'))) || `null`"
+}

@@ -4,10 +4,10 @@
   /**
    * Craigslist first-party API READ head.
    *
-   * The Craigslist web session is established on accounts.craigslist.org and its
-   * reviewed tools call first-party Craigslist API subdomains from that page
-   * context. Reads use executeBoundSpec only. Posting/payment mutations stay
-   * guarded fail-closed until live mutation-body UAT records their exact shapes.
+   * The account, billing and chat reads run in the selected accounts.craigslist.org page
+   * and call the same first-party API hosts as the site's own scripts. Saved-search counts
+   * come from the accounts host itself. Posting and payment mutations stay guarded
+   * fail-closed until live mutation-body UAT records their exact shapes.
    */
 
   var ORIGIN = 'https://accounts.craigslist.org';
@@ -69,42 +69,9 @@
     return Array.isArray(value) ? value : [];
   }
 
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
   function num(value) {
     var n = Number(value);
     return Number.isFinite(n) ? n : 0;
-  }
-
-  function bool(value) {
-    return value === true;
-  }
-
-  function buildQuery(query) {
-    var merged = Object.assign({ lang: 'en' }, query || {});
-    var parts = [];
-    for (var key in merged) {
-      if (!Object.prototype.hasOwnProperty.call(merged, key)) { continue; }
-      var value = merged[key];
-      if (value === undefined || value === null || value === '') { continue; }
-      parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function getSpec(base, endpoint, query) {
-    return {
-      url: base + endpoint + buildQuery(query),
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: '@'
-    };
   }
 
   function accountsSpec(endpoint) {
@@ -118,39 +85,6 @@
       origin: ORIGIN,
       extract: '@'
     };
-  }
-
-  function envelopeData(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'craigslist-api-read-failed');
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'craigslist-logged-out-or-http-error');
-    }
-    var body = result.data;
-    if (!isObject(body)) { return fallback(slug, 'craigslist-api-envelope-missing'); }
-    if (Array.isArray(body.errors) && body.errors.length) {
-      return fallback(slug, 'craigslist-api-errors');
-    }
-    if (!Object.prototype.hasOwnProperty.call(body, 'data')) {
-      return fallback(slug, 'craigslist-api-data-missing');
-    }
-    return body.data || {};
-  }
-
-  async function readEnvelope(slug, ctx, base, endpoint, mapper) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'craigslist-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(getSpec(base, endpoint), ctx.tabId);
-    var data = envelopeData(res, slug);
-    if (data && data.success === false) { return data; }
-    try {
-      return { success: true, data: mapper(data || {}) };
-    } catch (_err) {
-      return fallback(slug, 'craigslist-api-shape-mismatch');
-    }
   }
 
   async function readAccountsJson(slug, ctx, endpoint, mapper) {
@@ -172,49 +106,148 @@
     }
   }
 
-  function mapPaymentCard(raw) {
-    var c = isObject(raw) ? raw : {};
-    return {
-      id: str(c.id),
-      cardVendorName: str(c.card_vendor_name),
-      cardNumberLastFour: str(c.card_number_last_four),
-      cardExpireDate: str(c.card_expire_date),
-      firstName: str(c.first_name),
-      lastName: str(c.last_name),
-      address: str(c.address),
-      city: str(c.city),
-      subnational: str(c.subnational),
-      postalCode: str(c.postal_code),
-      country: str(c.country),
-      isDefault: bool(c.is_default),
-      isExpired: bool(c.is_expired)
-    };
-  }
+  // Runs in the selected account page. Chat answers carry an access token, so every answer is projected here.
+  async function readAccountInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var isObject = kit.isObject;
+    var action = request.action;
 
-  function mapChatConversation(raw) {
-    var c = isObject(raw) ? raw : {};
-    return {
-      conversationId: num(c.conversationId),
-      postingId: num(c.postingId),
-      postingTitle: str(c.postingTitle),
-      otherPartyName: str(c.otherPartyName),
-      lastMessageDate: str(c.lastMessageDate),
-      lastMessagePreview: str(c.lastMessageText),
-      unreadCount: num(c.unreadCount),
-      isArchived: bool(c.archived)
-    };
-  }
+    // The site keeps "userId:email" of the signed-in user in this cookie. The session cookie itself is HttpOnly.
+    var login = kit.cookie('cl_login');
+    if (!login) { return kit.failure('craigslist-signed-out', 'RECIPE_LOGGED_OUT'); }
 
-  function mapChatMessage(raw) {
-    var m = isObject(raw) ? raw : {};
-    return {
-      messageId: num(m.messageId),
-      conversationId: num(m.conversationId),
-      senderName: str(m.senderName),
-      text: str(m.text),
-      date: str(m.date),
-      isFromMe: bool(m.isFromMe)
+    async function read(url) {
+      var response = await kit.fetchJson(url + '?lang=en');
+      if (!response.success) { return response; }
+      if (kit.cookie('cl_login') !== login) { return kit.failure('craigslist-account-changed'); }
+      var body = response.data;
+      if (Array.isArray(body?.errors) && body.errors.length) { return kit.failure('craigslist-api-errors'); }
+      if (!isObject(body?.data)) { return kit.failure('craigslist-api-data-missing'); }
+      return { success: true, status: response.status, data: body.data };
+    }
+
+    function mismatch() { return kit.failure('craigslist-api-shape-mismatch'); }
+    function text(value) { return value === undefined || value === null ? '' : String(value); }
+    function isDigits(value) { return typeof value === 'string' && /^\d+$/.test(value); }
+
+    // Chat and message IDs arrive as digit strings. One that a number cannot hold exactly stays a string.
+    function numericId(value) { return Number.isSafeInteger(Number(value)) ? Number(value) : value; }
+
+    function isMessage(message, chatId) {
+      return isObject(message) && message.chatId === chatId && typeof message.type === 'string' && typeof message.content === 'string'
+        && typeof message.timestamp === 'number' && Number.isFinite(new Date(message.timestamp * 1000).getTime());
+    }
+    function messageDate(message) { return new Date(message.timestamp * 1000).toISOString(); }
+    // The content of an image message is only an internal image ID.
+    function messageText(message) { return message.type === 'image' ? '[image]' : message.content.replace(/\r\n/g, '\n'); }
+
+    function isChat(chat) {
+      return isObject(chat) && isDigits(chat.chatId) && isDigits(String(chat.postingId)) && typeof chat.postingLabel === 'string'
+        && typeof chat.posterHandle === 'string' && typeof chat.responderHandle === 'string'
+        && ['poster', 'responder'].includes(chat.role) && Number.isInteger(chat.unreadCount)
+        && (!chat.lastUserMessage || isMessage(chat.lastUserMessage, chat.chatId));
+    }
+
+    var answer = await read(request.url);
+    if (!answer.success) { return answer; }
+    var data = answer.data;
+
+    if (action === 'get_current_user') {
+      var account = /^([^:]+):(.+)$/.exec(login);
+      if (!account || text(data.userEmail).toLowerCase() !== account[2].toLowerCase()) {
+        return kit.failure('craigslist-account-mismatch');
+      }
+      answer.data = { userId: account[1], email: account[2], defaultAreaId: Number(data.defaultAreaId) || 0 };
+      return answer;
+    }
+
+    if (action === 'list_renewable_postings') {
+      if (!Array.isArray(data.ids) || !Array.isArray(data.uuids)
+          || !data.ids.every(function(id) { return isDigits(String(id)); })
+          || !data.uuids.every(function(uuid) { return typeof uuid === 'string' && !!uuid; })) { return mismatch(); }
+      answer.data = { ids: data.ids.map(Number), uuids: data.uuids };
+      return answer;
+    }
+
+    if (!Array.isArray(data.items)) { return mismatch(); }
+
+    if (action === 'list_payment_cards') {
+      if (!data.items.every(function(card) { return isObject(card) && !!card.id && !!card.card_number_last_four; })) { return mismatch(); }
+      answer.data = {
+        cards: data.items.map(function(card) {
+          return {
+            id: text(card.id),
+            cardVendorName: text(card.card_vendor_name),
+            cardNumberLastFour: text(card.card_number_last_four),
+            cardExpireDate: text(card.card_expire_date),
+            firstName: text(card.first_name),
+            lastName: text(card.last_name),
+            address: text(card.address),
+            city: text(card.city),
+            subnational: text(card.subnational),
+            postalCode: text(card.postal_code),
+            country: text(card.country),
+            // The site sets is_default to 1 and tests both flags for truth.
+            isDefault: !!card.is_default,
+            isExpired: !!card.is_expired
+          };
+        }),
+        canBulkPost: !!data.can_bulk_post
+      };
+      return answer;
+    }
+
+    if (!data.items.every(isChat)) { return mismatch(); }
+
+    if (action === 'list_chat_conversations') {
+      answer.data = {
+        conversations: data.items.map(function(chat) {
+          var last = chat.lastUserMessage;
+          return {
+            conversationId: numericId(chat.chatId),
+            postingId: Number(chat.postingId),
+            postingTitle: chat.postingLabel,
+            otherPartyName: chat.role === 'poster' ? chat.responderHandle : chat.posterHandle,
+            lastMessageDate: last ? messageDate(last) : '',
+            lastMessagePreview: last ? messageText(last) : '',
+            unreadCount: chat.unreadCount,
+            // The site's script reads no archived flag from this answer. Hidden is the closest state it knows.
+            isArchived: chat.hidden === true
+          };
+        }),
+        postingCount: Number(data.postingCount) || 0
+      };
+      return answer;
+    }
+
+    // A message names only the role of its sender. The conversation says which role is the user's.
+    var chatId = String(kit.args.conversation_id);
+    var chat = data.items.find(function(item) { return item.chatId === chatId; });
+    if (!chat) { return kit.failure('craigslist-conversation-not-found'); }
+    answer = await read(request.url + '/' + chatId);
+    if (answer.status === 404 || answer.status === 410) { return kit.failure('craigslist-conversation-not-found'); }
+    if (!answer.success) { return answer; }
+    var items = answer.data.items;
+    var expired = answer.data.expiredMessages;
+    if (!Array.isArray(items) || !items.every(function(message) { return isMessage(message, chatId)
+        && isDigits(message.messageId) && ['poster', 'responder', 'system'].includes(message.role); })) { return mismatch(); }
+    var names = { poster: chat.posterHandle, responder: chat.responderHandle, system: 'system' };
+    answer.data = {
+      // The other types are control entries, such as read receipts and reactions, which the site does not list.
+      messages: items.filter(function(message) { return ['text', 'image', 'system'].includes(message.type); }).map(function(message) {
+        return {
+          messageId: numericId(message.messageId),
+          conversationId: numericId(message.chatId),
+          senderName: names[message.role],
+          text: messageText(message),
+          date: messageDate(message),
+          isFromMe: message.role === chat.role
+        };
+      })
     };
+    // The service deletes old messages and only says which ones are gone.
+    if (Array.isArray(expired) && expired.length) { answer.data.expiredMessageCount = expired.length; }
+    return answer;
   }
 
   function mapSavedSearchCount(raw) {
@@ -237,32 +270,32 @@
     };
   }
 
-  function readHandler(slug, params, base, endpoint, mapper) {
+  function accountRequest(url) {
+    var target = new URL(url);
+    return { method: 'GET', origin: target.origin, path: target.pathname, credentials: 'include', query: { lang: ['en'] } };
+  }
+
+  // The first URL is the route to read. A second one covers a resource below it.
+  function accountRead(action, params, urls) {
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
-      async handle(_args, ctx) {
-        return readEnvelope(slug, ctx, base, endpoint, mapper);
+      params: params,
+      boundRead: {
+        requests: urls.map(accountRequest),
+        execute: function(args, ctx) {
+          return ctx.runInPage(readAccountInPage, { action: action, url: urls[0], args: args });
+        }
+      },
+      handle: function(args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'craigslist', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
 
   var handlers = {
-    'craigslist.get_current_user': readHandler(
-      'craigslist.get_current_user',
-      EMPTY_PARAMS,
-      WAPI_BASE,
-      '/user/info',
-      function(data) {
-        return {
-          userId: str(data.userId || data.userID || data.user_id),
-          email: str(data.userEmail || data.email),
-          defaultAreaId: num(data.defaultAreaId)
-        };
-      }
-    ),
+    'craigslist.get_current_user': accountRead('get_current_user', EMPTY_PARAMS, [WAPI_BASE + '/user/info']),
     'craigslist.get_saved_search_counts': {
       tier: 'T1a',
       origin: ORIGIN,
@@ -274,51 +307,11 @@
         });
       }
     },
-    'craigslist.list_renewable_postings': readHandler(
-      'craigslist.list_renewable_postings',
-      EMPTY_PARAMS,
-      WAPI_BASE,
-      '/postings/bulk-action/renew/list',
-      function(data) {
-        return { ids: list(data.ids).map(num), uuids: list(data.uuids).map(str) };
-      }
-    ),
-    'craigslist.list_payment_cards': readHandler(
-      'craigslist.list_payment_cards',
-      EMPTY_PARAMS,
-      WAPI_BASE,
-      '/user/billing/payment-cards',
-      function(data) {
-        return {
-          cards: list(data.items).map(mapPaymentCard),
-          canBulkPost: bool(data.can_bulk_post)
-        };
-      }
-    ),
-    'craigslist.list_chat_conversations': readHandler(
-      'craigslist.list_chat_conversations',
-      EMPTY_PARAMS,
-      CAPI_BASE,
-      '/chat',
-      function(data) {
-        return {
-          conversations: list(data.items).map(mapChatConversation),
-          postingCount: num(data.postingCount)
-        };
-      }
-    ),
-    'craigslist.get_chat_messages': {
-      tier: 'T1a',
-      origin: ORIGIN,
-      sideEffectClass: 'read',
-      params: CONVERSATION_PARAMS,
-      async handle(args, ctx) {
-        var id = encodeURIComponent(String(args && args.conversation_id));
-        return readEnvelope('craigslist.get_chat_messages', ctx, CAPI_BASE, '/chat/' + id, function(data) {
-          return { messages: list(data.items).map(mapChatMessage) };
-        });
-      }
-    },
+    'craigslist.list_renewable_postings': accountRead('list_renewable_postings', EMPTY_PARAMS,
+      [WAPI_BASE + '/postings/bulk-action/renew/list']),
+    'craigslist.list_payment_cards': accountRead('list_payment_cards', EMPTY_PARAMS, [WAPI_BASE + '/user/billing/payment-cards']),
+    'craigslist.list_chat_conversations': accountRead('list_chat_conversations', EMPTY_PARAMS, [CAPI_BASE + '/chat']),
+    'craigslist.get_chat_messages': accountRead('get_chat_messages', CONVERSATION_PARAMS, [CAPI_BASE + '/chat', CAPI_BASE + '/chat/*']),
     'craigslist.renew_all_postings': guarded(
       'craigslist.renew_all_postings',
       'write',

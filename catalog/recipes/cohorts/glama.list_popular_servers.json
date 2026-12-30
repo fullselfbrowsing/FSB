@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "glama.list_popular_servers",
+  "origin": "https://glama.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "sort": {
+        "type": "string",
+        "enum": [
+          "popularity:desc",
+          "recently-added:desc",
+          "name:asc"
+        ],
+        "description": "Sort order for the listing"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "glama",
+    "action": "list_popular_servers"
+  }
+}

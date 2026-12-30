@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "supabase.list_projects",
+  "origin": "https://supabase.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "supabase",
+    "action": "list_projects"
+  }
+}

@@ -207,18 +207,12 @@
     "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、無料クレジットが残っている間はそれを使い、その後はブラウザの音声認識を使います。"
   },
   "panel_voice_trial_active": {
-    "message": "現在マイクは無料クレジットを使っています。残り $LEFT$、$DATE$ まで。",
+    "message": "現在マイクは無料クレジットを使っています。残り $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "現在マイクは無料クレジットを使っています。有効期間は最初に使ったときから始まります。"
   },
   "panel_1a5481a21d": {
     "message": "自分のキー（OpenRouter または OpenAI）"
@@ -230,12 +224,7 @@
     "message": "無料クレジット"
   },
   "panel_trial_terms": {
-    "message": "無料クレジットの利用量には上限があり、$DAYS$ 日以内に期限が切れます。",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "無料クレジットの利用量には上限があります。使い切った後も続けるには、自分の API キーを追加してください。"
   },
   "panel_trial_meter": {
     "message": "無料クレジットの残り"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "無料クレジットでは、あなたの指示、タスクに必要なページの内容、音声の録音が FSB のサーバーを経由して OpenRouter に送られます。FSB はそのいずれも保存せず、クレジットの利用量だけを記録します。自分のキーを使う場合は、ブラウザからプロバイダーへ直接送られます。"
   },
-  "panel_trial_new": {
-    "message": "残り $LEFT$、あと $DAYS$。有効期間は最初に使ったときから始まります。",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "残り $LEFT$、あと $DAYS$（$DATE$ まで）。",
+    "message": "残り $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "無料クレジットを使い切りました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
   },
-  "panel_trial_expired": {
-    "message": "無料クレジットの有効期限が切れました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
-  },
   "panel_trial_paused": {
-    "message": "無料クレジットは $DATE$ まで一時停止しています。今月 FSB が提供できる分をすべて配り終えました。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
+    "message": "残り $LEFT$。無料クレジットは一時的に停止しています。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +934,14 @@
   "panel_6e133ee86d": {
     "message": "新しいサイトの既定"
   },
-  "panel_9693a6dbf3": {
-    "message": "金融と政府のサービスは、この設定に関係なく常にブロックされます。出荷時は自動です。オフにすると厳密なオプトインに戻ります。"
+  "panel_a4a0956a58": {
+    "message": "FSB が金融または政府のサイトと認識したサイトでは、何かを変更する API 呼び出しに、あなたの承認も必要です。一部のサービスは常にブロックされます。既定は自動です。オフにすると、サイトを 1 つずつ自分で有効にします。"
   },
   "panel_01914d2038": {
     "message": "オリジンごとの同意"
   },
-  "panel_96db3ff001": {
-    "message": "ここで上書きしない限り、各サイトは上の既定に従います。サイトをオフにすると FSB はそのサイトで動作しません。"
+  "panel_8c11a35305": {
+    "message": "ここで上書きしない限り、各サイトは上の既定に従います。サイトをオフにすると、FSB はそのサイトの API を呼び出しません。ページのクリックと読み取りは引き続きできます。"
   },
   "panel_48cfb671aa": {
     "message": "サイトはまだありません。FSB が動作したサイトがここに表示され、オフにできます。新しいサイトは上の既定に従います。"
@@ -2824,7 +2793,7 @@
     "message": "chrome://extensions の名前はブラウザの言語に従います。"
   },
   "lang_auto_hint": {
-    "message": "FSB は Chrome の言語リストに従います。ここで言語を選ぶと、そちらが優先されます。"
+    "message": "FSB はブラウザの言語リストに従います。ここで言語を選ぶと、そちらが優先されます。"
   },
   "copy_89858f87f6": {
     "message": "ログインが必要です"
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "無料クレジットを使い切りました。続けるには、自分の API キーを追加してください。"
   },
-  "headsup_trial_expired": {
-    "message": "無料クレジットの有効期限が切れました。続けるには、自分の API キーを追加してください。"
-  },
   "headsup_trial_paused": {
-    "message": "無料クレジットは来月まで一時停止しています。今すぐ続けるには、自分の API キーを追加してください。"
+    "message": "無料クレジットは一時的に停止しています。今すぐ続けるには、自分の API キーを追加してください。"
   },
   "headsup_trial_day": {
     "message": "このネットワークでは、今日はこれ以上無料クレジットの利用を開始できません。明日もう一度試すか、自分の API キーを追加してください。"
@@ -5701,5 +5667,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "グローバルプライバシーコントロールにより無効です"
+  },
+  "capability_observation_label": {
+    "message": "レシピの状態を監視"
+  },
+  "capability_observation_description": {
+    "message": "読み取りの状態だけをこのデバイスに保存します。"
+  },
+  "capability_observation_stale": {
+    "message": "古くなっている可能性があるレシピがあります。"
   }
 }

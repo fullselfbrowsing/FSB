@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "tumblr.get_user_following",
+  "origin": "https://www.tumblr.com",
+  "endpoint": "/api/v2/user/following",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "description": "Number of items to return",
+        "default": 20
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Offset for pagination"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit}}",
+      "offset": "{{offset?}}"
+    },
+    "header": {
+      "Accept": "application/json;format=camelcase"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+  "dashboardRead": "tumblr",
+  "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(blogs) == 'array')"
+}

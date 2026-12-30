@@ -10,7 +10,9 @@ FSB is an AI-powered browser automation Chrome extension that executes tasks thr
 
 ## Current State
 
-**Active milestone:** v1.3.0 Extension multilingual UI — planning. The Chrome extension has no `chrome.i18n` catalog. This milestone makes every package-owned user-facing string render in the same seven locales the showcase already ships.
+**Active milestone:** v1.4.0 Verified App APIs is in planning. It establishes browser evidence and typed response handling before migrating catalog reads to bundled recipes.
+
+**Previous milestone:** v1.3.0 Extension multilingual UI passed Phases 66–71. The [roadmap](milestones/v1.3.0-ROADMAP.md) and [state snapshot](milestones/v1.3.0-STATE.md) preserve the phase and review record.
 
 **Paused, not shipped:** v0.9.91 MCP Clients as Providers. Automated work through Phase 65 is complete and human UAT remains pending. Its roadmap, requirements, state snapshot, research, and phase directories are archived under `.planning/milestones/v0.9.91-*`. Backlog phase 999.1 stays in `.planning/phases/`.
 
@@ -27,25 +29,23 @@ FSB is an AI-powered browser automation Chrome extension that executes tasks thr
 - v1.0.0 Full App Catalog (OpenTabs Parity) -- archived 2026-06-29; T1 expansion debt carried into v1.1.0
 
 
-## Current Milestone: v1.3.0 Extension multilingual UI
+## Current Milestone: v1.4.0 Verified App APIs
 
-**Goal:** Internationalize the Chrome extension so every package-owned user-facing string can render in the same seven locales the showcase already ships.
+**Goal** Make direct app reads reliable and show users which operations have current browser evidence.
 
-**Target features:**
-- MV3 `chrome.i18n` catalogs for `en`, `es`, `de`, `ja`, `ko`, `zh-CN`, and `zh-TW`, with Chrome folders `zh_CN` and `zh_TW` mapped in one module.
-- A runtime resolver so an explicit `chrome.storage.local` choice overrides the browser UI language. Missing keys fall back to English. The website `fsb-locale` cookie is not read.
-- Localized manifest name and description, side panel, popup, options and control panel, onboarding, unlock, microphone permission, and package-owned overlay chrome.
-- A CI gate that fails on a missing key, an empty message, a changed placeholder, or copied English prose that is not on a hash-bound allowlist.
-- A language control that shows the seven native autonyms and persists the choice.
+**Target features**
 
-**Key context:**
-- English is the source locale. Native labels are English, Español, Deutsch, 日本語, 한국어, 简体中文, 繁體中文. The list is `showcase/angular/src/app/core/i18n/locale-constants.ts`, mirrored in `showcase/server/src/utils/locale-constants.js`. Korean stays. v1.2.0 docs that say six locales are historical.
-- `chrome.i18n.getMessage` and `__MSG_key__` follow the browser UI language and cannot switch at runtime. Extension pages are classic scripts, and the service worker loads helpers with `importScripts`, so the resolver is a classic script on `globalThis`.
-- Manifest name and description follow the browser locale. The in-extension override covers extension pages and overlay chrome.
-- Brand and product names, commands, and code identifiers follow `showcase/angular/src/locale/DO-NOT-TRANSLATE.md`.
-- MCP tool names, JSON-RPC methods, error codes, storage keys, and message types stay byte-stable.
-- Phases continue from 66. v0.9.91 human UAT is unchanged and is not marked passed.
-- No string translation happens in the planning turn.
+- Establish a Chrome smoke baseline through `invoke_capability` and reconcile the A–K hotfixes independently.
+- Extend the bundled recipe runtime with typed failures, bounded requests, and one evidence-derived readiness model.
+- Pilot one public read and one signed-in paginated read behind request and result parity. Use that gate before expanding to catalog cohorts.
+- Resolve audit P0s, add opt-in local drift detection where supported, and repeat public smoke runs over time.
+- Retire handlers as verified replacements land and audit the coverage gaps for the existing catalog.
+
+**Key context**
+
+- Existing policy, write activation, consent, and sensitive-origin checks continue to govern execution.
+- The phase numbers continue from 72. v1.4.0 is a GSD planning label.
+- [Requirements](REQUIREMENTS.md) define acceptance tests. [Roadmap](ROADMAP.md) sets the implementation order. [Research summary](research/SUMMARY.md) records the December audit baseline.
 
 ## Paused Milestone: v0.9.91 MCP Clients as Providers
 
@@ -469,7 +469,7 @@ Carry-forward backlog candidates:
 
 ### Active
 
-(Milestone v0.9.91 MCP Clients as Providers -- Phases 57-63 are verified complete. NATIVE-01..04 validated in Phase 63: Native-Messaging Host. Remaining active requirements are MULTI-01..06; 45/51 requirements are complete.)
+Verified App APIs covers browser verification, runtime and readiness, recipe parity, catalog migration, local observation, account-backed reads, recurring validation, and handler retirement. See [milestone requirements](REQUIREMENTS.md).
 
 ### Validated (v0.9.91)
 
@@ -760,4 +760,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-10-11 -- v1.3.0 Extension multilingual UI started. v0.9.91 archived as paused with human UAT still pending, not shipped.*
+*Last updated 2026-12-10 for v1.4.0 Verified App APIs.*

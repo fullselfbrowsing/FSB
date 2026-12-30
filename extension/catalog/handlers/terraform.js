@@ -5,10 +5,11 @@
    * Terraform Cloud same-origin head.
    *
    * Terraform Cloud's vendored runtime uses the first-party relative /api/v2
-   * JSON:API surface on app.terraform.io with browser session cookies. Read-only
-   * calls execute through executeBoundSpec. Write/destructive slugs are registered
-   * only as guarded fail-closed handlers until live mutation-body UAT records the
-   * method, path, body shape, and CSRF carrier.
+   * JSON:API surface on app.terraform.io with browser session cookies. Most reads
+   * execute through executeBoundSpec. State versions and plan output are read
+   * inside the selected page. Write/destructive slugs are registered only as
+   * guarded fail-closed handlers until live mutation-body UAT records the method,
+   * path, body shape, and CSRF carrier.
    */
 
   var TERRAFORM_ORIGIN = 'https://app.terraform.io';
@@ -172,21 +173,6 @@
     return result;
   }
 
-  function guardObject(result, slug) {
-    if (!result || result.success !== true) { return result; }
-    var data = result.data;
-    var ok = !!data && typeof data === 'object' && !Array.isArray(data)
-      && !looksLikeTerraformError(data);
-    if (!ok) {
-      return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-        slug: slug,
-        reason: 'terraform-logged-out-or-rot',
-        fellBackToDom: true
-      });
-    }
-    return result;
-  }
-
   function readHandler(slug, params, buildPath, buildPairs, kind) {
     return {
       tier: 'T1a',
@@ -203,7 +189,7 @@
         }
         var a = args || {};
         var res = await ctx.executeBoundSpec(buildGetSpec(buildPath(a), buildPairs ? buildPairs(a) : []), ctx.tabId);
-        return kind === 'object-any' ? guardObject(res, slug) : guardJsonApi(res, slug, kind);
+        return guardJsonApi(res, slug, kind);
       }
     };
   }
@@ -235,6 +221,74 @@
     return encodeURIComponent(String(value));
   }
 
+  // Terraform's own run page reads this redacted plan. The json-output route next to it holds secrets in
+  // plain text and needs admin access. Runs in the selected tab, so it cannot use anything declared outside it.
+  async function readPlanInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var planId = kit.args.plan_id;
+    if (!/^plan-[A-Za-z0-9]{1,64}$/.test(planId)) { return kit.failure('invalid-terraform-plan-id', 'RECIPE_SCHEMA_INVALID'); }
+
+    // The provider schemas can make this a download of tens of megabytes. The MCP server stops waiting after 30 seconds.
+    var response = await kit.fetchText('/api/v2/plans/' + planId + '/json-output-redacted', { timeoutMs: 25000 });
+    // A signed-out tab gets 401, so an unexpected redirect does not mean that the user is signed out.
+    if (response.redirected) { return kit.failure('terraform-plan-download-moved'); }
+    if (response.status === 204) { return kit.failure('terraform-plan-not-finished'); }
+    // Terraform answers 404 for a missing plan and for one the user may not read.
+    if (response.status === 404 || response.status === 410) { return kit.failure('terraform-plan-not-found'); }
+    if (response.status === 422) { return kit.failure('terraform-plan-version-unsupported'); }
+    if (!response.success) { return response; }
+
+    // The *_sensitive masks have the shape of the value, with true in place of everything sensitive.
+    function hide(value, mask) {
+      if (mask === true && value != null) { return '(sensitive value)'; }
+      if (!mask || !value || typeof value !== 'object') { return value; }
+      if (Array.isArray(value)) { return value.map(function(item, index) { return hide(item, mask[index]); }); }
+      return Object.fromEntries(Object.entries(value).map(function(entry) { return [entry[0], hide(entry[1], mask[entry[0]])]; }));
+    }
+
+    function change(item) {
+      if (!Array.isArray(item.actions)) { throw new TypeError('not a change'); }
+      return Object.assign({}, item, {
+        before: hide(item.before, item.before_sensitive), after: hide(item.after, item.after_sensitive)
+      });
+    }
+
+    function resource(item) {
+      if (typeof item.address !== 'string') { throw new TypeError('not a resource change'); }
+      return Object.assign({}, item, { change: change(item.change) });
+    }
+
+    var data;
+    try {
+      var plan = JSON.parse(response.text);
+      if (!/^[01]\.\d+$/.test(plan.plan_format_version)) { throw new TypeError('not a plan'); }
+      // Terraform leaves out an empty part.
+      data = {
+        plan_format_version: plan.plan_format_version,
+        resource_changes: (plan.resource_changes || []).map(resource),
+        resource_drift: (plan.resource_drift || []).map(resource),
+        relevant_attributes: (plan.relevant_attributes || []).map(function(item) {
+          return { resource: item.resource, attribute: item.attribute };
+        }),
+        deferred_changes: (plan.deferred_changes || []).map(function(item) {
+          return { reason: item.reason, resource_change: resource(item.resource_change) };
+        }),
+        action_invocations: (plan.action_invocations || []).map(function(item) {
+          return Object.assign({}, item, { config_values: hide(item.config_values, item.config_sensitive) });
+        }),
+        output_changes: Object.fromEntries(Object.entries(plan.output_changes || {}).map(function(entry) {
+          return [entry[0], change(entry[1])];
+        }))
+      };
+    } catch (_err) {
+      return kit.failure('terraform-plan-json-shape');
+    }
+    if (new TextEncoder().encode(JSON.stringify(data)).byteLength > 4 * 1024 * 1024) {
+      return kit.failure('terraform-plan-too-large', 'RECIPE_RESPONSE_TOO_LARGE');
+    }
+    return { success: true, status: response.status, data: data };
+  }
+
   var handlers = {
     'terraform.get_apply': readHandler('terraform.get_apply', APPLY_ID_PARAMS, function(a) {
       return '/applies/' + encodeSegment(a.apply_id);
@@ -251,9 +305,28 @@
     'terraform.get_plan': readHandler('terraform.get_plan', PLAN_ID_PARAMS, function(a) {
       return '/plans/' + encodeSegment(a.plan_id);
     }, null, 'object'),
-    'terraform.get_plan_json_output': readHandler('terraform.get_plan_json_output', PLAN_ID_PARAMS, function(a) {
-      return '/plans/' + encodeSegment(a.plan_id) + '/json-output';
-    }, null, 'object-any'),
+    'terraform.get_plan_json_output': {
+      tier: 'T1a',
+      origin: TERRAFORM_ORIGIN,
+      sideEffectClass: 'read',
+      params: PLAN_ID_PARAMS,
+      boundRead: {
+        requests: [
+          { method: 'GET', origin: TERRAFORM_ORIGIN, path: '/api/v2/plans/*/json-output-redacted', redirect: 'follow' },
+          // Terraform documents a redirect to a temporary download address for json-output. This route is expected
+          // to do the same. The host is the one that serves plan logs. Neither is confirmed for this route.
+          { method: 'GET', origin: 'https://archivist.terraform.io', path: '/v1/object/*', credentials: 'omit' }
+        ],
+        // The response also carries the schemas of every provider in the plan. The read drops them.
+        maxBytes: 32 * 1024 * 1024,
+        execute: function(args, ctx) { return ctx.runInPage(readPlanInPage, { args: args }); }
+      },
+      handle: function(args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'terraform', action: 'get_plan_json_output', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'terraform.get_project': readHandler('terraform.get_project', PROJECT_ID_PARAMS, function(a) {
       return '/projects/' + encodeSegment(a.project_id);
     }, null, 'object'),
@@ -281,9 +354,22 @@
     'terraform.list_runs': readHandler('terraform.list_runs', WORKSPACE_PAGING_PARAMS, function(a) {
       return '/workspaces/' + encodeSegment(a.workspace_id) + '/runs';
     }, pagingPairs, 'array'),
-    'terraform.list_state_versions': readHandler('terraform.list_state_versions', WORKSPACE_PAGING_PARAMS, function(a) {
-      return '/workspaces/' + encodeSegment(a.workspace_id) + '/state-versions';
-    }, pagingPairs, 'array'),
+    'terraform.list_state_versions': {
+      tier: 'T1a',
+      origin: TERRAFORM_ORIGIN,
+      sideEffectClass: 'read',
+      params: WORKSPACE_PAGING_PARAMS,
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
+            slug: 'terraform.list_state_versions', reason: 'terraform-page-read-primitive-unavailable', fellBackToDom: true
+          });
+        }
+        return ctx.executeBoundPageRead({
+          origin: TERRAFORM_ORIGIN, namespace: 'terraform', action: 'list_state_versions', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'terraform.list_team_access': readHandler('terraform.list_team_access', WORKSPACE_ID_PARAMS, function() {
       return '/team-workspaces';
     }, function(a) {

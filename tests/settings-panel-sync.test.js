@@ -924,7 +924,8 @@ const EXISTING_ON_CHANGED_BLOCK = [
   "      } else if (area === 'local' && changes && changes.fsbTriggerCap) {",
   '        scheduleRefreshActiveTriggerCount();',
   "      } else if (area === 'local' && changes",
-  '          && (changes.fsbConsentPolicies || changes.fsbAuditLog)) {'
+  // Observation changes refresh Consent & Audit through the same listener.
+  '          && (changes.fsbConsentPolicies || changes.fsbAuditLog || changes.fsbCapabilityObservation)) {'
 ].join('\n');
 const setupSlice = between(OPTIONS_SOURCE, 'function setupEventListeners() {', '\nfunction ');
 const existingBlockAt = setupSlice.indexOf(EXISTING_ON_CHANGED_BLOCK);

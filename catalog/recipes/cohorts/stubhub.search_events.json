@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "stubhub.search_events",
+  "origin": "https://www.stubhub.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "keyword": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Artist, team, event, or venue to search for"
+      },
+      "city": {
+        "type": "string",
+        "description": "City to filter events by"
+      },
+      "start_date": {
+        "type": "string",
+        "description": "Earliest event date (YYYY-MM-DD)"
+      },
+      "end_date": {
+        "type": "string",
+        "description": "Latest event date (YYYY-MM-DD)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "keyword"
+    ]
+  },
+  "pageRead": {
+    "namespace": "stubhub",
+    "action": "search_events"
+  }
+}

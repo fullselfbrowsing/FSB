@@ -3,9 +3,10 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.join(__dirname, '..');
-const backgroundSource = fs.readFileSync(path.join(repoRoot, 'extension', 'background.js'), 'utf8');
+const backgroundSource = readWorkerSource();
 
 function parseStringArray(source, anchor) {
   const match = source.match(new RegExp(anchor + '\\s*=\\s*\\[([\\s\\S]*?)\\]'));

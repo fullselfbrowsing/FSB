@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.list_schedules",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/project/{{project_slug}}/schedule",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_slug": {
+        "type": "string"
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "project_slug"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page-token": "{{page_token?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "circleciProjectSlug": true
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+}

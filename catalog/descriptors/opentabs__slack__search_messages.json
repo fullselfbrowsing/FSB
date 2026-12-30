@@ -6,7 +6,7 @@
     "search messages across channels in slack",
     "search for messages across slack channels with optional pagination and sorting in slack"
   ],
-  "description": "Search for messages across Slack channels with optional pagination and sorting",
+  "description": "Search for messages across Slack channels with optional pagination and sorting. A page holds at most 100 matches, even if count is higher; paging shows the number of pages, and page selects the next one.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

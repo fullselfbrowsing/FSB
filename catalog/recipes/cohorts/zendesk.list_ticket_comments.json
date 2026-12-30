@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "id": "zendesk.list_ticket_comments",
+  "origin": "https://zendesk.com",
+  "endpoint": "/api/v2/tickets/{{ticket_id}}/comments.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "ticket_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Ticket ID"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number"
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "ticket_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "page": "{{page?}}",
+      "per_page": "{{per_page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{comments: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), body: to_string(not_null(body, '')), author_id: (author_id == `true` && `1` || (to_number(author_id) >= `-1.7976931348623157e308` && to_number(author_id) <= `1.7976931348623157e308` && to_number(author_id)) || `0`), public: public != `false`, created_at: to_string(not_null(created_at, ''))}), comments)}",
+  "tenantFamily": "zendesk.com",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(comments) == 'array'"
+}

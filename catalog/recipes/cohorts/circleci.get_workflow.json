@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.get_workflow",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/workflow/{{workflow_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "workflow_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug'))) || `null`"
+}

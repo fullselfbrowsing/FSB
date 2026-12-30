@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "amplitude.list_events",
+  "origin": "https://app.amplitude.com",
+  "endpoint": "/t/graphql/org/{{context_id}}",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "app_id": {
+        "type": "string",
+        "description": "App/project ID",
+        "minLength": 1
+      },
+      "event_type": {
+        "type": "string",
+        "description": "Event type name",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "app_id",
+      "event_type"
+    ]
+  },
+  "sessionContext": "amplitude-organization",
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "query": {
+      "q": "GetEventPropertiesForEvent"
+    },
+    "graphql": {
+      "operationName": "GetEventPropertiesForEvent",
+      "query": "query GetEventPropertiesForEvent($appId: String!, $eventType: String!) { eventProperties(appId: $appId, eventType: $eventType) }",
+      "variables": {
+        "appId": "{{app_id}}",
+        "eventType": "{{event_type}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'eventProperties') && type(eventProperties) == 'array')"
+}

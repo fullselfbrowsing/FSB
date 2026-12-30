@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "slack.read_thread",
+  "origin": "https://app.slack.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "channel": {
+        "type": "string",
+        "minLength": 1
+      },
+      "ts": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "cursor": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "channel",
+      "ts"
+    ]
+  },
+  "pageRead": {
+    "namespace": "slack",
+    "action": "read_thread"
+  }
+}

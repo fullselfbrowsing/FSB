@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "snowflake.list_tables",
+  "origin": "https://app.snowflake.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "database": {
+        "type": "string",
+        "minLength": 1
+      },
+      "schema": {
+        "type": "string",
+        "minLength": 1
+      },
+      "pattern": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "database",
+      "schema"
+    ]
+  },
+  "pageRead": {
+    "namespace": "snowflake",
+    "action": "list_tables"
+  }
+}

@@ -9,7 +9,7 @@
     "get space in clickup",
     "get space details by id in clickup"
   ],
-  "description": "Get detailed information about a specific ClickUp space by its ID. Returns space name, color, privacy, features, and statuses.",
+  "description": "Get a ClickUp space by its ID. Returns space name, color, privacy, archive status, creation date, and whether tasks can have multiple assignees. The space must belong to the workspace open in the selected ClickUp tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

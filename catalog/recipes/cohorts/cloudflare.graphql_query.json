@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "cloudflare.graphql_query",
+  "origin": "https://dash.cloudflare.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "GraphQL query string"
+      },
+      "variables": {
+        "description": "GraphQL variables (optional)",
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "cloudflare",
+    "action": "graphql_query"
+  }
+}

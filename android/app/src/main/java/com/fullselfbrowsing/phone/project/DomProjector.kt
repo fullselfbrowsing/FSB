@@ -7,7 +7,7 @@ import com.fullselfbrowsing.phone.safety.TypedSecrets
 object DomProjector {
     fun project(nodes: List<UiNode>, cap: Int, secrets: TypedSecrets = TypedSecrets()): String {
         val fixture = Fixture(nodes = nodes, packageName = "", appLabel = "", activity = "")
-        return render(Projector(secrets = secrets).collect(fixture, cap).elements)
+        return render(Projector(secrets = secrets).collect(fixture, cap, addresses = true).elements)
     }
 
     /** Names and values arrive already masked by [Projector.collect]. */
@@ -19,7 +19,14 @@ object DomProjector {
                 else -> "enabled"
             }
             val position = "${element.bounds.left},${element.bounds.top}"
-            """{"elementId":"${json(element.ref)}","type":"${json(element.role)}","text":"${json(element.value ?: element.name)}","position":"$position","interactionState":"$state","accessibilityName":"${json(element.name)}","implicitRole":"${json(element.role)}","selectors":[]}"""
+            // A link's `href` and an image's `src` go last, under the names the extension's snapshot gives them, and
+            // only where the element has one: every other element keeps the shape it had. A link that holds one
+            // picture has both.
+            val address = buildString {
+                if (element.href.isNotEmpty()) append(""","href":"${json(element.href)}"""")
+                if (element.src.isNotEmpty()) append(""","src":"${json(element.src)}"""")
+            }
+            """{"elementId":"${json(element.ref)}","type":"${json(element.role)}","text":"${json(element.value ?: element.name)}","position":"$position","interactionState":"$state","accessibilityName":"${json(element.name)}","implicitRole":"${json(element.role)}","selectors":[]$address}"""
         }
         return DataMark.wrap("[$body]")
     }

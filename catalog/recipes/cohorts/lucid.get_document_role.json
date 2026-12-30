@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "lucid.get_document_role",
+  "origin": "https://lucid.app",
+  "endpoint": "/documents/{{document_id}}/role",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "document_id": {
+        "type": "string",
+        "description": "Document UUID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "document_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html,application/json,text/plain,*/*"
+    },
+    "lucidHost": "documents.lucid.app"
+  },
+  "responseDecoder": "lucid-role"
+}

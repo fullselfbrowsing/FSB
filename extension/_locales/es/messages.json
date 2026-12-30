@@ -207,18 +207,12 @@
     "message": "La opción automática usa Whisper large v3 turbo con tu clave de OpenRouter, o el modelo de voz de OpenAI con tu clave de OpenAI. Sin clave usa tus créditos de cortesía mientras duren, y después el reconocimiento de voz de tu navegador."
   },
   "panel_voice_trial_active": {
-    "message": "El micrófono usa ahora tus créditos de cortesía: queda el $LEFT$, hasta el $DATE$.",
+    "message": "El micrófono usa ahora tus créditos de cortesía: queda el $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "El micrófono usa ahora tus créditos de cortesía. Empiezan la primera vez que los uses."
   },
   "panel_1a5481a21d": {
     "message": "Tu propia clave (OpenRouter u OpenAI)"
@@ -230,12 +224,7 @@
     "message": "Créditos de cortesía"
   },
   "panel_trial_terms": {
-    "message": "Los créditos de cortesía tienen un uso limitado y caducan en un plazo de $DAYS$ días.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Los créditos de cortesía tienen un uso limitado. Cuando se agoten, añade tu propia clave de API para continuar."
   },
   "panel_trial_meter": {
     "message": "Créditos de cortesía restantes"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "Con los créditos de cortesía, tus instrucciones, el contenido de la página que necesita una tarea y tus grabaciones de voz pasan por el servidor de FSB hasta OpenRouter. FSB no guarda nada de eso, solo cuántos créditos has usado. Con tu propia clave van directamente de tu navegador al proveedor."
   },
-  "panel_trial_new": {
-    "message": "Quedan el $LEFT$ y $DAYS$. Tus créditos empiezan la primera vez que los uses.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "Quedan el $LEFT$ y $DAYS$, hasta el $DATE$.",
+    "message": "Queda el $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Tus créditos de cortesía se han agotado. Elige otro proveedor arriba y añade tu propia clave de API para continuar."
   },
-  "panel_trial_expired": {
-    "message": "Tus créditos de cortesía han caducado. Elige otro proveedor arriba y añade tu propia clave de API para continuar."
-  },
   "panel_trial_paused": {
-    "message": "Los créditos de cortesía están en pausa hasta el $DATE$: FSB ya ha repartido todo lo que puede este mes. Para continuar ahora, elige otro proveedor arriba y añade tu propia clave de API.",
+    "message": "Queda el $LEFT$. Los créditos de cortesía están en pausa temporalmente. Para continuar ahora, elige otro proveedor arriba y añade tu propia clave de API.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +934,14 @@
   "panel_6e133ee86d": {
     "message": "Predeterminado para sitios nuevos"
   },
-  "panel_9693a6dbf3": {
-    "message": "Los servicios financieros y gubernamentales siempre están bloqueados, sea cual sea este ajuste. Se entrega en Automático; ponlo en Desactivado para volver al consentimiento explícito."
+  "panel_a4a0956a58": {
+    "message": "En los sitios financieros y gubernamentales que FSB reconoce, las llamadas a la API que cambian algo también necesitan tu aprobación. Unos pocos servicios están siempre bloqueados. Automático es el valor predeterminado; elige Desactivado para activar los sitios uno por uno."
   },
   "panel_01914d2038": {
     "message": "Consentimiento por origen"
   },
-  "panel_96db3ff001": {
-    "message": "Cada sitio sigue el valor predeterminado de arriba, salvo que lo cambies aquí. Pon un sitio en Desactivado para que FSB deje de actuar en él."
+  "panel_8c11a35305": {
+    "message": "Cada sitio sigue el valor predeterminado de arriba, salvo que lo cambies aquí. Pon un sitio en Desactivado para que FSB deje de llamar a su API. FSB podrá seguir haciendo clic en sus páginas y leyéndolas."
   },
   "panel_48cfb671aa": {
     "message": "Aún no hay sitios. Cada sitio en el que actúe FSB aparece aquí para que puedas ponerlo en Desactivado. Los sitios nuevos siguen el valor predeterminado de arriba."
@@ -2824,7 +2793,7 @@
     "message": "El nombre en chrome://extensions sigue el idioma del navegador."
   },
   "lang_auto_hint": {
-    "message": "FSB sigue tu lista de idiomas de Chrome. Elige aquí un idioma para usar otro."
+    "message": "FSB sigue la lista de idiomas de tu navegador. Elige aquí un idioma para usar otro."
   },
   "copy_89858f87f6": {
     "message": "Se requiere iniciar sesión"
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "Tus créditos de cortesía se han agotado. Añade tu propia clave de API para continuar."
   },
-  "headsup_trial_expired": {
-    "message": "Tus créditos de cortesía han caducado. Añade tu propia clave de API para continuar."
-  },
   "headsup_trial_paused": {
-    "message": "Los créditos de cortesía están en pausa hasta el mes que viene. Añade tu propia clave de API para continuar ahora."
+    "message": "Los créditos de cortesía están en pausa temporalmente. Añade tu propia clave de API para continuar ahora."
   },
   "headsup_trial_day": {
     "message": "Hoy ya no se pueden iniciar más créditos de cortesía en esta red. Vuelve a intentarlo mañana, o añade tu propia clave de API."
@@ -5701,5 +5667,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "Desactivado por el control global de privacidad"
+  },
+  "capability_observation_label": {
+    "message": "Supervisar el estado de las recetas"
+  },
+  "capability_observation_description": {
+    "message": "Guarda solo el estado de las lecturas en este dispositivo."
+  },
+  "capability_observation_stale": {
+    "message": "Es posible que una receta esté desactualizada."
   }
 }

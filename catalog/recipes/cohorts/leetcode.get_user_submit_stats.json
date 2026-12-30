@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "leetcode.get_user_submit_stats",
+  "origin": "https://leetcode.com",
+  "endpoint": "/graphql/",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "description": "LeetCode username"
+      }
+    },
+    "required": [
+      "username"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "leetcode-cookie",
+    "graphql": {
+      "operationName": "userSubmitStats",
+      "query": "query userSubmitStats($username: String!) { matchedUser(username: $username) { submitStats: submitStatsGlobal { acSubmissionNum { difficulty count submissions } } } }",
+      "variables": {
+        "username": "{{username}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'matchedUser'))"
+}

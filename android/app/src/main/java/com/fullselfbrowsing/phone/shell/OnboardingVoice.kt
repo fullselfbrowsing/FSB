@@ -38,8 +38,8 @@ private val REFUSED = ObIcon(R.drawable.ic_ob_circle_xmark, 15.dp)
  * for the microphone first and stays off when that is refused (D-03). Once voice is on it says Continue: the step never
  * moves on by itself, as Access does not.
  *
- * - **On the free trial:** limited usage and the days until it expires, or why it cannot be used now. FSB's server is asked
- *   how the trial stands while the step shows, as the trial's page in Settings asks it.
+ * - **On the free trial:** that usage is limited, or why it cannot be used now. FSB's server is asked how the trial stands
+ *   while the step shows, as the trial's page in Settings asks it.
  * - **With an account connected:** OpenRouter, and nothing is asked of FSB's server.
  * - **FSB switched off meanwhile:** nothing would listen, so Access asks for it again, as Allow does (review WR-51).
  *
@@ -85,7 +85,7 @@ internal fun VoiceStep(host: OnboardingHost, actions: OnboardingActions) {
             ObLead(OnboardingCopy.VOICE_LEAD, Modifier.flies(lead))
             FactList(listOf(
                 if (account) ObFact(ACCOUNT, SettingsCopy.OPENROUTER, AnnotatedString(SettingsCopy.CONNECTED), first)
-                else ObFact(TRIAL, SettingsCopy.TRIAL, AnnotatedString(trial.reason?.let(VoiceCopy::why) ?: OnboardingCopy.voiceTrial(trial.days)), first),
+                else ObFact(TRIAL, SettingsCopy.TRIAL, AnnotatedString(trial.reason?.let(VoiceCopy::why) ?: OnboardingCopy.VOICE_TRIAL), first),
                 ObFact(WHERE, OnboardingCopy.VOICE_WHERE_TITLE, AnnotatedString(voice.where), second),
                 ObFact(STOPS, OnboardingCopy.FACT_STOPS, AnnotatedString(OnboardingCopy.FACT_STOPS_TEXT), third),
             ))

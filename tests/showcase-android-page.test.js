@@ -3,22 +3,29 @@
 /**
  * The Android page's promises that no build step checks:
  *   - the QR code on the page opens the download the button opens, in each of its three letters,
- *   - each of them is a whole code that looks like the letter, and
- *   - a phone that opens Home starts on that page, once, and nothing else is sent there.
+ *   - each of them is a whole code that looks like the letter,
+ *   - a phone that opens Home starts on that page, once, and nothing else is sent there,
+ *   - the clips on the page's phones are there in every language that is meant to have them,
+ *   - the captions beside them name the buttons as the phone does,
+ *   - a clip that is still loading shows no play button, and nothing waits for a script that never runs, and
+ *   - no phone blackens Safari's bar on its way past.
  */
 
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { readFileSync, existsSync } = require('node:fs');
+const { readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+
+const { videoTrack } = require('./helpers/video-track');
 
 const root = path.resolve(__dirname, '..');
 const angular = path.join(root, 'showcase', 'angular');
 const release = JSON.parse(readFileSync(path.join(angular, 'src/app/core/android/android-release.json'), 'utf8'));
 const qr = JSON.parse(readFileSync(path.join(angular, 'src/app/core/android/android-qr.json'), 'utf8'));
 const index = readFileSync(path.join(angular, 'src/index.html'), 'utf8');
+const template = readFileSync(path.join(angular, 'src/app/pages/android/android-page.component.html'), 'utf8');
 
 test('the release file names one version everywhere', () => {
   assert.match(release.version, /^\d+\.\d+\.\d+$/);
@@ -262,14 +269,103 @@ test('nothing else is sent there', () => {
   assert.equal(open('/', { agent: bot }), null, 'a search engine');
 });
 
-test('the page plays only files that ship with the site', () => {
-  const page = ['html', 'ts'].map((ext) => readFileSync(path.join(angular, `src/app/pages/android/android-page.component.${ext}`), 'utf8')).join('\n')
-    + readFileSync(path.join(angular, 'src/app/pages/android/film.ts'), 'utf8');
-  const files = [...new Set([...page.matchAll(/\/?assets\/android\/([\w.-]+\.(?:mp4|webp))/g)].map((m) => m[1]))];
-  assert.ok(files.length >= 4, `media found: ${files.join(', ')}`);
-  for (const file of files) {
-    assert.ok(existsSync(path.join(root, 'showcase/assets/android', file)), file);
-    // Each still has its clip; the page builds that name from the theme.
-    assert.ok(existsSync(path.join(root, 'showcase/assets/android', file.replace(/webp$/, 'mp4'))), `${file}'s clip`);
+// A language on this list has its own clips. Any other gets the English ones.
+const { languages } = JSON.parse(readFileSync(path.join(angular, 'src/app/core/android/android-clips.json'), 'utf8'));
+const clips = path.join(root, 'showcase/assets/android');
+const names = ['home', 'onboarding'].flatMap((clip) => ['dark', 'light'].map((theme) => `${clip}-${theme}`));
+const inFolder = (language, file) => path.join(language === 'en' ? '' : language, file);
+
+test('the clips on the site are the ones of the languages on the list, and no others', () => {
+  const wanted = languages.flatMap((language) => names.flatMap((name) => ['mp4', 'webp'].map((type) => inFolder(language, `${name}.${type}`))));
+  const found = readdirSync(clips, { recursive: true }).filter((file) => path.extname(file) && !file.split(path.sep).some((part) => part.startsWith('.')));
+  assert.deepEqual(found.sort(), wanted.sort());
+  assert.deepEqual([...template.matchAll(/clips\.folder \+ '([\w-]+)\.webp'/g)].map((m) => m[1]).sort(), [...names].sort());
+});
+
+test('every clip runs like the English one, which the page keeps its steps and its live date in time with', () => {
+  const component = readFileSync(path.join(angular, 'src/app/pages/android/android-page.component.ts'), 'utf8');
+  const video = (language, name) => videoTrack(readFileSync(path.join(clips, inFolder(language, `${name}.mp4`))));
+  for (const name of names) {
+    const english = video('en', name);
+    const seconds = english.times.reduce((sum, time) => sum + time, 0);
+    if (name.startsWith('onboarding')) assert.equal(seconds.toFixed(3), Number(component.match(/ONBOARDING_SECONDS = ([\d.]+);/)[1]).toFixed(3));
+    for (const language of languages) {
+      const clip = video(language, name);
+      assert.deepEqual([clip.width, clip.height], [768, 1664], `${language} ${name}`);
+      assert.deepEqual(clip.times, english.times, `${language} ${name} has other frames than the English clip`);
+      // Going back to a step starts at a key frame.
+      assert.ok(clip.longestRun * clip.times[0] <= 4, `${language} ${name} has a key frame every four seconds`);
+      const still = readFileSync(path.join(clips, inFolder(language, `${name}.webp`)));
+      assert.equal(still.toString('latin1', 8, 16), 'WEBPVP8 ', `${language} ${name}.webp`);
+      assert.deepEqual([26, 28].map((at) => still.readUInt16LE(at) & 0x3fff), [768, 1664], `${language} ${name}.webp`);
+    }
   }
+});
+
+test('a language that reads from right to left has clips of its own', () => {
+  // The page mirrors the date, the clock and the status bar for it, and the phone in the English clips is not mirrored.
+  const registry = readFileSync(path.join(angular, 'src/app/core/i18n/locale-constants.ts'), 'utf8');
+  const locales = JSON.parse(registry.match(/LOCALES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  const mirrored = locales.filter((code) => {
+    const locale = new Intl.Locale(code);
+    return (locale.getTextInfo?.() ?? locale.textInfo).direction === 'rtl';
+  });
+  assert.ok(mirrored.length > 0);
+  for (const language of mirrored) assert.ok(languages.includes(language), language);
+  for (const language of languages) assert.ok(locales.includes(language), `${language} is no language of the site`);
+});
+
+test('the steps on the page and in the READMEs quote the words on the phone', async () => {
+  const { clipWords } = await import('../scripts/android-clips/words.mjs');
+  // Letters and digits only: each text has its own quotation marks, apostrophes and spaces.
+  const plain = (text) => text.replace(/<[^>]+>|&\w+;|[^\p{L}\p{M}\p{N}]+/gu, ' ').replace(/ +/g, ' ').trim();
+  const steps = { turnOn: ['onboarding_get_started', 'onboarding_open_settings'], pair: ['onboarding_pair_phrase', 'onboarding_scan_code', 'consent_allow'] };
+  for (const language of languages) {
+    const suffix = language === 'en' ? '' : `.${language}`;
+    const phone = clipWords('onboarding', language);
+    const catalog = readFileSync(path.join(angular, `src/locale/messages${suffix}.xlf`), 'utf8');
+    const readme = plain(readFileSync(path.join(root, `README${suffix}.md`), 'utf8'));
+    for (const [step, words] of Object.entries(steps)) {
+      const unit = catalog.split(`<trans-unit id="android.setup.${step}.body"`)[1].split('</trans-unit>')[0];
+      const caption = plain(unit.split(suffix ? '<target' : '<source')[1]);
+      for (const word of words) {
+        assert.ok(plain(phone[word]), `${language} ${word}`);
+        assert.ok(caption.includes(plain(phone[word])), `the page in ${language} does not say ${phone[word]}`);
+        assert.ok(readme.includes(plain(phone[word])), `README${suffix}.md does not say ${phone[word]}`);
+      }
+    }
+  }
+});
+
+// The browser inside Android apps covers a video that has no poster with a grey play button until its first frame.
+// Every clip lies on its still, so its poster is a picture with nothing on it.
+test('a clip that is still loading has a clear pixel for a poster', () => {
+  const clips = template.match(/<video\b[^>]*>/g);
+  assert.equal(clips.length, 2);
+  for (const clip of clips) {
+    const gif = Buffer.from(clip.match(/\sposter="data:image\/gif;base64,([^"]+)"/)?.[1] ?? '', 'base64');
+    assert.equal(gif.toString('latin1', 0, 6), 'GIF89a', clip);
+    assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1, 1], 'one pixel');
+    // Two colours, and a block that says one of them, the first, is see-through. The pixel has that one: after the
+    // code that clears the table (4), its bits say 0, and then 5, the end.
+    assert.equal(gif.toString('hex', 19, 27), '21f9040100000000');
+    assert.equal(gif.toString('hex', 37), '02024401003b');
+  }
+});
+
+test('without JavaScript the phones show their pictures at once', () => {
+  const rules = index.match(/<noscript>\s*<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  for (const [part, rule] of [['unlit', 'display: none'], ['wait', 'display: none'], ['twirl', 'animation: none']]) {
+    assert.match(template, new RegExp(`class="${part}"`), 'the page still has this part');
+    assert.match(rules, new RegExp(`\\.scene \\.${part}\\b[^{}]*\\{ ${rule} !important; \\}`), part);
+  }
+  // Without scripts a browser lays its own player over every video, and these have nothing to play.
+  assert.match(rules, /\.scene video\b[^{}]*\{ display: none !important; \}/, 'the clips');
+});
+
+// Safari on an iPhone paints its bar in the first colour it finds on a fixed element at the window's lower edge, and
+// keeps it. Only a stage that is not fixed is left out, and only on screen: print lays the page out another way.
+test('on an iPhone the stage is not fixed', () => {
+  const styles = readFileSync(path.join(angular, 'src/app/pages/android/android-page.component.scss'), 'utf8');
+  assert.match(styles, /@media screen \{\s*@supports \(-webkit-touch-callout: none\) \{\s*\.fsb-depth \{ position: absolute; \}\s*\}\s*\}/);
 });

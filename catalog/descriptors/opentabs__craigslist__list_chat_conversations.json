@@ -7,7 +7,7 @@
     "view my chat conversations in craigslist",
     "see all my chat conversations in craigslist"
   ],
-  "description": "List chat conversations for the authenticated user. Returns all active conversations with posting info and unread counts.",
+  "description": "List all chat conversations of the authenticated Craigslist user with posting info and unread counts. Conversations that the user has hidden are included, with isArchived true. Needs a signed-in accounts.craigslist.org tab.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

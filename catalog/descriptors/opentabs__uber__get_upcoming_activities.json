@@ -8,7 +8,7 @@
     "view one specific upcoming activities in uber",
     "get upcoming trips or reservations in uber"
   ],
-  "description": "Get the user's upcoming Uber trip or reservation. Returns the active or scheduled trip details, or null if no upcoming trip exists.",
+  "description": "Get the user's upcoming Uber trip or reservation. Returns the active or scheduled trip details, or null if no upcoming trip exists. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "newrelic.get_current_user",
+  "origin": "https://one.newrelic.com",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
+      "newrelic-requesting-services": "platform|nr1-ui",
+      "X-Requested-With": "XMLHttpRequest"
+    },
+    "graphql": {
+      "operationName": "NewRelicCurrentUser",
+      "query": "query NewRelicCurrentUser { actor { user { email name id } accounts { id name } organization { id name } } }",
+      "variables": {}
+    }
+  },
+  "extract": "data",
+  "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.user) == 'object'"
+}

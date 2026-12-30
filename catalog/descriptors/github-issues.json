@@ -7,7 +7,7 @@
     "what github issues do i have",
     "view my open github issues"
   ],
-  "description": "List your assigned GitHub issues (T1a persisted-query handler, read)",
+  "description": "List GitHub issues assigned to the signed-in user, open ones by default. The optional query takes GitHub search words and filters such as repo:owner/name or label:bug and replaces the open filter, so add is:open to leave out closed issues; it cannot select pull requests or other people's issues. Returns at most 10 issues; when incomplete is true, narrow the query to see others.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "backing": "handler",

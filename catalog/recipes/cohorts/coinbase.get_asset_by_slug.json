@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 3,
+  "id": "coinbase.get_asset_by_slug",
+  "origin": "https://www.coinbase.com",
+  "endpoint": "/graphql/query",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "slug": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Asset URL slug"
+      },
+      "quote_currency": {
+        "type": "string",
+        "description": "Quote currency for price, default USD",
+        "default": "USD"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "slug"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "CB-CLIENT": "CoinbaseWeb",
+      "cb-version": "2021-01-11",
+      "X-CB-Platform": "web",
+      "X-CB-Project-Name": "consumer"
+    },
+    "graphql": {
+      "operationName": "GetAssetBySlug",
+      "query": "query GetAssetBySlug($slug: String!, $quoteCurrency: TickerSymbol!) {\n  assetBySlug(slug: $slug) {\n    uuid name symbol slug description color imageUrl\n    circulatingSupply maxSupply marketCap volume24h allTimeHigh unitPriceScale\n    latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency }\n  }\n}",
+      "variables": {
+        "slug": "{{slug}}",
+        "quoteCurrency": "{{quote_currency}}"
+      }
+    }
+  },
+  "responseDecoder": "coinbase-graphql",
+  "emptyAsMissing": [
+    "quote_currency"
+  ]
+}

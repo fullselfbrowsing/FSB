@@ -1,11 +1,11 @@
-<!-- generated 2026-12-28 by build-crawler-files.mjs; edit llms.source.md -->
+<!-- generated 2026-12-30 by build-crawler-files.mjs; edit llms.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
 
 FSB also has an agent of its own, Autopilot. Click FSB in the toolbar and Heads up, a bar on the page, takes the task: type it, or say it once voice input is on. A new install runs on Complimentary Credits, so it needs no API key. FSB for Android lets an agent work in the apps on your phone.
 
-Source versions: FSB v1.1.0 (extension) with fsb-mcp-server 1.1.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
+Source versions: FSB v1.2.0 (extension) with fsb-mcp-server 1.2.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
 
@@ -29,7 +29,7 @@ Top 10 agents by average success rate: Hark 97.7%, Navigator (n1.5) 97.3%, ACT-2
 
 ### Is FSB free?
 
-Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage and for up to 30 days. After that, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
+Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage. Once they are used up, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
 
 ### What leaves my device?
 
@@ -170,6 +170,29 @@ Yes. [Nine agents in nine tabs with FSB](https://full-selfbrowsing.com/videos/ni
 - [Webwright et FSB | Deux approches des sessions de navigateur](https://full-selfbrowsing.com/fr/blog/webwright-real-sessions)
 - [Pourquoi FSB utilise une extension Chrome pour l'automatisation du navigateur](https://full-selfbrowsing.com/fr/blog/why-fsb-runs-in-chrome)
 - [Benchmark de navigateur de Grok Bot | FSB et automatisation par captures d'écran](https://full-selfbrowsing.com/fr/blog/grok-bot-benchmark)
+
+### nb
+
+- [Full Self-Browsing (FSB) | Chrome-automatisering og MCP](https://full-selfbrowsing.com/nb)
+- [Last ned FSB for Android | Agenten din på telefonen](https://full-selfbrowsing.com/nb/android)
+- [Om FSB | Nettleserdemo, testede nettsteder og handlinger](https://full-selfbrowsing.com/nb/about)
+- [Ni agenter i ni faner med FSB](https://full-selfbrowsing.com/nb/videos/nine-agents)
+- [Koble Cursor til Chrome med FSB](https://full-selfbrowsing.com/nb/videos/onboarding)
+- [Støtte for FSB | Oppsett i Chrome og feilsøking av MCP](https://full-selfbrowsing.com/nb/support)
+- [Personvernerklæring | FSB](https://full-selfbrowsing.com/nb/privacy)
+- [FSBs versjonsnotater | Oppdateringer av Chrome-utvidelsen og MCP](https://full-selfbrowsing.com/nb/release-notes)
+- [Lattice | SDK med funksjonskjøretid for AI-apper](https://full-selfbrowsing.com/nb/lattice)
+- [Concierge | Samtykke og signerte handlinger for nettapper](https://full-selfbrowsing.com/nb/concierge)
+- [PhantomStream | Direktespeiling av nettleseren med DOM](https://full-selfbrowsing.com/nb/phantom-stream)
+- [Prometheus | En egen nettleser for AI-agenter, nå arkivert](https://full-selfbrowsing.com/nb/prometheus)
+- [Nettstedskart fra fellesskapet for nettleserautomatisering | FSB](https://full-selfbrowsing.com/nb/sitemaps)
+- [FSB-bloggen | Veiledninger og forskning om nettleserautomatisering](https://full-selfbrowsing.com/nb/blog)
+- [FSB og MIT-lisensen | Dette kan du bruke videre](https://full-selfbrowsing.com/nb/blog/fsb-is-mit)
+- [Koble Claude Code til Chrome-profilen din med FSB](https://full-selfbrowsing.com/nb/blog/claude-code-real-chrome)
+- [Handlingskvitteringer i nettleser-MCP og prompt caching | FSB](https://full-selfbrowsing.com/nb/blog/action-receipts)
+- [Webwright og FSB | To tilnærminger til nettleserøkter](https://full-selfbrowsing.com/nb/blog/webwright-real-sessions)
+- [Derfor bruker FSB en Chrome-utvidelse til nettleserautomatisering](https://full-selfbrowsing.com/nb/blog/why-fsb-runs-in-chrome)
+- [Grok Bots nettlesertest | FSB og automatisering med skjermbilder](https://full-selfbrowsing.com/nb/blog/grok-bot-benchmark)
 
 ### pt-BR
 

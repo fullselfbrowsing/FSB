@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 3,
+  "id": "ganalytics.run_report",
+  "origin": "https://analytics.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "property_id": {
+        "type": "string",
+        "description": "GA4 property ID (numeric string)"
+      },
+      "dimensions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Dimension API names to include"
+      },
+      "metrics": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Metric API names to include"
+      },
+      "start_date": {
+        "type": "string",
+        "description": "Start date"
+      },
+      "end_date": {
+        "type": "string",
+        "description": "End date"
+      },
+      "dimension_filter": {
+        "type": "string",
+        "description": "JSON string dimension filter"
+      },
+      "metric_filter": {
+        "type": "string",
+        "description": "JSON string metric filter"
+      },
+      "order_by": {
+        "type": "string",
+        "description": "JSON string orderBys array"
+      },
+      "limit": {
+        "type": "integer",
+        "description": "Max rows to return",
+        "minimum": 1,
+        "maximum": 10000
+      },
+      "offset": {
+        "type": "integer",
+        "description": "Row offset for pagination",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "property_id",
+      "metrics",
+      "start_date",
+      "end_date"
+    ]
+  },
+  "pageRead": {
+    "namespace": "ganalytics",
+    "action": "run_report"
+  }
+}

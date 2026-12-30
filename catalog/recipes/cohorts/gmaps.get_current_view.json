@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "gmaps.get_current_view",
+  "origin": "https://www.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gmaps",
+    "action": "get_current_view"
+  }
+}

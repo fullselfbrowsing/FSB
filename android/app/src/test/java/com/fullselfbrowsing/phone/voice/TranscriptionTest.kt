@@ -120,7 +120,7 @@ class TranscriptionTest {
     fun `the trial's refusals end the listening, and what passes does not`() {
         fun refusal(code: String) = """{"ok":false,"reason":"$code","error":{"message":"fsb_trial:$code x","type":"fsb_trial","code":"$code"}}"""
         fun reason(status: Int, body: String) = (onTrial(client { _, _ -> status to body }) as Transcript.Failed).reason
-        for ((code, told) in mapOf("trial_spent" to FsbTrial.SPENT, "trial_expired" to FsbTrial.EXPIRED, "trial_paused" to FsbTrial.PAUSED,
+        for ((code, told) in mapOf("trial_spent" to FsbTrial.SPENT, "trial_paused" to FsbTrial.PAUSED,
             "new_id_limit" to FsbTrial.NEW_LIMIT, "disabled" to FsbTrial.UNAVAILABLE)) {
             assertEquals(told, reason(if (code == "new_id_limit") 403 else 402, refusal(code)))
             assertTrue(code, Transcription.isRefusal(told))

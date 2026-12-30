@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  アプリとこの README は 14 言語で利用できます。<br>
+  アプリとこの README は 15 言語で利用できます。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -66,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/ja/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/ja/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/ja/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/ja/android-demo-light.avif">
+    <img src="../docs/assets/ja/android-demo-still-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220">
   </picture>
 </p>
 
@@ -414,7 +415,7 @@ flowchart TB
 - **オーバーレイ。** エージェントの作業中に見える、ステータス表示、画面の縁の光、操作箇所のハイライトです。
 - **保管庫。** ログイン情報とカードを、暗号化された 1 つの KeePass (.kdbx) ファイルに PIN 付きで保管します。エージェントに見えるのは、タイトル、ユーザー名、カードの下 4 桁です。パスワードや番号全体は見えません。[保管庫](docs/phone-capabilities.md#the-vault)
 - **記録。** 「セッション」タブで、エージェントがしたことを再生します。ギャラリーに保存しない限り、記録はスマートフォンの中に残ります。[セッションの再生](docs/phone-capabilities.md#session-playback)
-- **設定。** テーマ、14 言語、保存期間、承認の待ち時間、プライバシーの切り替えなど。[すべての設定](docs/phone-capabilities.md#settings-in-the-app)
+- **設定。** テーマ、15 言語、保存期間、承認の待ち時間、プライバシーの切り替えなど。[すべての設定](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ flowchart TB
 
 スマートフォンはあなたのものです。だから安全のための仕組みは、だまされたモデルが承認できない、スマートフォン側で動きます。
 
-- **大事なことはあなたが承認します。** 送信、購入、削除、インストール、権限の付与、アカウントの変更は、スマートフォンでのあなたのタップを待ちます。
+- **大事なことはあなたが承認します。** 送信、購入、削除、インストール、権限の付与、アカウントの変更は、スマートフォンでのあなたのタップを待ちます。これを省けるのはあなただけです。設定の **許可の確認を省略** をオンにすると、保存したカードの入力も含めて承認なしで進み、使えないのは「オフ」のアプリだけになります。
 - **アプリごとに決められます。** **保護** で、各アプリを「自動」「確認」「オフ」のどれかにします。設定していないアプリは、あなたが選んだ既定値に従います。最初は認証アプリを除くすべてのアプリが「自動」なので、銀行、メール、メッセージを触らせたくない場合は、先に「オフ」か「確認」にしてください。「オフ」や「確認」のアプリでも、通知シェードの通知はエージェントに見えることがあります。
 - **触れると一時停止。** 画面に触れると、**エージェントを再開** を選ぶまでエージェントは待ちます。
 - **強制停止。** アプリまたは通知の **強制停止** をタップするか、音量下げボタンをすばやく 3 回押します。ペア設定が終了し、サービスがオフになります。

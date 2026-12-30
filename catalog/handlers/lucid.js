@@ -317,11 +317,27 @@
   }
 
   function readHandler(slug, params, specFn, guard, transform, needsAuth, allowText) {
+    var recipeParams = params || EMPTY_PARAMS;
+    var placeholders = Object.keys(recipeParams.properties).reduce(function(values, name) {
+      values[name] = '{{' + name + '}}';
+      return values;
+    }, {});
+    var reviewedSpec = specFn(placeholders, { userId: '{{context_id}}', accountId: '{{context_id}}' });
+    var target = new URL(reviewedSpec.url);
+    var sessionContext = needsAuth ? (needsAuth === 'account' ? 'lucid-account' : 'lucid-user') : undefined;
     return {
       tier: 'T1a',
       origin: LUCID_ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
+      params: recipeParams,
+      sessionContext: sessionContext,
+      readContract: Object.freeze({
+        host: target.hostname,
+        endpoint: decodeURIComponent(target.pathname),
+        query: Object.freeze(Object.fromEntries(target.searchParams)),
+        accept: reviewedSpec.headers.Accept,
+        responseDecoder: allowText ? 'lucid-role' : undefined
+      }),
       async handle(args, ctx) {
         var a = args || {};
         var auth = null;
@@ -361,7 +377,7 @@
   var handlers = {
     'lucid.get_account': readHandler('lucid.get_account', EMPTY_PARAMS, function (_a, auth) {
       return jsonSpec(USERS_BASE, '/accounts/' + encodeSegment(auth.accountId));
-    }, guardObject, null, true),
+    }, guardObject, null, 'account'),
     'lucid.get_current_user': readHandler('lucid.get_current_user', EMPTY_PARAMS, function (_a, auth) {
       return jsonSpec(USERS_BASE, '/users/' + encodeSegment(auth.userId));
     }, guardObject, null, true),
@@ -390,7 +406,7 @@
     }, guardPermissions, null, true),
     'lucid.list_account_users': readHandler('lucid.list_account_users', EMPTY_PARAMS, function (_a, auth) {
       return jsonSpec(USERS_BASE, '/accounts/' + encodeSegment(auth.accountId) + '/userList');
-    }, guardArray, null, true),
+    }, guardArray, null, 'account'),
     'lucid.list_documents': readHandler('lucid.list_documents', LIST_DOCUMENTS_PARAMS, function (a, auth) {
       return jsonSpec(DOCS_BASE, '/users/' + encodeSegment(auth.userId) +
         '/documents/' + encodeSegment(productOrChart(a)), [['search', a.search]]);
@@ -439,6 +455,17 @@
   }
 
   global.FsbHandlerLucid = handlers;
+  global.FsbLucidContext = Object.freeze({
+    fromResult: function(result) {
+      return authFromPayload(result.data, stringFromResult(result));
+    },
+    roleFromResult: function(result) {
+      var data = dataFromResult(result, 'lucid.get_document_role', true);
+      var role = data && roleText(data);
+      return guardObject(role) && typeof role.role === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(role.role)
+        ? { role: role.role } : null;
+    }
+  });
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = handlers;
   }

@@ -6,7 +6,7 @@
     "search dashboards by name in datadog",
     "search dashboards by title or description in datadog"
   ],
-  "description": "Search dashboards by title or description. Performs a client-side substring match across all dashboards.",
+  "description": "Search dashboards by title or description. One call searches 100 dashboards. If next_start is not null, more dashboards remain: call again with start set to it. truncated is true when limit left out matches.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {
@@ -21,6 +21,11 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 100
+      },
+      "start": {
+        "description": "Number of dashboards to skip (default 0). Pass the next_start of the previous result.",
+        "type": "integer",
+        "minimum": 0
       }
     },
     "required": [

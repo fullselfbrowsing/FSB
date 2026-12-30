@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "cloudflare.list_firewall_rules",
+  "origin": "https://dash.cloudflare.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "zone_id": {
+        "type": "string",
+        "description": "Zone ID (32-char hex string)"
+      }
+    },
+    "required": [
+      "zone_id"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "cloudflare",
+    "action": "list_firewall_rules"
+  }
+}

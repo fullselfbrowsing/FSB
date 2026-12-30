@@ -8,7 +8,7 @@
     "view one specific saved items in homedepot",
     "get save for later items in homedepot"
   ],
-  "description": "Get all items saved for later in the Home Depot cart. Returns product details, pricing, and quantities.",
+  "description": "Get all items saved for later in the cart of the signed-in Home Depot account. Returns product details, pricing, and quantities. The list of a guest cannot be read.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

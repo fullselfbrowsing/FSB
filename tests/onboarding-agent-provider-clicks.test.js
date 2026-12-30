@@ -449,13 +449,13 @@ function createHarness(initialStore, options) {
     Object.assign(api.state, { path: 'byok', screen: 'welcome' });
     assert.deepStrictEqual(plain(api.route()), ['welcome', 'path', 'provider', 'pin', 'done'], 'nothing asks for a key');
 
-    // The step says what the trial is: its limits, with the contract's days and no amount, then where a task's content goes.
+    // The step says what the trial is: its limit, with no amount and no number of days, then where a task's content goes.
     const step = api.providerHtml();
     assert(step.includes('>In this browser</div>') && !step.includes('BYOK'), 'the line above the heading does not speak of a key');
     assert(/id="obProvider-fsb"[^>]*aria-pressed="true"/.test(step) && step.indexOf('obProvider-fsb') < step.indexOf('obProvider-xai'), 'the trial is the pressed card, ahead of the others');
     assert(step.includes('<div class="ob-prov-name">Complimentary Credits</div><div class="ob-prov-models" translate="no">DeepSeek V4.1 Flash</div>'), 'with the model it runs on, by its listed name');
     assert(step.includes('>No key needed</span>'), 'and a tag that says no key is needed');
-    assert(step.includes('Complimentary Credits have limited usage and expire within ' + Trial.CONTRACT.DEFAULT_DAYS + ' days. '
+    assert(step.includes('Complimentary Credits have limited usage. Once they are used up, add your own API key to keep going. '
       + 'With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB&#39;s server to OpenRouter. '
       + 'FSB keeps none of it, only how much of your credits is used.'), 'the terms and the way of the data are on the step');
     assert(!step.includes('Once your key is set'), 'the note about a key is for a provider with one');
@@ -497,19 +497,17 @@ function createHarness(initialStore, options) {
     const own = await open({ modelProvider: 'anthropic' });
     assert.deepStrictEqual([own.api.state.provider, ids(own.api)[0]], ['anthropic', 'fsb']);
 
-    // The server's own terms are the ones shown, once it has given them.
-    const told = await open({ fsbTrialState: { state: 'active', usedUsd: 0.2, limitUsd: 2, days: 14 } });
-    assert(told.api.providerHtml().includes('Complimentary Credits have limited usage and expire within 14 days.'));
+    // A trial that is used up is not offered again.
+    const over = await open({ modelProvider: 'fsb', fsbTrialState: { state: 'spent', usedUsd: 1, limitUsd: 1 } });
+    Object.assign(over.api.state, { path: 'byok' });
+    assert.deepStrictEqual([over.api.state.provider, ids(over.api)], ['xai', KEYED]);
+    assert.deepStrictEqual(plain(over.api.route()), ['welcome', 'path', 'provider', 'apikey', 'pin', 'done']);
+    assert(over.api.pathHtml().includes('>BYOK</span>') && !over.api.pathHtml().includes('Complimentary Credits'), 'the path card names keys only');
+    assert(over.api.providerHtml().includes('>In-Browser / BYOK</div>'), 'and so does the line above the list');
 
-    // A trial that is used up or past its last day is not offered again.
-    for (const state of ['spent', 'expired']) {
-      const over = await open({ modelProvider: 'fsb', fsbTrialState: { state, usedUsd: 1, limitUsd: 1, days: 30 } });
-      Object.assign(over.api.state, { path: 'byok' });
-      assert.deepStrictEqual([over.api.state.provider, ids(over.api)], ['xai', KEYED], state);
-      assert.deepStrictEqual(plain(over.api.route()), ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'], state);
-      assert(over.api.pathHtml().includes('>BYOK</span>') && !over.api.pathHtml().includes('Complimentary Credits'), state + ': the path card names keys only');
-      assert(over.api.providerHtml().includes('>In-Browser / BYOK</div>'), state + ': and so does the line above the list');
-    }
+    // One with something left is, also past the last day that an older version stored.
+    const older = await open({ modelProvider: 'fsb', fsbTrialState: { state: 'expired', usedUsd: 0.2, limitUsd: 1, days: 30, endsAt: '2026-01-01T00:00:00.000Z' } });
+    assert.deepStrictEqual([older.api.state.provider, ids(older.api)[0]], ['fsb', 'fsb']);
 
     // Whoever skips the setup is on the trial, and the last page says so. An
     // install on a provider of its own, or with a trial that is over, is told to
@@ -520,7 +518,7 @@ function createHarness(initialStore, options) {
       return plain(api.getSummary().map((row) => row.v));
     };
     const onTrial = ['In this browser', 'Complimentary Credits', 'No key needed', 'Granted on install'];
-    const spentTrial = { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30 };
+    const spentTrial = { state: 'spent', usedUsd: 1, limitUsd: 1 };
     assert.deepStrictEqual(await skipped(), onTrial, 'before the worker has stored its default');
     assert.deepStrictEqual(await skipped({ modelProvider: 'fsb' }), onTrial);
     for (const [name, store] of Object.entries({

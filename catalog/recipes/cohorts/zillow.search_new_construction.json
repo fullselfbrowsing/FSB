@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 3,
+  "id": "zillow.search_new_construction",
+  "origin": "https://www.zillow.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "region_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Zillow region ID from search_locations"
+      },
+      "region_type": {
+        "type": "string",
+        "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+      },
+      "map_bounds": {
+        "type": "object",
+        "properties": {
+          "west": {
+            "type": "number",
+            "description": "Western longitude"
+          },
+          "east": {
+            "type": "number",
+            "description": "Eastern longitude"
+          },
+          "south": {
+            "type": "number",
+            "description": "Southern latitude"
+          },
+          "north": {
+            "type": "number",
+            "description": "Northern latitude"
+          }
+        },
+        "required": [
+          "west",
+          "east",
+          "south",
+          "north"
+        ],
+        "additionalProperties": false
+      },
+      "min_price": {
+        "type": "number",
+        "description": "Minimum price in dollars"
+      },
+      "max_price": {
+        "type": "number",
+        "description": "Maximum price in dollars"
+      },
+      "min_beds": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Minimum bedrooms"
+      },
+      "max_beds": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Maximum bedrooms"
+      },
+      "min_baths": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Minimum bathrooms"
+      },
+      "min_sqft": {
+        "type": "number",
+        "description": "Minimum square footage"
+      },
+      "max_sqft": {
+        "type": "number",
+        "description": "Maximum square footage"
+      },
+      "home_type": {
+        "type": "string",
+        "enum": [
+          "single_family",
+          "condo",
+          "townhouse",
+          "multi_family",
+          "lot_land",
+          "manufactured"
+        ],
+        "description": "Property type filter"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "globalrelevanceex",
+          "days",
+          "pricea",
+          "priced",
+          "zest",
+          "zesta",
+          "size",
+          "lot",
+          "beds",
+          "baths"
+        ],
+        "description": "Sort order"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "zillow",
+    "action": "search_new_construction"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.get_question",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/post/{{postId}}",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "postId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Post ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "postId"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  }
+}

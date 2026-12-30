@@ -1,21 +1,10 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Twilio Console guarded head.
-   *
-   * The only executable read here is the source-proven project-info probe at
-   * www.twilio.com/console/api/v2/projects/info. That response can include an
-   * credential carrier used by the vendored OpenTabs runtime for separate-origin
-   * REST replay; this handler deliberately drops that value and returns only
-   * account identity fields. REST reads that require Twilio product API origins
-   * remain in the discovery tail until a reviewed cross-origin bridge exists.
-   * Mutating/destructive rows are registered as guarded fail-closed handlers.
-   */
-
-  var TWILIO_ORIGIN = 'https://www.twilio.com';
-  var TWILIO_SERVICE = 'www.twilio.com';
-  var PROJECT_INFO_URL = TWILIO_ORIGIN + '/console/api/v2/projects/info';
+  var TWILIO_ORIGIN = 'https://console.twilio.com';
+  var TWILIO_SERVICE = 'console.twilio.com';
+  // The Console page gets its account data from this host, with the session cookies.
+  var CONSOLE_API_ORIGIN = 'https://www.twilio.com';
 
   var EMPTY_PARAMS = { type: 'object', properties: {}, additionalProperties: false };
   var FRIENDLY_NAME_PARAMS = schema({
@@ -100,49 +89,71 @@
     });
   }
 
-  function buildProjectInfoSpec() {
-    return {
-      url: PROJECT_INFO_URL,
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: TWILIO_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function sanitizeProjectInfo(result) {
-    if (!result || result.success !== true) { return result; }
-    var data = result.data;
-    var sid = data && typeof data === 'object' && !Array.isArray(data)
-      ? (data.projectSid || data.accountSid || data.sid)
-      : '';
-    if (typeof sid !== 'string' || !sid) {
-      return fallback('twilio.get_current_user', 'twilio-project-info-shape-mismatch');
-    }
-    return {
-      success: true,
-      status: result.status,
-      data: {
-        accountSid: sid,
-        account: { sid: sid },
-        project: { sid: sid }
-      }
-    };
-  }
-
   function guarded(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
       origin: TWILIO_ORIGIN,
       sideEffectClass: sideEffectClass,
       params: params,
-      async handle(args, ctx) {
+      async handle() {
         return fallback(slug, reason);
       }
     };
+  }
+
+  // The requests that the Console page sends for its account menu and account status. The account's
+  // API credentials are not needed. Runs in the page.
+  async function readCurrentAccountInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const isAccountSid = value => typeof value === 'string' && /^AC[0-9a-f]{32}$/i.test(value);
+    const site = 'https://www.twilio.com';
+    const headers = { 'x-target-region': 'us1' };
+    const storedSid = kit.storage('localStorage', 'accountSid');
+
+    const csrf = await kit.fetchJson(site + '/api/csrf');
+    if (!csrf.success) { return csrf; }
+    if (!kit.isObject(csrf.data) || typeof csrf.data.csrf !== 'string' || !csrf.data.csrf) {
+      return kit.failure('twilio-session-shape-mismatch');
+    }
+    const settings = await kit.fetchJson(site + '/console/account/api/v2/settings',
+      { headers: { ...headers, 'x-twilio-csrf': csrf.data.csrf } });
+    if (!settings.success) { return settings; }
+    // The Console's client accepts the body with or without this envelope.
+    const details = kit.isObject(settings.data) && kit.isObject(settings.data.result) ? settings.data.result : settings.data;
+    // The statuses that the Console knows. An error body can carry a status of its own.
+    if (!kit.isObject(details) || !['active', 'suspended', 'pending_closure', 'closed'].includes(details.status)) {
+      return kit.failure('twilio-account-status-unavailable');
+    }
+    // The Console does not count an account with this flag as active.
+    const status = details.status === 'active' && details.pendingClosure === true ? 'pending_closure' : details.status;
+
+    // The settings name no account, so the account is read after them and must be the one stored before them.
+    const current = await kit.fetchJson(site + '/console/api/navigation/rpc?name=account&args=%7B%7D', { headers });
+    if (!current.success) { return current; }
+    const account = kit.isObject(current.data) && current.data.result;
+    if (!kit.isObject(account) || !isAccountSid(account.sid) || typeof account.friendlyName !== 'string'
+        || typeof account.isTrial !== 'boolean' || (account.parentAccount && !isAccountSid(account.parentAccount.sid))) {
+      return kit.failure('twilio-account-shape-mismatch');
+    }
+    // All tabs share the session and the stored SID, so another tab can change both while this one still shows
+    // its old account. The switcher names the account of this tab. Names are not unique, so its closed menu must
+    // agree too: it always marks the SID of a main account, and it has no such item for a subaccount.
+    const switcher = document.querySelector('[data-testid="account-switcher"]');
+    const name = switcher && switcher.querySelector('[title]');
+    const item = switcher && switcher.querySelector('[aria-checked="true"]');
+    if (storedSid !== account.sid || !name || name.textContent !== account.friendlyName
+        || (item ? item.getAttribute('data-testid') : null) !== (account.parentAccount ? null : account.sid)) {
+      return kit.failure('twilio-account-mismatch');
+    }
+    if ((status === 'suspended') !== !!account.isSuspended) { return kit.failure('twilio-account-status-mismatch'); }
+
+    return { success: true, status: 200, data: { account: {
+      sid: account.sid,
+      friendly_name: account.friendlyName,
+      status: status,
+      type: account.isTrial ? 'Trial' : 'Full',
+      owner_account_sid: account.parentAccount ? account.parentAccount.sid : account.sid
+    } } };
   }
 
   var handlers = {
@@ -151,12 +162,19 @@
       origin: TWILIO_ORIGIN,
       sideEffectClass: 'read',
       params: EMPTY_PARAMS,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback('twilio.get_current_user', 'twilio-execute-bound-spec-unavailable');
-        }
-        var res = await ctx.executeBoundSpec(buildProjectInfoSpec(), ctx.tabId);
-        return sanitizeProjectInfo(res);
+      boundRead: {
+        requests: [
+          // The same route changes the session's account under another name, so the name is pinned.
+          { method: 'GET', origin: CONSOLE_API_ORIGIN, path: '/console/api/navigation/rpc', credentials: 'include',
+            query: { name: ['account'], args: ['{}'] } },
+          { method: 'GET', origin: CONSOLE_API_ORIGIN, path: '/api/csrf', credentials: 'include' },
+          { method: 'GET', origin: CONSOLE_API_ORIGIN, path: '/console/account/api/v2/settings', credentials: 'include' }
+        ],
+        execute: function (args, ctx) { return ctx.runInPage(readCurrentAccountInPage); }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead(
+          { origin: ctx.origin, namespace: 'twilio', action: 'get_current_user', args: args || {} }, ctx.tabId);
       }
     },
 

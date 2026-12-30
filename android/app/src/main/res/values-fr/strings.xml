@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Sans ordinateur</string>
     <string name="onboarding_voice_title">Parlez à FSB</string>
     <string name="onboarding_voice_lead">Touchez l’onde sonore dans la notification de FSB et dites ce que vous voulez faire.</string>
-    <string name="onboarding_voice_trial_text">Utilisation limitée, et ils expirent sous %1$s jours. Vous n’avez besoin ni de compte ni de clé.</string>
+    <string name="onboarding_voice_trial_text">Utilisation limitée. Vous n’avez besoin ni de compte ni de clé.</string>
     <string name="onboarding_voice_where">Où va ce que vous dites</string>
     <string name="onboarding_voice_turn_on">Activer la voix</string>
     <string name="onboarding_voice_on">La voix est activée</string>
@@ -282,7 +282,7 @@
     <string name="player_did_more">D\'autres actions ont suivi</string>
     <string name="player_did_login">Identifiant enregistré rempli</string>
     <string name="player_did_card">Moyen de paiement enregistré rempli</string>
-    <string name="player_did_capability">Fonction approuvée de l\'appli utilisée</string>
+    <string name="player_did_capability">Fonction de l\'appli utilisée</string>
     <string name="player_did_send">Bouton Envoyer touché</string>
     <string name="player_did_chat_view">Vue de discussion ouverte ou modifiée</string>
     <string name="player_did_chat">Interaction avec une discussion</string>
@@ -296,13 +296,15 @@
     <string name="safeguard_default_title">Par défaut pour les applis non réglées</string>
     <string name="safeguard_default_body">Comment l\'agent traite une appli que vous n\'avez pas réglée. Auto le laisse l\'utiliser. Désactivé l\'en empêche jusqu\'à ce que vous changiez. Demander retient chaque demande jusqu\'à ce que vous l\'accordiez.</string>
     <string name="safeguard_default_hint">Les applis marquées Sensible, comme les banques, les e-mails et les gestionnaires de mots de passe, suivent ce choix comme les autres. Réglez-en une sur Désactivé ou Demander ci-dessous pour en priver l\'agent. Les applis d\'authentification ne le suivent pas : elles sont sur Désactivé jusqu\'à ce que vous les régliez ci-dessous.</string>
+    <string name="safeguard_bypass">« Ignorer les autorisations » est activé dans Paramètres : Demander agit comme Auto, et seul Désactivé tient l\'agent à l\'écart.</string>
     <string name="safeguard_pending_title">Demandes en attente</string>
     <string name="safeguard_pending_body">Demandes en attente de votre décision. « Accorder » règle l\'appli sur Auto et l\'agent peut réessayer. « Refuser » efface la demande.</string>
     <string name="safeguard_pending_empty">Aucune demande en attente. Quand l\'agent demande à utiliser une appli réglée sur Demander, elle apparaît ici.</string>
     <string name="safeguard_no_longer_pending">Demande qui n\'est plus en attente</string>
     <string name="safeguard_apps_title">Applis</string>
     <string name="safeguard_authenticator_hint">Les applis d\'authentification sont d\'abord sur Désactivé, car leurs codes ouvrent vos autres comptes. Réglez celle-ci sur Demander ou Auto pour que l\'agent puisse l\'utiliser.</string>
-    <string name="safeguard_system_hint">Un écran propre à Android. Il ne suit pas le choix ci-dessus et reste sur Auto jusqu\'à ce que vous le régliez ici. Tant qu\'il est sur Auto, chaque geste de l\'agent ici attend votre accord sur le téléphone.</string>
+    <string name="safeguard_system_hint">Un écran propre à Android. Il ne suit pas le choix ci-dessus et reste sur Auto jusqu\'à ce que vous le régliez ici.</string>
+    <string name="safeguard_system_asks">Tant qu\'il est sur Auto, chaque geste de l\'agent ici attend votre accord sur le téléphone.</string>
     <string name="safeguard_audit_title">Journal d\'audit</string>
     <string name="safeguard_audit_body">Un relevé des accès de l\'agent sur ce téléphone : refus, approbations, appels de fonctions, remplissages depuis le coffre-fort, et ce que vous accordez ou refusez. Il ne contient jamais ce qui a été saisi ni ce que l\'écran affichait.</string>
     <string name="safeguard_audit_empty">Aucune entrée d\'audit pour l\'instant.</string>
@@ -396,16 +398,11 @@
     <string name="settings_trial">Crédits offerts</string>
     <string name="settings_trial_left">Reste %1$s</string>
     <string name="settings_trial_over">Terminés</string>
+    <string name="settings_trial_paused">Temporairement en pause</string>
     <string name="settings_trial_waits">Indisponible</string>
     <string name="settings_trial_unused">Non utilisé</string>
-    <plurals name="settings_trial_days">
-        <item quantity="one">Il reste %1$d jour</item>
-        <item quantity="many">Il reste %1$d de jours</item>
-        <item quantity="other">Il reste %1$d jours</item>
-    </plurals>
-    <string name="settings_trial_new">Vos crédits commencent la première fois que vous parlez à FSB.</string>
     <string name="settings_trial_what">Parlez à FSB sans clé API. Les tâches utilisent DeepSeek V4.1 Flash, et Whisper Large V3 Turbo transcrit ce que vous dites, sur le compte de FSB chez OpenRouter.</string>
-    <string name="settings_trial_terms">Les crédits offerts sont limités en utilisation et expirent sous %1$s jours.</string>
+    <string name="settings_trial_terms">Les crédits offerts sont limités en utilisation. Quand ils sont épuisés, connectez votre propre compte OpenRouter pour continuer.</string>
     <string name="settings_trial_data">Avec les crédits offerts, ce que vous dites et le contenu des écrans sur lesquels FSB travaille passent par le serveur de FSB vers OpenRouter. FSB n’en garde rien, sauf la part de crédits utilisée. Avec votre propre clé, ils vont directement de ce téléphone à OpenRouter.</string>
     <string name="settings_model">Modèle</string>
     <string name="settings_voice_model">Modèle vocal</string>
@@ -469,6 +466,11 @@
     <string name="settings_models_failed">Impossible de charger les modèles</string>
     <string name="settings_approval">Délai d\'approbation</string>
     <string name="settings_approval_hint">Une action que vous n\'approuvez pas à temps est refusée. Les paiements par carte et les fonctions gardent leurs propres limites.</string>
+    <string name="settings_bypass">Ignorer les autorisations</string>
+    <string name="settings_bypass_note">L\'agent agit sans vous demander. Les applis sur Désactivé restent bloquées.</string>
+    <string name="settings_bypass_ask">Laisser l\'agent agir sans demander ?</string>
+    <string name="settings_bypass_hint">Les envois, les achats, l\'utilisation des cartes enregistrées, les suppressions, les installations et les changements d\'autorisation et de compte se font sans votre accord, même sur un téléphone que FSB a déverrouillé lui-même. Les applis sur Demander fonctionnent comme sur Auto. Les applis sur Désactivé dans Protection restent bloquées.</string>
+    <string name="settings_bypass_on">Activer</string>
     <string name="settings_screenshot">Détail des captures d\'écran</string>
     <string name="settings_screenshot_hint">Standard va jusqu\'à 720 px sur le petit côté, Plus net jusqu\'à 1080 px. Plus net coûte environ deux fois plus de jetons sur les modèles qui lisent les images haute résolution.</string>
     <string name="settings_price_as">Calculer le prix comme</string>
@@ -978,8 +980,7 @@
     <string name="voice_why_provider">OpenRouter n’a pas répondu. Vérifiez votre connexion</string>
     <string name="voice_why_phone">Un agent associé utilise ce téléphone</string>
     <string name="voice_why_trial_spent">Vos crédits offerts sont épuisés. Connectez OpenRouter dans FSB</string>
-    <string name="voice_why_trial_expired">Vos crédits offerts ont expiré. Connectez OpenRouter dans FSB</string>
-    <string name="voice_why_trial_paused">Les crédits offerts sont en pause jusqu’au mois prochain. Connectez OpenRouter dans FSB</string>
+    <string name="voice_why_trial_paused">Les crédits offerts sont temporairement en pause. Connectez OpenRouter dans FSB</string>
     <string name="voice_why_trial_limit">Ce réseau ne peut plus activer de crédits offerts aujourd’hui. Essayez-en un autre, ou demain</string>
     <string name="voice_why_trial_unavailable">Les crédits offerts ne sont pas disponibles pour le moment</string>
     <string name="voice_why_trial_busy">Les crédits offerts sont très demandés. Réessayez dans un instant</string>

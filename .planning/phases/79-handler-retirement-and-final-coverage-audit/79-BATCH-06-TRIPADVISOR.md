@@ -1,0 +1,11 @@
+# Batch 06 Tripadvisor evidence
+
+`tripadvisor.get_restaurant_awards` remains pending. At `dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426`, the migration audit lists the operation as a baseline read with compiler reason `unsupported-request`. Its descriptor accepts one required integer location ID. [Descriptor](../../../catalog/descriptors/opentabs__tripadvisor__get_restaurant_awards.json)
+
+The OpenTabs snapshot at `4b17021637d2cac12b8d84d21c40e765aa7b85e9` and the existing T1a handler bind that ID to a one-entry batch at `POST https://www.tripadvisor.com/data/graphql/ids` with pre-registered ID `496720f897546a4e`. The handler uses the selected tab's same-origin cookie scope. It reads `RestaurantAwards_getRestaurantAwards` and projects the award name, title, year, description, summary and external URL. The vendored code includes the ID and result mapping. The GraphQL document or authoritative registration tying the opaque ID to a read-only query is absent from the evidence. A mocked award response confirms the projection without establishing the endpoint's side effects. [Vendored tool](../../../vendor/opentabs-snapshot/plugins/tripadvisor/src/tools/get-restaurant-awards.ts) · [Vendored transport](../../../vendor/opentabs-snapshot/plugins/tripadvisor/src/tripadvisor-api.ts) · [Shipped handler](../../../catalog/handlers/tripadvisor.js)
+
+The Terra Location Details GET returns a location record with awards at a separate host. It uses an API key and a licensed-location allowlist. Its documentation does not establish the same selected-tab authorization or the existing MICHELIN summary projection. [Tripadvisor Terra Location Details](https://docs.terra.tripadvisor.com/reference/locationget)
+
+Activation requires a pinned registration or equivalent first-party evidence that the fixed ID resolves to a read-only awards query. It also needs a bounded one-location recipe with selected-tab authorization and fixture parity for populated and empty responses, GraphQL and transport errors, and denied scope. The reviewed operation has no pagination arguments.
+
+The existing synthetic handler suite passed 1,977 checks on Node 20.20.2, including the exact POST binding, populated and empty award projections, and GraphQL error fallback. [Handler fixture suite](../../../tests/capability-head-handlers.test.js)

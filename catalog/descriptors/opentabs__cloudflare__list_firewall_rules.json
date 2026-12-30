@@ -8,7 +8,7 @@
     "see all my firewall rules in cloudflare",
     "list classic firewall rules in cloudflare"
   ],
-  "description": "List classic firewall rules for a zone. Returns rule expressions, actions, priority, and status.",
+  "description": "List a zone's WAF custom rules, which replaced Cloudflare's classic firewall rules, in the order in which they run. Returns each rule's ID, description, expression, action, and whether it is paused; priority is always null. Custom rulesets deployed for the whole account are not included, and for a skip action use list_rulesets and get_ruleset to see what it skips.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 3,
+  "id": "dominos.get_category_products",
+  "origin": "https://www.dominos.com",
+  "endpoint": "/api/web-bff/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "category_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Category ID"
+      },
+      "store_id": {
+        "type": "string",
+        "description": "Store ID for store-specific pricing and availability"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "category_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "Products",
+      "query": "query Products($categoryId: String!, $storeId: String) { category(categoryId: $categoryId, storeId: $storeId) { name products { description productType code price size id image isPopular name maxQuantity isBuildYourOwn } } }",
+      "variables": {
+        "categoryId": "{{category_id}}",
+        "storeId": "{{store_id?}}"
+      }
+    }
+  },
+  "responseDecoder": "dominos-graphql"
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "craigslist.get_current_user",
+  "origin": "https://accounts.craigslist.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "craigslist",
+    "action": "get_current_user"
+  }
+}

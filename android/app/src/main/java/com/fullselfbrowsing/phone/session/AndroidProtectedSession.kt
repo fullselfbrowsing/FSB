@@ -170,6 +170,7 @@ internal class AndroidProtectedSession(
         },
         // tr0: the real lock-screen auto-unlock port. Reads its own switches and breaker; off by default.
         keyguard = AndroidKeyguardUnlock(service),
+        bypass = { PhoneSettings.bypass(service) },
     )
 
     /**

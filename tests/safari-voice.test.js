@@ -34,10 +34,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const EXT = path.join(__dirname, '..', 'extension');
 const source = (file) => fs.readFileSync(path.join(EXT, file), 'utf8');
-const background = source('background.js');
+const background = readWorkerSource();
 
 const TAB = 7;
 const RATE = 16000;

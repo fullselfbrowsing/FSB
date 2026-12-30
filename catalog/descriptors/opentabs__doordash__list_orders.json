@@ -8,7 +8,7 @@
     "see all my orders in doordash",
     "list your order history in doordash"
   ],
-  "description": "List DoorDash order history with full details including items, store, payment, and delivery info. Supports pagination via offset/limit. Returns orders sorted by most recent first.",
+  "description": "List DoorDash order history, most recent first, with full details including items, store, payment, and delivery info. A page can hold fewer orders than limit. For more, pass next_offset back as offset until it is null.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

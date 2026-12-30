@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "tinder.list_matches",
+  "origin": "https://www.tinder.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page"
+      },
+      "page_token": {
+        "type": "string",
+        "description": "Pagination token"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "tinder",
+    "action": "list_matches"
+  }
+}

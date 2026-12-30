@@ -2,20 +2,31 @@
   'use strict';
 
   /**
-   * Excel Online Microsoft Graph read head.
+   * Excel for the web reads through Microsoft Graph.
    *
-   * Safe workbook reads use a short-lived Graph bearer token obtained only through
-   * the bounded Excel page-read primitive. Workbook mutations, recalculation,
-   * formula evaluation, auth-cache clearing, and destructive rows stay guarded
-   * fail-closed until live mutation-body UAT proves their request safety.
+   * Each read runs in the selected page, as the account that the page has active, and covers the workbook in
+   * that page's address. The access token never leaves the page. Workbook changes, recalculation, formula
+   * evaluation and the sign-in reset stay guarded until a live test proves their request bodies.
    */
 
   var EXCEL_ORIGIN = 'https://excel.cloud.microsoft';
   var EXCEL_SERVICE = 'excel.cloud.microsoft';
-  var GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
+  var GRAPH_ORIGIN = 'https://graph.microsoft.com';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
-  var STRING = { type: 'string' };
+  // The permissions that Graph documents for each route.
+  var USER_SCOPES = ['User.Read', 'User.ReadWrite', 'User.Read.All', 'User.ReadWrite.All'];
+  var CELL_SCOPES = ['Files.ReadWrite'];
+  var ALL_TABLES_SCOPES = ['Files.Read', 'Files.ReadWrite'];
+  var SHARE_SCOPES = ['Files.ReadWrite', 'Files.ReadWrite.All', 'Sites.ReadWrite.All'];
+  var FILE_SCOPES = SHARE_SCOPES.concat(['Files.Read', 'Files.Read.All', 'Sites.Read.All']);
+
+  var SHARE_PATH = '/shares/*/driveItem';
+  var FILE_PATH = '/drives/*/items/*';
+  var ALL_TABLES_ROUTE = '/tables';
+  // Graph documents these two for work and school accounts only.
+  var WORK_ONLY_ROUTES = [ALL_TABLES_ROUTE, "/worksheets('{worksheet}')/usedRange"];
+
   var EMPTY_PARAMS = schema({}, []);
   var WORKSHEET_PARAMS = schema({
     worksheet: field('Worksheet name')
@@ -165,217 +176,223 @@
     });
   }
 
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
-  }
-
-  function odataString(value) {
-    return encodeSegment(String(value || '').replace(/'/g, "''"));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      var key = pairs[i][0];
-      var value = pairs[i][1];
-      if (value === undefined || value === null || value === '') { continue; }
-      parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
   function isExcelPageOrigin(origin) {
-    if (origin === EXCEL_ORIGIN) { return true; }
-    try {
-      var host = new URL(origin).hostname.toLowerCase();
-      return host === 'sharepoint.com' || host.slice(-15) === '.sharepoint.com';
-    } catch (err) {
-      return false;
+    return origin === EXCEL_ORIGIN || /^https:\/\/[a-z0-9-]+\.sharepoint\.com$/.test(origin);
+  }
+
+  // Runs in the selected page. request.path is relative to the workbook. Without it, the workbook file is read.
+  async function readGraphInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var page = new URL(location.href);
+    var isSharePoint = page.hostname.endsWith('.sharepoint.com');
+
+    // The MCP server waits 30 seconds for an answer.
+    var deadline = Date.now() + 25000;
+
+    // Excel's start page can name the account that its server signed in, in either of two elements. All tabs share
+    // the active account in storage, so another tab can have changed it since. The page of an open workbook is one
+    // static file for everyone. It names no account, so there the active account decides.
+    function inline(id) { return kit.parseJson(document.getElementById(id)?.textContent); }
+
+    // The page obeys signedOut only when it loads on its start page, without a sign-in hint or the state of a
+    // sign-in answer. Otherwise it signs in from the cache. It then changes its address, so this needs the one it
+    // was loaded from.
+    function startsSignedOut() {
+      var loaded = new URL(performance.getEntriesByType('navigation')[0].name);
+      return /^\/(?:[a-z]{2,3}(?:-[a-z]+)+\/?)?$/i.test(loaded.pathname)
+        && !new URLSearchParams(loaded.hash.slice(1)).has('state')
+        && !['login_hint', 'adpLoginHint', 'prompt', 'state'].some(function(name) { return loaded.searchParams.has(name); });
     }
+
+    var shown = inline('ahp-auth-bootstrap');
+    if (shown?.experience === 'signedOut' && startsSignedOut()) { return kit.failure('excel-signed-out', 'RECIPE_LOGGED_OUT'); }
+    var session = await kit.microsoftToken({ resource: 'https://graph.microsoft.com', anyScope: request.scopes });
+    if (!session.success) { return session; }
+    var startup = inline('ahp-startup-context');
+    var named = [[shown?.account, 'homeAccountId'], [startup, 'homeAccountId'], [startup, 'tenantId']];
+    if (named.some(function([source, key]) {
+      return source && String(source[key]).toLowerCase() !== session.account[key].toLowerCase();
+    })) { return kit.failure('excel-account-mismatch'); }
+    var isPersonal = session.account.tenantId === '9188040d-6c67-4c5b-b112-36a304b66dad';
+
+    async function get(path) {
+      var response = await kit.fetchJson('https://graph.microsoft.com/v1.0' + path,
+        { headers: { Authorization: 'Bearer ' + session.token }, timeoutMs: Math.max(1, deadline - Date.now()) });
+      if (response.status === 404 || response.status === 410) {
+        return kit.failure('excel-resource-not-found', 'RECIPE_HTTP_NOT_FOUND');
+      }
+      return response.success && (!kit.isObject(response.data) || response.data.error)
+        ? kit.failure('excel-graph-response-shape') : response;
+    }
+
+    if (request.isUser) {
+      var user = await get('/me?$select=displayName,mail,userPrincipalName,id');
+      // The ID is the account's object ID. For a personal account it is the last 16 digits of that.
+      var id = user.success && String(user.data.id || '').replace(/-/g, '').toLowerCase();
+      return user.success && !(id && session.account.localAccountId.replace(/-/g, '').toLowerCase().endsWith(id))
+        ? kit.failure('excel-account-mismatch') : user;
+    }
+    if (isPersonal && request.isWorkOnly) { return kit.failure('excel-personal-workbook-unsupported'); }
+
+    var driveId = page.searchParams.get('driveId');
+    var itemId = page.searchParams.get('docId');
+    var file = null;
+    if (isSharePoint) {
+      if (!page.pathname.includes('/:x:/')) { return kit.failure('excel-workbook-not-open'); }
+      var shareId = btoa(String.fromCharCode.apply(null, new TextEncoder().encode(page.href)))
+        .replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+      file = await get('/shares/u!' + shareId + '/driveItem?$select=id,name,parentReference');
+      if (!file.success) { return file; }
+      driveId = file.data.parentReference && file.data.parentReference.driveId;
+      itemId = file.data.id;
+    }
+    if (!driveId || !itemId) { return kit.failure(file ? 'excel-graph-response-shape' : 'excel-workbook-not-open'); }
+    var filePath = '/drives/' + encodeURIComponent(driveId) + '/items/' + encodeURIComponent(itemId);
+    if (!request.path) {
+      file = file || await get(filePath + '?$select=id,name');
+      if (!file.success) { return file; }
+      // OneDrive does not keep the case of its IDs.
+      if (String(file.data.id).toLowerCase() !== itemId.toLowerCase()) { return kit.failure('excel-workbook-mismatch'); }
+      return { success: true, status: file.status, data: { drive_id: driveId, item_id: itemId, name: file.data.name } };
+    }
+
+    // Graph asks clients to read the rows and columns of a table in batches.
+    function batchPath(skip) {
+      var batch = request.isPaged ? (request.path.includes('?') ? '&' : '?') + '$top=100&$skip=' + skip : '';
+      return filePath + '/workbook' + request.path + batch;
+    }
+    var response = await get(batchPath(0));
+    // Graph refuses the content of a workbook in a personal OneDrive with 401, although the sign-in is valid.
+    if (isPersonal && response.status === 401) { return kit.failure('excel-personal-workbook-unsupported'); }
+    // Graph returns no cells for an address of whole rows or columns. The used part of that address has them.
+    if (response.success && response.data.values === null && request.usedPath) {
+      var whole = response;
+      response = await get(filePath + '/workbook' + request.usedPath);
+      // The address exists, so this means that all of its cells are empty.
+      if (response.code === 'RECIPE_HTTP_NOT_FOUND') {
+        return { success: true, status: whole.status, data: {
+          address: whole.data.address, rowCount: 0, columnCount: 0, values: [], formulas: [], text: [], numberFormat: []
+        } };
+      }
+    }
+    if (!response.success || !Array.isArray(response.data.value)) { return response; }
+
+    var last = response.data;
+    var entries = last.value;
+    // A full batch or a link means that more can follow.
+    function isUnfinished() { return !!last['@odata.nextLink'] || (request.isPaged && last.value.length >= 100); }
+    for (var count = 0; request.isPaged && isUnfinished() && count < 20; count++) {
+      var next = await get(batchPath(entries.length));
+      // Out of time or space. The entries so far go out as an incomplete list.
+      if (next.code === 'RECIPE_TIMEOUT' || next.code === 'RECIPE_RESPONSE_TOO_LARGE') { break; }
+      if (!next.success) { return next; }
+      if (!Array.isArray(next.data.value)) { return kit.failure('excel-graph-response-shape'); }
+      var joined = entries.concat(next.data.value);
+      // The dispatcher refuses a larger result as a whole.
+      if (new TextEncoder().encode(JSON.stringify({ value: joined, isTruncated: true })).byteLength > request.maxBytes) { break; }
+      last = next.data;
+      entries = joined;
+    }
+    return { success: true, status: response.status, data: { value: entries, isTruncated: isUnfinished() } };
   }
 
-  function pageOrigin(ctx, slug) {
-    var origin = ctx && typeof ctx.origin === 'string' && ctx.origin ? ctx.origin : EXCEL_ORIGIN;
-    return isExcelPageOrigin(origin) ? origin : fallback(slug, 'excel-origin-not-supported');
+  // Fills the arguments into a route. Returns an empty string when one is blank.
+  function fillRoute(route, args) {
+    var isComplete = true;
+    var path = route.replace(/\{(\w+)\}/g, function(_match, name) {
+      var value = typeof args[name] === 'string' ? args[name] : '';
+      isComplete = isComplete && !!value.trim();
+      return encodeURIComponent(value.replace(/'/g, "''"));
+    });
+    return isComplete ? path : '';
   }
 
-  function graphGetSpec(path, pairs, graphToken, origin) {
+  // paths lists every Graph route that the read may use.
+  function graphRead(action, params, paths, requestFor, mapper) {
     return {
-      url: GRAPH_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': 'Bearer ' + graphToken
+      tier: 'T1a',
+      origin: EXCEL_ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      boundRead: {
+        requests: paths.map(function(path) { return { method: 'GET', origin: GRAPH_ORIGIN, path: '/v1.0' + path }; }),
+        matchesOrigin: isExcelPageOrigin,
+        exampleOrigin: EXCEL_ORIGIN,
+        execute: async function(args, ctx) {
+          var request = requestFor(args, ctx);
+          if (!request) { return ctx.failure('invalid-excel-arguments', 'RECIPE_SCHEMA_INVALID'); }
+          var result = await ctx.runInPage(readGraphInPage, request);
+          if (result.success !== true) { return result; }
+          var data = mapper(result.data);
+          return data ? { success: true, status: result.status, data: data } : ctx.failure('excel-graph-response-shape');
+        }
       },
-      body: null,
-      query: {},
-      authStrategy: 'none',
-      credentials: 'omit',
-      origin: origin,
-      extract: '@'
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback('excel.' + action, 'excel-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'excel', action: action, args: args || {}
+        }, ctx.tabId);
+      }
     };
   }
 
-  function encodeShareId(sharingUrl) {
-    var text = String(sharingUrl || '');
-    if (!text) { return ''; }
-    var bytes = new TextEncoder().encode(text);
-    var binary = '';
-    for (var i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return 'u!' + btoa(binary).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-  }
-
-  async function authContext(ctx, slug) {
-    if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
-      return fallback(slug, 'excel-page-read-primitive-unavailable');
-    }
-    var origin = pageOrigin(ctx, slug);
-    if (origin && origin.success === false) { return origin; }
-    var result = await ctx.executeBoundPageRead({
-      origin: origin,
-      namespace: 'excel',
-      action: 'auth_context',
-      args: {}
-    }, ctx.tabId);
-    if (!result || result.success !== true) {
-      return result || fallback(slug, 'excel-auth-context-unavailable');
-    }
-    var data = result.data || {};
-    var graphToken = typeof data.graph_token === 'string' ? data.graph_token : '';
-    var driveId = typeof data.drive_id === 'string' ? data.drive_id : '';
-    var itemId = typeof data.item_id === 'string' ? data.item_id : '';
-    var sharingUrl = typeof data.sharing_url === 'string' ? data.sharing_url : '';
-    if (!graphToken) {
-      return fallback(slug, 'excel-graph-token-unavailable');
-    }
-    if ((!driveId || !itemId) && sharingUrl) {
-      if (typeof ctx.executeBoundSpec !== 'function') {
-        return fallback(slug, 'excel-execute-bound-spec-unavailable');
-      }
-      var shareId = encodeShareId(sharingUrl);
-      if (!shareId) { return fallback(slug, 'excel-share-url-unusable'); }
-      var shareResult = await ctx.executeBoundSpec(graphGetSpec(
-        '/shares/' + shareId + '/driveItem',
-        [['$select', 'id,name,parentReference']],
-        graphToken,
-        origin
-      ), ctx.tabId);
-      if (!shareResult || shareResult.success !== true || !shareResult.data || !shareResult.data.parentReference) {
-        return fallback(slug, 'excel-sharepoint-workbook-resolve-failed');
-      }
-      driveId = shareResult.data.parentReference.driveId || '';
-      itemId = shareResult.data.id || '';
-    }
-    if (!driveId || !itemId) {
-      return fallback(slug, 'excel-workbook-context-incomplete');
-    }
-    return { success: true, graphToken: graphToken, driveId: driveId, itemId: itemId, origin: origin };
-  }
-
-  function looksLikeGraphError(data) {
-    return !!data && typeof data === 'object' && !Array.isArray(data)
-      && (Object.prototype.hasOwnProperty.call(data, 'error')
-        || Array.isArray(data.errors)
-        || typeof data.message === 'string');
-  }
-
-  function withMappedData(result, mapped) {
-    var out = {};
-    for (var k in result) {
-      if (Object.prototype.hasOwnProperty.call(result, k)) { out[k] = result[k]; }
-    }
-    out.data = mapped;
-    return out;
-  }
-
-  function mapGraphResult(result, slug, mapper) {
-    if (!result || result.success !== true) { return result; }
-    if (result.redirected || result.status === 401 || result.status === 403) {
-      return fallback(slug, 'excel-graph-auth-failed');
-    }
-    var data = result.data;
-    if (!data || typeof data !== 'object' || Array.isArray(data) || looksLikeGraphError(data)) {
-      return fallback(slug, 'excel-graph-shape-mismatch');
-    }
-    try {
-      return withMappedData(result, mapper ? mapper(data) : data);
-    } catch (err) {
-      return fallback(slug, 'excel-map-shape-mismatch');
-    }
-  }
-
-  async function graphRead(slug, args, ctx, requestForAuth, mapper) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'excel-execute-bound-spec-unavailable');
-    }
-    var auth = await authContext(ctx, slug);
-    if (!auth || auth.success !== true) { return auth; }
-    var req = requestForAuth(args || {}, auth);
-    if (req && req.fallbackReason) { return fallback(slug, req.fallbackReason); }
-    var result = await ctx.executeBoundSpec(graphGetSpec(req.path, req.pairs || [], auth.graphToken, auth.origin), ctx.tabId);
-    return mapGraphResult(result, slug, mapper);
-  }
-
-  function drivePath(auth, suffix) {
-    return '/drives/' + encodeSegment(auth.driveId) + suffix;
-  }
-
-  function workbookPath(auth, suffix) {
-    return drivePath(auth, '/items/' + encodeSegment(auth.itemId) + '/workbook' + suffix);
-  }
-
-  function collectionValues(data) {
-    return Array.isArray(data.value) ? data.value : [];
+  // Uses the first of the routes whose arguments are all present.
+  function workbookRead(action, params, routes, mapper, options) {
+    options = options || {};
+    var paths = routes.map(function(route) { return FILE_PATH + '/workbook' + route.replace(/\{\w+\}/g, '*'); });
+    if (options.hasUsedPart) { paths.push(paths[0] + '/usedRange'); }
+    return graphRead(action, params, [SHARE_PATH].concat(paths), function(args, ctx) {
+      var route = routes.find(function(candidate) { return fillRoute(candidate, args); });
+      var path = route && fillRoute(route, args);
+      return path ? {
+        path: path + (options.query || ''),
+        usedPath: options.hasUsedPart ? path + '/usedRange' : '',
+        isPaged: !!options.isPaged,
+        isWorkOnly: WORK_ONLY_ROUTES.includes(route),
+        // On SharePoint the token must also cover the sharing route.
+        scopes: route === ALL_TABLES_ROUTE && ctx.origin === EXCEL_ORIGIN ? ALL_TABLES_SCOPES : CELL_SCOPES
+      } : null;
+    }, mapper);
   }
 
   function mapUser(data) {
     return { user: {
-      id: data.id || '',
+      id: data.id,
       display_name: data.displayName || '',
       email: data.mail || data.userPrincipalName || ''
     } };
   }
 
-  function mapWorkbook(auth) {
-    return function(data) {
-      return { workbook: {
-        drive_id: auth.driveId,
-        item_id: auth.itemId,
-        name: data.name || ''
-      } };
-    };
-  }
-
   function mapWorksheet(w) {
-    w = w || {};
     return {
       id: w.id || '',
-      name: w.name || '',
+      name: w.name,
       position: w.position || 0,
       visibility: w.visibility || 'Visible'
     };
   }
 
   function mapRange(r) {
-    r = r || {};
-    return {
-      address: r.address || '',
-      row_count: r.rowCount || 0,
+    var hasCells = [r.values, r.formulas, r.text, r.numberFormat].every(function(cells) {
+      return Array.isArray(cells) && cells.length === r.rowCount;
+    });
+    return hasCells && typeof r.address === 'string' ? { range: {
+      address: r.address,
+      row_count: r.rowCount,
       column_count: r.columnCount || 0,
-      values: Array.isArray(r.values) ? r.values : [],
-      formulas: Array.isArray(r.formulas) ? r.formulas : [],
-      text: Array.isArray(r.text) ? r.text : [],
-      number_format: Array.isArray(r.numberFormat) ? r.numberFormat : []
-    };
+      values: r.values,
+      formulas: r.formulas,
+      text: r.text,
+      number_format: r.numberFormat
+    } } : null;
   }
 
   function mapTable(t) {
-    t = t || {};
     return {
       id: t.id || '',
-      name: t.name || '',
+      name: t.name,
       show_headers: t.showHeaders !== false,
       show_totals: !!t.showTotals,
       style: t.style || ''
@@ -383,26 +400,23 @@
   }
 
   function mapTableColumn(c) {
-    c = c || {};
     return {
       id: c.id || '',
-      name: c.name || '',
+      name: c.name,
       index: c.index || 0
     };
   }
 
   function mapTableRow(r) {
-    r = r || {};
     return {
-      index: r.index || 0,
-      values: Array.isArray(r.values) ? r.values : []
+      index: r.index,
+      values: r.values
     };
   }
 
   function mapNamedItem(n) {
-    n = n || {};
     return {
-      name: n.name || '',
+      name: n.name,
       type: n.type || '',
       value: String(n.value === undefined || n.value === null ? '' : n.value),
       visible: n.visible !== false
@@ -410,10 +424,9 @@
   }
 
   function mapChart(c) {
-    c = c || {};
     return {
       id: c.id || '',
-      name: c.name || '',
+      name: c.name,
       height: c.height || 0,
       width: c.width || 0,
       top: c.top || 0,
@@ -421,23 +434,17 @@
     };
   }
 
-  function listMapper(key, mapper) {
-    return function(data) {
-      var out = {};
-      out[key] = collectionValues(data).map(mapper);
-      return out;
-    };
-  }
+  function hasName(entry) { return !!entry && typeof entry.name === 'string'; }
 
-  function readHandler(slug, params, requestForAuth, mapper) {
-    return {
-      tier: 'T1a',
-      origin: EXCEL_ORIGIN,
-      sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
-      async handle(args, ctx) {
-        return graphRead(slug, args || {}, ctx, requestForAuth, mapper);
-      }
+  function isTableRow(entry) { return !!entry && Number.isInteger(entry.index) && Array.isArray(entry.values); }
+
+  function listMapper(key, mapper, isEntry) {
+    return function(data) {
+      if (!Array.isArray(data.value) || !data.value.every(isEntry || hasName)) { return null; }
+      var out = {};
+      out[key] = data.value.map(mapper);
+      if (data.isTruncated) { out.truncated = true; }
+      return out;
     };
   }
 
@@ -454,40 +461,30 @@
   }
 
   var handlers = {
-    'excel.get_current_user': readHandler('excel.get_current_user', EMPTY_PARAMS, function() {
-      return { path: '/me', pairs: [['$select', 'displayName,mail,userPrincipalName,id']] };
+    'excel.get_current_user': graphRead('get_current_user', EMPTY_PARAMS, ['/me'], function() {
+      return { isUser: true, scopes: USER_SCOPES };
     }, mapUser),
-    'excel.get_range': readHandler('excel.get_range', RANGE_PARAMS, function(args, auth) {
-      return { path: workbookPath(auth, "/worksheets('" + odataString(args.worksheet) + "')/range(address='" + odataString(args.address) + "')") };
-    }, function(data) { return { range: mapRange(data) }; }),
-    'excel.get_table_columns': readHandler('excel.get_table_columns', TABLE_PARAMS, function(args, auth) {
-      return { path: workbookPath(auth, "/tables('" + odataString(args.table) + "')/columns") };
-    }, listMapper('columns', mapTableColumn)),
-    'excel.get_table_rows': readHandler('excel.get_table_rows', TABLE_PARAMS, function(args, auth) {
-      return { path: workbookPath(auth, "/tables('" + odataString(args.table) + "')/rows") };
-    }, listMapper('rows', mapTableRow)),
-    'excel.get_used_range': readHandler('excel.get_used_range', WORKSHEET_PARAMS, function(args, auth) {
-      return { path: workbookPath(auth, "/worksheets('" + odataString(args.worksheet) + "')/usedRange") };
-    }, function(data) { return { range: mapRange(data) }; }),
-    'excel.get_workbook_info': readHandler('excel.get_workbook_info', EMPTY_PARAMS, function(_args, auth) {
-      return { path: drivePath(auth, '/items/' + encodeSegment(auth.itemId)), pairs: [['$select', 'id,name,parentReference,webUrl']] };
-    }, function(data) {
-      return mapWorkbook({ driveId: data.parentReference && data.parentReference.driveId ? data.parentReference.driveId : '', itemId: data.id || '' })(data);
-    }),
-    'excel.list_charts': readHandler('excel.list_charts', WORKSHEET_PARAMS, function(args, auth) {
-      return { path: workbookPath(auth, "/worksheets('" + odataString(args.worksheet) + "')/charts") };
-    }, listMapper('charts', mapChart)),
-    'excel.list_named_items': readHandler('excel.list_named_items', EMPTY_PARAMS, function(_args, auth) {
-      return { path: workbookPath(auth, '/names') };
-    }, listMapper('named_items', mapNamedItem)),
-    'excel.list_tables': readHandler('excel.list_tables', LIST_TABLES_PARAMS, function(args, auth) {
-      return { path: args.worksheet
-        ? workbookPath(auth, "/worksheets('" + odataString(args.worksheet) + "')/tables")
-        : workbookPath(auth, '/tables') };
-    }, listMapper('tables', mapTable)),
-    'excel.list_worksheets': readHandler('excel.list_worksheets', EMPTY_PARAMS, function(_args, auth) {
-      return { path: workbookPath(auth, '/worksheets') };
-    }, listMapper('worksheets', mapWorksheet)),
+    'excel.get_range': workbookRead('get_range', RANGE_PARAMS,
+      ["/worksheets('{worksheet}')/range(address='{address}')"], mapRange, { hasUsedPart: true }),
+    'excel.get_table_columns': workbookRead('get_table_columns', TABLE_PARAMS,
+      ["/tables('{table}')/columns"], listMapper('columns', mapTableColumn),
+      // Without this, each column brings all of its cells.
+      { isPaged: true, query: '?$select=id,name,index' }),
+    'excel.get_table_rows': workbookRead('get_table_rows', TABLE_PARAMS,
+      ["/tables('{table}')/rows"], listMapper('rows', mapTableRow, isTableRow), { isPaged: true }),
+    'excel.get_used_range': workbookRead('get_used_range', WORKSHEET_PARAMS,
+      ["/worksheets('{worksheet}')/usedRange"], mapRange),
+    'excel.get_workbook_info': graphRead('get_workbook_info', EMPTY_PARAMS, [SHARE_PATH, FILE_PATH], function(_args, ctx) {
+      return { scopes: ctx.origin === EXCEL_ORIGIN ? FILE_SCOPES : SHARE_SCOPES };
+    }, function(workbook) { return hasName(workbook) ? { workbook: workbook } : null; }),
+    'excel.list_charts': workbookRead('list_charts', WORKSHEET_PARAMS,
+      ["/worksheets('{worksheet}')/charts"], listMapper('charts', mapChart)),
+    'excel.list_named_items': workbookRead('list_named_items', EMPTY_PARAMS,
+      ['/names'], listMapper('named_items', mapNamedItem)),
+    'excel.list_tables': workbookRead('list_tables', LIST_TABLES_PARAMS,
+      ["/worksheets('{worksheet}')/tables", ALL_TABLES_ROUTE], listMapper('tables', mapTable)),
+    'excel.list_worksheets': workbookRead('list_worksheets', EMPTY_PARAMS,
+      ['/worksheets'], listMapper('worksheets', mapWorksheet)),
 
     'excel.add_named_item': guarded('excel.add_named_item', 'write', ADD_NAMED_ITEM_PARAMS, 'unverified-excel-add-named-item-mutation'),
     'excel.add_table_column': guarded('excel.add_table_column', 'write', ADD_TABLE_COLUMN_PARAMS, 'unverified-excel-add-table-column-mutation'),

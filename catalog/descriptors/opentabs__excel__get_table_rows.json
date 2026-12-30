@@ -8,7 +8,7 @@
     "view one specific table rows in excel",
     "get all rows from a table in excel"
   ],
-  "description": "Get all data rows from a table. Returns row values as 2D arrays. Each row is an array of cell values. Does not include the header row.",
+  "description": "Get the data rows of a table in the workbook open in the selected tab, without the header row. Returns row values as 2D arrays, for at most 2,100 rows and fewer when the table is large or slow to load. truncated: true means that rows are missing; read them with get_range.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

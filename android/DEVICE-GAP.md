@@ -1140,7 +1140,7 @@ Not run on a phone or an emulator. The app's own requests ran against the real m
 
 **To check by hand on a phone,** once FSB's server has the trial (after pull request 228 is merged), with no OpenRouter account connected:
 
-1. Agent and safety shows "Complimentary Credits" with "100% left", both models dimmed, and voice off. The line under the switch speaks of FSB's server. Turn voice on and do a spoken task or two. Settings then shows less than 100%, and the page the days left.
+1. Agent and safety shows "Complimentary Credits" with "100% left", both models dimmed, and voice off. The line under the switch speaks of FSB's server. Turn voice on and do a spoken task or two. Settings then shows less than 100%, and so does the page, with nothing under its bar.
 2. A task of several steps in an app of yours, "make it twenty" in the middle of one, and a question. DeepSeek V4.1 Flash has to find its way as Nemotron does. If it does not, the exported log with Debug mode on shows where.
 3. Connect OpenRouter: voice stays on, the row says "Not in use", and the talks show up on your own activity page. Disconnect: voice is off, and the notification has no waveform.
 4. With the network off, a tap on the waveform and a sentence: the pill says that FSB's server didn't answer.
@@ -1166,6 +1166,101 @@ Not run on a phone or an emulator: nobody has seen the new step drawn. The unit 
 Not run on a phone or an emulator. Pair was drawn from the app's own code on a computer, with each of the nine agents, in dark and light, and in Arabic on a small screen.
 
 **To check by hand on a phone:** Pair rolls through the agents every 1.8 seconds, and each new mark glitches in before its name has settled. With Remove animations it stays on Claude Code.
+
+## Quick task 261227-wf5: a tap where FSB sees nothing
+
+Run on the Android 15 emulator on 2026-12-27, with the debug app and this repository's server over the cable: a throwaway AVD on port 5590, offline, without Google's apps. The owner's phone was not touched.
+
+**Seen on the emulator,** in Developer options:
+
+- A screenshot through FSB shows "Stay awake" and "Verify apps over USB". The snapshot lists neither.
+- `click` with the text "Stay awake" says that FSB cannot see that text.
+- `click_at`, `double_click_at` and `click_and_hold` on "Verify apps over USB", greyed out there, answer with the note, and so does `click_at` in compact mode. "Wait for debugger", greyed out too but listed, gets none.
+- `click_at` on "Stay awake" works on Android 15: the switch turns over. Android then hides the whole page from FSB. The answer counts that as a change, so it has no note. From then on the snapshot names Full Self Browsing as the app, with nothing of the page, and a screenshot is refused, until the page is opened again. The owner's own tap does the same.
+- The reason for that is in Android's own code for these switches, from Android 14 to 17 (`RestrictedSwitchPreference`): when one is drawn again while it is on screen, it protects the whole window and not only its row.
+
+**To check by hand on a phone** with Android 16 or later (the S24 has 17), after installing a build of this source:
+
+1. Settings, Developer options: a screenshot through an agent shows Wireless debugging, and the snapshot does not list it. `click_at` on its switch changes nothing and answers with the note.
+2. Ask the agent to turn Wireless debugging off: after a tap and a screenshot it asks you to do it, and does not go on tapping.
+3. Tap the switch yourself, then let the agent read the page. If the snapshot names Full Self Browsing, Android hides the page there too: the agent goes back, opens it again and reads it.
+4. The same request by voice: FSB ends the task and says what you have to tap. On Complimentary Credits it says nothing of a picture.
+5. A map or a game, tapped with `click_at` where nothing happens: the note comes, and the agent goes on by its screenshots.
+
+## Quick task 261228-03e: Bypass permissions
+
+Run on the Android 15 emulator on 2026-12-28, with the debug app and this repository's server over the cable: a throwaway AVD on port 5592, offline, without Google's apps. The owner's phone was not touched.
+
+**Seen on the emulator:**
+
+- Bypass permissions stands first under Approvals, off, with its line under it. The panel comes when it is turned on, and Cancel leaves it off with nothing stored. With it on, the note is in the warning colour and Approval timeout is faded. This was seen in light, in dark and in Arabic, and the panel itself in light and in English only. The switch stays on after the phone restarts.
+- Safeguard has its line in the warning colour only while the switch is on, and the rows for the two system screens promise an approval only while it is off.
+- With the switch on no sheet came, and each of these left one row marked `bypassed`: "Pay now", "Delete account" and the option "Delete the cart" on a test page, "Send Message" in Messaging, an uninstall, an install, a web address with "pay" in it, and a capability. A harmless button on the page left none.
+- An app set to Off answered `app_off` with the switch on and off. One set to Ask answered `app_ask` with a notification. Turning the switch on took the request and its notification away, and the app then opened.
+- A saved card filled with no sheet, with its expiry and code, and the agent saw only dots for the number and the code. With Let the agent use saved cards off the answer was `vault_cards_disabled`, and nothing was filled.
+- Asleep and locked, with Allow agent to wake phone on, the phone woke and unlocked itself for the agent. A card, "Pay now" and a capability ran, and the session went on. One touch then locked the phone and stopped the agent until Resume agent.
+- The agent reads the switch and cannot set it (`SETTING_READ_ONLY`), and FSB's own app stayed closed to it.
+- Switched off again, "Pay now" opened the sheet. Left alone it was refused after 20 seconds, and approved with a tap it ran.
+- Android 15 hides its permission pop-up and an app's permission pages from FSB. With the switch on, the snapshot has nothing of them, a tap on "While using the app" was refused, and the permission stayed denied. In the installer only the INSTALL button is hidden, and `click_at` on it installed the app.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. With the switch on, let an agent send a message to yourself. No sheet comes, it arrives, and it leaves a row marked `bypassed`. The emulator could press the button and had no way to send.
+2. With Allow agent to wake phone on too, and the phone locked: a login fills during the agent's session, and the session goes on.
+3. An app that asks for a permission, on your version of Android: either the agent cannot see the pop-up and asks you, or it presses it and leaves a row marked `bypassed`.
+4. By voice, with the switch on: ask FSB to delete something you can spare. No sheet comes.
+5. The panel in dark, and in Hebrew, where its text is the longest thing on it.
+
+## Quick task 261228-prh: what asks the owner
+
+Run on the Android 15 emulator on 2026-12-28 to 30, as 261228-03e was: a throwaway AVD on port 5592, offline, without Google's apps, with the debug app and this repository's server over the cable. Two small sample apps were made for it, one with the usual Compose controls and one with what is less usual, such as controls on top of each other, a list that moves and a field with a button above the keyboard. The owner's phone was not touched.
+
+**Seen on the emulator,** with Bypass permissions off:
+
+- "Send", "Pay", "Buy" and "Delete" on Compose buttons, on an icon, in a menu and in a dialog, a cart row "3 items, Checkout, $24.50" and a row "Allow messages" with a switch opened the sheet, whether the agent used the ref, the text or a position on the word or beside it. Decline pressed nothing, and Allow pressed once.
+- "Show more", a mail row "Your order has shipped", a chat row "Send me the file", a card and "Passwords & accounts" asked nothing. Only a tap by position on the very words "Your order has shipped" asks.
+- "Delete" in the menu of the Contacts app asked every way. After Allow the menu was still open, and the app then asked its own question.
+- In Settings "Allow from this source" asked at its title and at its switch, and only Allow changed it. "Pair new device" and "Add account" asked. "Network & internet", an app's row and "Passwords, passkeys & accounts" did not.
+- Of two controls on top of each other the upper one was judged, whichever of them the app lists first. A picture that takes only a long press was judged for a click by what stands in its middle. A button that turned from "Delete" into "Open" under the sheet was not pressed after Allow, by a ref or by a position, and the agent was told so.
+- "Send" above the open keyboard asked by position. The keyboard's window reaches from the status bar to the lower edge and takes touches only where its keys are, so FSB looks at the window that takes the touch. The keyboard leaves while the sheet is up, so after Allow FSB waits until the button is back, and pressed it once. When another app came to the front in that moment, nothing was pressed, in either app.
+- A ref still named its own row after another row had come in above it: "Delete" asked, and "Share" and "Rename" were pressed without a sheet.
+- A control that the keyboard covered, or that was scrolled off the screen, was judged as if it showed, by its ref from before: "Place order", "Invoice 123" with "Pay now" under it, "Delete" and "Allow from this source" asked, in an app and on a web page. "Open", "Opening hours" and "Dark theme" were pressed without a sheet.
+- In a list whose rows are no elements of their own, as Compose draws them, the switches of "Delete messages after 30 days" and "Allow from this source" asked, and those of "Dark theme", "Large text" and "Wi-Fi calls" did not. So it was in Material's list rows with a named picture at their start, and for a title above a switch with "Off" beside it.
+- Switches with no words of their own in seven more layouts asked at "Allow from this source" and not at "Dark theme": beside a title, with a summary and an info button, with a summary of several lines, in a box with "Off", one that says "OFF" itself, in a row that is read aloud as a whole, and where every text is a description, as in apps built with Flutter.
+- Switches that a web page draws itself, over a real one that is too small to see or hidden completely, asked at "Allow from this source" and "Allow visits" and not at "Dark theme" and "Bold text", at a position on them and by ref. So did a tick before "I agree to the Terms of use and allow calls", while a tap on the link in that sentence went to the link.
+- The rule for switches also ran over the element trees of 24 real pages saved there: Android's settings and developer options, the clock, FSB's own pages, and web pages with the usual kinds of forms, tables and lists. Each of their more than a hundred switches went by its own title, and in Android's settings only by the words of its own row.
+- A press sent in the moment another sheet closed asked as well, 153 times of 153.
+- "Buy now" on a button that is read aloud as "cta_primary" asked. So did a switch with no words beside a title that opens a page of its own, "Checkout" in the bar of a web page over the links that scroll away under it, and "Delete" at the end of a web page with 17,000 lines.
+- A tick with no words of its own asked nothing beside a "Delete" or "Checkout" button, in a to-do list, on a card and in the table of a web page. A switch under its title "Allow from this source" asked, also with "Learn more" or a "Help" icon beside it.
+- A web address with "pay" in it opened once after Allow and never after Decline, also after three Declines in a row, with the browser in front, and with FSB's own control panel in front that had just been touched. The sheet named the site and the path without the query, and the log has no address. An app with "order" in its package name opened after Allow too.
+- A web page's links ask when the browser gives them a name of their own, as the emulator's WebView does, so a search result "How to buy a house" asked there, as it did before.
+- With Bypass permissions on, the same steps ran with no sheet, and their rows say `bypassed`.
+- A tap took as long as before: 412 ms by ref (448 before) and 437 ms by position (445 before), the medians of 24 taps each.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. A chat app: ask an agent to send a message to yourself, once by the button's name and once by its position with the keyboard open. The sheet comes before anything is sent, and Allow sends it once.
+2. A shop or a food app: opening a product asks nothing, and "Buy" or "Checkout" does.
+3. Settings on a Samsung: "Pair new device" asks, and rows that only lead somewhere do not. "Permission manager" is still open here, since it did not open on the emulator.
+4. A search in the phone's own Chrome: does a result such as "How to buy a house" ask? That depends on how this Chrome names its links.
+5. An address with "pay" in it, with Decline and with Allow, from the browser and from FSB's control panel.
+
+## Quick task 261229-u7k: where a link leads
+
+Not run on a phone or an emulator. Chrome's own code says that it puts the address on a link, an image and a video (`AccessibilityNodeInfo.targetUrl`), and the app's tests give it such nodes. Whether a phone's Chrome does so everywhere is left to see.
+
+**To check by hand on a phone,** after installing a build of this source, with an agent paired:
+
+1. A web page in Chrome: `get_attribute` with `href` on a link answers its address, and with `src` on a picture the picture's. `get_dom_snapshot` carries both.
+2. A picture that is a link, such as a product in a shop's list: its line is the link's, and it answers `href` and `src`.
+3. The same for a link far below the screen, and for a page opened inside another app (a Custom Tab).
+4. A video: whether `src` answers at all. Chrome's code gives a video an address, and nothing has shown one yet.
+5. A link whose address has letters outside ASCII, such as a Wikipedia article in another script: Chrome is expected to hand it over percent-encoded. If it does not, the address reads as empty, and the rule on characters has to change.
+6. A phone link written with spaces, `tel:+44 20 7946 0958`: whether Chrome hands the spaces over.
+7. A sign-in mail with a link such as `/verify?code=123456`, and one whose text says "Your code is 123456" above a link `/confirm/123456`: both read as empty.
+8. After a login filled from the vault, a link that holds the user name: `href` reads as empty.
+9. By voice: "Where does the first link on this page lead?" The voice agent reads it with `get_attribute`.
+10. Samsung Internet and Edge: whether they mark addresses as Chrome does.
 
 ## Phase 13: Settings
 

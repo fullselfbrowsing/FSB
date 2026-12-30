@@ -1,5 +1,17 @@
 # Project Milestones: FSB (Full Self-Browsing)
 
+## v1.3.0 Extension multilingual UI (Phases completed 2026-10-13)
+
+Phases 66–71 completed the locale catalogs, UI string extraction, coverage audit, and language control. The archived state preserves the review status at the end of that milestone.
+
+- [Roadmap](milestones/v1.3.0-ROADMAP.md)
+- [Requirements](milestones/v1.3.0-REQUIREMENTS.md)
+- [State](milestones/v1.3.0-STATE.md)
+- [Phase records](milestones/v1.3.0-phases)
+- [Research](milestones/v1.3.0-research/SUMMARY.md)
+
+---
+
 ## v1.1.0 T1 App Execution Expansion (Shipped: 2026-06-30)
 
 **Phases completed:** 8 phases (44-51), 29 plans, 17/17 requirements satisfied.

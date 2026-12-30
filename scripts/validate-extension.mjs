@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readExecutionPolicy, readRecipeMigration } from './capability-readiness-metadata.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -132,6 +133,8 @@ if (IS_SAFARI) {
     const expected = {
       recipes: readJsonDir(join(catalogRoot, 'recipes')),
       descriptors: readJsonDir(join(catalogRoot, 'descriptors')),
+      executionPolicy: readExecutionPolicy(ROOT),
+      migration: readRecipeMigration(ROOT),
     };
     if (JSON.stringify(generated) !== JSON.stringify(expected)) {
       fail('capability catalog snapshot is stale: run npm run package:extension and commit extension/catalog/recipe-index.generated.js');
@@ -144,7 +147,7 @@ if (IS_SAFARI) {
 // ---------- 4. JS syntax check ----------
 // Directories whose .js files ship to the browser as the extension. A listed
 // directory that does not exist yet is skipped (walk() checks existsSync).
-const EXT_DIRS = ['content', 'ui', 'agents', 'ws', 'offscreen', 'ai', 'utils', 'site-guides', 'shared', 'config', 'lib', 'catalog', 'vault'];
+const EXT_DIRS = ['background', 'content', 'ui', 'agents', 'ws', 'offscreen', 'ai', 'utils', 'site-guides', 'shared', 'config', 'lib', 'catalog', 'vault'];
 const ROOT_FILES = ['background.js'];
 
 function walk(dir, out = []) {

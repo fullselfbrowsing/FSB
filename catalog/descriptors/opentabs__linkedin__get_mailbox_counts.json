@@ -8,7 +8,7 @@
     "view one specific mailbox counts in linkedin",
     "get unread message counts in linkedin"
   ],
-  "description": "Get unread message counts per mailbox category (Inbox, Secondary Inbox, Message Requests, Archive, Spam).",
+  "description": "Get the number of unread conversations, not messages, per mailbox category (Inbox, Secondary Inbox, Message Requests, Archive, Spam).",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "medium.list_following",
+  "origin": "https://medium.com",
+  "endpoint": "/_/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum items to return",
+        "default": 20
+      }
+    },
+    "additionalProperties": false
+  },
+  "sessionContext": "medium-viewer",
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "FollowingQuery",
+      "query": "query FollowingQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followingUserConnection(paging: $paging) { users { id name username bio imageId socialStats { followerCount } } pagingInfo { next { limit page } } } } viewer { id } }",
+      "variables": {
+        "userId": "{{context_id}}",
+        "paging": {
+          "limit": "{{limit}}"
+        }
+      },
+      "singleElementBatch": true
+    }
+  },
+  "responseDecoder": "medium-viewer"
+}

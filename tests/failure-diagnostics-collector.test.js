@@ -13,8 +13,10 @@ const boundary = (off = false, generation = null) => ({
   values: {fsbFailureDiagnosticsOptOut: off}, failureDiagnosticsGeneration: generation
 });
 
-function worker({data = {}, initial = boundary(), ready, version = '1.0.0', post} = {}) {
+function worker({data = {}, initial = boundary(), ready, version = '1.0.0', post, platform, manifest = {}} = {}) {
   let subscriber;
+  // While `reads` is an array, each read of the store waits in it to be let go.
+  const held = {reads: null};
   const consent = {
     current: initial, ready,
     async canReportFailures(window) {
@@ -26,13 +28,17 @@ function worker({data = {}, initial = boundary(), ready, version = '1.0.0', post
   const requests = [];
   const navigator = {onLine: true, globalPrivacyControl: false};
   const storage = {
-    async get() { return structuredClone(data); },
+    async get() {
+      if (held.reads) await new Promise(release => held.reads.push(release));
+      return structuredClone(data);
+    },
     async set(values) { Object.assign(data, structuredClone(values)); },
     async remove(keys) { for (const key of keys) delete data[key]; }
   };
   const ctx = {
-    chrome: {storage: {local: storage}, runtime: {getManifest: () => ({version})}},
+    chrome: {storage: {local: storage}, runtime: {getManifest: () => ({version, ...manifest})}},
     FsbEnterpriseMode: consent, FsbFailureDiagnosticsSchema: schema,
+    ...(platform ? {FsbPlatform: {id: platform}} : {}),
     navigator, AbortController, setTimeout, clearTimeout,
     fetch: async (url, init) => {
       requests.push({url, body: JSON.parse(init.body), credentials: init.credentials});
@@ -44,7 +50,7 @@ function worker({data = {}, initial = boundary(), ready, version = '1.0.0', post
   vm.runInContext(source, ctx);
   vm.runInContext(classifier, ctx);
   return {
-    ...ctx.fsbFailureDiagnostics, classify: ctx.FsbFailureClassifier, data, requests, navigator, storage,
+    ...ctx.fsbFailureDiagnostics, classify: ctx.FsbFailureClassifier, data, requests, navigator, storage, held,
     change(state) {
       const prev = consent.current;
       consent.current = state;
@@ -164,8 +170,148 @@ test('real action classification cannot send raw tool inputs, injected error tex
   });
   await w.flush();
   assert.equal(w.requests.length, 1);
-  assert.deepEqual(w.requests[0].body.failures, [{...example, count: 1}]);
+  assert.deepEqual(w.requests[0].body.failures, [{...example, surface: 'mcp', count: 1}]);
   assert.ok(!JSON.stringify([w.data, w.requests]).includes(secret));
+});
+
+test('a batch says which build sent it, and a row says which surface ran the call', async () => {
+  const store = {update_url: 'https://clients2.google.com/service/update2/crx'};
+  const sent = async (options) => {
+    const w = worker(options);
+    await w.record(example);
+    await w.flush();
+    assert.equal(schema.validateBatch(w.requests[0].body), true);
+    const {failures, ...build} = w.requests[0].body;
+    return build;
+  };
+  assert.deepEqual(await sent({platform: 'chrome', manifest: store, version: '1.1.1'}),
+    {schema_version: 1, fsb_version: '1.1.1', platform: 'chrome', channel: 'store'});
+  assert.deepEqual(await sent({platform: 'chrome', version: '1.1.1'}),
+    {schema_version: 1, fsb_version: '1.1.1', platform: 'chrome', channel: 'development'});
+  // Safari's manifest never has update_url, so the channel is not known there.
+  assert.deepEqual(await sent({platform: 'safari', version: '1.1.1'}),
+    {schema_version: 1, fsb_version: '1.1.1', platform: 'safari'});
+  assert.deepEqual(await sent({platform: 'safari', manifest: store}),
+    {schema_version: 1, fsb_version: '1.0.0', platform: 'safari'});
+  // A platform the server does not know would refuse the whole batch.
+  assert.deepEqual(await sent({platform: 'firefox', manifest: store}), {schema_version: 1, fsb_version: '1.0.0'});
+
+  const w = worker({platform: 'chrome', manifest: store});
+  w.classify.mcp('mcp:execute-action', {tool: 'click', params: {selector: '#a'}}, {success: false, code: 'ELEMENT_NOT_FOUND'});
+  w.classify.action('click', {selector: '#a'}, {success: false, code: 'ELEMENT_NOT_FOUND'});
+  w.classify.action('click', {selector: '#a'}, {success: false, code: 'ELEMENT_NOT_FOUND'});
+  await w.record(example);
+  await w.flush();
+  assert.deepEqual(w.requests[0].body.failures, [
+    {...example, surface: 'mcp', count: 1}, {...example, surface: 'autopilot', count: 2}, {...example, count: 1},
+  ]);
+});
+
+test('counts queued by the release before are sent as they were, apart from new ones', async () => {
+  const queued = {schema_version: 1, fsb_version: '1.1.0', failures: [{...example, count: 7}]};
+  const w = worker({data: {fsbFailureCounts: [structuredClone(queued)]}, version: '1.1.0', platform: 'chrome'});
+  await w.record(example);
+  await w.flush();
+  await w.flush();
+  assert.deepEqual(w.requests.map(r => r.body), [queued,
+    {schema_version: 1, fsb_version: '1.1.0', platform: 'chrome', channel: 'development', failures: [{...example, count: 1}]}]);
+});
+
+test('a batch the rate limiter refused is put back; any other answer is final', async () => {
+  let status = 429;
+  let offWhileSending = false;
+  const w = worker({post: () => {
+    if (offWhileSending) w.data.fsbFailureDiagnosticsOptOut = true;
+    return {ok: status < 400, status};
+  }});
+  await w.record(example);
+  await w.flush();
+  assert.equal(w.requests.length, 1);
+  assert.equal(w.data.fsbFailureCounts[0].failures[0].count, 1, 'the refused batch is back in the queue');
+  await w.record(example);
+  await w.record({...example, tool: 'type'});
+  status = 204;
+  await w.flush();
+  assert.equal(w.requests.length, 2);
+  assert.deepEqual(w.requests[1].body.failures.map(row => [row.tool, row.count]), [['click', 2], ['type', 1]],
+    'what failed while the batch was away is added to it');
+  assert.ok(!w.data.fsbFailureCounts.length);
+
+  // A server error may have been answered after the counts were stored.
+  for (status of [500, 502, 400, 404]) {
+    await w.record(example);
+    const before = w.requests.length;
+    await w.flush();
+    assert.equal(w.requests.length, before + 1);
+    assert.ok(!w.data.fsbFailureCounts.length, status + ' is not sent again');
+  }
+
+  // A refused batch is not put back when the user turned reporting off meanwhile,
+  status = 429;
+  await w.record(example);
+  offWhileSending = true;
+  const before = w.requests.length;
+  await w.flush();
+  assert.equal(w.requests.length, before + 1);
+  assert.ok(!w.data.fsbFailureCounts.length);
+  // nor when the queue filled up while it was away.
+  const full = worker({post() {
+    full.data.fsbFailureCounts = ['1.0.1', '1.0.2', '1.0.3', '1.0.4'].map(fsb_version => (
+      {schema_version: 1, fsb_version, failures: [{...example, count: 1}]}));
+    return {ok: false, status: 429};
+  }});
+  await full.record(example);
+  await full.flush();
+  assert.deepEqual(full.data.fsbFailureCounts.map(batch => batch.fsb_version), ['1.0.1', '1.0.2', '1.0.3', '1.0.4']);
+});
+
+test('a refused batch goes back to the front of the queue, before a newer build\'s', async () => {
+  // Two batches wait: one that build 1.0.0 left, and one of build 1.0.1.
+  const older = worker();
+  await older.record(example);
+  let status = 429;
+  const w = worker({data: older.data, version: '1.0.1', post: () => ({ok: status < 400, status})});
+  await w.record({...example, tool: 'type'});
+  const queued = () => w.data.fsbFailureCounts.map(batch => [batch.fsb_version, batch.failures.map(row => row.tool).join()]);
+  assert.deepEqual(queued(), [['1.0.0', 'click'], ['1.0.1', 'type']]);
+  await w.flush();
+  assert.deepEqual(w.requests.map(r => r.body.fsb_version), ['1.0.0'], 'the oldest batch is sent first');
+  assert.deepEqual(queued(), [['1.0.0', 'click'], ['1.0.1', 'type']], 'and, refused, it is the first again');
+  status = 204;
+  await w.flush();
+  await w.flush();
+  assert.deepEqual(w.requests.map(r => r.body.fsb_version), ['1.0.0', '1.0.0', '1.0.1'],
+    'so the next flush sends the same batch, and the newer one after it');
+  assert.ok(!w.data.fsbFailureCounts.length);
+});
+
+test('a failure recorded while a refused batch is on its way back loses neither', async () => {
+  const turns = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
+  // Which of the two reaches the store first is the caller's timing, so both orders are run.
+  for (const recordFirst of [true, false]) {
+    let answer;
+    const w = worker({post: () => new Promise(resolve => { answer = resolve; })});
+    await w.record(example);
+    const flushing = w.flush();
+    await turns();
+    assert.equal(typeof answer, 'function', 'the batch is on its way');
+    assert.deepEqual(w.data.fsbFailureCounts, [], 'and out of the queue while it is');
+    // From here every read of the store waits, so the put-back and the new
+    // failure are both under way before either writes.
+    w.held.reads = [];
+    let recording;
+    if (recordFirst) recording = w.record({...example, tool: 'type'});
+    answer({ok: false, status: 429});
+    await turns();
+    if (!recordFirst) recording = w.record({...example, tool: 'type'});
+    await turns();
+    const waiting = w.held.reads;
+    w.held.reads = null;
+    for (const release of waiting) release();
+    await Promise.all([flushing, recording]);
+    assert.deepEqual(w.data.fsbFailureCounts.flatMap(batch => batch.failures).map(row => [row.tool, row.count]).sort(),
+      [['click', 1], ['type', 1]], recordFirst ? 'the failure was recorded first' : 'the put-back began first');
+  }
 });
 
 

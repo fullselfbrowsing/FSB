@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "ynab.list_transactions",
+  "origin": "https://app.ynab.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "string"
+      },
+      "since_date": {
+        "type": "string"
+      },
+      "until_date": {
+        "type": "string"
+      },
+      "payee_search": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "ynab",
+    "action": "list_transactions"
+  }
+}

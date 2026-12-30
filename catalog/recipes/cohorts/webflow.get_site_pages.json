@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.get_site_pages",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/sites/{{site_short_name}}/pages",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "site_short_name": {
+        "type": "string",
+        "description": "Site short name / URL slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "site_short_name"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{pages: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), title: to_string(not_null(title, '')), slug: to_string(not_null(slug, '')), type: to_string(not_null(type, '')), archived: archived == `true`, draft: draft == `true`, created_on: to_string(not_null(createdOn, '')), last_updated: to_string(not_null(lastUpdated, ''))}), @)}",
+  "responseShape": "type(@) == 'array'"
+}

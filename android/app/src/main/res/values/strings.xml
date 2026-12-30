@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">No Computer Needed</string>
     <string name="onboarding_voice_title">Talk to FSB</string>
     <string name="onboarding_voice_lead">Tap the waveform in FSB’s notification and say what you want done.</string>
-    <string name="onboarding_voice_trial_text">Limited usage, and they expire within %1$s days. You need no account and no key.</string>
+    <string name="onboarding_voice_trial_text">Limited usage. You need no account and no key.</string>
     <string name="onboarding_voice_where">Where your words go</string>
     <string name="onboarding_voice_turn_on">Turn on voice</string>
     <string name="onboarding_voice_on">Voice is on</string>
@@ -279,7 +279,7 @@
     <string name="player_did_more">More actions followed</string>
     <string name="player_did_login">Filled saved login</string>
     <string name="player_did_card">Filled saved payment method</string>
-    <string name="player_did_capability">Invoked approved app capability</string>
+    <string name="player_did_capability">Invoked app capability</string>
     <string name="player_did_send">Tapped Send</string>
     <string name="player_did_chat_view">Opened or changed a chat view</string>
     <string name="player_did_chat">Interacted with a chat</string>
@@ -293,13 +293,15 @@
     <string name="safeguard_default_title">Default for apps you have not set</string>
     <string name="safeguard_default_body">How the agent treats an app you have not set. Auto lets it use the app. Off keeps it out until you change that. Ask holds each request until you grant it.</string>
     <string name="safeguard_default_hint">Apps marked Sensitive, such as banking, email and password managers, follow this default like any other app. Set one to Off or Ask below to keep it from the agent. Authenticator apps do not follow it: they start Off until you set them below.</string>
+    <string name="safeguard_bypass">Bypass permissions is on in Settings: Ask works as Auto, and only Off keeps the agent out.</string>
     <string name="safeguard_pending_title">Pending requests</string>
     <string name="safeguard_pending_body">Requests waiting on your decision. Grant sets the app to Auto, and the agent can try again. Deny clears the request.</string>
     <string name="safeguard_pending_empty">No pending requests. When the agent asks to use an app set to Ask, it shows here.</string>
     <string name="safeguard_no_longer_pending">Request no longer pending</string>
     <string name="safeguard_apps_title">Apps</string>
     <string name="safeguard_authenticator_hint">Authenticator apps start Off, because their codes sign in to your other accounts. Set this one to Ask or Auto to let the agent use it.</string>
-    <string name="safeguard_system_hint">Android\'s own screen. It does not follow the default above and stays Auto until you set it here. While it is Auto, every tap the agent makes here waits for your approval on the phone.</string>
+    <string name="safeguard_system_hint">Android\'s own screen. It does not follow the default above and stays Auto until you set it here.</string>
+    <string name="safeguard_system_asks">While it is Auto, every tap the agent makes here waits for your approval on the phone.</string>
     <string name="safeguard_audit_title">Audit log</string>
     <string name="safeguard_audit_body">A record of the agent\'s access on this phone: refusals, approvals, capability calls, vault fills, and your grants and denials. It never holds what was typed or what the screen showed.</string>
     <string name="safeguard_audit_empty">No audit entries yet.</string>
@@ -390,15 +392,11 @@
     <string name="settings_trial">Complimentary Credits</string>
     <string name="settings_trial_left">%1$s left</string>
     <string name="settings_trial_over">Ended</string>
+    <string name="settings_trial_paused">Temporarily paused</string>
     <string name="settings_trial_waits">Not available</string>
     <string name="settings_trial_unused">Not in use</string>
-    <plurals name="settings_trial_days">
-        <item quantity="one">%1$d day left</item>
-        <item quantity="other">%1$d days left</item>
-    </plurals>
-    <string name="settings_trial_new">Your credits start the first time you speak to FSB.</string>
     <string name="settings_trial_what">Talk to FSB without an API key. Tasks run on DeepSeek V4.1 Flash, and Whisper Large V3 Turbo writes down what you say, on FSB’s account at OpenRouter.</string>
-    <string name="settings_trial_terms">Complimentary Credits have limited usage and expire within %1$s days.</string>
+    <string name="settings_trial_terms">Complimentary Credits have limited usage. Once they are used up, connect your own OpenRouter account to keep going.</string>
     <string name="settings_trial_data">With Complimentary Credits, what you say and the content of the screens FSB works on go through FSB’s server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from this phone to OpenRouter.</string>
     <string name="settings_model">Model</string>
     <string name="settings_voice_model">Voice model</string>
@@ -462,6 +460,11 @@
     <string name="settings_models_failed">Couldn’t load models</string>
     <string name="settings_approval">Approval timeout</string>
     <string name="settings_approval_hint">An action you do not approve in time is refused. Card payments and capabilities keep their own limits.</string>
+    <string name="settings_bypass">Bypass permissions</string>
+    <string name="settings_bypass_note">The agent acts without asking you. Apps set to Off stay blocked.</string>
+    <string name="settings_bypass_ask">Let the agent act without asking?</string>
+    <string name="settings_bypass_hint">Sends, purchases, saved cards, deletions, installs, and permission and account changes run without your approval, even on a phone FSB unlocked itself. Apps set to Ask work as Auto. Apps set to Off in Safeguard stay blocked.</string>
+    <string name="settings_bypass_on">Turn on</string>
     <string name="settings_screenshot">Screenshot detail</string>
     <string name="settings_screenshot_hint">Standard is up to 720 px on the short edge, Sharper up to 1080 px. Sharper costs about twice the tokens on models that read high-resolution images.</string>
     <string name="settings_price_as">Price as</string>
@@ -963,8 +966,7 @@
     <string name="voice_why_provider">OpenRouter didn’t answer. Check your connection</string>
     <string name="voice_why_phone">A paired agent is using this phone</string>
     <string name="voice_why_trial_spent">Your Complimentary Credits are used up. Connect OpenRouter in FSB</string>
-    <string name="voice_why_trial_expired">Your Complimentary Credits have expired. Connect OpenRouter in FSB</string>
-    <string name="voice_why_trial_paused">Complimentary Credits are paused until next month. Connect OpenRouter in FSB</string>
+    <string name="voice_why_trial_paused">Complimentary Credits are temporarily paused. Connect OpenRouter in FSB</string>
     <string name="voice_why_trial_limit">No more Complimentary Credits can start on this network today. Try another one, or tomorrow</string>
     <string name="voice_why_trial_unavailable">Complimentary Credits aren’t available right now</string>
     <string name="voice_why_trial_busy">Complimentary Credits are busy. Try again in a moment</string>

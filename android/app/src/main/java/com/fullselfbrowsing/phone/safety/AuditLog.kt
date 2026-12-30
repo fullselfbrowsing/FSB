@@ -187,11 +187,15 @@ class AuditLog(
         /**
          * The consent words a row may carry. "approved" and "declined" are the owner's answer to a held action;
          * "timeout" is a prompt no one answered in time and "cancelled" one the phone closed, as on a dropped socket,
-         * so neither reads as the owner's no (review IN-04). "granted" and "denied" answer an Ask request.
+         * so neither reads as the owner's no (review IN-04). "granted" and "denied" answer an Ask request. [BYPASSED] is
+         * an action that would have asked the owner and ran without asking.
          */
         val CONSENTS = setOf(
-            "auto", "ask", "off", "blocked", "approved", "declined", "timeout", "cancelled", "granted", "denied",
+            "auto", "ask", "off", "blocked", "approved", "declined", "timeout", "cancelled", "granted", "denied", BYPASSED,
         )
+
+        /** The consent of an action that Bypass permissions let through (quick task 261228-03e). */
+        const val BYPASSED = "bypassed"
 
         /** The six keys of a row, in the file and in the export. */
         internal val KEYS = listOf("time", "package", "tool", "effect", "consent", "outcome")

@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const util = require('util');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -625,7 +626,7 @@ async function runRunTaskVaultSheetRefusalCase() {
 async function runBackgroundLifecycleBroadcasterSourceCase() {
   console.log('\n--- Phase 225-01: background lifecycle broadcaster ---');
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const requiredSnippets = [
     'globalThis.fsbAutomationLifecycleBus = new EventTarget()',
     'function fsbBroadcastAutomationLifecycle(message)',
@@ -987,7 +988,7 @@ async function runCapabilityIconLifecycleCase() {
 function runBackgroundArmingSourceCase() {
   console.log('\n--- background wake arming source ---');
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const requiredSnippets = [
     'function armMcpBridge(reason)',
     "armMcpBridge('service-worker-evaluated')",

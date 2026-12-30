@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "clickup.get_list",
+  "origin": "https://app.clickup.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "list_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "List ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "list_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "clickup",
+    "action": "get_list"
+  }
+}

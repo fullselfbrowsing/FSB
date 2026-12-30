@@ -207,18 +207,12 @@
     "message": "Le mode automatique utilise Whisper large v3 turbo avec votre clé OpenRouter, ou le modèle vocal d'OpenAI avec votre clé OpenAI. Sans clé, il utilise vos crédits offerts tant qu'il en reste, puis la reconnaissance vocale de votre navigateur."
   },
   "panel_voice_trial_active": {
-    "message": "Le micro utilise maintenant vos crédits offerts : il reste $LEFT$, jusqu'au $DATE$.",
+    "message": "Le micro utilise maintenant vos crédits offerts : il reste $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "Le micro utilise maintenant vos crédits offerts. Ils commencent à la première utilisation."
   },
   "panel_1a5481a21d": {
     "message": "Votre propre clé (OpenRouter ou OpenAI)"
@@ -230,12 +224,7 @@
     "message": "Crédits offerts"
   },
   "panel_trial_terms": {
-    "message": "Les crédits offerts sont limités en utilisation et expirent sous $DAYS$ jours.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Les crédits offerts sont limités en utilisation. Quand ils sont épuisés, ajoutez votre propre clé API pour continuer."
   },
   "panel_trial_meter": {
     "message": "Crédits offerts restants"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "Avec les crédits offerts, vos instructions, le contenu de page dont une tâche a besoin et vos enregistrements vocaux passent par le serveur de FSB jusqu'à OpenRouter. FSB n'en conserve rien, seulement la part de crédits utilisée. Avec votre propre clé, ils vont directement de votre navigateur au fournisseur."
   },
-  "panel_trial_new": {
-    "message": "Il reste $LEFT$ et $DAYS$. Vos crédits commencent à la première utilisation.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "Il reste $LEFT$ et $DAYS$, jusqu'au $DATE$.",
+    "message": "Il reste $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Vos crédits offerts sont épuisés. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
   },
-  "panel_trial_expired": {
-    "message": "Vos crédits offerts ont expiré. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
-  },
   "panel_trial_paused": {
-    "message": "Les crédits offerts sont en pause jusqu'au $DATE$ : FSB a distribué tout ce qu'il pouvait ce mois-ci. Pour continuer maintenant, choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API.",
+    "message": "Il reste $LEFT$. Les crédits offerts sont temporairement en pause. Pour continuer maintenant, choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +934,14 @@
   "panel_6e133ee86d": {
     "message": "Par défaut pour les nouveaux sites"
   },
-  "panel_9693a6dbf3": {
-    "message": "Les services financiers et gouvernementaux sont toujours bloqués, quel que soit ce paramètre. Réglé sur \"Automatique\" à l'installation ; choisissez \"Désactivé\" pour rétablir le consentement préalable strict."
+  "panel_a4a0956a58": {
+    "message": "Sur les sites financiers et gouvernementaux que FSB reconnaît, les appels d'API qui modifient quelque chose nécessitent aussi votre approbation. Quelques services sont toujours bloqués. \"Automatique\" est le réglage par défaut ; choisissez \"Désactivé\" pour activer chaque site vous-même."
   },
   "panel_01914d2038": {
     "message": "Consentement par origine"
   },
-  "panel_96db3ff001": {
-    "message": "Chaque site suit le réglage par défaut ci-dessus, sauf si vous le modifiez ici. Réglez un site sur \"Désactivé\" pour empêcher FSB d'y agir."
+  "panel_8c11a35305": {
+    "message": "Chaque site suit le réglage par défaut ci-dessus, sauf si vous le modifiez ici. Réglez un site sur \"Désactivé\" pour empêcher FSB d'appeler son API. FSB peut toujours cliquer sur ses pages et les lire."
   },
   "panel_48cfb671aa": {
     "message": "Aucun site pour l'instant. Chaque site sur lequel FSB agit apparaît ici pour que vous puissiez l'exclure en le réglant sur \"Désactivé\". Les nouveaux sites suivent le réglage par défaut ci-dessus."
@@ -2824,7 +2793,7 @@
     "message": "Le nom affiché sur chrome://extensions suit la langue du navigateur."
   },
   "lang_auto_hint": {
-    "message": "FSB suit votre liste de langues Chrome. Choisissez une langue ici pour la remplacer."
+    "message": "FSB suit la liste de langues de votre navigateur. Choisissez une langue ici pour la remplacer."
   },
   "copy_89858f87f6": {
     "message": "Connexion requise"
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "Vos crédits offerts sont épuisés. Ajoutez votre propre clé API pour continuer."
   },
-  "headsup_trial_expired": {
-    "message": "Vos crédits offerts ont expiré. Ajoutez votre propre clé API pour continuer."
-  },
   "headsup_trial_paused": {
-    "message": "Les crédits offerts sont en pause jusqu'au mois prochain. Ajoutez votre propre clé API pour continuer maintenant."
+    "message": "Les crédits offerts sont temporairement en pause. Ajoutez votre propre clé API pour continuer maintenant."
   },
   "headsup_trial_day": {
     "message": "Ce réseau ne peut plus activer de crédits offerts aujourd'hui. Réessayez demain, ou ajoutez votre propre clé API."
@@ -5701,5 +5667,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "Désactivé par le contrôle global de confidentialité"
+  },
+  "capability_observation_label": {
+    "message": "Surveiller l'état des recettes"
+  },
+  "capability_observation_description": {
+    "message": "Enregistre uniquement l'état des lectures sur cet appareil."
+  },
+  "capability_observation_stale": {
+    "message": "Une recette est peut-être obsolète."
   }
 }

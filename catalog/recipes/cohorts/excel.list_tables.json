@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "excel.list_tables",
+  "origin": "https://excel.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "worksheet": {
+        "type": "string",
+        "description": "Optional worksheet name to filter tables by"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "excel",
+    "action": "list_tables"
+  }
+}

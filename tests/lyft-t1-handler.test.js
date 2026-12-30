@@ -13,11 +13,16 @@ const GENERATED_INDEX_PATH = path.join(REPO_ROOT, 'extension', 'catalog', 'recip
 const EVIDENCE_PATH = path.join(REPO_ROOT, 'catalog', 'write-activation-evidence.json');
 
 const ORIGIN = 'https://www.lyft.com';
+const HELP_ORIGIN = 'https://help.lyft.com';
 const READ_SLUGS = [
   'lyft.list_ride_types',
   'lyft.get_ride_estimate',
   'lyft.list_rides',
 ];
+const BOUND_READS = {
+  'lyft.list_ride_types': ['GET ' + ORIGIN + '/rider/cities', 'GET ' + ORIGIN + '/rider/cities/*'],
+  'lyft.list_rides': ['GET ' + HELP_ORIGIN + '/hc/*', 'POST ' + HELP_ORIGIN + '/api/ridehistory/v1/triphistory'],
+};
 const GUARDED_SLUGS = [
   'lyft.request_ride',
   'lyft.cancel_ride',
@@ -103,80 +108,33 @@ function descriptorFor(slug) {
       slug + ' sideEffectClass matches descriptor');
   }
 
-  {
-    const { ctx, calls } = makeCtx({
-      '/v1/ride-types?pickup=501%20W%20Main&dropoff=SDF': {
-        ride_types: [{ id: 'lyft', name: 'Lyft', eta_minutes: 4, seats: 4 }],
-      },
+  for (const [slug, requests] of Object.entries(BOUND_READS)) {
+    const calls = [];
+    const origin = new URL(requests[0].split(' ')[1]).origin;
+    const answer = { success: true };
+    const out = await lyft[slug].handle({}, {
+      origin,
+      tabId: 77,
+      async executeBoundSpec() { calls.push('executeBoundSpec'); },
+      async executeBoundPageRead(...args) { calls.push(args); return answer; },
     });
-    const result = await lyft['lyft.list_ride_types'].handle({
-      pickup: '501 W Main',
-      dropoff: 'SDF',
-    }, ctx);
-    check(calls.length === 1
-      && calls[0].spec.method === 'GET'
-      && calls[0].spec.url === ORIGIN + '/v1/ride-types?pickup=501%20W%20Main&dropoff=SDF'
-      && calls[0].spec.authStrategy === 'same-origin-cookie',
-      'list_ride_types builds one origin-pinned JSON GET spec');
-    check(result.success === true
-      && result.data.ride_types[0].id === 'lyft'
-      && result.data.ride_types[0].eta_minutes === 4,
-      'list_ride_types maps ride type data');
+    check(lyft[slug].executionAvailable === undefined && out === answer
+      && JSON.stringify(calls) === JSON.stringify([[
+        { origin, namespace: 'lyft', action: slug.split('.')[1], args: {} }, 77]]),
+      slug + ' reaches only the page-bound transport');
+    check(lyft[slug].boundRead.requests.map((rule) => rule.method + ' ' + rule.origin + rule.path).join() === requests.join(),
+      slug + ' declares exactly its reviewed requests');
   }
 
-  {
-    const { ctx, calls } = makeCtx({
-      '/v1/ride-estimate?pickup=501%20W%20Main&dropoff=SDF&ride_type_id=lyft': {
-        fare: 18.25,
-        eta_minutes: 6,
-        currency: 'USD',
-        ride_type_id: 'lyft',
-      },
+  for (const slug of READ_SLUGS.filter((slug) => !BOUND_READS[slug])) {
+    let transportCalls = 0;
+    const out = await lyft[slug].handle({}, {
+      async executeBoundSpec() { transportCalls++; },
+      async executeBoundPageRead() { transportCalls++; },
     });
-    const result = await lyft['lyft.get_ride_estimate'].handle({
-      pickup: '501 W Main',
-      dropoff: 'SDF',
-      ride_type_id: 'lyft',
-    }, ctx);
-    check(calls.length === 1
-      && calls[0].spec.url === ORIGIN + '/v1/ride-estimate?pickup=501%20W%20Main&dropoff=SDF&ride_type_id=lyft',
-      'get_ride_estimate targets the ride estimate endpoint');
-    check(result.success === true
-      && result.data.estimate.fare === 18.25
-      && result.data.estimate.eta_minutes === 6,
-      'get_ride_estimate maps fare and ETA');
-  }
-
-  {
-    const { ctx, calls } = makeCtx({
-      '/v1/rides?status=completed&limit=5': {
-        rides: [{
-          id: 'ride-1',
-          status: 'completed',
-          ride_type_id: 'lyft',
-          pickup: { address: '501 W Main' },
-          dropoff: { address: 'SDF' },
-          fare: 18.25,
-        }],
-      },
-    });
-    const result = await lyft['lyft.list_rides'].handle({ status: 'completed', limit: 5 }, ctx);
-    check(calls.length === 1
-      && calls[0].spec.url === ORIGIN + '/v1/rides?status=completed&limit=5',
-      'list_rides targets the rides endpoint with filters');
-    check(result.success === true
-      && result.data.rides[0].id === 'ride-1'
-      && result.data.rides[0].pickup === '501 W Main',
-      'list_rides maps ride history data');
-  }
-
-  {
-    const { ctx } = makeCtx({ '/v1/rides': { ok: true } });
-    const result = await lyft['lyft.list_rides'].handle({}, ctx);
-    check(result.success === false
-      && result.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && result.reason === 'lyft-rides-missing',
-      'list_rides rejects unexpected JSON shape');
+    check(lyft[slug].executionAvailable === false && transportCalls === 0
+      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === 'lyft-read-transport-unconfirmed',
+      slug + ' does not request an unsupported endpoint');
   }
 
   {
@@ -205,8 +163,9 @@ function descriptorFor(slug) {
   const report = readiness.reportReadiness(catalog);
   for (const slug of READ_SLUGS) {
     const row = report.rows.find((r) => r.slug === slug);
-    check(row && row.readiness === 't1-ready' && row.proof === 'handler',
-      slug + ' reports t1-ready with handler proof');
+    const [tier, proof] = BOUND_READS[slug] ? ['T1b', 'recipe'] : ['T1a', 'handler'];
+    check(row && row.readiness === 't1-ready' && row.resolvedTier === tier && row.proof === proof,
+      slug + ' reports t1-ready with ' + proof + ' proof');
   }
   for (const slug of GUARDED_SLUGS) {
     const row = report.rows.find((r) => r.slug === slug);

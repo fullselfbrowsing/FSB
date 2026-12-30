@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 3,
+  "id": "jira.search_issues",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/rest/api/3/search/jql",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "jql": {
+        "type": "string",
+        "description": "JQL query string"
+      },
+      "max_results": {
+        "type": "number",
+        "description": "Maximum number of results",
+        "default": 20
+      },
+      "next_page_token": {
+        "type": "string",
+        "description": "Token from the previous page's next_page_token",
+        "minLength": 1,
+        "maxLength": 2048
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "jql"
+    ]
+  },
+  "request": {
+    "query": {
+      "jql": "{{jql}}",
+      "maxResults": "{{max_results}}",
+      "nextPageToken": "{{next_page_token?}}",
+      "fields": "summary,status,assignee,priority,issuetype,created,updated,project,description,labels,reporter"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "(type(@) == 'object' && merge(@, {next_page_token: (type(nextPageToken) == 'string' && nextPageToken) || `null`, is_last: (type(isLast) != 'boolean' && !(type(nextPageToken) == 'string' && nextPageToken)) || isLast == `true`})) || @",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(issues) == 'array' && type(errorMessages) != 'array' && !(type(errors) == 'object' && errors)) || `null`",
+  "pagination": {
+    "param": "next_page_token",
+    "next": "nextPageToken"
+  }
+}

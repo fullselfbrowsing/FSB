@@ -6,7 +6,7 @@
     "search for addresses and places in uber",
     "search for pickup or dropoff locations by text query and coordinates in uber"
   ],
-  "description": "Search for pickup or dropoff locations by text query and coordinates. Returns matching addresses, landmarks, airports, and restaurants. Use the returned place ID with other Uber tools.",
+  "description": "Search for pickup or dropoff locations by text query near the given coordinates. Returns matching addresses, landmarks, airports, and restaurants without coordinates; no other Uber capability takes the returned ID. When signed in, needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

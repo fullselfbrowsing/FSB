@@ -181,6 +181,7 @@
       origin: HACK2HIRE_ORIGIN,
       sideEffectClass: 'read',
       params: params || EMPTY_PARAMS,
+      decodeReadResponse: function (result) { return unwrapEnvelope(result, slug); },
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'hack2hire-execute-bound-spec-unavailable');

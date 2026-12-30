@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "twilio.get_current_user",
+  "origin": "https://console.twilio.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "twilio",
+    "action": "get_current_user"
+  }
+}

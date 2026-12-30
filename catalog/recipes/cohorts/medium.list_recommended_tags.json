@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "medium.list_recommended_tags",
+  "origin": "https://medium.com",
+  "endpoint": "/_/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30,
+        "description": "Maximum tags to return",
+        "default": 20
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "RecommendedTagsQuery",
+      "query": "query RecommendedTagsQuery($first: Int!) { recommendedTags(input: {first: $first}) { edges { node { id displayTitle normalizedTagSlug postCount } } } }",
+      "variables": {
+        "first": "{{limit}}"
+      },
+      "singleElementBatch": true
+    }
+  },
+  "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+  "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.recommendedTags) == 'object')"
+}

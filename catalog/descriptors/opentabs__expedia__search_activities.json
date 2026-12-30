@@ -6,7 +6,7 @@
     "navigate to activities search results in expedia",
     "navigate to the expedia activities/things to do search results page for a destination in expedia"
   ],
-  "description": "Navigate to the Expedia activities/things to do search results page for a destination. Returns the search URL.",
+  "description": "Get a link to Expedia search results for activities and things to do in a destination. Does not navigate and returns no activities: open the returned search_url in the browser to see them.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

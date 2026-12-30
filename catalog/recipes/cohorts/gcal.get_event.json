@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "gcal.get_event",
+  "origin": "https://calendar.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "calendar_id": {
+        "type": "string"
+      },
+      "event_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "event_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gcal",
+    "action": "get_event"
+  }
+}

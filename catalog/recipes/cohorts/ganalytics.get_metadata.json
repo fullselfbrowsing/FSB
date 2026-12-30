@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "ganalytics.get_metadata",
+  "origin": "https://analytics.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "property_id": {
+        "type": "string",
+        "description": "GA4 property ID (numeric string). Use \"0\" for universal metadata."
+      },
+      "category": {
+        "type": "string",
+        "description": "Optional case-sensitive metadata category"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "property_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "ganalytics",
+    "action": "get_metadata"
+  }
+}

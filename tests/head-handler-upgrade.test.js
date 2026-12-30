@@ -445,8 +445,8 @@ const PORTED = [
   { slug: 'facebook.delete_friend_request', origin: 'https://www.facebook.com', handlerFile: 'facebook.js', expectWrite: true },
   { slug: 'facebook.react_to_post', origin: 'https://www.facebook.com', handlerFile: 'facebook.js', expectWrite: true },
   // threads x1 + x1 guarded -- single-thread reads are T1a; posting stays guarded.
-  { slug: 'threads.get_thread', origin: 'https://www.threads.net', handlerFile: 'threads.js' },
-  { slug: 'threads.create_thread', origin: 'https://www.threads.net', handlerFile: 'threads.js', expectWrite: true },
+  { slug: 'threads.get_thread', origin: 'https://www.threads.com', handlerFile: 'threads.js' },
+  { slug: 'threads.create_thread', origin: 'https://www.threads.com', handlerFile: 'threads.js', expectWrite: true },
   // Stack Overflow x9 -- NEW public same-origin HTML read module, origin https://stackoverflow.com
   { slug: 'stackoverflow.get_answer', origin: 'https://stackoverflow.com', handlerFile: 'stackoverflow.js' },
   { slug: 'stackoverflow.get_question', origin: 'https://stackoverflow.com', handlerFile: 'stackoverflow.js' },
@@ -569,20 +569,20 @@ const PORTED = [
   { slug: 'terraform.update_project', origin: 'https://app.terraform.io', handlerFile: 'terraform.js', expectWrite: true },
   { slug: 'terraform.update_variable', origin: 'https://app.terraform.io', handlerFile: 'terraform.js', expectWrite: true },
   { slug: 'terraform.update_workspace', origin: 'https://app.terraform.io', handlerFile: 'terraform.js', expectWrite: true },
-  // twilio x1 -- source-proven project-info read on www.twilio.com; REST replay reads stay unregistered.
-  { slug: 'twilio.get_current_user', origin: 'https://www.twilio.com', handlerFile: 'twilio.js' },
+  // Twilio Console registrations preserve the existing operation contracts.
+  { slug: 'twilio.get_current_user', origin: 'https://console.twilio.com', handlerFile: 'twilio.js' },
   // twilio x11 -- guarded fail-closed until live mutation-body UAT records activation evidence.
-  { slug: 'twilio.create_api_key', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.create_application', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.create_call', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.create_messaging_service', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.create_verify_service', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.delete_api_key', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.delete_message', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.delete_recording', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.send_message', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.update_call', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
-  { slug: 'twilio.update_phone_number', origin: 'https://www.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.create_api_key', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.create_application', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.create_call', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.create_messaging_service', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.create_verify_service', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.delete_api_key', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.delete_message', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.delete_recording', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.send_message', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.update_call', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
+  { slug: 'twilio.update_phone_number', origin: 'https://console.twilio.com', handlerFile: 'twilio.js', expectWrite: true },
   // tumblr x20 -- same-origin /api/v2 browser-bound reads, origin https://www.tumblr.com
   { slug: 'tumblr.get_blocks', origin: 'https://www.tumblr.com', handlerFile: 'tumblr.js' },
   { slug: 'tumblr.get_blog_followers', origin: 'https://www.tumblr.com', handlerFile: 'tumblr.js' },
@@ -641,7 +641,7 @@ const PORTED = [
   { slug: 'booking.navigate_to_search', origin: 'https://www.booking.com', handlerFile: 'booking.js' },
   { slug: 'booking.search_destinations', origin: 'https://www.booking.com', handlerFile: 'booking.js' },
   { slug: 'booking.search_properties', origin: 'https://www.booking.com', handlerFile: 'booking.js' },
-  // kayak x3 -- same-origin /v1 reads; price-alert creation stays guarded fail-closed.
+  // kayak x3 -- two page-bound searches; the alert read has no known answer and alert creation stays guarded.
   { slug: 'kayak.get_price_alert', origin: 'https://www.kayak.com', handlerFile: 'kayak.js' },
   { slug: 'kayak.search_flights', origin: 'https://www.kayak.com', handlerFile: 'kayak.js' },
   { slug: 'kayak.search_hotels', origin: 'https://www.kayak.com', handlerFile: 'kayak.js' },
@@ -902,7 +902,7 @@ const PORTED = [
   { slug: 'lucid.move_document_to_folder', origin: 'https://lucid.app', handlerFile: 'lucid.js', expectWrite: true },
   { slug: 'lucid.rename_folder', origin: 'https://lucid.app', handlerFile: 'lucid.js', expectWrite: true },
   { slug: 'lucid.trash_document', origin: 'https://lucid.app', handlerFile: 'lucid.js', expectWrite: true },
-  // target x2 -- same-origin public HTML reads, origin https://www.target.com
+  // target x2 -- product catalog reads sent by the selected page, origin https://www.target.com
   { slug: 'target.search_products', origin: 'https://www.target.com', handlerFile: 'target.js' },
   { slug: 'target.get_product', origin: 'https://www.target.com', handlerFile: 'target.js' },
   // walmart x4 -- same-origin public HTML reads, origin https://www.walmart.com

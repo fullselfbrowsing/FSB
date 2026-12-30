@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "calendly.get_event_type",
+  "origin": "https://calendly.com",
+  "endpoint": "/api/users/me/event_types/{{event_type_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "event_type_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Event type numeric ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "event_type_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "dashboardRead": "calendly"
+}

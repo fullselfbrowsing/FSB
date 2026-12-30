@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 3,
+  "id": "amplitude.search_content",
+  "origin": "https://app.amplitude.com",
+  "endpoint": "/t/graphql/org/{{context_id}}",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "Search text"
+      },
+      "limit": {
+        "type": "integer",
+        "description": "Max results to return",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 30
+      },
+      "content_types": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": []
+      },
+      "owners": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": []
+      },
+      "is_archived": {
+        "type": "boolean",
+        "default": false
+      },
+      "sort_order": {
+        "type": "string",
+        "enum": [
+          "RELEVANCE",
+          "LAST_MODIFIED",
+          "LAST_VIEWED",
+          "VIEW_COUNT"
+        ],
+        "default": "RELEVANCE"
+      },
+      "sort_direction": {
+        "type": "string",
+        "enum": [
+          "ASC",
+          "DESC"
+        ],
+        "default": "DESC"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "sessionContext": "amplitude-organization",
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "query": {
+      "q": "GlobalSearch"
+    },
+    "graphql": {
+      "operationName": "GlobalSearch",
+      "query": "query GlobalSearch($query: String!, $limit: Int!, $appIds: [String!], $isArchived: Boolean, $isGenerated: Boolean, $isOfficial: Boolean, $isTemplate: Boolean, $lastModifiedAfter: Float, $lastViewedBefore: Float, $owners: [String!], $searchContentTypes: [String!]!, $sortDirection: SortDirection, $sortOrder: SortOrder, $spaceIds: [String!], $chartTypes: [String!]) { unisearchContentSearch(query: $query limit: $limit appIds: $appIds isArchived: $isArchived isGenerated: $isGenerated isOfficial: $isOfficial isTemplate: $isTemplate lastModifiedAfter: $lastModifiedAfter lastViewedBefore: $lastViewedBefore owners: $owners searchContentTypes: $searchContentTypes sortDirection: $sortDirection sortOrder: $sortOrder spaceIds: $spaceIds chartTypes: $chartTypes) { results { entity { entityId name description type chartType chartCount nudgeType owners isOfficial isTemplate appIds lastModifiedAt lastViewedAt isArchived location { locationId } viewCount } scoreComponents } totalHits } }",
+      "variables": {
+        "query": "{{query}}",
+        "limit": "{{limit}}",
+        "appIds": [],
+        "isArchived": "{{is_archived}}",
+        "isGenerated": false,
+        "isOfficial": false,
+        "isTemplate": false,
+        "lastModifiedAfter": 0,
+        "searchContentTypes": "{{content_types}}",
+        "sortDirection": "{{sort_direction}}",
+        "sortOrder": "{{sort_order}}",
+        "spaceIds": [],
+        "owners": "{{owners}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'unisearchContentSearch') && type(unisearchContentSearch) == 'object')"
+}

@@ -29,6 +29,8 @@ const { turn, say, call, fail, hang, after } = H;
 const WIRES = ['xai', 'anthropic'];
 const PI_FILE = 'ai/agent-loop-pi.js';
 const loaders = process.env.FSB_LOADER ? [process.env.FSB_LOADER] : H.LOADERS;
+// H.readExtension('background.js') is that file alone, without the parts in extension/background/:
+// a fault is planted in one file, so the code these scenarios look for stays in it.
 const fault = process.env.FSB_PI_FAULT ? require('./tools/agent-loop-pi-faults.js').overridesFor(process.env.FSB_PI_FAULT) : null;
 const scenarios = [];
 
@@ -583,6 +585,30 @@ scenario('a 401 and a 400 end the run with the reason', {}, async (t, world) => 
   const second = world.go({ sessionId: 'session_400', task: 'Second' });
   await world.run();
   t.eq(only(t, world, second).error, 'API rejected request (400): 400: tools.3.name: invalid', 'bad request error');
+});
+
+// The free trial can be paused for a day or for a month, and the refusal of a call names no time. A
+// run that is refused at its first call has made no model call, and asks the server all the same:
+// kept as a pause until the next month, one that ends with the day would keep the mic off for weeks.
+const TRIAL_ID = '3f0c2a54-7b1e-4c7d-9a52-0d6f1e2b3c4d';
+scenario('a trial paused before the first step is kept until the time the server names', { wires: ['fsb'], local: { fsbTrialId: TRIAL_ID } }, async (t, world) => {
+  world.addTab();
+  const now = world.clock.now();
+  const tomorrow = new Date(Date.UTC(2026, 0, 6)).toISOString();
+  const asked = [];
+  world.setGlobal('fetch', async (url, init) => {
+    asked.push([String(url), init.headers.Authorization]);
+    return { status: 200, text: async () => JSON.stringify({ ok: true, state: 'paused', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: tomorrow }) };
+  });
+  world.model.push(fail(402, 'fsb_trial:trial_paused Complimentary Credits are temporarily paused.'));
+  const id = world.go({});
+  await world.run();
+  t.ok(/^Complimentary Credits are temporarily paused\./.test(only(t, world, id).error), 'the run ends on the trial\'s refusal, whose words name no time');
+  t.eq(asked, [['https://full-selfbrowsing.com/api/trial/status', 'Bearer ' + TRIAL_ID]], 'the server is asked once how the trial stands');
+  const kept = (await world.chrome.storage.local.get('fsbTrialState')).fsbTrialState;
+  const Trial = world.get('FsbTrial');
+  t.eq([kept.blockedReason, new Date(kept.blockedUntil).toISOString()], ['trial_paused', tomorrow], 'the pause ends when the server says');
+  t.eq([Trial.usable(kept, now), Trial.usable(kept, Date.parse(tomorrow))], [false, true], 'so the mic is back the next day');
 });
 
 scenario('retries are pi-ai\'s; a 429 or a network error it could not get past ends the run', {}, async (t, world) => {
@@ -1639,6 +1665,32 @@ scenario('capability calls reach the router', {}, async (t, world) => {
   t.eq(invoked[0], { slug: 'github.notifications.list', params: { all: false }, context: { origin: 'https://github.com', tabId: tab.id, url: 'https://github.com/notifications', source: 'autopilot' } }, 'the router got the slug, the params and the tab');
   t.ok(/^ok · not checked\n.*"unread":3/.test(answers(world, 2)[0]), 'a successful capability is "not checked" and returns its data');
   t.eq(answers(world, 3)[0], 'error: not delivered\nThis capability is not available right now (RECIPE_DOM_FALLBACK_PENDING). Do the same task with the page tools.', 'a typed fallback says to use the page');
+});
+
+// Found in review: a 404 or a rate limit reached the model as a bare code, with
+// no word of the page tools.
+scenario('a capability call the site turns down says why and what to do next', {}, async (t, world) => {
+  world.addTab({ url: 'https://github.com/notifications' });
+  const replies = {
+    'x.missing': { code: 'RECIPE_HTTP_NOT_FOUND', reason: 'http-404', status: 404 },
+    'x.limited': { code: 'RECIPE_RATE_LIMITED', reason: 'http-429', status: 429, retryAfterMs: 29500 },
+    'x.slow': { code: 'RECIPE_TIMEOUT', reason: 'timeout' },
+    'x.out': { code: 'RECIPE_LOGGED_OUT', reason: 'redirected' },
+    'x.refused': { code: 'RECIPE_WRITE_REFUSED', error: 'Slack refused the message: is_archived. Nothing was posted.' },
+    'x.unsure': { code: 'RECIPE_TIMEOUT', error: 'The change may have been saved. Check the page.', outcome: 'unknown', mayHaveExecuted: true }
+  };
+  world.setGlobal('FsbCapabilityRouter', { invoke: async (slug) => Object.assign({ success: false, errorCode: replies[slug].code, error: replies[slug].code, slug }, replies[slug]) });
+  world.model.push(...Object.keys(replies).map((slug) => turn('', [call('invoke_capability', { slug })])), turn('', [call('read_page', {})]), done('Seen'));
+  world.go({});
+  await world.run();
+  t.eq(Object.keys(replies).map((_slug, i) => answers(world, i + 1)[0]), [
+    'error: RECIPE_HTTP_NOT_FOUND\nHTTP 404. The site found nothing for these params. Check any id in them. If they are right, do the same task with the page tools.',
+    'error: RECIPE_RATE_LIMITED\nHTTP 429. The site is limiting requests. It asks to wait 30 seconds before the next one. Do the same task with the page tools.',
+    'error: RECIPE_TIMEOUT\nThe site did not answer in time. If this capability changes something, look on the page first: the change may have gone through. Do the same task with the page tools.',
+    'error: RECIPE_LOGGED_OUT\nThe site did not treat the request as signed in. Read the page. If it asks for a sign-in, that comes first. If not, do the same task with the page tools.',
+    'error: Slack refused the message: is_archived. Nothing was posted.',
+    'sent · no change seen\nThe change may have been saved. Check the page.'
+  ], 'each failure says why, and a write that was refused or may have gone through is not sent to the page tools');
 });
 
 scenario('an unset attribute says so and points to the snapshot', { wires: ['xai'] }, async (t, world) => {
@@ -3110,6 +3162,48 @@ scenario('54 tools are declared, visual_reason on each action, without the other
   t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [52, false, false], 'the switch removes both tools and their prompt line');
 });
 
+// The free trial's model is given text only (offscreen/pi-host.js): a
+// screenshot could not reach it, so the tool that takes one could only be
+// refused. A run on the trial can ask FSB's server how the trial stands
+// (loop-provider.js trialSettle). No scenario goes to the network: a fetch
+// here fails as it does offline.
+function offline(world) {
+  const real = globalThis.fetch;
+  world.setGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
+  world.disposers.push(() => { globalThis.fetch = real; });   // the require loader shares the test's own globals
+}
+
+scenario('a model that reads text only is not offered the screenshot tool', { wires: ['fsb'], piModel: { input: ['text'] }, cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  offline(world);
+  const rows = failureRows(world);
+  world.model.push(turn('', [call('capture_screenshot', {})]), turn('', [call('read_page', {})]), done('Read it'));
+  const id = world.go({});
+  await world.run();
+  const names = world.model.normalized()[0].toolNames;
+  const usual = world.get('FsbLoopTools').project().map((tool) => tool.name);
+  t.eq([usual.filter((name) => !names.includes(name)), names.filter((name) => !usual.includes(name))], [['capture_screenshot'], []], 'the list is the usual one without capture_screenshot');
+  t.eq(/screenshot/i.test(sent(world, 0)), false, 'and nothing in the first request speaks of screenshots');
+  // A model that calls it anyway is answered as for any name it was not given.
+  t.ok(/^Tool capture_screenshot not found/.test(answers(world, 1)[0]), 'a call to it is answered as an unknown tool (' + answers(world, 1)[0] + ')');
+  t.eq(world.cdpCalls.length, 0, 'and nothing is captured');
+  t.eq(rows.map((row) => [row.stage, row.tool, row.reason]), [['setup', 'screenshot', 'route_unavailable']], 'which is counted as a call to a tool that is not there');
+  t.eq([answers(world, 2)[0], only(t, world, id).result], ['ok\nExample page text', 'Read it'], 'the run reads the page and goes on');
+});
+
+scenario('a model that takes images is offered the screenshot tool, on the free trial as elsewhere', { wires: ['fsb'], piModel: { input: ['text', 'image'] }, cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  offline(world);
+  const rows = failureRows(world);
+  world.model.push(turn('', [call('capture_screenshot', {})]), done('Looked at it'));
+  const id = world.go({});
+  await world.run();
+  const names = world.model.normalized()[0].toolNames;
+  t.eq([names.includes('capture_screenshot'), names.length], [true, 54], 'the whole list goes out');
+  t.ok(answers(world, 1)[0].startsWith('ok\nThe screenshot is attached to this result.'), 'and a screenshot is taken');
+  t.eq([world.cdpCalls.length, rows, only(t, world, id).result], [1, [], 'Looked at it'], 'once, with nothing to count as a failure');
+});
+
 scenario('context window: discovery value, then model prefix, then a default', { wires: ['xai'], checks: { terminals: false } }, async (t, world) => {
   const size = world.get('FsbLoopProvider').contextWindow;
   const cache = { 'openrouter:fnv1a_1': { result: { ok: true, models: [{ id: 'vendor/model-x', contextWindow: 65536 }] } }, 'anthropic:fnv1a_2': { result: { ok: true, models: [{ id: 'claude-next', raw: { max_input_tokens: 1000000 } }] } } };
@@ -3461,8 +3555,126 @@ scenario('what failed reaches the failure diagnostics, as fixed labels', {}, asy
   t.eq(brief(), [['task', 'task', 'task_failed']], 'a task the model gave up on');
 });
 
-scenario('a run that cannot start is a setup failure, and a busy tab is none', { wires: ['xai'], modelError: 'No such model' }, async (t, world) => {
+// Some calls the loop turns away itself, before they reach the browser: a tab
+// that is not the task's, a screenshot past the run's limit, a screenshot for
+// a model that takes no images. The rule did its work, so no part of FSB failed.
+// The model reads each refusal as it did before the rules had names. A rule's
+// name is for noteFailure alone (ai/loop-tools.js ruledOut) and is no part of
+// the text, so the whole answer is compared here, not only how it begins.
+const RULED_OUT = {
+  tab: 'error: Tab 555 is not one of this task\'s tabs. Use list_tabs to see them.',
+  limit: 'error: This run has reached its limit of 12 screenshots. Use read_page or get_page_snapshot instead.',
+  noImages: 'error: This model does not accept images. Use read_page or get_page_snapshot instead.'
+};
+scenario('a call the loop\'s own rule turns away is not counted as a failure', { cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  world.addTab({ id: 555, url: 'https://bank.test/', title: 'Bank' });
+  const rows = failureRows(world);
+  const brief = () => rows.splice(0).map((row) => [row.stage, row.tool, row.reason]);
+  world.model.push(turn('', [call('switch_tab', { tabId: 555 })]), done('Stayed'));
+  world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0], RULED_OUT.tab + '\naddress: https://example.test/', 'the model is told that the tab is not the task\'s, and where it still is');
+  t.eq(brief(), [], 'and that is no failure');
+  for (let i = 0; i < 13; i += 1) world.model.push(turn('', [call('capture_screenshot', {})]));
+  world.model.push(done());
+  world.go({ sessionId: 'session_shots', task: 'Second' });
+  await world.run();
+  t.eq(answers(world, 15)[0], RULED_OUT.limit, 'the thirteenth screenshot is refused');
+  t.eq([world.cdpCalls.length, brief()], [12, []], 'the limit did its work: twelve were taken, and nothing failed');
+  world.model.push(turn('', [call('capture_screenshot', {})]), fail(400, 'image input is not supported by this model'), turn('', [call('capture_screenshot', {})]), done('ok'));
+  world.go({ sessionId: 'session_text', task: 'Third' });
+  await world.run();
+  t.eq(answers(world, 19)[0], RULED_OUT.noImages, 'a model that refused an image is given no second one');
+  t.eq([world.cdpCalls.length, brief()], [13, []], 'nothing more is captured, and nothing failed');
+});
+
+// Turned away or not, the model made the call. It stays in the session's
+// history and in the usage figures as a failed call, and it counts toward both
+// notes: the one for sending the same thing again, and the one for a run of
+// failed calls. Only the failure diagnostics leave it out.
+scenario('a call the loop\'s own rule turns away is kept in the history and the usage, and counted for the notes', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.addTab({ id: 555, url: 'https://bank.test/', title: 'Bank' });
+  const rows = failureRows(world);
+  const used = [];
+  world.setGlobal('fsbMcpMetricsRecorder', { recordDispatch: (entry) => { used.push([entry.client, entry.tool, entry.success, entry.dispatcher_route]); } });
+  for (let i = 0; i < 3; i += 1) world.model.push(turn('', [call('switch_tab', { tabId: 555 })]));
+  world.model.push(done('Stayed'));
+  const id = world.go({});
+  await world.run();
+  only(t, world, id);
+  const history = ((saves(world)[0] || {}).actionHistory || []).map((a) => [a.tool, a.params, a.result.success, a.result.hadEffect, a.result.error]);
+  t.eq(history, [1, 2, 3].map(() => ['switch_tab', { tabId: 555 }, false, false, RULED_OUT.tab]), 'the session history has each refused call, as a failure, with the words the model read');
+  t.eq(used, [1, 2, 3].map(() => ['Autopilot', 'switch_tab', false, 'autopilot']), 'and the usage figures have each one too');
+  t.eq([1, 2, 3].map((index) => latest(world, index)), ['', '', 'Note: "Switching tabs" has now been sent 3 times on this page without a confirmed effect. Read the page before sending it again.'],
+    'the third time the model is told that it is sending the same call again');
+  t.eq(rows, [], 'and none of the three is counted as a failure');
+  for (const tabId of [555, 556, 557]) world.model.push(turn('', [call('switch_tab', { tabId })]));
+  world.model.push(done('Stayed'));
+  world.go({ sessionId: 'session_three_tabs', task: 'Second' });
+  await world.run();
+  t.eq([5, 6, 7].map((index) => /^Note: the last 3 actions failed\./.test(latest(world, index))), [false, false, true], 'three different calls in a row that are turned away are a run of failed calls to the model');
+  t.eq(rows, [], 'and still none is counted as a failure');
+});
+
+// What the browser refuses is FSB's to explain, and so is a call the model
+// got wrong. The same tools as above, counted as they were.
+const BROWSER_REFUSES = {
+  // background.js executeCDPToolDirect, asked to capture one of the extension's own pages.
+  cdpCaptureScreenshot: { success: false, errorCode: 'restricted_active_tab', error: 'Extension pages cannot be automated. Change FSB settings with the settings tool.' },
+  cdpClickAt: { success: false, code: 'TAB_NOT_OWNED', error: 'TAB_NOT_OWNED' },
+  cdpDoubleClickAt: { success: false, error: 'The debugger could not send the click.' }
+};
+scenario('a call the browser refuses, a tool that is not there and arguments that do not fit are counted as before', { cdp: (request) => Object.assign({}, BROWSER_REFUSES[request.tool]) }, async (t, world) => {
+  world.addTab();
+  const rows = failureRows(world);
+  world.model.push(turn('', [call('capture_screenshot', {})]), turn('', [call('click_at', { x: 10, y: 20 })]), turn('', [call('double_click_at', { x: 10, y: 20 })]),
+    turn('', [call('take_screenshot', {})]), turn('', [call('capture_screenshot', { mode: 'banner' })]), done('Tried'));
+  world.go({});
+  await world.run();
+  t.ok(/^error: Extension pages cannot be automated/.test(answers(world, 1)[0]), 'the browser\'s refusal of a screenshot reaches the model');
+  t.ok(/^Tool take_screenshot not found/.test(answers(world, 4)[0]) && /^Validation failed/i.test(answers(world, 5)[0]), 'pi answers the unknown tool and the bad arguments');
+  t.eq(rows.map((row) => [row.stage, row.tool, row.reason]), [['setup', 'screenshot', 'restricted_page'], ['setup', 'click', 'tab_ownership'], ['browser_action', 'click', 'unknown'],
+    ['setup', 'other', 'route_unavailable'], ['setup', 'screenshot', 'invalid_arguments']],
+  'a restricted page, a tab another agent owns, a tool error, an unknown tool, bad arguments');
+});
+
+// Three more refusals are worded by the loop and not by the browser: a tab
+// another task is working in, the tab the run itself works in, and a change
+// to FSB's settings in a run an MCP client started. These are still counted,
+// on purpose for now: only a tab outside the task and the two screenshot
+// rules were taken out of the count (ruledOut), and close_tab answers
+// "nothing was closed" as well when it was the browser that kept a tab open.
+// Each files one row with the reason "unknown". Pinned here, so that taking
+// one of them out of the count is a change somebody chose to make.
+scenario('three other refusals in the loop\'s own words are still counted, one row each', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/', title: 'Shop' });
+  const other = world.addTab({ url: 'https://docs.test/', title: 'Docs', active: false });
+  const rows = failureRows(world);
+  const brief = () => rows.splice(0).map((row) => [row.stage, row.tool, row.reason]);
+  world.activeSessions.set('session_other', { status: 'running', tabId: other.id, _loopStarted: true });   // another task is at work in the second tab
+  world.model.push(turn('', [call('switch_tab', { tabId: other.id })]), turn('', [call('close_tab', { tabIds: [tab.id] })]), done('Stayed'));
+  const first = world.go({ allowedTabs: [tab.id, other.id] });
+  await world.run();
+  t.eq([answers(world, 1)[0].split('\n')[0], answers(world, 2)[0]], [
+    'error: Another task is working in tab ' + other.id + ' right now, so this task cannot use it.',
+    'error: nothing was closed\nleft open:\ntab ' + tab.id + ' "Shop": you are working in it; use switch_tab first'
+  ], 'a tab another task works in is not entered, and the run\'s own tab is not closed');
+  t.eq([brief(), only(t, world, first).tabId], [[['browser_action', 'tab', 'unknown'], ['browser_action', 'close_tab', 'unknown']], tab.id], 'one row for each, and the run stayed where it was');
+  world.model.push(turn('', [call('settings', { key: 'debugMode', value: 'true' })]), done());
+  const second = world.go({ sessionId: 'session_mcp', task: 'Second', source: 'mcp', agentId: 'agent_1', allowedTabs: [tab.id] });
+  await world.run();
+  t.eq(answers(world, 4)[0].split('\n')[0], 'error: This task may read FSB\'s settings, not change them. The user can change them in the FSB Control Panel.', 'a run an MCP client started may not change a setting');
+  t.eq([brief(), only(t, world, second).outcome], [[['browser_action', 'settings', 'unknown']], 'success'], 'one row for that too');
+});
+
+// On the free trial as well, which is where a new install starts: there the
+// loop asks what the model reads before it lists the tools (configure in
+// ai/agent-loop-pi.js), and a run that will not start has no model to ask about.
+scenario('a run that cannot start is a setup failure, and a busy tab is none', { wires: ['xai', 'fsb'], modelError: 'No such model' }, async (t, world) => {
   const tab = world.addTab();
+  if (world.provider === 'fsb') offline(world);
   const rows = failureRows(world);
   const id = world.go({});
   await world.run();

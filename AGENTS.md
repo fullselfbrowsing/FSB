@@ -6,7 +6,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 
 | Path | What it is |
 |---|---|
-| `extension/` | The Chrome MV3 extension: `ui/` (control panel, onboarding, and the frames of the bar and the vault sheet on pages), `content/` (scripts, overlays and the autopilot's bar on web pages), `shared/fsb-ui-core.css` (product tokens), `_locales/` (UI copy in fourteen locales) |
+| `extension/` | The Chrome MV3 extension: `ui/` (control panel, onboarding, and the frames of the bar and the vault sheet on pages), `content/` (scripts, overlays and the autopilot's bar on web pages), `shared/fsb-ui-core.css` (product tokens), `_locales/` (UI copy in fifteen locales) |
 | `showcase/angular/` | The showcase site (Angular). `src/styles.scss` holds the site tokens |
 | `showcase/server/` | The server for the showcase on Fly |
 | `mcp/` | The MCP server, for browsers and phones |
@@ -29,7 +29,9 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 ## Rules that trip people up
 
 - **New `npm test` commands.** Add a new command to the `test` chain in `package.json` exactly once, and add the same string to `REFINEMENT_ROOT_TEST_COMMANDS` in `tests/delegation-phase-contract.test.js`. That test pins hashes of the historical chain.
-- **Source pins.** Many tests pin exact source text: sha256 hashes of `extension/ui/onboarding.css` and `onboarding.html`, exact substrings, and counts of tokens, including in comments. Before editing a shipped file, find its pins with `grep -rl "<file name>" tests/`. Recompute a pin in the same change, with a comment saying why.
+- **Source pins.** Many tests pin exact source text: sha256 hashes of `extension/ui/onboarding.css` and `onboarding.html`, exact substrings, and counts of tokens, including in comments. Before editing a shipped file, find its pins with `grep -rl "<file name>" tests/`. Recompute a pin in the same change, with a comment saying why. For `extension/background.js` and the files in `extension/background/`, search with `grep -rlE 'background\.js|worker-source' tests/`: most suites read them as one text, through `tests/helpers/worker-source.js`.
+- **Worker parts.** `extension/background.js` loads each file in `extension/background/` with a line of its own, where the code stood before it moved or, for `message-handlers.js`, just above the message router that calls it. All of them share one global scope. A function in a part exists only once that line has run. Code that runs while the worker loads must not name it earlier: nothing fails, `typeof fn` is just `'undefined'` and another branch runs. A part has no `'use strict'` and loads no script itself. `tests/worker-parts.test.js` checks all of this, and `tests/worker-dead-code.test.js` fails on a worker function or message that nothing uses. A test that reads the worker as text uses `tests/helpers/worker-source.js`. The router stays in `background.js` as the list of accepted actions. An action that needs more than a few lines is a function `fsbOn<Action>(request, sender, sendResponse)` in a part, mostly `background/message-handlers.js`: the router returns what it returns, so it is not `async`, and returns `true` when it replies later.
+- **Failure labels.** The server loads `extension/shared/failure-diagnostics-schema.js` and refuses a whole batch that holds one label it does not know. The extension has deleted the batch by then, so those counts are lost. A new tool, reason, surface, platform or channel label must be merged and deployed (`main` deploys the server) before a release sends it. `FailureSchema.kt` in `android/` keeps its own copy of the lists.
 - **Copy.** Extension UI text goes through `extension/_locales/*/messages.json`; `scripts/verify-extension-copy.mjs` fails on uncatalogued English. Showcase text carries Angular i18n markers; `lint:i18n` fails on unmarked text.
 
 ## UI work

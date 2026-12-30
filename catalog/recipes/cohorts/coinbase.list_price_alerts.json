@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 3,
+  "id": "coinbase.list_price_alerts",
+  "origin": "https://www.coinbase.com",
+  "endpoint": "/graphql/query",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum alerts to return",
+        "default": 50
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "CB-CLIENT": "CoinbaseWeb",
+      "cb-version": "2021-01-11",
+      "X-CB-Platform": "web",
+      "X-CB-Project-Name": "consumer"
+    },
+    "graphql": {
+      "operationName": "ListPriceAlerts",
+      "query": "query ListPriceAlerts($first: Int!) {\n  viewer { priceAlerts(first: $first) { edges { node { uuid targetPrice direction asset { name symbol } } } totalCount pageInfo { hasNextPage endCursor } } }\n}",
+      "variables": {
+        "first": "{{limit}}"
+      }
+    }
+  },
+  "responseDecoder": "coinbase-graphql"
+}

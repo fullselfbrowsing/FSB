@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "x.get_user_profile",
+  "origin": "https://x.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "screen_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Username without @"
+      }
+    },
+    "required": [
+      "screen_name"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "x",
+    "action": "get_user_profile"
+  }
+}

@@ -8,7 +8,7 @@
     "view one specific attachment content in outlook",
     "get attachment content in outlook"
   ],
-  "description": "Download and read the content of an email attachment. For text-based files (plain text, CSV, HTML, JSON, XML), returns decoded text. For binary files (PDF, images, Office documents), returns base64-encoded content.",
+  "description": "Read the content of a file attached to an email. Text-based files (plain text, CSV, HTML, JSON, XML) come back as decoded text, and binary files (PDF, images, Office documents) as base64. Attached emails, events, and cloud links have no content to return, and files over about 3 MB are refused.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

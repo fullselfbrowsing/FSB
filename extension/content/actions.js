@@ -53,6 +53,80 @@
       ? element.value : element.innerText);
   }
 
+  // Whether `held` is plainly the text `asked` in another dress, as a page
+  // rewrites text while it is typed. A wrong yes is a false success: it ends
+  // the caller's checking and lets Enter follow. So every doubt is a no, and
+  // the caller then answers "outcome unknown", which costs one more read.
+  //
+  // The page may change the case of letters and the marks around them:
+  // spaces, hyphens, round brackets, slashes, currency signs, and the commas
+  // of a number written in thousands. Every other character must match in
+  // order, so "1.5" is not "15", and old text that stayed, text cut short
+  // and a suggestion taken instead do not match. On top of that:
+  // - A minus sign stands in the same place on both sides. A hyphen is a
+  //   minus unless it joins two groups: right after a letter, a digit or a
+  //   closing bracket, with more text after it. Brackets around the whole
+  //   text are a minus as well, as in "(5)".
+  // - When both sides carry a currency sign, it is the same sign.
+  // - Text typed in groups keeps its groups: "1/2/1990" is not "12/19/90".
+  //   Only text typed as one bare run, with no mark in it, may be grouped
+  //   as the page likes ("5551234567" as "(555) 123-4567").
+  // - Between the same groups, hyphens, slashes and brackets change only in
+  //   a plain number ("555-123-4567" as "(555) 123-4567"), never in words,
+  //   emails or links.
+  // - Groups are joined into one run in two cases only. A plain number of
+  //   seven or more digits whose groups are all two or more characters long:
+  //   "555-123-4567" as "5551234567", but not "12/3" as "123", nor
+  //   "10/5/2025" as "1052025", where the day can no longer be told from the
+  //   month. And spaces dropped next to a letter: "SW1A 1AA" as "SW1A1AA".
+  function isReformattedText(asked, held) {
+    const read = (text) => {
+      // A number is written in thousands when one to three digits that do
+      // not start with 0 are followed by full groups of three. So "0,125"
+      // and "1,2345" keep their comma, and "1234,567" does too.
+      let commas = false;
+      const parts = String(text ?? '').toLowerCase().replace(/[\d.,]+/g, (number) => {
+        if (!/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(number)) return number;
+        commas = true;
+        return number.replace(/,/g, '');
+      }).split(/([\s\-()\/\p{Sc}]+)/u);
+      // The groups stand at the even places, the marks around them at the odd ones.
+      const groups = parts.filter((part, at) => at % 2 === 0 && part);
+      // Each minus sign, as the count of kept characters in front of it.
+      const minus = [];
+      let kept = 0;
+      parts.forEach((part, at) => {
+        if (at % 2 === 0) { kept += part.length; return; }
+        for (let i = part.indexOf('-'); i >= 0; i = part.indexOf('-', i + 1)) {
+          const joins = (i ? part[i - 1] === ')' : /[\p{L}\p{N}]$/u.test(parts[at - 1])) && parts[at + 1];
+          if (!joins) minus.push(kept);
+        }
+      });
+      // The text with each group as "x" and only hyphens, slashes and brackets left around them.
+      const hard = parts.map((part, at) => (at % 2 ? part.replace(/[\s\p{Sc}]/gu, '') : part && 'x')).join('');
+      // Whether nothing but spaces on one line parts the groups, each next to a letter.
+      const spaced = parts.every((part, at) => at % 2 === 0 || !parts[at - 1] || !parts[at + 1]
+        || (/^[^\S\r\n]+$/.test(part) && (/\p{L}$/u.test(parts[at - 1]) || /^\p{L}/u.test(parts[at + 1]))));
+      return { groups, bare: groups.join(''), minus: minus.join(), hard, spaced, commas,
+        wrapped: /^-?\(.*\)-?$/.test(hard), money: (String(text ?? '').match(/\p{Sc}/gu) || []).join('') };
+    };
+    const a = read(asked);
+    const h = read(held);
+    if (!/[\p{L}\p{N}]/u.test(a.bare) || a.bare !== h.bare) return false;
+    if (a.minus !== h.minus || a.wrapped !== h.wrapped) return false;
+    if (a.money && h.money && a.money !== h.money) return false;
+    const number = /^\+?\d+$/.test(a.bare);
+    // The same groups, with other marks around them.
+    if (a.groups.join(' ') === h.groups.join(' ')) return number || a.hard === h.hard;
+    // One bare run, grouped by the page.
+    if (a.groups.length === 1) return a.hard === 'x' && !a.money && !a.commas;
+    // Other groups than the typed ones, or the typed groups read as one amount.
+    if (h.groups.length > 1 || h.commas) return false;
+    // The typed groups joined into one run.
+    if (number) return a.bare.replace('+', '').length >= 7 && a.groups.every((group) => group.length > 1);
+    return a.spaced && a.hard.replace(/x+/g, 'x') === h.hard;
+  }
+
   // Whether a field type_text filled can answer on its text: a plain input
   // or textarea that holds exactly the text, with no Enter after it and no
   // suggestion list it may open (waitForPageStability, settle 'confirmed').
@@ -3706,7 +3780,9 @@ const tools = {
       } else if (isInput) {
         previousValue = element.value;
         element.value = clearFirst ? params.text : previousValue + params.text;
-        textMayHaveExecuted = true;
+        // No page code has run yet, so a value that is still the old one was
+        // refused by the field itself, as a date field refuses other text.
+        textMayHaveExecuted = element.value !== previousValue;
         element.dispatchEvent(new Event('input', { bubbles: true }));
         element.dispatchEvent(new Event('change', { bubbles: true }));
         element.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
@@ -3731,8 +3807,7 @@ const tools = {
           const mayHaveExecuted = commandReportedSuccess || observed !== previousValue;
           return {
             success: false,
-            outcome: mayHaveExecuted ? 'unknown' : 'failed',
-            mayHaveExecuted,
+            ...(mayHaveExecuted ? { outcome: 'unknown', mayHaveExecuted: true } : { errorCode: 'TEXT_NOT_ENTERED', recoveryHint: 'Type it in the format the field takes (a date field takes 2026-01-31), or set the field through its own picker.' }),
             error: mayHaveExecuted
               ? 'Editable text changed but did not match the requested text. Inspect it before retrying.'
               : 'The editable field did not accept the text.',
@@ -3749,19 +3824,23 @@ const tools = {
         ? normalizeEditorText(params.text)
         : normalizeEditorText(previousValue) + normalizeEditorText(params.text);
       const finalSuccess = insertionCheck === expectedValue;
+      // A plain field whose page rewrote the text as it was typed (a phone
+      // mask, grouped digits, capitals) took it. A secret field is left out:
+      // its value is not reported, so nobody could see what it holds.
+      const reformatted = !finalSuccess && isInput && !isCodeEditorInput && !secretField
+        && isReformattedText(expectedValue, insertionCheck);
       const isAmazonSearch = element.id === 'twotabsearchtextbox' ||
                              element.name === 'searchtext' ||
                              window.location.hostname.includes('amazon');
 
-      if (!finalSuccess || (isContentEditable && !insertionSuccess)) {
+      if ((!finalSuccess && !reformatted) || (isContentEditable && !insertionSuccess)) {
         const mayHaveExecuted = textMayHaveExecuted || insertionCheck !== normalizeEditorText(previousValue);
         return {
           success: false,
-          outcome: mayHaveExecuted ? 'unknown' : 'failed',
-          mayHaveExecuted,
+          ...(mayHaveExecuted ? { outcome: 'unknown', mayHaveExecuted: true } : { errorCode: 'TEXT_NOT_ENTERED', recoveryHint: 'Type it in the format the field takes (a date field takes 2026-01-31), or set the field through its own picker.' }),
           error: mayHaveExecuted
             ? 'Text insertion was attempted but could not be verified. Inspect the field before retrying.'
-            : 'The field did not accept the requested text.',
+            : 'The field did not take the text: its value is the same as before typing. A date, time or number field takes only text in its own format.',
           typed: params.text,
           actualValue: reportedText(insertionCheck),
           expectedValue: reportedText(expectedValue),
@@ -3808,11 +3887,14 @@ const tools = {
       const finalCheck = readEditorText(element);
 
       // Gmail recipient chip check
-      if (isRecipientField && looksLikeEmail && finalCheck !== expectedValue) {
+      if (isRecipientField && looksLikeEmail && finalCheck !== insertionCheck) {
         const chipEl = element.closest('[role="list"], .fX, .afV')?.querySelector(
           '.vR, [data-hovercard-id], [data-name], .afX'
         );
-        const fieldCleared = finalCheck.trim() === '' || !finalCheck.includes(params.text);
+        // A page that rewrote the address never holds the typed text, so
+        // there the field is compared with what it held before the Tab.
+        const fieldCleared = finalCheck.trim() === ''
+          || !finalCheck.includes(reformatted ? insertionCheck : params.text);
         if (chipEl || fieldCleared) {
           logger.debug('Recipient chip detected or field cleared after Tab, treating as success', {
             sessionId: FSB.sessionId, chipFound: !!chipEl, fieldCleared
@@ -3899,6 +3981,7 @@ const tools = {
         },
         actualValue: reportedText(finalCheck),
         final_text: reportedText(finalCheck),
+        ...(reformatted ? { note: 'The page reformatted the typed text. actualValue is what the field holds.' } : {}),
         pressedEnter: !!params.pressEnter,
         clickedFirst: !shouldSkipClick,
         focused: element.getRootNode().activeElement === element,
@@ -6767,7 +6850,7 @@ const tools = {
       return { success: false, error: 'Target is not editable', target: _fsbDescribe(el) };
     }
     // As in type above: a password field refuses text the autopilot's task
-    // does not give. Chrome checks it in background.js prepareCdpTextTarget.
+    // does not give. Chrome checks it in background/cdp-tools.js prepareCdpTextTarget.
     if (params.refuseSecret === true && typeof FSB.isSecretField === 'function' && FSB.isSecretField(el)) {
       return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
         error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };
@@ -7099,7 +7182,7 @@ const tools = {
   // birth and postcodes as well as the user name, password and code.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
-  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|login.?code|sign.?in.?code)([^a-z]|$)/i;
+  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|login.?code|sign.?in.?code|engangs.?(?:koden?|passord(?:et)?))([^a-z]|$)/i;
   const OTP_EXCLUDE_PATTERN = /cvv|cvc|csc|card|cc-|zip|postal|phone|promo|coupon|gift/i;
 
   // The background resolved these values for one origin. If the tab navigated

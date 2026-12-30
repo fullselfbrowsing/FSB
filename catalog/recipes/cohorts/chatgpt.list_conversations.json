@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "chatgpt.list_conversations",
+  "origin": "https://chatgpt.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Pagination offset"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of conversations to return"
+      },
+      "order": {
+        "type": "string",
+        "enum": [
+          "updated",
+          "created"
+        ],
+        "description": "Sort order"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "chatgpt",
+    "action": "list_conversations"
+  }
+}

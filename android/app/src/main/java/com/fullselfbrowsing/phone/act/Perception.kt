@@ -15,6 +15,7 @@ import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import com.fullselfbrowsing.phone.safety.WebAddress
 
 class Perception(
     val supervisor: SafetySupervisor,
@@ -75,7 +76,7 @@ class Perception(
         if (tool == "getText" || tool == "getAttribute") return readNode(current, raw, tool)
         if (type == "mcp:get-dom") {
             val cap = DomProjector.cap(raw)
-            val elements = projector.collect(current, cap).elements
+            val elements = projector.collect(current, cap, addresses = true).elements
             return PerceptionResult(success = true, text = DomProjector.render(elements), elementCount = elements.size, cap = cap)
         }
         if (type == "mcp:capture-screenshot" || tool == "capture_screenshot") {
@@ -113,6 +114,11 @@ class Perception(
                 "enabled" -> (node.enabled && control.enabled).toString()
                 "selected" -> (node.selected || control.selected).toString()
                 "clickable" -> node.clickable.toString()
+                // A link's address is its href and an image's or video's its src, as in the browser. A node without
+                // one, native or web, and an address the phone holds back (WebAddress) read as empty, as a hint does
+                // on a node without one. The snapshot's own rule decides, so both reads give the same address.
+                "href" -> WebAddress.of(node, secrets, PasswordMask.codeAround(fixture.nodes, node)).href
+                "src" -> WebAddress.of(node, secrets, PasswordMask.codeAround(fixture.nodes, node)).src
                 else -> return PerceptionResult(false, "", errorCode = "attribute_unavailable")
             }
         }

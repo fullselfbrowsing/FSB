@@ -6,7 +6,7 @@
     "search files in google drive",
     "search files by name or content in gdrive"
   ],
-  "description": "Search for files and folders in Google Drive by name or full-text content. The query searches file names and document content. Use mime_type to filter by type (e.g., \"application/vnd.google-apps.folder\" for folders, \"application/vnd.google-apps.document\" for Docs, \"application/vnd.google-apps.spreadsheet\" for Sheets). Trashed files are excluded by default.",
+  "description": "Search for files and folders in Google Drive by name or full-text content. Files in shared drives are found only if the user has opened them or was given them directly, so an empty result does not prove that a file does not exist; list_files with the folder's parent_id shows what a shared-drive folder holds. Use mime_type to filter by type; trashed files are excluded by default.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

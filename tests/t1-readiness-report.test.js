@@ -6,6 +6,8 @@
  * Run: node tests/t1-readiness-report.test.js
  */
 
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -24,6 +26,19 @@ function bySlug(rows, slug) {
   return rows.find(function(row) { return row && row.slug === slug; }) || null;
 }
 
+// The extension as it is, but for the worker's parts: those are copies a test may edit.
+function rootWithOwnParts() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-readiness-'));
+  const link = (rel) => fs.symlinkSync(path.join(REPO_ROOT, rel), path.join(root, rel));
+  fs.mkdirSync(path.join(root, 'extension'));
+  link('catalog');
+  for (const name of fs.readdirSync(path.join(REPO_ROOT, 'extension'))) {
+    if (name !== 'background') link('extension/' + name);
+  }
+  fs.cpSync(path.join(REPO_ROOT, 'extension', 'background'), path.join(root, 'extension', 'background'), { recursive: true });
+  return root;
+}
+
 (async function run() {
   console.log('--- Phase 44: T1 readiness report invariants ---');
 
@@ -34,6 +49,68 @@ function bySlug(rows, slug) {
 
   const report = mod.reportReadiness(catalog);
   const rows = report.rows;
+  const metadata = await import(pathToFileURL(path.join(REPO_ROOT, 'scripts', 'capability-readiness-metadata.mjs')).href);
+  const build = 'a'.repeat(64);
+  const directRead = 'hackernews.get_story_comments';
+  const observedAt = '2026-01-01T12:00:00.000Z';
+  const baselineRecord = {
+    operation: directRead, source: 'chrome', route: 'mcp:capabilities-invoke',
+    // The Hacker News reads below now resolve through their bundled T1b recipes.
+    outcome: 'pass', tier: 'T1b', build: 'b'.repeat(64), runtimeBuild: build, observedAt
+  };
+  const verification = metadata.selectReadVerification([
+    baselineRecord,
+    { ...baselineRecord, operation: 'hackernews.list_top_stories', source: 'node' },
+    { ...baselineRecord, operation: 'hackernews.get_item', source: 'fixture' },
+    { ...baselineRecord, operation: 'hackernews.get_user', runtimeBuild: 'c'.repeat(64) }
+  ], build, catalog.descriptors);
+  const stamped = mod.reportReadiness({ ...catalog, verification });
+  check(bySlug(stamped.rows, directRead).executionStatus === 'verified'
+      && ['hackernews.list_top_stories', 'hackernews.get_item', 'hackernews.get_user']
+        .every(slug => bySlug(stamped.rows, slug).executionStatus === 'unverified'),
+    'only a matching Chrome runtime stamp verifies a read');
+  const root = rootWithOwnParts();
+  try {
+    const buildOf = (at) => metadata.buildReadVerification(at, catalog).build;
+    const before = buildOf(root);
+    check(before === buildOf(REPO_ROOT), 'the same files give the same runtime stamp');
+    const missed = fs.readdirSync(path.join(root, 'extension', 'background')).filter((name) => {
+      const part = path.join(root, 'extension', 'background', name);
+      const text = fs.readFileSync(part, 'utf8');
+      fs.writeFileSync(part, text + '// edited\n');
+      const same = buildOf(root) === before;
+      fs.writeFileSync(part, text);
+      return same;
+    });
+    check(missed.length === 0, "an edit to any of the worker's parts resets the runtime stamp" + (missed.length ? ', but not ' + missed.join(', ') : ''));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  check(bySlug(stamped.rows, 'todoist.create_task').executionStatus === 'not-invocable'
+      && bySlug(stamped.rows, 'netflix.search_titles').executionStatus === 'not-invocable',
+    'guarded writes and denied origins are not invocable');
+  check(['robinhood.list_positions', 'fidelity.get_balance_history'].every(slug => {
+    const row = bySlug(stamped.rows, slug);
+    return row.readiness === 't1-ready' && row.executionStatus === 'not-invocable';
+  }), 'inert brokerage handlers remain registered but cannot advertise direct execution');
+  check(bySlug(rows, 'cloudflare.list_firewall_rules').executionStatus !== 'not-invocable',
+    'the Cloudflare firewall read is invocable through the Rulesets API');
+  const unavailableSlugs = [
+    'etsy.list_orders',
+    'kayak.get_price_alert',
+    'lyft.get_ride_estimate',
+    'stubhub.list_orders'
+  ];
+  let unavailableRequests = 0;
+  const onRequest = async function() { unavailableRequests++; };
+  const unavailable = await Promise.all(unavailableSlugs.map(async function(slug) {
+    const app = slug.split('.')[0];
+    const handler = require(path.join(REPO_ROOT, 'catalog', 'handlers', app + '.js'))[slug];
+    return handler.handle({}, { executeBoundSpec: onRequest, executeBoundPageRead: onRequest });
+  }));
+  check(unavailableRequests === 0 && unavailable.every(result => result.success === false && result.code === 'RECIPE_DOM_FALLBACK_PENDING')
+      && unavailableSlugs.every(slug => bySlug(rows, slug).executionStatus === 'not-invocable'),
+    'reads without a confirmed route return a typed error before any browser request and are not invocable');
   check(Array.isArray(rows), 'report.rows is an array');
   check(rows.length === catalog.descriptors.length,
     'row count equals descriptor count (' + rows.length + ' rows)');
@@ -51,6 +128,7 @@ function bySlug(rows, slug) {
     'backing',
     'resolvedTier',
     'readiness',
+    'executionStatus',
     'originClass',
     'authPattern',
     'routeFeasibility',
@@ -1216,7 +1294,19 @@ function bySlug(rows, slug) {
   };
   const steamGuardedRows = steamRows.filter(function(row) { return steamGuardedSlugs[row.slug]; });
   const steamReadyRows = steamRows.filter(function(row) { return !steamGuardedSlugs[row.slug]; });
+  const steamRecipeSlugs = {
+    'steam.get_app_details': true,
+    'steam.get_app_reviews': true,
+    'steam.get_app_user_details': true,
+    'steam.get_current_user': true,
+    'steam.get_featured': true,
+    'steam.get_featured_categories': true,
+    'steam.get_popular_tags': true,
+    'steam.get_user_data': true,
+    'steam.search_store': true,
+  };
   const steamStatusOffenders = steamRows.filter(function(row) {
+    const recipe = !!steamRecipeSlugs[row.slug];
     const expectedReadiness = steamGuardedSlugs[row.slug] ? 't1-guarded-fail-closed' : 't1-ready';
     const expectedAction = steamGuardedSlugs[row.slug]
       ? (row.sideEffectClass === 'read' ? 'live request-shape proof' : 'live mutation-body UAT')
@@ -1225,18 +1315,23 @@ function bySlug(rows, slug) {
       row.originClass !== 'sensitive' ||
       row.routeFeasibility !== 'same-origin-proven' ||
       row.nextAction !== expectedAction ||
-      row.resolvedTier !== 'T1a' ||
-      row.proof !== 'handler' ||
-      row.hasHandlerProof !== true ||
-      row.hasRecipeProof !== false;
+      row.resolvedTier !== (recipe ? 'T1b' : 'T1a') ||
+      row.proof !== (recipe ? 'recipe' : 'handler') ||
+      row.hasHandlerProof === recipe ||
+      row.hasRecipeProof !== recipe;
   });
   check(steamRows.length === 15 &&
       steamWriteRows.length === 6 &&
       steamGuardedRows.length === 6 &&
       steamReadyRows.length === 9 &&
       steamStatusOffenders.length === 0,
-    'Steam descriptors have sensitive-origin T1a handler proof with ready reads and guarded fail-closed writes/actions' +
+    'Steam routes have the expected sensitive-origin recipe or handler proof with guarded writes/actions' +
     (steamStatusOffenders.length ? ' -- ' + steamStatusOffenders.map(function(row) { return row.slug + ':' + row.readiness + '/' + row.originClass + '/' + row.proof; }).join(', ') : ''));
+  ['threads.get_thread', 'twilio.get_current_user'].forEach(slug => {
+    const row = bySlug(report.rows, slug);
+    check(!!row && row.executionStatus !== 'not-invocable' && row.nextAction === 'already executable',
+      slug + ' advertises its executable route');
+  });
 
   const guarded = [
     'github.issues.create',

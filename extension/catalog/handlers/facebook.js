@@ -4,13 +4,13 @@
   /**
    * Facebook conservative same-origin READ head.
    *
-   * Activates only reviewed first-party HTML reads. Relay GraphQL rows and
-   * friend/reaction mutations stay out of the executable path until live request
-   * shape evidence exists.
+   * Account identity comes from the selected page. Marketplace search uses
+   * first-party HTML.
    */
 
   var ORIGIN = 'https://www.facebook.com';
   var SERVICE = 'facebook.com';
+  var MARKETPLACE_ENDPOINT = '/marketplace/search/';
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = schema({}, []);
@@ -106,49 +106,11 @@
     });
   }
 
-  function stripTags(value) {
-    return htmlDecode(String(value || '').replace(/<[^>]+>/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
   function attrValue(attrs, name) {
     var quoted = new RegExp('\\b' + name + '\\s*=\\s*([\'"])([\\s\\S]*?)\\1', 'i').exec(attrs || '');
     if (quoted) { return htmlDecode(quoted[2]); }
     var bare = new RegExp('\\b' + name + '\\s*=\\s*([^\\s>]+)', 'i').exec(attrs || '');
     return bare ? htmlDecode(bare[1]) : '';
-  }
-
-  function metaContent(html, key, value) {
-    var re = /<meta\b([^>]*)>/gi;
-    var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
-      var attrs = m[1] || '';
-      var prop = attrValue(attrs, key);
-      if (prop && prop.toLowerCase() === String(value || '').toLowerCase()) {
-        return attrValue(attrs, 'content');
-      }
-    }
-    return '';
-  }
-
-  function titleText(html) {
-    var m = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(String(html || ''));
-    return m ? stripTags(m[1]) : '';
-  }
-
-  function cleanTitle(value) {
-    return stripTags(value)
-      .replace(/\s*\|\s*Facebook\s*$/i, '')
-      .replace(/\s*-\s*Facebook\s*$/i, '')
-      .trim();
-  }
-
-  function jsonStringValue(html, key) {
-    var re = new RegExp('"' + key + '"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"', 'i');
-    var m = re.exec(String(html || ''));
-    if (!m) { return ''; }
-    try { return JSON.parse('"' + m[1] + '"'); } catch (e) { return htmlDecode(m[1]); }
   }
 
   function guardHtml(result, slug) {
@@ -163,35 +125,28 @@
     return { success: true, text: result.text, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
   }
 
-  function parseCurrentUser(html) {
-    var id = jsonStringValue(html, 'USER_ID');
-    if (id === '0') { id = ''; }
-    var name = jsonStringValue(html, 'NAME') ||
-      cleanTitle(metaContent(html, 'property', 'og:title') || titleText(html));
-    var shortName = jsonStringValue(html, 'SHORT_NAME') || String(name || '').split(/\s+/)[0] || '';
-    if (!id || !name) { return null; }
-    return {
-      user: {
-        id: id,
-        name: name,
-        short_name: shortName
-      }
-    };
-  }
-
   function scriptJsonBodies(html) {
     var out = [];
-    var re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+    var source = String(html || '');
+    // Two searches instead of one: an opening tag without a closing one must not be searched again and again
+    // to the end of a page of several megabytes.
+    var opening = /<script\b([^>]*)>/gi;
+    var closing = /<\/script>/gi;
     var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
+    while ((m = opening.exec(source)) !== null) {
+      closing.lastIndex = opening.lastIndex;
+      var end = closing.exec(source);
+      if (!end) { break; }
+      var content = source.slice(opening.lastIndex, end.index);
+      opening.lastIndex = closing.lastIndex;
       var attrs = m[1] || '';
       var type = attrValue(attrs, 'type').toLowerCase();
       if (type && type !== 'application/json') { continue; }
-      var body = String(m[2] || '').trim()
+      var body = content.trim()
         .replace(/^<!--\s*/, '')
         .replace(/\s*-->$/, '')
         .trim();
-      if (body && (body.charAt(0) === '{' || body.charAt(0) === '[')) { out.push(body); }
+      if (body && (body.charAt(0) === '{' || body.charAt(0) === '[')) { out.push({ body: body, type: type }); }
     }
     return out;
   }
@@ -224,7 +179,7 @@
     };
   }
 
-  function collectListings(root) {
+  function collectListings(root, approvedListings) {
     var out = [];
     var seen = {};
     var stack = [root];
@@ -243,6 +198,7 @@
           candidate.marketplace_listing_seller || candidate.primary_listing_photo)) {
         var mapped = mapListing(candidate);
         if ((mapped.id || mapped.title) && !seen[mapped.id + ':' + mapped.title]) {
+          if (approvedListings && !approvedListings.has(candidate)) { return null; }
           seen[mapped.id + ':' + mapped.title] = true;
           out.push(mapped);
         }
@@ -254,15 +210,49 @@
     return out;
   }
 
-  function parseMarketplace(html, args, searchUrl) {
-    var bodies = scriptJsonBodies(html);
+  // The bundled recipe decodes only the Marketplace Relay search envelope
+  // pinned in the vendored contract. The legacy handler also has HTML heuristics.
+  function reviewedListings(root) {
+    var approved = new Set();
+    var preloaders = Array.isArray(root && root.require) ? root.require : [];
+    for (var preloader of preloaders) {
+      if (!Array.isArray(preloader) || preloader[0] !== 'ScheduledServerJS' || !Array.isArray(preloader[3])) { continue; }
+      for (var box of preloader[3]) {
+        var modules = box?.__bbox?.require;
+        if (!Array.isArray(modules)) { continue; }
+        for (var module of modules) {
+          if (!Array.isArray(module) || module[0] !== 'RelayPrefetchedStreamCache' || module[1] !== 'next') { continue; }
+          var args = module[3];
+          if (!Array.isArray(args) || typeof args[0] !== 'string' || !args[0].includes('MarketplaceSearchContentContainer')) {
+            continue;
+          }
+          var result = args[1]?.__bbox?.result;
+          var feedEdges = result?.data?.marketplace_search?.feed_units?.edges;
+          if (!result || result.errors !== undefined || !Array.isArray(feedEdges)) { continue; }
+          for (var edge of feedEdges) {
+            var listing = edge?.node?.listing;
+            if (isObject(listing)) { approved.add(listing); }
+          }
+        }
+      }
+    }
+    return approved;
+  }
+
+  function parseMarketplace(html, _args, searchUrl, reviewedEnvelope) {
+    var scripts = scriptJsonBodies(html);
     var listings = [];
     var seen = {};
-    for (var i = 0; i < bodies.length; i++) {
-      if (bodies[i].indexOf('Marketplace') === -1 && bodies[i].indexOf('marketplace') === -1) { continue; }
+    for (var i = 0; i < scripts.length; i++) {
+      var script = scripts[i];
+      if (script.body.indexOf('Marketplace') === -1 && script.body.indexOf('marketplace') === -1) { continue; }
       try {
-        var parsed = JSON.parse(htmlDecode(bodies[i]));
-        var found = collectListings(parsed);
+        var parsed = JSON.parse(htmlDecode(script.body));
+        var approved = reviewedEnvelope
+          ? script.type === 'application/json' ? reviewedListings(parsed) : new Set()
+          : null;
+        var found = collectListings(parsed, approved);
+        if (!found) { return null; }
         for (var j = 0; j < found.length; j++) {
           var key = found[j].id + ':' + found[j].title;
           if (!seen[key]) {
@@ -278,6 +268,19 @@
     return { listings: listings, search_url: searchUrl };
   }
 
+  function decodeHtml(slug, result, args, path, parser, reviewedEnvelope) {
+    var checked = guardHtml(result, slug);
+    if (!checked || checked.success !== true) { return checked; }
+    var data = parser(checked.text, args, ORIGIN + path, reviewedEnvelope);
+    if (!data) { return fallback(slug, 'facebook-public-html-shape-mismatch'); }
+    return { success: true, status: checked.status, finalUrl: checked.finalUrl, redirected: checked.redirected, data: data };
+  }
+
+  function marketplacePath(args) {
+    var query = str(args && args.query).trim();
+    return query ? MARKETPLACE_ENDPOINT + buildQuery([['query', query]]) : '';
+  }
+
   function htmlHandler(slug, params, pathForArgs, parser) {
     return {
       tier: 'T1a',
@@ -290,11 +293,7 @@
         }
         var path = pathForArgs(args || {});
         if (!path) { return fallback(slug, 'facebook-invalid-args'); }
-        var checked = guardHtml(await ctx.executeBoundSpec(getSpec(path), ctx.tabId), slug);
-        if (!checked || checked.success !== true) { return checked; }
-        var data = parser(checked.text, args || {}, ORIGIN + path);
-        if (!data) { return fallback(slug, 'facebook-public-html-shape-mismatch'); }
-        return { success: true, status: checked.status, finalUrl: checked.finalUrl, redirected: checked.redirected, data: data };
+        return decodeHtml(slug, await ctx.executeBoundSpec(getSpec(path), ctx.tabId), args || {}, path, parser);
       }
     };
   }
@@ -312,13 +311,21 @@
   }
 
   var handlers = {
-    'facebook.get_current_user': htmlHandler('facebook.get_current_user', EMPTY_PARAMS, function() {
-      return '/';
-    }, parseCurrentUser),
-    'facebook.search_marketplace': htmlHandler('facebook.search_marketplace', MARKETPLACE_SEARCH_PARAMS, function(args) {
-      var query = str(args && args.query).trim();
-      return query ? '/marketplace/search/' + buildQuery([['query', query]]) : '';
-    }, parseMarketplace),
+    'facebook.get_current_user': {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: EMPTY_PARAMS,
+      async handle(args, ctx) {
+        if (typeof ctx?.executeBoundPageRead !== 'function') {
+          return fallback('facebook.get_current_user', 'facebook-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ORIGIN, namespace: 'facebook', action: 'get_current_user', args: args
+        }, ctx.tabId);
+      }
+    },
+    'facebook.search_marketplace': htmlHandler('facebook.search_marketplace', MARKETPLACE_SEARCH_PARAMS, marketplacePath, parseMarketplace),
     'facebook.confirm_friend_request': guarded(
       'facebook.confirm_friend_request',
       'write',
@@ -337,6 +344,14 @@
       REACTION_PARAMS,
       'unverified-facebook-react-to-post-mutation'
     )
+  };
+
+  handlers['facebook.search_marketplace'].htmlContract = {
+    endpoint: MARKETPLACE_ENDPOINT,
+    query: { query: '{{query}}' },
+    decode: function(result, args) {
+      return decodeHtml('facebook.search_marketplace', result, args, marketplacePath(args), parseMarketplace, true);
+    }
   };
 
   if (global.FsbCapabilityCatalog && typeof global.FsbCapabilityCatalog.registerHandler === 'function') {

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "cloudflare.get_ruleset",
+  "origin": "https://dash.cloudflare.com",
+  "endpoint": "/api/v4/zones/{{zone_id}}/rulesets/{{ruleset_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "zone_id": {
+        "type": "string",
+        "description": "Zone ID (32-char hex string)"
+      },
+      "ruleset_id": {
+        "type": "string",
+        "description": "Ruleset ID"
+      }
+    },
+    "required": [
+      "zone_id",
+      "ruleset_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "dashboardRead": "cloudflare",
+  "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'object'"
+}

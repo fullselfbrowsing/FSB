@@ -60,6 +60,7 @@
   var _sensitiveOrigins = [];
   var _deniedReason = '';
   var _loaded = false;
+  var _configured = false;
   var _loadPromise = null;
 
   // ---- origin -> { scheme, host } parse (no throw) -------------------------
@@ -152,6 +153,7 @@
 
   // ---- _applyConfig -- copy a parsed config object into the in-memory sets --
   function _applyConfig(config) {
+    _configured = !!(config && Array.isArray(config.deniedOrigins) && Array.isArray(config.sensitiveOrigins));
     if (!config || typeof config !== 'object') {
       _deniedOrigins = [];
       _sensitiveOrigins = [];
@@ -243,6 +245,10 @@
     return _loaded;
   }
 
+  function hasLoadedPolicy() {
+    return _loaded && _configured;
+  }
+
   // ---- _setForTest(config) -- inject a config for unit tests ----------------
   function _setForTest(config) {
     _loadPromise = null;
@@ -256,6 +262,7 @@
     classify: classify,
     load: load,
     isLoaded: isLoaded,
+    hasLoadedPolicy: hasLoadedPolicy,
     _setForTest: _setForTest
   };
 

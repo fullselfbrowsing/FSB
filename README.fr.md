@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  L’extension, le site web et ce README sont disponibles en 14 langues.<br>
+  L’extension, le site web et ce README sont disponibles en 15 langues.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <strong>Français</strong> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -71,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/fr/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="La prise en main de FSB : activez FSB dans les paramètres d’Android, scannez le code de votre agent, autorisez l’association, et c’est prêt." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fr/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fr/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/fr/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/fr/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fr/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/fr/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/fr/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/fr/android-setup-light.avif">
+    <img src="docs/assets/fr/android-setup-still-light.webp" alt="La prise en main de FSB : activez FSB dans les paramètres d’Android, scannez le code de votre agent, autorisez l’association, et c’est prêt." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/fr/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="Depuis l’écran d’accueil, un agent ouvre l’horloge, lance un minuteur de dix minutes et revient à l’accueil. La lueur orange et la pastille d’état de FSB montrent chaque étape." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fr/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fr/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/fr/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/fr/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fr/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/fr/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/fr/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/fr/android-demo-light.avif">
+    <img src="docs/assets/fr/android-demo-still-light.webp" alt="Depuis l’écran d’accueil, un agent ouvre l’horloge, lance un minuteur de dix minutes et revient à l’accueil. La lueur orange et la pastille d’état de FSB montrent chaque étape." width="220" hspace="8"></picture></a>
   <br>
   Votre agent touche et écrit dans vos propres applis. Touchez l’écran et il se met en pause.<br>
   <a href="https://full-selfbrowsing.com/fr/android"><strong>Obtenir l'appli Android</strong></a>
@@ -263,7 +264,7 @@ Le téléphone peut aussi travailler sans aucun ordinateur. Dans les **Paramètr
 
 Le téléphone est à vous : les garde-fous fonctionnent donc sur le téléphone, là où un modèle trompé ne peut pas les approuver.
 
-- **Vous approuvez ce qui compte.** Les envois, achats, suppressions, installations, autorisations et changements de compte attendent que vous touchiez l’écran du téléphone.
+- **Vous approuvez ce qui compte.** Les envois, achats, suppressions, installations, autorisations et changements de compte attendent que vous touchiez l’écran du téléphone. Personne d’autre que vous ne peut lever cette attente, y compris pour les cartes enregistrées : activez **Ignorer les autorisations** dans les Paramètres. Seules les applis sur Désactivé restent alors bloquées.
 - **Vous décidez appli par appli.** Dans **Protection**, chaque appli est sur Auto, Demander ou Désactivé, et une appli que vous n’avez pas réglée suit le choix par défaut que vous avez fait. Au départ, toutes les applis sont sur Auto sauf les applis d’authentification : réglez d’abord votre banque, vos e-mails et vos messages sur Désactivé ou Demander si vous voulez les tenir à l’écart. Une appli sur Désactivé ou Demander peut encore montrer ses notifications à l’agent dans le volet des notifications.
 - **Couper.** Touchez **Couper** dans l’appli ou sa notification, ou appuyez trois fois rapidement sur volume bas. Cela met fin à l’association et désactive le service.
 - **Verrouillé veut dire verrouillé.** Un appel qui a besoin du téléphone pendant qu’il est verrouillé est refusé, et l’agent sait pourquoi. Vous pouvez laisser FSB réveiller et déverrouiller le téléphone pour lui : activez **Autoriser l’agent à réveiller le téléphone** dans les Paramètres, qui demande d’abord le code PIN de votre écran de verrouillage.

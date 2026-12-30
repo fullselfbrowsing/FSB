@@ -121,6 +121,9 @@ const RECIPE_PATH_ALLOWLIST = [
   // CLOSED the moment the file lands NOT on this allowlist. The module is kept free
   // of eval/new Function/import even in comments.
   'extension/utils/capability-rot-detector.js',
+  'extension/utils/capability-observation.js',
+  'extension/utils/capability-page-kit.js',
+  'extension/utils/capability-bound-read.js',
   // Phase 29 (CAT-02, MED-01): the three credential-bearing T1a bundled-head
   // handlers. These are the MOST sensitive new code on the recipe path -- they
   // scrape CSRF/xoxc tokens and build credentialed mutation specs -- yet they live

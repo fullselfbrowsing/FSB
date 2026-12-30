@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "notion.get_database",
+  "origin": "https://app.notion.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "database_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "database_id"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "notion",
+    "action": "get_database"
+  }
+}

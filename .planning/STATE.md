@@ -1,46 +1,48 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.3.0
-milestone_name: Extension multilingual UI
-status: completed
-last_updated: "2026-10-13T20:22:29.068Z"
-last_activity: 2026-10-13
+milestone: v1.4.0
+milestone_name: Verified App APIs
+status: verifying
+last_updated: "2026-12-28T05:37:43Z"
+last_activity: 2026-12-28
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 6
-  completed_plans: 6
-  percent: 100
+  total_phases: 8
+  completed_phases: 3
+  total_plans: 13
+  completed_plans: 13
+  percent: 37
 ---
-
-*Note: progress counts in the frontmatter are for v1.3.0 only. v0.9.91 is paused, not shipped. Its snapshot is `.planning/milestones/v0.9.91-STATE.md`.*
 
 # Project State
 
-> **v1.3.0 supersession (2026-10-11):** The active milestone is Extension multilingual UI. v0.9.91 MCP Clients as Providers is paused with human UAT still pending. Do not mark that UAT passed, and do not continue Phase 65 from this file. Archived copies: `.planning/milestones/v0.9.91-ROADMAP.md`, `.planning/milestones/v0.9.91-REQUIREMENTS.md`, `.planning/milestones/v0.9.91-phases/`.
-
 ## Project Reference
 
-See: .planning/PROJECT.md (v1.3.0 Extension multilingual UI)
-See: .planning/ROADMAP.md (v1.3.0, Phases 66-71)
-See: .planning/REQUIREMENTS.md (LOC, WIRE, SHELL, SET, ENTRY, QUAL, LANG, COPY)
-See: .planning/research/SUMMARY.md (extension i18n research, 2026-10-11)
-See: showcase/angular/src/app/core/i18n/locale-constants.ts (the seven locale codes)
-See: showcase/angular/src/locale/DO-NOT-TRANSLATE.md (protected literals)
+- [Project](PROJECT.md)
+- [Requirements](REQUIREMENTS.md)
+- [Roadmap](ROADMAP.md)
+- [Research summary](research/SUMMARY.md)
 
-**Core value:** Reliable single-attempt execution — the AI decides correctly, the mechanics execute precisely. v1.3.0 does not change automation or the MCP wire. It makes package-owned extension chrome render in the seven showcase locales.
-**Current focus:** Phases 66–71 passed. The product version is 0.9.93. v1.3.0 is the planning label only.
-
-## Historical context (v0.9.91 and earlier)
-
-The sections below this banner are accumulated decisions from earlier milestones, including the paused v0.9.91 work. They are not the current task. The v0.9.91 project-reference notes that used to live here are in the archived state snapshot.
+**Core value** Reliable single-attempt execution.
+**Current focus** Check the migrated reads in signed-in browser tabs.
 
 ## Current Position
 
-Phase: 71 — Language control (passed)
-Plan: 71-01
-Status: Milestone v1.3.0 is in PR #150. Six review findings are open, two of them blocking.
-Last activity: 2026-10-13, opened PR #150 for review
+Phase: 79 of 79 — Handler retirement and final coverage audit
+Plan: 79-01
+Status: Offline migration finished except for five reads. Browser tests come next.
+Last activity: 2026-12-28. Migrated 272 reads across 58 apps and repaired the defects that the closing review found.
+
+The migration audit reports 1,161 fixture-parity routes among 1,166 baseline reads. Five reads remain: `etsy.list_orders`, `stubhub.list_orders`, `kayak.get_price_alert`, `lyft.get_ride_estimate` and `discord.list_members`. The [phase 79 record](phases/79-handler-retirement-and-final-coverage-audit/79-VERIFICATION.md) gives the reason for each. No read has been checked in a signed-in browser under the current build, so live evidence and handler retirement remain open.
+
+## Milestone Continuity
+
+Milestone v1.3.0 completed Phases 66–71. Its [state snapshot](milestones/v1.3.0-STATE.md) preserves the earlier review record.
+Milestone v0.9.91 remains paused with human UAT pending. See its [state snapshot](milestones/v0.9.91-STATE.md).
+The A–K hotfixes are on local branch `LakshmanTurlapati/fsb-api-hotfix-batch`. Phase 72 tracks integration and browser evidence.
+
+## Historical context
+
+The remaining roadmap notes, invariants, and metrics below document prior milestones.
 
 ## Roadmap At A Glance (v0.9.91, Phases 57-65)
 
@@ -420,13 +422,13 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 
 ## Session Continuity
 
-Last session: 2026-07-22T18:44:34.205Z
-Stopped at: Phase 65 automated verification passed; human UAT65-01 through UAT65-03 pending
+Last session: 2026-12-28
+Stopped at: Phase 79 audit with 1,161 of 1,166 reads migrated and the final browser pass open
 Resume file: None
 
 ## Next Actions
 
-Execute 64-10-PLAN.md next. Generalize durable event/controller hydration and safe per-adapter drift diagnostics while preserving the canonical accepted-run provider context established in Plan 09.
+Run the signed-in browser pass, starting with the reads whose route has the weakest evidence, and record each outcome under the current build. Decide per vendor whether its terms allow these reads before a release.
 
 ## Performance Metrics
 

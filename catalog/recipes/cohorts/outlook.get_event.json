@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "outlook.get_event",
+  "origin": "https://outlook.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Calendar event ID"
+      },
+      "time_zone": {
+        "type": "string",
+        "description": "Time zone for returned start/end times"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "event_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "outlook",
+    "action": "get_event"
+  }
+}

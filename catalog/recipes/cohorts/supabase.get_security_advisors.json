@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "supabase.get_security_advisors",
+  "origin": "https://supabase.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "ref": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project reference ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "ref"
+    ]
+  },
+  "pageRead": {
+    "namespace": "supabase",
+    "action": "get_security_advisors"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "stripe.search_subscriptions",
+  "origin": "https://dashboard.stripe.com",
+  "endpoint": "/v1/subscriptions/search",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "request": {
+    "query": {
+      "query": "{{query}}",
+      "limit": "{{limit?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "dashboardRead": "stripe",
+  "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'"
+}

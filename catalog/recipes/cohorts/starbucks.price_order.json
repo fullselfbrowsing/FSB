@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.price_order",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "store_number": {
+        "type": "string",
+        "description": "Starbucks store number"
+      },
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "properties": {
+            "sku": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Quantity of this item"
+            },
+            "child_skus": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "sku",
+            "quantity"
+          ]
+        }
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "store_number",
+      "items"
+    ]
+  },
+  "pageRead": {
+    "namespace": "starbucks",
+    "action": "price_order"
+  }
+}

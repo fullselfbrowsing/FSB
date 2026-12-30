@@ -207,18 +207,12 @@
     "message": "Otomatis memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah kredit gratis Anda selama masih ada, lalu pengenalan ucapan browser Anda."
   },
   "panel_voice_trial_active": {
-    "message": "Mikrofon kini memakai kredit gratis Anda: tersisa $LEFT$, hingga $DATE$.",
+    "message": "Mikrofon kini memakai kredit gratis Anda: tersisa $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "Mikrofon kini memakai kredit gratis Anda. Masa berlakunya dimulai saat pertama kali Anda memakainya."
   },
   "panel_1a5481a21d": {
     "message": "Kunci Anda sendiri (OpenRouter atau OpenAI)"
@@ -230,12 +224,7 @@
     "message": "Kredit gratis"
   },
   "panel_trial_terms": {
-    "message": "Kredit gratis memiliki pemakaian terbatas dan kedaluwarsa dalam $DAYS$ hari.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Kredit gratis memiliki pemakaian terbatas. Setelah habis, tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
   "panel_trial_meter": {
     "message": "Sisa kredit gratis"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "Dengan kredit gratis, instruksi Anda, konten halaman yang diperlukan tugas, dan rekaman suara Anda dikirim melalui server FSB ke OpenRouter. FSB tidak menyimpan satu pun, hanya jumlah kredit yang terpakai. Dengan kunci Anda sendiri, semuanya dikirim langsung dari browser Anda ke penyedia."
   },
-  "panel_trial_new": {
-    "message": "Tersisa $LEFT$ dan $DAYS$. Masa berlakunya dimulai saat pertama kali Anda memakainya.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "Tersisa $LEFT$ dan $DAYS$, hingga $DATE$.",
+    "message": "Tersisa $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Kredit gratis Anda sudah habis. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
-  "panel_trial_expired": {
-    "message": "Kredit gratis Anda sudah kedaluwarsa. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
-  },
   "panel_trial_paused": {
-    "message": "Kredit gratis dijeda hingga $DATE$: FSB sudah memberikan semua yang bisa diberikan bulan ini. Untuk melanjutkan sekarang, pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri.",
+    "message": "Tersisa $LEFT$. Kredit gratis dijeda untuk sementara. Untuk melanjutkan sekarang, pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +934,14 @@
   "panel_6e133ee86d": {
     "message": "Bawaan untuk situs baru"
   },
-  "panel_9693a6dbf3": {
-    "message": "Layanan keuangan dan pemerintah selalu diblokir, apa pun setelan ini. Setelan awal adalah Otomatis. Pilih Nonaktif agar izin eksplisit kembali diwajibkan."
+  "panel_a4a0956a58": {
+    "message": "Di situs keuangan dan pemerintah yang dikenali FSB, panggilan API yang mengubah sesuatu juga memerlukan persetujuan Anda. Beberapa layanan selalu diblokir. Setelan awal adalah Otomatis. Pilih Nonaktif untuk mengaktifkan setiap situs sendiri."
   },
   "panel_01914d2038": {
     "message": "Persetujuan per origin"
   },
-  "panel_96db3ff001": {
-    "message": "Setiap situs mengikuti nilai bawaan di atas, kecuali jika Anda mengubahnya di sini. Atur situs ke Nonaktif agar FSB tidak bertindak di situs itu."
+  "panel_8c11a35305": {
+    "message": "Setiap situs mengikuti nilai bawaan di atas, kecuali jika Anda mengubahnya di sini. Atur situs ke Nonaktif agar FSB tidak memanggil API-nya. FSB tetap dapat mengklik dan membaca halamannya."
   },
   "panel_48cfb671aa": {
     "message": "Belum ada situs. Semua situs tempat FSB bertindak akan muncul di sini agar Anda dapat mengaturnya ke Nonaktif. Situs baru mengikuti nilai bawaan di atas."
@@ -2824,7 +2793,7 @@
     "message": "Nama FSB di chrome://extensions mengikuti bahasa browser."
   },
   "lang_auto_hint": {
-    "message": "FSB mengikuti daftar bahasa pilihan Anda di Chrome. Pilih bahasa FSB secara manual di sini."
+    "message": "FSB mengikuti daftar bahasa di browser Anda. Pilih bahasa FSB secara manual di sini."
   },
   "copy_89858f87f6": {
     "message": "Perlu masuk"
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "Kredit gratis Anda sudah habis. Tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
-  "headsup_trial_expired": {
-    "message": "Kredit gratis Anda sudah kedaluwarsa. Tambahkan kunci API Anda sendiri untuk melanjutkan."
-  },
   "headsup_trial_paused": {
-    "message": "Kredit gratis dijeda hingga bulan depan. Tambahkan kunci API Anda sendiri untuk melanjutkan sekarang."
+    "message": "Kredit gratis dijeda untuk sementara. Tambahkan kunci API Anda sendiri untuk melanjutkan sekarang."
   },
   "headsup_trial_day": {
     "message": "Jaringan ini tidak dapat memulai kredit gratis lagi hari ini. Coba lagi besok, atau tambahkan kunci API Anda sendiri."
@@ -5701,5 +5667,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "Dinonaktifkan oleh Kontrol Privasi Global"
+  },
+  "capability_observation_label": {
+    "message": "Pantau status resep"
+  },
+  "capability_observation_description": {
+    "message": "Hanya simpan status pembacaan di perangkat ini."
+  },
+  "capability_observation_stale": {
+    "message": "Ada resep yang mungkin sudah kedaluwarsa."
   }
 }

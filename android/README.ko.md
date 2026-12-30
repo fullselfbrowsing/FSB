@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  앱과 이 README는 14개 언어로 제공됩니다.<br>
+  앱과 이 README는 15개 언어로 제공됩니다.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -66,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="홈 화면에서 에이전트가 시계를 열고 10분 타이머를 시작한 뒤 홈으로 돌아갑니다. FSB의 주황색 빛과 상태 표시가 각 단계를 보여 줍니다." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/ko/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/ko/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/ko/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/ko/android-demo-light.avif">
+    <img src="../docs/assets/ko/android-demo-still-light.webp" alt="홈 화면에서 에이전트가 시계를 열고 10분 타이머를 시작한 뒤 홈으로 돌아갑니다. FSB의 주황색 빛과 상태 표시가 각 단계를 보여 줍니다." width="220">
   </picture>
 </p>
 
@@ -414,7 +415,7 @@ flowchart TB
 - **오버레이.** 에이전트가 작업하는 동안 보이는 상태 표시, 가장자리 빛, 동작 강조입니다.
 - **보관함.** 로그인 정보와 카드를 암호화된 KeePass(.kdbx) 파일 하나에 담고 PIN으로 보호합니다. 에이전트는 제목, 사용자 이름, 카드의 마지막 네 자리만 보며, 비밀번호나 전체 번호는 절대 보지 못합니다. [보관함](docs/phone-capabilities.md#the-vault)
 - **기록.** 세션 탭에서 에이전트가 한 일을 재생합니다. 갤러리에 저장하지 않는 한 기록은 휴대전화에만 있습니다. [세션 재생](docs/phone-capabilities.md#session-playback)
-- **설정.** 테마, 14개 언어, 보관 기간, 승인 시간, 개인정보 보호 스위치 등. [모든 설정](docs/phone-capabilities.md#settings-in-the-app)
+- **설정.** 테마, 15개 언어, 보관 기간, 승인 시간, 개인정보 보호 스위치 등. [모든 설정](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ flowchart TB
 
 휴대전화는 여러분의 것이므로 안전장치도 휴대전화에서 작동합니다. 속아 넘어간 모델이 스스로 승인할 수 없는 곳입니다.
 
-- **중요한 일은 직접 승인합니다.** 보내기, 구매, 삭제, 설치, 권한 부여, 계정 변경은 휴대전화에서 탭할 때까지 기다립니다.
+- **중요한 일은 직접 승인합니다.** 보내기, 구매, 삭제, 설치, 권한 부여, 계정 변경은 휴대전화에서 탭할 때까지 기다립니다. 이 단계는 여러분만 생략할 수 있습니다. 설정에서 **권한 확인 건너뛰기**를 켜면 저장된 카드도 승인 없이 채워지고, 끔으로 설정한 앱만 계속 차단됩니다.
 - **앱마다 직접 정합니다.** **보호**에서 각 앱은 자동, 묻기, 끔 중 하나이고, 설정하지 않은 앱은 여러분이 고른 기본값을 따릅니다. 처음에는 인증 앱을 뺀 모든 앱이 자동이므로, 은행, 메일, 메시지 앱을 막고 싶다면 먼저 끔이나 묻기로 바꾸세요. 끔이나 묻기로 설정한 앱도 알림 창에 있는 알림은 에이전트에게 보일 수 있습니다.
 - **터치하면 일시중지.** 화면을 터치하면 **에이전트 계속하기**를 선택할 때까지 에이전트가 기다립니다.
 - **강제 종료.** 앱이나 알림에서 **강제 종료**를 탭하거나 볼륨 낮추기를 빠르게 세 번 누르세요. 페어링이 끝나고 서비스가 꺼집니다.

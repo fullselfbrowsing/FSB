@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "twitch.get_streams_by_game",
+  "origin": "https://www.twitch.tv",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "description": "Game or category name"
+      },
+      "id": {
+        "type": "string",
+        "description": "Game or category ID"
+      },
+      "first": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25,
+        "description": "Number of streams to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "twitch",
+    "action": "get_streams_by_game"
+  }
+}

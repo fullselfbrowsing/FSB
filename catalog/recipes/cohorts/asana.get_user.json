@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "asana.get_user",
+  "origin": "https://app.asana.com",
+  "endpoint": "/api/1.0/users/{{user_gid}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "user_gid": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "user_gid"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "opt_fields": "name,email"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+}

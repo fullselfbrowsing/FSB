@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.get_job_artifacts",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/project/{{project_slug}}/{{job_number}}/artifacts",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_slug": {
+        "type": "string"
+      },
+      "job_number": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "project_slug",
+      "job_number"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "circleciProjectSlug": true
+  },
+  "extract": "@",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array'"
+}

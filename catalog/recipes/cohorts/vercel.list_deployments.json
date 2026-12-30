@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 3,
+  "id": "vercel.list_deployments",
+  "origin": "https://vercel.com",
+  "endpoint": "/api/v6/deployments",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string"
+      },
+      "target": {
+        "type": "string",
+        "enum": [
+          "production",
+          "preview"
+        ]
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "BUILDING",
+          "ERROR",
+          "INITIALIZING",
+          "QUEUED",
+          "READY",
+          "CANCELED"
+        ]
+      },
+      "limit": {
+        "type": "number"
+      },
+      "from": {
+        "type": "string"
+      },
+      "until": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit?}}",
+      "from": "{{from?}}",
+      "until": "{{until?}}",
+      "projectId": "{{project?}}",
+      "target": "{{target?}}",
+      "state": "{{state?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && type(deployments) == 'array') || `null`"
+}

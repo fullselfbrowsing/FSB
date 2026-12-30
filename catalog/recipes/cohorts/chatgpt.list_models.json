@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "chatgpt.list_models",
+  "origin": "https://chatgpt.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "chatgpt",
+    "action": "list_models"
+  }
+}

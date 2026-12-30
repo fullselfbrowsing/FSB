@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "cockroachdb.get_user_profile",
+  "origin": "https://cockroachlabs.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "cockroachdb",
+    "action": "get_user_profile"
+  }
+}

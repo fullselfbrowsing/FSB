@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "discord.list_roles",
+  "origin": "https://discord.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "guild_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "guild_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "discord",
+    "action": "list_roles"
+  }
+}

@@ -8,7 +8,7 @@
     "see all my permissions in powerpoint",
     "list sharing permissions for a file in powerpoint"
   ],
-  "description": "List all permissions and sharing links for a file or folder. Shows who has access and what role they have.",
+  "description": "List the permissions and sharing links for a file or folder. Shows who has access and what role they have; has_more is true when others exist that the read did not return. The item must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

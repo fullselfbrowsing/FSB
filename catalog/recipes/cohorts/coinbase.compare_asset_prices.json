@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 3,
+  "id": "coinbase.compare_asset_prices",
+  "origin": "https://www.coinbase.com",
+  "endpoint": "/graphql/query",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "uuids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "maxItems": 10,
+        "description": "Coinbase asset UUIDs to compare"
+      },
+      "quote_currency": {
+        "type": "string",
+        "description": "Quote currency for prices, default USD"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "uuids"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "CB-CLIENT": "CoinbaseWeb",
+      "cb-version": "2021-01-11",
+      "X-CB-Platform": "web",
+      "X-CB-Project-Name": "consumer"
+    },
+    "graphql": {
+      "operationName": "CompareAssetPrices",
+      "query": "query CompareAssetPrices($quoteCurrency: TickerSymbol!, $uuid0: Uuid!, $include0: Boolean!, $uuid1: Uuid!, $include1: Boolean!, $uuid2: Uuid!, $include2: Boolean!, $uuid3: Uuid!, $include3: Boolean!, $uuid4: Uuid!, $include4: Boolean!, $uuid5: Uuid!, $include5: Boolean!, $uuid6: Uuid!, $include6: Boolean!, $uuid7: Uuid!, $include7: Boolean!, $uuid8: Uuid!, $include8: Boolean!, $uuid9: Uuid!, $include9: Boolean!) {\n  a0: assetByUuid(uuid: $uuid0) @include(if: $include0) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a1: assetByUuid(uuid: $uuid1) @include(if: $include1) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a2: assetByUuid(uuid: $uuid2) @include(if: $include2) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a3: assetByUuid(uuid: $uuid3) @include(if: $include3) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a4: assetByUuid(uuid: $uuid4) @include(if: $include4) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a5: assetByUuid(uuid: $uuid5) @include(if: $include5) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a6: assetByUuid(uuid: $uuid6) @include(if: $include6) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a7: assetByUuid(uuid: $uuid7) @include(if: $include7) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a8: assetByUuid(uuid: $uuid8) @include(if: $include8) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a9: assetByUuid(uuid: $uuid9) @include(if: $include9) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n}",
+      "variables": {}
+    }
+  },
+  "responseDecoder": "coinbase-graphql",
+  "emptyAsMissing": [
+    "quote_currency"
+  ]
+}

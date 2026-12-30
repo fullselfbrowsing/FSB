@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  擴充功能、網站與 README 均提供 14 種語言版本。<br>
+  擴充功能、網站與 README 均提供 15 種語言版本。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -71,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/zh-TW/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="FSB 的初始設定：在 Android 設定中開啟 FSB，掃描代理程式給的代碼，允許配對，就完成了。" width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-TW/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-TW/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/zh-TW/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/zh-TW/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-TW/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/zh-TW/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/zh-TW/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/zh-TW/android-setup-light.avif">
+    <img src="docs/assets/zh-TW/android-setup-still-light.webp" alt="FSB 的初始設定：在 Android 設定中開啟 FSB，掃描代理程式給的代碼，允許配對，就完成了。" width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/zh-TW/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="代理程式從主畫面開啟時鐘，啟動十分鐘的計時器，然後返回主畫面。FSB 的橘色光暈和狀態標籤會顯示每一步。" width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-TW/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-TW/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/zh-TW/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/zh-TW/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/zh-TW/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/zh-TW/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/zh-TW/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/zh-TW/android-demo-light.avif">
+    <img src="docs/assets/zh-TW/android-demo-still-light.webp" alt="代理程式從主畫面開啟時鐘，啟動十分鐘的計時器，然後返回主畫面。FSB 的橘色光暈和狀態標籤會顯示每一步。" width="220" hspace="8"></picture></a>
   <br>
   你的代理程式會在你自己的應用程式裡點按和輸入。觸碰螢幕，它就會暫停。<br>
   <a href="https://full-selfbrowsing.com/zh-TW/android"><strong>取得 Android 應用程式</strong></a>
@@ -263,7 +264,7 @@ npx -y fsb-mcp-server@latest install --all
 
 手機是你的，所以防護措施都在手機上執行，被誤導的模型無法在那裡自行核准。
 
-- **重要的事由你核准。** 傳送、購買、刪除、安裝、授予權限和帳號變更，都會等你在手機上輕觸。
+- **重要的事由你核准。** 傳送、購買、刪除、安裝、授予權限和帳號變更，都會等你在手機上輕觸。只有你能免去這一步，已儲存的卡片也包括在內：在設定中開啟 **略過權限**。此時只有設為「關閉」的應用程式仍會被封鎖。
 - **每個應用程式由你決定。** 在 **防護** 中，每個應用程式設為「自動」、「詢問」或「關閉」，你沒有設定過的應用程式則遵循你選擇的預設值。一開始，除驗證器外的所有應用程式都是「自動」，所以如果不想讓代理程式接觸銀行、郵件和訊息應用程式，請先把它們設為「關閉」或「詢問」。設為「關閉」或「詢問」的應用程式，其通知仍可能在通知欄中被代理程式看到。
 - **終止。** 在應用程式或其通知中輕觸 **終止**，或快速按三次調低音量鍵。這會結束配對並關閉服務。
 - **鎖定就是鎖定。** 手機鎖定時，需要用到手機的呼叫會被拒絕，代理程式會得知原因。你也可以讓 FSB 替它喚醒並解鎖手機：在設定中開啟 **允許代理喚醒手機**，它會先要求你的螢幕鎖定 PIN。

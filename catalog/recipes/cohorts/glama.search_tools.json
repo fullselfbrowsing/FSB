@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "glama.search_tools",
+  "origin": "https://glama.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "q": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query to find MCP tools"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "q"
+    ]
+  },
+  "pageRead": {
+    "namespace": "glama",
+    "action": "search_tools"
+  }
+}

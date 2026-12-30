@@ -1,18 +1,13 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Lyft same-origin T1 head.
-   *
-   * Ride-type, estimate, and ride-history reads use reviewed first-party JSON paths
-   * on www.lyft.com. Requesting or cancelling a ride can move money or create fees,
-   * so those rows are registered only as guarded fail-closed handlers until live
-   * mutation-body UAT records the exact request shape.
-   */
+  // Lyft no longer books or prices rides on the web. Its help site still lists the rider's own
+  // rides, and its public city pages list the ride types of a city. Fares and pickup times have
+  // no confirmed web contract.
 
   var LYFT_ORIGIN = 'https://www.lyft.com';
+  var LYFT_HELP_ORIGIN = 'https://help.lyft.com';
   var LYFT_SERVICE = 'lyft.com';
-  var API_BASE = LYFT_ORIGIN + '/v1';
   var INT_LIMIT = 9007199254740991;
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
@@ -85,257 +80,176 @@
     });
   }
 
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function firstString(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && String(v) !== '') { return String(v); }
-    }
-    return '';
-  }
-
-  function firstValue(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && (typeof v !== 'string' || v !== '')) { return v; }
-    }
-    return undefined;
-  }
-
-  function numberValue(value) {
-    if (isObject(value)) {
-      return numberValue(firstValue([value.amount, value.value, value.fare, value.price]));
-    }
-    if (typeof value === 'string') {
-      var compact = value.replace(/[^0-9.-]/g, '');
-      if (compact && compact !== '-' && compact !== '.') {
-        var parsed = Number(compact);
-        return Number.isFinite(parsed) ? parsed : 0;
-      }
-    }
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function intValue(value, fallbackValue, min, max) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { return fallbackValue; }
-    n = Math.floor(n);
-    if (min !== undefined && n < min) { return min; }
-    if (max !== undefined && n > max) { return max; }
-    return n;
-  }
-
-  function nested(raw, path) {
-    var cur = raw;
-    for (var i = 0; i < path.length; i++) {
-      if (!cur || typeof cur !== 'object') { return undefined; }
-      cur = cur[path[i]];
-    }
-    return cur;
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function jsonSpec(path, pairs) {
+  function unavailableRead(slug, params) {
     return {
-      url: API_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
+      tier: 'T1a',
       origin: LYFT_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function parseJsonText(value) {
-    var text = str(value).trim();
-    if (!text || (text.charAt(0) !== '{' && text.charAt(0) !== '[')) { return null; }
-    try { return JSON.parse(text); } catch (e) { return null; }
-  }
-
-  function looksLikeError(data) {
-    return isObject(data) && (
-      typeof data.error === 'string' ||
-      typeof data.message === 'string' ||
-      Array.isArray(data.errors)
-    );
-  }
-
-  function resultData(result, slug) {
-    if (!result || result.success !== true) {
-      return { error: fallback(slug, 'lyft-request-failed') };
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return { error: fallback(slug, 'lyft-http-error') };
-    }
-    if (isObject(result.data) || Array.isArray(result.data)) {
-      if (looksLikeError(result.data)) { return { error: fallback(slug, 'lyft-api-error') }; }
-      return { data: result.data };
-    }
-    var parsed = parseJsonText(result.data || result.text || result.body);
-    if (parsed && !looksLikeError(parsed)) { return { data: parsed }; }
-    return { error: fallback(slug, 'lyft-json-missing') };
-  }
-
-  function mapRideType(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.ride_type_id, raw.rideTypeId, raw.type_id, raw.slug]);
-    var name = firstString([raw.name, raw.display_name, raw.displayName, raw.label, raw.title]);
-    if (!id || !name) { return null; }
-    return {
-      id: id,
-      name: name,
-      eta_minutes: numberValue(firstValue([raw.eta_minutes, raw.etaMinutes, raw.eta])),
-      seats: numberValue(firstValue([raw.seats, raw.seat_count, raw.capacity]))
-    };
-  }
-
-  function mapEstimate(raw) {
-    if (!isObject(raw)) { return null; }
-    var source = isObject(raw.estimate) ? raw.estimate
-      : (isObject(raw.ride_estimate) ? raw.ride_estimate : raw);
-    var fareRaw = firstValue([
-      source.fare,
-      source.estimated_fare,
-      source.estimatedFare,
-      source.price,
-      nested(source, ['cost', 'amount'])
-    ]);
-    var etaRaw = firstValue([
-      source.eta_minutes,
-      source.etaMinutes,
-      source.eta,
-      source.pickup_eta_minutes,
-      source.pickupEtaMinutes
-    ]);
-    var fare = numberValue(fareRaw);
-    var eta = numberValue(etaRaw);
-    if (!fare && !eta) { return null; }
-    return {
-      fare: fare,
-      eta_minutes: eta,
-      currency: firstString([source.currency, nested(source, ['cost', 'currency'])]),
-      ride_type_id: firstString([source.ride_type_id, source.rideTypeId, source.type_id])
-    };
-  }
-
-  function mapRide(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.ride_id, raw.rideId]);
-    var status = firstString([raw.status, raw.state]);
-    if (!id || !status) { return null; }
-    return {
-      id: id,
-      status: status,
-      ride_type_id: firstString([raw.ride_type_id, raw.rideTypeId, nested(raw, ['ride_type', 'id'])]),
-      ride_type_name: firstString([raw.ride_type_name, raw.rideTypeName, nested(raw, ['ride_type', 'name'])]),
-      pickup: firstString([nested(raw, ['pickup', 'address']), nested(raw, ['origin', 'address']), raw.pickup]),
-      dropoff: firstString([nested(raw, ['dropoff', 'address']), nested(raw, ['destination', 'address']), raw.dropoff]),
-      fare: numberValue(firstValue([raw.fare, raw.price, nested(raw, ['cost', 'amount'])])),
-      requested_at: firstString([raw.requested_at, raw.requestedAt, raw.created_at, raw.createdAt])
-    };
-  }
-
-  async function callJson(slug, path, pairs, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return { error: fallback(slug, 'lyft-execute-bound-spec-unavailable') };
-    }
-    var result = await ctx.executeBoundSpec(jsonSpec(path, pairs), ctx.tabId);
-    var out = resultData(result, slug);
-    if (out.error) { return out; }
-    return { result: result, data: out.data };
-  }
-
-  function readArray(data, keys) {
-    if (Array.isArray(data)) { return { found: true, items: data }; }
-    if (!isObject(data)) { return { found: false, items: [] }; }
-    for (var i = 0; i < keys.length; i++) {
-      if (Array.isArray(data[keys[i]])) {
-        return { found: true, items: data[keys[i]] };
+      sideEffectClass: 'read',
+      executionAvailable: false,
+      params: params,
+      async handle() {
+        return fallback(slug, 'lyft-read-transport-unconfirmed');
       }
-    }
-    return { found: false, items: [] };
+    };
   }
 
-  async function listRideTypes(args, ctx) {
-    args = args || {};
-    var out = await callJson('lyft.list_ride_types', '/ride-types', [
-      ['pickup', args.pickup],
-      ['dropoff', args.dropoff]
-    ], ctx);
-    if (out.error) { return out.error; }
-    var raw = readArray(out.data, ['ride_types', 'rideTypes', 'types', 'items']);
-    if (!raw.found) { return fallback('lyft.list_ride_types', 'lyft-ride-types-missing'); }
-    var rideTypes = list(raw.items).map(mapRideType).filter(Boolean);
-    if (raw.items.length && !rideTypes.length) {
-      return fallback('lyft.list_ride_types', 'lyft-ride-types-map-failed');
-    }
-    return { success: true, status: out.result && out.result.status, data: { ride_types: rideTypes } };
-  }
-
-  async function getRideEstimate(args, ctx) {
-    args = args || {};
-    var out = await callJson('lyft.get_ride_estimate', '/ride-estimate', [
-      ['pickup', args.pickup],
-      ['dropoff', args.dropoff],
-      ['ride_type_id', args.ride_type_id]
-    ], ctx);
-    if (out.error) { return out.error; }
-    var estimate = mapEstimate(out.data);
-    if (!estimate) { return fallback('lyft.get_ride_estimate', 'lyft-estimate-missing'); }
-    return { success: true, status: out.result && out.result.status, data: { estimate: estimate } };
-  }
-
-  async function listRides(args, ctx) {
-    args = args || {};
-    var out = await callJson('lyft.list_rides', '/rides', [
-      ['status', args.status],
-      ['limit', intValue(args.limit, undefined, 1, 50)]
-    ], ctx);
-    if (out.error) { return out.error; }
-    var raw = readArray(out.data, ['rides', 'results', 'items']);
-    if (!raw.found) { return fallback('lyft.list_rides', 'lyft-rides-missing'); }
-    var rides = list(raw.items).map(mapRide).filter(Boolean);
-    if (raw.items.length && !rides.length) {
-      return fallback('lyft.list_rides', 'lyft-rides-map-failed');
-    }
-    return { success: true, status: out.result && out.result.status, data: { rides: rides } };
-  }
-
-  function read(slug, params, handle) {
+  function boundRead(action, params, contract) {
     return {
       tier: 'T1a',
       origin: LYFT_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      handle: handle
+      boundRead: contract,
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'lyft', action: action, args: args || {} }, ctx.tabId);
+      }
     };
+  }
+
+  // Runs in the selected tab, so it cannot use anything declared outside it. Lyft lists ride types
+  // by city, so only the pickup decides the answer.
+  async function readRideTypesInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    // Lyft's ID and the key of its display name, in the order of the city page. That page also
+    // leaves out "line", which has no display name.
+    const TYPES = [['standard', 'lyft'], ['premier', 'extra comfort'], ['plus', 'xl'], ['lux', 'black'], ['luxsuv', 'black suv']];
+
+    async function pageProps(path) {
+      const response = await kit.fetchText(path, { headers: { Accept: 'text/html' } });
+      if (!response.success) { return response; }
+      const node = new DOMParser().parseFromString(response.text, 'text/html').getElementById('__NEXT_DATA__');
+      const state = kit.parseJson(node ? node.textContent : '');
+      return state?.props?.pageProps ? { success: true, props: state.props.pageProps } : kit.failure('lyft-page-state-missing');
+    }
+
+    // Ends with a space, so that a prefix always ends at a word.
+    function words(text) {
+      return text.normalize('NFD').replace(/[\u0300-\u036f.']/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join(' ') + ' ';
+    }
+
+    const index = await pageProps('/rider/cities');
+    if (!index.success) { return index; }
+    const regions = index.props.componentBasedContextState?.supportedCitiesContext?.riderCities?.regions;
+    if (!kit.isObject(regions)) { return kit.failure('lyft-city-list-missing'); }
+
+    const parts = kit.args.pickup.split(',');
+    // Lyft lists New York only as "New York City". At the end of an address, "New York" alone can also be the state.
+    const tails = parts.map((_part, at) => words(parts.slice(at).join(' '))
+      .replace(at ? /^new york (?=ny |new york )/ : /^new york (?=ny |new york |$)/, 'new york city '));
+    const slugs = new Set();
+    for (const state of Object.values(regions).flat()) {
+      for (const city of state.cities) {
+        const name = words(city.name);
+        // A slug such as "denver-co" ends with the state's abbreviation.
+        const full = [name + words(state.name), name + words(city.slug.slice(city.slug.lastIndexOf('-') + 1)), words(city.slug)];
+        if (tails.some(tail => tail === name || full.some(place => tail.startsWith(place)))) { slugs.add(city.slug); }
+      }
+    }
+    if (slugs.size === 0) { return kit.failure('lyft-pickup-city-not-listed', 'RECIPE_SCHEMA_INVALID'); }
+    if (slugs.size > 1) { return kit.failure('lyft-pickup-city-needs-a-state', 'RECIPE_SCHEMA_INVALID'); }
+
+    const path = '/rider/cities/' + encodeURIComponent([...slugs][0]);
+    const page = await pageProps(path);
+    if (page.status === 404 || page.status === 410) { return kit.failure('lyft-city-page-missing'); }
+    if (!page.success) { return page; }
+    const region = page.props.regionsData;
+    if (page.props.pathname !== path) { return kit.failure('lyft-city-page-mismatch'); }
+    if (!Array.isArray(region?.rideTypes)) { return kit.failure('lyft-city-has-no-ride-types'); }
+    const names = page.props.commonData?.content?.rideModeSelectorContent;
+    const rideTypes = TYPES.filter(type => region.rideTypes.includes(type[0])).map(type => ({ id: type[0], name: names?.[type[1]]?.name }));
+    if (!rideTypes.length || !region.cityName || !rideTypes.every(type => type.name)) { return kit.failure('lyft-ride-types-shape'); }
+    return { success: true, status: 200, data: { city: region.cityName, ride_types: rideTypes } };
+  }
+
+  // Runs in the selected help.lyft.com tab. It sends the query of Lyft's own ride picker.
+  async function readRidesInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    // Lyft's ride picker also stops after 30 pages.
+    const MAX_PAGES = 30;
+    // A read that takes 27 seconds fails and loses its rides, and one request can take 15. A page of rides
+    // that is asked for within 10 seconds is always back in time.
+    const deadline = Date.now() + 10000;
+    const STATES = ['RIDE_STATE_UNKNOWN', 'IN_PROGRESS', 'CANCELLED_BY_RIDER', 'CANCELLED_BY_DRIVER', 'DROPPED_OFF', 'SYSTEM_LAPSED', 'SCHEDULED'];
+    const CANCEL_ROLES = ['CANCEL_ROLE_UNKNOWN', 'DRIVER', 'RIDER'];
+    const wanted = kit.args.status;
+    const limit = kit.args.limit || 20;
+
+    // Every help page carries the user it was rendered for.
+    function userOf(page) {
+      const node = page.getElementById('__NEXT_DATA__');
+      const state = kit.parseJson(node ? node.textContent : '');
+      if (!kit.isObject(state?.props?.locals)) { return kit.failure('lyft-page-state-missing'); }
+      const user = state.props.locals['@lyft/service-plugin-envoy-auth'];
+      // Lyft calls a partly signed-in user a shell user and asks for a full sign-in before it lists rides.
+      if (!user?.id || String(user.id) === '0' || user.isShellUser) { return kit.failure('lyft-signed-out', 'RECIPE_LOGGED_OUT'); }
+      return { success: true, id: String(user.id) };
+    }
+
+    // Lyft sends times in seconds or milliseconds, and 64-bit numbers as text.
+    function isoTime(value) {
+      const time = Number(value);
+      return time > 0 ? new Date(time < 1e12 ? time * 1000 : time).toISOString() : null;
+    }
+
+    function statusOf(row) {
+      const state = STATES[row.ride_state] || row.ride_state;
+      const role = CANCEL_ROLES[row.cancel_role] || row.cancel_role;
+      if (role === 'DRIVER' || role === 'RIDER' || /^CANCELLED_BY_|^SYSTEM_LAPSED$/.test(state)) { return 'cancelled'; }
+      if (state === 'IN_PROGRESS' || state === 'SCHEDULED') { return 'active'; }
+      return state === 'DROPPED_OFF' || row.end_time ? 'completed' : 'unknown';
+    }
+
+    const shown = userOf(document);
+    if (!shown.success) { return shown; }
+    // Nothing confirms that a ride's optional rider_id names the signed-in account, so check that the
+    // session still belongs to this page's user. Opening a help page sets the language of all of
+    // lyft.com, so open the tab's own. Pages such as /rides/<id> name none and follow the cookie.
+    const language = /^\/hc\/([^/]+)/.exec(location.pathname)?.[1] || (kit.cookie('NEXT_LOCALE') || 'en') + '-us';
+    const current = await kit.fetchText('/hc/' + encodeURIComponent(language), { headers: { Accept: 'text/html' } });
+    if (!current.success) { return current; }
+    const session = userOf(new DOMParser().parseFromString(current.text, 'text/html'));
+    if (!session.success) { return session; }
+    if (session.id !== shown.id) { return kit.failure('lyft-account-changed'); }
+
+    const headers = { 'Content-Type': 'application/json' };
+    const xsrf = kit.cookie('XSRF-TOKEN');
+    if (xsrf) { headers['X-XSRF-TOKEN'] = xsrf; }
+    const query = { source: 4 };
+    // The ride picker does not send this field, which its request type defines.
+    if (wanted === 'active') { query.include_incomplete_rides = true; }
+
+    const rides = [];
+    let more = true;
+    // The first page is always asked for. Otherwise a slow sign-in check would look like an account without rides.
+    for (let page = 0; page < MAX_PAGES && more && rides.length <= limit && (page === 0 || Date.now() < deadline); page++) {
+      const response = await kit.fetchJson('/api/ridehistory/v1/triphistory', { method: 'POST', headers: headers, body: JSON.stringify(query) });
+      if (!response.success) { return response; }
+      const data = response.data;
+      if (!kit.isObject(data) || (typeof data.has_more !== 'boolean' && !Array.isArray(data.sections))) { return kit.failure('lyft-ride-list-shape'); }
+      const rows = (data.sections || []).flatMap(section => section.groupings || []).flatMap(grouping => grouping.rows || []);
+      // Other rows are bills and pending charges. Lyft also skips a trip without an ID.
+      for (const row of rows.map(entry => entry.trip_row).filter(trip => trip && trip.id)) {
+        const status = statusOf(row);
+        // A ride of unknown status stays in a filtered list, marked as such.
+        if (wanted && status !== wanted && status !== 'unknown') { continue; }
+        const money = row.total_money;
+        rides.push({
+          id: row.id,
+          status: status,
+          title: row.title || '',
+          start_time: isoTime(row.start_time),
+          end_time: isoTime(row.end_time),
+          fare: money ? Number(money.amount) / Math.pow(10, money.exponent || 2) : null,
+          currency: money ? money.currency : null
+        });
+      }
+      more = data.has_more === true;
+      if (more && !data.next_page_start_time) { break; }
+      query.start_time = String(data.next_page_start_time);
+    }
+    const result = { rides: rides.slice(0, limit) };
+    if (more || rides.length > limit) { result.truncated = true; }
+    return { success: true, status: 200, data: result };
   }
 
   function guarded(slug, sideEffectClass, params) {
@@ -351,9 +265,25 @@
   }
 
   var handlers = {
-    'lyft.list_ride_types': read('lyft.list_ride_types', RIDE_TYPES_PARAMS, listRideTypes),
-    'lyft.get_ride_estimate': read('lyft.get_ride_estimate', ESTIMATE_PARAMS, getRideEstimate),
-    'lyft.list_rides': read('lyft.list_rides', RIDES_PARAMS, listRides),
+    'lyft.list_ride_types': boundRead('list_ride_types', RIDE_TYPES_PARAMS, {
+      requests: [
+        { method: 'GET', origin: LYFT_ORIGIN, path: '/rider/cities' },
+        { method: 'GET', origin: LYFT_ORIGIN, path: '/rider/cities/*' }
+      ],
+      execute: function (args, ctx) { return ctx.runInPage(readRideTypesInPage, { args: args }); }
+    }),
+    'lyft.get_ride_estimate': unavailableRead('lyft.get_ride_estimate', ESTIMATE_PARAMS),
+    'lyft.list_rides': boundRead('list_rides', RIDES_PARAMS, {
+      requests: [
+        { method: 'GET', origin: LYFT_HELP_ORIGIN, path: '/hc/*' },
+        { method: 'POST', origin: LYFT_HELP_ORIGIN, path: '/api/ridehistory/v1/triphistory',
+          purpose: 'The ride picker of the help site lists past rides with this query' }
+      ],
+      // www.lyft.com no longer shows rides, so only a help tab will do.
+      matchesOrigin: function (origin) { return origin === LYFT_HELP_ORIGIN; },
+      exampleOrigin: LYFT_HELP_ORIGIN,
+      execute: function (args, ctx) { return ctx.runInPage(readRidesInPage, { args: args }); }
+    }),
     'lyft.request_ride': guarded('lyft.request_ride', 'write', REQUEST_RIDE_PARAMS),
     'lyft.cancel_ride': guarded('lyft.cancel_ride', 'destructive', CANCEL_RIDE_PARAMS)
   };

@@ -149,6 +149,8 @@ internal class ProtectedSessionController(
     private val onState: (State, Reason?) -> Unit = { _, _ -> },
     /** Real lock-screen auto-unlock (quick task 261216-tr0). [KeyguardUnlock.OFF] by default: j18 behaviour is unchanged. */
     private val keyguard: KeyguardUnlock = KeyguardUnlock.OFF,
+    /** Bypass permissions: a call that would need the owner needs nobody, so it does not end a session (261228-03e). */
+    private val bypass: () -> Boolean = { false },
 ) : ProtectedSession {
     /** A call the session answers, or answered: its agent decides whether the frame is also needed. */
     private class Tracked(
@@ -320,6 +322,7 @@ internal class ProtectedSessionController(
         // none, such as get_logs, a recorded session or a vault list, reads nothing on the screen and passes.
         if (caller == null && cls !in NAMED) return null
         val callerRun = EnvelopeCodec.field(raw, "recordingRunId")
+        val needsOwner = cls == CallClass.OWNER && !bypass()
         var live = true
         var listing = false
         var ending: Ending? = null
@@ -340,7 +343,7 @@ internal class ProtectedSessionController(
                 arrivedAt - lastCallAt >= IDLE_MS -> Reason.IDLE_TIMEOUT
                 // The server starts a new recording run after a minute of quiet: the same agent, not a takeover (C7).
                 callerRun != null && run != null && callerRun != run -> Reason.IDLE_TIMEOUT
-                cls == CallClass.OWNER -> Reason.APPROVAL_REQUIRED
+                needsOwner -> Reason.APPROVAL_REQUIRED
                 else -> null
             }
             if (reason == null) {

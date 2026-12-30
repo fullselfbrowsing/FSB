@@ -7,7 +7,7 @@
     "view my chat sessions in notebooklm",
     "see all my chat sessions in notebooklm"
   ],
-  "description": "List chat sessions in a notebook. Each notebook has one or more chat sessions that contain conversation history.",
+  "description": "List the IDs of the chat sessions in a notebook. Google may return only the most recent session, whatever the limit. The messages of a session are not included.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

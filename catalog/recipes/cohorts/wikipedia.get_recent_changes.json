@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "wikipedia.get_recent_changes",
+  "origin": "https://en.wikipedia.org",
+  "endpoint": "/w/api.php",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of recent changes to return",
+        "default": 20
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "format": "json",
+      "formatversion": "2",
+      "action": "query",
+      "list": "recentchanges",
+      "rclimit": "{{limit}}",
+      "rcprop": "user|timestamp|title|comment|sizes",
+      "rctype": "edit",
+      "rcnamespace": "0"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.recentchanges) == 'array') || `null`"
+}

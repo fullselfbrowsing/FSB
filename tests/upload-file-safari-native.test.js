@@ -19,9 +19,9 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
-const BACKGROUND = path.join(ROOT, 'extension', 'background.js');
 const ACTIONS = path.join(ROOT, 'extension', 'content', 'actions.js');
 const FILE_READ_SERVICE = path.join(ROOT, 'safari', 'FSB', 'Shared', 'FileReadService.swift');
 const GRANTED_ROOTS = path.join(ROOT, 'safari', 'FSB', 'Shared', 'GrantedRoots.swift');
@@ -36,7 +36,7 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
 // --- extract executeUploadFile verbatim (same anchors as the chokepoint test)
 function executeUploadFileSource() {
-  const src = fs.readFileSync(BACKGROUND, 'utf8');
+  const src = readWorkerSource();
   const start = src.indexOf('async function executeUploadFile');
   const end = src.indexOf('/**\n * Direct CDP tool dispatcher', start);
   if (start < 0 || end <= start) throw new Error('could not extract executeUploadFile');

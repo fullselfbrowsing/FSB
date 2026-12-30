@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.list_comment_replies",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/comment/reply/filter",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "commentId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Parent comment ID"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number",
+        "default": 1
+      },
+      "perPage": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Results per page",
+        "default": 10
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "commentId"
+    ]
+  },
+  "request": {
+    "query": {
+      "commentId": "{{commentId}}",
+      "page": "{{page}}",
+      "perPage": "{{perPage}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  }
+}

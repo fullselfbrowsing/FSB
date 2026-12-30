@@ -11,7 +11,6 @@
 
   var TRIPADVISOR_ORIGIN = 'https://www.tripadvisor.com';
   var TRIPADVISOR_SERVICE = 'tripadvisor.com';
-  var GRAPHQL_PATH = '/data/graphql/ids';
   var INT_LIMIT = 9007199254740991;
 
   var URL_PARAMS = withProps({
@@ -74,25 +73,6 @@
       authStrategy: 'same-origin-cookie',
       origin: TRIPADVISOR_ORIGIN,
       extract: null
-    };
-  }
-
-  function graphqlSpec(queries) {
-    var body = (queries || []).map(function (q) {
-      return {
-        variables: q.variables || {},
-        extensions: { preRegisteredQueryId: q.queryId }
-      };
-    });
-    return {
-      url: TRIPADVISOR_ORIGIN + GRAPHQL_PATH,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(body),
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: TRIPADVISOR_ORIGIN,
-      extract: '@'
     };
   }
 
@@ -280,22 +260,6 @@
     };
   }
 
-  function mapAward(raw) {
-    var a = raw || {};
-    var awards = Array.isArray(a.awards) ? a.awards : [];
-    return awards.map(function(award, i) {
-      var summary = Array.isArray(a.summaries) ? (a.summaries[i] || {}) : {};
-      return {
-        award_name: String(award.award_name || ''),
-        award_title: String(award.award_title || ''),
-        year: String(award.yearOfAward || ''),
-        description: String(award.description || ''),
-        summary: String(summary.text || ''),
-        external_url: String(summary.externalUrl || '')
-      };
-    });
-  }
-
   function pageBundle(html) {
     var ssrData = parseSsrData(html);
     if (!ssrData) { return null; }
@@ -461,15 +425,6 @@
     return results.length ? { restaurants: results } : null;
   }
 
-  function parseAwards(data) {
-    if (!Array.isArray(data)) { return null; }
-    var first = data[0] && data[0].data ? data[0].data : data[0];
-    var awardsData = first && first.RestaurantAwards_getRestaurantAwards;
-    var raw = Array.isArray(awardsData) ? awardsData[0] : null;
-    if (!raw) { return { awards: [] }; }
-    return { awards: mapAward(raw) };
-  }
-
   function htmlHandler(slug, parser) {
     return {
       tier: 'T1a',
@@ -492,26 +447,54 @@
     };
   }
 
-  function awardsHandler() {
-    return {
-      tier: 'T1a',
-      origin: TRIPADVISOR_ORIGIN,
-      sideEffectClass: 'read',
-      params: LOCATION_ID_PARAMS,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback('tripadvisor.get_restaurant_awards', 'tripadvisor-execute-bound-spec-unavailable');
-        }
-        var id = num(args && args.location_id, 0);
-        if (!id) { return fallback('tripadvisor.get_restaurant_awards', 'tripadvisor-invalid-location-id'); }
-        var spec = graphqlSpec([{ variables: { ids: [id] }, queryId: '496720f897546a4e' }]);
-        var res = await ctx.executeBoundSpec(spec, ctx.tabId);
-        if (!res || res.success !== true) { return res; }
-        var parsed = parseAwards(res.data);
-        if (!parsed) { return fallback('tripadvisor.get_restaurant_awards', 'tripadvisor-public-read-shape-mismatch'); }
-        return { success: true, status: res.status, finalUrl: res.finalUrl, redirected: res.redirected, data: parsed };
-      }
-    };
+  // Runs in the selected tab, so it cannot use anything declared outside it. The answer does
+  // not repeat the location ID, so the read asks for one location and accepts one entry.
+  async function readAwardsInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var response = await kit.fetchJson('/data/graphql/ids', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify([{
+        variables: { ids: [kit.args.location_id] },
+        extensions: { preRegisteredQueryId: '496720f897546a4e' }
+      }])
+    });
+    // Awards are public, so neither answer means that the user is signed out.
+    if (response.redirected) { return kit.failure('tripadvisor-awards-redirected'); }
+    if (response.status === 403) { return kit.failure('tripadvisor-verification-required'); }
+    if (!response.success) { return response; }
+
+    var reply = Array.isArray(response.data) && response.data.length === 1 && response.data[0] || {};
+    if (Array.isArray(reply.errors) && reply.errors.length) {
+      // Tripadvisor retires query IDs. An empty list would then look like a restaurant without awards.
+      return kit.failure(reply.errors.some(function (error) { return error && error.message === 'PersistedQueryNotFound'; })
+        ? 'tripadvisor-awards-query-retired' : 'tripadvisor-awards-query-failed');
+    }
+    var entries = kit.isObject(reply.data) && reply.data.RestaurantAwards_getRestaurantAwards;
+    if (!Array.isArray(entries) || entries.length > 1) { return kit.failure('tripadvisor-awards-shape-mismatch'); }
+    var entry = entries.length && entries[0] !== null ? entries[0] : { awards: null };
+    var awards = entry.awards === null ? [] : entry.awards;
+    if (!Array.isArray(awards) || !awards.every(function (award) {
+      return kit.isObject(award) && (award.award_name || award.award_title);
+    })) { return kit.failure('tripadvisor-awards-shape-mismatch'); }
+
+    return { success: true, status: response.status, data: { awards: awards.map(function (award, index) {
+      var summary = (entry.summaries || [])[index] || {};
+      return {
+        award_name: String(award.award_name || ''),
+        award_title: String(award.award_title || ''),
+        year: String(award.yearOfAward || ''),
+        description: String(award.description || ''),
+        summary: String(summary.text || ''),
+        external_url: String(summary.externalUrl || '')
+      };
+    }) } };
+  }
+
+  async function getRestaurantAwards(args, ctx) {
+    // The parameter schema already asks for an integer.
+    if (args.location_id < 1) { return ctx.failure('tripadvisor-invalid-location-id', 'RECIPE_SCHEMA_INVALID'); }
+    return ctx.runInPage(readAwardsInPage, { args: args });
   }
 
   var handlers = {
@@ -524,7 +507,22 @@
     }),
     'tripadvisor.get_neighborhood': htmlHandler('tripadvisor.get_neighborhood', parseNeighborhood),
     'tripadvisor.get_restaurant': htmlHandler('tripadvisor.get_restaurant', parseRestaurant),
-    'tripadvisor.get_restaurant_awards': awardsHandler(),
+    'tripadvisor.get_restaurant_awards': {
+      tier: 'T1a',
+      origin: TRIPADVISOR_ORIGIN,
+      sideEffectClass: 'read',
+      params: LOCATION_ID_PARAMS,
+      boundRead: {
+        requests: [{ method: 'POST', origin: TRIPADVISOR_ORIGIN, path: '/data/graphql/ids',
+          purpose: 'Runs the stored awards query for one restaurant and changes nothing.' }],
+        execute: getRestaurantAwards
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'tripadvisor', action: 'get_restaurant_awards', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'tripadvisor.get_reviews': htmlHandler('tripadvisor.get_reviews', parseReviews),
     'tripadvisor.list_attractions': htmlHandler('tripadvisor.list_attractions', parseAttractionList),
     'tripadvisor.list_hotels': htmlHandler('tripadvisor.list_hotels', parseHotelList),

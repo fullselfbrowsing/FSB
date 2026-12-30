@@ -82,14 +82,25 @@ function openCodeVersionCandidates(platform: NodeJS.Platform): string[] {
 
 function runVersionProbe(candidate: string): Promise<boolean> {
   return new Promise((resolve) => {
-    dependencies.execFile(
-      candidate,
-      ['--version'],
-      { timeout: 3000, windowsHide: true, maxBuffer: 65536 },
-      (error) => {
-        resolve(!error);
-      },
-    );
+    try {
+      dependencies.execFile(
+        candidate,
+        ['--version'],
+        { timeout: 3000, windowsHide: true, maxBuffer: 65536 },
+        (error) => {
+          resolve(!error);
+        },
+      );
+    } catch (error) {
+      // On Windows, Node >=18.20.2 / 20.12.2 / 21.7.3 throws EINVAL synchronously
+      // when execFile launches a .cmd/.bat without a shell (CVE-2024-27980).
+      // Node gives every launch error it throws this syscall, whatever its code.
+      if ((error as NodeJS.ErrnoException | null)?.syscall === 'spawn') {
+        resolve(false);
+        return;
+      }
+      throw error;
+    }
   });
 }
 

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_projects",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of results to return"
+      },
+      "after": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListProjects",
+        "query": "query ListProjects($first: Int, $after: String) { projects(first: $first, after: $after, orderBy: updatedAt) { nodes { id name description url createdAt updatedAt targetDate startDate status { name } lead { name displayName } } pageInfo { hasNextPage endCursor } } }"
+      }
+    ]
+  }
+}

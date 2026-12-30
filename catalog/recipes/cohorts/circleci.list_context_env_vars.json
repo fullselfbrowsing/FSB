@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.list_context_env_vars",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/context/{{context_id}}/environment-variable",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "context_id": {
+        "type": "string"
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "context_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page-token": "{{page_token?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+}

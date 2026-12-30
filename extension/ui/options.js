@@ -310,6 +310,9 @@ function initializeDashboard() {
   }
   // An older MCP server's card fill is approved here, whichever way tasks run.
   initializeCardApproval();
+  // With or without the autopilot: a setting this browser has no use for.
+  if (platformCaps?.cdp === false) configureWithoutBackgroundRendering();
+  if (globalThis.FsbPlatform?.id === 'safari') configureWithoutExtensionsPage();
   
   // Initialize analytics
   analytics = new FSBAnalytics();
@@ -516,6 +519,21 @@ function configureWithoutAgents() {
   document.querySelector('#modelProvider optgroup')?.remove();
   const kinds = document.querySelector('[data-i18n="panel_e69daa3849"]');
   if (kinds) kinds.hidden = true;
+}
+
+// Keeping a tab drawing behind another takes the debugger
+// (utils/visibility-lease.js). Without one nothing reads the switch, so its
+// card goes. Taken out and not hidden: options.css lays the cards of a group
+// out as grids, which beats the hidden attribute.
+function configureWithoutBackgroundRendering() {
+  document.getElementById('fsbBackgroundTabsSettings')?.remove();
+}
+
+// Safari has no chrome://extensions, so the Language card's line about it goes,
+// and the list no longer names it as its description.
+function configureWithoutExtensionsPage() {
+  document.getElementById('fsbLocaleNote')?.remove();
+  document.getElementById('fsbUiLocaleSelect')?.removeAttribute('aria-describedby');
 }
 
 // Safari has no search API to ask which engine is the user's
@@ -1391,7 +1409,7 @@ function setupEventListeners() {
       } else if (area === 'local' && changes && changes.fsbTriggerCap) {
         scheduleRefreshActiveTriggerCount();
       } else if (area === 'local' && changes
-          && (changes.fsbConsentPolicies || changes.fsbAuditLog)) {
+          && (changes.fsbConsentPolicies || changes.fsbAuditLog || changes.fsbCapabilityObservation)) {
         // Phase 30 (GOV-07): re-render the Consent & Audit section when the
         // consent envelope or the audit ring changes (e.g. the gate appended an
         // outcome, or another control-panel tab edited a policy). Debounced.
@@ -1436,6 +1454,18 @@ function setupEventListeners() {
     // Per-origin elevated mutating opt-in (delegated change).
     elements.consentOriginList.addEventListener('change', (e) => {
       const input = e.target;
+      if (input?.classList.contains('consent-observation-input')) {
+        const origin = input.closest('.consent-origin-row')?.dataset.origin;
+        if (!origin) return;
+        input.disabled = true;
+        chrome.runtime.sendMessage({ action: 'setCapabilityObservation', origin, enabled: input.checked })
+          .catch(() => null)
+          .finally(() => {
+            input.disabled = false;
+            scheduleRenderConsentAudit();
+          });
+        return;
+      }
       if (!input || !input.classList || !input.classList.contains('consent-mutating-input')) return;
       const row = input.closest('.consent-origin-row');
       const origin = row && row.dataset ? row.dataset.origin : '';
@@ -2288,7 +2318,7 @@ const FSB_TRIAL_ASK_EVERY_MS = 60 * 1000;
 let fsbTrialAskedAt = 0;
 let fsbTrialAsking = null;
 
-// The language the page is shown in, for percentages and dates.
+// The language the page is shown in, for percentages.
 function fsbTrialLanguage() {
   return (document.documentElement && document.documentElement.lang) || 'en';
 }
@@ -2302,37 +2332,16 @@ function fsbTrialPercent(view) {
   }
 }
 
-function fsbTrialDate(ms) {
-  const date = new Date(ms);
-  try {
-    return new Intl.DateTimeFormat(fsbTrialLanguage(), { dateStyle: 'medium' }).format(date);
-  } catch (_error) {
-    return date.toISOString().slice(0, 10);
-  }
-}
-
-// "24 days", with the word the page's language uses for that number.
-function fsbTrialDays(count) {
-  try {
-    return new Intl.NumberFormat(fsbTrialLanguage(), { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(count);
-  } catch (_error) {
-    return new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(count);
-  }
-}
-
 // The sentence for how the trial stands, as a catalog template and its values.
 function fsbTrialLine(view) {
   if (view.phase === 'over') {
-    return {
-      english: view.reason === 'trial_expired'
-        ? 'Your Complimentary Credits have expired. Choose another provider above and add your own API key to keep going.'
-        : 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.'
-    };
+    return { english: 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.' };
   }
   if (view.phase === 'paused') {
+    // What is left stays: a pause takes nothing of it. No line says when the pause ends.
     return {
-      english: 'Complimentary Credits are paused until $DATE$: FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.',
-      subs: { date: fsbTrialDate(view.until) }
+      english: '$LEFT$ left. Complimentary Credits are temporarily paused. To keep going now, choose another provider above and add your own API key.',
+      subs: { left: fsbTrialPercent(view) }
     };
   }
   if (view.phase === 'limit') {
@@ -2341,22 +2350,7 @@ function fsbTrialLine(view) {
   if (view.phase === 'unavailable') {
     return { english: 'Complimentary Credits are not available right now. Try again later, or choose another provider above and add your own API key.' };
   }
-  if (view.phase === 'active' && view.endsAt !== null) {
-    return { english: '$LEFT$ and $DAYS$ left, until $DATE$.', subs: { ...fsbTrialLeft(view), days: fsbTrialDays(view.daysLeft) } };
-  }
-  // Not begun: all of its days are left, and none of them has started.
-  return {
-    english: '$LEFT$ and $DAYS$ left. Your credits start the first time you use them.',
-    subs: { left: fsbTrialPercent(view), days: fsbTrialDays(view.days) }
-  };
-}
-
-// What a trial that has begun has left, and until when.
-function fsbTrialLeft(view) {
-  return {
-    left: fsbTrialPercent(view),
-    date: fsbTrialDate(view.endsAt)
-  };
+  return { english: '$LEFT$ left.', subs: { left: fsbTrialPercent(view) } };
 }
 
 async function readFsbTrialView() {
@@ -2376,7 +2370,7 @@ async function renderFsbTrial() {
   const status = document.getElementById('fsbTrialStatus');
   if (!globalThis.FsbTrial || !terms || !status) return null;
   const view = await readFsbTrialView();
-  fsbUiSet(terms, 'Complimentary Credits have limited usage and expire within $DAYS$ days.', { days: String(view.days) });
+  fsbUiSet(terms, 'Complimentary Credits have limited usage. Once they are used up, add your own API key to keep going.');
   const line = fsbTrialLine(view);
   fsbUiSet(status, line.english, line.subs);
   status.dataset.phase = view.phase;
@@ -3165,11 +3159,7 @@ async function renderSttQuota() {
     line.hidden = true;
     return;
   }
-  if (view.phase === 'active' && view.endsAt !== null) {
-    fsbUiSet(line, 'The mic uses your Complimentary Credits now: $LEFT$ left, until $DATE$.', fsbTrialLeft(view));
-  } else {
-    fsbUiSet(line, 'The mic uses your Complimentary Credits now. They start the first time you use them.');
-  }
+  fsbUiSet(line, 'The mic uses your Complimentary Credits now: $LEFT$ left.', { left: fsbTrialPercent(view) });
   line.hidden = false;
 }
 
@@ -3929,12 +3919,15 @@ function renderConsentAudit() {
         .then((result) => (result && Array.isArray(result.entries)) ? result.entries : [])
         .catch(() => [])
     : Promise.resolve([]);
+  const observationP = chrome.runtime.sendMessage({ action: 'getCapabilityObservationSettings' })
+    .then(response => response?.success && Array.isArray(response.origins) ? response.origins : [])
+    .catch(() => []);
 
-  Promise.all([envelopeP, originsP, entriesP])
-    .then(([envelope, auditOrigins, entries]) => {
+  Promise.all([envelopeP, originsP, entriesP, observationP])
+    .then(([envelope, auditOrigins, entries, observations]) => {
       // ---- Per-origin consent list (merged from policies + audit-seen origins) ----
       if (envelope) {
-        renderConsentOriginList(envelope, auditOrigins);
+        renderConsentOriginList(envelope, auditOrigins, observations);
         renderDefaultModeToggle(envelope.defaultMode);
       }
       // ---- Audit log table ----
@@ -3947,7 +3940,7 @@ function renderConsentAudit() {
 
 // Paint the per-origin rows from the consent envelope. Applies
 // FsbServiceDenylist.classify(origin) for the Sensitive/Blocked friction.
-function renderConsentOriginList(envelope, auditOrigins) {
+function renderConsentOriginList(envelope, auditOrigins, observations) {
   const list = elements.consentOriginList;
   const tmpl = elements.consentOriginRowTemplate;
   if (!list || !tmpl || !tmpl.content) return;
@@ -3963,6 +3956,11 @@ function renderConsentOriginList(envelope, auditOrigins) {
   (Array.isArray(auditOrigins) ? auditOrigins : []).forEach((o) => {
     if (typeof o === 'string' && o) originSet[o] = true;
   });
+  const observationByOrigin = new Map((observations || []).map(entry => [entry.origin, entry]));
+  // A row says that FSB acted on the site. A site that could only be observed gets
+  // none. One with observation on keeps its row after the audit log is cleared, so
+  // that it can be switched off.
+  observationByOrigin.forEach((entry, origin) => { if (entry.enabled) originSet[origin] = true; });
   const origins = Object.keys(originSet);
 
   // Clear previously-rendered rows (keep the empty-state node).
@@ -4022,6 +4020,18 @@ function renderConsentOriginList(envelope, auditOrigins) {
       // Mutating is meaningless when mode == Off; disabled then. Always disabled
       // for a denylisted origin.
       mutInput.disabled = classified.denied || mode === 'off';
+    }
+    const observation = observationByOrigin.get(origin);
+    if (observation) {
+      const observationToggle = row.querySelector('.consent-observation-toggle');
+      const observationInput = row.querySelector('.consent-observation-input');
+      if (observationToggle && observationInput) {
+        observationToggle.hidden = false;
+        observationInput.checked = observation.enabled;
+        observationInput.disabled = !observation.enabled && mode !== 'auto';
+        const stale = row.querySelector('.consent-observation-stale');
+        if (stale) stale.hidden = !observation.stale;
+      }
     }
 
     const hint = row.querySelector('.consent-origin-hint');

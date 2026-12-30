@@ -66,6 +66,7 @@
   // is literally true at runtime.
 
   var FSB_RECIPE_SCHEMA_VERSION = 2;
+  var BUNDLED_RECIPE_SCHEMA_VERSION = 3;
 
   // ---- Forbidden script-like field names (D-07, Pitfall 2) ---------------
   //
@@ -175,6 +176,213 @@
     then: { required: ['csrf'] }
   };
 
+  // Keep the persisted v1/v2 schema stable. The interpreter separately checks
+  // trusted bundled provenance before binding a v3 recipe.
+  var parameterName = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' };
+  var projection = { type: 'string', minLength: 1, maxLength: 4096 };
+  var headerValue = { type: 'string', maxLength: 1024, pattern: '^[ -~]*$' };
+  var payloadObject = { type: 'object', maxProperties: 128 };
+  var RECIPE_V3_SCHEMA = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['schemaVersion', 'id', 'origin', 'endpoint', 'method', 'authStrategy'],
+    properties: {
+      schemaVersion: { const: BUNDLED_RECIPE_SCHEMA_VERSION },
+      id: { type: 'string', pattern: '^[a-z0-9-]+\\.[A-Za-z0-9_.-]+$', maxLength: 128 },
+      origin: { type: 'string', pattern: '^https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?$', maxLength: 256 },
+      tenantFamily: { enum: ['atlassian.net', 'retool.com', 'sentry.io', 'zendesk.com'] },
+      endpoint: {
+        type: 'string',
+        pattern: '^/(?!/)[^?#\\s\\\\]*$',
+        not: { pattern: '(^|/)\\.\\.(/|$)' },
+        maxLength: 2048
+      },
+      method: { enum: ['GET', 'POST'] },
+      authStrategy: { enum: ['none', 'same-origin-cookie'] },
+      dashboardRead: { enum: ['stripe', 'cloudflare', 'tumblr', 'calendly', 'ynab'] },
+      sessionContext: { enum: [
+        'amplitude-organization', 'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization',
+        'lucid-account', 'lucid-user', 'medium-viewer'
+      ] },
+      pageRead: {
+        type: 'object',
+        required: ['namespace', 'action'],
+        additionalProperties: false,
+        properties: {
+          namespace: { enum: [
+            'airbnb', 'airtable', 'aws', 'azure', 'bitbucket', 'booking', 'bsky', 'chatgpt', 'chipotle', 'claude', 'clickhouse',
+            'clickup', 'cloudflare', 'cockroachdb', 'craigslist', 'datadog', 'discord', 'dockerhub', 'dominos', 'doordash', 'ebay',
+            'etsy', 'eventbrite', 'excel', 'expedia', 'facebook', 'figma', 'fiverr', 'ganalytics', 'gcal', 'gcloud', 'gdocs',
+            'gdrive', 'gemini', 'github', 'glama', 'gmaps', 'grafana', 'grubhub', 'homedepot', 'instagram', 'kayak', 'linkedin',
+            'lyft', 'mastodon', 'minimax', 'msword', 'netlify', 'notebooklm', 'notion', 'onenote', 'opentable', 'outlook',
+            'pinterest', 'powerpoint', 'shopify', 'slack', 'snowflake', 'spotify', 'stackoverflow', 'starbucks', 'steam',
+            'stubhub', 'supabase', 'target', 'teams', 'telegram', 'temporal', 'terraform', 'threads', 'ticketmaster', 'tinder',
+            'tripadvisor', 'twilio', 'twitch', 'uber', 'ubereats', 'whatsapp', 'x', 'ynab', 'zillow'
+          ] },
+          action: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}(?:\\.[A-Za-z_][A-Za-z0-9_]{0,63})?$' }
+        }
+      },
+      params: {
+        type: 'object',
+        required: ['type', 'properties', 'additionalProperties'],
+        properties: {
+          type: { const: 'object' },
+          properties: payloadObject,
+          additionalProperties: { const: false }
+        }
+      },
+      emptyAsMissing: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
+      request: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          query: {
+            type: 'object',
+            maxProperties: 64,
+            additionalProperties: { type: ['string', 'number', 'boolean'], maxLength: 8192 }
+          },
+          omitEmptyQuery: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
+          confluenceRoute: { const: true },
+          gitlabUserProfile: { const: true },
+          datadogCurrentDowntimes: { const: true },
+          npmPackageName: { const: 'name' },
+          redditPath: { enum: ['subreddit', 'username'] },
+          wikipediaRest: { const: true },
+          circleciProjectSlug: { const: true },
+          circleciPipelineMine: { const: true },
+          publicAppView: { const: true },
+          lucidHost: { enum: ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'] },
+          pinterestResource: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['source', 'options'],
+            properties: {
+              source: { enum: ['home', 'board', 'pin', 'user', 'created', 'followers', 'following', 'search-boards', 'search-pins'] },
+              options: payloadObject,
+              bookmark: { const: true }
+            }
+          },
+          storageRead: { enum: ['hack2hire', 'todoist'] },
+          repeatQuery: { type: 'array', items: { enum: ['actors', 'uris'] }, uniqueItems: true, minItems: 1, maxItems: 2 },
+          csrf: { enum: ['leetcode-cookie', 'redfin-cookie', 'retool-cookie'] },
+          header: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              'Accept': headerValue,
+              'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8', 'application/vnd.api+json'] },
+              'CB-CLIENT': { const: 'CoinbaseWeb' },
+              'cb-version': { const: '2021-01-11' },
+              'X-CB-Platform': { const: 'web' },
+              'X-CB-Project-Name': { const: 'consumer' },
+              'newrelic-requesting-services': { const: 'platform|nr1-ui' },
+              'x-spiferack': { const: '1' },
+              'x-client-identifier': { const: 'web' },
+              'X-Requested-With': headerValue
+            }
+          },
+          body: payloadObject,
+          orchestra: {
+            type: 'object', additionalProperties: false, required: ['operationId', 'variables'],
+            properties: {
+              operationId: { enum: ['get-favorite-products', 'get-previous-orders', 'get-store-time-slots'] },
+              variables: payloadObject
+            }
+          },
+          graphql: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['operationName', 'query'],
+            properties: {
+              operationName: parameterName,
+              query: { type: 'string', minLength: 1, maxLength: 16384 },
+              singleElementBatch: { const: true },
+              variables: payloadObject,
+              omitEmptyVariables: { type: 'array', items: parameterName, minItems: 1, maxItems: 16, uniqueItems: true }
+            }
+          },
+          linearGraphql: {
+            type: 'array', minItems: 1, maxItems: 2, uniqueItems: true,
+            items: {
+              type: 'object', additionalProperties: false, required: ['operationName', 'query'],
+              properties: {
+                operationName: parameterName,
+                query: { type: 'string', minLength: 1, maxLength: 16384 }
+              }
+            }
+          }
+        },
+        not: { required: ['body', 'graphql'] }
+      },
+      extract: projection,
+      responseDecoder: { enum: [
+        'airbnb-persisted', 'airtable-json', 'asana-workspace-users', 'bitbucket-code-search', 'coinbase-graphql', 'datadog-web', 'dominos-graphql', 'facebook-marketplace-html',
+        'hackernews-html', 'lucid-role', 'mastodon-status', 'medium-viewer', 'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'reddit-json',
+        'redfin-stingray', 'retool-page', 'reviewed-document', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'steam-store',
+        'storefront-get', 'tiktok-profile-html', 'vercel-web', 'webflow-dashboard', 'yelp-read'
+      ] },
+      responseShape: projection,
+      expectedShape: projection,
+      pagination: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['param', 'next'],
+        properties: { param: parameterName, next: projection }
+      },
+      maxBytes: { type: 'integer', minimum: 1024, maximum: 4194304 },
+      timeoutMs: { type: 'integer', minimum: 100, maximum: 15000 }
+    },
+    allOf: [
+      { if: { required: ['responseShape'] }, then: { required: ['extract'] } },
+      {
+        if: { required: ['request'], properties: { request: { required: ['storageRead'] } } },
+        then: {
+          properties: {
+            method: { const: 'GET' },
+            request: { propertyNames: { enum: ['query', 'header', 'storageRead'] } }
+          },
+          not: { anyOf: ['tenantFamily', 'sessionContext', 'responseDecoder', 'pagination', 'extract', 'responseShape', 'expectedShape']
+            .map(function (key) { return { required: [key] }; }) }
+        }
+      },
+      {
+        if: { required: ['responseDecoder'] },
+        then: {
+          required: ['request', 'params'],
+          not: { anyOf: ['extract', 'responseShape', 'expectedShape', 'pagination', 'pageRead']
+            .map(function (key) { return { required: [key] }; }) }
+        }
+      },
+      {
+        if: { properties: { method: { const: 'GET' } } },
+        then: { properties: { request: { not: { anyOf: ['body', 'graphql', 'linearGraphql', 'orchestra'].map(function (key) {
+          return { required: [key] };
+        }) } } } }
+      },
+      {
+        if: { required: ['dashboardRead'] },
+        then: {
+          required: ['request'],
+          properties: { method: { const: 'GET' }, authStrategy: { const: 'same-origin-cookie' } },
+          if: { properties: { dashboardRead: { const: 'calendly' } } },
+          then: { not: { anyOf: ['extract', 'responseShape', 'expectedShape', 'pagination'].map(function (key) {
+            return { required: [key] };
+          }) } },
+          else: { required: ['responseShape'] },
+          not: { anyOf: ['pageRead', 'sessionContext', 'responseDecoder', 'tenantFamily'].map(function (key) { return { required: [key] }; }) }
+        }
+      },
+      {
+        if: { required: ['pageRead'] },
+        then: {
+          properties: { method: { const: 'GET' }, endpoint: { const: '/' }, authStrategy: { const: 'none' } },
+          not: { anyOf: ['request', 'tenantFamily', 'sessionContext', 'dashboardRead', 'emptyAsMissing', 'pagination', 'extract', 'responseShape', 'expectedShape', 'maxBytes', 'timeoutMs']
+            .map(function (key) { return { required: [key] }; }) }
+        }
+      }
+    ]
+  };
+
   // ---- Vendored-validator accessor ----------------------------------------
   //
   // typeof-guarded so the module loads where CfworkerJsonSchema is absent
@@ -274,7 +482,8 @@
     }
 
     // 2. Validator availability.
-    var validator = getFSBRecipeValidator(RECIPE_SCHEMA, '2020-12');
+    var schema = recipe.schemaVersion === BUNDLED_RECIPE_SCHEMA_VERSION ? RECIPE_V3_SCHEMA : RECIPE_SCHEMA;
+    var validator = getFSBRecipeValidator(schema, '2020-12');
     if (!validator) {
       return createRecipeError('RECIPE_SCHEMA_INVALID', { error: 'validator unavailable' });
     }
@@ -338,7 +547,9 @@
 
   var exportsObj = {
     RECIPE_SCHEMA: RECIPE_SCHEMA,
+    RECIPE_V3_SCHEMA: RECIPE_V3_SCHEMA,
     FSB_RECIPE_SCHEMA_VERSION: FSB_RECIPE_SCHEMA_VERSION,
+    BUNDLED_RECIPE_SCHEMA_VERSION: BUNDLED_RECIPE_SCHEMA_VERSION,
     FORBIDDEN_FIELD_NAMES: FORBIDDEN_FIELD_NAMES,
     getFSBRecipeValidator: getFSBRecipeValidator,
     validateRecipe: validateRecipe

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "stackoverflow.get_answer",
+  "origin": "https://stackoverflow.com",
+  "endpoint": "/a/{{answer_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "answer_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Answer ID"
+      }
+    },
+    "required": [
+      "answer_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}

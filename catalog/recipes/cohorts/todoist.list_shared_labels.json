@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "todoist.list_shared_labels",
+  "origin": "https://app.todoist.com",
+  "endpoint": "/api/v1/labels/shared",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "omit_personal": {
+        "type": "boolean",
+        "description": "Whether to exclude personal labels from the results"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "omit_personal": "{{omit_personal?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "todoist"
+  }
+}

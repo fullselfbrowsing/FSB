@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  The app and this README are available in 14 languages.<br>
+  The app and this README are available in 15 languages.<br>
   <strong>English</strong> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -414,7 +415,7 @@ flowchart TB
 - **Overlay.** The status pill, edge glow and action highlight you see while the agent works.
 - **Vault.** Logins and cards in one encrypted KeePass (.kdbx) file, behind a PIN. The agent sees titles, usernames and a card’s last four digits, never a password or a full number. [The vault](docs/phone-capabilities.md#the-vault)
 - **Recordings.** The Sessions tab plays back what the agent did. Recordings stay on the phone unless you save one to your gallery. [Session playback](docs/phone-capabilities.md#session-playback)
-- **Settings.** Theme, 14 languages, retention, approval time, privacy switches and more. [Every setting](docs/phone-capabilities.md#settings-in-the-app)
+- **Settings.** Theme, 15 languages, retention, approval time, privacy switches and more. [Every setting](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ Only 7227 is open to your network. It accepts private addresses, and it is open 
 
 The phone is yours, so the guardrails run on the phone, where a misled model cannot approve them.
 
-- **You approve what matters.** Sends, purchases, deletions, installs, permission grants and account changes wait for your tap on the phone.
+- **You approve what matters.** Sends, purchases, deletions, installs, permission grants and account changes wait for your tap on the phone. Only you can lift that, for saved cards too, by turning on **Bypass permissions** in Settings. Then only apps set to Off stay blocked.
 - **You decide per app.** Under **Safeguard**, each app is Auto, Ask or Off, and an app you have not set follows a default you choose. Out of the box every app is Auto except authenticator apps, so set your bank, mail and messages to Off or Ask first if you want them kept out. An app set to Off or Ask can still show its notifications to the agent in the notification shade.
 - **Touch to pause.** Touch the screen and the agent waits until you choose **Resume agent**.
 - **Kill.** Tap **Kill** in the app or its notification, or press volume down three times fast. It ends the pairing and turns the service off.

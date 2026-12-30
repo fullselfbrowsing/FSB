@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "instagram.get_user_profile",
+  "origin": "https://www.instagram.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Instagram username without @"
+      }
+    },
+    "required": [
+      "username"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "instagram",
+    "action": "get_user_profile"
+  }
+}

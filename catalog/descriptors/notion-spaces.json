@@ -7,7 +7,7 @@
     "what notion workspaces do i have",
     "view my notion spaces"
   ],
-  "description": "List your Notion spaces (T1a /api/v3 RPC handler, read)",
+  "description": "List the Notion workspaces of the account that the selected tab uses. Returns the ID, name, icon, and plan of each workspace. Workspaces of other signed-in accounts are not included.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "backing": "handler",

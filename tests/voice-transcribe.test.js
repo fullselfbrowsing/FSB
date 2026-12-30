@@ -67,7 +67,6 @@ test('the free trial\'s own no is told from a failure that passes', () => {
   const NEXT = '2027-01-01T00:00:00.000Z';
   // Over, paused, a full day, not there: the trial cannot be used now, so another engine is the answer.
   assert.deepStrictEqual(read('trial_spent'), { ok: false, reason: 'trial', trial: 'trial_spent', resetsAt: null });
-  assert.deepStrictEqual(read('trial_expired'), { ok: false, reason: 'trial', trial: 'trial_expired', resetsAt: null });
   assert.deepStrictEqual(read('trial_paused', NEXT), { ok: false, reason: 'trial', trial: 'trial_paused', resetsAt: NEXT });
   assert.deepStrictEqual(read('new_id_limit', NEXT), { ok: false, reason: 'trial', trial: 'new_id_limit', resetsAt: NEXT });
   for (const reason of ['disabled', 'not_configured', 'not_found', 'upstream_auth', 'upstream_billing', 'unavailable_model']) {
@@ -92,8 +91,8 @@ test('the free trial\'s own no is told from a failure that passes', () => {
   assert.strictEqual(T.readReply(402, text, 'sk-or-secret').reason, 'billing', 'only the trial\'s server speaks for the trial');
   assert.strictEqual(T.readReply(402, text, 'sk-or-secret', 'openrouter').reason, 'billing');
   // A library in the way may keep no more than the error's message.
-  assert.deepStrictEqual(T.readReply(402, JSON.stringify({ ok: false, error: { message: 'fsb_trial:trial_expired Your trial has ended.' } }), TRIAL_ID, 'fsb'),
-    { ok: false, reason: 'trial', trial: 'trial_expired', resetsAt: null });
+  assert.deepStrictEqual(T.readReply(402, JSON.stringify({ ok: false, error: { message: 'fsb_trial:trial_spent Your trial has ended.' } }), TRIAL_ID, 'fsb'),
+    { ok: false, reason: 'trial', trial: 'trial_spent', resetsAt: null });
   // Something else answered in the server's place.
   assert.deepStrictEqual(T.readReply(404, '<html>not found</html>', TRIAL_ID, 'fsb'), { ok: false, reason: 'missing_model' });
   assert.deepStrictEqual(T.readReply(402, '{"ok":false,"reason":"made_up"}', TRIAL_ID, 'fsb'), { ok: false, reason: 'billing' });
@@ -258,9 +257,9 @@ test('a short, quiet word in a language nobody speaks here is dropped', () => {
 });
 
 test('a sentence that asks for nothing is told from one that does', () => {
-  for (const text of ['Okay.', 'Okay, thank you.', 'Thank you very much!', 'Alright, thank you very well.', 'Okay, sounds good, thanks for your help!', 'Oh, that’s great.', 'Wow.', 'Yes.', 'Yeah, yeah.', 'Hmm...', 'Mm-hmm.', 'I', 'Gracias.', "D'accord, merci.", 'Muito obrigado.', 'Alles klar, danke schön.',
+  for (const text of ['Okay.', 'Okay, thank you.', 'Thank you very much!', 'Alright, thank you very well.', 'Okay, sounds good, thanks for your help!', 'Oh, that’s great.', 'Wow.', 'Yes.', 'Yeah, yeah.', 'Hmm...', 'Mm-hmm.', 'I', 'Gracias.', "D'accord, merci.", 'Muito obrigado.', 'Alles klar, danke schön.', 'Greit, tusen takk for hjelpen.',
     'Спасибо большое!', 'Terima kasih.', 'Cảm ơn bạn.', 'شكرًا جزيلًا.', 'תודה רבה.', 'はい、ありがとうございます。', '네, 감사합니다.', '好的，谢谢。', '謝謝']) assert.strictEqual(T.isFiller(text), true, text);
-  for (const text of ['', '...', 'No.', 'Stop.', 'Goodbye.', 'Bye.', 'Okay, stop.', 'Thank you, goodbye.', 'Right, open it.', 'Thank you, now open YouTube.', 'Very good reviews only.', "That's fine, buy it.", 'Yes, the red one.', 'YouTube.', "I'm going to go.", 'もういい', '不要']) assert.strictEqual(T.isFiller(text), false, text);
+  for (const text of ['', '...', 'No.', 'Stop.', 'Goodbye.', 'Bye.', 'Okay, stop.', 'Thank you, goodbye.', 'Right, open it.', 'Thank you, now open YouTube.', 'Very good reviews only.', "That's fine, buy it.", 'Yes, the red one.', 'Nei.', 'Stopp.', 'Ha det bra.', 'Takk, åpne kalenderen.', 'YouTube.', "I'm going to go.", 'もういい', '不要']) assert.strictEqual(T.isFiller(text), false, text);
 });
 
 test('words that may still become a line of nothing wait for the next one', () => {

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "terraform.list_state_versions",
+  "origin": "https://app.terraform.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace_id": {
+        "type": "string"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "required": [
+      "workspace_id"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "terraform",
+    "action": "list_state_versions"
+  }
+}

@@ -65,6 +65,7 @@ const FAULTS = [
   { id: 'status-not-read', file: CORE, find: 'const m = /^\\s*(\\d{3})\\b/.exec(text) ||', replace: 'const m =' },
   { id: 'refusal-read-as-failure', file: CORE, find: "if (REFUSALS.test(String(message.rawStopReason || '')) || /prompt blocked/i.test(text)) return", replace: 'if (false) return' },
   { id: 'key-error-generic', file: CORE, find: "if (status === 401 || status === 403) return { failed: 'API key invalid", replace: "if (false) return { failed: 'API key invalid" },
+  { id: 'pause-at-first-call-not-settled', file: CORE, find: "if ((run.modelCalls || end.reason === 'trial_paused') &&", replace: 'if (run.modelCalls &&' },
   { id: 'rate-limit-generic', file: CORE, find: 'if (status === 429) return', replace: 'if (false) return' },
   { id: 'cap-not-raised', file: CORE, find: 'if (spent) run.outputCap = Math.min(run.outputCap * 2, LIMITS.outputCapMax);', replace: 'void 0;' },
   { id: 'raised-cap-kept', file: CORE, find: 'if (status === 400 && run.outputCap > run.settings.outputCap) {', replace: 'if (false) {' },
@@ -252,6 +253,10 @@ const FAULTS = [
   { id: 'back-left-to-chrome', file: EXECUTOR, find: "if (typeof globalThis.fsbStepThroughHistory === 'function') step =", replace: 'if (false) step =' },
   { id: 'no-page-before-taken-for-a-step', file: EXECUTOR, find: 'if (step.noEntry) {', replace: 'if (false) {' },
   { id: 'step-claimed-unseen', file: EXECUTOR, find: 'navigationTriggered: step.reported !== false,', replace: 'navigationTriggered: true,' },
+  // ---- a capability call the site or the network turned down ---------------------
+  { id: 'capability-failure-unexplained', file: TOOLS, find: "const why = name === 'invoke_capability' ? capabilityFailure(r) : '';", replace: "const why = '';" },
+  { id: 'capability-wait-unsaid', file: TOOLS, find: 'if (r.retryAfterMs > 0) parts.push(', replace: 'if (false) parts.push(' },
+  { id: 'capability-write-repeated-unchecked', file: TOOLS, find: 'if (failure.unsure) parts.push(', replace: 'if (false) parts.push(' },
   // ---- what a page read and the element list leave out ------------------------
   { id: 'read-note-dropped', file: TOOLS, find: "return noted(r, typeof r.text === 'string' ? r.text : '');", replace: "return typeof r.text === 'string' ? r.text : '';" },
   { id: 'snapshot-note-dropped', file: TOOLS, find: "return noted(r, r.snapshot || '');", replace: "return r.snapshot || '';" },

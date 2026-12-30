@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "discord.list_dms",
+  "origin": "https://discord.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "discord",
+    "action": "list_dms"
+  }
+}

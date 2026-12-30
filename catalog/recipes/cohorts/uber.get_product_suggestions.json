@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "uber.get_product_suggestions",
+  "origin": "https://www.uber.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "description": "Suggestion type. Defaults to DEFAULT.",
+        "type": "string",
+        "enum": [
+          "DEFAULT",
+          "CUSTOM"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "uber",
+    "action": "get_product_suggestions"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "glama.list_server_categories",
+  "origin": "https://glama.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "glama",
+    "action": "list_server_categories"
+  }
+}

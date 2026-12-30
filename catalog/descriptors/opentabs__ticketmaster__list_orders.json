@@ -8,7 +8,7 @@
     "see all my orders in ticketmaster",
     "show me my ticketmaster orders in ticketmaster"
   ],
-  "description": "List your Ticketmaster ticket orders. Optionally filter by status (upcoming, past, cancelled).",
+  "description": "List your Ticketmaster ticket orders, one row per event, so an order with several events repeats its ID. Optionally filter by status (upcoming, past, cancelled). total counts all matching rows, including those that limit leaves out.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

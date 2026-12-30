@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "whatsapp.list_messages",
+  "origin": "https://web.whatsapp.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "chat_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "WhatsApp chat ID"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of messages to return"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "chat_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "whatsapp",
+    "action": "list_messages"
+  }
+}

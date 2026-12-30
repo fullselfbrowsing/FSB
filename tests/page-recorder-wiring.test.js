@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -16,7 +17,7 @@ const bridge = read('extension/ws/mcp-bridge-client.js');
 // The autopilot loop: its core and its tool layer.
 const agentLoop = read('extension/ai/agent-loop-pi.js');
 const loopTools = read('extension/ai/loop-tools.js');
-const background = read('extension/background.js');
+const background = readWorkerSource();
 
 function functionBody(source, signature) {
   const start = source.indexOf(signature);
@@ -250,7 +251,7 @@ test('ticks wait for every cleanup stage without blocking other tabs', async () 
 });
 
 test('page reinjection does not replay a superseded running overlay', async () => {
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   const start = background.indexOf('async function sendSessionStatus(');
   const end = background.indexOf('function getMcpVisualSessionManager(', start);
   let resumeInjection;

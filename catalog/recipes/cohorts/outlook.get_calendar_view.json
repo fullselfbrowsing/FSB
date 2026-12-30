@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 3,
+  "id": "outlook.get_calendar_view",
+  "origin": "https://outlook.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "start": {
+        "type": "string",
+        "description": "Range start as ISO 8601"
+      },
+      "end": {
+        "type": "string",
+        "description": "Range end as ISO 8601"
+      },
+      "calendar_id": {
+        "type": "string",
+        "description": "Calendar ID"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum occurrences to return"
+      },
+      "time_zone": {
+        "type": "string",
+        "description": "Time zone for returned start/end times"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "start",
+      "end"
+    ]
+  },
+  "pageRead": {
+    "namespace": "outlook",
+    "action": "get_calendar_view"
+  }
+}

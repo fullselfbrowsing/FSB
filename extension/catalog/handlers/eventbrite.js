@@ -1,19 +1,27 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Eventbrite same-origin API READ head with guarded paid-registration write.
-   *
-   * Ports the reviewed Eventbrite GET rows from the preserved OpenTabs slice to
-   * T1a. Registering for an event can charge a saved payment method, so that row
-   * remains guarded fail-closed until live mutation-body UAT records the exact
-   * request shape.
-   */
+  // Eventbrite serves its v3 API on its own website under /api/v3, with the session of the page.
+  // Event and search data is public. Orders belong to the signed-in account.
+  // Eventbrite's own scripts send X-Requested-With on every call, so the reads do too.
 
   var ORIGIN = 'https://www.eventbrite.com';
   var SERVICE = 'www.eventbrite.com';
-  var API_BASE = ORIGIN + '/v3';
   var INT_LIMIT = 9007199254740991;
+
+  // Eventbrite compares each word of a city with the start of its own names, so "MI" also finds Mississippi
+  // while "TX" and "UK" find nothing.
+  var REGION_NAMES = {
+    __proto__: null, usa: 'United States', us: 'United States', uk: 'United Kingdom',
+    al: 'Alabama', ak: 'Alaska', az: 'Arizona', ar: 'Arkansas', ca: 'California', co: 'Colorado', ct: 'Connecticut',
+    de: 'Delaware', dc: 'District of Columbia', fl: 'Florida', ga: 'Georgia', hi: 'Hawaii', id: 'Idaho', il: 'Illinois',
+    in: 'Indiana', ia: 'Iowa', ks: 'Kansas', ky: 'Kentucky', la: 'Louisiana', me: 'Maine', md: 'Maryland',
+    ma: 'Massachusetts', mi: 'Michigan', mn: 'Minnesota', ms: 'Mississippi', mo: 'Missouri', mt: 'Montana',
+    ne: 'Nebraska', nv: 'Nevada', nh: 'New Hampshire', nj: 'New Jersey', nm: 'New Mexico', ny: 'New York',
+    nc: 'North Carolina', nd: 'North Dakota', oh: 'Ohio', ok: 'Oklahoma', or: 'Oregon', pa: 'Pennsylvania',
+    ri: 'Rhode Island', sc: 'South Carolina', sd: 'South Dakota', tn: 'Tennessee', tx: 'Texas', ut: 'Utah',
+    vt: 'Vermont', va: 'Virginia', wa: 'Washington', wv: 'West Virginia', wi: 'Wisconsin', wy: 'Wyoming'
+  };
 
   var SEARCH_PARAMS = schema({
     keyword: { type: 'string', minLength: 1, description: 'Event, organizer, or topic to search for' },
@@ -69,220 +77,295 @@
   function fallback(slug, reason) {
     return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
       slug: slug,
-      reason: reason || 'eventbrite-api-shape-mismatch',
+      reason: reason,
       fellBackToDom: true
     });
   }
 
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
+  // The page functions run in the selected tab, so they cannot use anything declared outside them.
+  async function readEventInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var id = kit.args.event_id;
+    var response = await kit.fetchJson('/api/v3/events/' + id + '/?expand=organizer,venue,ticket_classes',
+      { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    // A removed event must not count as a retired route.
+    if (response.status === 404 || response.status === 410) { return kit.failure('eventbrite-event-unavailable'); }
+    if (!response.success) { return response; }
+    var event = response.data;
+    if (!kit.isObject(event) || event.id !== id) { return kit.failure('eventbrite-event-id-mismatch'); }
+    if (!kit.isObject(event.name) || !event.name.text || !Array.isArray(event.ticket_classes)) {
+      return kit.failure('eventbrite-event-shape-mismatch');
     }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
 
-  function apiSpec(path, pairs) {
-    return {
-      url: API_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function responseData(result, slug) {
-    if (!result || result.success !== true) {
-      return { error: fallback(slug, 'eventbrite-api-request-failed') };
+    function amount(money) {
+      return money ? Number(money.major_value) : null;
     }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return { error: fallback(slug, 'eventbrite-api-http-error') };
+
+    return { success: true, status: response.status, data: { event: {
+      id: event.id,
+      name: event.name.text,
+      summary: event.summary,
+      url: event.url,
+      status: event.status,
+      // Organizers can hide a date that is not settled yet.
+      start: event.hide_start_date ? null : event.start,
+      end: event.hide_end_date ? null : event.end,
+      is_online: event.online_event,
+      is_free: event.is_free,
+      is_series: event.is_series,
+      currency: event.currency,
+      organizer: event.organizer && { id: event.organizer.id, name: event.organizer.name, url: event.organizer.url },
+      venue: event.venue && { name: event.venue.name, address: event.venue.address.localized_address_display },
+      ticket_types: event.ticket_classes.map(function (ticket) {
+        return {
+          id: ticket.id,
+          name: ticket.name,
+          description: ticket.description,
+          price: amount(ticket.cost),
+          fee: amount(ticket.fee),
+          tax: amount(ticket.tax),
+          is_free: ticket.free,
+          is_donation: ticket.donation,
+          status: ticket.on_sale_status
+        };
+      })
+    } } };
+  }
+
+  // Sends the request of Eventbrite's own search page.
+  async function searchEventsInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var search = request.search;
+    var token = kit.cookie('csrftoken');
+    if (!token) { return kit.failure('eventbrite-csrf-token-missing'); }
+
+    var place = null;
+    if (request.city.length) {
+      var found = await kit.fetchJson('/api/v3/destination/search/places/?q=' + encodeURIComponent(request.city.join(', ')),
+        { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      if (!found.success) { return found; }
+      if (!kit.isObject(found.data) || !Array.isArray(found.data.places)) { return kit.failure('eventbrite-places-shape-mismatch'); }
+      // The first suggestion can be another city: "york" gives New York, and "Kansas City, Kansas" the one in Missouri.
+      var wanted = request.city.map(function (part) { return part.toLowerCase(); });
+      var named = found.data.places.filter(function (item) {
+        var regions = item.subtitle.toLowerCase().split(', ');
+        return item.name.toLowerCase() === wanted[0]
+          && wanted.slice(1).every(function (region) { return regions.includes(region); });
+      });
+      place = named.find(function (item) { return item.place_type === 'locality'; }) || named[0];
+      if (!place) {
+        return kit.failure('eventbrite-city-not-found', undefined, { suggestions: found.data.places.map(placeName) });
+      }
+      search.places = [place.id];
     }
-    if (result.data === undefined || result.data === null) {
-      return { error: fallback(slug, 'eventbrite-api-empty') };
+
+    var response = await kit.fetchJson('/api/v3/destination/search/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': token },
+      body: JSON.stringify({
+        browse_surface: 'search',
+        event_search: search,
+        'expand.destination_event': ['primary_venue', 'ticket_availability', 'primary_organizer']
+      })
+    });
+    if (!response.success) { return response; }
+    var used = kit.isObject(response.data) && response.data.event_search;
+    var events = kit.isObject(response.data) && response.data.events;
+    if (!kit.isObject(used) || !kit.isObject(events) || !Array.isArray(events.results) || !kit.isObject(events.pagination)
+        || events.results.some(function (event) { return !event.id || !event.name; })) {
+      return kit.failure('eventbrite-search-shape-mismatch');
     }
-    return { data: result.data };
-  }
+    // The answer repeats the search it ran.
+    if (filters(used) !== filters(search)) { return kit.failure('eventbrite-search-changed'); }
 
-  function compactImage(raw) {
-    raw = isObject(raw) ? raw : {};
-    return {
-      id: str(raw.id),
-      url: str(raw.url),
-      width: num(raw.width),
-      height: num(raw.height)
-    };
-  }
-
-  function namedText(value) {
-    if (typeof value === 'string') { return value; }
-    if (isObject(value)) {
-      return str(value.text || value.html || value.name || value.display_name);
+    function placeName(item) {
+      return item.name + ', ' + item.subtitle;
     }
-    return '';
-  }
 
-  function mapVenue(raw) {
-    raw = isObject(raw) ? raw : {};
-    var address = isObject(raw.address) ? raw.address : {};
-    return {
-      id: str(raw.id),
-      name: str(raw.name),
-      address_1: str(address.address_1),
-      address_2: str(address.address_2),
-      city: str(address.city),
-      region: str(address.region),
-      postal_code: str(address.postal_code),
-      country: str(address.country),
-      latitude: str(address.latitude),
-      longitude: str(address.longitude)
-    };
-  }
-
-  function mapOrganizer(raw) {
-    raw = isObject(raw) ? raw : {};
-    return {
-      id: str(raw.id),
-      name: str(raw.name),
-      description: namedText(raw.description),
-      url: str(raw.url),
-      logo_url: raw.logo && raw.logo.url ? str(raw.logo.url) : ''
-    };
-  }
-
-  function mapTicketClass(raw) {
-    raw = isObject(raw) ? raw : {};
-    var cost = isObject(raw.cost) ? raw.cost : {};
-    return {
-      id: str(raw.id),
-      name: str(raw.name),
-      description: namedText(raw.description),
-      free: raw.free === true,
-      minimum_quantity: num(raw.minimum_quantity),
-      maximum_quantity: num(raw.maximum_quantity),
-      quantity_total: num(raw.quantity_total),
-      quantity_sold: num(raw.quantity_sold),
-      sales_start: str(raw.sales_start),
-      sales_end: str(raw.sales_end),
-      cost_display: str(cost.display),
-      cost_value: num(cost.value),
-      currency: str(cost.currency)
-    };
-  }
-
-  function mapEvent(raw) {
-    raw = isObject(raw) ? raw : {};
-    var start = isObject(raw.start) ? raw.start : {};
-    var end = isObject(raw.end) ? raw.end : {};
-    var logo = isObject(raw.logo) ? raw.logo : {};
-    return {
-      id: str(raw.id),
-      name: namedText(raw.name),
-      description: namedText(raw.description),
-      summary: str(raw.summary),
-      url: str(raw.url),
-      status: str(raw.status),
-      currency: str(raw.currency),
-      online_event: raw.online_event === true,
-      listed: raw.listed === true,
-      start_utc: str(start.utc),
-      start_local: str(start.local),
-      start_timezone: str(start.timezone),
-      end_utc: str(end.utc),
-      end_local: str(end.local),
-      end_timezone: str(end.timezone),
-      logo: compactImage(logo),
-      venue: mapVenue(raw.venue),
-      organizer: mapOrganizer(raw.organizer),
-      ticket_classes: list(raw.ticket_classes).map(mapTicketClass)
-    };
-  }
-
-  function mapOrder(raw) {
-    raw = isObject(raw) ? raw : {};
-    var costs = isObject(raw.costs) ? raw.costs : {};
-    return {
-      id: str(raw.id),
-      status: str(raw.status),
-      event_id: str(raw.event_id || (raw.event && raw.event.id)),
-      event_name: namedText(raw.event && raw.event.name),
-      created: str(raw.created),
-      changed: str(raw.changed),
-      email: str(raw.email),
-      first_name: str(raw.first_name),
-      last_name: str(raw.last_name),
-      quantity: num(raw.quantity),
-      total_display: str(costs.gross && costs.gross.display),
-      total_value: num(costs.gross && costs.gross.value),
-      currency: str(costs.gross && costs.gross.currency)
-    };
-  }
-
-  function mapPagination(raw) {
-    raw = isObject(raw) ? raw : {};
-    return {
-      object_count: num(raw.object_count),
-      page_number: num(raw.page_number),
-      page_size: num(raw.page_size),
-      page_count: num(raw.page_count),
-      has_more_items: raw.has_more_items === true,
-      continuation: str(raw.continuation)
-    };
-  }
-
-  async function callApi(slug, spec, ctx, mapper) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'eventbrite-execute-bound-spec-unavailable');
+    function filters(value) {
+      var range = value.date_range || {};
+      return JSON.stringify([value.q, value.places || [], range.from, range.to]);
     }
-    var res = await ctx.executeBoundSpec(spec, ctx.tabId);
-    var guarded = responseData(res, slug);
-    if (guarded.error) { return guarded.error; }
-    try {
-      var mapped = mapper(guarded.data);
-      if (!mapped) { return fallback(slug, 'eventbrite-api-shape-mismatch'); }
-      return { success: true, data: mapped };
-    } catch (_err) {
-      return fallback(slug, 'eventbrite-api-shape-mismatch');
+
+    function moment(date, time, timezone) {
+      return { local: date + 'T' + time, timezone: timezone };
     }
+
+    function amount(money) {
+      return money ? Number(money.major_value) : null;
+    }
+
+    return { success: true, status: response.status, data: {
+      events: events.results.map(function (event) {
+        var organizer = event.primary_organizer;
+        var venue = event.primary_venue;
+        var tickets = event.ticket_availability;
+        return {
+          id: event.id,
+          name: event.name,
+          summary: event.summary,
+          url: event.url,
+          start: event.hide_start_date ? null : moment(event.start_date, event.start_time, event.timezone),
+          end: event.hide_end_date ? null : moment(event.end_date, event.end_time, event.timezone),
+          is_online: event.is_online_event,
+          organizer: organizer && { id: organizer.id, name: organizer.name, url: organizer.url },
+          // The answer has no venue field for an online event.
+          venue: venue ? { name: venue.name, address: venue.address.localized_address_display } : null,
+          tickets: tickets && {
+            is_free: tickets.is_free,
+            is_sold_out: tickets.is_sold_out,
+            min_price: amount(tickets.minimum_ticket_price),
+            max_price: amount(tickets.maximum_ticket_price),
+            currency: tickets.minimum_ticket_price ? tickets.minimum_ticket_price.currency : null
+          }
+        };
+      }),
+      city: place && placeName(place),
+      truncated: events.pagination.page_number < events.pagination.page_count
+    } };
   }
 
-  function readHandler(slug, params, specForArgs, mapper) {
+  async function listOrdersInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var status = kit.args.status;
+    var limit = kit.args.limit || 50;
+    var maxPages = 5;
+
+    // Some pages name the account they were served to. Another tab can have changed the session since.
+    var user = {};
+    var script = kit.inlineScripts('window.__SERVER_DATA__ = ')[0];
+    if (script) {
+      var match = /window\.__SERVER_DATA__ = (\{.*\});?[ \t]*$/m.exec(script);
+      var state = match && kit.parseJson(match[1]);
+      if (!kit.isObject(state)) { return kit.failure('eventbrite-page-state-unreadable'); }
+      user = state.user || {};
+    }
+    if (user.isAuthenticated === false) { return kit.failure('eventbrite-signed-out', 'RECIPE_LOGGED_OUT'); }
+    if (user.isAuthenticated && !user.email) { return kit.failure('eventbrite-account-unknown'); }
+
+    async function readMine(path) {
+      var response = await kit.fetchJson('/api/v3/users/me/' + path,
+        { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': kit.cookie('csrftoken') } });
+      // Without a session, Eventbrite answers 403 for the account's own data.
+      if (response.status === 401 || response.status === 403) { return kit.failure('eventbrite-signed-out', 'RECIPE_LOGGED_OUT'); }
+      if (response.success && !kit.isObject(response.data)) { return kit.failure('eventbrite-account-shape-mismatch'); }
+      return response;
+    }
+
+    async function checkAccount() {
+      if (!user.email) { return { success: true }; }
+      var response = await readMine('');
+      if (!response.success) { return response; }
+      var same = Array.isArray(response.data.emails) && response.data.emails.some(function (entry) {
+        return String(entry.email).toLowerCase() === user.email.toLowerCase();
+      });
+      return same ? response : kit.failure('eventbrite-account-mismatch');
+    }
+
+    var account = await checkAccount();
+    if (!account.success) { return account; }
+
+    // The API filters by time only. A cancelled order stays in the list with its attendees cancelled, and
+    // Eventbrite calls an order without attendees inactive. A refund can be partial and leave the ticket valid.
+    function isCancelled(order) {
+      return order.event.status === 'canceled' || order.attendees.every(function (attendee) { return attendee.cancelled; });
+    }
+
+    var timeFilter = { upcoming: 'current_future', past: 'past' }[status] || 'all';
+    var orders = [];
+    var continuation = '';
+    var response;
+    for (var page = 0; page < maxPages && (page === 0 || continuation) && orders.length < limit; page++) {
+      response = await readMine('orders/?time_filter=' + timeFilter + '&expand=event,attendees'
+        + (continuation && '&continuation=' + encodeURIComponent(continuation)));
+      if (!response.success) { return response; }
+      var pagination = response.data.pagination;
+      if (!kit.isObject(pagination) || typeof pagination.has_more_items !== 'boolean' || !Array.isArray(response.data.orders)
+          || response.data.orders.some(function (order) {
+            return !order.id || !kit.isObject(order.event) || !kit.isObject(order.event.name) || !Array.isArray(order.attendees);
+          })) {
+        return kit.failure('eventbrite-orders-shape-mismatch');
+      }
+      orders = orders.concat(response.data.orders.filter(function (order) {
+        return !status || isCancelled(order) === (status === 'cancelled');
+      }));
+      continuation = pagination.has_more_items && pagination.continuation;
+    }
+    // The session can also change while the orders are read.
+    account = await checkAccount();
+    if (!account.success) { return account; }
+
+    return { success: true, status: response.status, data: {
+      orders: orders.slice(0, limit).map(function (order) {
+        var event = order.event;
+        var gross = order.costs && order.costs.gross;
+        return {
+          id: order.id,
+          status: order.status,
+          cancelled: isCancelled(order),
+          created: order.created,
+          event: {
+            id: event.id,
+            name: event.name.text,
+            url: event.url,
+            status: event.status,
+            start: event.hide_start_date ? null : event.start,
+            end: event.hide_end_date ? null : event.end,
+            is_online: event.online_event
+          },
+          ticket_count: order.attendees.length,
+          cancelled_ticket_count: order.attendees.filter(function (attendee) { return attendee.cancelled; }).length,
+          total: gross ? Number(gross.major_value) : null,
+          currency: gross ? gross.currency : null
+        };
+      }),
+      truncated: pagination.has_more_items || orders.length > limit
+    } };
+  }
+
+  function getEvent(args, ctx) {
+    if (!/^\d{1,20}$/.test(args.event_id)) { return ctx.failure('eventbrite-invalid-event-id', 'RECIPE_SCHEMA_INVALID'); }
+    return ctx.runInPage(readEventInPage, { args: args });
+  }
+
+  function isDate(value) {
+    var time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value) : NaN;
+    return !isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+  }
+
+  function searchEvents(args, ctx) {
+    var search = { q: args.keyword.trim(), dates: ['current_future'], page: 1, page_size: 20, dedup: true };
+    // The API needs both ends of a range.
+    var from = args.start_date || '1970-01-01';
+    var to = args.end_date || '9999-12-31';
+    if (!search.q || !isDate(from) || !isDate(to) || from > to) {
+      return ctx.failure('eventbrite-invalid-search', 'RECIPE_SCHEMA_INVALID');
+    }
+    // The search leaves out finished events. A day ends last at UTC-12.
+    if (to < new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10)) {
+      return ctx.failure('eventbrite-past-events-not-searchable', 'RECIPE_SCHEMA_INVALID');
+    }
+    var city = (args.city || '').split(',').map(function (part) { return part.trim(); }).filter(Boolean)
+      .map(function (part, index) { return index && REGION_NAMES[part.toLowerCase()] || part; });
+    if (args.start_date || args.end_date) { search.date_range = { from: from, to: to }; }
+    return ctx.runInPage(searchEventsInPage, { search: search, city: city });
+  }
+
+  function listOrders(args, ctx) {
+    return ctx.runInPage(listOrdersInPage, { args: args });
+  }
+
+  function pageRead(slug, params, requests, execute) {
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        var spec = specForArgs(args || {});
-        if (!spec) { return fallback(slug, 'eventbrite-required-input-missing'); }
-        return callApi(slug, spec, ctx, mapper);
+      boundRead: { requests: requests, execute: execute },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'eventbrite', action: slug.slice('eventbrite.'.length), args: args || {}
+        }, ctx.tabId);
       }
     };
   }
@@ -300,53 +383,17 @@
   }
 
   var handlers = {
-    'eventbrite.search_events': readHandler(
-      'eventbrite.search_events',
-      SEARCH_PARAMS,
-      function (args) {
-        return apiSpec('/events/search/', [
-          ['q', args.keyword],
-          ['location.address', args.city],
-          ['start_date.range_start', args.start_date],
-          ['start_date.range_end', args.end_date],
-          ['expand', 'venue,organizer,ticket_classes']
-        ]);
-      },
-      function (data) {
-        if (!isObject(data) || !Array.isArray(data.events)) { return null; }
-        return { events: data.events.map(mapEvent), pagination: mapPagination(data.pagination) };
-      }
-    ),
-    'eventbrite.get_event': readHandler(
-      'eventbrite.get_event',
-      EVENT_PARAMS,
-      function (args) {
-        if (!str(args.event_id)) { return null; }
-        return apiSpec('/events/' + encodeURIComponent(str(args.event_id)) + '/', [
-          ['expand', 'venue,organizer,ticket_classes']
-        ]);
-      },
-      function (data) {
-        var event = isObject(data.event) ? data.event : data;
-        if (!isObject(event) || !str(event.id)) { return null; }
-        return { event: mapEvent(event) };
-      }
-    ),
-    'eventbrite.list_orders': readHandler(
-      'eventbrite.list_orders',
-      ORDERS_PARAMS,
-      function (args) {
-        return apiSpec('/users/me/orders/', [
-          ['status', args.status],
-          ['page_size', args.limit],
-          ['expand', 'event']
-        ]);
-      },
-      function (data) {
-        if (!isObject(data) || !Array.isArray(data.orders)) { return null; }
-        return { orders: data.orders.map(mapOrder), pagination: mapPagination(data.pagination) };
-      }
-    ),
+    'eventbrite.search_events': pageRead('eventbrite.search_events', SEARCH_PARAMS, [
+      { method: 'GET', origin: ORIGIN, path: '/api/v3/destination/search/places/' },
+      { method: 'POST', origin: ORIGIN, path: '/api/v3/destination/search/', purpose: 'Runs the public event search of the Eventbrite search page' }
+    ], searchEvents),
+    'eventbrite.get_event': pageRead('eventbrite.get_event', EVENT_PARAMS, [
+      { method: 'GET', origin: ORIGIN, path: '/api/v3/events/*/' }
+    ], getEvent),
+    'eventbrite.list_orders': pageRead('eventbrite.list_orders', ORDERS_PARAMS, [
+      { method: 'GET', origin: ORIGIN, path: '/api/v3/users/me/' },
+      { method: 'GET', origin: ORIGIN, path: '/api/v3/users/me/orders/' }
+    ], listOrders),
     'eventbrite.register_for_event': guarded(
       'eventbrite.register_for_event',
       'write',

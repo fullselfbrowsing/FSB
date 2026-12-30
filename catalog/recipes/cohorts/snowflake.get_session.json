@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "snowflake.get_session",
+  "origin": "https://app.snowflake.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "snowflake",
+    "action": "get_session"
+  }
+}

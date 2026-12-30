@@ -22,7 +22,7 @@
  *     empty container of the EXPECTED kind (e.g. data:[] under expectedShape:'@') is
  *     a REAL empty outcome -> broken === false ("0 results passes"). Only a missing
  *     path / wrong-kind body (login-HTML, null where an object/array was expected)
- *     fails expectedShape -> RECIPE_EXPIRED ("login-HTML fails").
+ *     fails expectedShape -> RECIPE_RESPONSE_SHAPE_INVALID ("login-HTML fails").
  *   - T-32-PASS security passthrough (Pitfall 3): a dual-field RECIPE_ORIGIN_MISMATCH
  *     (and a RECIPE_CONSENT_REQUIRED) result classifies NOT broken -- a security
  *     rejection MUST NEVER be healed away as a rot.
@@ -138,13 +138,48 @@ const RECIPE_WITH_ITEMS_SHAPE = {
 // ===========================================================================
 console.log('\n--- (A) classifyRecipeBroken taxonomy (HEAL-04, RESEARCH Pattern 2 decision table) ---');
 
-// 4xx/5xx -> broken -> fallback.
-const v404 = classifyRecipeBroken({ success: true, status: 404 }, RECIPE_WITH_SHAPE);
-check(v404 && v404.broken === true,
-  'HEAL-04: success:true status:404 -> broken === true (HTTP 4xx -> fallback)');
-const v503 = classifyRecipeBroken({ success: true, status: 503 }, RECIPE_WITH_SHAPE);
-check(v503 && v503.broken === true,
-  'HEAL-04: success:true status:503 -> broken === true (HTTP 5xx -> fallback)');
+const httpCases = [
+  [400, 'RECIPE_BAD_INPUT', false],
+  [401, 'RECIPE_LOGGED_OUT', false],
+  [403, 'RECIPE_FORBIDDEN', false],
+  [404, 'RECIPE_HTTP_NOT_FOUND', false],
+  [408, 'RECIPE_TIMEOUT', false],
+  [410, 'RECIPE_ENDPOINT_RETIRED', true],
+  [422, 'RECIPE_BAD_INPUT', false],
+  [429, 'RECIPE_RATE_LIMITED', false],
+  [503, 'RECIPE_HTTP_5XX', false]
+];
+for (const [status, code, broken] of httpCases) {
+  const verdict = classifyRecipeBroken({ success: true, status }, RECIPE_WITH_SHAPE);
+  check(verdict.code === code && verdict.status === status && verdict.broken === broken,
+    'RUN-03: HTTP ' + status + ' maps to ' + code + ' with quarantine=' + broken);
+}
+const rateLimited = classifyRecipeBroken({
+  success: true, status: 429, headers: {'retry-after': '7', 'authorization': 'private'}, data: {private: true}
+}, RECIPE_WITH_SHAPE);
+check(rateLimited.retryAfterMs === 7_000 && !('headers' in rateLimited) && !('data' in rateLimited),
+  'RUN-03: normalize numeric Retry-After without retaining headers or the response body');
+const retryDate = new Date(Date.now() + 60_000).toUTCString();
+const unavailable = classifyRecipeBroken({ status: 503, headers: {'retry-after': retryDate} }, RECIPE_WITH_SHAPE);
+check(unavailable.retryAfterMs >= 58_000 && unavailable.retryAfterMs <= 60_000,
+  'RUN-03: normalize an HTTP date in Retry-After');
+const malformedRetry = classifyRecipeBroken({ status: 429, headers: {'retry-after': '1.5'} }, RECIPE_WITH_SHAPE);
+check(!Object.hasOwn(malformedRetry, 'retryAfterMs'), 'RUN-03: malformed retry timing stays absent');
+
+for (const [result, code] of [
+  [{success: false, failureKind: 'timeout'}, 'RECIPE_TIMEOUT'],
+  [{success: false, failureKind: 'network'}, 'RECIPE_NETWORK_ERROR'],
+  [{success: false, failureKind: 'origin'}, 'RECIPE_ORIGIN_MISMATCH'],
+  [{success: true, status: 200, bodyLimitExceeded: true}, 'RECIPE_RESPONSE_TOO_LARGE']
+]) {
+  const verdict = classifyRecipeBroken(result, RECIPE_WITH_SHAPE);
+  check(!verdict.broken && verdict.code === code, 'RUN-03: ' + code + ' does not quarantine the operation');
+}
+const projectionMiss = classifyRecipeBroken({
+  success: true, status: 200, projectionMiss: true, data: {raw: []}
+}, RECIPE_WITH_ITEMS_SHAPE);
+check(!projectionMiss.broken && projectionMiss.code === null,
+  'RUN-03: a projection miss can return bounded raw data without a false shape failure');
 
 // 302->login (redirected:true) -> logged-out -> surfaced verbatim, NOT healed.
 const vRedir = classifyRecipeBroken({ success: true, redirected: true, status: 200 }, RECIPE_WITH_SHAPE);
@@ -152,6 +187,9 @@ check(vRedir && vRedir.broken === false,
   'HEAL-04: success:true redirected:true -> broken === false (logged-out is surfaced, NOT healed)');
 check(vRedir && vRedir.code === 'RECIPE_LOGGED_OUT',
   "HEAL-04: a 302->login carries code 'RECIPE_LOGGED_OUT' (the load-bearing logged-out line, D-01)");
+const missingAuth = classifyRecipeBroken({ success: false, failureKind: 'auth' }, RECIPE_WITH_SHAPE);
+check(!missingAuth.broken && missingAuth.code === 'RECIPE_LOGGED_OUT',
+  'RUN-03: a missing local session reports login required without demoting the route');
 
 // 200 + valid shape + EMPTY set -> legitimate no-results -> RETURNED VERBATIM.
 // The load-bearing HEAL-04 "never mask a real no-results" line: data:[] under
@@ -161,46 +199,51 @@ const vEmpty = classifyRecipeBroken({ success: true, status: 200, data: [] }, RE
 check(vEmpty && vEmpty.broken === false,
   'HEAL-04: 0 results passes -- success:true status:200 data:[] under expectedShape "@" -> broken === false (a real empty outcome is NEVER masked)');
 
-// 200 but the body is login-HTML / wrong-kind that the expectedShape path fails ->
-// broken -> RECIPE_EXPIRED. The load-bearing "login-HTML fails" rot line.
+// An HTML login document from a JSON read is an invalid response shape.
 const vLoginHtml = classifyRecipeBroken(
   { success: true, status: 200, data: '<html>login</html>' },
   RECIPE_WITH_ITEMS_SHAPE
 );
-check(vLoginHtml && vLoginHtml.broken === true,
-  'HEAL-04: login-HTML fails -- success:true status:200 data:"<html>login</html>" under expectedShape "items" -> broken === true');
-check(vLoginHtml && vLoginHtml.code === 'RECIPE_EXPIRED',
-  "HEAL-04: a login-HTML / wrong-kind body that fails expectedShape carries code 'RECIPE_EXPIRED'");
+check(vLoginHtml && !vLoginHtml.broken && vLoginHtml.code === 'RECIPE_RESPONSE_SHAPE_INVALID',
+  'RUN-03: a login document is a shape failure and does not demote the recipe');
 
-// data:null where the expectedShape path needs a container -> broken -> RECIPE_EXPIRED.
+// data:null where the expectedShape path needs a container -> broken -> RECIPE_RESPONSE_SHAPE_INVALID.
 const vNullData = classifyRecipeBroken(
   { success: true, status: 200, data: null },
   RECIPE_WITH_ITEMS_SHAPE
 );
-check(vNullData && vNullData.broken === true && vNullData.code === 'RECIPE_EXPIRED',
-  "HEAL-04: success:true status:200 data:null under expectedShape 'items' -> broken === true (RECIPE_EXPIRED)");
+check(vNullData && vNullData.broken === true && vNullData.code === 'RECIPE_RESPONSE_SHAPE_INVALID',
+  "HEAL-04: success:true status:200 data:null under expectedShape 'items' -> broken === true (RECIPE_RESPONSE_SHAPE_INVALID)");
 
-// WR-01 (masking-as-success): a 200 with a login-HTML STRING body under the WEAKEST
-// expectedShape:'@' (the shape EVERY synthesized learned recipe carries) is a near-
-// certain 200 auth-wall, NOT a real result. Without the structural HTML sniff,
-// search(data,'@') returns the whole non-null string and the shape PASSES, surfacing
-// a rotted login page as a successful capability result. It MUST classify broken ->
-// RECIPE_EXPIRED so the DOM fallback fires instead of returning garbage as success.
+// A bundled recipe can meet the same reply when one ID has no record or the site lists an error.
+// That says nothing about the next call, so the operation stays available.
+const BUNDLED_WITH_ITEMS_SHAPE = Object.assign({}, RECIPE_WITH_ITEMS_SHAPE, { schemaVersion: 3 });
+for (const [result, what] of [
+  [{ success: true, status: 200, data: null }, 'a null record'],
+  [{ success: true, status: 200, data: { errors: ['Unknown ID'] } }, 'an errors list'],
+  [{ success: false, status: 200, responseShapeMismatch: true }, 'a refused response shape'],
+  [{ success: false, status: 200, responseShapeMismatch: true, responseJsonMissing: true }, 'a body that is not JSON']
+]) {
+  const verdict = classifyRecipeBroken(result, BUNDLED_WITH_ITEMS_SHAPE);
+  check(verdict.broken === false && verdict.code === 'RECIPE_RESPONSE_SHAPE_INVALID',
+    'HEAL-04: ' + what + ' from a bundled recipe is a typed shape failure without quarantine');
+}
+check(classifyRecipeBroken({ success: true, status: 410 }, BUNDLED_WITH_ITEMS_SHAPE).broken === true,
+  'HEAL-04: a retired endpoint still quarantines a bundled recipe');
+
+// A 200 response containing markup fails even the weakest shape assertion.
 const vHtmlAt = classifyRecipeBroken(
   { success: true, status: 200, redirected: false, data: '<html>login</html>' },
   RECIPE_WITH_SHAPE
 );
-check(vHtmlAt && vHtmlAt.broken === true,
-  'WR-01: success:true status:200 data:"<html>login</html>" under expectedShape "@" -> broken === true (auth-wall HTML body is NOT masked as success)');
-check(vHtmlAt && vHtmlAt.code === 'RECIPE_EXPIRED',
-  "WR-01: a 200 login-HTML body under expectedShape '@' carries code 'RECIPE_EXPIRED'");
-// A <!doctype html> shell (the common SPA-shell auth-wall form) is likewise broken.
+check(vHtmlAt && !vHtmlAt.broken && vHtmlAt.code === 'RECIPE_RESPONSE_SHAPE_INVALID',
+  'RUN-03: markup fails shape "@" while the route remains eligible');
 const vDoctypeAt = classifyRecipeBroken(
-  { success: true, status: 200, redirected: false, data: '<!DOCTYPE html><html><body>Sign in</body></html>' },
+  { success: true, status: 200, redirected: false, data: null, text: '<!DOCTYPE html><html><body>Sign in</body></html>' },
   RECIPE_WITH_SHAPE
 );
-check(vDoctypeAt && vDoctypeAt.broken === true && vDoctypeAt.code === 'RECIPE_EXPIRED',
-  'WR-01: a "<!DOCTYPE html>" SPA-shell body under expectedShape "@" -> broken === true (RECIPE_EXPIRED)');
+check(vDoctypeAt && !vDoctypeAt.broken && vDoctypeAt.code === 'RECIPE_RESPONSE_SHAPE_INVALID',
+  'RUN-03: a document in the text channel also fails shape "@" without quarantine');
 
 // WR-01 never-mask GUARD (the load-bearing inverse): the HTML sniff is STRUCTURE-ONLY
 // and must NEVER turn a real JSON outcome -- including an EMPTY one -- into a false
@@ -234,12 +277,9 @@ const vPlainStrAt = classifyRecipeBroken(
 check(vPlainStrAt && vPlainStrAt.broken === false,
   'WR-01 never-mask: a non-HTML string body ("ok") under expectedShape "@" -> broken === false (the sniff is narrow to HTML documents)');
 
-// fetch-failed (success:false, error) -> broken -> RECIPE_EXPIRED.
 const vFetchFail = classifyRecipeBroken({ success: false, error: 'no result from page fetch' }, RECIPE_WITH_SHAPE);
-check(vFetchFail && vFetchFail.broken === true,
-  "HEAL-04: success:false error:'no result from page fetch' -> broken === true (fetch-failed -> fallback)");
-check(vFetchFail && vFetchFail.code === 'RECIPE_EXPIRED',
-  "HEAL-04: a fetch-failed result carries code 'RECIPE_EXPIRED'");
+check(!vFetchFail.broken && vFetchFail.code === 'RECIPE_NETWORK_ERROR',
+  'RUN-03: a fetch without a usable result reports a network error and remains eligible');
 
 // A bare success with no expectedShape and a present body -> NOT broken.
 const vOk = classifyRecipeBroken({ success: true, status: 200, data: { ok: true } },
@@ -269,11 +309,9 @@ const vConsent = classifyRecipeBroken(
 check(vConsent && vConsent.broken === false,
   'T-32-PASS: RECIPE_CONSENT_REQUIRED passthrough (not broken) -- a consent rejection is NOT a rot and MUST NOT fall back');
 
-// A NON-typed failure (plain success:false, no RECIPE_* code) IS a rot -- this is
-// the discriminator that keeps the passthrough narrow to typed security codes only.
 const vPlainFail = classifyRecipeBroken({ success: false, error: 'executeScript failed: page threw' }, RECIPE_WITH_SHAPE);
-check(vPlainFail && vPlainFail.broken === true,
-  'T-32-PASS: a plain success:false WITHOUT a typed RECIPE_* code IS broken (the passthrough is narrow to typed security codes)');
+check(!vPlainFail.broken && vPlainFail.code === 'RECIPE_NETWORK_ERROR',
+  'RUN-03: an unclassified transport failure remains eligible for a later read');
 
 // ===========================================================================
 // (C) validateExpectedShape -- the conservative structural predicate (HEAL-02,
@@ -289,11 +327,11 @@ check(validateExpectedShape({ ok: true }, '@') === true,
   'HEAL-02: validateExpectedShape -- a present non-empty object under "@" passes');
 
 // A present EMPTY array/object of the EXPECTED kind passes (conservative D-06 --
-// "0 results" is shape-intact, never a false RECIPE_EXPIRED).
+// "0 results" is shape-intact, never a false RECIPE_RESPONSE_SHAPE_INVALID).
 check(validateExpectedShape([], '@') === true,
   'HEAL-02: validateExpectedShape -- a present empty array under "@" passes (conservative D-06: 0 results is shape-intact)');
 check(validateExpectedShape({ items: [] }, 'items') === true,
-  'HEAL-02: validateExpectedShape -- a present empty array at the expected path passes (never a false RECIPE_EXPIRED)');
+  'HEAL-02: validateExpectedShape -- a present empty array at the expected path passes (never a false RECIPE_RESPONSE_SHAPE_INVALID)');
 
 // A null / missing path / wrong-kind fails.
 check(validateExpectedShape(null, '@') === false,

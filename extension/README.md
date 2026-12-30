@@ -1,12 +1,12 @@
 # FSB Chrome Extension
 
-`extension/` is the unpacked Chrome extension package for FSB v1.1.0. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
+`extension/` is the unpacked Chrome extension package for FSB v1.2.0. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
 
 ## Give FSB a task
 
 Open any website and click FSB in the toolbar. Heads up, a bar at the bottom of the page, opens: type the task and press Enter. The bar turns into a small status pill while FSB works, and the answer opens in a card above it. Press the pill to add an instruction or to stop the task. The clock button lists your conversations, and the sliders button opens the control panel. Chrome keeps extensions off some pages, such as a new tab. There the toolbar icon opens the homepage of your default search engine with Heads up on it. To open the control panel there instead, turn off Advanced Settings → Automation Behavior → Toolbar Icon.
 
-A new install runs on Complimentary Credits, with no API key: DeepSeek V4.1 Flash for tasks and Whisper large v3 turbo for the mic, through FSB's server, with limited usage and for up to 30 days ([decision 0071](../design-system/decisions/0071-a-free-trial-is-the-default-provider.md)). API Configuration in the control panel shows what is left. To use another provider, choose it there, select a model, and test the connection. Hosted providers use your configured API key. LM Studio uses a reachable local model endpoint. Local CLI delegation has its own connection settings for Claude Code and Grok Build.
+A new install runs on Complimentary Credits, with no API key: DeepSeek V4.1 Flash for tasks and Whisper large v3 turbo for the mic, through FSB's server, with limited usage and no time limit ([decisions 0071](../design-system/decisions/0071-a-free-trial-is-the-default-provider.md) and [0086](../design-system/decisions/0086-complimentary-credits-have-no-time-limit.md)). API Configuration in the control panel shows what is left. To use another provider, choose it there, select a model, and test the connection. Hosted providers use your configured API key. LM Studio uses a reachable local model endpoint. Local CLI delegation has its own connection settings for Claude Code and Grok Build.
 
 The Safari build has Heads up too ([decision 0063](../design-system/decisions/0063-safari-gets-the-autopilot.md)). Its engine is always an API provider: local CLI delegation and `run_task` are Chrome's. Its mic hears through FSB's Mac app and writes the words with your own OpenRouter or OpenAI key, or with Complimentary Credits without one ([decision 0066](../design-system/decisions/0066-safaris-bar-gets-the-mic.md)). On a page where Safari keeps extensions off, the toolbar icon opens the homepage of the search engine you pick in Advanced Settings, or the control panel ([decision 0070](../design-system/decisions/0070-safari-names-its-engine-signs-in-in-a-tab-and-marks-the-title.md)). Either build runs MCP-only when its switch in `utils/platform-adapter.js` is set to `false` (`CHROME_BUILT_IN_AI`, `SAFARI_BUILT_IN_AI`): an agent you connect through the [MCP quick start](../mcp/README.md#quick-start) then drives the browser, the pill shows what it does, and the toolbar icon opens the control panel ([decision 0051](../design-system/decisions/0051-autopilot-back-on-in-chrome.md)).
 
@@ -39,6 +39,7 @@ Google Sheets capabilities reuse an already signed-in, agent-owned spreadsheet t
 |------|------|
 | `manifest.json` | MV3 manifest, permissions, entry points, and web-accessible resources. |
 | `background.js` | Service worker for sessions, model calls, MCP bridge handling, storage, and orchestration. |
+| `background/` | Parts of the service worker. `background.js` loads each one with a line of its own. |
 | `content/` | DOM analysis, action execution, messaging, lifecycle, visual feedback, and the bar. |
 | `ui/` | Control panel (including the Vault page), onboarding, the frames of the bar and of the credential sheet FSB shows on pages, and shared UI behavior. |
 | `ai/` | Provider integration, model discovery, tool registry, agent loop, transcripts, and state emitters. |

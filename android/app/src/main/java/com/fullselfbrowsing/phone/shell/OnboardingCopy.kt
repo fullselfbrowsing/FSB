@@ -3,7 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.R
 
 /**
- * The onboarding's words, as the owner's design of 2026-12-22 words them (D-21), in English and 13 more languages.
+ * The onboarding's words, as the owner's design of 2026-12-22 words them (D-21), in English and 14 more languages.
  * Every word is read through [words] from `strings.xml`. Names, numbers and indices come in as plain values, so this
  * object needs none of the flow's types. A headline's accent run is between asterisks, as [Hero] draws it.
  *
@@ -155,8 +155,8 @@ internal object OnboardingCopy {
     /** Under the title, and on Done under its button. */
     val VOICE_LEAD: String get() = words(R.string.onboarding_voice_lead)
 
-    /** The free trial's fact. [days] are the server's, and no amount is named. */
-    fun voiceTrial(days: Int): String = words(R.string.onboarding_voice_trial_text, Figures.grouped(days.toLong()))
+    /** The free trial's fact: usage is limited, and no amount is named. */
+    val VOICE_TRIAL: String get() = words(R.string.onboarding_voice_trial_text)
 
     /** The title over the line that says where the words go, which is the one under the switch in Settings. */
     val VOICE_WHERE_TITLE: String get() = words(R.string.onboarding_voice_where)

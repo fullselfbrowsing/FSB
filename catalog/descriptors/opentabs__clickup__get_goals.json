@@ -8,7 +8,7 @@
     "view one specific goals in clickup",
     "list workspace goals in clickup"
   ],
-  "description": "List all goals in a ClickUp workspace. Goals track high-level objectives and can contain key results. Returns goal name, description, completion percentage, and owner.",
+  "description": "List the goals in a ClickUp workspace, including goals inside goal folders. Archived goals are left out. Returns goal name, description, due date, completion percentage, number of key results, and the creator's user ID (owner_id).",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

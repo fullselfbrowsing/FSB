@@ -5,6 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const replayHelpers = require('../extension/utils/lattice-replay.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 function check(label, fn) {
@@ -451,13 +452,13 @@ async function main() {
     for (const none of [null, undefined, 'chrome://newtab/', 'about:blank', 'https://ada:pw@shop.example/', 'https://shop.example/cb?access_token=abc123']) {
       assert.equal(replayHelpers.recordableStartUrl(none), null, String(none));
     }
-    const background = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+    const background = readWorkerSource();
     const logger = fs.readFileSync(path.join(__dirname, '..', 'extension', 'utils', 'automation-logger.js'), 'utf8');
     assert.match(background, /startUrl: tabInfo\.url \|\| null,/);
     assert.match(logger, /startUrl: globalThis\.FsbLatticeReplay\?\.recordableStartUrl\?\.\(sessionData\.startUrl\) \|\| null,/);
   });
   check('live replay never uses Lattice rerunLive', () => {
-    const background = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+    const background = readWorkerSource();
     const host = fs.readFileSync(path.join(__dirname, '..', 'extension', 'offscreen', 'lattice-host.js'), 'utf8');
     assert.equal(/\brerunLive\b/.test(background + host), false);
   });

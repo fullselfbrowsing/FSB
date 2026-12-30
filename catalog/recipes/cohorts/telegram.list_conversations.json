@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.list_conversations",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "folder_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "list_conversations"
+  }
+}

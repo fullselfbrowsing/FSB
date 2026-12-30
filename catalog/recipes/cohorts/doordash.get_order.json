@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "doordash.get_order",
+  "origin": "https://www.doordash.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "order_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Order ID to look up"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "order_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "doordash",
+    "action": "get_order"
+  }
+}

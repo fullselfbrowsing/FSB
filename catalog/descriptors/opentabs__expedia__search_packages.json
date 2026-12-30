@@ -6,7 +6,7 @@
     "navigate to vacation packages search in expedia",
     "navigate to the expedia vacation packages search page for a flight + hotel bundle in expedia"
   ],
-  "description": "Navigate to the Expedia vacation packages search page for a flight + hotel bundle. Returns the search URL.",
+  "description": "Get a link to Expedia vacation package search results for a flight + hotel bundle with one room. Does not navigate and returns no packages or prices: open the returned search_url in the browser to see them.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

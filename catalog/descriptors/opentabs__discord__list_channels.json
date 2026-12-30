@@ -8,7 +8,7 @@
     "see all my channels in discord",
     "list channels in a server in discord"
   ],
-  "description": "List all channels in a Discord guild (server)",
+  "description": "List all channels in a Discord guild (server). The Discord web app (discord.com/app) must be open in the selected tab.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

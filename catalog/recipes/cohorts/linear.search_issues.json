@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.search_issues",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "team_key": {
+        "type": "string"
+      },
+      "assignee_name": {
+        "type": "string"
+      },
+      "state_name": {
+        "type": "string"
+      },
+      "label_name": {
+        "type": "string"
+      },
+      "project_name": {
+        "type": "string"
+      },
+      "priority": {
+        "type": "number"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of results to return"
+      },
+      "after": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListIssues",
+        "query": "query ListIssues($first: Int, $after: String, $filter: IssueFilter) { issues(first: $first, after: $after, filter: $filter, orderBy: updatedAt) { nodes { id identifier title description priority priorityLabel url createdAt updatedAt dueDate estimate state { name type } assignee { name displayName } team { key name } labels { nodes { name } } project { name } cycle { number } } pageInfo { hasNextPage endCursor } } }"
+      },
+      {
+        "operationName": "SearchIssues",
+        "query": "query SearchIssues($query: String!, $first: Int, $after: String, $filter: IssueFilter) { searchIssues(term: $query, first: $first, after: $after, filter: $filter) { nodes { id identifier title description priority priorityLabel url createdAt updatedAt dueDate estimate state { name type } assignee { name displayName } team { key name } labels { nodes { name } } project { name } cycle { number } } pageInfo { hasNextPage endCursor } totalCount } }"
+      }
+    ]
+  }
+}

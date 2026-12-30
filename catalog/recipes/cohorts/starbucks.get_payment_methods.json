@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.get_payment_methods",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/account/payment-method",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html,application/json"
+    }
+  },
+  "responseDecoder": "starbucks-html"
+}

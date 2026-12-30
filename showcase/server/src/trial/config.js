@@ -31,18 +31,31 @@ const DEFAULT_CHAT_MODEL = CONTRACT.CHAT_MODEL;
 const DEFAULT_SPEECH_MODEL = CONTRACT.SPEECH_MODEL;
 
 const DEFAULTS = Object.freeze({
-  // One trial: this much use, or this many days from its first call.
+  // One trial: this much use, however long it takes.
   usdPerId: CONTRACT.DEFAULT_LIMIT_USD,
-  days: CONTRACT.DEFAULT_DAYS,
   // Every trial together, per UTC month.
   monthlyUsdCap: 100,
+  // Every trial together, per UTC day, so a burst cannot use the month up in a
+  // day. Counted while the server runs; after a restart it starts from what the
+  // trials begun that day have used.
+  dailyUsdCap: 10,
   ipDailyNewIds: 3,
+  // New trials per UTC day from every network together. One IPv6 /48 may start a
+  // tenth of them (routes/trial.js, NEWCOMER_SHARE).
+  dailyNewIds: 500,
   chatRequestsPerMinute: 60,
   // Dictation asks for the words so far about every 0.7 s while someone speaks.
   speechRequestsPerMinute: 150,
   maxChatBytes: 2 * 1024 * 1024,
   // 40 s of 16 kHz 16-bit mono; the extension cuts a recording at 26 s.
   maxAudioBytes: 40 * CONTRACT.WAV_BYTES_PER_SECOND + CONTRACT.WAV_HEADER_BYTES,
+  // Request bodies held in memory at once, from the first byte of a body to the
+  // end of its call: this much for every call together, a third of it for one
+  // network. When it is full, a network that holds more gives up an upload that
+  // is still on its way. The machine has 256 MB.
+  maxInflightBytes: 24 * 1024 * 1024,
+  // The longest a request body may take to arrive.
+  bodyReadTimeoutMs: 60000,
   maxOutputTokens: 8192,
   maxContextTokens: 262144,
   maxConcurrency: 32,
@@ -66,11 +79,15 @@ const DEFAULTS = Object.freeze({
 // Numeric bounds. Out-of-range or unparsable values fall back to DEFAULTS.
 const LIMITS = Object.freeze({
   usdPerIdMax: 100,
-  daysMin: 1,
-  daysMax: 366,
   monthlyUsdCapMax: 100000,
   ipDailyNewIdsMin: 1,
   ipDailyNewIdsMax: 1000,
+  dailyNewIdsMin: 1,
+  dailyNewIdsMax: 10000000,
+  maxInflightBytesMin: 1024 * 1024,
+  maxInflightBytesMax: 1024 * 1024 * 1024,
+  bodyReadTimeoutMsMin: 1000,
+  bodyReadTimeoutMsMax: 300000,
   requestsPerMinuteMin: 1,
   requestsPerMinuteMax: 10000,
   maxChatBytesMin: 16 * 1024,
@@ -180,15 +197,20 @@ function loadTrialConfig(env, options) {
   const int = (name, key, min, max) => positiveSafeIntegerEnv(env, name, DEFAULTS[key], min, max);
   const numbers = {
     usdPerId: positiveFiniteEnv(env, 'TRIAL_USD_PER_ID', DEFAULTS.usdPerId, LIMITS.usdPerIdMax),
-    days: int('TRIAL_DAYS', 'days', LIMITS.daysMin, LIMITS.daysMax),
     monthlyUsdCap: positiveFiniteEnv(env, 'TRIAL_MONTHLY_USD_CAP', DEFAULTS.monthlyUsdCap, LIMITS.monthlyUsdCapMax),
+    dailyUsdCap: positiveFiniteEnv(env, 'TRIAL_DAILY_USD_CAP', DEFAULTS.dailyUsdCap, LIMITS.monthlyUsdCapMax),
     ipDailyNewIds: int('TRIAL_IP_DAILY_NEW_IDS', 'ipDailyNewIds', LIMITS.ipDailyNewIdsMin, LIMITS.ipDailyNewIdsMax),
+    dailyNewIds: int('TRIAL_DAILY_NEW_IDS', 'dailyNewIds', LIMITS.dailyNewIdsMin, LIMITS.dailyNewIdsMax),
     chatRequestsPerMinute: int('TRIAL_CHAT_REQUESTS_PER_MINUTE', 'chatRequestsPerMinute',
       LIMITS.requestsPerMinuteMin, LIMITS.requestsPerMinuteMax),
     speechRequestsPerMinute: int('TRIAL_SPEECH_REQUESTS_PER_MINUTE', 'speechRequestsPerMinute',
       LIMITS.requestsPerMinuteMin, LIMITS.requestsPerMinuteMax),
     maxChatBytes: int('TRIAL_MAX_CHAT_BYTES', 'maxChatBytes', LIMITS.maxChatBytesMin, LIMITS.maxChatBytesMax),
     maxAudioBytes: int('TRIAL_MAX_AUDIO_BYTES', 'maxAudioBytes', LIMITS.maxAudioBytesMin, LIMITS.maxAudioBytesMax),
+    maxInflightBytes: int('TRIAL_MAX_INFLIGHT_BYTES', 'maxInflightBytes',
+      LIMITS.maxInflightBytesMin, LIMITS.maxInflightBytesMax),
+    bodyReadTimeoutMs: int('TRIAL_BODY_READ_TIMEOUT_MS', 'bodyReadTimeoutMs',
+      LIMITS.bodyReadTimeoutMsMin, LIMITS.bodyReadTimeoutMsMax),
     maxOutputTokens: int('TRIAL_MAX_OUTPUT_TOKENS', 'maxOutputTokens', LIMITS.maxOutputTokensMin, LIMITS.maxOutputTokensMax),
     maxContextTokens: int('TRIAL_MAX_CONTEXT_TOKENS', 'maxContextTokens', LIMITS.maxContextTokensMin, LIMITS.maxContextTokensMax),
     maxConcurrency: int('TRIAL_MAX_CONCURRENCY', 'maxConcurrency', LIMITS.maxConcurrencyMin, LIMITS.maxConcurrencyMax),

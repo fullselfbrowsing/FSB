@@ -9,7 +9,7 @@
     "get plan json output in terraform",
     "get plan output as json in terraform"
   ],
-  "description": "Get the JSON-formatted output of a plan. Returns the planned resource changes in machine-readable format. The plan must be finished.",
+  "description": "Get the changes in a finished plan as JSON: resource changes, drift, deferred changes, and output changes. Sensitive values read \"(sensitive value)\". Variables, planned values, prior state, and configuration are not included.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

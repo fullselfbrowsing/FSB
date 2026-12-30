@@ -133,6 +133,15 @@ class AuditLogTest {
     }
 
     @Test
+    fun anActionThatRanUnaskedKeepsAWordOfItsOwn() {
+        // Quick task 261228-03e: neither the owner's yes nor an action that never needed one.
+        val log = log()
+        log.record("com.example.mail", "click", "send", AuditLog.BYPASSED, "ok")
+        assertEquals("bypassed", log.entries().single().consent)
+        assertEquals("bypassed", AuditLog(tmp.root, direct) { now }.entries().single().consent)
+    }
+
+    @Test
     fun aPromptNoOneAnsweredExportsAsTimeoutOrCancelledNotDeclined() {
         // Review IN-04: a timeout or a dropped socket is not the owner's no, and the export says which it was.
         val log = log()

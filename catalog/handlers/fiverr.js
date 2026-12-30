@@ -4,9 +4,8 @@
   /**
    * Fiverr same-origin marketplace/message READ head plus guarded messaging write.
    *
-   * Search, gig, seller, context, and inbox reads stay on first-party
-   * www.fiverr.com bound specs. The message-send write is registered but guarded
-   * fail-closed until live mutation-body UAT records and approves the request.
+   * Search, gig, seller, and inbox requests use the selected www.fiverr.com origin.
+   * Account context, conversations and draft previews use the account on the selected page.
    */
 
   var FIVERR_ORIGIN = 'https://www.fiverr.com';
@@ -217,13 +216,6 @@
     return resultText(await ctx.executeBoundSpec(spec, ctx.tabId), slug);
   }
 
-  async function executeJson(slug, spec, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return { error: fallback(slug, 'fiverr-execute-bound-spec-unavailable') };
-    }
-    return resultJson(await ctx.executeBoundSpec(spec, ctx.tabId), slug);
-  }
-
   function extractPerseusProps(text, slug) {
     var match = /<script[^>]*id=["']perseus-initial-props["'][^>]*>([\s\S]*?)<\/script>/i.exec(text || '');
     if (!match || !match[1]) { return { error: fallback(slug, 'fiverr-perseus-props-missing') }; }
@@ -234,40 +226,9 @@
     }
   }
 
-  function scriptObject(text, name) {
-    var escaped = String(name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    var patterns = [
-      new RegExp(escaped + '\\s*=\\s*(\\{[\\s\\S]*?\\});', 'i'),
-      new RegExp("[\"']" + escaped + "[\"']\\s*:\\s*(\\{[\\s\\S]*?\\})\\s*[,}]", 'i')
-    ];
-    for (var i = 0; i < patterns.length; i++) {
-      var match = patterns[i].exec(text || '');
-      if (!match || !match[1]) { continue; }
-      try { return JSON.parse(match[1]); } catch (_err) { /* keep scanning */ }
-    }
-    return null;
-  }
-
-  function extractInitialContext(text) {
-    var fiverrContext = scriptObject(text, 'initialData.FiverrContext') || scriptObject(text, 'FiverrContext') || {};
-    var activation = scriptObject(text, 'initialData.UserActivationMessage') || scriptObject(text, 'UserActivationMessage') || {};
-    var chat = scriptObject(text, 'initialData.FloatingChat') || scriptObject(text, 'FloatingChat') || {};
-    var userId = num(fiverrContext.userId);
-    return {
-      username: firstString([activation.username, chat.currentUsername, fiverrContext.username]),
-      user_id: userId,
-      currency: firstString([fiverrContext.currency, 'USD']),
-      country_code: firstString([fiverrContext.countryCode, fiverrContext.country_code]),
-      locale: firstString([fiverrContext.locale]),
-      is_pro: bool(fiverrContext.isPro),
-      authenticated: userId > 0
-    };
-  }
-
   function normalizeUsername(value) {
     var username = str(value).trim().replace(/^[@/]+/, '');
-    if (!username || username.indexOf('/') !== -1) { return ''; }
-    return username;
+    return /^(?=.*[A-Za-z0-9])[A-Za-z0-9._-]{1,50}$/.test(username) ? username : '';
   }
 
   function gigPath(value) {
@@ -386,7 +347,9 @@
       description: stripHtml(seller.description),
       rating: num(rating.score),
       ratings_count: num(rating.count),
-      approved_gigs_count: num(seller.approvedGigsCount)
+      approved_gigs_count: num(seller.approvedGigsCount),
+      // price_i is in US dollars. The page's own currency only names what it converts to.
+      gigs: list(data && data.gigsData).map(function (gig) { return mapGigSummary(gig, 'USD'); }).filter(Boolean)
     };
   }
 
@@ -410,7 +373,8 @@
       id: str(first([raw && raw.id])),
       sender: firstString([raw && raw.sender]),
       recipient: firstString([raw && raw.recipient]),
-      body: stripHtml(firstString([raw && raw.bodyUnformatted, raw && raw.body])),
+      // Fiverr's own chat shows either field as plain text, so "<", ">" and line breaks are part of the message.
+      body: firstString([raw && raw.bodyUnformatted, raw && raw.body]),
       created_at: str(first([raw && raw.createdAt])),
       type: firstString([raw && raw.type]),
       attachment_count: list(raw && raw.attachments).length
@@ -422,10 +386,164 @@
       username: firstString([raw && raw.username]),
       display_name: firstString([raw && raw.displayName, raw && raw.username]),
       conversation_id: firstString([raw && raw.conversationId]),
-      unread_count: num(raw && raw.unreadCount),
+      unread_count: Number.isInteger(raw && raw.unreadCount) ? raw.unreadCount : null,
       last_page: bool(raw && raw.lastPage),
-      messages: list(raw && raw.messages).map(mapMessage)
+      // Fiverr sends the newest message first.
+      messages: list(raw && raw.messages).map(mapMessage).sort(function (a, b) { return num(a.created_at) - num(b.created_at); })
     };
+  }
+
+  // The page functions run in the selected page, so they use nothing declared outside them.
+  async function readSellerInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const path = '/' + kit.args.username;
+    // Seller names share the top level with Fiverr's own pages, and opening /logout signs the user out.
+    // Every page lists those routes, some with optional parts: "/logout(.:format)", "/mfa(/:stage_id)(.:format)".
+    const routes = kit.parseJson(kit.inlineScripts('"seller_page":"/:username"')[0]);
+    if (!kit.isObject(routes)) { return kit.failure('fiverr-page-routes-missing'); }
+    const isFiverrPage = Object.values(routes).some(function (route) {
+      const name = String(route).split('(')[0].toLowerCase();
+      return name === path.toLowerCase() || (name !== route && path.toLowerCase().startsWith(name + '.'));
+    });
+    if (isFiverrPage) { return kit.failure('fiverr-reserved-username', 'RECIPE_SCHEMA_INVALID'); }
+
+    const page = await kit.fetchText(path, { headers: { Accept: 'text/html' } });
+    // The page is public, so a refusal is Fiverr's bot check and not a missing sign-in.
+    if (page.status === 403) { return kit.failure('fiverr-verification-required'); }
+    if (page.redirected || page.status === 404 || page.status === 410) { return kit.failure('fiverr-seller-not-found'); }
+    if (!page.success) { return page; }
+    const island = /<script[^>]*\bid=["']perseus-initial-props["'][^>]*>([\s\S]*?)<\/script>/i.exec(page.text);
+    const props = island && kit.parseJson(island[1]);
+    if (!kit.isObject(props)) { return kit.failure('fiverr-seller-page-data-missing'); }
+    // For an unknown name Fiverr can also answer with its home page.
+    const name = props.seller?.user?.name;
+    if (!name) { return kit.failure('fiverr-seller-not-found'); }
+    if (('/' + name).toLowerCase() !== path.toLowerCase()) { return kit.failure('fiverr-seller-mismatch'); }
+    return { success: true, status: page.status, data: { seller: props.seller, gigsData: props.gigsData } };
+  }
+
+  async function readConversationInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+
+    // Each block of page state is the last assignment of its own inline script.
+    function pageState(name) {
+      const marker = 'window.initialData.' + name + ' = ';
+      const script = kit.inlineScripts(marker)[0];
+      return script && kit.parseJson(script.slice(script.indexOf(marker) + marker.length).trim().replace(/;$/, ''));
+    }
+
+    function lower(value) { return String(value || '').toLowerCase(); }
+
+    const context = pageState('FiverrContext');
+    if (!kit.isObject(context)) { return kit.failure('fiverr-page-state-missing'); }
+    if (!(Number(context.userId) > 0)) { return kit.failure('fiverr-signed-out', 'RECIPE_LOGGED_OUT'); }
+    const account = lower(pageState('UserActivationMessage')?.username || pageState('FloatingChat')?.currentUsername);
+    if (!account) { return kit.failure('fiverr-account-name-missing'); }
+
+    const username = lower(kit.args.username);
+    const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+    const contacts = await kit.fetchJson('/inbox/contacts', { headers: headers });
+    if (!contacts.success) { return contacts; }
+    if (!Array.isArray(contacts.data)) { return kit.failure('fiverr-conversations-shape-mismatch'); }
+    const thread = await kit.fetchJson('/inbox/contacts/' + kit.args.username + '/conversation', { headers: headers });
+    if (thread.status === 404 || thread.status === 410) { return kit.failure('fiverr-conversation-missing'); }
+    if (!thread.success) { return thread; }
+    const conversation = thread.data;
+    if (!conversation?.conversationId) { return kit.failure('fiverr-conversation-missing'); }
+    if (!Array.isArray(conversation.messages) || !conversation.messages.every(kit.isObject)) {
+      return kit.failure('fiverr-conversation-shape-mismatch');
+    }
+    // The cookies can belong to an account that signed in after this page loaded. Only a message shows whose thread this is.
+    const contact = contacts.data.find(function (row) { return lower(row?.username) === username; });
+    const isOwnThread = conversation.messages.some(function (message) {
+      return (lower(message.sender) === account && lower(message.recipient) === username)
+        || (lower(message.sender) === username && lower(message.recipient) === account);
+    });
+    if (!isOwnThread || (contact?.conversationId && contact.conversationId !== conversation.conversationId)) {
+      return kit.failure('fiverr-conversation-mismatch');
+    }
+    return { success: true, status: thread.status, data: {
+      username: contact?.username || kit.args.username, displayName: contact?.displayName, unreadCount: contact?.unreadCount,
+      conversationId: conversation.conversationId, lastPage: conversation.lastPage, messages: conversation.messages
+    } };
+  }
+
+  async function readSeller(args, ctx) {
+    var username = normalizeUsername(args.username);
+    if (!username) { return ctx.failure('fiverr-invalid-username', 'RECIPE_SCHEMA_INVALID'); }
+    var result = await ctx.runInPage(readSellerInPage, { args: { username: username } });
+    return result.success ? { success: true, status: result.status, data: { seller: mapSellerProfile(result.data) } } : result;
+  }
+
+  async function readConversation(args, ctx) {
+    var username = normalizeUsername(args.username);
+    if (!username) { return ctx.failure('fiverr-invalid-username', 'RECIPE_SCHEMA_INVALID'); }
+    var result = await ctx.runInPage(readConversationInPage, { args: { username: username } });
+    return result.success ? { success: true, status: result.status, data: { conversation: mapConversation(result.data) } } : result;
+  }
+
+  var searchGigsSlug = 'fiverr.search_gigs';
+  var searchGigsRead = {
+    endpoint: '/search/gigs',
+    headers: { Accept: 'text/html' },
+    query: { query: '{{query}}', page: '{{page}}' },
+    bind(args) {
+      var query = str(args.query).trim();
+      if (!query) { return null; }
+      return htmlSpec(searchGigsRead.endpoint, [
+        ['query', query],
+        ['page', boundedInt(args.page, 1, 1, INT_LIMIT)]
+      ]);
+    },
+    decode(result, args) {
+      var got = resultText(result, searchGigsSlug);
+      if (got.error) { return got.error; }
+      var props = extractPerseusProps(got.text, searchGigsSlug);
+      if (props.error) { return props.error; }
+      var gigs = props.data && props.data.listings && props.data.listings[0] && props.data.listings[0].gigs;
+      if (!Array.isArray(gigs)) { return fallback(searchGigsSlug, 'fiverr-search-gigs-shape-mismatch'); }
+      var currency = props.data && props.data.currency && props.data.currency.name || 'USD';
+      return {
+        success: true,
+        data: {
+          gigs: gigs.map(function(g) { return mapGigSummary(g, currency); }).filter(Boolean),
+          total_found: num(props.data && props.data.rawListingData && props.data.rawListingData.num_found) || gigs.length,
+          has_more: bool(props.data && props.data.rawListingData && props.data.rawListingData.has_more),
+          page: boundedInt(args.page, 1, 1, INT_LIMIT)
+        }
+      };
+    }
+  };
+
+  var listConversationsSlug = 'fiverr.list_conversations';
+  var listConversationsRead = {
+    endpoint: '/inbox/contacts',
+    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    query: {},
+    bind() {
+      return jsonSpec(listConversationsRead.endpoint);
+    },
+    decode(result) {
+      var got = resultJson(result, listConversationsSlug);
+      if (got.error) { return got.error; }
+      if (!Array.isArray(got.data)) {
+        return fallback(listConversationsSlug, 'fiverr-conversations-shape-mismatch');
+      }
+      return { success: true, data: { conversations: got.data.map(mapConversationSummary) } };
+    }
+  };
+
+  function makeStorefrontHandler(slug, params, read, invalidReason) {
+    var handler = makeHandler(slug, params, 'read', async function (args, ctx) {
+      var spec = read.bind(args);
+      if (!spec) { return fallback(slug, invalidReason); }
+      if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+        return fallback(slug, 'fiverr-execute-bound-spec-unavailable');
+      }
+      return read.decode(await ctx.executeBoundSpec(spec, ctx.tabId), args);
+    });
+    handler.storefrontRead = read;
+    return handler;
   }
 
   function makeHandler(slug, params, sideEffectClass, handle) {
@@ -446,62 +564,28 @@
     });
   }
 
+  function selectedPageRead(action, params) {
+    var slug = 'fiverr.' + action;
+    return makeHandler(slug, params, 'read', async function (args, ctx) {
+      if (typeof ctx?.executeBoundPageRead !== 'function') {
+        return fallback(slug, 'fiverr-page-read-primitive-unavailable');
+      }
+      return ctx.executeBoundPageRead({ origin: FIVERR_ORIGIN, namespace: 'fiverr', action: action, args: args }, ctx.tabId);
+    });
+  }
+
+  function boundPageRead(action, params, paths, execute) {
+    var handler = selectedPageRead(action, params);
+    handler.boundRead = {
+      requests: paths.map(function (path) { return { method: 'GET', origin: FIVERR_ORIGIN, path: path }; }),
+      execute: execute
+    };
+    return handler;
+  }
+
   var handlers = {
-    'fiverr.get_current_page_context': makeHandler(
-      'fiverr.get_current_page_context',
-      EMPTY_PARAMS,
-      'read',
-      async function (_args, ctx) {
-        var got = await executeHtml('fiverr.get_current_page_context', htmlSpec('/'), ctx);
-        if (got.error) { return got.error; }
-        var account = extractInitialContext(got.text);
-        if (!account.authenticated) {
-          return fallback('fiverr.get_current_page_context', 'fiverr-auth-context-missing');
-        }
-        return {
-          success: true,
-          data: {
-            username: account.username,
-            user_id: account.user_id,
-            currency: account.currency,
-            country_code: account.country_code,
-            locale: account.locale,
-            is_pro: account.is_pro,
-            current_url: firstString([ctx && ctx.url, FIVERR_ORIGIN + '/']),
-            page_title: firstString([ctx && ctx.title])
-          }
-        };
-      }
-    ),
-    'fiverr.search_gigs': makeHandler(
-      'fiverr.search_gigs',
-      SEARCH_PARAMS,
-      'read',
-      async function (args, ctx) {
-        var query = str(args.query).trim();
-        if (!query) { return fallback('fiverr.search_gigs', 'fiverr-invalid-query'); }
-        var page = boundedInt(args.page, 1, 1, INT_LIMIT);
-        var got = await executeHtml('fiverr.search_gigs', htmlSpec('/search/gigs', [
-          ['query', query],
-          ['page', page]
-        ]), ctx);
-        if (got.error) { return got.error; }
-        var props = extractPerseusProps(got.text, 'fiverr.search_gigs');
-        if (props.error) { return props.error; }
-        var gigs = props.data && props.data.listings && props.data.listings[0] && props.data.listings[0].gigs;
-        if (!Array.isArray(gigs)) { return fallback('fiverr.search_gigs', 'fiverr-search-gigs-shape-mismatch'); }
-        var currency = props.data && props.data.currency && props.data.currency.name || 'USD';
-        return {
-          success: true,
-          data: {
-            gigs: gigs.map(function(g) { return mapGigSummary(g, currency); }).filter(Boolean),
-            total_found: num(props.data && props.data.rawListingData && props.data.rawListingData.num_found) || gigs.length,
-            has_more: bool(props.data && props.data.rawListingData && props.data.rawListingData.has_more),
-            page: page
-          }
-        };
-      }
-    ),
+    'fiverr.get_current_page_context': selectedPageRead('get_current_page_context', EMPTY_PARAMS),
+    'fiverr.search_gigs': makeStorefrontHandler(searchGigsSlug, SEARCH_PARAMS, searchGigsRead, 'fiverr-invalid-query'),
     'fiverr.get_gig_details': makeHandler(
       'fiverr.get_gig_details',
       GIG_PARAMS,
@@ -519,81 +603,11 @@
         return { success: true, data: { gig: mapGigDetail(props.data) } };
       }
     ),
-    'fiverr.get_seller_profile': makeHandler(
-      'fiverr.get_seller_profile',
-      USERNAME_PARAMS,
-      'read',
-      async function (args, ctx) {
-        var username = normalizeUsername(args.username);
-        if (!username) { return fallback('fiverr.get_seller_profile', 'fiverr-invalid-username'); }
-        var got = await executeHtml('fiverr.get_seller_profile', htmlSpec('/' + encodeURIComponent(username)), ctx);
-        if (got.error) { return got.error; }
-        var props = extractPerseusProps(got.text, 'fiverr.get_seller_profile');
-        if (props.error) { return props.error; }
-        if (!props.data || !props.data.seller || !props.data.seller.user || !props.data.seller.user.name) {
-          return fallback('fiverr.get_seller_profile', 'fiverr-seller-profile-shape-mismatch');
-        }
-        return { success: true, data: { seller: mapSellerProfile(props.data) } };
-      }
-    ),
-    'fiverr.list_conversations': makeHandler(
-      'fiverr.list_conversations',
-      EMPTY_PARAMS,
-      'read',
-      async function (_args, ctx) {
-        var got = await executeJson('fiverr.list_conversations', jsonSpec('/inbox/contacts'), ctx);
-        if (got.error) { return got.error; }
-        if (!Array.isArray(got.data)) { return fallback('fiverr.list_conversations', 'fiverr-conversations-shape-mismatch'); }
-        return {
-          success: true,
-          data: { conversations: got.data.map(mapConversationSummary) }
-        };
-      }
-    ),
-    'fiverr.get_conversation': makeHandler(
-      'fiverr.get_conversation',
-      USERNAME_PARAMS,
-      'read',
-      async function (args, ctx) {
-        var username = normalizeUsername(args.username);
-        if (!username) { return fallback('fiverr.get_conversation', 'fiverr-invalid-username'); }
-        var got = await executeJson(
-          'fiverr.get_conversation',
-          jsonSpec('/inbox/contacts/' + encodeURIComponent(username)),
-          ctx
-        );
-        if (got.error) { return got.error; }
-        if (!isObject(got.data) || !got.data.conversationId) {
-          return fallback('fiverr.get_conversation', 'fiverr-conversation-shape-mismatch');
-        }
-        return { success: true, data: { conversation: mapConversation(got.data) } };
-      }
-    ),
-    'fiverr.draft_message': makeHandler(
-      'fiverr.draft_message',
-      DRAFT_PARAMS,
-      'read',
-      async function (args, ctx) {
-        var recipient = normalizeUsername(args.recipient_username);
-        var body = str(args.body).trim();
-        if (!recipient) { return fallback('fiverr.draft_message', 'fiverr-invalid-recipient'); }
-        if (!body) { return fallback('fiverr.draft_message', 'fiverr-empty-body'); }
-        var got = await executeHtml('fiverr.draft_message', htmlSpec('/'), ctx);
-        if (got.error) { return got.error; }
-        var account = extractInitialContext(got.text);
-        if (!account.authenticated) { return fallback('fiverr.draft_message', 'fiverr-auth-context-missing'); }
-        return {
-          success: true,
-          data: {
-            from: account.username,
-            recipient_username: recipient,
-            body: body,
-            char_count: body.length,
-            ready_to_send: recipient.length > 0 && body.length > 0
-          }
-        };
-      }
-    ),
+    'fiverr.get_seller_profile': boundPageRead('get_seller_profile', USERNAME_PARAMS, ['/*'], readSeller),
+    'fiverr.list_conversations': makeStorefrontHandler(listConversationsSlug, EMPTY_PARAMS, listConversationsRead),
+    'fiverr.get_conversation': boundPageRead('get_conversation', USERNAME_PARAMS,
+      ['/inbox/contacts', '/inbox/contacts/*/conversation'], readConversation),
+    'fiverr.draft_message': selectedPageRead('draft_message', DRAFT_PARAMS),
     'fiverr.send_message': guarded('fiverr.send_message', SEND_PARAMS, 'unverified-fiverr-send-message-mutation')
   };
 

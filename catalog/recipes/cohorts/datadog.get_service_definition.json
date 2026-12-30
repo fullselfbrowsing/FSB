@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_service_definition",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v2/services/definitions/{{service_name}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "service_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Service name"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "service_name"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+}

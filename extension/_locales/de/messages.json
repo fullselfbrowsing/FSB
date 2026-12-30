@@ -207,18 +207,12 @@
     "message": "Automatisch nutzt Whisper large v3 turbo über deinen OpenRouter-Schlüssel oder das Sprachmodell von OpenAI über deinen OpenAI-Schlüssel. Ohne Schlüssel nutzt es dein Gratis-Guthaben, solange es reicht, und danach die Spracherkennung deines Browsers."
   },
   "panel_voice_trial_active": {
-    "message": "Das Mikrofon nutzt jetzt dein Gratis-Guthaben: $LEFT$ übrig, bis $DATE$.",
+    "message": "Das Mikrofon nutzt jetzt dein Gratis-Guthaben: $LEFT$ übrig.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "Das Mikrofon nutzt jetzt dein Gratis-Guthaben. Es startet mit der ersten Nutzung."
   },
   "panel_1a5481a21d": {
     "message": "Dein eigener Schlüssel (OpenRouter oder OpenAI)"
@@ -230,12 +224,7 @@
     "message": "Gratis-Guthaben"
   },
   "panel_trial_terms": {
-    "message": "Das Gratis-Guthaben ist begrenzt und läuft innerhalb von $DAYS$ Tagen ab.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Das Gratis-Guthaben ist begrenzt. Wenn es aufgebraucht ist, füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
   },
   "panel_trial_meter": {
     "message": "Verbleibendes Gratis-Guthaben"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "Mit Gratis-Guthaben gehen deine Anweisungen, die Seiteninhalte, die eine Aufgabe braucht, und deine Sprachaufnahmen über den Server von FSB an OpenRouter. FSB speichert nichts davon, nur wie viel Guthaben verbraucht ist. Mit deinem eigenen Schlüssel gehen sie direkt von deinem Browser an den Anbieter."
   },
-  "panel_trial_new": {
-    "message": "$LEFT$ und $DAYS$ übrig. Dein Guthaben startet mit der ersten Nutzung.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "$LEFT$ und $DAYS$ übrig, bis $DATE$.",
+    "message": "$LEFT$ übrig.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Dein Gratis-Guthaben ist aufgebraucht. Wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
   },
-  "panel_trial_expired": {
-    "message": "Dein Gratis-Guthaben ist abgelaufen. Wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
-  },
   "panel_trial_paused": {
-    "message": "Gratis-Guthaben ist bis $DATE$ pausiert: FSB hat für diesen Monat alles vergeben, was möglich ist. Um jetzt weiterzumachen, wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu.",
+    "message": "$LEFT$ übrig. Gratis-Guthaben ist vorübergehend pausiert. Um jetzt weiterzumachen, wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +934,14 @@
   "panel_6e133ee86d": {
     "message": "Vorgabe für neue Websites"
   },
-  "panel_9693a6dbf3": {
-    "message": "Finanz- und Behördendienste sind unabhängig von dieser Einstellung immer gesperrt. Ausgeliefert als Automatisch; auf Aus stellen, um die strenge Einwilligung wiederherzustellen."
+  "panel_a4a0956a58": {
+    "message": "Auf Finanz- und Behördenwebsites, die FSB erkennt, brauchen API-Aufrufe, die etwas ändern, zusätzlich deine Zustimmung. Einige wenige Dienste sind immer gesperrt. Automatisch ist die Vorgabe; wähle Aus, um jede Website selbst zu aktivieren."
   },
   "panel_01914d2038": {
     "message": "Einwilligung je Ursprung"
   },
-  "panel_96db3ff001": {
-    "message": "Jede Website folgt der Vorgabe oben, außer du überschreibst sie hier. Stelle eine Website auf Aus, damit FSB dort nicht mehr handelt."
+  "panel_8c11a35305": {
+    "message": "Jede Website folgt der Vorgabe oben, außer du überschreibst sie hier. Stelle eine Website auf Aus, damit FSB ihre API nicht mehr aufruft. FSB kann auf ihren Seiten weiterhin klicken und sie lesen."
   },
   "panel_48cfb671aa": {
     "message": "Noch keine Websites. Jede Website, auf der FSB handelt, erscheint hier, damit du sie auf Aus stellen kannst. Neue Websites folgen der Vorgabe oben."
@@ -2824,7 +2793,7 @@
     "message": "Der Name auf chrome://extensions folgt der Browsersprache."
   },
   "lang_auto_hint": {
-    "message": "FSB folgt deiner Sprachliste in Chrome. Wähle hier eine Sprache, um sie zu überschreiben."
+    "message": "FSB folgt der Sprachliste deines Browsers. Wähle hier eine Sprache, um sie zu überschreiben."
   },
   "copy_89858f87f6": {
     "message": "Anmeldung erforderlich"
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "Dein Gratis-Guthaben ist aufgebraucht. Füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
   },
-  "headsup_trial_expired": {
-    "message": "Dein Gratis-Guthaben ist abgelaufen. Füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
-  },
   "headsup_trial_paused": {
-    "message": "Gratis-Guthaben ist bis zum nächsten Monat pausiert. Füge deinen eigenen API-Schlüssel hinzu, um jetzt weiterzumachen."
+    "message": "Gratis-Guthaben ist vorübergehend pausiert. Füge deinen eigenen API-Schlüssel hinzu, um jetzt weiterzumachen."
   },
   "headsup_trial_day": {
     "message": "Über dieses Netzwerk kann heute kein weiteres Gratis-Guthaben starten. Versuche es morgen noch einmal, oder füge deinen eigenen API-Schlüssel hinzu."
@@ -5701,5 +5667,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "Durch die globale Datenschutzeinstellung deaktiviert"
+  },
+  "capability_observation_label": {
+    "message": "Rezeptstatus beobachten"
+  },
+  "capability_observation_description": {
+    "message": "Speichert nur den Status von Lesevorgängen auf diesem Gerät."
+  },
+  "capability_observation_stale": {
+    "message": "Ein Rezept ist möglicherweise veraltet."
   }
 }

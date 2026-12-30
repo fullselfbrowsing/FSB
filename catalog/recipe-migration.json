@@ -1,0 +1,2068 @@
+{
+  "schemaVersion": 1,
+  "cohorts": [
+    {
+      "id": "outlook-bound-reads",
+      "enabled": true,
+      "operations": [
+        "outlook.get_attachment_content",
+        "outlook.get_calendar_view",
+        "outlook.get_current_user",
+        "outlook.get_event",
+        "outlook.get_message",
+        "outlook.list_attachments",
+        "outlook.list_calendars",
+        "outlook.list_events",
+        "outlook.list_folders",
+        "outlook.list_messages",
+        "outlook.search_messages"
+      ]
+    },
+    {
+      "id": "tinder-bound-reads",
+      "enabled": true,
+      "operations": [
+        "tinder.get_current_user",
+        "tinder.get_fast_match_count",
+        "tinder.get_fast_match_preview",
+        "tinder.get_recommendations",
+        "tinder.get_user",
+        "tinder.list_matches"
+      ]
+    },
+    {
+      "id": "github-bound-reads",
+      "enabled": true,
+      "operations": [
+        "github.issues.list"
+      ]
+    },
+    {
+      "id": "threads-bound-reads",
+      "enabled": true,
+      "operations": [
+        "threads.get_thread"
+      ]
+    },
+    {
+      "id": "shopify-bound-reads",
+      "enabled": true,
+      "operations": [
+        "shopify.get_product",
+        "shopify.list_orders",
+        "shopify.list_products"
+      ]
+    },
+    {
+      "id": "linkedin-bound-reads",
+      "enabled": true,
+      "operations": [
+        "linkedin.get_conversation_messages",
+        "linkedin.get_current_user",
+        "linkedin.get_mailbox_counts",
+        "linkedin.get_user_profile",
+        "linkedin.list_conversations"
+      ]
+    },
+    {
+      "id": "cloudflare-bound-reads",
+      "enabled": true,
+      "operations": [
+        "cloudflare.graphql_query",
+        "cloudflare.list_firewall_rules"
+      ]
+    },
+    {
+      "id": "target-bound-reads",
+      "enabled": true,
+      "operations": [
+        "target.get_product",
+        "target.search_products"
+      ]
+    },
+    {
+      "id": "snowflake-bound-reads",
+      "enabled": true,
+      "operations": [
+        "snowflake.browse_data",
+        "snowflake.get_query",
+        "snowflake.list_schemas",
+        "snowflake.list_shared_objects",
+        "snowflake.list_tables",
+        "snowflake.list_warehouses",
+        "snowflake.search_data"
+      ]
+    },
+    {
+      "id": "powerpoint-file-lists",
+      "enabled": true,
+      "operations": [
+        "powerpoint.list_recent",
+        "powerpoint.list_shared_with_me"
+      ]
+    },
+    {
+      "id": "powerpoint-bound-reads",
+      "enabled": true,
+      "operations": [
+        "powerpoint.get_current_user",
+        "powerpoint.get_drive",
+        "powerpoint.get_item",
+        "powerpoint.get_thumbnails",
+        "powerpoint.list_children",
+        "powerpoint.list_permissions",
+        "powerpoint.list_versions",
+        "powerpoint.search_files"
+      ]
+    },
+    {
+      "id": "fiverr-bound-reads",
+      "enabled": true,
+      "operations": [
+        "fiverr.get_conversation",
+        "fiverr.get_seller_profile"
+      ]
+    },
+    {
+      "id": "ubereats-bound-reads",
+      "enabled": true,
+      "operations": [
+        "ubereats.get_menu",
+        "ubereats.list_orders",
+        "ubereats.list_restaurants"
+      ]
+    },
+    {
+      "id": "teams-bound-reads",
+      "enabled": true,
+      "operations": [
+        "teams.get_conversation_details",
+        "teams.get_current_user",
+        "teams.list_conversations",
+        "teams.read_messages"
+      ]
+    },
+    {
+      "id": "lyft-bound-reads",
+      "enabled": true,
+      "operations": [
+        "lyft.list_ride_types",
+        "lyft.list_rides"
+      ]
+    },
+    {
+      "id": "instagram-post-page",
+      "enabled": true,
+      "operations": [
+        "instagram.get_post"
+      ]
+    },
+    {
+      "id": "instagram-bound-reads",
+      "enabled": true,
+      "operations": [
+        "instagram.get_user_profile",
+        "instagram.search",
+        "instagram.search_hashtags",
+        "instagram.search_users"
+      ]
+    },
+    {
+      "id": "eventbrite-bound-reads",
+      "enabled": true,
+      "operations": [
+        "eventbrite.get_event",
+        "eventbrite.list_orders",
+        "eventbrite.search_events"
+      ]
+    },
+    {
+      "id": "clickup-bound-reads",
+      "enabled": true,
+      "operations": [
+        "clickup.get_current_user",
+        "clickup.get_custom_fields",
+        "clickup.get_folder",
+        "clickup.get_folders",
+        "clickup.get_goals",
+        "clickup.get_list",
+        "clickup.get_lists",
+        "clickup.get_space",
+        "clickup.get_spaces",
+        "clickup.get_workspace",
+        "clickup.get_workspace_members"
+      ]
+    },
+    {
+      "id": "excel-bound-reads",
+      "enabled": true,
+      "operations": [
+        "excel.get_current_user",
+        "excel.get_range",
+        "excel.get_table_columns",
+        "excel.get_table_rows",
+        "excel.get_used_range",
+        "excel.get_workbook_info",
+        "excel.list_charts",
+        "excel.list_named_items",
+        "excel.list_tables",
+        "excel.list_worksheets"
+      ]
+    },
+    {
+      "id": "grubhub-bound-reads",
+      "enabled": true,
+      "operations": [
+        "grubhub.get_restaurant",
+        "grubhub.list_orders",
+        "grubhub.list_restaurants"
+      ]
+    },
+    {
+      "id": "notebooklm-bound-reads",
+      "enabled": true,
+      "operations": [
+        "notebooklm.get_current_user",
+        "notebooklm.get_notebook",
+        "notebooklm.get_notebook_guide",
+        "notebooklm.get_notes",
+        "notebooklm.get_project_details",
+        "notebooklm.list_chat_sessions",
+        "notebooklm.list_notebooks",
+        "notebooklm.list_sources",
+        "notebooklm.navigate_to_notebook"
+      ]
+    },
+    {
+      "id": "homedepot-bound-reads",
+      "enabled": true,
+      "operations": [
+        "homedepot.get_cart",
+        "homedepot.get_product",
+        "homedepot.get_saved_items",
+        "homedepot.search_products",
+        "homedepot.search_stores"
+      ]
+    },
+    {
+      "id": "msword-office-lists",
+      "enabled": true,
+      "operations": [
+        "msword.list_recent_documents",
+        "msword.list_shared_with_me"
+      ]
+    },
+    {
+      "id": "msword-graph-reads",
+      "enabled": true,
+      "operations": [
+        "msword.get_active_document",
+        "msword.get_current_user",
+        "msword.get_drive",
+        "msword.get_file_content",
+        "msword.get_item",
+        "msword.list_children",
+        "msword.list_permissions",
+        "msword.list_versions",
+        "msword.search_files"
+      ]
+    },
+    {
+      "id": "terraform-bound-reads",
+      "enabled": true,
+      "operations": [
+        "terraform.get_plan_json_output"
+      ]
+    },
+    {
+      "id": "slack-bound-reads",
+      "enabled": true,
+      "operations": [
+        "slack.conversations.list",
+        "slack.get_channel_info",
+        "slack.get_user_profile",
+        "slack.list_channels",
+        "slack.list_files",
+        "slack.list_members",
+        "slack.list_users",
+        "slack.read_messages",
+        "slack.read_thread",
+        "slack.search_messages"
+      ]
+    },
+    {
+      "id": "stubhub-bound-reads",
+      "enabled": true,
+      "operations": [
+        "stubhub.get_listing",
+        "stubhub.search_events"
+      ]
+    },
+    {
+      "id": "kayak-bound-reads",
+      "enabled": true,
+      "operations": [
+        "kayak.search_flights",
+        "kayak.search_hotels"
+      ]
+    },
+    {
+      "id": "opentable-bound-reads",
+      "enabled": true,
+      "operations": [
+        "opentable.get_restaurant",
+        "opentable.list_reservations",
+        "opentable.search_restaurants"
+      ]
+    },
+    {
+      "id": "zillow-bound-reads",
+      "enabled": true,
+      "operations": [
+        "zillow.get_market_overview",
+        "zillow.search_by_owner",
+        "zillow.search_for_rent",
+        "zillow.search_for_sale",
+        "zillow.search_foreclosures",
+        "zillow.search_new_construction",
+        "zillow.search_open_houses",
+        "zillow.search_recently_sold"
+      ]
+    },
+    {
+      "id": "uber-bound-reads",
+      "enabled": true,
+      "operations": [
+        "uber.get_current_user",
+        "uber.get_enabled_products",
+        "uber.get_membership",
+        "uber.get_past_activities",
+        "uber.get_product_suggestions",
+        "uber.get_travel_status",
+        "uber.get_upcoming_activities",
+        "uber.search_locations"
+      ]
+    },
+    {
+      "id": "gdocs-bound-reads",
+      "enabled": true,
+      "operations": [
+        "gdocs.get_current_document",
+        "gdocs.get_current_user",
+        "gdocs.get_document",
+        "gdocs.get_document_text",
+        "gdocs.list_comments",
+        "gdocs.list_recent_documents",
+        "gdocs.search_documents"
+      ]
+    },
+    {
+      "id": "chatgpt-bound-reads",
+      "enabled": true,
+      "operations": [
+        "chatgpt.discover_gpts",
+        "chatgpt.get_account_info",
+        "chatgpt.get_beta_features",
+        "chatgpt.get_conversation",
+        "chatgpt.get_current_user",
+        "chatgpt.get_custom_instructions",
+        "chatgpt.get_gpt",
+        "chatgpt.get_memories",
+        "chatgpt.get_prompt_library",
+        "chatgpt.list_conversations",
+        "chatgpt.list_models",
+        "chatgpt.list_shared_conversations",
+        "chatgpt.search_conversations"
+      ]
+    },
+    {
+      "id": "expedia-bound-reads",
+      "enabled": true,
+      "operations": [
+        "expedia.navigate_to_hotel",
+        "expedia.search_activities",
+        "expedia.search_car_rentals",
+        "expedia.search_cruises",
+        "expedia.search_flights",
+        "expedia.search_packages"
+      ]
+    },
+    {
+      "id": "x-bound-reads",
+      "enabled": true,
+      "operations": [
+        "x.get_tweet",
+        "x.get_user_profile"
+      ]
+    },
+    {
+      "id": "ticketmaster-bound-reads",
+      "enabled": true,
+      "operations": [
+        "ticketmaster.list_orders"
+      ]
+    },
+    {
+      "id": "starbucks-bound-reads",
+      "enabled": true,
+      "operations": [
+        "starbucks.get_cards",
+        "starbucks.navigate_to_checkout",
+        "starbucks.price_order"
+      ]
+    },
+    {
+      "id": "onenote-bound-reads",
+      "enabled": true,
+      "operations": [
+        "onenote.get_current_user",
+        "onenote.get_notebook",
+        "onenote.get_recent_notebooks",
+        "onenote.get_section",
+        "onenote.get_section_group",
+        "onenote.list_notebooks",
+        "onenote.list_section_groups",
+        "onenote.list_sections"
+      ]
+    },
+    {
+      "id": "gmaps-bound-reads",
+      "enabled": true,
+      "operations": [
+        "gmaps.navigate_to_search",
+        "gmaps.search_nearby",
+        "gmaps.search_places",
+        "gmaps.share_location",
+        "gmaps.toggle_layer",
+        "gmaps.zoom_map"
+      ]
+    },
+    {
+      "id": "gdrive-bound-reads",
+      "enabled": true,
+      "operations": [
+        "gdrive.get_current_user",
+        "gdrive.get_file",
+        "gdrive.get_storage_quota",
+        "gdrive.list_files",
+        "gdrive.list_permissions",
+        "gdrive.search_files"
+      ]
+    },
+    {
+      "id": "doordash-bound-reads",
+      "enabled": true,
+      "operations": [
+        "doordash.get_current_user",
+        "doordash.get_notifications",
+        "doordash.get_order",
+        "doordash.list_addresses",
+        "doordash.list_orders",
+        "doordash.list_payment_methods"
+      ]
+    },
+    {
+      "id": "dominos-bound-reads",
+      "enabled": true,
+      "operations": [
+        "dominos.get_deal"
+      ]
+    },
+    {
+      "id": "discord-bound-reads",
+      "enabled": true,
+      "operations": [
+        "discord.get_channel_info",
+        "discord.get_guild_info",
+        "discord.get_message",
+        "discord.get_user_profile",
+        "discord.list_channels",
+        "discord.list_dms",
+        "discord.list_guilds",
+        "discord.list_pinned_messages",
+        "discord.list_roles",
+        "discord.read_messages",
+        "discord.read_thread",
+        "discord.search_messages"
+      ]
+    },
+    {
+      "id": "craigslist-bound-reads",
+      "enabled": true,
+      "operations": [
+        "craigslist.get_chat_messages",
+        "craigslist.get_current_user",
+        "craigslist.list_chat_conversations",
+        "craigslist.list_payment_cards",
+        "craigslist.list_renewable_postings"
+      ]
+    },
+    {
+      "id": "claude-bound-reads",
+      "enabled": true,
+      "operations": [
+        "claude.get_conversation",
+        "claude.get_current_user",
+        "claude.get_project",
+        "claude.list_conversations",
+        "claude.list_models",
+        "claude.list_projects"
+      ]
+    },
+    {
+      "id": "chipotle-bound-reads",
+      "enabled": true,
+      "operations": [
+        "chipotle.get_menu",
+        "chipotle.get_ordering_status",
+        "chipotle.get_preconfigured_meals",
+        "chipotle.get_restaurant"
+      ]
+    },
+    {
+      "id": "booking-page-addresses",
+      "enabled": true,
+      "operations": [
+        "booking.navigate_to_property",
+        "booking.navigate_to_search"
+      ]
+    },
+    {
+      "id": "bitbucket-bound-reads",
+      "enabled": true,
+      "operations": [
+        "bitbucket.get_pull_request_diff"
+      ]
+    },
+    {
+      "id": "airbnb-bound-reads",
+      "enabled": true,
+      "operations": [
+        "airbnb.list_message_threads"
+      ]
+    },
+    {
+      "id": "twilio-bound-reads",
+      "enabled": true,
+      "operations": [
+        "twilio.get_current_user"
+      ]
+    },
+    {
+      "id": "pinterest-bound-reads",
+      "enabled": true,
+      "operations": [
+        "pinterest.get_current_user"
+      ]
+    },
+    {
+      "id": "gemini-bound-reads",
+      "enabled": true,
+      "operations": [
+        "gemini.list_models"
+      ]
+    },
+    {
+      "id": "bsky-bound-reads",
+      "enabled": true,
+      "operations": [
+        "bsky.search_posts"
+      ]
+    },
+    {
+      "id": "tripadvisor-bound-reads",
+      "enabled": true,
+      "operations": [
+        "tripadvisor.get_restaurant_awards"
+      ]
+    },
+    {
+      "id": "mastodon-bound-reads",
+      "enabled": true,
+      "operations": [
+        "mastodon.list_timeline"
+      ]
+    },
+    {
+      "id": "datadog-bound-reads",
+      "enabled": true,
+      "operations": [
+        "datadog.get_trace"
+      ]
+    },
+    {
+      "id": "etsy-bound-reads",
+      "enabled": true,
+      "operations": [
+        "etsy.get_listing",
+        "etsy.search_listings"
+      ]
+    },
+    {
+      "id": "spotify-bound-reads",
+      "enabled": true,
+      "operations": [
+        "spotify.get_album",
+        "spotify.get_artist",
+        "spotify.get_available_devices",
+        "spotify.get_current_user",
+        "spotify.get_currently_playing",
+        "spotify.get_playback_state",
+        "spotify.get_playlist",
+        "spotify.get_queue",
+        "spotify.get_recently_played",
+        "spotify.get_saved_tracks",
+        "spotify.search"
+      ]
+    },
+    {
+      "id": "ynab-bound-reads",
+      "enabled": true,
+      "operations": [
+        "ynab.get_account",
+        "ynab.get_month",
+        "ynab.get_plan",
+        "ynab.get_transaction",
+        "ynab.list_accounts",
+        "ynab.list_categories",
+        "ynab.list_months",
+        "ynab.list_payees",
+        "ynab.list_scheduled_transactions",
+        "ynab.list_transactions"
+      ]
+    },
+    {
+      "id": "notion-bound-reads",
+      "enabled": true,
+      "operations": [
+        "notion.getSpaces",
+        "notion.get_database",
+        "notion.loadPage",
+        "notion.search"
+      ]
+    },
+    {
+      "id": "homedepot-page-context",
+      "enabled": true,
+      "operations": [
+        "homedepot.get_store_context"
+      ]
+    },
+    {
+      "id": "gemini-page-context",
+      "enabled": true,
+      "operations": [
+        "gemini.get_conversation",
+        "gemini.get_current_user",
+        "gemini.list_conversations"
+      ]
+    },
+    {
+      "id": "airtable-reads",
+      "enabled": true,
+      "operations": [
+        "airtable.get_base_schema",
+        "airtable.get_field_choices",
+        "airtable.get_record",
+        "airtable.get_record_activity",
+        "airtable.list_records",
+        "airtable.list_workspaces"
+      ]
+    },
+    {
+      "id": "amazon-order-read",
+      "enabled": true,
+      "operations": ["amazon.list_orders"]
+    },
+    {
+      "id": "amazon-product-read",
+      "enabled": true,
+      "operations": [
+        "amazon.get_product",
+        "amazon.search_products"
+      ]
+    },
+    {
+      "id": "amplitude-reads",
+      "enabled": true,
+      "operations": [
+        "amplitude.get_color_palettes",
+        "amplitude.get_current_user",
+        "amplitude.get_entitlements",
+        "amplitude.get_event_volumes",
+        "amplitude.get_mtu_volumes",
+        "amplitude.get_org_data",
+        "amplitude.get_personal_space",
+        "amplitude.get_report_quota",
+        "amplitude.get_session_replay_volumes",
+        "amplitude.list_events",
+        "amplitude.list_orgs",
+        "amplitude.list_spaces",
+        "amplitude.list_users",
+        "amplitude.search_content"
+      ]
+    },
+    {
+      "id": "aws-console-metadata",
+      "enabled": true,
+      "operations": [
+        "aws.get_current_user",
+        "aws.list_regions"
+      ]
+    },
+    {
+      "id": "instacart-reads",
+      "enabled": true,
+      "operations": [
+        "instacart.get_cart",
+        "instacart.get_current_user",
+        "instacart.get_order",
+        "instacart.list_active_carts",
+        "instacart.list_addresses",
+        "instacart.list_orders"
+      ]
+    },
+    {
+      "id": "pilot",
+      "enabled": true,
+      "operations": [
+        "jira.search_issues",
+        "wikipedia.get_article_sections"
+      ]
+    },
+    {
+      "id": "netlify-reads",
+      "enabled": true,
+      "operations": [
+        "netlify.get_account",
+        "netlify.get_deploy",
+        "netlify.get_dns_zone",
+        "netlify.get_env_var",
+        "netlify.get_member",
+        "netlify.get_site",
+        "netlify.list_accounts",
+        "netlify.list_audit_events",
+        "netlify.list_build_hooks",
+        "netlify.list_builds",
+        "netlify.list_deploy_keys",
+        "netlify.list_deploys",
+        "netlify.list_dns_records",
+        "netlify.list_dns_zones",
+        "netlify.list_env_vars",
+        "netlify.list_form_submissions",
+        "netlify.list_forms",
+        "netlify.list_hooks",
+        "netlify.list_members",
+        "netlify.list_sites"
+      ]
+    },
+    {
+      "id": "asana-reads",
+      "enabled": true,
+      "operations": [
+        "asana.get_current_user",
+        "asana.get_project",
+        "asana.get_stories_for_task",
+        "asana.get_subtasks",
+        "asana.get_task",
+        "asana.get_tasks_for_project",
+        "asana.get_tasks_for_section",
+        "asana.get_user",
+        "asana.list_projects",
+        "asana.list_sections",
+        "asana.list_tags",
+        "asana.list_teams",
+        "asana.list_users_for_workspace",
+        "asana.list_workspaces",
+        "asana.search_tasks"
+      ]
+    },
+    {
+      "id": "gitlab-reads",
+      "enabled": true,
+      "operations": [
+        "gitlab.get_file_content",
+        "gitlab.get_issue",
+        "gitlab.get_job_log",
+        "gitlab.get_merge_request",
+        "gitlab.get_merge_request_diff",
+        "gitlab.get_project",
+        "gitlab.get_user_profile",
+        "gitlab.list_branches",
+        "gitlab.list_commits",
+        "gitlab.list_issues",
+        "gitlab.list_merge_requests",
+        "gitlab.list_notes",
+        "gitlab.list_pipeline_jobs",
+        "gitlab.list_pipelines",
+        "gitlab.list_projects",
+        "gitlab.search_projects"
+      ]
+    },
+    {
+      "id": "wikipedia-reads",
+      "enabled": true,
+      "operations": [
+        "wikipedia.compare_revisions",
+        "wikipedia.get_article",
+        "wikipedia.get_article_categories",
+        "wikipedia.get_article_languages",
+        "wikipedia.get_article_links",
+        "wikipedia.get_backlinks",
+        "wikipedia.get_category_members",
+        "wikipedia.get_featured_content",
+        "wikipedia.get_page_summary",
+        "wikipedia.get_random_articles",
+        "wikipedia.get_recent_changes",
+        "wikipedia.get_revisions",
+        "wikipedia.get_section_content",
+        "wikipedia.get_user_contributions",
+        "wikipedia.opensearch",
+        "wikipedia.search_articles"
+      ]
+    },
+    {
+      "id": "reviewed-post-reads",
+      "enabled": true,
+      "operations": [
+        "newrelic.get_organization"
+      ]
+    },
+    {
+      "id": "bitbucket-reads",
+      "enabled": true,
+      "operations": [
+        "bitbucket.get_commit",
+        "bitbucket.get_file_content",
+        "bitbucket.get_pipeline",
+        "bitbucket.get_pull_request",
+        "bitbucket.get_repository",
+        "bitbucket.get_user_profile",
+        "bitbucket.list_branches",
+        "bitbucket.list_commits",
+        "bitbucket.list_pipeline_steps",
+        "bitbucket.list_pipelines",
+        "bitbucket.list_pr_comments",
+        "bitbucket.list_pull_requests",
+        "bitbucket.list_repositories",
+        "bitbucket.list_tags",
+        "bitbucket.list_workspace_members",
+        "bitbucket.list_workspaces"
+      ]
+    },
+    {
+      "id": "bitbucket-code-search-read",
+      "enabled": true,
+      "operations": [
+        "bitbucket.search_code"
+      ]
+    },
+    {
+      "id": "circleci-reads",
+      "enabled": true,
+      "operations": [
+        "circleci.get_context",
+        "circleci.get_current_user",
+        "circleci.get_flaky_tests",
+        "circleci.get_job",
+        "circleci.get_job_artifacts",
+        "circleci.get_job_tests",
+        "circleci.get_pipeline",
+        "circleci.get_pipeline_config",
+        "circleci.get_pipeline_workflows",
+        "circleci.get_project",
+        "circleci.get_project_workflow_metrics",
+        "circleci.get_workflow",
+        "circleci.get_workflow_job_metrics",
+        "circleci.get_workflow_jobs",
+        "circleci.get_workflow_runs",
+        "circleci.list_context_env_vars",
+        "circleci.list_contexts",
+        "circleci.list_env_vars",
+        "circleci.list_pipelines",
+        "circleci.list_schedules"
+      ]
+    },
+    {
+      "id": "confluence-reads",
+      "enabled": true,
+      "operations": [
+        "confluence.get_page",
+        "confluence.get_page_children",
+        "confluence.get_space",
+        "confluence.get_user_profile",
+        "confluence.list_comment_replies",
+        "confluence.list_comments",
+        "confluence.list_inline_comments",
+        "confluence.list_labels",
+        "confluence.list_page_attachments",
+        "confluence.list_page_versions",
+        "confluence.list_pages",
+        "confluence.list_spaces",
+        "confluence.search"
+      ]
+    },
+    {
+      "id": "datadog-reads",
+      "enabled": true,
+      "operations": [
+        "datadog.get_current_user",
+        "datadog.get_dashboard",
+        "datadog.get_downtime",
+        "datadog.get_host_info",
+        "datadog.get_host_totals",
+        "datadog.get_incident",
+        "datadog.get_metric_metadata",
+        "datadog.get_monitor",
+        "datadog.get_monitor_groups",
+        "datadog.get_notebook",
+        "datadog.get_org_config",
+        "datadog.get_permissions",
+        "datadog.get_service_definition",
+        "datadog.get_service_dependencies",
+        "datadog.get_slo",
+        "datadog.get_slo_history",
+        "datadog.get_synthetics_results",
+        "datadog.get_synthetics_test",
+        "datadog.get_usage_summary",
+        "datadog.get_user",
+        "datadog.list_api_keys",
+        "datadog.list_dashboards",
+        "datadog.list_downtimes",
+        "datadog.list_host_tags",
+        "datadog.list_hosts",
+        "datadog.list_incidents",
+        "datadog.list_metric_tags",
+        "datadog.list_metrics",
+        "datadog.list_monitor_downtimes",
+        "datadog.list_monitor_tags",
+        "datadog.list_monitors",
+        "datadog.list_notebooks",
+        "datadog.list_services",
+        "datadog.list_slo_corrections",
+        "datadog.list_slos",
+        "datadog.list_synthetics_tests",
+        "datadog.list_teams",
+        "datadog.list_users",
+        "datadog.query_metrics",
+        "datadog.search_dashboards",
+        "datadog.search_dashboards_advanced",
+        "datadog.search_monitors",
+        "datadog.search_notebooks",
+        "datadog.search_services",
+        "datadog.search_slos"
+      ]
+    },
+    {
+      "id": "jira-reads",
+      "enabled": true,
+      "operations": [
+        "jira.get_issue",
+        "jira.get_myself",
+        "jira.get_project",
+        "jira.get_transitions",
+        "jira.list_boards",
+        "jira.list_comments",
+        "jira.list_issue_types",
+        "jira.list_priorities",
+        "jira.list_projects",
+        "jira.list_sprints",
+        "jira.search_users"
+      ]
+    },
+    {
+      "id": "vercel-reads",
+      "enabled": true,
+      "operations": [
+        "vercel.get_deployment",
+        "vercel.get_project",
+        "vercel.get_user",
+        "vercel.list_deployments",
+        "vercel.list_domains",
+        "vercel.list_projects",
+        "vercel.list_teams"
+      ]
+    },
+    {
+      "id": "azure-page-reads",
+      "enabled": true,
+      "operations": [
+        "azure.get_current_user",
+        "azure.get_deployment",
+        "azure.get_policy_assignment",
+        "azure.get_resource",
+        "azure.get_resource_group",
+        "azure.get_subscription",
+        "azure.list_activity_logs",
+        "azure.list_deployments",
+        "azure.list_locations",
+        "azure.list_locks",
+        "azure.list_policy_assignments",
+        "azure.list_resource_groups",
+        "azure.list_resource_providers",
+        "azure.list_resources",
+        "azure.list_role_assignments",
+        "azure.list_subscription_locations",
+        "azure.list_subscriptions",
+        "azure.list_tags",
+        "azure.list_tenants"
+      ]
+    },
+    {
+      "id": "clickhouse-page-reads",
+      "enabled": true,
+      "operations": [
+        "clickhouse.get_organization",
+        "clickhouse.get_private_endpoint_config",
+        "clickhouse.get_scaling_limits",
+        "clickhouse.get_service",
+        "clickhouse.get_status",
+        "clickhouse.list_backups",
+        "clickhouse.list_organization_members",
+        "clickhouse.list_services",
+        "clickhouse.query_metrics"
+      ]
+    },
+    {
+      "id": "cockroachdb-page-reads",
+      "enabled": true,
+      "operations": [
+        "cockroachdb.get_cluster",
+        "cockroachdb.get_cluster_usage",
+        "cockroachdb.get_credit_trial_status",
+        "cockroachdb.get_networking_config",
+        "cockroachdb.get_organization",
+        "cockroachdb.get_resource_count",
+        "cockroachdb.get_user_profile",
+        "cockroachdb.list_cluster_nodes",
+        "cockroachdb.list_clusters",
+        "cockroachdb.list_database_names",
+        "cockroachdb.list_database_users",
+        "cockroachdb.list_invoices",
+        "cockroachdb.list_org_users"
+      ]
+    },
+    {
+      "id": "gcal-page-reads",
+      "enabled": true,
+      "operations": [
+        "gcal.get_calendar",
+        "gcal.get_colors",
+        "gcal.get_event",
+        "gcal.get_setting",
+        "gcal.list_calendars",
+        "gcal.list_event_instances",
+        "gcal.list_events",
+        "gcal.list_settings",
+        "gcal.search_events"
+      ]
+    },
+    {
+      "id": "gcloud-page-reads",
+      "enabled": true,
+      "operations": [
+        "gcloud.get_billing_info",
+        "gcloud.get_bucket",
+        "gcloud.get_cloud_run_service",
+        "gcloud.get_cluster",
+        "gcloud.get_current_project",
+        "gcloud.get_function",
+        "gcloud.get_instance",
+        "gcloud.get_project",
+        "gcloud.get_sql_instance",
+        "gcloud.list_billing_accounts",
+        "gcloud.list_buckets",
+        "gcloud.list_cloud_run_services",
+        "gcloud.list_clusters",
+        "gcloud.list_disks",
+        "gcloud.list_enabled_services",
+        "gcloud.list_firewalls",
+        "gcloud.list_functions",
+        "gcloud.list_iam_roles",
+        "gcloud.list_instances",
+        "gcloud.list_networks",
+        "gcloud.list_objects",
+        "gcloud.list_projects",
+        "gcloud.list_service_accounts",
+        "gcloud.list_sql_instances"
+      ]
+    },
+    {
+      "id": "glama-page-reads",
+      "enabled": true,
+      "operations": [
+        "glama.get_chat_session",
+        "glama.get_current_user",
+        "glama.get_server",
+        "glama.get_server_score",
+        "glama.list_available_models",
+        "glama.list_gateway_models",
+        "glama.list_mcp_clients",
+        "glama.list_popular_servers",
+        "glama.list_projects",
+        "glama.list_recent_chats",
+        "glama.list_server_categories",
+        "glama.list_server_tools",
+        "glama.list_servers_by_category",
+        "glama.search_servers",
+        "glama.search_tools"
+      ]
+    },
+    {
+      "id": "grafana-cloud-dashboards",
+      "enabled": true,
+      "operations": [
+        "grafana.get_dashboard",
+        "grafana.list_dashboards"
+      ]
+    },
+    {
+      "id": "grafana-cloud-metrics",
+      "enabled": true,
+      "operations": ["grafana.query_metrics"]
+    },
+    {
+      "id": "supabase-page-reads",
+      "enabled": true,
+      "operations": [
+        "supabase.generate_types",
+        "supabase.get_api_keys",
+        "supabase.get_function",
+        "supabase.get_organization",
+        "supabase.get_performance_advisors",
+        "supabase.get_postgrest_config",
+        "supabase.get_project",
+        "supabase.get_project_health",
+        "supabase.get_project_logs",
+        "supabase.get_security_advisors",
+        "supabase.list_backups",
+        "supabase.list_buckets",
+        "supabase.list_functions",
+        "supabase.list_migrations",
+        "supabase.list_organization_members",
+        "supabase.list_organizations",
+        "supabase.list_projects",
+        "supabase.list_secrets",
+        "supabase.list_sql_snippets"
+      ]
+    },
+    {
+      "id": "telegram-page-reads",
+      "enabled": true,
+      "operations": [
+        "telegram.get_chat_info",
+        "telegram.get_chat_members",
+        "telegram.get_conversation",
+        "telegram.get_current_user",
+        "telegram.get_messages",
+        "telegram.get_user",
+        "telegram.get_user_profile",
+        "telegram.list_contacts",
+        "telegram.list_conversations",
+        "telegram.resolve_username",
+        "telegram.search_contacts",
+        "telegram.search_messages"
+      ]
+    },
+    {
+      "id": "airbnb-page-reads",
+      "enabled": true,
+      "operations": [
+        "airbnb.get_listing_from_page",
+        "airbnb.get_search_results"
+      ]
+    },
+    {
+      "id": "gmaps-page-reads",
+      "enabled": true,
+      "operations": [
+        "gmaps.get_current_view",
+        "gmaps.get_directions_info"
+      ]
+    },
+    {
+      "id": "minimax-page-reads",
+      "enabled": true,
+      "operations": [
+        "minimax.get_current_user"
+      ]
+    },
+    {
+      "id": "steam-page-reads",
+      "enabled": true,
+      "operations": [
+        "steam.get_current_user"
+      ]
+    },
+    {
+      "id": "steam-public-reviews",
+      "enabled": true,
+      "operations": ["steam.get_app_reviews"]
+    },
+    {
+      "id": "twitch-page-reads",
+      "enabled": true,
+      "operations": [
+        "twitch.get_channel_emotes",
+        "twitch.get_current_user",
+        "twitch.get_game",
+        "twitch.get_game_clips",
+        "twitch.get_stream",
+        "twitch.get_streams_by_game",
+        "twitch.get_top_games",
+        "twitch.get_top_streams",
+        "twitch.get_user_clips",
+        "twitch.get_user_profile",
+        "twitch.get_user_videos",
+        "twitch.get_video",
+        "twitch.search_categories",
+        "twitch.search_channels"
+      ]
+    },
+    {
+      "id": "whatsapp-page-reads",
+      "enabled": true,
+      "operations": [
+        "whatsapp.get_chat",
+        "whatsapp.get_contact",
+        "whatsapp.get_current_user",
+        "whatsapp.get_group_invite_link",
+        "whatsapp.list_chats",
+        "whatsapp.list_contacts",
+        "whatsapp.list_messages"
+      ]
+    },
+    {
+      "id": "webflow-reads",
+      "enabled": true,
+      "operations": [
+        "webflow.get_current_user",
+        "webflow.get_site",
+        "webflow.get_site_domains",
+        "webflow.get_site_hosting",
+        "webflow.get_site_pages",
+        "webflow.get_site_permissions",
+        "webflow.get_workspace",
+        "webflow.get_workspace_billing",
+        "webflow.get_workspace_entitlements",
+        "webflow.get_workspace_permissions",
+        "webflow.list_folders",
+        "webflow.list_site_forms",
+        "webflow.list_sites",
+        "webflow.list_workspace_members",
+        "webflow.list_workspaces"
+      ]
+    },
+    {
+      "id": "zendesk-reads",
+      "enabled": true,
+      "operations": [
+        "zendesk.get_current_user",
+        "zendesk.get_organization",
+        "zendesk.get_ticket",
+        "zendesk.get_user",
+        "zendesk.get_view_tickets",
+        "zendesk.list_groups",
+        "zendesk.list_organizations",
+        "zendesk.list_tags",
+        "zendesk.list_ticket_comments",
+        "zendesk.list_tickets",
+        "zendesk.list_users",
+        "zendesk.list_views",
+        "zendesk.search"
+      ]
+    },
+    {
+      "id": "posthog-reads",
+      "enabled": true,
+      "operations": [
+        "posthog.get_action",
+        "posthog.get_cohort",
+        "posthog.get_current_user",
+        "posthog.get_dashboard",
+        "posthog.get_experiment",
+        "posthog.get_feature_flag",
+        "posthog.get_insight",
+        "posthog.get_organization",
+        "posthog.get_person",
+        "posthog.get_project",
+        "posthog.get_survey",
+        "posthog.list_actions",
+        "posthog.list_annotations",
+        "posthog.list_cohorts",
+        "posthog.list_dashboards",
+        "posthog.list_event_definitions",
+        "posthog.list_events",
+        "posthog.list_experiments",
+        "posthog.list_feature_flags",
+        "posthog.list_insights",
+        "posthog.list_persons",
+        "posthog.list_projects",
+        "posthog.list_property_definitions",
+        "posthog.list_surveys"
+      ]
+    },
+    {
+      "id": "reddit-reads",
+      "enabled": true,
+      "operations": [
+        "reddit.get_comment_thread",
+        "reddit.get_me",
+        "reddit.get_post",
+        "reddit.get_subreddit",
+        "reddit.get_user",
+        "reddit.list_flairs",
+        "reddit.list_popular_subreddits",
+        "reddit.list_posts",
+        "reddit.list_subscriptions",
+        "reddit.list_user_content",
+        "reddit.read_inbox",
+        "reddit.search_posts",
+        "reddit.search_subreddits"
+      ]
+    },
+    {
+      "id": "sentry-reads",
+      "enabled": true,
+      "operations": [
+        "sentry.list_organizations"
+      ]
+    },
+    {
+      "id": "npm-reads",
+      "enabled": true,
+      "operations": [
+        "npm.get_organization",
+        "npm.get_package",
+        "npm.get_package_dependencies",
+        "npm.get_package_dependents",
+        "npm.get_package_downloads",
+        "npm.get_package_readme",
+        "npm.get_package_version",
+        "npm.get_package_versions",
+        "npm.get_user_packages",
+        "npm.get_user_profile",
+        "npm.search_packages"
+      ]
+    },
+    {
+      "id": "leetcode-reads",
+      "enabled": true,
+      "operations": [
+        "leetcode.get_code_snippets",
+        "leetcode.get_contest_history",
+        "leetcode.get_contest_ranking",
+        "leetcode.get_current_user",
+        "leetcode.get_daily_challenge",
+        "leetcode.get_problem",
+        "leetcode.get_problem_hints",
+        "leetcode.get_problem_solution",
+        "leetcode.get_problem_stats",
+        "leetcode.get_similar_problems",
+        "leetcode.get_submission",
+        "leetcode.get_user_badges",
+        "leetcode.get_user_calendar",
+        "leetcode.get_user_language_stats",
+        "leetcode.get_user_profile",
+        "leetcode.get_user_progress",
+        "leetcode.get_user_skill_stats",
+        "leetcode.get_user_submit_stats",
+        "leetcode.list_discussions",
+        "leetcode.list_favorites",
+        "leetcode.list_problems",
+        "leetcode.list_recent_submissions",
+        "leetcode.list_submissions",
+        "leetcode.list_topic_tags"
+      ]
+    },
+    {
+      "id": "claude-reads",
+      "enabled": true,
+      "operations": [
+        "claude.list_organizations"
+      ]
+    },
+    {
+      "id": "figma-reads",
+      "enabled": true,
+      "operations": [
+        "figma.get_current_user",
+        "figma.get_file",
+        "figma.get_file_components",
+        "figma.get_team_info",
+        "figma.list_comments",
+        "figma.list_file_versions",
+        "figma.list_files",
+        "figma.list_recent_files",
+        "figma.list_team_projects",
+        "figma.list_teams"
+      ]
+    },
+    {
+      "id": "retool-reads",
+      "enabled": true,
+      "operations": [
+        "retool.get_app",
+        "retool.get_app_docs",
+        "retool.get_app_state",
+        "retool.get_current_user",
+        "retool.get_organization",
+        "retool.get_resource",
+        "retool.get_source_control_settings",
+        "retool.get_workflow",
+        "retool.get_workflow_releases",
+        "retool.get_workflow_run",
+        "retool.get_workflow_run_count",
+        "retool.get_workflow_run_log",
+        "retool.get_workflows_config",
+        "retool.list_agents",
+        "retool.list_app_tags",
+        "retool.list_apps",
+        "retool.list_branches",
+        "retool.list_components",
+        "retool.list_environments",
+        "retool.list_experiments",
+        "retool.list_grids",
+        "retool.list_page_names",
+        "retool.list_page_saves",
+        "retool.list_playground_queries",
+        "retool.list_resources",
+        "retool.list_user_spaces",
+        "retool.list_workflow_triggers",
+        "retool.list_workflows"
+      ]
+    },
+    {
+      "id": "meticulous-reads",
+      "enabled": true,
+      "operations": [
+        "meticulous.get_current_user",
+        "meticulous.get_project",
+        "meticulous.get_project_pull_request",
+        "meticulous.get_replay",
+        "meticulous.get_replay_screenshots",
+        "meticulous.get_session",
+        "meticulous.get_session_events",
+        "meticulous.get_test_run",
+        "meticulous.get_test_run_coverage",
+        "meticulous.get_test_run_diffs",
+        "meticulous.get_test_run_pr_description",
+        "meticulous.get_test_run_screenshots",
+        "meticulous.get_test_run_source_code",
+        "meticulous.get_test_run_test_cases",
+        "meticulous.list_github_repositories",
+        "meticulous.list_organization_members",
+        "meticulous.list_organizations",
+        "meticulous.list_projects",
+        "meticulous.list_replays",
+        "meticulous.list_sessions",
+        "meticulous.search_sessions"
+      ]
+    },
+    {
+      "id": "terraform-reads",
+      "enabled": true,
+      "operations": [
+        "terraform.get_apply",
+        "terraform.get_current_state_version",
+        "terraform.get_current_user",
+        "terraform.get_organization",
+        "terraform.get_plan",
+        "terraform.get_project",
+        "terraform.get_run",
+        "terraform.get_team",
+        "terraform.get_variable_set",
+        "terraform.get_workspace",
+        "terraform.list_organization_members",
+        "terraform.list_organizations",
+        "terraform.list_projects",
+        "terraform.list_runs",
+        "terraform.list_state_versions",
+        "terraform.list_team_access",
+        "terraform.list_teams",
+        "terraform.list_variable_sets",
+        "terraform.list_workspace_variables",
+        "terraform.list_workspaces"
+      ]
+    },
+    {
+      "id": "bsky-reads",
+      "enabled": true,
+      "operations": [
+        "bsky.get_author_feed",
+        "bsky.get_feed",
+        "bsky.get_followers",
+        "bsky.get_follows",
+        "bsky.get_list_feed",
+        "bsky.get_post_thread",
+        "bsky.get_posts",
+        "bsky.get_user_profile",
+        "bsky.get_user_profiles",
+        "bsky.search_users",
+        "bsky.search_users_typeahead"
+      ]
+    },
+    {
+      "id": "medium-reads",
+      "enabled": true,
+      "operations": [
+        "medium.get_collection",
+        "medium.get_current_user",
+        "medium.get_notification_count",
+        "medium.get_post",
+        "medium.get_post_responses",
+        "medium.get_reading_list",
+        "medium.get_recommended_publishers",
+        "medium.get_tag_feed",
+        "medium.get_user_profile",
+        "medium.list_followers",
+        "medium.list_following",
+        "medium.list_recommended_tags",
+        "medium.search_collections",
+        "medium.search_posts",
+        "medium.search_tags"
+      ]
+    },
+    {
+      "id": "dockerhub-page-reads",
+      "enabled": true,
+      "operations": [
+        "dockerhub.get_current_user",
+        "dockerhub.get_repository",
+        "dockerhub.get_tag",
+        "dockerhub.get_user_profile",
+        "dockerhub.list_organizations",
+        "dockerhub.list_repositories",
+        "dockerhub.list_tags",
+        "dockerhub.search_catalog",
+        "dockerhub.search_repositories"
+      ]
+    },
+    {
+      "id": "snowflake-page-reads",
+      "enabled": true,
+      "operations": [
+        "snowflake.diagnose",
+        "snowflake.get_session",
+        "snowflake.list_dashboards",
+        "snowflake.list_folders",
+        "snowflake.list_worksheets"
+      ]
+    },
+    {
+      "id": "facebook-marketplace-reads",
+      "enabled": true,
+      "operations": [
+        "facebook.get_current_user",
+        "facebook.search_marketplace"
+      ]
+    },
+    {
+      "id": "temporal-page-reads",
+      "enabled": true,
+      "operations": [
+        "temporal.count_workflows",
+        "temporal.get_schedule",
+        "temporal.get_settings",
+        "temporal.get_task_queue",
+        "temporal.get_workflow",
+        "temporal.get_workflow_history",
+        "temporal.list_schedules",
+        "temporal.list_workflows"
+      ]
+    },
+    {
+      "id": "hackernews-reads",
+      "enabled": true,
+      "operations": [
+        "hackernews.get_item",
+        "hackernews.get_story_comments",
+        "hackernews.get_user",
+        "hackernews.list_ask_stories",
+        "hackernews.list_best_stories",
+        "hackernews.list_job_stories",
+        "hackernews.list_new_stories",
+        "hackernews.list_show_stories",
+        "hackernews.list_top_stories"
+      ]
+    },
+    {
+      "id": "mongodb-dashboard-reads",
+      "enabled": true,
+      "operations": [
+        "mongodb.get_billing_plan",
+        "mongodb.get_cluster",
+        "mongodb.get_current_user",
+        "mongodb.get_deployment_status",
+        "mongodb.get_organization",
+        "mongodb.get_project",
+        "mongodb.get_user_security",
+        "mongodb.list_alert_configs",
+        "mongodb.list_alerts",
+        "mongodb.list_clusters",
+        "mongodb.list_database_users",
+        "mongodb.list_ip_access_list",
+        "mongodb.list_network_peering",
+        "mongodb.list_organization_members",
+        "mongodb.list_organization_projects",
+        "mongodb.list_organization_teams"
+      ]
+    },
+    {
+      "id": "redfin-reads",
+      "enabled": true,
+      "operations": [
+        "redfin.get_comparable_rentals",
+        "redfin.get_current_user",
+        "redfin.get_favorites",
+        "redfin.get_property_amenities",
+        "redfin.get_property_details",
+        "redfin.get_property_estimate",
+        "redfin.get_property_history",
+        "redfin.get_property_parcel_info",
+        "redfin.get_property_risk_factors",
+        "redfin.get_property_schools",
+        "redfin.search_locations",
+        "redfin.search_properties"
+      ]
+    },
+    {
+      "id": "starbucks-reads",
+      "enabled": true,
+      "operations": [
+        "starbucks.find_stores",
+        "starbucks.get_cart",
+        "starbucks.get_current_user",
+        "starbucks.get_earn_rates",
+        "starbucks.get_favorite_products",
+        "starbucks.get_feed",
+        "starbucks.get_payment_methods",
+        "starbucks.get_previous_orders",
+        "starbucks.get_product",
+        "starbucks.get_rewards",
+        "starbucks.get_store_menu",
+        "starbucks.get_store_time_slots"
+      ]
+    },
+    {
+      "id": "stripe-dashboard-reads",
+      "enabled": true,
+      "operations": [
+        "stripe.get_account",
+        "stripe.get_balance",
+        "stripe.get_customer",
+        "stripe.get_event",
+        "stripe.get_invoice",
+        "stripe.get_payment_intent",
+        "stripe.get_price",
+        "stripe.get_product",
+        "stripe.get_subscription",
+        "stripe.list_balance_transactions",
+        "stripe.list_customers",
+        "stripe.list_events",
+        "stripe.list_invoices",
+        "stripe.list_payment_intents",
+        "stripe.list_prices",
+        "stripe.list_products",
+        "stripe.list_subscriptions",
+        "stripe.search_customers",
+        "stripe.search_invoices",
+        "stripe.search_payment_intents",
+        "stripe.search_subscriptions"
+      ]
+    },
+    {
+      "id": "cloudflare-dashboard-reads",
+      "enabled": true,
+      "operations": [
+        "cloudflare.get_ruleset",
+        "cloudflare.get_user",
+        "cloudflare.get_zone",
+        "cloudflare.get_zone_settings",
+        "cloudflare.list_dns_records",
+        "cloudflare.list_email_routing_rules",
+        "cloudflare.list_page_rules",
+        "cloudflare.list_rulesets",
+        "cloudflare.list_ssl_certificates",
+        "cloudflare.list_waiting_rooms",
+        "cloudflare.list_worker_routes",
+        "cloudflare.list_zones"
+      ]
+    },
+    {
+      "id": "lucid-dashboard-reads",
+      "enabled": true,
+      "operations": [
+        "lucid.get_account",
+        "lucid.get_current_user",
+        "lucid.get_document",
+        "lucid.get_document_count",
+        "lucid.get_document_pages",
+        "lucid.get_document_role",
+        "lucid.get_document_status",
+        "lucid.get_folder_entry",
+        "lucid.get_user_permissions",
+        "lucid.list_account_users",
+        "lucid.list_documents",
+        "lucid.list_folder_entries",
+        "lucid.list_groups",
+        "lucid.search_documents"
+      ]
+    },
+    {
+      "id": "pinterest-reads",
+      "enabled": true,
+      "operations": [
+        "pinterest.get_board_pins",
+        "pinterest.get_board_sections",
+        "pinterest.get_home_feed",
+        "pinterest.get_notification_counts",
+        "pinterest.get_pin",
+        "pinterest.get_related_pins",
+        "pinterest.get_user_pins",
+        "pinterest.get_user_profile",
+        "pinterest.list_boards",
+        "pinterest.list_followers",
+        "pinterest.list_following",
+        "pinterest.search_boards",
+        "pinterest.search_pins"
+      ]
+    },
+    {
+      "id": "linear-reads",
+      "enabled": true,
+      "operations": [
+        "linear.get_attachment",
+        "linear.get_cycle",
+        "linear.get_document",
+        "linear.get_initiative",
+        "linear.get_issue",
+        "linear.get_milestone",
+        "linear.get_project",
+        "linear.get_team",
+        "linear.get_user",
+        "linear.get_viewer",
+        "linear.list_attachments",
+        "linear.list_comments",
+        "linear.list_cycles",
+        "linear.list_documents",
+        "linear.list_initiatives",
+        "linear.list_issue_history",
+        "linear.list_issue_relations",
+        "linear.list_labels",
+        "linear.list_milestones",
+        "linear.list_project_labels",
+        "linear.list_project_updates",
+        "linear.list_projects",
+        "linear.list_sub_issues",
+        "linear.list_team_members",
+        "linear.list_teams",
+        "linear.list_users",
+        "linear.list_workflow_states",
+        "linear.search_issues"
+      ]
+    },
+    {
+      "id": "tumblr-reads",
+      "enabled": true,
+      "operations": [
+        "tumblr.get_blocks",
+        "tumblr.get_blog_followers",
+        "tumblr.get_blog_following",
+        "tumblr.get_blog_info",
+        "tumblr.get_blog_likes",
+        "tumblr.get_blog_notifications",
+        "tumblr.get_blog_posts",
+        "tumblr.get_current_user",
+        "tumblr.get_dashboard",
+        "tumblr.get_draft_posts",
+        "tumblr.get_filtered_tags",
+        "tumblr.get_post",
+        "tumblr.get_post_notes",
+        "tumblr.get_queued_posts",
+        "tumblr.get_recommended_blogs",
+        "tumblr.get_submissions",
+        "tumblr.get_user_following",
+        "tumblr.get_user_likes",
+        "tumblr.get_user_limits",
+        "tumblr.search_tagged"
+      ]
+    },
+    {
+      "id": "mastodon-reads",
+      "enabled": true,
+      "operations": [
+        "mastodon.get_status"
+      ]
+    },
+    {
+      "id": "hack2hire-reads",
+      "enabled": true,
+      "operations": [
+        "hack2hire.get_comment",
+        "hack2hire.get_company_question_stats",
+        "hack2hire.get_completed_question_count",
+        "hack2hire.get_current_user",
+        "hack2hire.get_question",
+        "hack2hire.get_question_neighbors",
+        "hack2hire.get_subscription",
+        "hack2hire.list_comment_replies",
+        "hack2hire.list_companies",
+        "hack2hire.list_my_bookmarks",
+        "hack2hire.list_my_visits",
+        "hack2hire.list_question_coding_problems",
+        "hack2hire.list_question_comments",
+        "hack2hire.list_questions"
+      ]
+    },
+    {
+      "id": "craigslist-reads",
+      "enabled": true,
+      "operations": [
+        "craigslist.get_saved_search_counts"
+      ]
+    },
+    {
+      "id": "todoist-reads",
+      "enabled": true,
+      "operations": [
+        "todoist.get_comment",
+        "todoist.get_label",
+        "todoist.get_project",
+        "todoist.get_section",
+        "todoist.get_task",
+        "todoist.list_collaborators",
+        "todoist.list_comments",
+        "todoist.list_labels",
+        "todoist.list_projects",
+        "todoist.list_sections",
+        "todoist.list_shared_labels",
+        "todoist.list_tasks"
+      ]
+    },
+    {
+      "id": "ganalytics-page-reads",
+      "enabled": true,
+      "operations": [
+        "ganalytics.check_compatibility",
+        "ganalytics.get_active_property",
+        "ganalytics.get_current_user",
+        "ganalytics.get_metadata",
+        "ganalytics.list_accounts",
+        "ganalytics.run_batch_report",
+        "ganalytics.run_realtime_report",
+        "ganalytics.run_report"
+      ]
+    },
+    {
+      "id": "fiverr-reads",
+      "enabled": true,
+      "operations": [
+        "fiverr.draft_message",
+        "fiverr.get_current_page_context",
+        "fiverr.list_conversations",
+        "fiverr.search_gigs"
+      ]
+    },
+    {
+      "id": "ebay-reads",
+      "enabled": true,
+      "operations": [
+        "ebay.get_current_user",
+        "ebay.get_deals",
+        "ebay.get_seller_profile",
+        "ebay.get_watchlist",
+        "ebay.search_items",
+        "ebay.search_suggestions"
+      ]
+    },
+    {
+      "id": "walmart-reads",
+      "enabled": true,
+      "operations": [
+        "walmart.search_products"
+      ]
+    },
+    {
+      "id": "dominos-reads",
+      "enabled": true,
+      "operations": [
+        "dominos.find_stores_by_address",
+        "dominos.get_category_products",
+        "dominos.get_menu_categories",
+        "dominos.get_product",
+        "dominos.search_address"
+      ]
+    },
+    {
+      "id": "pandaexpress-reads",
+      "enabled": true,
+      "operations": [
+        "pandaexpress.find_restaurants",
+        "pandaexpress.get_product_modifiers",
+        "pandaexpress.get_restaurant",
+        "pandaexpress.get_restaurant_menu"
+      ]
+    },
+    {
+      "id": "yelp-web-reads",
+      "enabled": true,
+      "operations": [
+        "yelp.autocomplete",
+        "yelp.get_business",
+        "yelp.search_businesses"
+      ]
+    },
+    {
+      "id": "airbnb-persisted-reads",
+      "enabled": true,
+      "operations": [
+        "airbnb.get_current_user",
+        "airbnb.get_header_info",
+        "airbnb.get_inbox_filters",
+        "airbnb.get_map_viewport_info",
+        "airbnb.get_message_thread",
+        "airbnb.get_user_thumbnail",
+        "airbnb.get_wishlist_items",
+        "airbnb.is_host",
+        "airbnb.list_wishlists",
+        "airbnb.search_suggestions"
+      ]
+    },
+    {
+      "id": "gmaps-document-reads",
+      "enabled": true,
+      "operations": [
+        "gmaps.get_place_details"
+      ]
+    },
+    {
+      "id": "booking-document-reads",
+      "enabled": true,
+      "operations": [
+        "booking.get_property",
+        "booking.get_property_reviews",
+        "booking.search_destinations",
+        "booking.search_properties"
+      ]
+    },
+    {
+      "id": "stackoverflow-document-reads",
+      "enabled": true,
+      "operations": [
+        "stackoverflow.get_answer",
+        "stackoverflow.get_question",
+        "stackoverflow.get_question_answers",
+        "stackoverflow.get_similar_questions",
+        "stackoverflow.get_tag_info",
+        "stackoverflow.list_questions",
+        "stackoverflow.list_tags",
+        "stackoverflow.list_unanswered_questions",
+        "stackoverflow.search_questions"
+      ]
+    },
+    {
+      "id": "ticketmaster-documents",
+      "enabled": true,
+      "operations": [
+        "ticketmaster.get_event",
+        "ticketmaster.search_events"
+      ]
+    },
+    {
+      "id": "calendly-reads",
+      "enabled": true,
+      "operations": [
+        "calendly.get_current_user",
+        "calendly.get_event_type",
+        "calendly.get_organization",
+        "calendly.get_organization_statistics",
+        "calendly.get_user_busy_times",
+        "calendly.get_user_permissions",
+        "calendly.list_calendar_accounts",
+        "calendly.list_event_types",
+        "calendly.list_scheduled_events"
+      ]
+    },
+    {
+      "id": "priceline-reads",
+      "enabled": true,
+      "operations": [
+        "priceline.search_airports",
+        "priceline.search_locations",
+        "priceline.search_points_of_interest"
+      ]
+    },
+    {
+      "id": "carta-reads",
+      "enabled": true,
+      "operations": [
+        "carta.check_favourite",
+        "carta.get_company_profile",
+        "carta.get_inbox_count",
+        "carta.get_tasks",
+        "carta.list_accounts"
+      ]
+    },
+    {
+      "id": "steam-store-reads",
+      "enabled": true,
+      "operations": [
+        "steam.get_app_details",
+        "steam.get_app_user_details",
+        "steam.get_featured",
+        "steam.get_featured_categories",
+        "steam.get_popular_tags",
+        "steam.get_user_data",
+        "steam.search_store"
+      ]
+    },
+    {
+      "id": "tiktok-profile-document",
+      "enabled": true,
+      "operations": [
+        "tiktok.get_user_profile"
+      ]
+    },
+    {
+      "id": "coinbase-reads",
+      "enabled": true,
+      "operations": [
+        "coinbase.compare_asset_prices",
+        "coinbase.get_asset_by_slug",
+        "coinbase.get_asset_by_symbol",
+        "coinbase.get_asset_by_uuid",
+        "coinbase.get_asset_categories",
+        "coinbase.get_asset_networks",
+        "coinbase.get_asset_price",
+        "coinbase.get_current_user",
+        "coinbase.list_portfolios",
+        "coinbase.list_price_alerts",
+        "coinbase.list_watchlists"
+      ]
+    },
+    {
+      "id": "newrelic-reads",
+      "enabled": true,
+      "operations": [
+        "newrelic.get_current_user",
+        "newrelic.get_dashboard",
+        "newrelic.get_entity",
+        "newrelic.list_accounts",
+        "newrelic.list_alert_policies",
+        "newrelic.list_dashboards",
+        "newrelic.list_entity_tags",
+        "newrelic.list_event_types",
+        "newrelic.list_nrql_conditions",
+        "newrelic.search_entities"
+      ]
+    },
+    {
+      "id": "ynab-read",
+      "enabled": true,
+      "operations": [
+        "ynab.get_current_user"
+      ]
+    }
+  ]
+}

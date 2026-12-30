@@ -2,17 +2,18 @@
   'use strict';
 
   /**
-   * Microsoft Word Microsoft Graph read head.
+   * Microsoft Word reads.
    *
-   * Safe Word and OneDrive reads use a short-lived Graph bearer token obtained
-   * only through the bounded Microsoft Word page-read primitive. Document/file
-   * mutations remain guarded fail-closed until live mutation-body UAT proves the
-   * exact request shape.
+   * The page function runs in the selected Word tab. It takes the token that the page cached
+   * for its active account, sends the declared request and returns only the projected result.
+   * Files come from Microsoft Graph. The recent and shared lists come from the Office service
+   * that Word's home page uses, because Graph retires its own versions of both. Changes stay
+   * guarded, because no request body for them has been confirmed with a signed-in account.
    */
 
   var MSWORD_ORIGIN = 'https://word.cloud.microsoft';
   var MSWORD_SERVICE = 'word.cloud.microsoft';
-  var GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
+  var GRAPH_ORIGIN = 'https://graph.microsoft.com';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
   var EMPTY_PARAMS = schema({}, []);
@@ -93,7 +94,10 @@
     content_type: { type: 'string', description: 'Optional MIME type for the uploaded content' }
   }, ['path', 'content']);
 
-  var DRIVE_ITEM_SELECT = 'id,name,folder,file,size,lastModifiedDateTime,webUrl,parentReference,createdDateTime,description';
+  var DRIVE_ITEM_SELECT = '$select=id,name,folder,file,size,lastModifiedDateTime,webUrl,parentReference,createdDateTime,description';
+  var USER_SCOPES = ['User.Read', 'User.ReadWrite', 'User.Read.All', 'User.ReadWrite.All'];
+  var FILE_SCOPES = ['Files.Read', 'Files.ReadWrite', 'Files.Read.All', 'Files.ReadWrite.All', 'Sites.Read.All', 'Sites.ReadWrite.All'];
+  var SHARE_SCOPES = ['Files.ReadWrite', 'Files.ReadWrite.All', 'Sites.ReadWrite.All'];
 
   function schema(properties, required) {
     var out = {
@@ -140,293 +144,276 @@
     });
   }
 
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
-  }
+  // Runs in the selected tab. route.path names a request to Graph, route.officePath one to the Office service.
+  async function readWordInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var route = request.route;
 
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      var key = pairs[i][0];
-      var value = pairs[i][1];
-      if (value === undefined || value === null || value === '') { continue; }
-      parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
+    function text(value) { return typeof value === 'string' ? value : ''; }
+    function count(value) { return typeof value === 'number' ? value : 0; }
+    // A 410 for one deleted item would otherwise switch the read off for every item.
+    function isGone(result) { return result.status === 404 || result.status === 410; }
+
+    function item(fields) {
+      return Object.assign({
+        id: '', name: '', size: 0, is_folder: false, mime_type: '', web_url: '', created_at: '',
+        last_modified_at: '', parent_path: '', parent_id: '', description: ''
+      }, fields);
     }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
 
-  function isWordPageOrigin(origin) {
-    if (origin === MSWORD_ORIGIN) { return true; }
-    try {
-      var host = new URL(origin).hostname.toLowerCase();
-      return host === 'sharepoint.com' || host.slice(-15) === '.sharepoint.com';
-    } catch (err) {
-      return false;
+    function driveItem(raw) {
+      return item({
+        id: text(raw.id),
+        name: text(raw.name),
+        size: count(raw.size),
+        is_folder: !!raw.folder,
+        mime_type: text(raw.file?.mimeType),
+        web_url: text(raw.webUrl),
+        created_at: text(raw.createdDateTime),
+        last_modified_at: text(raw.lastModifiedDateTime),
+        parent_path: text(raw.parentReference?.path),
+        parent_id: text(raw.parentReference?.id),
+        description: text(raw.description)
+      });
     }
-  }
 
-  function pageOrigin(ctx, slug) {
-    var origin = ctx && typeof ctx.origin === 'string' && ctx.origin ? ctx.origin : MSWORD_ORIGIN;
-    return isWordPageOrigin(origin) ? origin : fallback(slug, 'msword-origin-not-supported');
-  }
+    // Graph replaces grantedTo with grantedToV2, which can also name a group. A link can have several people.
+    function grantee(identities) {
+      var who = identities?.user || identities?.group || identities?.siteUser || identities?.siteGroup;
+      return text(who?.displayName);
+    }
 
-  function graphGetSpec(path, pairs, graphToken, origin) {
-    return {
-      url: GRAPH_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': 'Bearer ' + graphToken
+    var project = {
+      item: driveItem,
+      user: function (raw) {
+        return { id: text(raw.id), display_name: text(raw.displayName), email: text(raw.mail) || text(raw.userPrincipalName) };
       },
-      body: null,
-      query: {},
-      authStrategy: 'none',
-      credentials: 'omit',
-      origin: origin,
-      extract: '@'
-    };
-  }
-
-  function textGetSpec(url, origin) {
-    return {
-      url: url,
-      method: 'GET',
-      headers: {
-        'Accept': 'text/plain,*/*'
+      drive: function (raw) {
+        return {
+          id: text(raw.id),
+          name: text(raw.name),
+          drive_type: text(raw.driveType),
+          quota: {
+            total: count(raw.quota?.total),
+            used: count(raw.quota?.used),
+            remaining: count(raw.quota?.remaining),
+            state: text(raw.quota?.state)
+          }
+        };
       },
-      body: null,
-      query: {},
-      authStrategy: 'none',
-      credentials: 'omit',
-      origin: origin
-    };
-  }
-
-  async function authContext(ctx, slug) {
-    if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
-      return fallback(slug, 'msword-page-read-primitive-unavailable');
-    }
-    var origin = pageOrigin(ctx, slug);
-    if (origin && origin.success === false) { return origin; }
-    var result = await ctx.executeBoundPageRead({
-      origin: origin,
-      namespace: 'microsoft-word',
-      action: 'auth_context',
-      args: {}
-    }, ctx.tabId);
-    if (!result || result.success !== true) {
-      return result || fallback(slug, 'msword-auth-context-unavailable');
-    }
-    var data = result.data || {};
-    var graphToken = typeof data.graph_token === 'string' ? data.graph_token : '';
-    if (!graphToken) { return fallback(slug, 'msword-graph-token-unavailable'); }
-    return {
-      success: true,
-      graphToken: graphToken,
-      driveId: typeof data.drive_id === 'string' ? data.drive_id : '',
-      itemId: typeof data.item_id === 'string' ? data.item_id : '',
-      sharingUrl: typeof data.sharing_url === 'string' ? data.sharing_url : '',
-      origin: origin
-    };
-  }
-
-  function base64Url(bytes) {
-    var binary = '';
-    for (var i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    var encoded;
-    if (typeof btoa === 'function') {
-      encoded = btoa(binary);
-    } else if (typeof Buffer !== 'undefined') {
-      encoded = Buffer.from(binary, 'binary').toString('base64');
-    } else {
-      return '';
-    }
-    return encoded.replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-  }
-
-  function encodeShareId(sharingUrl) {
-    var text = String(sharingUrl || '');
-    if (!text) { return ''; }
-    if (typeof TextEncoder !== 'undefined') {
-      return 'u!' + base64Url(new TextEncoder().encode(text));
-    }
-    var bytes = [];
-    for (var i = 0; i < text.length; i++) {
-      bytes.push(text.charCodeAt(i) & 255);
-    }
-    return 'u!' + base64Url(bytes);
-  }
-
-  async function ensureActiveDocument(slug, auth, ctx) {
-    if (auth.driveId && auth.itemId) {
-      return { success: true, driveId: auth.driveId, itemId: auth.itemId };
-    }
-    if (!auth.sharingUrl) {
-      return fallback(slug, 'msword-document-context-unavailable');
-    }
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'msword-execute-bound-spec-unavailable');
-    }
-    var shareId = encodeShareId(auth.sharingUrl);
-    if (!shareId) { return fallback(slug, 'msword-share-url-unusable'); }
-    var result = await ctx.executeBoundSpec(graphGetSpec(
-      '/shares/' + shareId + '/driveItem',
-      [['$select', 'id,parentReference']],
-      auth.graphToken,
-      auth.origin
-    ), ctx.tabId);
-    if (!result || result.success !== true || !result.data || !result.data.parentReference) {
-      return fallback(slug, 'msword-sharepoint-document-resolve-failed');
-    }
-    var driveId = result.data.parentReference.driveId || '';
-    var itemId = result.data.id || '';
-    if (!driveId || !itemId) {
-      return fallback(slug, 'msword-document-context-incomplete');
-    }
-    auth.driveId = driveId;
-    auth.itemId = itemId;
-    return { success: true, driveId: driveId, itemId: itemId };
-  }
-
-  function looksLikeGraphError(data) {
-    return !!data && typeof data === 'object' && !Array.isArray(data)
-      && (Object.prototype.hasOwnProperty.call(data, 'error')
-        || Array.isArray(data.errors)
-        || typeof data.message === 'string');
-  }
-
-  function withMappedData(result, mapped) {
-    var out = {};
-    for (var k in result) {
-      if (Object.prototype.hasOwnProperty.call(result, k)) { out[k] = result[k]; }
-    }
-    out.data = mapped;
-    return out;
-  }
-
-  function mapGraphResult(result, slug, mapper, auth, args) {
-    if (!result || result.success !== true) { return result; }
-    if (result.redirected || result.status === 401 || result.status === 403) {
-      return fallback(slug, 'msword-graph-auth-failed');
-    }
-    var data = result.data;
-    if (!data || typeof data !== 'object' || Array.isArray(data) || looksLikeGraphError(data)) {
-      return fallback(slug, 'msword-graph-shape-mismatch');
-    }
-    try {
-      return withMappedData(result, mapper ? mapper(data, auth, args || {}) : data);
-    } catch (err) {
-      return fallback(slug, 'msword-map-shape-mismatch');
-    }
-  }
-
-  async function graphRead(slug, args, ctx, requestForAuth, mapper) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'msword-execute-bound-spec-unavailable');
-    }
-    var auth = await authContext(ctx, slug);
-    if (!auth || auth.success !== true) { return auth; }
-    var req = await requestForAuth(args || {}, auth, ctx, slug);
-    if (req && req.success === false) { return req; }
-    if (req && req.fallbackReason) { return fallback(slug, req.fallbackReason); }
-    var result = await ctx.executeBoundSpec(graphGetSpec(req.path, req.pairs || [], auth.graphToken, auth.origin), ctx.tabId);
-    return mapGraphResult(result, slug, mapper, auth, args);
-  }
-
-  function collectionValues(data) {
-    return Array.isArray(data.value) ? data.value : [];
-  }
-
-  function mapUser(data) {
-    return { user: {
-      id: data.id || '',
-      display_name: data.displayName || '',
-      email: data.mail || data.userPrincipalName || ''
-    } };
-  }
-
-  function mapDrive(data) {
-    var quota = data.quota || {};
-    return { drive: {
-      id: data.id || '',
-      name: data.name || '',
-      drive_type: data.driveType || '',
-      quota: {
-        total: quota.total || 0,
-        used: quota.used || 0,
-        remaining: quota.remaining || 0,
-        state: quota.state || ''
+      permission: function (raw) {
+        var people = [raw.grantedToV2 || raw.grantedTo].concat(raw.grantedToIdentitiesV2 || raw.grantedToIdentities || []);
+        return {
+          id: text(raw.id),
+          roles: Array.isArray(raw.roles) ? raw.roles.map(text) : [],
+          link_url: text(raw.link?.webUrl),
+          link_type: text(raw.link?.type),
+          granted_to: people.map(grantee).filter(Boolean).join(', ')
+        };
+      },
+      version: function (raw) {
+        return { id: text(raw.id), last_modified_at: text(raw.lastModifiedDateTime), size: count(raw.size) };
+      },
+      recent: function (raw) {
+        var name = text(raw.title);
+        var ending = text(raw.extension).replace(/^\.?(?=.)/, '.');
+        return item({
+          id: text(raw.onedrive_info?.item_id),
+          name: name && !name.toLowerCase().endsWith(ending.toLowerCase()) ? name + ending : name,
+          size: count(raw.file_size),
+          // url is the storage address for desktop apps.
+          web_url: text(raw.web_url) || text(raw.url),
+          created_at: text(raw.creation_info?.timestamp),
+          last_modified_at: text(raw.modification_info?.timestamp)
+        });
+      },
+      shared: function (raw) {
+        return item({
+          id: text(raw.ItemId),
+          name: text(raw.FileName),
+          size: count(raw.FileSizeInBytes),
+          web_url: text(raw.WebUrl) || text(raw.DocumentUrl),
+          created_at: text(raw.CreatedDate),
+          last_modified_at: text(raw.LastModifiedDate)
+        });
       }
-    } };
+    }[route.type];
+
+    function isPersonal(session) { return session.account.tenantId === '9188040d-6c67-4c5b-b112-36a304b66dad'; }
+
+    // Word asks for one token for a personal account and for another one for a work account.
+    async function officeSession() {
+      var session = await kit.microsoftToken({ resource: 'service::officeapps.live.com', anyScope: ['mbi_ssl_short'] });
+      if (session.success || session.reason === 'microsoft-token-expired') { return session; }
+      session = await kit.microsoftToken({ resource: 'https://api.office.net', anyScope: ['.default'] });
+      return session.success && isPersonal(session) ? kit.failure('microsoft-token-missing') : session;
+    }
+
+    // Word keeps the lists of a tenant in the EU Data Boundary on a host of their own. It also uses that host
+    // when it cannot tell. Without these headers the lookup leaves the marker out.
+    async function officeHost(session, headers) {
+      if (isPersonal(session)) { return 'https://recent.svc.cloud.microsoft'; }
+      var tenant = await kit.fetchJson('https://odc.officeapps.live.com/odc/v2.1/federationprovider?domain=' + encodeURIComponent(session.account.tenantId),
+        { headers: Object.assign({}, headers, { 'X-Office-Application': '160', 'Enlightened-Hrd-Client': '1' }) });
+      return !tenant.success || /(?<!non-?)eudb/i.test(text(tenant.data?.configProviderName))
+        ? 'https://eu.recent.svc.cloud.microsoft' : 'https://recent.svc.cloud.microsoft';
+    }
+
+    // The service can leave the list out when it has no documents. Any other reply without one is refused.
+    function isEmptyReply(body) {
+      return kit.isObject(body) && Object.keys(body).sort().join() === 'delta_token,diagnostics_data,response_code'
+        && body.response_code === 1 && !!text(body.delta_token) && body.diagnostics_data?.http_status_code === 200;
+    }
+
+    // Word stays signed out only on its landing page, and signs in if the address asks for it or holds the answer.
+    // It decides that once and then cleans the address, so this uses the one that the document was loaded with.
+    function startedSignedOut() {
+      var loaded = globalThis.performance.getEntriesByType('navigation')[0];
+      var address = new URL(loaded.name);
+      // Word's own sign-in returns through /auth.html, which leaves no trace in the address. A sign-out that passes there
+      // goes on to /, and the server's redirect from / drops the referrer.
+      var signedIn = loaded.type === 'navigate' && globalThis.document.referrer.startsWith(address.origin + '/auth.html');
+      return !signedIn && /^\/(?:[a-z]{2,3}-(?:[a-z]{2}|[a-z]{4})(?:-[a-z]+)?\/?)?$/i.test(address.pathname)
+        && !/[?&](?:login_hint|adpLoginHint|prompt)=|[?&#]state=/.test(address.search + address.hash);
+    }
+
+    // The server can name the account it rendered this page for in either element, or say that there is none. All
+    // tabs share the token cache, so another tab may have switched accounts since then.
+    function inline(id) { return kit.parseJson(globalThis.document.getElementById(id)?.textContent); }
+    var shown = inline('ahp-auth-bootstrap');
+    if (shown?.experience === 'signedOut' && startedSignedOut()) { return kit.failure('msword-signed-out', 'RECIPE_LOGGED_OUT'); }
+    var session = route.officePath ? await officeSession()
+      : await kit.microsoftToken({ resource: 'https://graph.microsoft.com', anyScope: request.anyScope });
+    if (!session.success) { return session; }
+    var startup = inline('ahp-startup-context');
+    var named = [[shown?.account, 'homeAccountId'], [startup, 'homeAccountId'], [startup, 'tenantId']];
+    if (named.some(function ([source, key]) {
+      return source && String(source[key]).toLowerCase() !== session.account[key].toLowerCase();
+    })) { return kit.failure('msword-account-mismatch'); }
+
+    var address, headers;
+    if (!route.officePath) {
+      address = 'https://graph.microsoft.com/v1.0' + route.path;
+      headers = { Authorization: 'Bearer ' + session.token };
+    } else {
+      // Word sends its build number, and this older one when the page names none.
+      var build = /\bbuildVersion:"(?!unknown")([\w.-]+)"/.exec(kit.inlineScripts('buildVersion').join());
+      var office = { 'X-Office-Platform': 'Web', 'X-Office-Version': build ? build[1] : '16.0.8516.1000' };
+      address = await officeHost(session, office) + route.officePath;
+      headers = Object.assign(office, { Authorization: (isPersonal(session) ? 't=' : 'Bearer ') + session.token, 'X-Office-Application': '184' });
+    }
+    var response = await kit.fetchJson(address, { headers: headers });
+    // The arguments cannot cause this. Word's own page has received it for a personal account.
+    if (route.officePath && response.status === 400) { return kit.failure('msword-office-list-refused'); }
+    if (!route.officePath && route.type !== 'user' && isGone(response)) { return kit.failure('msword-item-not-found'); }
+    if (!response.success) { return response; }
+
+    var body = response.data;
+    var rows = !route.list ? [body] : route.type === 'recent' ? (isEmptyReply(body) ? [] : body?.documents?.items)
+      : route.type === 'shared' ? body?.shared_documents : body?.value;
+    if (!kit.isObject(body) || body.error || body.error_data?.message || !Array.isArray(rows) || !rows.every(kit.isObject)) {
+      return kit.failure('msword-response-shape-mismatch');
+    }
+    var records = rows.map(project).filter(function (record) { return route.officePath ? record.name || record.web_url : record.id; });
+    // An Office list can hold a row that names no document. Graph always sends an ID.
+    if (route.officePath ? rows.length && !records.length : records.length < rows.length) {
+      return kit.failure('msword-response-shape-mismatch');
+    }
+    // OneDrive changes the case of personal IDs between responses.
+    if (route.id && records[0].id.toLowerCase() !== route.id.toLowerCase()) { return kit.failure('msword-item-mismatch'); }
+
+    var data;
+    if (route.list) {
+      data = { [route.list]: records.slice(0, route.limit),
+        has_more: !!body['@odata.nextLink'] || rows.length >= route.limit };
+    } else if (route.content) {
+      if (!body.file) { return kit.failure('msword-item-is-not-a-file'); }
+      // The address carries its own access key, so it gets no token and stays in the page.
+      address = text(body['@microsoft.graph.downloadUrl']);
+      if (!address) { return kit.failure('msword-download-url-unavailable'); }
+      response = await kit.fetchText(address, { headers: { Accept: 'text/plain, */*' }, timeoutMs: 25000 });
+      if (isGone(response)) { return kit.failure('msword-item-not-found'); }
+      if (!response.success) { return response; }
+      // The decoder puts U+FFFD where the bytes are not UTF-8.
+      if (/[\u0000\ufffd]/.test(response.text)) { return kit.failure('msword-file-is-not-utf8-text'); }
+      data = { content: response.text, size: count(body.size) };
+    } else {
+      data = { [route.type]: records[0] };
+      if (route.active) {
+        var driveId = text(body.parentReference?.driveId);
+        if (!driveId || (route.webOrigin && !records[0].web_url.startsWith(route.webOrigin + '/'))) {
+          return kit.failure('msword-document-mismatch');
+        }
+        data.drive_id = driveId;
+      }
+    }
+    return { success: true, status: response.status, data: data };
   }
 
-  function mapDriveItem(item) {
-    item = item || {};
-    var parent = item.parentReference || {};
-    return {
-      id: item.id || '',
-      name: item.name || '',
-      size: item.size || 0,
-      is_folder: !!item.folder,
-      mime_type: item.file && item.file.mimeType ? item.file.mimeType : '',
-      web_url: item.webUrl || '',
-      created_at: item.createdDateTime || '',
-      last_modified_at: item.lastModifiedDateTime || '',
-      parent_path: parent.path || '',
-      parent_id: parent.id || '',
-      description: item.description || ''
-    };
+  function isPageOrigin(origin) {
+    return /^https:\/\/(?:word\.cloud\.microsoft|[a-z0-9-]+\.sharepoint\.com)$/.test(origin);
   }
 
-  function mapDriveItems(data) {
-    return { items: collectionValues(data).map(mapDriveItem) };
+  function isItemId(value) {
+    return typeof value === 'string' && /^[A-Za-z0-9!_-]+$/.test(value);
   }
 
-  function mapPermission(permission) {
-    permission = permission || {};
-    var granted = (permission.grantedTo && permission.grantedTo.user)
-      || (permission.grantedToIdentities && permission.grantedToIdentities[0]
-        && permission.grantedToIdentities[0].user)
-      || {};
-    var link = permission.link || {};
-    return {
-      id: permission.id || '',
-      roles: permission.roles || [],
-      link_url: link.webUrl || '',
-      link_type: link.type || '',
-      granted_to: granted.displayName || ''
-    };
-  }
-
-  function mapPermissions(data) {
-    return { permissions: collectionValues(data).map(mapPermission) };
-  }
-
-  function mapVersion(version) {
-    version = version || {};
-    return {
-      id: version.id || '',
-      last_modified_at: version.lastModifiedDateTime || '',
-      size: version.size || 0
-    };
-  }
-
-  function mapVersions(data) {
-    return { versions: collectionValues(data).map(mapVersion) };
-  }
-
-  function readHandler(slug, params, requestForAuth, mapper) {
+  function boundRead(slug, params, contract, routeFor) {
     return {
       tier: 'T1a',
       origin: MSWORD_ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
-      async handle(args, ctx) {
-        return graphRead(slug, args || {}, ctx, requestForAuth, mapper);
+      params: params,
+      boundRead: Object.assign({
+        execute: function (args, ctx) {
+          if (args.item_id && !isItemId(args.item_id)) { return ctx.failure('msword-invalid-item-id', 'RECIPE_SCHEMA_INVALID'); }
+          var route = routeFor(args, ctx);
+          return route.success === false ? route
+            : ctx.runInPage(readWordInPage, { route: route, anyScope: route.anyScope || FILE_SCOPES });
+        }
+      }, contract),
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'msword', action: slug.slice(7), args: args || {} }, ctx.tabId);
       }
     };
+  }
+
+  function graph(paths, downloads) {
+    return {
+      requests: paths.map(function (path) { return { method: 'GET', origin: GRAPH_ORIGIN, path: '/v1.0' + path }; }).concat(downloads || []),
+      matchesOrigin: isPageOrigin,
+      exampleOrigin: MSWORD_ORIGIN
+    };
+  }
+
+  function officeList(path) {
+    return { requests: [
+      { method: 'GET', origin: 'https://recent.svc.cloud.microsoft', path: path },
+      { method: 'GET', origin: 'https://eu.recent.svc.cloud.microsoft', path: path },
+      { method: 'GET', origin: 'https://odc.officeapps.live.com', path: '/odc/v2.1/federationprovider', credentials: 'omit' }
+    ] };
+  }
+
+  function itemPath(id) {
+    return '/me/drive/items/' + encodeURIComponent(id);
+  }
+
+  function activeDocumentRoute(_args, ctx) {
+    var url = new URL(ctx.tabUrl);
+    if (url.origin === MSWORD_ORIGIN) {
+      // Word reads these names without regard to case.
+      var query = {};
+      url.searchParams.forEach(function (value, name) { query[name.toLowerCase()] = value; });
+      if (isItemId(query.driveid) && isItemId(query.docid)) {
+        return { type: 'item', active: true, id: query.docid,
+          path: '/drives/' + encodeURIComponent(query.driveid) + '/items/' + encodeURIComponent(query.docid) + '?' + DRIVE_ITEM_SELECT };
+      }
+    } else if (url.pathname.includes('/:w:/')) {
+      var shareId = 'u!' + btoa(url.href).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+      return { type: 'item', active: true, webOrigin: url.origin, anyScope: SHARE_SCOPES,
+        path: '/shares/' + shareId + '/driveItem?' + DRIVE_ITEM_SELECT };
+    }
+    return ctx.failure('msword-document-context-unavailable');
   }
 
   function fallbackRead(slug, params, reason) {
@@ -453,98 +440,49 @@
     };
   }
 
-  async function fileContent(args, ctx) {
-    var slug = 'msword.get_file_content';
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'msword-execute-bound-spec-unavailable');
-    }
-    var auth = await authContext(ctx, slug);
-    if (!auth || auth.success !== true) { return auth; }
-    var meta = await ctx.executeBoundSpec(graphGetSpec(
-      '/me/drive/items/' + encodeSegment(args && args.item_id),
-      [],
-      auth.graphToken,
-      auth.origin
-    ), ctx.tabId);
-    var mapped = mapGraphResult(meta, slug, function(data) { return data; }, auth, args);
-    if (!mapped || mapped.success !== true) { return mapped; }
-    var downloadUrl = mapped.data && mapped.data['@microsoft.graph.downloadUrl'];
-    if (!downloadUrl) { return fallback(slug, 'msword-download-url-unavailable'); }
-    var downloaded = await ctx.executeBoundSpec(textGetSpec(downloadUrl, auth.origin), ctx.tabId);
-    if (!downloaded || downloaded.success !== true) { return downloaded; }
-    if (downloaded.redirected || downloaded.status === 401 || downloaded.status === 403) {
-      return fallback(slug, 'msword-download-auth-failed');
-    }
-    if (typeof downloaded.text !== 'string') {
-      return fallback(slug, 'msword-download-text-unavailable');
-    }
-    return withMappedData(downloaded, {
-      content: downloaded.text,
-      size: downloaded.text.length
-    });
-  }
-
   var handlers = {
-    'msword.get_active_document': readHandler('msword.get_active_document', EMPTY_PARAMS, async function(_args, auth, ctx, slug) {
-      var doc = await ensureActiveDocument(slug, auth, ctx);
-      if (!doc || doc.success !== true) { return doc; }
-      return {
-        path: '/drives/' + encodeSegment(doc.driveId) + '/items/' + encodeSegment(doc.itemId),
-        pairs: [['$select', DRIVE_ITEM_SELECT]]
-      };
-    }, function(data, auth) {
-      return { item: mapDriveItem(data), drive_id: auth.driveId };
+    'msword.get_active_document': boundRead('msword.get_active_document', EMPTY_PARAMS, graph(['/drives/*/items/*', '/shares/*/driveItem']), activeDocumentRoute),
+    'msword.get_current_user': boundRead('msword.get_current_user', EMPTY_PARAMS, graph(['/me']), function () {
+      return { path: '/me?$select=id,displayName,mail,userPrincipalName', type: 'user', anyScope: USER_SCOPES };
     }),
-    'msword.get_current_user': readHandler('msword.get_current_user', EMPTY_PARAMS, function() {
-      return { path: '/me', pairs: [['$select', 'id,displayName,mail,userPrincipalName']] };
-    }, mapUser),
     'msword.get_document_text': fallbackRead('msword.get_document_text', ITEM_ID_PARAMS, 'msword-docx-binary-parser-unavailable'),
-    'msword.get_drive': readHandler('msword.get_drive', EMPTY_PARAMS, function() {
-      return { path: '/me/drive', pairs: [] };
-    }, mapDrive),
-    'msword.get_file_content': {
-      tier: 'T1a',
-      origin: MSWORD_ORIGIN,
-      sideEffectClass: 'read',
-      params: ITEM_ID_PARAMS,
-      async handle(args, ctx) {
-        return fileContent(args || {}, ctx);
-      }
-    },
-    'msword.get_item': readHandler('msword.get_item', ITEM_ID_PARAMS, function(args) {
-      return {
-        path: '/me/drive/items/' + encodeSegment(args.item_id),
-        pairs: [['$select', DRIVE_ITEM_SELECT]]
-      };
-    }, function(data) { return { item: mapDriveItem(data) }; }),
-    'msword.list_children': readHandler('msword.list_children', LIST_CHILDREN_PARAMS, function(args) {
-      var base = args.item_id
-        ? '/me/drive/items/' + encodeSegment(args.item_id) + '/children'
-        : '/me/drive/root/children';
-      return {
-        path: base,
-        pairs: [['$top', args.top || 20], ['$select', DRIVE_ITEM_SELECT], ['$orderby', args.order_by]]
-      };
-    }, mapDriveItems),
-    'msword.list_permissions': readHandler('msword.list_permissions', ITEM_ID_PARAMS, function(args) {
-      return { path: '/me/drive/items/' + encodeSegment(args.item_id) + '/permissions', pairs: [] };
-    }, mapPermissions),
-    'msword.list_recent_documents': readHandler('msword.list_recent_documents', RECENT_PARAMS, function(args) {
-      return { path: '/me/drive/recent', pairs: [['$top', args.limit || 10]] };
-    }, mapDriveItems),
-    'msword.list_shared_with_me': readHandler('msword.list_shared_with_me', TOP50_PARAMS, function(args) {
-      return {
-        path: '/me/drive/sharedWithMe',
-        pairs: [['$top', args.top || 10], ['$select', DRIVE_ITEM_SELECT]]
-      };
-    }, mapDriveItems),
-    'msword.list_versions': readHandler('msword.list_versions', ITEM_ID_PARAMS, function(args) {
-      return { path: '/me/drive/items/' + encodeSegment(args.item_id) + '/versions', pairs: [] };
-    }, mapVersions),
-    'msword.search_files': readHandler('msword.search_files', SEARCH_PARAMS, function(args) {
-      var q = encodeURIComponent(String(args.query || '').replace(/'/g, "''"));
-      return { path: "/me/drive/root/search(q='" + q + "')", pairs: [['$top', args.top || 10]] };
-    }, mapDriveItems),
+    // Microsoft creates the OneDrive of a licensed user who has none yet when /me/drive is read.
+    'msword.get_drive': boundRead('msword.get_drive', EMPTY_PARAMS, graph(['/me/drive']), function () {
+      return { path: '/me/drive', type: 'drive' };
+    }),
+    'msword.get_file_content': boundRead('msword.get_file_content', ITEM_ID_PARAMS, graph(['/me/drive/items/*'], [
+      { method: 'GET', origin: 'https://*.sharepoint.com', path: '/personal/*/_layouts/15/download.aspx', credentials: 'omit' },
+      { method: 'GET', origin: 'https://my.microsoftpersonalcontent.com', path: '/personal/*/_layouts/15/download.aspx', credentials: 'omit' },
+      { method: 'GET', origin: 'https://*.files.1drv.com', path: '/*', credentials: 'omit' },
+      { method: 'GET', origin: 'https://*.files.1drv.com', path: '/*/**', credentials: 'omit' }
+    ]), function (args) {
+      return { path: itemPath(args.item_id), type: 'item', id: args.item_id, content: true };
+    }),
+    'msword.get_item': boundRead('msword.get_item', ITEM_ID_PARAMS, graph(['/me/drive/items/*']), function (args) {
+      return { path: itemPath(args.item_id) + '?' + DRIVE_ITEM_SELECT, type: 'item', id: args.item_id };
+    }),
+    'msword.list_children': boundRead('msword.list_children', LIST_CHILDREN_PARAMS, graph(['/me/drive/root/children', '/me/drive/items/*/children']), function (args) {
+      return { path: (args.item_id ? itemPath(args.item_id) : '/me/drive/root') + '/children?$top=' + (args.top || 20) + '&' + DRIVE_ITEM_SELECT +
+        (args.order_by ? '&$orderby=' + encodeURIComponent(args.order_by) : ''), type: 'item', list: 'items' };
+    }),
+    'msword.list_permissions': boundRead('msword.list_permissions', ITEM_ID_PARAMS, graph(['/me/drive/items/*/permissions']), function (args) {
+      return { path: itemPath(args.item_id) + '/permissions', type: 'permission', list: 'permissions' };
+    }),
+    'msword.list_recent_documents': boundRead('msword.list_recent_documents', RECENT_PARAMS, officeList('/ocs/v2/recent/docs'), function (args) {
+      var limit = args.limit || 10;
+      return { officePath: '/ocs/v2/recent/docs?apps=Word&show=' + limit + '&sort=Date&rs=en', type: 'recent', list: 'items', limit: limit };
+    }),
+    'msword.list_shared_with_me': boundRead('msword.list_shared_with_me', TOP50_PARAMS, officeList('/ocs/docs/v2.0/sharedwithme'), function (args) {
+      var limit = args.top || 10;
+      return { officePath: '/ocs/docs/v2.0/sharedwithme?apps=Word,Excel,PowerPoint,OneNote,Visio,Pdf&show=' + limit + '&rs=en', type: 'shared', list: 'items', limit: limit };
+    }),
+    'msword.list_versions': boundRead('msword.list_versions', ITEM_ID_PARAMS, graph(['/me/drive/items/*/versions']), function (args) {
+      return { path: itemPath(args.item_id) + '/versions', type: 'version', list: 'versions' };
+    }),
+    'msword.search_files': boundRead('msword.search_files', SEARCH_PARAMS, graph(['/me/drive/root/search(*)']), function (args) {
+      return { path: "/me/drive/root/search(q='" + encodeURIComponent(args.query.replace(/'/g, "''")) + "')?$top=" + (args.top || 10),
+        type: 'item', list: 'items' };
+    }),
 
     'msword.append_to_document': guarded('msword.append_to_document', 'write', APPEND_PARAMS, 'unverified-msword-append-to-document-mutation'),
     'msword.copy_item': guarded('msword.copy_item', 'write', COPY_PARAMS, 'unverified-msword-copy-item-mutation'),

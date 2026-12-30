@@ -7,7 +7,14 @@
   const schema = globalThis.FsbFailureDiagnosticsSchema;
   const consent = globalThis.FsbEnterpriseMode;
   const storage = globalThis.chrome?.storage?.local;
-  const version = globalThis.chrome?.runtime?.getManifest?.()?.version;
+  const manifest = globalThis.chrome?.runtime?.getManifest?.();
+  const version = manifest?.version;
+  // The store build, a development copy and the Safari build share a version,
+  // so a batch also says which of them sent it. Only a store build of the
+  // Chrome extension has update_url (config.js isDevelopment makes the same
+  // test). Safari's manifest never has it, so there the channel is left out.
+  const platform = ['chrome', 'safari'].includes(globalThis.FsbPlatform?.id) ? globalThis.FsbPlatform.id : undefined;
+  const channel = platform !== 'chrome' || !manifest ? undefined : 'update_url' in manifest ? 'store' : 'development';
   const maxBatches = 4;
   let work = Promise.resolve();
   let epoch = 0;
@@ -60,7 +67,8 @@
 
   function sameFailure(a, b) {
     return a.stage === b.stage && a.tool === b.tool && a.reason === b.reason && a.recovery === b.recovery &&
-      a.target_method === b.target_method && a.active_close_override === b.active_close_override;
+      a.target_method === b.target_method && a.active_close_override === b.active_close_override &&
+      a.surface === b.surface;
   }
 
   function record(input) {
@@ -74,7 +82,8 @@
       if (observed !== epoch || !enabled()) return;
       const batches = await readBatches();
       if (!await permitted(observed, generation)) return;
-      const matching = batches.filter(batch => batch.fsb_version === version);
+      const matching = batches.filter(batch => batch.fsb_version === version &&
+        batch.platform === platform && batch.channel === channel);
       const existing = matching.flatMap(batch => batch.failures).find(other => sameFailure(other, row));
       if (existing) {
         existing.count = Math.min(schema.maxCount, existing.count + 1);
@@ -83,6 +92,8 @@
         if (!batch) {
           if (batches.length >= maxBatches) return;
           batch = { schema_version: 1, fsb_version: version, failures: [] };
+          if (platform) batch.platform = platform;
+          if (channel) batch.channel = channel;
           batches.push(batch);
         }
         batch.failures.push(row);
@@ -126,10 +137,21 @@
           credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error',
           signal: controller.signal, body: JSON.stringify(first)
         });
-        return { delivery };
+        return { delivery, batch: first };
       });
       // Release the storage lock while the network request is in flight.
-      await attempt?.delivery;
+      const response = await attempt?.delivery;
+      // 429 comes from a rate limiter in front of the store, so this batch was
+      // not counted: put it back for the next flush. No other answer says for
+      // certain that nothing was counted, and counting twice is worse than a gap.
+      if (response?.status === 429) {
+        await serialize(async () => {
+          if (!await permitted(observed, generation)) return;
+          const batches = await readBatches();
+          if (batches.length >= maxBatches) return;
+          await storage.set({ [countsKey]: [attempt.batch, ...batches], [storedGenerationKey]: generation });
+        });
+      }
     } catch {
       // Delivery is best effort, including when the response is lost.
     } finally {

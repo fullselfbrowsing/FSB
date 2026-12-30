@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "clickhouse.get_scaling_limits",
+  "origin": "https://console.clickhouse.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "region": {
+        "type": "string",
+        "description": "Cloud region ID (e.g., \"gcp-us-east1\", \"aws-us-east-1\")"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "region"
+    ]
+  },
+  "pageRead": {
+    "namespace": "clickhouse",
+    "action": "get_scaling_limits"
+  }
+}

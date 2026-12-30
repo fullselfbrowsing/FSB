@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "jira.get_project",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/rest/api/3/project/{{project_key}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_key": {
+        "type": "string",
+        "description": "Project key or project ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project_key"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && (contains(keys(@), 'id') || contains(keys(@), 'key') || contains(keys(@), 'name'))) || `null`"
+}

@@ -9,7 +9,7 @@
     "create database item in notion",
     "add a row to a database in notion"
   ],
-  "description": "Add a new row/item to a Notion database. Use get_database first to understand the property schema.",
+  "description": "Add a new row to a Notion database. Use get_database first to see its columns. It sets text, number, select, multi-select, status, checkbox (yes or no), URL, email, and phone columns. It refuses dates, people, files, relations, and computed columns.",
   "actionVerb": "create",
   "sideEffectClass": "write",
   "params": {

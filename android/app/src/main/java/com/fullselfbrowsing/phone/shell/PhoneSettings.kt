@@ -52,6 +52,12 @@ internal data class PhoneSettings(
     val debugMode: Boolean = false,
     /** FSB brings and installs its own new versions (quick task 261223-uld). A build that takes no release ignores it. */
     val autoUpdate: Boolean = true,
+    /**
+     * Bypass permissions (quick task 261228-03e): the agent acts without the owner's approval, and an app set to Ask works
+     * as one set to Auto. Off still keeps the agent out, and so does every refusal that comes before an approval, such as
+     * a lock or a pause. Only the owner turns it on, on the Agent and safety page.
+     */
+    val bypassPermissions: Boolean = false,
 ) {
     /** [retentionDays] in milliseconds. */
     val retentionMs: Long get() = retentionDays * DAY_MS
@@ -81,6 +87,7 @@ internal data class PhoneSettings(
             .putBoolean(CHANGE_REPORTS, changeReports)
             .putBoolean(DEBUG_MODE, debugMode)
             .putBoolean(AUTO_UPDATE, autoUpdate)
+            .putBoolean(BYPASS_PERMISSIONS, bypassPermissions)
             .apply()
     }
 
@@ -101,6 +108,7 @@ internal data class PhoneSettings(
         const val CHANGE_REPORTS = "changeReports"
         const val DEBUG_MODE = "debugMode"
         const val AUTO_UPDATE = "autoUpdate"
+        const val BYPASS_PERMISSIONS = "bypassPermissions"
 
         val RETENTION_CHOICES = listOf(7, 30, 90)
         val STORAGE_CHOICES = listOf(128, 256, 512)
@@ -139,8 +147,12 @@ internal data class PhoneSettings(
                 changeReports = orDefault(d.changeReports) { getBoolean(CHANGE_REPORTS, d.changeReports) },
                 debugMode = orDefault(d.debugMode) { getBoolean(DEBUG_MODE, d.debugMode) },
                 autoUpdate = orDefault(false) { getBoolean(AUTO_UPDATE, d.autoUpdate) },
+                bypassPermissions = orDefault(d.bypassPermissions) { getBoolean(BYPASS_PERMISSIONS, d.bypassPermissions) },
             )
         }
+
+        /** [bypassPermissions] alone: every approval and every app set to Ask reads it at the moment it would stop the agent. */
+        fun bypass(context: Context): Boolean = orDefault(false) { prefs(context).getBoolean(BYPASS_PERMISSIONS, false) }
 
         /**
          * Let the agent unlock this phone: FSB enters the phone's own PIN on the lock screen when it wakes a

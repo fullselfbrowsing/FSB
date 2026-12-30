@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "tinder.get_recommendations",
+  "origin": "https://www.tinder.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "tinder",
+    "action": "get_recommendations"
+  }
+}

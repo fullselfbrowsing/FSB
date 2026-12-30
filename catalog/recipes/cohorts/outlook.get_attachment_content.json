@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "outlook.get_attachment_content",
+  "origin": "https://outlook.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "message_id": {
+        "type": "string",
+        "description": "Outlook message ID"
+      },
+      "attachment_id": {
+        "type": "string",
+        "description": "Attachment ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "message_id",
+      "attachment_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "outlook",
+    "action": "get_attachment_content"
+  }
+}

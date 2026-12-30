@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  拡張機能、ウェブサイト、README は 14 言語に対応しています。<br>
+  拡張機能、ウェブサイト、README は 15 言語に対応しています。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -71,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/ja/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="FSB の初期設定。Android の設定で FSB をオンにし、エージェントのコードをスキャンして、ペア設定を許可すれば完了です。" width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ja/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ja/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/ja/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/ja/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ja/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/ja/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/ja/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/ja/android-setup-light.avif">
+    <img src="docs/assets/ja/android-setup-still-light.webp" alt="FSB の初期設定。Android の設定で FSB をオンにし、エージェントのコードをスキャンして、ペア設定を許可すれば完了です。" width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/ja/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ja/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ja/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/ja/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/ja/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/ja/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/ja/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/ja/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/ja/android-demo-light.avif">
+    <img src="docs/assets/ja/android-demo-still-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220" hspace="8"></picture></a>
   <br>
   エージェントが、あなた自身のアプリでタップや入力をします。画面に触れると一時停止します。<br>
   <a href="https://full-selfbrowsing.com/ja/android"><strong>Android アプリを入手</strong></a>
@@ -247,7 +248,7 @@ npx -y fsb-mcp-server@latest install --all
 1. **インストールする** · [Android アプリを入手](https://full-selfbrowsing.com/ja/android#download)<br>ファイルを開き、インストールを許可します。先に Google Play Protect の警告が出ることがあります。
 2. **オンにする**<br>FSB で<strong>はじめる</strong>、<strong>設定を開く</strong>の順にタップし、<strong>Full Self Browsing</strong> をオンにします。<br>**Android にブロックされますか？** FSB で<strong>アプリ情報</strong>を開き、<strong>⋮</strong> をタップして<strong>制限付き設定を許可</strong>を選びます。その後もう一度お試しください。<a href="https://support.google.com/android/answer/12623953">Android ヘルプ</a>
 3. **[エージェントに FSB を追加する](#connect-your-agent)**
-4. **ペア設定する**<br>同じ Wi-Fi で、エージェントに<strong>「スマホの FSB をペア設定して」</strong>と伝えます。FSB で<strong>コードをスキャン</strong>、<strong>ペア設定を許可</strong>の順にタップします。
+4. **ペア設定する**<br>同じ Wi-Fi で、エージェントに<strong>「スマートフォンの FSB をペア設定して」</strong>と伝えます。FSB で<strong>コードをスキャン</strong>、<strong>ペア設定を許可</strong>の順にタップします。
 
 <!-- android-setup:end -->
 
@@ -263,7 +264,7 @@ npx -y fsb-mcp-server@latest install --all
 
 スマートフォンはあなたのものです。だから安全のための仕組みは、だまされたモデルが承認できない、スマートフォン側で動きます。
 
-- **大事なことはあなたが承認します。** 送信、購入、削除、インストール、権限の付与、アカウントの変更は、スマートフォンでのあなたのタップを待ちます。
+- **大事なことはあなたが承認します。** 送信、購入、削除、インストール、権限の付与、アカウントの変更は、スマートフォンでのあなたのタップを待ちます。これを省けるのはあなただけです。設定の **許可の確認を省略** をオンにすると、保存したカードの入力も含めて承認なしで進み、使えないのは「オフ」のアプリだけになります。
 - **アプリごとに決められます。** **保護** で、各アプリを「自動」「確認」「オフ」のどれかにします。設定していないアプリは、あなたが選んだ既定値に従います。最初は認証アプリを除くすべてのアプリが「自動」なので、銀行、メール、メッセージを触らせたくない場合は、先に「オフ」か「確認」にしてください。「オフ」や「確認」のアプリでも、通知シェードの通知はエージェントに見えることがあります。
 - **強制停止。** アプリまたは通知の **強制停止** をタップするか、音量下げボタンをすばやく 3 回押します。ペア設定が終了し、サービスがオフになります。
 - **ロック中はロックされたまま。** スマートフォンのロック中に画面が必要な呼び出しが届くと、拒否され、その理由がエージェントに伝わります。FSB に画面をオンにしてロックを解除させることもできます。設定の **エージェントが画面をオンにするのを許可** をオンにすると、先に画面ロックの PIN を求められます。

@@ -8,7 +8,7 @@
     "view one specific lists in clickup",
     "list lists in a folder in clickup"
   ],
-  "description": "List all lists in a ClickUp folder. Lists contain tasks and are the primary work containers. By default excludes archived lists.",
+  "description": "List all lists in a ClickUp folder. By default excludes archived lists. The folder must belong to the workspace open in the selected ClickUp tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

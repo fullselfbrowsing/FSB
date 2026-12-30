@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  La app y este README están disponibles en 14 idiomas.<br>
+  La app y este README están disponibles en 15 idiomas.<br>
   <a href="README.md">English</a> |
   <strong>Español</strong> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -66,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Desde la pantalla de inicio, un agente abre el reloj, inicia un temporizador de diez minutos y vuelve al inicio. El brillo naranja y el indicador de estado de FSB muestran cada paso." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/es/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/es/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/es/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/es/android-demo-light.avif">
+    <img src="../docs/assets/es/android-demo-still-light.webp" alt="Desde la pantalla de inicio, un agente abre el reloj, inicia un temporizador de diez minutos y vuelve al inicio. El brillo naranja y el indicador de estado de FSB muestran cada paso." width="220">
   </picture>
 </p>
 
@@ -414,7 +415,7 @@ flowchart TB
 - **Indicadores.** La píldora de estado, el resplandor del borde y el resaltado de cada acción que ves mientras el agente trabaja.
 - **Bóveda.** Inicios de sesión y tarjetas en un archivo KeePass (.kdbx) cifrado, protegido por un PIN. El agente ve títulos, nombres de usuario y los cuatro últimos dígitos de una tarjeta, nunca una contraseña ni un número completo. [La bóveda](docs/phone-capabilities.md#the-vault)
 - **Grabaciones.** La pestaña Sesiones reproduce lo que hizo el agente. Las grabaciones se quedan en el teléfono salvo que guardes una en tu galería. [Reproducción de sesiones](docs/phone-capabilities.md#session-playback)
-- **Ajustes.** Tema, 14 idiomas, conservación, tiempo de aprobación, opciones de privacidad y más. [Todos los ajustes](docs/phone-capabilities.md#settings-in-the-app)
+- **Ajustes.** Tema, 15 idiomas, conservación, tiempo de aprobación, opciones de privacidad y más. [Todos los ajustes](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ Solo el 7227 está abierto a tu red. Acepta direcciones privadas y solo está ab
 
 El teléfono es tuyo, así que las protecciones funcionan en el teléfono, donde un modelo engañado no puede aprobarlas.
 
-- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono.
+- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono. Solo tú puedes quitar esa espera, también para las tarjetas guardadas: activa **Omitir permisos** en Ajustes. Entonces solo siguen bloqueadas las apps en Desactivado.
 - **Tú decides app por app.** En **Protección**, cada app está en Auto, Preguntar o Desactivado, y una app que no hayas configurado sigue el valor predeterminado que elijas. De entrada, todas las apps están en Auto salvo las de autenticación, así que pon primero tu banco, tu correo y tus mensajes en Desactivado o Preguntar si quieres dejarlos fuera. Una app en Desactivado o Preguntar aún puede mostrar sus notificaciones al agente en el panel de notificaciones.
 - **Toca para pausar.** Toca la pantalla y el agente espera hasta que elijas **Reanudar agente**.
 - **Terminar.** Toca **Terminar** en la app o en su notificación, o pulsa bajar volumen tres veces seguidas. Eso acaba con la vinculación y desactiva el servicio.

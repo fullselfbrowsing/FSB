@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.get_replay_screenshots",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "replay_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Replay ID"
+      }
+    },
+    "required": [
+      "replay_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetReplayScreenshots",
+      "query": "query GetReplayScreenshots($replayId: String!) { replay(id: $replayId) { id screenshotsData { filename publicUrl replayId route { url group } identifier { __typename ... on ScreenshotAfterEvent { type eventNumber } ... on EndStateScreenshot { type } } } } }",
+      "variables": {
+        "replayId": "{{replay_id}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'replay') && type(replay) == 'object')"
+}

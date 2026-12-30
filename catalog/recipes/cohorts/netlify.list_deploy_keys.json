@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.list_deploy_keys",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/access-control/bb-api/api/v1/deploy_keys",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

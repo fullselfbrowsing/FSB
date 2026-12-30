@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "discord.get_user_profile",
+  "origin": "https://discord.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "user_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "user_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "discord",
+    "action": "get_user_profile"
+  }
+}

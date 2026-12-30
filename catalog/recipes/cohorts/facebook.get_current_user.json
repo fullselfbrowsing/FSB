@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "facebook.get_current_user",
+  "origin": "https://www.facebook.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "facebook",
+    "action": "get_current_user"
+  }
+}

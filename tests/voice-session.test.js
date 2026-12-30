@@ -20,7 +20,7 @@ const NOW = 1800000000000;
 const HOST = 'chrome-extension://x/offscreen/lattice-host.html';
 const KEYED = { voiceInputEnabled: true, openrouterApiKey: 'sk-or-1', fsbVoiceNotices: { openrouter: true } };
 // A free trial that is used up. Without a stored state the trial is new, and can be used.
-const NO_TRIAL = { fsbTrialState: { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30 } };
+const NO_TRIAL = { fsbTrialState: { state: 'spent', usedUsd: 1, limitUsd: 1 } };
 const TRIAL_ID = '3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b';
 const flush = async () => { for (let i = 0; i < 12; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
@@ -465,9 +465,9 @@ test('on the free trial, continuous mode has a card of its own, and its tasks an
   assert.deepStrictEqual(w.asks.map((want) => [want.providerKey, want.model, want.apiKey]), [['fsb', Trial.CONTRACT.CHAT_MODEL, TRIAL_ID]], 'the trial ID is the key of the sorting call');
 
   // The trial ends while it listens: a refused sentence says so, and a stored end closes it quietly.
-  await w.host('refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'trial', trial: 'trial_expired', resetsAt: null });
+  await w.host('refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'trial', trial: 'trial_spent', resetsAt: null });
   assert.deepStrictEqual([w.cards.slice(-1), w.always, w.voice.current()],
-    [[{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'trial_expired', next: 'browser' }], true, null]);
+    [[{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'trial_spent', next: 'browser' }], true, null]);
   const quiet = rig({ voiceContinuous: true, openrouterApiKey: '', fsbVoiceNotices: { continuous_fsb: true }, fsbTrialId: TRIAL_ID });
   await quiet.on();
   const pushes = quiet.pushes.length;

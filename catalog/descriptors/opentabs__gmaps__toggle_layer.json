@@ -7,7 +7,7 @@
     "toggle a layer in google maps",
     "toggle traffic/transit/biking/terrain layer in gmaps"
   ],
-  "description": "Toggle a map layer on Google Maps by navigating to the appropriate URL with the layer parameter. Supports traffic, transit, bicycling, and terrain layers.",
+  "description": "Get the Google Maps URL that shows the current map center with the traffic, transit, bicycling, or terrain layer turned on. The tab does not change; open the returned URL to see the layer. It cannot turn a layer off, and a Google Maps tab (www.google.com/maps) must be selected.",
   "actionVerb": "toggle",
   "sideEffectClass": "read",
   "params": {

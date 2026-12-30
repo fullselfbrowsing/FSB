@@ -6,7 +6,7 @@
     "navigate to hotel in expedia",
     "open a hotel detail page in the browser in expedia"
   ],
-  "description": "Navigate the browser to an Expedia hotel detail page. The user can view full hotel information, photos, reviews, room options, and proceed to booking.",
+  "description": "Get a link to Expedia search results for a hotel name, with optional dates and number of adults. Does not navigate and is not the hotel's own page: open the returned search_url in the browser to choose the hotel, see its details, and book. Give both the check-in and check-out dates, or neither.",
   "actionVerb": "navigate",
   "sideEffectClass": "read",
   "params": {

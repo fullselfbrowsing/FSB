@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "shopify.list_orders",
+  "origin": "https://admin.shopify.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "open",
+          "closed",
+          "cancelled",
+          "any"
+        ],
+        "description": "Filter orders by status"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of orders to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "shopify",
+    "action": "list_orders"
+  }
+}

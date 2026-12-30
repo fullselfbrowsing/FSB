@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "amplitude.get_report_quota",
+  "origin": "https://app.amplitude.com",
+  "endpoint": "/t/graphql/org/{{context_id}}",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "sessionContext": "amplitude-organization",
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "query": {
+      "q": "ReportQuota"
+    },
+    "graphql": {
+      "operationName": "ReportQuota",
+      "query": "query ReportQuota { canAddReport canSaveChart dashboardCount savedChartCount spaceCount maximumReports }",
+      "variables": {}
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'canAddReport'))"
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "claude.get_project",
+  "origin": "https://claude.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_uuid": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project UUID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project_uuid"
+    ]
+  },
+  "pageRead": {
+    "namespace": "claude",
+    "action": "get_project"
+  }
+}

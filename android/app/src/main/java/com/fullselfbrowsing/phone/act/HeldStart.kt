@@ -33,6 +33,9 @@ internal object HeldStart {
     /** How long an approved action waits for FSB's own screen to leave the front before it runs. */
     const val FOREGROUND_WAIT_MS = 1_500L
 
+    /** The longest an approved press waits for what the owner approved to be back on the screen. */
+    const val BACK_WAIT_MS = 1_500L
+
     /** The frame's way in, the result's way out and the screen reads around the action. */
     const val MARGIN_MS = 1_000L
 
@@ -45,6 +48,28 @@ internal object HeldStart {
 
     /** True when the action held since [arrivedAt] could no longer answer in time if it started at [now]. */
     fun late(arrivedAt: Long, now: Long, raw: String): Boolean = now - arrivedAt > cutoffMs(raw)
+
+    /**
+     * How long the approved press held since [arrivedAt] may wait at [now] for what the owner approved to be back (quick
+     * task 261228-prh). The keyboard leaves while the sheet is up, and until the app has made room for it again something
+     * else can stand there. FSB's own screen has left the front by then, so what that wait did not use is left as well, and
+     * the answer still comes in time.
+     */
+    fun backWaitMs(arrivedAt: Long, now: Long, raw: String): Long =
+        (cutoffMs(raw) + FOREGROUND_WAIT_MS - (now - arrivedAt)).coerceIn(0L, BACK_WAIT_MS)
+
+    /**
+     * Whether this action opens an address (quick task 261228-prh). It touches nothing on the screen, so after the owner's
+     * approval it needs no app in front: a web address names none, and an app:// address one that is not open yet.
+     */
+    fun opens(raw: String): Boolean =
+        EnvelopeCodec.field(raw, "type") == "mcp:execute-action" && EnvelopeCodec.field(raw, "tool") in ADDRESS_TOOLS
+
+    /** Whether an approved action still finds what it was approved for: [target], the app it touches, is in front. */
+    fun inPlace(raw: String, target: String?, front: String?): Boolean = opens(raw) || front == target
+
+    /** The two tools that take an address, a web page's or an app's. */
+    val ADDRESS_TOOLS = setOf("open_tab", "navigate")
 
     /**
      * How long the server waits for a frame of [raw]'s type (quick task 261216-j18, review A-IN-03): the longer wait

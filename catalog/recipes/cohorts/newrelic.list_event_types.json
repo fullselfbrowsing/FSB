@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "newrelic.list_event_types",
+  "origin": "https://one.newrelic.com",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Account ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "account_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
+      "newrelic-requesting-services": "platform|nr1-ui",
+      "X-Requested-With": "XMLHttpRequest"
+    },
+    "graphql": {
+      "operationName": "ListEventTypes",
+      "query": "query ListEventTypes($accountId: Int!) { actor { account(id: $accountId) { nrql(query: \"SHOW EVENT TYPES\") { results } } } }",
+      "variables": {
+        "accountId": "{{account_id}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.account.nrql.results) == 'array'"
+}

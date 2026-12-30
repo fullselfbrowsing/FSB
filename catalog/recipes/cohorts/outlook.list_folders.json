@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "outlook.list_folders",
+  "origin": "https://outlook.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "parent_folder_id": {
+        "type": "string",
+        "description": "Parent mail folder ID"
+      },
+      "include_hidden": {
+        "type": "boolean",
+        "description": "Include hidden folders"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "outlook",
+    "action": "list_folders"
+  }
+}

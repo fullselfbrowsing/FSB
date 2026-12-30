@@ -118,7 +118,7 @@ function autopilotTriggerHadEffect(toolName, response) {
  *   (autopilot shape), or runs code with a top-level return as a function
  *   body; 'function' runs the code as a function body (MCP shape)
  * @param {Function} [__fsbCompiled] - The code already compiled, in place of
- *   __fsbCode: background.js evaluateExecuteJsWithDebugger writes it into the
+ *   __fsbCode: background/cdp-tools.js evaluateExecuteJsWithDebugger writes it into the
  *   expression it evaluates, on a page whose policy refuses to compile a string
  * @returns {Object} The caller's usual result shape, plus `blocked` when an
  *   activation was dropped, or `blockedByPolicy` when the page's policy refused
@@ -126,7 +126,7 @@ function autopilotTriggerHadEffect(toolName, response) {
  */
 function fsbRunGuardedPageScript(__fsbCode, __fsbMode, __fsbCompiled) {
   function __fsbDescribe(error) {
-    var message = (error && error.message) || String(error);
+    var message = String((error && error.message) || error) || 'The script threw an error without a message.';
     if (/Trusted ?Type/i.test(message)) {
       return message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.';
     }
@@ -447,7 +447,7 @@ function describeBlockedPageActivations(blocked) {
 
 /**
  * MCP's execute_js result when the guard dropped an activation. The page and
- * the debugger path (background.js evaluateExecuteJsWithDebugger) share it.
+ * the debugger path (background/cdp-tools.js evaluateExecuteJsWithDebugger) share it.
  * @param {Object} value - fsbRunGuardedPageScript() result with `blocked`
  * @returns {Object}
  */
@@ -457,6 +457,7 @@ function blockedPageScriptResult(value) {
     tool: 'execute_js',
     errorCode: 'TARGET_DISABLED',
     error: describeBlockedPageActivations(value.blocked),
+    recoveryHint: 'Do what the page asks for first, such as filling its required fields, and wait until the control is enabled.',
     blocked: value.blocked,
     result: value.error ? undefined : value.value
   };
@@ -486,7 +487,12 @@ async function sendContentAction(tool, message, tabId) {
     ? await sendMessageWithRetry(tabId, Object.assign({}, message, { _fsbDeadlineAt: Date.now() + 150000 }))
     : await chrome.tabs.sendMessage(tabId, message);
   if (answer && typeof answer === 'object') return answer;
-  const mayHaveRun = tool._readOnly !== true;
+  return emptyPageAnswer(tool._readOnly !== true);
+}
+
+// What a call reports when Safari hands back nothing for it: the page did not
+// run the message, or went away before it answered.
+function emptyPageAnswer(mayHaveRun) {
   return {
     success: false,
     errorCode: 'PAGE_UNRESPONSIVE',
@@ -585,7 +591,7 @@ async function executeContentTool(tool, params, tabId) {
  * Dispatch a CDP-route tool via the injected cdpHandler callback.
  *
  * The executor does NOT reimplement CDP logic -- it delegates to
- * background.js executeCDPToolDirect via options.cdpHandler.
+ * background/cdp-tools.js executeCDPToolDirect via options.cdpHandler.
  *
  * @param {Object} tool - Tool definition from registry
  * @param {Object} params - Tool parameters
@@ -851,7 +857,18 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         if (execResult && execResult.success) {
           return makeResult({ success: true, hadEffect: true, result: execResult });
         }
-        return makeResult({ success: false, error: execResult?.error || 'JS execution returned no result' });
+        const failure = makeResult({ success: false, error: execResult?.error || 'JS execution returned no result' });
+        // The script threw or did not compile, and its message is passed on
+        // as it is. A code beside it says so, as MCP's execute_js does, so
+        // the failure log (utils/failure-classifier.js) never reads a
+        // script's own words for a cause. One message has a code of its own:
+        // the engine's refusal to compile a string on a page whose policy
+        // forbids that, where none of the script ran.
+        if (execResult) {
+          failure.code = /^(?:Refused to evaluate a string as JavaScript|Evaluating a string as JavaScript violates)/.test(failure.error)
+            ? 'EXECUTE_JS_BLOCKED_BY_CSP' : 'EXECUTE_JS_SCRIPT_ERROR';
+        }
+        return failure;
       }
 
       case 'upload_file': {

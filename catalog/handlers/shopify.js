@@ -1,21 +1,24 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Shopify Admin same-origin read + guarded mutation head.
-   *
-   * Shopify Admin runs on the first-party https://admin.shopify.com web app.
-   * Reviewed catalog/order reads execute through executeBoundSpec with same-origin
-   * cookies and strict response-shape guards. Paid-order creation and order
-   * cancellation remain guarded fail-closed until live mutation-body UAT records
-   * the exact request body, auth/CSRF carriers, and redaction proof.
-   */
+  // Shopify Admin reads for the store that the selected tab shows, plus guarded order writes.
 
   var ORIGIN = 'https://admin.shopify.com';
   var SERVICE = 'shopify.com';
-  var API_BASE = ORIGIN + '/admin/api';
   var INT_LIMIT = 9007199254740991;
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
+  // The REST Admin API returns this many rows without a limit.
+  var DEFAULT_LIMIT = 50;
+  // The REST Admin API returns at most this many variants of a product.
+  var VARIANT_CAP = 100;
+  // A title search stops after 20 pages of 250 titles, or once the read has taken 15 seconds.
+  // A read ends after 27 seconds, which leaves time for the page in flight and the details.
+  var SEARCH_PAGE_SIZE = 250;
+  var SEARCH_PAGES = 20;
+  var SEARCH_MS = 15000;
+  var PRODUCT_FIELDS = 'id,title,handle,vendor,product_type,status,created_at,updated_at,published_at,tags,variants';
+  var ORDER_FIELDS = 'id,name,order_number,created_at,updated_at,closed_at,cancelled_at,financial_status,fulfillment_status,'
+    + 'total_price,currency,line_items';
 
   var LIST_PRODUCTS_PARAMS = schema({
     collection: { type: 'string', description: 'Collection handle or ID to filter by' },
@@ -84,203 +87,240 @@
     });
   }
 
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function apiSpec(path, pairs) {
-    return {
-      url: API_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json'
-      },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: '@'
-    };
-  }
-
   function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
   }
 
-  function list(value) {
-    return Array.isArray(value) ? value : [];
+  function isId(value) {
+    return Number.isSafeInteger(value) && value > 0;
   }
 
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
+  function amount(value) {
+    return typeof value === 'string' && value.trim() && Number.isFinite(Number(value)) ? Number(value) : null;
   }
 
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
+  function copyText(source, keys) {
+    return Object.fromEntries(keys.map(function (key) { return [key, typeof source[key] === 'string' ? source[key] : null]; }));
   }
 
-  function bool(value) {
-    return value === true || value === 1 || value === '1' || value === 'true';
-  }
-
-  function looksLikeError(data) {
-    return isObject(data) && (
-      data.success === false ||
-      typeof data.error === 'string' ||
-      typeof data.message === 'string' ||
-      Array.isArray(data.errors)
-    );
-  }
-
-  function resultData(result, slug, reason) {
-    if (!result || result.success !== true) {
-      return fallback(slug, reason + '-request-failed');
+  // Shopify answers an admin address with ".json" added to it with the REST Admin API resource behind the page:
+  // https://help.shopify.com/en/manual/shopify-admin/using-json
+  async function readStoreJson(ctx, path, query, missing) {
+    // The address names the store, so a merchant with several stores reads the one on screen.
+    var store = /^\/store\/([a-z0-9][a-z0-9-]*)(?:\/|$)/.exec(new URL(ctx.tabUrl).pathname);
+    if (!store) { return ctx.failure('shopify-store-not-selected'); }
+    var url = ORIGIN + '/store/' + store[1] + path + '.json?' + new URLSearchParams(query);
+    var result = await ctx.executeBoundSpec({
+      schemaVersion: 3, url: url, method: 'GET', headers: { 'Accept': 'application/json' }, body: null, query: {},
+      authStrategy: 'same-origin-cookie', origin: ORIGIN, extract: '@', timeoutMs: 15000
+    });
+    if (result.success !== true) { return result; }
+    if (missing && (result.status === 404 || result.status === 410)) { return ctx.failure(missing); }
+    if (result.redirected || result.status >= 400 || result.bodyLimitExceeded) {
+      return { success: false, status: result.status, redirected: result.redirected,
+        bodyLimitExceeded: result.bodyLimitExceeded === true, headers: result.headers };
     }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, reason + '-http-error');
+    if (result.finalUrl !== url || result.status !== 200 || !isObject(result.data)) {
+      return ctx.failure('shopify-response-mismatch');
     }
-    if (result.data === undefined || result.data === null || looksLikeError(result.data)) {
-      return fallback(slug, reason + '-shape-mismatch');
-    }
-    return result.data;
+    return { success: true, status: result.status, store: store[1], data: result.data, link: result.headers && result.headers.link };
   }
 
-  function withData(result, data) {
-    var out = {};
-    for (var key in result) {
-      if (Object.prototype.hasOwnProperty.call(result, key)) { out[key] = result[key]; }
+  async function readStoreList(ctx, path, query, missing) {
+    var result = await readStoreJson(ctx, '/' + path, query, missing);
+    if (!result.success) { return result; }
+    var items = result.data[path.split('/').pop()];
+    if (!Array.isArray(items) || !items.every(function (item) { return isObject(item) && isId(item.id); })) {
+      return ctx.failure('shopify-response-mismatch');
     }
-    out.data = data;
-    return out;
+    var link = result.link || '';
+    // Shopify's own query for the next page. A page_info request can fail when other parameters are added to it.
+    var next = /<[^>]*\?([^>]*\bpage_info=[^>]*)>;\s*rel="?next/.exec(link);
+    return { success: true, status: result.status, store: result.store, items: items,
+      next: next && Object.fromEntries(new URLSearchParams(next[1])),
+      // A link back without a link forward marks the last page, even when that page is full.
+      more: /rel="?next/.test(link) || (items.length >= query.limit && !/rel="?previous/.test(link)) };
   }
 
-  function firstVariant(product) {
-    var variants = list(product && product.variants);
-    return variants.length ? variants[0] : {};
-  }
-
-  function variantInventory(product) {
-    var variants = list(product && product.variants);
-    var total = 0;
-    for (var i = 0; i < variants.length; i++) {
-      total += num(variants[i] && variants[i].inventory_quantity);
+  // A handle can consist of digits, so a number that is not a collection ID is tried as a handle.
+  async function findCollection(ctx, name) {
+    if (/^[1-9]\d*$/.test(name)) {
+      var known = await readStoreJson(ctx, '/collections/' + name, { fields: 'id' }, 'shopify-collection-not-found');
+      if (known.success) {
+        return isObject(known.data.collection) && String(known.data.collection.id) === name ? { success: true, id: name }
+          : ctx.failure('shopify-response-mismatch');
+      }
+      if (known.reason !== 'shopify-collection-not-found') { return known; }
     }
-    return total;
+    for (var kind of ['custom_collections', 'smart_collections']) {
+      var result = await readStoreList(ctx, kind, { handle: name, fields: 'id,handle' });
+      if (!result.success) { return result; }
+      var match = result.items.find(function (item) { return item.handle === name; });
+      if (match) { return { success: true, id: match.id }; }
+    }
+    return ctx.failure('shopify-collection-not-found');
   }
 
-  function mapVariant(v) {
-    v = isObject(v) ? v : {};
-    return {
-      id: str(v.id),
-      title: str(v.title),
-      sku: str(v.sku),
-      price: num(v.price),
-      inventory_quantity: num(v.inventory_quantity),
-      available: bool(v.available)
+  // Finds product IDs by title, in one collection or the whole store. These addresses have no title search.
+  // The collection is part of the path, because an ignored collection_id filter would list the whole store.
+  async function findProducts(ctx, collection, words, wanted, stopAt) {
+    var path = collection ? 'collections/' + collection + '/products' : 'products';
+    var found = { success: true, items: [], ids: [], searched: 0 };
+    var seen = new Set();
+    var lastId = 1;
+    var pages = 0;
+    // The store is read in ID order. A collection has its own order, which only the link to the next page continues.
+    var query = Object.assign({ limit: words.length ? SEARCH_PAGE_SIZE : wanted }, collection ? {} : { since_id: lastId },
+      { fields: 'id,title' });
+    do {
+      var result = await readStoreList(ctx, path, query, collection && 'shopify-collection-products-unavailable');
+      if (!result.success) { return result; }
+      for (var product of result.items) {
+        if ((collection ? seen.has(product.id) : product.id <= lastId) || typeof product.title !== 'string') {
+          return ctx.failure('shopify-response-mismatch');
+        }
+        seen.add(product.id);
+        lastId = product.id;
+        var title = product.title.toLowerCase();
+        if (words.every(function (word) { return title.includes(word); })) { found.ids.push(product.id); }
+      }
+      found.status = result.status;
+      found.store = result.store;
+      found.searched = seen.size;
+      found.more = result.more;
+      query = collection ? result.next : Object.assign({}, query, { since_id: lastId });
+      pages += 1;
+    } while (found.more && query && found.ids.length < wanted && pages < SEARCH_PAGES && Date.now() < stopAt);
+    return found;
+  }
+
+  // Shopify tracks no stock for a variant whose inventory_management is null, so its quantity means nothing.
+  function isVariant(variant) {
+    return isObject(variant) && isId(variant.id) && amount(variant.price) !== null
+      && (variant.inventory_management === null
+        || (typeof variant.inventory_management === 'string' && Number.isInteger(variant.inventory_quantity)));
+  }
+
+  function isProduct(product) {
+    return typeof product.title === 'string' && Array.isArray(product.variants) && product.variants.every(isVariant);
+  }
+
+  function mapVariant(variant) {
+    var quantity = variant.inventory_management === null ? null : variant.inventory_quantity;
+    return Object.assign({ id: String(variant.id) }, copyText(variant, ['title', 'sku']), {
+      price: amount(variant.price),
+      inventory_quantity: quantity,
+      available: quantity === null || quantity > 0 || variant.inventory_policy === 'continue'
+    });
+  }
+
+  function mapProduct(product) {
+    var variants = product.variants.map(mapVariant);
+    var prices = variants.map(function (variant) { return variant.price; });
+    var tracked = variants.filter(function (variant) { return variant.inventory_quantity !== null; });
+    return Object.assign({ id: String(product.id) }, copyText(product, ['title', 'handle', 'vendor', 'product_type', 'status']), {
+      price: prices.length ? Math.min.apply(null, prices) : null,
+      price_max: prices.length ? Math.max.apply(null, prices) : null,
+      in_stock: variants.some(function (variant) { return variant.inventory_quantity === null || variant.inventory_quantity > 0; }),
+      inventory_quantity: tracked.length
+        ? tracked.reduce(function (total, variant) { return total + variant.inventory_quantity; }, 0) : null,
+      variants_may_be_incomplete: variants.length >= VARIANT_CAP,
+      tags: String(product.tags || '').split(',').map(function (tag) { return tag.trim(); }).filter(Boolean)
+    }, copyText(product, ['created_at', 'updated_at', 'published_at']));
+  }
+
+  function isOrder(order) {
+    return typeof order.name === 'string' && amount(order.total_price) !== null && Array.isArray(order.line_items)
+      && ['closed_at', 'cancelled_at', 'fulfillment_status'].every(function (key) {
+        return order[key] === null || typeof order[key] === 'string';
+      });
+  }
+
+  function mapOrder(order) {
+    return Object.assign({
+      id: String(order.id),
+      order_number: isId(order.order_number) ? String(order.order_number) : null,
+      status: order.cancelled_at ? 'cancelled' : order.closed_at ? 'closed' : 'open',
+      total_price: amount(order.total_price),
+      line_item_count: order.line_items.length
+    }, copyText(order, ['name', 'financial_status', 'currency', 'created_at', 'updated_at', 'closed_at', 'cancelled_at']), {
+      // The REST Admin API returns null while no item is fulfilled.
+      fulfillment_status: order.fulfillment_status || 'unfulfilled'
+    });
+  }
+
+  async function listProducts(args, ctx) {
+    var stopAt = Date.now() + SEARCH_MS;
+    var limit = args.limit || DEFAULT_LIMIT;
+    var words = (args.query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    var name = (args.collection || '').trim();
+    var collection = name ? await findCollection(ctx, name) : null;
+    if (collection && !collection.success) { return collection; }
+    var found = collection || words.length ? await findProducts(ctx, collection && collection.id, words, limit + 1, stopAt) : null;
+    if (found && !found.success) { return found; }
+    var ids = found && found.ids.slice(0, limit);
+    // Without any ID the filter would list every product.
+    var result = ids && !ids.length ? found
+      : await readStoreList(ctx, 'products', Object.assign({ limit: limit + 1, fields: PRODUCT_FIELDS }, ids && { ids: ids.join(',') }));
+    if (!result.success) { return result; }
+    if (!result.items.every(isProduct) || (ids && !result.items.every(function (item) { return ids.includes(item.id); }))) {
+      return ctx.failure('shopify-response-mismatch');
+    }
+    var products = ids
+      ? ids.map(function (id) { return result.items.find(function (item) { return item.id === id; }); }).filter(Boolean)
+      : result.items.slice(0, limit);
+    var data = {
+      store: result.store,
+      products: products.map(mapProduct),
+      // Also true when Shopify leaves out the details of a product that was found.
+      has_more: found ? found.more || found.ids.length > products.length : result.more
     };
+    if (words.length) { data.products_searched = found.searched; }
+    return { success: true, status: result.status, data: data };
   }
 
-  function mapProduct(p) {
-    p = isObject(p) ? p : {};
-    var v = firstVariant(p);
-    return {
-      id: str(p.id),
-      title: str(p.title),
-      handle: str(p.handle),
-      vendor: str(p.vendor),
-      product_type: str(p.product_type),
-      status: str(p.status),
-      price: num(p.price !== undefined ? p.price : v.price),
-      in_stock: bool(p.in_stock) || variantInventory(p) > 0,
-      inventory_quantity: variantInventory(p),
-      created_at: str(p.created_at),
-      updated_at: str(p.updated_at),
-      published_at: str(p.published_at),
-      tags: Array.isArray(p.tags) ? p.tags.map(str) : str(p.tags).split(',').map(function(tag) { return tag.trim(); }).filter(Boolean),
-      variants: list(p.variants).map(mapVariant)
-    };
-  }
-
-  function mapOrder(o) {
-    o = isObject(o) ? o : {};
-    return {
-      id: str(o.id),
-      name: str(o.name),
-      order_number: str(o.order_number),
-      status: str(o.status || o.display_fulfillment_status),
-      financial_status: str(o.financial_status || o.display_financial_status),
-      fulfillment_status: str(o.fulfillment_status || o.display_fulfillment_status),
-      total_price: num(o.total_price || o.total_price_set && o.total_price_set.shop_money && o.total_price_set.shop_money.amount),
-      currency: str(o.currency || o.presentment_currency),
-      created_at: str(o.created_at),
-      updated_at: str(o.updated_at),
-      cancelled_at: str(o.cancelled_at),
-      customer_email: str(o.email || o.contact_email),
-      line_item_count: list(o.line_items).length
-    };
-  }
-
-  function productsFromData(data) {
-    if (Array.isArray(data)) { return data; }
-    if (isObject(data) && Array.isArray(data.products)) { return data.products; }
-    if (isObject(data) && isObject(data.data) && Array.isArray(data.data.products)) { return data.data.products; }
-    return null;
-  }
-
-  function productFromData(data) {
-    if (isObject(data) && isObject(data.product)) { return data.product; }
-    if (isObject(data) && isObject(data.data) && isObject(data.data.product)) { return data.data.product; }
-    if (isObject(data) && (data.id || data.title)) { return data; }
-    return null;
-  }
-
-  function ordersFromData(data) {
-    if (Array.isArray(data)) { return data; }
-    if (isObject(data) && Array.isArray(data.orders)) { return data.orders; }
-    if (isObject(data) && isObject(data.data) && Array.isArray(data.data.orders)) { return data.data.orders; }
-    return null;
-  }
-
-  async function readApi(slug, path, pairs, mapper, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'shopify-execute-bound-spec-unavailable');
+  async function getProduct(args, ctx) {
+    if (!/^[1-9]\d{0,15}$/.test(args.product_id)) { return ctx.failure('shopify-invalid-product-id', 'RECIPE_SCHEMA_INVALID'); }
+    var result = await readStoreJson(ctx, '/products/' + args.product_id, { fields: PRODUCT_FIELDS + ',body_html' },
+      'shopify-product-not-found');
+    if (!result.success) { return result; }
+    var product = result.data.product;
+    if (!isObject(product) || String(product.id) !== args.product_id || !isProduct(product)) {
+      return ctx.failure('shopify-response-mismatch');
     }
-    var res = await ctx.executeBoundSpec(apiSpec(path, pairs || []), ctx.tabId);
-    var data = resultData(res, slug, 'shopify-api');
-    if (!data || data.success === false) { return data; }
-    try {
-      var mapped = mapper(data);
-      if (!mapped) { return fallback(slug, 'shopify-api-shape-mismatch'); }
-      return withData(res, mapped);
-    } catch (_err) {
-      return fallback(slug, 'shopify-api-shape-mismatch');
-    }
+    return { success: true, status: result.status, data: { store: result.store, product: Object.assign(mapProduct(product), {
+      description_html: product.body_html || '',
+      variants: product.variants.map(mapVariant)
+    }) } };
   }
 
-  function readHandler(slug, params, pathForArgs, queryForArgs, mapper) {
+  async function listOrders(args, ctx) {
+    var limit = args.limit || DEFAULT_LIMIT;
+    // Without a status the REST Admin API returns open orders only.
+    var status = args.status || 'any';
+    var result = await readStoreList(ctx, 'orders', { status: status, limit: limit + 1, fields: ORDER_FIELDS });
+    if (!result.success) { return result; }
+    if (!result.items.every(isOrder) || result.items.some(function (order) {
+      return (status === 'open' && order.closed_at) || (status === 'closed' && !order.closed_at)
+        || (status === 'cancelled' && !order.cancelled_at);
+    })) { return ctx.failure('shopify-response-mismatch'); }
+    return { success: true, status: result.status, data: {
+      store: result.store, orders: result.items.slice(0, limit).map(mapOrder), has_more: result.more
+    } };
+  }
+
+  function storeRead(action, params, paths, execute) {
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        var input = args || {};
-        return readApi(slug, pathForArgs(input), queryForArgs ? queryForArgs(input) : [], mapper, ctx);
+      boundRead: {
+        requests: paths.map(function (path) { return { method: 'GET', origin: ORIGIN, path: '/store/*/' + path + '.json' }; }),
+        execute: execute
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'shopify', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
@@ -298,28 +338,10 @@
   }
 
   var handlers = {
-    'shopify.list_products': readHandler('shopify.list_products', LIST_PRODUCTS_PARAMS,
-      function() { return '/products'; },
-      function(args) { return [['collection', args.collection], ['query', args.query], ['limit', args.limit]]; },
-      function(data) {
-        var products = productsFromData(data);
-        return products ? { products: products.map(mapProduct) } : null;
-      }),
-    'shopify.get_product': readHandler('shopify.get_product', GET_PRODUCT_PARAMS,
-      function(args) { return '/products/' + encodeSegment(args.product_id); },
-      null,
-      function(data) {
-        var product = productFromData(data);
-        return product ? { product: mapProduct(product) } : null;
-      }),
-    'shopify.list_orders': readHandler('shopify.list_orders', LIST_ORDERS_PARAMS,
-      function() { return '/orders'; },
-      function(args) { return [['status', args.status], ['limit', args.limit]]; },
-      function(data) {
-        var orders = ordersFromData(data);
-        return orders ? { orders: orders.map(mapOrder) } : null;
-      }),
-
+    'shopify.list_products': storeRead('list_products', LIST_PRODUCTS_PARAMS,
+      ['products', 'collections/*', 'collections/*/products', 'custom_collections', 'smart_collections'], listProducts),
+    'shopify.get_product': storeRead('get_product', GET_PRODUCT_PARAMS, ['products/*'], getProduct),
+    'shopify.list_orders': storeRead('list_orders', LIST_ORDERS_PARAMS, ['orders'], listOrders),
     'shopify.create_order': guarded('shopify.create_order', 'write', CREATE_ORDER_PARAMS, 'unverified-shopify-create-order-payment-mutation'),
     'shopify.cancel_order': guarded('shopify.cancel_order', 'destructive', CANCEL_ORDER_PARAMS, 'unverified-shopify-cancel-order-destructive-mutation')
   };

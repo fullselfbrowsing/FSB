@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_synthetics_results",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/synthetics/tests/{{public_id}}/results",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "public_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Synthetic test public ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "public_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'results')) || type(results) == 'array')) || `null`"
+}

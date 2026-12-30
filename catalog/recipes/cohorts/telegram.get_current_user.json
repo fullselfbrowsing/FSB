@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.get_current_user",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "get_current_user"
+  }
+}

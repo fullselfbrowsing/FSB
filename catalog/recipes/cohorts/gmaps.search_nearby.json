@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "gmaps.search_nearby",
+  "origin": "https://www.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "category": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Place category"
+      },
+      "lat": {
+        "type": "number",
+        "description": "Latitude"
+      },
+      "lng": {
+        "type": "number",
+        "description": "Longitude"
+      },
+      "zoom": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 21,
+        "description": "Zoom level"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "category"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gmaps",
+    "action": "search_nearby"
+  }
+}

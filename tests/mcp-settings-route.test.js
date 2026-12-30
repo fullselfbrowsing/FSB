@@ -42,6 +42,7 @@ const path = require('path');
 const util = require('util');
 const vm = require('vm');
 const crypto = require('crypto');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -994,7 +995,9 @@ const HANDLE_GET_CONFIG_SHA256_BASE = 'd6af3f7528df7487b8e215e6d861cd5067a5c0ac9
 // never may (D-06, T-66.1-11).
 // utils/mcp-session-recorder.js names them only in JOURNAL_FULL_RESULT_TOOLS,
 // a journal projection table (plan 66.1-06).
-const ALLOWED_SETTINGS_TYPE_FILES = ['utils/mcp-session-recorder.js', 'ws/mcp-bridge-client.js', 'ws/mcp-tool-dispatcher.js'];
+// utils/failure-classifier.js names them only in messageTools, which files a
+// failed call under a tool label; it handles no message.
+const ALLOWED_SETTINGS_TYPE_FILES = ['utils/failure-classifier.js', 'utils/mcp-session-recorder.js', 'ws/mcp-bridge-client.js', 'ws/mcp-tool-dispatcher.js'];
 
 function createVmFakeTimers() {
   const noop = { cleared: false };
@@ -1239,7 +1242,7 @@ async function partB() {
   });
 
   await runSection('source contracts (D-06, D-21, T-66.1-11)', async () => {
-    const background = fs.readFileSync(path.join(ROOT, 'extension', 'background.js'), 'utf8');
+    const background = readWorkerSource();
     check(!background.includes('mcp:get-settings') && !background.includes('mcp:set-setting'),
       'background.js (chrome.runtime.onMessage) names neither settings type');
 

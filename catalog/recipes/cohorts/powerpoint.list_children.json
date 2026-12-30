@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "powerpoint.list_children",
+  "origin": "https://powerpoint.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "folder_id": {
+        "type": "string",
+        "description": "Folder item ID; defaults to root"
+      },
+      "top": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "powerpoint",
+    "action": "list_children"
+  }
+}

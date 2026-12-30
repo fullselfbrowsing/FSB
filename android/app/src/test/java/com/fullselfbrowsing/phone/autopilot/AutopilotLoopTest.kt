@@ -98,7 +98,7 @@ class AutopilotLoopTest {
         chat.then(reply(click("e1"), call("complete_task", "summary" to "Sent")), failed("The button is missing"))
         assertEquals(Ending.Outcome.FAILED, loop().run().outcome)
         val (tapped, claimed) = chat.answers(1)
-        assertStarts(tapped, "error: Nothing on the current screen shows that text")
+        assertStarts(tapped, "error: FSB cannot see that text on the current screen")
         assertTrue(tapped, "hint: Call get_page_snapshot" in tapped)
         assertEquals(LoopContext.SKIPPED, claimed)
     }

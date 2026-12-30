@@ -6,7 +6,7 @@
     "price order in starbucks",
     "calculate order price without placing it in starbucks"
   ],
-  "description": "Get pricing for a cart of items at a specific store. This does NOT place an order — it only calculates the total price. Provide items with their SKUs (from get_product) and the store number. Returns itemized pricing and the order total.",
+  "description": "Get pricing for a cart of at most 12 items in total (the sum of the quantities) at a specific store. This does NOT place an order; it only calculates the total price. Provide items with their SKUs (from get_product) and the store number; the result has one priced entry per unit, the subtotal, tax, and order total.",
   "actionVerb": "price",
   "sideEffectClass": "read",
   "params": {

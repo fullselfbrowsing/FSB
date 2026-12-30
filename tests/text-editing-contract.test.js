@@ -6,8 +6,9 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const { getToolByName } = require('../extension/ai/tool-definitions.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
-const background = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+const background = readWorkerSource();
 const actions = fs.readFileSync(path.join(__dirname, '../extension/content/actions.js'), 'utf8');
 
 test('text tools publish replacement, append, and position controls', () => {
@@ -681,7 +682,7 @@ test('every content-script CDP insertion keeps the background reply for classifi
 });
 
 function loadTypeAction({ docs = false, formatted = false, missingTarget = false,
-  editorType = null, cdpReply = { success: true }, rejectDomInput = false, commandSucceeds = true } = {}) {
+  editorType = null, cdpReply = { success: true }, rejectDomInput = false, commandSucceeds = true, onInput = null } = {}) {
   const requests = [];
   const events = [];
   let domInsertions = 0;
@@ -693,6 +694,7 @@ function loadTypeAction({ docs = false, formatted = false, missingTarget = false
     dispatchEvent(event) {
       events.push({ type: event.type, key: event.key });
       if (rejectDomInput && event.type === 'input') this.value = 'old';
+      if (onInput && event.type === 'input') onInput(this);
     },
   };
   const logger = { logActionExecution() {}, debug() {}, warn() {}, error() {} };
@@ -721,6 +723,7 @@ function loadTypeAction({ docs = false, formatted = false, missingTarget = false
     waitForStability: async () => {}, waitForPageStability: async () => {},
     captureActionState: () => ({}), verifyActionEffect: () => ({ verified: true, changes: {} }),
     captureElementDetails: () => ({}), actionRecorder: { record() {} },
+    fsbEffectReached: () => true, fsbAwaitLateEffect: async () => false,
     cdpRefusedBeforeInput: loadCdpRefusal(),
   };
   const helpers = actions.slice(actions.indexOf('  function normalizeEditorText('),
@@ -728,7 +731,7 @@ function loadTypeAction({ docs = false, formatted = false, missingTarget = false
   const method = actions.slice(actions.indexOf('  type: async (params) => {'),
     actions.indexOf('  // Press Enter key on an element with verification'));
   const type = vm.runInNewContext(`${helpers}\n({${method}}).type`, context);
-  return { type, field, requests, events, domInsertions: () => domInsertions };
+  return { type, field, requests, events, context, domInsertions: () => domInsertions };
 }
 
 for (const formatted of [false, true]) {
@@ -815,6 +818,365 @@ test('an input handler consuming text before Enter cannot report that retrying i
   assert.equal(result.outcome, 'unknown');
   assert.equal(result.mayHaveExecuted, true);
   assert.equal(events.filter(event => event.key === 'Enter').length, 0);
+});
+
+function loadReformatCheck() {
+  const start = actions.indexOf('  function isReformattedText(');
+  return vm.runInNewContext(`${actions.slice(start, actions.indexOf('\n  }\n', start) + 5)}\nisReformattedText`);
+}
+
+test('a page may put typed text in another dress: case, and the marks around the same groups', () => {
+  const same = loadReformatCheck();
+  for (const [asked, held, why] of [
+    ['5551234567', '(555) 123-4567', 'one bare run, grouped by a phone mask'],
+    ['5551234567', '(555)-123-4567', 'a hyphen right after a closing bracket joins groups'],
+    ['4111111111111111', '4111 1111 1111 1111', 'a card number in fours'],
+    ['1227', '12 / 27', 'a card expiry'],
+    ['1234', '1,234', 'thousands commas added'],
+    ['1234567.5', '$1,234,567.5', 'a currency sign and thousands commas added'],
+    ['1,234', '1234', 'thousands commas dropped'],
+    ['-1234', '-1,234', 'the minus stays in front'],
+    ['$-5', '-$5', 'the minus stays in front of the number'],
+    ['€50', '50', 'a currency sign dropped'],
+    ['(5)', '($5)', 'brackets around the whole text on both sides'],
+    ['john smith', 'John Smith', 'capitals'],
+    ['ab12 cde', 'AB12 CDE', 'capitals'],
+    ['a@b.co', 'A@B.CO', 'capitals'],
+    ['well-known', 'Well-Known', 'capitals around a hyphen that stayed'],
+    ['  hello  ', 'hello', 'trimmed'],
+    ['  Ada Lovelace ', 'Ada Lovelace', 'trimmed'],
+    ['first\nsecond', 'first second', 'a line break made a space'],
+    ['555-123-4567', '(555) 123-4567', 'the same groups of a number, other marks'],
+    ['(555) 123-4567', '555-123-4567', 'the same groups of a number, other marks'],
+    ['4111 1111 1111 1111', '4111-1111-1111-1111', 'the same groups of a number, other marks'],
+    ['01/02/1990', '01-02-1990', 'the same groups of a number, other marks'],
+    ['555-123-4567', '5551234567', 'a long number joined'],
+    ['4111-1111-1111-1111', '4111111111111111', 'a long number joined'],
+    ['4111 1111 1111 1111', '4111111111111111', 'a long number joined'],
+    ['123-45-6789', '123456789', 'a long number joined'],
+    ['555-1234', '5551234', 'seven digits are a long number'],
+    ['+44 20 7946 0958', '+442079460958', 'a long number with its plus, joined'],
+    ['SW1A 1AA', 'sw1a1aa', 'a space dropped next to a letter'],
+    ['hello world', 'helloworld', 'a space dropped next to a letter']
+  ]) assert.equal(same(asked, held), true, `${why}: ${asked} -> ${held}`);
+});
+
+test('text that may read another way is not the typed text in another dress', () => {
+  const same = loadReformatCheck();
+  for (const [asked, held, why] of [
+    ['hello world', 'world', 'part of the text'],
+    ['new', 'brand new one', 'the text inside other text'],
+    ['new y', 'New York', 'a suggestion taken instead'],
+    ['new', 'oldnew', 'old text kept in front'],
+    ['5551234567', '(555) 123-45', 'text cut short'],
+    ['abc', 'acb', 'another order'],
+    ['---', '', 'no letter or digit to compare'],
+    ['', '', 'no text'],
+    // Characters that are no marks.
+    ['1.5', '15', 'a decimal point dropped'],
+    ['1234', '12.34', 'a decimal point added'],
+    ['a.b@c.com', 'ab@c.com', 'a dot dropped'],
+    ['+15551234567', '15551234567', 'a plus dropped'],
+    ['50%', '50', 'a percent sign dropped'],
+    ['12:30', '1230', 'a colon dropped'],
+    // Commas that group no thousands.
+    ['1,5', '15', 'a decimal comma dropped'],
+    ['0,125', '0125', 'a decimal comma after a lone 0'],
+    ['012,345', '012345', 'a number in thousands does not start with 0'],
+    ['1,2345', '12345', 'four digits after the comma'],
+    ['1234,567', '1234567', 'four digits before the comma'],
+    ['1,234,56', '123456', 'a last group of two'],
+    ['1.234,567', '1.234567', 'a comma after a decimal point'],
+    // Minus signs and brackets around the whole text.
+    ['-5', '5', 'a minus dropped'],
+    ['5', '-5', 'a minus added'],
+    ['$-5', '$5', 'a minus behind a currency sign dropped'],
+    ['10 -5', '10 5', 'a minus in front of the second number dropped'],
+    ['5-', '5', 'a minus behind the number dropped'],
+    ['$5 -3', '$-5 3', 'a minus moved to another number'],
+    ['(5)', '5', 'brackets that mean a negative amount dropped'],
+    ['5', '(5)', 'brackets that mean a negative amount added'],
+    ['(555)', '555', 'brackets around the whole text dropped'],
+    ['£10', '$10', 'another currency'],
+    // Text typed in groups that came back in other groups.
+    ['1/2/1990', '12/19/90', 'an unpadded date regrouped by a mask'],
+    ['12/5/2025', '12/52/025', 'an unpadded date regrouped by a mask'],
+    ['3/5/2025', '35/20/25', 'an unpadded date regrouped by a mask'],
+    ['1/27', '12/7', 'an unpadded card expiry regrouped by a mask'],
+    ['1000-2000', '100-020-00', 'a range regrouped by a mask'],
+    ['example.com/a-b', 'example.com/ab', 'a link that lost a hyphen'],
+    ['555-123-4567', '5,551,234,567', 'a number typed in groups, read as one amount'],
+    ['$1227', '12 / 27', 'an amount with its currency sign, grouped another way'],
+    ['1,234', '12/34', 'a number typed in thousands, grouped another way'],
+    ['12/', '1/2', 'a run typed with a slash, grouped another way'],
+    // The same groups with another hyphen, slash or bracket, in text that is no plain number.
+    ['well-known', 'well known', 'a hyphen made a space'],
+    ['example.com/a-b', 'example.com/a/b', 'a hyphen made a slash in a link'],
+    ['1.5-2.5', '1.5 2.5', 'a hyphen made a space between decimals'],
+    ['(optional)', 'optional', 'brackets dropped from a word'],
+    // Groups joined into one run.
+    ['12/3', '123', 'a slash dropped from a short number'],
+    ['10-20', '1020', 'a hyphen dropped from a short number'],
+    ['1/2', '12', 'a slash dropped from a short number'],
+    ['12 3', '123', 'a space dropped between two short numbers'],
+    ['123-456', '123456', 'six digits are no long number'],
+    ['+12 3456', '+123456', 'the plus is no seventh digit'],
+    ['10/5/2025', '1052025', 'an unpadded date joined: the day cannot be told from the month'],
+    ['1-800-555-1234', '18005551234', 'a group of one digit joined'],
+    ['1e-5', '1e5', 'the sign of an exponent dropped'],
+    ['a-b@x.com', 'ab@x.com', 'an address that lost a hyphen'],
+    ['my-site.com', 'mysite.com', 'a host name that lost a hyphen'],
+    ['http://a.com/b/c', 'http:a.combc', 'a link that lost its slashes'],
+    ['well-known', 'wellknown', 'a word that lost a hyphen'],
+    ['a/b', 'ab', 'words that lost a slash'],
+    ['f(x)', 'fx', 'brackets dropped between letters'],
+    ['docs page/', 'docspage', 'a slash dropped along with a space'],
+    ['first\nsecond', 'firstsecond', 'two lines joined'],
+    ['1. 5', '1.5', 'a space dropped with no letter next to it']
+  ]) assert.equal(same(asked, held), false, `${why}: ${asked} -> ${held}`);
+});
+
+// Accepted on purpose, although the typed text could mean something else.
+// Telling these apart needs knowledge the page does not give; the answer
+// carries the field's value and a note, so the caller can still see it.
+test('known limits of the dress check stay as they are written down', () => {
+  const same = loadReformatCheck();
+  for (const [asked, held, why] of [
+    ['2020-2024', '20202024', 'a range of seven or more digits looks like a long number'],
+    ['1,234', '1234', 'a reader of decimal commas means 1.234'],
+    ['100,200,300', '100200300', 'a list of three numbers looks like thousands'],
+    ['10-20', '10/20', 'between the same groups of a number any mark may change'],
+    ['1234', '12/34', 'one bare run takes whatever groups the page gives it'],
+    ['Passw0rd', 'PASSW0RD', 'case is never compared; secret fields do not reach this check'],
+    ['new york', 'newyork', 'words run together when the page drops their space']
+  ]) assert.equal(same(asked, held), true, `${why}: ${asked} -> ${held}`);
+});
+
+// What a page's own script does to a field as text arrives in it.
+const PHONE_MASK = (field) => {
+  const digits = field.value.replace(/\D/g, '');
+  field.value = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`;
+};
+
+// The usual date mask: digits only, with a slash after the second and the fourth.
+const DATE_MASK = (field) => {
+  const digits = field.value.replace(/\D/g, '').slice(0, 8);
+  field.value = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/');
+};
+const DIGITS_ONLY = (field) => { field.value = field.value.replace(/\D/g, ''); };
+
+for (const [name, text, onInput, held] of [
+  ['a phone mask', '5551234567', PHONE_MASK, '(555) 123-4567'],
+  ['a phone mask given the number with hyphens', '555-123-4567', PHONE_MASK, '(555) 123-4567'],
+  ['a card number in groups of four', '4111111111111111', (field) => { field.value = field.value.replace(/(\d{4})(?=\d)/g, '$1 '); }, '4111 1111 1111 1111'],
+  ['a field that writes in capitals', 'ab12 cde', (field) => { field.value = field.value.toUpperCase(); }, 'AB12 CDE'],
+  ['a date mask given bare digits', '01021990', DATE_MASK, '01/02/1990'],
+  ['a field that keeps the digits of a long number', '555-123-4567', DIGITS_ONLY, '5551234567']
+]) {
+  test(`text the page reformats as it arrives counts as typed: ${name}`, async () => {
+    const { type, events } = loadTypeAction({ onInput });
+    const result = await type({ selector: '#input', text, pressEnter: true });
+    assert.equal(result.success, true, result.error);
+    assert.equal(result.typed, text);
+    assert.equal(result.actualValue, held);
+    assert.equal(result.final_text, held);
+    assert.match(result.note, /reformatted/);
+    assert.equal('outcome' in result, false);
+    assert.equal('mayHaveExecuted' in result, false);
+    assert.equal(events.filter(event => event.type === 'keydown' && event.key === 'Enter').length, 1, 'Enter follows the text');
+  });
+}
+
+test('a masked field that already held the same text counts as typed; text that arrives unchanged carries no note', async () => {
+  const masked = loadTypeAction({ onInput: PHONE_MASK });
+  masked.field.value = '(555) 123-4567';
+  const again = await masked.type({ selector: '#input', text: '5551234567' });
+  assert.equal(again.success, true, again.error);
+  assert.equal(again.actualValue, '(555) 123-4567');
+  assert.match(again.note, /reformatted/);
+  const plain = await loadTypeAction().type({ selector: '#input', text: 'new' });
+  assert.equal(plain.success, true, plain.error);
+  assert.equal('note' in plain, false);
+});
+
+for (const [name, text, onInput, held] of [
+  ['keeps only part of the text', 'hello world', (field) => { field.value = 'world'; }, 'world'],
+  ['takes a suggestion instead', 'new y', (field) => { field.value = 'New York'; }, 'New York'],
+  ['keeps its old text in front', 'new', (field) => { field.value = 'old' + field.value; }, 'oldnew'],
+  ['cuts the text short', '5551234567', (field) => { field.value = field.value.slice(0, 6); }, '555123'],
+  // The mask holds another date than the one typed: 12/19/90 for 1/2/1990.
+  ['regroups an unpadded date', '1/2/1990', DATE_MASK, '12/19/90'],
+  ['regroups an unpadded card expiry', '1/27', DATE_MASK, '12/7'],
+  ['joins the two parts of a short number', '12/3', DIGITS_ONLY, '123'],
+  ['joins the ends of a range', '10-20', DIGITS_ONLY, '1020'],
+  ['drops a decimal comma', '0,125', DIGITS_ONLY, '0125'],
+  ['drops a minus', '-5', DIGITS_ONLY, '5']
+]) {
+  test(`a field that ${name} stays an unknown outcome`, async () => {
+    const { type, field, events } = loadTypeAction({ onInput });
+    const result = await type({ selector: '#input', text, pressEnter: true });
+    assert.equal(field.value, held);
+    assert.equal(result.success, false);
+    assert.equal(result.outcome, 'unknown');
+    assert.equal(result.mayHaveExecuted, true);
+    assert.equal(result.actualValue, held);
+    assert.equal('errorCode' in result, false);
+    assert.equal('note' in result, false);
+    assert.equal(events.filter(event => event.key === 'Enter').length, 0);
+  });
+}
+
+test('appended text is compared together with the text the field held', async () => {
+  // The page dropped the old text and kept the new: the field does not hold both.
+  const dropped = loadTypeAction({ onInput: (field) => { field.value = field.value.replace(/^old/, '').toUpperCase(); } });
+  const lost = await dropped.type({ selector: '#input', text: 'new', clear_first: false, pressEnter: true });
+  assert.equal(dropped.field.value, 'NEW');
+  assert.deepEqual([lost.success, lost.outcome, lost.mayHaveExecuted, lost.errorCode], [false, 'unknown', true, undefined]);
+  assert.equal(dropped.events.filter(event => event.key === 'Enter').length, 0);
+  // The page kept both and wrote them in capitals.
+  const kept = loadTypeAction({ onInput: (field) => { field.value = field.value.toUpperCase(); } });
+  const both = await kept.type({ selector: '#input', text: ' text', clear_first: false });
+  assert.equal(both.success, true, both.error);
+  assert.equal(both.actualValue, 'OLD TEXT');
+  assert.match(both.note, /reformatted/);
+});
+
+test('a code editor whose page rewrote the text stays an unknown outcome', async () => {
+  // The editor's own model, not its hidden textarea, holds what was typed.
+  const { type, field } = loadTypeAction({ editorType: 'ace', commandSucceeds: false,
+    cdpReply: { success: false, mayHaveExecuted: false, retryable: true },
+    onInput: (input) => { input.value = input.value.toUpperCase(); } });
+  const result = await type({ selector: '#editor', text: 'new code' });
+  assert.equal(field.value, 'NEW CODE');
+  assert.deepEqual([result.success, result.outcome, result.mayHaveExecuted], [false, 'unknown', true]);
+  assert.equal('note' in result, false);
+});
+
+// A recipient field as a mail page builds it. The page writes addresses in
+// small letters as they arrive, and `onTab` is what it does on the Tab key.
+// `earlierChip` puts the chip of an address entered before into its list.
+function loadRecipientField(onTab, { lowercases = true, earlierChip = false } = {}) {
+  const loaded = loadTypeAction({ onInput: lowercases ? (field) => { field.value = field.value.toLowerCase(); } : null });
+  const dispatch = loaded.field.dispatchEvent;
+  Object.assign(loaded.field, {
+    value: '',
+    getAttribute: (name) => (name === 'aria-label' ? 'To recipients' : null),
+    closest: () => (earlierChip ? { querySelector: () => ({}) } : null),
+    dispatchEvent(event) {
+      dispatch.call(this, event);
+      if (onTab && event.type === 'keydown' && event.key === 'Tab') onTab(this);
+    }
+  });
+  return loaded;
+}
+
+test('a recipient field whose page rewrote the address answers with what the field holds', async () => {
+  // Tab changes nothing: no chip was made, and nothing was cleared.
+  const still = loadRecipientField(null);
+  const plain = await still.type({ selector: '#to', text: 'Ada@Example.com' });
+  assert.equal(still.events.filter(event => event.type === 'keydown' && event.key === 'Tab').length, 1);
+  assert.equal(plain.success, true, plain.error);
+  assert.equal(plain.actualValue, 'ada@example.com');
+  assert.match(plain.note, /reformatted/);
+  assert.equal('method' in plain, false);
+  // The same beside the chip of an earlier address: that chip is not this one.
+  const beside = loadRecipientField(null, { earlierChip: true });
+  const second = await beside.type({ selector: '#to', text: 'Ada@Example.com' });
+  assert.equal(second.success, true, second.error);
+  assert.equal(second.actualValue, 'ada@example.com');
+  assert.match(second.note, /reformatted/);
+  assert.equal('method' in second, false);
+  // Tab adds a separator: the address is still loose text in the field.
+  const separated = loadRecipientField((field) => { field.value += ', '; });
+  const loose = await separated.type({ selector: '#to', text: 'Ada@Example.com' });
+  assert.equal(loose.success, true, loose.error);
+  assert.equal(loose.actualValue, 'ada@example.com, ');
+  assert.match(loose.note, /reformatted/);
+  assert.equal('method' in loose, false);
+  // Tab empties the field: the page took the address out of it.
+  const emptied = loadRecipientField((field) => { field.value = ''; });
+  const chip = await emptied.type({ selector: '#to', text: 'Ada@Example.com' });
+  assert.deepEqual([chip.success, chip.method, chip.note], [true, 'recipient_chip', 'field_cleared_after_tab']);
+  // Tab puts another address in its place.
+  const replaced = loadRecipientField((field) => { field.value = 'bob@example.com'; });
+  const other = await replaced.type({ selector: '#to', text: 'Ada@Example.com' });
+  assert.deepEqual([other.success, other.method, other.note], [true, 'recipient_chip', 'field_cleared_after_tab']);
+});
+
+test('a recipient field that holds the typed address is still judged by the typed address', async () => {
+  const exact = { lowercases: false };
+  const separated = loadRecipientField((field) => { field.value += ', '; }, exact);
+  const loose = await separated.type({ selector: '#to', text: 'ada@example.com' });
+  assert.equal(loose.success, true, loose.error);
+  assert.equal(loose.actualValue, 'ada@example.com, ');
+  assert.equal('note' in loose, false);
+  assert.equal('method' in loose, false);
+  const emptied = loadRecipientField((field) => { field.value = ''; }, exact);
+  const chip = await emptied.type({ selector: '#to', text: 'ada@example.com' });
+  assert.deepEqual([chip.success, chip.method, chip.note], [true, 'recipient_chip', 'field_cleared_after_tab']);
+  const beside = loadRecipientField(null, { ...exact, earlierChip: true });
+  const second = await beside.type({ selector: '#to', text: 'ada@example.com' });
+  assert.equal(second.actualValue, 'ada@example.com');
+  assert.equal('method' in second, false);
+  // Appending: on Tab the page takes the earlier address away and leaves the
+  // typed one. The field no longer holds all it held, but it holds the typed text.
+  const appended = loadRecipientField((field) => { field.value = 'ada@example.com'; }, exact);
+  appended.field.value = 'bob@example.com, ';
+  const added = await appended.type({ selector: '#to', text: 'ada@example.com', clear_first: false });
+  assert.equal(added.success, true, added.error);
+  assert.equal(added.actualValue, 'ada@example.com');
+  assert.equal('method' in added, false);
+});
+
+// A field that holds only a date, as <input type="date"> does: other text
+// leaves it empty, and no page script runs while it decides.
+function holdOnlyDates(field, value) {
+  let held = value;
+  Object.defineProperty(field, 'value', { get: () => held,
+    set(next) { held = /^\d{4}-\d{2}-\d{2}$/.test(next) ? String(next) : ''; } });
+}
+
+test('a field that refuses the text itself is a plain failure with a code', async () => {
+  const { type, field, events } = loadTypeAction();
+  holdOnlyDates(field, '');
+  const result = await type({ selector: '#input', text: '12/25/2026', pressEnter: true });
+  assert.equal(result.success, false);
+  assert.equal(result.errorCode, 'TEXT_NOT_ENTERED');
+  assert.equal('outcome' in result, false);
+  assert.equal('mayHaveExecuted' in result, false);
+  assert.match(result.error, /^The field did not take the text/);
+  assert.equal(result.actualValue, '');
+  assert.equal(result.expectedValue, '12/25/2026');
+  assert.equal(events.filter(event => event.key === 'Enter').length, 0);
+  // The same field takes text in its own format.
+  assert.equal((await type({ selector: '#input', text: '2026-12-25' })).success, true);
+  assert.equal(field.value, '2026-12-25');
+});
+
+test('a field the refused text emptied, or whose page put the old value back, stays an unknown outcome', async () => {
+  const emptied = loadTypeAction();
+  holdOnlyDates(emptied.field, '2026-01-01');
+  const lost = await emptied.type({ selector: '#input', text: 'tomorrow' });
+  assert.equal(emptied.field.value, '', 'the old date is gone, so the field has changed');
+  assert.deepEqual([lost.success, lost.outcome, lost.mayHaveExecuted, lost.errorCode], [false, 'unknown', true, undefined]);
+  // The page's script saw the text, and may have used it, before it restored the field.
+  const restored = loadTypeAction({ rejectDomInput: true });
+  const back = await restored.type({ selector: '#input', text: 'new' });
+  assert.equal(restored.field.value, 'old');
+  assert.deepEqual([back.success, back.outcome, back.mayHaveExecuted, back.errorCode], [false, 'unknown', true, undefined]);
+});
+
+test('a rich text field that refuses the insert command carries the same code', async () => {
+  const { type, field, context } = loadTypeAction({ commandSucceeds: false });
+  Object.assign(field, { tagName: 'DIV', isContentEditable: true, innerText: 'old', textContent: 'old', closest: () => field });
+  context.window.getSelection = () => ({ removeAllRanges() {}, addRange() {} });
+  context.document.createRange = () => ({ selectNodeContents() {}, collapse() {} });
+  const result = await type({ selector: '#editor', text: 'new' });
+  assert.equal(result.success, false);
+  assert.equal(result.errorCode, 'TEXT_NOT_ENTERED');
+  assert.equal('outcome' in result, false);
+  assert.equal('mayHaveExecuted' in result, false);
+  assert.equal(result.actualValue, 'old');
 });
 
 for (const type of ['email', 'number']) {

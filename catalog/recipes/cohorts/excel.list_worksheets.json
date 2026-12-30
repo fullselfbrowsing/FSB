@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "excel.list_worksheets",
+  "origin": "https://excel.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "excel",
+    "action": "list_worksheets"
+  }
+}

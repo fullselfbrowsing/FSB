@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 3,
+  "id": "stackoverflow.search_questions",
+  "origin": "https://stackoverflow.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "q": {
+        "description": "Full-text search query",
+        "type": "string"
+      },
+      "tagged": {
+        "description": "Semicolon-delimited tags to filter by",
+        "type": "string"
+      },
+      "nottagged": {
+        "description": "Semicolon-delimited tags to exclude",
+        "type": "string"
+      },
+      "sort": {
+        "description": "Sort order (default: relevance when q is provided)",
+        "type": "string",
+        "enum": [
+          "activity",
+          "creation",
+          "votes",
+          "relevance"
+        ]
+      },
+      "order": {
+        "description": "Sort direction (default: desc)",
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "accepted": {
+        "description": "Filter by whether the question has an accepted answer",
+        "type": "boolean"
+      },
+      "answers": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Minimum number of answers"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number (default 1)"
+      },
+      "pagesize": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page (default 30, max 100)"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "stackoverflow",
+    "action": "search_questions"
+  }
+}

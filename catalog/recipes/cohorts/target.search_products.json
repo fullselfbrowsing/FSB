@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "target.search_products",
+  "origin": "https://www.target.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "keyword": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search keyword"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 24,
+        "description": "Number of results to return"
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Result offset for pagination"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "keyword"
+    ]
+  },
+  "pageRead": {
+    "namespace": "target",
+    "action": "search_products"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "amazon.get_product",
+  "origin": "https://www.amazon.com",
+  "endpoint": "/dp/{{product_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "product_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Amazon ASIN/product ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "product_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "storefront-get",
+  "maxBytes": 4194304
+}

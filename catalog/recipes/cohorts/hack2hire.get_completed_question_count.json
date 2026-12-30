@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.get_completed_question_count",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/user/completed-post-count",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "company": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Company key in uppercase"
+      },
+      "type": {
+        "type": "string",
+        "enum": [
+          "ALGORITHM",
+          "SD",
+          "ML_SD",
+          "BLOG"
+        ],
+        "description": "Question type"
+      },
+      "selectedCollectionKey": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Curated collection key"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "company": "{{company?}}",
+      "type": "{{type?}}",
+      "selectedCollectionKey": "{{selectedCollectionKey?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  },
+  "emptyAsMissing": [
+    "company",
+    "selectedCollectionKey"
+  ]
+}

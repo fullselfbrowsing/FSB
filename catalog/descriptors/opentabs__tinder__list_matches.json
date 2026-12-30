@@ -8,7 +8,7 @@
     "see all my matches in tinder",
     "list your matches in tinder"
   ],
-  "description": "List your Tinder matches. Returns matched profiles with message counts and activity dates. Use the page_token from a previous response to paginate.",
+  "description": "List your Tinder matches with their profiles, message counts, activity dates, and latest messages. A page can hold fewer matches than count, even none, because ended matches are left out. To get all matches, pass next_page_token as page_token until it is empty.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

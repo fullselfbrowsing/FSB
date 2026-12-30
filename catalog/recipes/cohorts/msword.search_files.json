@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "msword.search_files",
+  "origin": "https://word.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query text"
+      },
+      "top": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum results to return"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "msword",
+    "action": "search_files"
+  }
+}

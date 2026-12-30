@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Aplikasi dan README ini tersedia dalam 14 bahasa.<br>
+  Aplikasi dan README ini tersedia dalam 15 bahasa.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <strong>Bahasa Indonesia</strong> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -66,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Dari layar utama, agen membuka jam, memulai timer sepuluh menit, lalu kembali ke layar utama. Cahaya oranye dan indikator status FSB menampilkan setiap langkah." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/id/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/id/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/id/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/id/android-demo-light.avif">
+    <img src="../docs/assets/id/android-demo-still-light.webp" alt="Dari layar utama, agen membuka jam, memulai timer sepuluh menit, lalu kembali ke layar utama. Cahaya oranye dan indikator status FSB menampilkan setiap langkah." width="220">
   </picture>
 </p>
 
@@ -414,7 +415,7 @@ flowchart TB
 - **Overlay.** Indikator status, cahaya di tepi, dan sorotan tindakan yang Anda lihat selama agen bekerja.
 - **Brankas.** Login dan kartu dalam satu file KeePass (.kdbx) terenkripsi, di balik PIN. Agen melihat judul, nama pengguna, dan empat digit terakhir kartu, tidak pernah kata sandi atau nomor lengkap. [Brankas](docs/phone-capabilities.md#the-vault)
 - **Rekaman.** Tab Sesi memutar ulang apa yang dilakukan agen. Rekaman tetap di ponsel kecuali Anda menyimpannya ke galeri. [Pemutaran sesi](docs/phone-capabilities.md#session-playback)
-- **Setelan.** Tema, 14 bahasa, retensi, waktu persetujuan, tombol privasi, dan lainnya. [Semua setelan](docs/phone-capabilities.md#settings-in-the-app)
+- **Setelan.** Tema, 15 bahasa, retensi, waktu persetujuan, tombol privasi, dan lainnya. [Semua setelan](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ Hanya 7227 yang terbuka ke jaringan Anda. Port ini menerima alamat privat, dan h
 
 Ponsel itu milik Anda, jadi pengamannya berjalan di ponsel, di tempat model yang tertipu tidak bisa menyetujuinya.
 
-- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel.
+- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel. Hanya Anda yang bisa meniadakannya, termasuk untuk kartu tersimpan: aktifkan **Lewati izin** di Setelan. Setelah itu hanya aplikasi yang Nonaktif yang tetap diblokir.
 - **Anda memutuskan per aplikasi.** Di **Proteksi**, setiap aplikasi disetel ke Otomatis, Tanya, atau Nonaktif, dan aplikasi yang belum Anda setel mengikuti default pilihan Anda. Awalnya semua aplikasi Otomatis kecuali aplikasi autentikator, jadi setel dulu bank, email, dan pesan ke Nonaktif atau Tanya jika Anda ingin aplikasi itu tidak tersentuh. Aplikasi yang Nonaktif atau Tanya tetap bisa memperlihatkan notifikasinya kepada agen di panel notifikasi.
 - **Sentuh untuk menjeda.** Sentuh layar dan agen menunggu sampai Anda memilih **Lanjutkan agen**.
 - **Matikan.** Ketuk **Matikan** di aplikasi atau notifikasinya, atau tekan volume turun tiga kali dengan cepat. Penyambungan berakhir dan layanan dinonaktifkan.
