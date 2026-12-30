@@ -63,11 +63,18 @@ const NUMERIC = {
   TRIAL_USD_PER_ID: ['usdPerId', '2.5'],
   TRIAL_DAYS: ['days', '14'],
   TRIAL_MONTHLY_USD_CAP: ['monthlyUsdCap', '250'],
+  // Four settings added with the limits on farming and on memory: a ceiling
+  // for a day, new trials a day across every network, the request bodies held
+  // in memory at once, and how long one body may take to arrive.
+  TRIAL_DAILY_USD_CAP: ['dailyUsdCap', '25'],
   TRIAL_IP_DAILY_NEW_IDS: ['ipDailyNewIds', '7'],
+  TRIAL_DAILY_NEW_IDS: ['dailyNewIds', '900'],
   TRIAL_CHAT_REQUESTS_PER_MINUTE: ['chatRequestsPerMinute', '90'],
   TRIAL_SPEECH_REQUESTS_PER_MINUTE: ['speechRequestsPerMinute', '200'],
   TRIAL_MAX_CHAT_BYTES: ['maxChatBytes', '65536'],
   TRIAL_MAX_AUDIO_BYTES: ['maxAudioBytes', '65536'],
+  TRIAL_MAX_INFLIGHT_BYTES: ['maxInflightBytes', '8388608'],
+  TRIAL_BODY_READ_TIMEOUT_MS: ['bodyReadTimeoutMs', '20000'],
   TRIAL_MAX_OUTPUT_TOKENS: ['maxOutputTokens', '2048'],
   TRIAL_MAX_CONTEXT_TOKENS: ['maxContextTokens', '100000'],
   TRIAL_MAX_CONCURRENCY: ['maxConcurrency', '5'],
@@ -131,7 +138,14 @@ function exportsSection() {
   check('DEFAULTS and LIMITS are frozen', Object.isFrozen(DEFAULTS) && Object.isFrozen(LIMITS));
   check('one trial is $1 of use or 30 days', DEFAULTS.usdPerId === 1 && DEFAULTS.days === 30, show(DEFAULTS));
   check('all trials together are $100 a month', DEFAULTS.monthlyUsdCap === 100);
+  check('...and $10 a day, less than the month\'s', DEFAULTS.dailyUsdCap === 10 && DEFAULTS.dailyUsdCap < DEFAULTS.monthlyUsdCap);
   check('three new trials per network per day', DEFAULTS.ipDailyNewIds === 3);
+  check('...and five hundred for every network together', DEFAULTS.dailyNewIds === 500 && DEFAULTS.dailyNewIds > DEFAULTS.ipDailyNewIds);
+  check('request bodies may fill 24 MiB at once', DEFAULTS.maxInflightBytes === 24 * 1024 * 1024);
+  check('...so one network\'s third holds a trial ID\'s calls at their largest',
+    Math.floor(DEFAULTS.maxInflightBytes / 3) >= DEFAULTS.maxPerId * DEFAULTS.maxChatBytes,
+    show([DEFAULTS.maxInflightBytes, DEFAULTS.maxPerId, DEFAULTS.maxChatBytes]));
+  check('a body has a minute to arrive', DEFAULTS.bodyReadTimeoutMs === 60000);
   check('the contract\'s defaults are the config\'s',
     CONTRACT.DEFAULT_LIMIT_USD === DEFAULTS.usdPerId && CONTRACT.DEFAULT_DAYS === DEFAULTS.days);
   check('the audio cap holds a 26 s recording with room to spare',
@@ -280,6 +294,11 @@ function numbersSection() {
   check('TRIAL_DAYS above its bound falls back', load(enabled({ TRIAL_DAYS: '367' })).config.days === 30);
   check('TRIAL_MAX_CHAT_BYTES under its floor falls back',
     load(enabled({ TRIAL_MAX_CHAT_BYTES: '1024' })).config.maxChatBytes === DEFAULTS.maxChatBytes);
+  check('TRIAL_MAX_INFLIGHT_BYTES under its floor falls back',
+    load(enabled({ TRIAL_MAX_INFLIGHT_BYTES: '65536' })).config.maxInflightBytes === DEFAULTS.maxInflightBytes);
+  check('TRIAL_BODY_READ_TIMEOUT_MS under its floor falls back',
+    load(enabled({ TRIAL_BODY_READ_TIMEOUT_MS: '500' })).config.bodyReadTimeoutMs === DEFAULTS.bodyReadTimeoutMs);
+  check('a fractional daily ceiling is accepted', load(enabled({ TRIAL_DAILY_USD_CAP: '0.5' })).config.dailyUsdCap === 0.5);
   check('a numeric value is accepted as a number too', load(enabled({ TRIAL_DAYS: 7 })).config.days === 7);
   check('a fractional allowance is accepted', load(enabled({ TRIAL_USD_PER_ID: '0.25' })).config.usdPerId === 0.25);
 }

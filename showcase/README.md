@@ -85,10 +85,12 @@ the server-side Stats poller and is never sent to browsers.
 
 The FSB free trial stays off until two Fly secrets are set:
 `TRIAL_ENABLED=true` and `TRIAL_API_KEY`. The key is a dedicated OpenRouter key.
-The website's assistant runs on it too, so give it a monthly credit limit equal to
-`TRIAL_MONTHLY_USD_CAP` and `CONCIERGE_MONTHLY_USD_CAP` together: OpenRouter then
-stops it even if the server's own ceilings were wrong. The other `TRIAL_*`
-settings, with their defaults, are listed in `server/.env.example`.
+Give it a credit limit that resets daily: OpenRouter then stops it even if the
+server's own ceilings were wrong, and the server takes a spent limit for a pause
+until the next UTC day. The website's assistant runs on the key too, so the limit
+is `TRIAL_DAILY_USD_CAP` and `CONCIERGE_DAILY_USD_CAP` together.
+The other `TRIAL_*` settings, with their defaults, are listed in
+`server/.env.example`.
 
 The website's assistant is off the same way, until `CONCIERGE_ENABLED=true` is set as a
 Fly secret. It uses the free trial's model and key (`TRIAL_API_KEY`, whether or not the

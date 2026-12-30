@@ -16,12 +16,53 @@ on:
       - '.github/workflows/android-*.yml'
   workflow_dispatch:
 
+# One run at a time, tests and deploy together. With the group on the deploy job
+# alone, an older push whose tests end last would go live after a newer one. A
+# run that has begun is left to finish: if the next push cancelled it and then
+# failed its own tests, neither would go live. Of the runs that wait, GitHub
+# keeps only the newest.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  # The server's own suites, on the commit that is about to go live. ci.yml
+  # tests a pull request before its merge; this also covers a direct push, and
+  # a branch that was tested before main moved under it.
+  server-tests:
     runs-on: ubuntu-latest
-    concurrency:
-      group: deploy
-      cancel-in-progress: true
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install the server's dependencies
+        run: npm ci --prefix showcase/server --no-audit --no-fund
+
+      - name: Run the server suites
+        run: |
+          for suite in \
+            trial-gateway-config \
+            trial-gateway-ledger \
+            trial-gateway-upstream \
+            trial-gateway-router \
+            server-trial-gateway-boot \
+            server-no-ip-leak \
+            server-trust-proxy; do
+            echo "::group::$suite"
+            node "tests/$suite.test.js"
+            echo "::endgroup::"
+          done
+
+  deploy:
+    needs: server-tests
+    runs-on: ubuntu-latest
+    # The next push waits for this job, so one that hangs has to end. GitHub's
+    # own limit is six hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -30,3 +71,18 @@ jobs:
       - run: flyctl deploy --remote-only
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      # From outside, through the public address: the new server is up and
+      # reads its database.
+      - name: Check that the new server answers
+        run: |
+          for attempt in $(seq 1 24); do
+            if body=$(curl --fail --silent --show-error --max-time 10 https://full-selfbrowsing.com/healthz) && [ "$body" = '{"ok":true}' ]; then
+              echo "The server answers /healthz."
+              exit 0
+            fi
+            echo "Try $attempt of 24: no answer yet."
+            sleep 5
+          done
+          echo "::error::The server did not answer /healthz within two minutes of the deploy."
+          exit 1

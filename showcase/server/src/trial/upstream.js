@@ -14,18 +14,24 @@
  *     caller left), 'deadline', 'upstream' (the connection broke) or 'leak'
  *     (the answer carried the credential). usage is { inputTokens,
  *     outputTokens, cost }, each null when the upstream did not report it.
- *   { ok: false, reason, upstreamStatus, upstreamLatencyMs }
+ *   { ok: false, reason, upstreamStatus, upstreamLatencyMs, timedOut }
  *     when nothing was passed on; reason is a gateway reason of the contract.
+ *     timedOut is true when this server gave up waiting: the upstream may have
+ *     run the call all the same. A timeout the upstream itself reports, as its
+ *     status or in an error envelope, has the reason 'timeout' without it.
  *
  * callSpeech resolves to
  *   { ok: true, body, seconds, cost, upstreamStatus, upstreamLatencyMs } or
- *   { ok: false, reason, upstreamStatus, upstreamLatencyMs }.
+ *   { ok: false, reason, upstreamStatus, upstreamLatencyMs, timedOut }.
  *
  * - One POST, no retry, redirect: 'error', and only the Authorization,
  *   Content-Type, Accept and (chat) x-session-id headers.
- * - The chat body is the one the router built from its allowlist. The speech
- *   body is a multipart form this module builds itself: the file, the model,
- *   the response format, temperature 0 and the provider order.
+ * - The chat body is the one the router built from its allowlist, as an
+ *   object or already serialised. The speech body is a multipart form this
+ *   module builds itself: the file, the model, the response format,
+ *   temperature 0 and the provider order.
+ * - A cost the upstream reports is believed, however high: a call that cost
+ *   more than one can is the case that must not be metered as a cheap one.
  * - OpenRouter can report a failure as HTTP 200 with an `error` object; any
  *   error envelope seen before the answer starts is a failure, classified by
  *   its numeric code.
@@ -36,6 +42,7 @@
 
 const { StringDecoder } = require('string_decoder');
 const { CONTRACT } = require('./contract');
+const { MAX_METERED_USD } = require('./ledger');
 const { readBounded, isUnknownModelMessage } = require('../jev/upstream');
 
 const ERROR_SLICE_BYTES = 4096;
@@ -44,6 +51,9 @@ const MAX_SPEECH_BODY_BYTES = 1024 * 1024;
 const MAX_SSE_LINE_CHARS = 1024 * 1024;
 const MAX_REPORTED_SECONDS = 24 * 60 * 60;
 const MAX_REPORTED_TOKENS = 100000000;
+// Far more than a call can cost at the price ceilings. A reported cost above it
+// is still charged in full. The router logs a transcription that reports one;
+// for a chat answer it has a closer measure, the answer's own token counts.
 const MAX_REPORTED_COST_USD = 10;
 // The providers asked first for the speech model; the others follow if these fail.
 const SPEECH_PROVIDERS = Object.freeze(['groq', 'deepinfra', 'primeintellect']);
@@ -102,7 +112,7 @@ function classifyStatus(status, text) {
   if (status === 401) return 'upstream_auth';
   if (status === 402) return 'upstream_billing';
   // OpenRouter answers 403 when a key's credit limit is spent: the second stop
-  // behind the server's own monthly ceiling. Any other 403 is an auth problem.
+  // behind the server's own ceilings. Any other 403 is an auth problem.
   if (status === 403) return /\blimit\b|\bcredits?\b/i.test(message) ? 'trial_paused' : 'upstream_auth';
   if (status === 404) return 'unavailable_model';
   if (status === 408) return 'timeout';
@@ -120,13 +130,19 @@ function plausibleCount(value) {
   return Number.isSafeInteger(value) && value >= 0 && value <= MAX_REPORTED_TOKENS ? value : null;
 }
 
+/** A reported cost in USD, at most what the ledger can hold; null when none was reported. */
+function reportedCost(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  return Math.min(value, MAX_METERED_USD);
+}
+
 /** { inputTokens, outputTokens, cost } from an OpenAI-style usage object; null for what is missing. */
 function readUsage(raw) {
   const usage = isPlainObject(raw) ? raw : {};
   return {
     inputTokens: plausibleCount(usage.prompt_tokens),
     outputTokens: plausibleCount(usage.completion_tokens),
-    cost: plausible(usage.cost, MAX_REPORTED_COST_USD),
+    cost: reportedCost(usage.cost),
   };
 }
 
@@ -207,7 +223,10 @@ function sessionHeader(value) {
  *
  * @param {object} args
  * @param {object} args.config - the trial config
- * @param {object} args.body - the request body, already built from the allowlist
+ * @param {object} [args.body] - the request body, already built from the allowlist
+ * @param {Buffer|string} [args.payload] - that body serialised, instead of `body`:
+ *   the caller then need not keep the object for as long as the call runs
+ * @param {boolean} [args.stream] - with `payload`, whether it asks for a stream
  * @param {{start: Function, write: Function}} args.sink - start(contentType)
  *   is called once before the first write(chunk); write may return a promise
  *   (back-pressure). Neither is called for a failure.
@@ -215,35 +234,56 @@ function sessionHeader(value) {
  * @param {AbortSignal} [args.signal] - aborted when the caller has left
  * @returns {Promise<object>} never rejects; see the file header for the shapes.
  */
-async function callChat({ config, body, sink, sessionId, signal, fetchImpl, now = Date.now } = {}) {
+function callChat(args) {
+  const { payload, ...call } = isPlainObject(args) ? args : {};
+  // Not an async function, and neither is callSpeech. An async function keeps
+  // what it was called with for as long as it waits, whatever its code does
+  // with the names, and a call can wait ten minutes for the answer to a request
+  // of two megabytes. So the request goes into a holder here, and the function
+  // that waits is given the holder, which is emptied when fetch has the request.
+  return chatCall(call, { bytes: payload });
+}
+
+/** True when a holder has a request in it: text or bytes, and not empty. */
+function holdsRequest(holder) {
+  const bytes = holder.bytes;
+  return (typeof bytes === 'string' || Buffer.isBuffer(bytes)) && bytes.length > 0;
+}
+
+/** callChat's work. `request.bytes` is the serialised body, or undefined when `body` is still to be serialised. */
+async function chatCall({ config, body, stream, sink, sessionId, signal, fetchImpl, now = Date.now }, request) {
   const startedAt = readClock(now);
   const latency = () => {
     const endedAt = readClock(now);
     if (startedAt === null || endedAt === null) return null;
     return Math.max(0, Math.round(endedAt - startedAt));
   };
-  const fallback = (reason, upstreamStatus = null) => ({
+  const fallback = (reason, upstreamStatus = null, timedOut = false) => ({
     ok: false,
     reason: CONTRACT.GATEWAY_REASONS.includes(reason) ? reason : 'server_error',
     upstreamStatus,
     upstreamLatencyMs: latency(),
+    timedOut,
   });
+  const gaveUp = (upstreamStatus) => fallback('timeout', upstreamStatus, true);
 
   let idleTimer = null;
   let maxTimer = null;
   let onAbort = null;
   try {
     if (!hasUsableConfig(config, 'chatUrl', 'chatIdleTimeoutMs')) return fallback('not_configured');
-    if (!isPlainObject(body) || !sink || typeof sink.start !== 'function' || typeof sink.write !== 'function') {
-      return fallback('server_error');
+    if (!sink || typeof sink.start !== 'function' || typeof sink.write !== 'function') return fallback('server_error');
+    let streaming = stream === true;
+    if (request.bytes === undefined) {
+      if (!isPlainObject(body)) return fallback('server_error');
+      try {
+        request.bytes = JSON.stringify(body);
+      } catch (_ignored) {
+        return fallback('server_error');
+      }
+      streaming = body.stream === true;
     }
-    let payload;
-    try {
-      payload = JSON.stringify(body);
-    } catch (_ignored) {
-      return fallback('server_error');
-    }
-    const streaming = body.stream === true;
+    if (!holdsRequest(request)) return fallback('server_error');
     const headers = {
       Authorization: 'Bearer ' + config.apiKey,
       'Content-Type': 'application/json',
@@ -280,20 +320,26 @@ async function callChat({ config, body, sink, sessionId, signal, fetchImpl, now 
     // One attempt. A synchronous throw, a rejection and a stop all land here.
     let res;
     try {
-      const attempt = Promise.resolve().then(() => doFetch(config.chatUrl, {
-        method: 'POST',
-        headers,
-        body: payload,
-        signal: controller.signal,
-        redirect: 'error',
-      }));
+      const attempt = Promise.resolve().then(() => {
+        const init = {
+          method: 'POST',
+          headers,
+          body: request.bytes,
+          signal: controller.signal,
+          redirect: 'error',
+        };
+        // The request is fetch's from here on, and nothing of this call holds it.
+        request.bytes = null;
+        return doFetch(config.chatUrl, init);
+      });
       res = await Promise.race([attempt, stop]);
     } catch (_ignored) {
-      return fallback(stopped === 'deadline' ? 'timeout' : stopped === 'client' ? 'server_error' : 'upstream_error');
+      if (stopped === 'deadline') return gaveUp();
+      return fallback(stopped === 'client' ? 'server_error' : 'upstream_error');
     }
     if (res === DEADLINE || stopped !== null) {
       if (res !== DEADLINE) discardBody(res);
-      return fallback(stopped === 'deadline' ? 'timeout' : 'server_error');
+      return stopped === 'deadline' ? gaveUp() : fallback('server_error');
     }
 
     let status;
@@ -321,7 +367,7 @@ async function callChat({ config, body, sink, sessionId, signal, fetchImpl, now 
     // that was answered with a JSON body (OpenRouter's errors before a stream).
     if (!streaming || contentType !== 'text/event-stream') {
       const read = await Promise.race([readBounded(res, MAX_JSON_BODY_BYTES), stop]);
-      if (read === DEADLINE || stopped !== null) return fallback(stopped === 'deadline' ? 'timeout' : 'server_error', status);
+      if (read === DEADLINE || stopped !== null) return stopped === 'deadline' ? gaveUp(status) : fallback('server_error', status);
       if (read.truncated) return fallback('invalid_response', status);
       let parsed;
       try {
@@ -347,12 +393,12 @@ async function callChat({ config, body, sink, sessionId, signal, fetchImpl, now 
     }
 
     // A stream: every piece goes to the sink as it comes.
-    const stream = res.body;
-    if (!stream || typeof stream.getReader !== 'function') {
+    const answer = res.body;
+    if (!answer || typeof answer.getReader !== 'function') {
       discardBody(res);
       return fallback('invalid_response', status);
     }
-    const reader = stream.getReader();
+    const reader = answer.getReader();
     const decoder = new StringDecoder('utf8');
     const usageReader = createUsageReader();
     const leaked = createLeakWatch(config.apiKey);
@@ -404,7 +450,7 @@ async function callChat({ config, body, sink, sessionId, signal, fetchImpl, now 
       }
     }
     if (!started) {
-      if (cut === 'deadline') return fallback('timeout', status);
+      if (cut === 'deadline') return gaveUp(status);
       if (cut === 'client') return fallback('server_error', status);
       return fallback(cut === 'leak' ? 'invalid_response' : 'upstream_error', status);
     }
@@ -443,42 +489,67 @@ function speechBody(parsed, format) {
 }
 
 /**
+ * The form of a transcription. It takes a copy of the recording, and the holder
+ * gives the recording up.
+ */
+function speechForm(recording, model, format) {
+  const form = new FormData();
+  form.append('file', new Blob([recording.bytes], { type: CONTRACT.AUDIO_TYPE }), 'speech.wav');
+  recording.bytes = null;
+  form.append('model', model);
+  form.append('response_format', format);
+  form.append('temperature', '0');
+  form.append('provider', JSON.stringify({ order: SPEECH_PROVIDERS, allow_fallbacks: true, ...KEEP_NOTHING }));
+  return form;
+}
+
+/** True when a holder has a recording in it. */
+function holdsRecording(holder) {
+  return Buffer.isBuffer(holder.bytes) && holder.bytes.length > 0;
+}
+
+/**
  * Send one recording upstream.
  *
  * @param {{config: object, audio: Buffer, format: string, fetchImpl?: Function, now?: Function}} args
  *   audio is a WAV file; format is one of CONTRACT.FORMATS.
  * @returns {Promise<object>} never rejects; see the file header for the shapes.
  */
-async function callSpeech({ config, audio, format, fetchImpl, now = Date.now } = {}) {
+function callSpeech(args) {
+  const { audio, ...call } = isPlainObject(args) ? args : {};
+  // Not an async function, for callChat's reason: the recording goes into a
+  // holder, which is emptied once the form has its copy.
+  return speechCall(call, { bytes: audio });
+}
+
+/** callSpeech's work, with the recording in `recording.bytes`. */
+async function speechCall({ config, format, fetchImpl, now = Date.now }, recording) {
   const startedAt = readClock(now);
   const latency = () => {
     const endedAt = readClock(now);
     if (startedAt === null || endedAt === null) return null;
     return Math.max(0, Math.round(endedAt - startedAt));
   };
-  const fallback = (reason, upstreamStatus = null) => ({
+  const fallback = (reason, upstreamStatus = null, timedOut = false) => ({
     ok: false,
     reason: CONTRACT.GATEWAY_REASONS.includes(reason) ? reason : 'server_error',
     upstreamStatus,
     upstreamLatencyMs: latency(),
+    timedOut,
   });
+  const gaveUp = (upstreamStatus) => fallback('timeout', upstreamStatus, true);
 
   let timer = null;
   try {
     if (!hasUsableConfig(config, 'speechUrl', 'speechTimeoutMs') || typeof config.speechModel !== 'string') {
       return fallback('not_configured');
     }
-    if (!Buffer.isBuffer(audio) || audio.length === 0) return fallback('invalid_request');
+    if (!holdsRecording(recording)) return fallback('invalid_request');
     if (!CONTRACT.FORMATS.includes(format)) return fallback('invalid_request');
 
     let form;
     try {
-      form = new FormData();
-      form.append('file', new Blob([audio], { type: CONTRACT.AUDIO_TYPE }), 'speech.wav');
-      form.append('model', config.speechModel);
-      form.append('response_format', format);
-      form.append('temperature', '0');
-      form.append('provider', JSON.stringify({ order: SPEECH_PROVIDERS, allow_fallbacks: true, ...KEEP_NOTHING }));
+      form = speechForm(recording, config.speechModel, format);
     } catch (_ignored) {
       return fallback('server_error');
     }
@@ -499,20 +570,24 @@ async function callSpeech({ config, audio, format, fetchImpl, now = Date.now } =
     // One attempt. A synchronous throw, a rejection and a deadline all land here.
     let res;
     try {
-      const attempt = Promise.resolve().then(() => doFetch(config.speechUrl, {
-        method: 'POST',
-        headers,
-        body: form,
-        signal: controller.signal,
-        redirect: 'error',
-      }));
+      const attempt = Promise.resolve().then(() => {
+        const init = {
+          method: 'POST',
+          headers,
+          body: form,
+          signal: controller.signal,
+          redirect: 'error',
+        };
+        form = null;
+        return doFetch(config.speechUrl, init);
+      });
       res = await Promise.race([attempt, deadline]);
     } catch (_ignored) {
-      return fallback(deadlineHit ? 'timeout' : 'upstream_error');
+      return deadlineHit ? gaveUp() : fallback('upstream_error');
     }
     if (res === DEADLINE || deadlineHit) {
       if (res !== DEADLINE) discardBody(res);
-      return fallback('timeout');
+      return gaveUp();
     }
 
     let status;
@@ -534,7 +609,7 @@ async function callSpeech({ config, audio, format, fetchImpl, now = Date.now } =
     }
 
     const read = await Promise.race([readBounded(res, MAX_SPEECH_BODY_BYTES), deadline]);
-    if (read === DEADLINE || deadlineHit) return fallback('timeout', status);
+    if (read === DEADLINE || deadlineHit) return gaveUp(status);
     if (read.truncated) return fallback('invalid_response', status);
 
     let parsed;
@@ -558,7 +633,7 @@ async function callSpeech({ config, audio, format, fetchImpl, now = Date.now } =
       ok: true,
       body,
       seconds: plausible(usage.seconds, MAX_REPORTED_SECONDS),
-      cost: plausible(usage.cost, MAX_REPORTED_COST_USD),
+      cost: reportedCost(usage.cost),
       upstreamStatus: status,
       upstreamLatencyMs: latency(),
     };
@@ -578,6 +653,7 @@ module.exports = {
   createLeakWatch,
   SPEECH_PROVIDERS,
   KEEP_NOTHING,
+  MAX_REPORTED_COST_USD,
   ERROR_SLICE_BYTES,
   MAX_JSON_BODY_BYTES,
   MAX_SPEECH_BODY_BYTES,

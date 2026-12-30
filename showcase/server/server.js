@@ -1,7 +1,6 @@
 const path = require('path');
 const http = require('http');
 const express = require('express');
-const cors = require('cors');
 const Database = require('better-sqlite3');
 
 // Load environment variables
@@ -19,6 +18,7 @@ const {
 } = require('./src/middleware/showcase-route-fallback');
 const { createStaticCachePolicy } = require('./src/middleware/static-cache-policy');
 const { createGlobalJsonParser } = require('./src/middleware/global-json-parser');
+const { createCorsPolicy } = require('./src/middleware/cors-policy');
 const { createFailureDiagnosticsRouter } = require('./src/routes/failure-diagnostics');
 const { loadJevConfig } = require('./src/jev/config');
 const createJevRouter = require('./src/routes/jev');
@@ -117,11 +117,28 @@ app.use((req, res, next) => {
 });
 
 // Middleware
-app.use(cors({
-  origin: true,
-  credentials: true
-}));
+// CORS: any origin, with credentials, for every route but the free trial's,
+// which answers an extension's pages only (src/middleware/cors-policy.js).
+app.use(createCorsPolicy());
 app.use(createGlobalJsonParser());
+
+// Whether the server is up: for Fly's check (fly.toml), the deploy and the
+// uptime workflow. It reads the database, which every route needs, and answers
+// 503 once the server is stopping. It names a table because SQLite answers a
+// bare SELECT 1 without opening the file. Before the request logger, so that a
+// check every few seconds writes no line.
+let stopping = false;
+const healthProbe = db.prepare('SELECT 1 FROM trial_ids LIMIT 1');
+app.get('/healthz', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  let ok = !stopping;
+  try {
+    if (ok) healthProbe.get();
+  } catch (_err) {
+    ok = false;
+  }
+  res.status(ok ? 200 : 503).json({ ok });
+});
 
 // Handle the entire diagnostics namespace before installing any request logger.
 app.use('/api/telemetry/failures', createFailureDiagnosticsRouter(db));
@@ -177,13 +194,14 @@ app.use('/api/jev', createJevRouter({
 // capped raw-body parsers and error handler; disabled unless TRIAL_ENABLED and
 // a valid key. The global JSON parser skips /api/trial so nothing here reaches
 // the generic error handler.
-app.use('/api/trial', createTrialRouter({
+const trialRouter = createTrialRouter({
   db,
   config: trialConfig,
   fetchImpl: (...args) => globalThis.fetch(...args),
   now: Date.now,
   log: console,
-}));
+});
+app.use('/api/trial', trialRouter);
 
 // The website assistant (PUBLIC, no auth, this website only). Its own parsers, 16 KB for a
 // question and 30 s for a recording, and its own error handler; disabled unless
@@ -408,22 +426,31 @@ const housekeeperInterval = startHousekeeper(db);
 const { startGithubPoller } = require('./src/telemetry/github-poller');
 const githubPollerInterval = startGithubPoller(db);
 
-// Graceful shutdown
-process.on('SIGINT', () => {
+// Graceful shutdown. Fly stops a machine with SIGINT and ends it kill_timeout
+// later (fly.toml); a terminal sends SIGINT too. The free trial starts no more
+// calls, and its calls in flight get time to be answered and metered: one cut
+// here was billed upstream all the same, and what is still running after
+// TRIAL_DRAIN_MS is charged at the next start (src/trial/ledger.js,
+// sweepHolds). This process is the whole website as well, so it goes on
+// answering until then and stops listening last. With no call in flight it
+// stops at once, and so does a second signal.
+const TRIAL_DRAIN_MS = 25000;
+function shutdown() {
+  if (stopping) process.exit(0);
+  stopping = true;
   console.log('\n[FSB Server] Shutting down...');
   clearInterval(housekeeperInterval);
   clearInterval(githubPollerInterval);
-  legacyRelaySink.close();
-  server.close();
-  db.close();
-  process.exit(0);
-});
-
-process.on('SIGTERM', () => {
-  clearInterval(housekeeperInterval);
-  clearInterval(githubPollerInterval);
-  legacyRelaySink.close();
-  server.close();
-  db.close();
-  process.exit(0);
-});
+  trialRouter.drain(TRIAL_DRAIN_MS).catch(() => false).then(() => {
+    legacyRelaySink.close();
+    server.close();
+    try {
+      db.close();
+    } catch (_err) {
+      // Stopping either way.
+    }
+    process.exit(0);
+  });
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

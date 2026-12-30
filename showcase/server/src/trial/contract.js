@@ -89,7 +89,8 @@ const CONTRACT = deepFreeze({
   // active:  running
   // spent:   the allowance is used up
   // expired: the days are over
-  // paused:  every trial waits for the next UTC month (FSB's monthly ceiling)
+  // paused:  every trial waits until pausedUntil: the next UTC month (FSB's
+  //          monthly ceiling) or the next UTC day (its daily one)
   STATES: ['new', 'active', 'spent', 'expired', 'paused'],
   OVER_STATES: ['spent', 'expired'],
 
@@ -127,7 +128,8 @@ const CONTRACT = deepFreeze({
 
   // How the extension treats each reason. Every reason is in exactly one class.
   //   over:      the trial has ended for good; the user needs a key of their own
-  //   month:     no trial until resetsAt (the next UTC month)
+  //   month:     no trial until resetsAt (the next UTC month, or the next UTC
+  //              midnight for a pause that ends with the day)
   //   day:       no trial until resetsAt (the next UTC midnight)
   //   cooldown:  no trial for COOLDOWN_MS.unavailable
   //   retry:     the trial again on the next call
