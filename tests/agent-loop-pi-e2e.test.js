@@ -600,10 +600,10 @@ scenario('a trial paused before the first step is kept until the time the server
     asked.push([String(url), init.headers.Authorization]);
     return { status: 200, text: async () => JSON.stringify({ ok: true, state: 'paused', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: tomorrow }) };
   });
-  world.model.push(fail(402, 'fsb_trial:trial_paused Complimentary Credits are paused until tomorrow.'));
+  world.model.push(fail(402, 'fsb_trial:trial_paused Complimentary Credits are temporarily paused.'));
   const id = world.go({});
   await world.run();
-  t.ok(/^Complimentary Credits are paused at the moment\./.test(only(t, world, id).error), 'the run ends on the trial\'s refusal, whose words fit a pause of any length');
+  t.ok(/^Complimentary Credits are temporarily paused\./.test(only(t, world, id).error), 'the run ends on the trial\'s refusal, whose words name no time');
   t.eq(asked, [['https://full-selfbrowsing.com/api/trial/status', 'Bearer ' + TRIAL_ID]], 'the server is asked once how the trial stands');
   const kept = (await world.chrome.storage.local.get('fsbTrialState')).fsbTrialState;
   const Trial = world.get('FsbTrial');

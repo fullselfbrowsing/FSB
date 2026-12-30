@@ -577,22 +577,20 @@ test('only a failure of the provider points at the settings', async () => {
 });
 
 test('a free trial that is over: the text goes back and the card says why', async () => {
-  for (const over of ['trial_spent', 'trial_expired']) {
-    const w = harness();
-    w.trialOver = over;
-    const field = await w.frame('field');
-    const card = await w.frame('card');
-    await w.hu.openBar(TAB);
-    await field.say({ type: 'send', text: 'find the price' });
-    await tick();
-    assert.strictEqual(field.last('draft').text, 'find the price');
-    assert.deepStrictEqual([w.state().open, card.last('card').view, card.last('card').trial], ['ask', 'error', over]);
-    assert.ok(!w.calls.some((call) => call.action === 'startAutomation'), 'nothing is started');
-    w.trialOver = '';
-    await card.say({ type: 'retry' });
-    await tick();
-    assert.strictEqual(w.state().running, true, 'with a key of one\'s own in place, Try again starts it');
-  }
+  const w = harness();
+  w.trialOver = 'trial_spent';
+  const field = await w.frame('field');
+  const card = await w.frame('card');
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'send', text: 'find the price' });
+  await tick();
+  assert.strictEqual(field.last('draft').text, 'find the price');
+  assert.deepStrictEqual([w.state().open, card.last('card').view, card.last('card').trial], ['ask', 'error', 'trial_spent']);
+  assert.ok(!w.calls.some((call) => call.action === 'startAutomation'), 'nothing is started');
+  w.trialOver = '';
+  await card.say({ type: 'retry' });
+  await tick();
+  assert.strictEqual(w.state().running, true, 'with a key of one\'s own in place, Try again starts it');
 });
 
 test('a provider that still needs its key is said first, and a word that is no end of the trial starts the task', async () => {
@@ -609,7 +607,7 @@ test('a provider that still needs its key is said first, and a word that is no e
 });
 
 test('a task the free trial\'s server refused points at the settings and names the reason', async () => {
-  for (const reason of ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit']) {
+  for (const reason of ['trial_spent', 'trial_paused', 'new_id_limit']) {
     const w = harness();
     await w.hu.start(TAB, 'find the price');
     await w.end({ action: 'automationError', outcome: 'error', reason, error: 'In English, from the worker.' });

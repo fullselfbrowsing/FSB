@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Sans ordinateur</string>
     <string name="onboarding_voice_title">Parlez à FSB</string>
     <string name="onboarding_voice_lead">Touchez l’onde sonore dans la notification de FSB et dites ce que vous voulez faire.</string>
-    <string name="onboarding_voice_trial_text">Utilisation limitée, et ils expirent sous %1$s jours. Vous n’avez besoin ni de compte ni de clé.</string>
+    <string name="onboarding_voice_trial_text">Utilisation limitée. Vous n’avez besoin ni de compte ni de clé.</string>
     <string name="onboarding_voice_where">Où va ce que vous dites</string>
     <string name="onboarding_voice_turn_on">Activer la voix</string>
     <string name="onboarding_voice_on">La voix est activée</string>
@@ -398,16 +398,11 @@
     <string name="settings_trial">Crédits offerts</string>
     <string name="settings_trial_left">Reste %1$s</string>
     <string name="settings_trial_over">Terminés</string>
+    <string name="settings_trial_paused">Temporairement en pause</string>
     <string name="settings_trial_waits">Indisponible</string>
     <string name="settings_trial_unused">Non utilisé</string>
-    <plurals name="settings_trial_days">
-        <item quantity="one">Il reste %1$d jour</item>
-        <item quantity="many">Il reste %1$d de jours</item>
-        <item quantity="other">Il reste %1$d jours</item>
-    </plurals>
-    <string name="settings_trial_new">Vos crédits commencent la première fois que vous parlez à FSB.</string>
     <string name="settings_trial_what">Parlez à FSB sans clé API. Les tâches utilisent DeepSeek V4.1 Flash, et Whisper Large V3 Turbo transcrit ce que vous dites, sur le compte de FSB chez OpenRouter.</string>
-    <string name="settings_trial_terms">Les crédits offerts sont limités en utilisation et expirent sous %1$s jours.</string>
+    <string name="settings_trial_terms">Les crédits offerts sont limités en utilisation. Quand ils sont épuisés, connectez votre propre compte OpenRouter pour continuer.</string>
     <string name="settings_trial_data">Avec les crédits offerts, ce que vous dites et le contenu des écrans sur lesquels FSB travaille passent par le serveur de FSB vers OpenRouter. FSB n’en garde rien, sauf la part de crédits utilisée. Avec votre propre clé, ils vont directement de ce téléphone à OpenRouter.</string>
     <string name="settings_model">Modèle</string>
     <string name="settings_voice_model">Modèle vocal</string>
@@ -955,8 +950,7 @@
     <string name="voice_why_provider">OpenRouter n’a pas répondu. Vérifiez votre connexion</string>
     <string name="voice_why_phone">Un agent associé utilise ce téléphone</string>
     <string name="voice_why_trial_spent">Vos crédits offerts sont épuisés. Connectez OpenRouter dans FSB</string>
-    <string name="voice_why_trial_expired">Vos crédits offerts ont expiré. Connectez OpenRouter dans FSB</string>
-    <string name="voice_why_trial_paused">Les crédits offerts sont en pause pour le moment. Connectez OpenRouter dans FSB</string>
+    <string name="voice_why_trial_paused">Les crédits offerts sont temporairement en pause. Connectez OpenRouter dans FSB</string>
     <string name="voice_why_trial_limit">Ce réseau ne peut plus activer de crédits offerts aujourd’hui. Essayez-en un autre, ou demain</string>
     <string name="voice_why_trial_unavailable">Les crédits offerts ne sont pas disponibles pour le moment</string>
     <string name="voice_why_trial_busy">Les crédits offerts sont très demandés. Réessayez dans un instant</string>

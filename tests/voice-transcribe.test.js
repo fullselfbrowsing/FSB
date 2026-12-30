@@ -67,7 +67,6 @@ test('the free trial\'s own no is told from a failure that passes', () => {
   const NEXT = '2027-01-01T00:00:00.000Z';
   // Over, paused, a full day, not there: the trial cannot be used now, so another engine is the answer.
   assert.deepStrictEqual(read('trial_spent'), { ok: false, reason: 'trial', trial: 'trial_spent', resetsAt: null });
-  assert.deepStrictEqual(read('trial_expired'), { ok: false, reason: 'trial', trial: 'trial_expired', resetsAt: null });
   assert.deepStrictEqual(read('trial_paused', NEXT), { ok: false, reason: 'trial', trial: 'trial_paused', resetsAt: NEXT });
   assert.deepStrictEqual(read('new_id_limit', NEXT), { ok: false, reason: 'trial', trial: 'new_id_limit', resetsAt: NEXT });
   for (const reason of ['disabled', 'not_configured', 'not_found', 'upstream_auth', 'upstream_billing', 'unavailable_model']) {
@@ -92,8 +91,8 @@ test('the free trial\'s own no is told from a failure that passes', () => {
   assert.strictEqual(T.readReply(402, text, 'sk-or-secret').reason, 'billing', 'only the trial\'s server speaks for the trial');
   assert.strictEqual(T.readReply(402, text, 'sk-or-secret', 'openrouter').reason, 'billing');
   // A library in the way may keep no more than the error's message.
-  assert.deepStrictEqual(T.readReply(402, JSON.stringify({ ok: false, error: { message: 'fsb_trial:trial_expired Your trial has ended.' } }), TRIAL_ID, 'fsb'),
-    { ok: false, reason: 'trial', trial: 'trial_expired', resetsAt: null });
+  assert.deepStrictEqual(T.readReply(402, JSON.stringify({ ok: false, error: { message: 'fsb_trial:trial_spent Your trial has ended.' } }), TRIAL_ID, 'fsb'),
+    { ok: false, reason: 'trial', trial: 'trial_spent', resetsAt: null });
   // Something else answered in the server's place.
   assert.deepStrictEqual(T.readReply(404, '<html>not found</html>', TRIAL_ID, 'fsb'), { ok: false, reason: 'missing_model' });
   assert.deepStrictEqual(T.readReply(402, '{"ok":false,"reason":"made_up"}', TRIAL_ID, 'fsb'), { ok: false, reason: 'billing' });

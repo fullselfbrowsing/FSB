@@ -616,8 +616,7 @@
   // Own names only, so a reason such as "constructor" reads as none.
   const TRIAL_LINES = {
     trial_spent: () => say('headsup_trial_spent', 'Your Complimentary Credits are used up. Add your own API key to keep going.'),
-    trial_expired: () => say('headsup_trial_expired', 'Your Complimentary Credits have expired. Add your own API key to keep going.'),
-    trial_paused: () => say('headsup_trial_paused', 'Complimentary Credits are paused at the moment. Add your own API key to keep going now.'),
+    trial_paused: () => say('headsup_trial_paused', 'Complimentary Credits are temporarily paused. Add your own API key to keep going now.'),
     new_id_limit: () => say('headsup_trial_day', 'No more Complimentary Credits can start on this network today. Try again tomorrow, or add your own API key.')
   };
   const trialLine = (reason) => (typeof reason === 'string' && Object.prototype.hasOwnProperty.call(TRIAL_LINES, reason) ? TRIAL_LINES[reason]() : '');

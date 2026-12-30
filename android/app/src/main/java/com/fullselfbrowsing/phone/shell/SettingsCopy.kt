@@ -190,14 +190,13 @@ internal object SettingsCopy {
     // The FSB free trial. Its models' names are the same in every language, and its figures are the server's.
     val TRIAL: String get() = words(R.string.settings_trial)
     val TRIAL_OVER: String get() = words(R.string.settings_trial_over)
+    val TRIAL_PAUSED: String get() = words(R.string.settings_trial_paused)
     val TRIAL_WAITS: String get() = words(R.string.settings_trial_waits)
     val TRIAL_UNUSED: String get() = words(R.string.settings_trial_unused)
-    val TRIAL_NEW: String get() = words(R.string.settings_trial_new)
     val TRIAL_WHAT: String get() = words(R.string.settings_trial_what)
+    val TRIAL_TERMS: String get() = words(R.string.settings_trial_terms)
     val TRIAL_DATA: String get() = words(R.string.settings_trial_data)
     fun trialLeft(percent: String): String = words(R.string.settings_trial_left, percent)
-    fun trialDays(left: Int): String = wordsFor(R.plurals.settings_trial_days, left)
-    fun trialTerms(days: Int): String = words(R.string.settings_trial_terms, Figures.grouped(days.toLong()))
 
     val MODEL: String get() = words(R.string.settings_model)
     val VOICE_MODEL: String get() = words(R.string.settings_voice_model)

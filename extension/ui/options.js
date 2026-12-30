@@ -2318,7 +2318,7 @@ const FSB_TRIAL_ASK_EVERY_MS = 60 * 1000;
 let fsbTrialAskedAt = 0;
 let fsbTrialAsking = null;
 
-// The language the page is shown in, for percentages and dates.
+// The language the page is shown in, for percentages.
 function fsbTrialLanguage() {
   return (document.documentElement && document.documentElement.lang) || 'en';
 }
@@ -2332,40 +2332,16 @@ function fsbTrialPercent(view) {
   }
 }
 
-// A date in the page's language, with the time of day when `withTime` is set.
-function fsbTrialDate(ms, withTime) {
-  const date = new Date(ms);
-  try {
-    return new Intl.DateTimeFormat(fsbTrialLanguage(), { dateStyle: 'medium', timeStyle: withTime ? 'short' : undefined }).format(date);
-  } catch (_error) {
-    return date.toISOString().slice(0, 10);
-  }
-}
-
-// "24 days", with the word the page's language uses for that number.
-function fsbTrialDays(count) {
-  try {
-    return new Intl.NumberFormat(fsbTrialLanguage(), { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(count);
-  } catch (_error) {
-    return new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(count);
-  }
-}
-
 // The sentence for how the trial stands, as a catalog template and its values.
 function fsbTrialLine(view) {
   if (view.phase === 'over') {
-    return {
-      english: view.reason === 'trial_expired'
-        ? 'Your Complimentary Credits have expired. Choose another provider above and add your own API key to keep going.'
-        : 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.'
-    };
+    return { english: 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.' };
   }
   if (view.phase === 'paused') {
+    // What is left stays: a pause takes nothing of it. No line says when the pause ends.
     return {
-      english: 'Complimentary Credits are paused until $DATE$: FSB has given out all it can for now. To keep going now, choose another provider above and add your own API key.',
-      // A pause ends at midnight UTC, which in the Americas is still the day
-      // before: without its time, the line would often name today.
-      subs: { date: fsbTrialDate(view.until, true) }
+      english: '$LEFT$ left. Complimentary Credits are temporarily paused. To keep going now, choose another provider above and add your own API key.',
+      subs: { left: fsbTrialPercent(view) }
     };
   }
   if (view.phase === 'limit') {
@@ -2374,22 +2350,7 @@ function fsbTrialLine(view) {
   if (view.phase === 'unavailable') {
     return { english: 'Complimentary Credits are not available right now. Try again later, or choose another provider above and add your own API key.' };
   }
-  if (view.phase === 'active' && view.endsAt !== null) {
-    return { english: '$LEFT$ and $DAYS$ left, until $DATE$.', subs: { ...fsbTrialLeft(view), days: fsbTrialDays(view.daysLeft) } };
-  }
-  // Not begun: all of its days are left, and none of them has started.
-  return {
-    english: '$LEFT$ and $DAYS$ left. Your credits start the first time you use them.',
-    subs: { left: fsbTrialPercent(view), days: fsbTrialDays(view.days) }
-  };
-}
-
-// What a trial that has begun has left, and until when.
-function fsbTrialLeft(view) {
-  return {
-    left: fsbTrialPercent(view),
-    date: fsbTrialDate(view.endsAt)
-  };
+  return { english: '$LEFT$ left.', subs: { left: fsbTrialPercent(view) } };
 }
 
 async function readFsbTrialView() {
@@ -2409,7 +2370,7 @@ async function renderFsbTrial() {
   const status = document.getElementById('fsbTrialStatus');
   if (!globalThis.FsbTrial || !terms || !status) return null;
   const view = await readFsbTrialView();
-  fsbUiSet(terms, 'Complimentary Credits have limited usage and expire within $DAYS$ days.', { days: String(view.days) });
+  fsbUiSet(terms, 'Complimentary Credits have limited usage. Once they are used up, add your own API key to keep going.');
   const line = fsbTrialLine(view);
   fsbUiSet(status, line.english, line.subs);
   status.dataset.phase = view.phase;
@@ -3198,11 +3159,7 @@ async function renderSttQuota() {
     line.hidden = true;
     return;
   }
-  if (view.phase === 'active' && view.endsAt !== null) {
-    fsbUiSet(line, 'The mic uses your Complimentary Credits now: $LEFT$ left, until $DATE$.', fsbTrialLeft(view));
-  } else {
-    fsbUiSet(line, 'The mic uses your Complimentary Credits now. They start the first time you use them.');
-  }
+  fsbUiSet(line, 'The mic uses your Complimentary Credits now: $LEFT$ left.', { left: fsbTrialPercent(view) });
   line.hidden = false;
 }
 

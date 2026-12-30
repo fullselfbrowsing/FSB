@@ -54,7 +54,6 @@ const BLANK_TRIAL = {
   TRIAL_CHAT_MODEL: '',
   TRIAL_SPEECH_MODEL: '',
   TRIAL_USD_PER_ID: '',
-  TRIAL_DAYS: '',
   TRIAL_MONTHLY_USD_CAP: '',
   TRIAL_IP_DAILY_NEW_IDS: '',
   TRIAL_CHAT_REQUESTS_PER_MINUTE: '',
@@ -296,7 +295,7 @@ async function main() {
     const used = await request(on.port, 'GET', '/api/trial/status', { headers: BEARER });
     const spent = Math.round((DEFAULT_USAGE.cost + DEFAULT_SPEECH_COST) * 1e6) / 1e6;
     check('the status shows a running trial and what both calls cost',
-      used.status === 200 && used.json.state === 'active' && used.json.usedUsd === spent && typeof used.json.endsAt === 'string', used.text.slice(0, 300));
+      used.status === 200 && used.json.state === 'active' && used.json.usedUsd === spent && used.json.endsAt === null, used.text.slice(0, 300));
 
     // Who may call. The site's routes answer any origin, as before; the trial
     // answers an extension's pages and callers that name no origin.

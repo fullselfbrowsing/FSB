@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Tanpa Komputer</string>
     <string name="onboarding_voice_title">Bicara dengan FSB</string>
     <string name="onboarding_voice_lead">Ketuk gelombang suara di notifikasi FSB dan katakan apa yang Anda inginkan.</string>
-    <string name="onboarding_voice_trial_text">Pemakaian terbatas, dan kedaluwarsa dalam %1$s hari. Anda tidak perlu akun atau kunci.</string>
+    <string name="onboarding_voice_trial_text">Pemakaian terbatas. Anda tidak perlu akun atau kunci.</string>
     <string name="onboarding_voice_where">Ke mana ucapan Anda dikirim</string>
     <string name="onboarding_voice_turn_on">Aktifkan suara</string>
     <string name="onboarding_voice_on">Suara aktif</string>
@@ -386,14 +386,11 @@
     <string name="settings_trial">Kredit gratis</string>
     <string name="settings_trial_left">Tersisa %1$s</string>
     <string name="settings_trial_over">Berakhir</string>
+    <string name="settings_trial_paused">Dijeda sementara</string>
     <string name="settings_trial_waits">Tidak tersedia</string>
     <string name="settings_trial_unused">Tidak dipakai</string>
-    <plurals name="settings_trial_days">
-        <item quantity="other">Tersisa %1$d hari</item>
-    </plurals>
-    <string name="settings_trial_new">Masa berlakunya dimulai saat pertama kali Anda berbicara dengan FSB.</string>
     <string name="settings_trial_what">Bicaralah dengan FSB tanpa kunci API. Tugas berjalan dengan DeepSeek V4.1 Flash, dan Whisper Large V3 Turbo menuliskan ucapan Anda, memakai akun FSB di OpenRouter.</string>
-    <string name="settings_trial_terms">Kredit gratis memiliki pemakaian terbatas dan kedaluwarsa dalam %1$s hari.</string>
+    <string name="settings_trial_terms">Kredit gratis memiliki pemakaian terbatas. Setelah habis, hubungkan akun OpenRouter Anda sendiri untuk melanjutkan.</string>
     <string name="settings_trial_data">Dengan kredit gratis, ucapan Anda dan isi layar tempat FSB bekerja dikirim melalui server FSB ke OpenRouter. FSB tidak menyimpan semua itu, hanya berapa banyak kredit yang sudah terpakai. Dengan kunci Anda sendiri, semuanya langsung dari ponsel ini ke OpenRouter.</string>
     <string name="settings_model">Model</string>
     <string name="settings_voice_model">Model suara</string>
@@ -925,8 +922,7 @@
     <string name="voice_why_provider">OpenRouter tidak menjawab. Periksa koneksi Anda</string>
     <string name="voice_why_phone">Agen yang tersambung sedang memakai ponsel ini</string>
     <string name="voice_why_trial_spent">Kredit gratis Anda sudah habis. Hubungkan OpenRouter di FSB</string>
-    <string name="voice_why_trial_expired">Kredit gratis Anda sudah kedaluwarsa. Hubungkan OpenRouter di FSB</string>
-    <string name="voice_why_trial_paused">Kredit gratis sedang dijeda. Hubungkan OpenRouter di FSB</string>
+    <string name="voice_why_trial_paused">Kredit gratis dijeda untuk sementara. Hubungkan OpenRouter di FSB</string>
     <string name="voice_why_trial_limit">Jaringan ini tidak dapat memulai kredit gratis lagi hari ini. Coba jaringan lain, atau besok</string>
     <string name="voice_why_trial_unavailable">Kredit gratis sedang tidak tersedia</string>
     <string name="voice_why_trial_busy">Kredit gratis sedang sibuk. Coba lagi sebentar lagi</string>

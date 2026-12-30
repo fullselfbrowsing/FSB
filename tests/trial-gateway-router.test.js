@@ -14,7 +14,7 @@
  *     fields dropped and the cost metered to the trial;
  *   - a transcription forwards the audio byte for byte and meters its cost on
  *     the same meter;
- *   - the trial's allowance and its days, the monthly and the daily ceiling
+ *   - the trial's allowance, which no time ends, the monthly and the daily ceiling
  *     (also after a restart), new trial IDs per network, for one IPv6 /48 and
  *     for every network per day, the per-IP rate, calls per trial ID, and the
  *     no-queue semaphore;
@@ -505,9 +505,10 @@ async function chatSection(upstream) {
   let s = await status(app);
   check('the status has exactly the contract keys', s.status === 200 && sameKeys(s.json, CONTRACT.STATUS_KEYS), s.text);
   check('...says the trial is active', s.json.ok === true && s.json.state === 'active');
-  check('...what it used, of how much', s.json.usedUsd === 0.000027 && s.json.limitUsd === 1 && s.json.days === 30, s.text);
-  check('...when it began and when it ends',
-    s.json.startedAt === new Date(NOW).toISOString() && s.json.endsAt === new Date(NOW + 30 * DAY).toISOString() && s.json.pausedUntil === null, s.text);
+  check('...what it used, of how much', s.json.usedUsd === 0.000027 && s.json.limitUsd === 1, s.text);
+  check('...when it began, and no end', s.json.startedAt === new Date(NOW).toISOString() && s.json.endsAt === null && s.json.pausedUntil === null, s.text);
+  // Extension 1.1.0 refuses an answer without a number of days.
+  check('...and the days released versions ask for', Number.isSafeInteger(s.json.days) && s.json.days > 0, s.text);
   check('...and the two models', s.json.chatModel === DEFAULT_CHAT_MODEL && s.json.speechModel === DEFAULT_SPEECH_MODEL);
 
   // A call that waits for a whole answer cannot be told from one that hangs,
@@ -595,7 +596,7 @@ async function speechSection(upstream) {
 }
 
 async function allowanceSection(upstream) {
-  console.log('\n--- one dollar or thirty days ---');
+  console.log('\n--- one dollar, and no time limit ---');
   upstream.setMode({ mode: 'ok', usage: { cost: 0.6 }, cost: 0.6 });
   const app = await makeApp(upstream);
   check('a first call runs', (await chat(app)).status === 200);
@@ -613,32 +614,29 @@ async function allowanceSection(upstream) {
   check('another trial is not touched', (await chat(app, { id: IDS[1] })).status === 200);
 
   upstream.setMode({ usage: undefined, cost: undefined });
-  app.clock.now = NOW + 30 * DAY - 1;
-  check('a trial runs to the end of its last day', (await chat(app, { id: IDS[1] })).status === 200);
-  app.clock.now = NOW + 30 * DAY;
-  r = await chat(app, { id: IDS[1] });
-  check('thirty days after its first call it is trial_expired', isRefusal(r, 'trial_expired'), r.text);
-  r = await speech(app, { id: IDS[1] });
-  check('...for voice too', isRefusal(r, 'trial_expired'), r.text);
-  s = await status(app, { id: IDS[1] });
-  check('...and the status says so', s.json.state === 'expired' && s.json.endsAt === new Date(NOW + 30 * DAY).toISOString(), s.text);
-  s = await status(app);
-  check('a trial that is both spent and past its days is expired', s.json.state === 'expired', s.text);
-  app.clock.now = NOW + 399 * DAY;
-  quietly(() => ledger.pruneTrialLedger(app.db, app.clock.now));
-  r = await chat(app, { id: IDS[1] });
-  check('a prune does not hand an old trial ID a second trial', isRefusal(r, 'trial_expired'), r.text);
+  // No time ends a trial (decision 0086). Its row goes 400 days after its first
+  // call, as the privacy page says.
+  for (const days of [31, 399]) {
+    app.clock.now = NOW + days * DAY;
+    quietly(() => ledger.pruneTrialLedger(app.db, app.clock.now));
+    r = await chat(app, { id: IDS[1] });
+    check(`${days} days after its first call a trial with something left still runs`, r.status === 200, r.text);
+    check('...for voice too', (await speech(app, { id: IDS[1] })).status === 200);
+    s = await status(app, { id: IDS[1] });
+    check('...from its first day on, with no end', s.json.state === 'active' && s.json.startedAt === new Date(NOW).toISOString() && s.json.endsAt === null, s.text);
+    r = await chat(app);
+    check('...and one that is used up stays so', isRefusal(r, 'trial_spent') && (await status(app)).json.state === 'spent', r.text);
+  }
   check('a trial ID never seen starts fresh at that time', (await chat(app, { id: IDS[2] })).status === 200
     && trialRow(app.db, IDS[2]).started_at === app.clock.now);
   check('the generic error handler was never reached', app.genericHits.length === 0);
   await nothingHeld(app, 'the allowance');
   await app.close();
 
-  const short = await makeApp(upstream, { TRIAL_DAYS: '7', TRIAL_USD_PER_ID: '0.5' });
+  const short = await makeApp(upstream, { TRIAL_USD_PER_ID: '0.5' });
   await chat(short);
   s = await status(short);
-  check('the days and the allowance follow the config', s.json.days === 7 && s.json.limitUsd === 0.5
-    && s.json.endsAt === new Date(NOW + 7 * DAY).toISOString(), s.text);
+  check('the allowance follows the config', s.json.limitUsd === 0.5, s.text);
   await short.close();
 }
 
@@ -660,7 +658,7 @@ async function ceilingSection(upstream) {
   check('the status says paused, and until when', s.json.state === 'paused' && s.json.pausedUntil === nextMonth, s.text);
   s = await status(app, { id: null });
   check('...for someone without a trial ID too', s.json.state === 'paused' && s.json.usedUsd === 0 && s.json.startedAt === null, s.text);
-  check('a paused trial began nobody\'s days', trialRow(db, IDS[2]) === null);
+  check('a paused trial began nobody\'s trial', trialRow(db, IDS[2]) === null);
   await app.close();
 
   const again = await makeApp(upstream, { TRIAL_MONTHLY_USD_CAP: '1' }, { db, clock });
@@ -916,7 +914,7 @@ async function failureSection(upstream) {
     upstream.setMode({ mode: 'status', status: 403, errorBody: { error: { message: `Key limit exceeded (${limit} limit).` } } });
     r = await chat(app);
     check(`the key's own ${limit} limit is trial_paused, until the next UTC day`,
-      isRefusal(r, 'trial_paused', createTrialRouter.PAUSED_UNTIL_TOMORROW) && r.json.resetsAt === new Date(Date.UTC(2026, 11, 17)).toISOString(), r.text);
+      isRefusal(r, 'trial_paused') && r.json.resetsAt === new Date(Date.UTC(2026, 11, 17)).toISOString(), r.text);
   }
   // The upstream saying it ran out of time: it ran nothing, so nothing is
   // charged, whether it says so with its status or in an answer of 200.
@@ -1401,22 +1399,21 @@ async function daySection(upstream) {
   const db = freshDb();
   const clock = { now: NOW };
   const tomorrow = new Date(Date.UTC(2026, 11, 17)).toISOString();
-  const untilTomorrow = createTrialRouter.PAUSED_UNTIL_TOMORROW;
   const app = await makeApp(upstream, { TRIAL_DAILY_USD_CAP: '1' }, { db, clock });
   check('trials run below the day\'s ceiling',
     (await chat(app, { id: IDS[0] })).status === 200 && (await chat(app, { id: IDS[1], ip: IP_B })).status === 200);
   const before = upstream.requests.length;
   let r = await chat(app, { id: IDS[2] });
-  check('at the day\'s ceiling a new trial is trial_paused until the next UTC day, and is told so',
-    isRefusal(r, 'trial_paused', untilTomorrow) && r.json.resetsAt === tomorrow, r.text);
+  check('at the day\'s ceiling a new trial is trial_paused until the next UTC day',
+    isRefusal(r, 'trial_paused') && r.json.resetsAt === tomorrow, r.text);
   r = await speech(app, { id: IDS[0] });
-  check('...and so is a running one', isRefusal(r, 'trial_paused', untilTomorrow) && r.json.resetsAt === tomorrow, r.text);
+  check('...and so is a running one', isRefusal(r, 'trial_paused') && r.json.resetsAt === tomorrow, r.text);
   check('...before anything reaches the upstream', upstream.requests.length === before);
   let s = await status(app, { id: IDS[0] });
   check('the status says paused, until tomorrow', s.json.state === 'paused' && s.json.pausedUntil === tomorrow, s.text);
   s = await status(app, { id: null });
   check('...for someone without a trial ID too', s.json.state === 'paused' && s.json.pausedUntil === tomorrow && s.json.startedAt === null, s.text);
-  check('a paused day began nobody\'s days', trialRow(db, IDS[2]) === null);
+  check('a paused day began nobody\'s trial', trialRow(db, IDS[2]) === null);
   await nothingHeld(app, 'the daily ceiling');
   await app.close();
 
@@ -1424,7 +1421,7 @@ async function daySection(upstream) {
   // trials begun that day have used.
   const again = await makeApp(upstream, { TRIAL_DAILY_USD_CAP: '1' }, { db, clock });
   r = await chat(again, { id: IDS[0] });
-  check('a restart does not forget what the day\'s new trials spent', isRefusal(r, 'trial_paused', untilTomorrow), r.text);
+  check('a restart does not forget what the day\'s new trials spent', isRefusal(r, 'trial_paused'), r.text);
   clock.now = Date.UTC(2026, 11, 17, 0, 0, 1);
   r = await chat(again, { id: IDS[0] });
   check('the next day the trials run again', r.status === 200, r.text.slice(0, 200));
@@ -1483,7 +1480,7 @@ async function daySection(upstream) {
       status: said.state,
       until: said.pausedUntil,
       call: r.status === 200 ? 'answered' : r.json.reason,
-      sentence: r.status === 200 || isRefusal(r, 'trial_paused', untilTomorrow),
+      sentence: r.status === 200 || isRefusal(r, 'trial_paused'),
       upstream: upstream.requests.length - sent,
     });
   }
@@ -1515,7 +1512,7 @@ async function daySection(upstream) {
   await until(() => answerOf(coming) !== null, 3000);
   r = answerOf(coming);
   check('...the other is paused until tomorrow like any call, not told to try again',
-    r !== null && isRefusal(r, 'trial_paused', untilTomorrow) && r.json.resetsAt === tomorrow && r.json.retryAfterMs === null, coming.text().slice(0, 400));
+    r !== null && isRefusal(r, 'trial_paused') && r.json.resetsAt === tomorrow && r.json.retryAfterMs === null, coming.text().slice(0, 400));
   check('...with nothing sent upstream and no trial begun', upstream.requests.length === sentThen && trialRow(during.db, IDS[1]) === null);
   coming.socket.destroy();
   upstream.setMode({ usage: undefined });
@@ -1549,7 +1546,7 @@ async function daySection(upstream) {
   await until(() => answerOf(late) !== null, 3000);
   r = answerOf(late);
   check('a call whose body came across midnight is paused by the new day\'s ceiling, until the next midnight',
-    r !== null && isRefusal(r, 'trial_paused', untilTomorrow) && r.json.resetsAt === dayAfter, late.text().slice(0, 400));
+    r !== null && isRefusal(r, 'trial_paused') && r.json.resetsAt === dayAfter, late.text().slice(0, 400));
   s = await status(across, { id: null });
   check('...and what the new day has spent is not forgotten', s.json.state === 'paused' && s.json.pausedUntil === dayAfter, s.text);
   late.socket.destroy();
@@ -1941,7 +1938,7 @@ async function chargeSection(upstream) {
   check('...with a line that says such a cost was seen', dear.logs.includes(costHigh), show(dear.logs));
   check('...so its trial is spent', (await status(dear)).json.state === 'spent');
   r = await chat(dear, { id: IDS[1], ip: IP_B });
-  check('...and the day\'s ceiling is reached for everyone', isRefusal(r, 'trial_paused', createTrialRouter.PAUSED_UNTIL_TOMORROW), r.text);
+  check('...and the day\'s ceiling is reached for everyone', isRefusal(r, 'trial_paused'), r.text);
   upstream.setMode({ usage: undefined });
   await nothingHeld(dear, 'a dear call');
   await dear.close();
@@ -2163,7 +2160,8 @@ async function statusSection(upstream) {
   const app = await makeApp(upstream);
   let s = await status(app, { id: null });
   check('without a trial ID the status is that of a new trial', s.status === 200 && sameKeys(s.json, CONTRACT.STATUS_KEYS) && s.json.state === 'new', s.text);
-  check('...with the allowance and the days', s.json.usedUsd === 0 && s.json.limitUsd === CONTRACT.DEFAULT_LIMIT_USD && s.json.days === CONTRACT.DEFAULT_DAYS);
+  check('...with the allowance', s.json.usedUsd === 0 && s.json.limitUsd === CONTRACT.DEFAULT_LIMIT_USD);
+  check('...and the days released versions ask for', Number.isSafeInteger(s.json.days) && s.json.days > 0);
   check('...no dates', s.json.startedAt === null && s.json.endsAt === null && s.json.pausedUntil === null);
   check('...and no cache keeping it', s.headers.get('cache-control') === 'no-store');
   check('every state the status may say is in the contract', CONTRACT.STATES.includes(s.json.state));
@@ -2274,8 +2272,8 @@ function staticSection() {
   check('...nor its routing, its plugins or how many answers it wants',
     !/parsed\.(models|provider|plugins|transforms|route|web_search_options|modalities|user|n)\b/.test(builder));
   check('the route never copies a field of the request upstream', !/CHAT_PASS_FIELDS/.test(route) && !/Object\.assign\(\s*body\s*,\s*parsed/.test(builder));
-  check('the paused sentence for a day has no em dash either, and names tomorrow',
-    !/\u2014/.test(createTrialRouter.PAUSED_UNTIL_TOMORROW) && /tomorrow/.test(createTrialRouter.PAUSED_UNTIL_TOMORROW));
+  check('the paused sentence says that it passes, and not when', /temporarily paused/.test(createTrialRouter.SENTENCES.trial_paused)
+    && !/until|tomorrow|month|today/i.test(createTrialRouter.SENTENCES.trial_paused));
   check('every reason has a sentence', CONTRACT.GATEWAY_REASONS.every((reason) => typeof createTrialRouter.SENTENCES[reason] === 'string'
     && createTrialRouter.SENTENCES[reason].length > 0));
   check('no sentence uses an em dash', Object.values(createTrialRouter.SENTENCES).every((s) => !/\u2014/.test(s)));

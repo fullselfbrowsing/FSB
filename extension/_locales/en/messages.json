@@ -207,18 +207,12 @@
     "message": "Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses your Complimentary Credits while they last, and then your browser's speech recognition."
   },
   "panel_voice_trial_active": {
-    "message": "The mic uses your Complimentary Credits now: $LEFT$ left, until $DATE$.",
+    "message": "The mic uses your Complimentary Credits now: $LEFT$ left.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "The mic uses your Complimentary Credits now. They start the first time you use them."
   },
   "panel_1a5481a21d": {
     "message": "Your own key (OpenRouter or OpenAI)"
@@ -230,12 +224,7 @@
     "message": "Complimentary Credits"
   },
   "panel_trial_terms": {
-    "message": "Complimentary Credits have limited usage and expire within $DAYS$ days.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Complimentary Credits have limited usage. Once they are used up, add your own API key to keep going."
   },
   "panel_trial_meter": {
     "message": "Complimentary Credits left"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from your browser to the provider."
   },
-  "panel_trial_new": {
-    "message": "$LEFT$ and $DAYS$ left. Your credits start the first time you use them.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "$LEFT$ and $DAYS$ left, until $DATE$.",
+    "message": "$LEFT$ left.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going."
   },
-  "panel_trial_expired": {
-    "message": "Your Complimentary Credits have expired. Choose another provider above and add your own API key to keep going."
-  },
   "panel_trial_paused": {
-    "message": "Complimentary Credits are paused until $DATE$: FSB has given out all it can for now. To keep going now, choose another provider above and add your own API key.",
+    "message": "$LEFT$ left. Complimentary Credits are temporarily paused. To keep going now, choose another provider above and add your own API key.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "Your Complimentary Credits are used up. Add your own API key to keep going."
   },
-  "headsup_trial_expired": {
-    "message": "Your Complimentary Credits have expired. Add your own API key to keep going."
-  },
   "headsup_trial_paused": {
-    "message": "Complimentary Credits are paused at the moment. Add your own API key to keep going now."
+    "message": "Complimentary Credits are temporarily paused. Add your own API key to keep going now."
   },
   "headsup_trial_day": {
     "message": "No more Complimentary Credits can start on this network today. Try again tomorrow, or add your own API key."

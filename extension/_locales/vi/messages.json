@@ -207,18 +207,12 @@
     "message": "Chế độ tự động dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Nếu không có khoá, FSB dùng tín dụng miễn phí của bạn khi vẫn còn, rồi đến tính năng nhận dạng giọng nói của trình duyệt."
   },
   "panel_voice_trial_active": {
-    "message": "Micrô hiện dùng tín dụng miễn phí của bạn: còn $LEFT$, đến $DATE$.",
+    "message": "Micrô hiện dùng tín dụng miễn phí của bạn: còn $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "Micrô hiện dùng tín dụng miễn phí của bạn. Thời hạn bắt đầu từ lần đầu bạn sử dụng."
   },
   "panel_1a5481a21d": {
     "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
@@ -230,12 +224,7 @@
     "message": "Tín dụng miễn phí"
   },
   "panel_trial_terms": {
-    "message": "Tín dụng miễn phí có mức sử dụng giới hạn và hết hạn trong vòng $DAYS$ ngày.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Tín dụng miễn phí có mức sử dụng giới hạn. Khi dùng hết, hãy thêm khoá API của riêng bạn để tiếp tục."
   },
   "panel_trial_meter": {
     "message": "Tín dụng miễn phí còn lại"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "Khi dùng tín dụng miễn phí, chỉ dẫn của bạn, nội dung trang mà tác vụ cần và bản ghi âm giọng nói của bạn đi qua máy chủ của FSB đến OpenRouter. FSB không lưu lại gì trong số đó, chỉ lưu mức tín dụng đã dùng. Với khoá của riêng bạn, chúng đi thẳng từ trình duyệt của bạn đến nhà cung cấp."
   },
-  "panel_trial_new": {
-    "message": "Còn $LEFT$ và $DAYS$. Thời hạn bắt đầu từ lần đầu bạn sử dụng.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "Còn $LEFT$ và $DAYS$, đến $DATE$.",
+    "message": "Còn $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Bạn đã dùng hết tín dụng miễn phí. Hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn để tiếp tục."
   },
-  "panel_trial_expired": {
-    "message": "Tín dụng miễn phí của bạn đã hết hạn. Hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn để tiếp tục."
-  },
   "panel_trial_paused": {
-    "message": "Tín dụng miễn phí tạm dừng đến $DATE$: FSB đã cấp hết mức có thể vào lúc này. Để tiếp tục ngay, hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn.",
+    "message": "Còn $LEFT$. Tín dụng miễn phí đang tạm dừng. Để tiếp tục ngay, hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "Bạn đã dùng hết tín dụng miễn phí. Hãy thêm khoá API của riêng bạn để tiếp tục."
   },
-  "headsup_trial_expired": {
-    "message": "Tín dụng miễn phí của bạn đã hết hạn. Hãy thêm khoá API của riêng bạn để tiếp tục."
-  },
   "headsup_trial_paused": {
-    "message": "Tín dụng miễn phí hiện đang tạm dừng. Hãy thêm khoá API của riêng bạn để tiếp tục ngay."
+    "message": "Tín dụng miễn phí đang tạm dừng. Hãy thêm khoá API của riêng bạn để tiếp tục ngay."
   },
   "headsup_trial_day": {
     "message": "Hôm nay mạng này không thể nhận thêm tín dụng miễn phí. Hãy thử lại vào ngày mai, hoặc thêm khoá API của riêng bạn."

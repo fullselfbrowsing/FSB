@@ -207,18 +207,12 @@
     "message": "La opción automática usa Whisper large v3 turbo con tu clave de OpenRouter, o el modelo de voz de OpenAI con tu clave de OpenAI. Sin clave usa tus créditos de cortesía mientras duren, y después el reconocimiento de voz de tu navegador."
   },
   "panel_voice_trial_active": {
-    "message": "El micrófono usa ahora tus créditos de cortesía: queda el $LEFT$, hasta el $DATE$.",
+    "message": "El micrófono usa ahora tus créditos de cortesía: queda el $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "El micrófono usa ahora tus créditos de cortesía. Empiezan la primera vez que los uses."
   },
   "panel_1a5481a21d": {
     "message": "Tu propia clave (OpenRouter u OpenAI)"
@@ -230,12 +224,7 @@
     "message": "Créditos de cortesía"
   },
   "panel_trial_terms": {
-    "message": "Los créditos de cortesía tienen un uso limitado y caducan en un plazo de $DAYS$ días.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Los créditos de cortesía tienen un uso limitado. Cuando se agoten, añade tu propia clave de API para continuar."
   },
   "panel_trial_meter": {
     "message": "Créditos de cortesía restantes"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "Con los créditos de cortesía, tus instrucciones, el contenido de la página que necesita una tarea y tus grabaciones de voz pasan por el servidor de FSB hasta OpenRouter. FSB no guarda nada de eso, solo cuántos créditos has usado. Con tu propia clave van directamente de tu navegador al proveedor."
   },
-  "panel_trial_new": {
-    "message": "Quedan el $LEFT$ y $DAYS$. Tus créditos empiezan la primera vez que los uses.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "Quedan el $LEFT$ y $DAYS$, hasta el $DATE$.",
+    "message": "Queda el $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Tus créditos de cortesía se han agotado. Elige otro proveedor arriba y añade tu propia clave de API para continuar."
   },
-  "panel_trial_expired": {
-    "message": "Tus créditos de cortesía han caducado. Elige otro proveedor arriba y añade tu propia clave de API para continuar."
-  },
   "panel_trial_paused": {
-    "message": "Los créditos de cortesía están en pausa hasta el $DATE$: FSB ya ha repartido todo lo que puede por ahora. Para continuar ahora, elige otro proveedor arriba y añade tu propia clave de API.",
+    "message": "Queda el $LEFT$. Los créditos de cortesía están en pausa temporalmente. Para continuar ahora, elige otro proveedor arriba y añade tu propia clave de API.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "Tus créditos de cortesía se han agotado. Añade tu propia clave de API para continuar."
   },
-  "headsup_trial_expired": {
-    "message": "Tus créditos de cortesía han caducado. Añade tu propia clave de API para continuar."
-  },
   "headsup_trial_paused": {
-    "message": "Los créditos de cortesía están en pausa en este momento. Añade tu propia clave de API para continuar ahora."
+    "message": "Los créditos de cortesía están en pausa temporalmente. Añade tu propia clave de API para continuar ahora."
   },
   "headsup_trial_day": {
     "message": "Hoy ya no se pueden iniciar más créditos de cortesía en esta red. Vuelve a intentarlo mañana, o añade tu propia clave de API."

@@ -6,8 +6,8 @@
  * An install without an API key of its own runs its tasks and its voice input
  * here: the server forwards each call to OpenRouter with its own key, to one
  * chat model and one speech model, and meters what the call cost against the
- * trial of the caller's random trial ID. A trial ends after config.days days
- * from its first call or config.usdPerId of use, whichever comes first.
+ * trial of the caller's random trial ID. A trial ends after config.usdPerId of
+ * use. It has no time limit.
  *
  * POST /v1/chat/completions and POST /v1/audio/transcriptions, in order (every
  * step before the body read uses headers only):
@@ -20,7 +20,7 @@
  *      Content-Length, format    invalid_request | unsupported_media_type | payload_too_large
  *   6. calls of this ID in flight
  *                                busy
- *   7. the trial itself          trial_expired | trial_spent
+ *   7. the trial itself          trial_spent
  *   8. the month's and the day's ceiling
  *                                trial_paused
  *   9. a place for a new trial ID in its network's day, in the share of the
@@ -34,8 +34,8 @@
  *  12. both ceilings again, then hold the most the call may cost against
  *      them (the call that reaches a ceiling may pass it by its own cost)
  *                                trial_paused | busy
- *  13. the same hold on the trial; a new trial ID takes its place and its days
- *      begin                     new_id_limit | trial_spent | busy
+ *  13. the same hold on the trial; a new trial ID takes its place
+ *                                new_id_limit | trial_spent | busy
  *  14. one upstream attempt      upstream reasons, timeout
  *  15. meter the cost, let the holds go, then answer (a chat answer is passed
  *      on while it arrives, and metered when it ends)
@@ -82,7 +82,11 @@ const LOG_BODY_REFUSED = '[trial] chat body refused rule=';
 const LOG_ORIGIN_REFUSED = '[trial] origin refused kind=';
 const LOG_HOLDS_CHARGED = '[trial] holds of a stopped server charged trials=';
 const LOG_COST_HIGH = '[trial] reported cost above what a call can cost';
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+// What /status gives as a trial's days. A trial has no time limit, but
+// extension 1.1.0, released while it had one, refuses an answer without a
+// number of days. With endsAt null it ends no trial on it, and neither does
+// Android 0.1.0.
+const RELEASED_DAYS = 30;
 const STATUS_REQUESTS_PER_MINUTE = 60;
 // A caller that takes nothing of the answer for this long has left.
 const CALLER_STALL_MS = 15000;
@@ -131,8 +135,7 @@ const SENTENCES = Object.freeze({
   rate_limited: 'Too many requests. Try again in a minute.',
   busy: 'Complimentary Credits are busy. Try again in a moment.',
   trial_spent: 'These Complimentary Credits are used up. Add an API key of your own to go on.',
-  trial_expired: 'These Complimentary Credits have expired. Add an API key of your own to go on.',
-  trial_paused: 'Complimentary Credits are paused until next month. Add an API key of your own to go on now.',
+  trial_paused: 'Complimentary Credits are temporarily paused. Add an API key of your own to go on now.',
   new_id_limit: 'No more Complimentary Credits can start on this network today. Try again tomorrow.',
   not_found: 'Complimentary Credits have no such address.',
   timeout: 'The model took too long to answer.',
@@ -146,9 +149,6 @@ const SENTENCES = Object.freeze({
   invalid_response: 'The model gave an answer FSB could not pass on.',
   server_error: 'Complimentary Credits failed. Try again.',
 });
-// The same refusal when the pause may end with the day: the day's ceiling, or
-// the upstream key's own limit.
-const PAUSED_UNTIL_TOMORROW = 'Complimentary Credits are paused until tomorrow. Add an API key of your own to go on now.';
 
 /** In-process semaphore with no queue (one Fly machine serves the route). */
 function createSemaphore(max) {
@@ -306,8 +306,7 @@ function isServable(config) {
   return config !== null && typeof config === 'object' && config.status === 'ok'
     && typeof config.apiKey === 'string' && config.apiKey.length > 0
     && typeof config.chatModel === 'string' && typeof config.speechModel === 'string'
-    && isPrice(config.usdPerId) && isCount(config.days) && isPrice(config.monthlyUsdCap)
-    && isPrice(config.dailyUsdCap)
+    && isPrice(config.usdPerId) && isPrice(config.monthlyUsdCap) && isPrice(config.dailyUsdCap)
     && isCount(config.ipDailyNewIds) && isCount(config.dailyNewIds)
     && isCount(config.chatRequestsPerMinute) && isCount(config.speechRequestsPerMinute)
     && isCount(config.maxChatBytes) && isCount(config.maxAudioBytes)
@@ -462,9 +461,9 @@ function createTrialRouter({ db, config, fetchImpl, now = Date.now, log = consol
   /** The pause every trial is in, or null: until the next month when the month's ceiling is spent, else the next UTC day. */
   function pauseOf(nowMs) {
     if (spendFor(ledger.monthKey(nowMs)).usd >= config.monthlyUsdCap) {
-      return { until: ledger.nextMonthStart(nowMs), daily: false };
+      return { until: ledger.nextMonthStart(nowMs) };
     }
-    if (daySpendFor(nowMs).usd >= config.dailyUsdCap) return { until: ledger.nextUtcMidnight(nowMs), daily: true };
+    if (daySpendFor(nowMs).usd >= config.dailyUsdCap) return { until: ledger.nextUtcMidnight(nowMs) };
     return null;
   }
 
@@ -494,7 +493,6 @@ function createTrialRouter({ db, config, fetchImpl, now = Date.now, log = consol
 
   function refusalBody(reason, nowMs, pause) {
     const status = statusFor(reason);
-    const sentence = reason === 'trial_paused' && (!pause || pause.daily) ? PAUSED_UNTIL_TOMORROW : SENTENCES[reason];
     return {
       ok: false,
       reason,
@@ -502,7 +500,7 @@ function createTrialRouter({ db, config, fetchImpl, now = Date.now, log = consol
       resetsAt: resetsAtFor(reason, nowMs, pause),
       retryAfterMs: Object.prototype.hasOwnProperty.call(RETRY_AFTER_MS, reason) ? RETRY_AFTER_MS[reason] : null,
       error: {
-        message: CONTRACT.ERROR_PREFIX + reason + ' ' + sentence,
+        message: CONTRACT.ERROR_PREFIX + reason + ' ' + SENTENCES[reason],
         type: CONTRACT.ERROR_TYPE,
         code: reason,
       },
@@ -719,26 +717,21 @@ function createTrialRouter({ db, config, fetchImpl, now = Date.now, log = consol
   }
 
   /**
-   * Where a trial stands: its row (null before its first admitted call), when
-   * it ends, its state, and the pause in force if any. A spent ceiling, the
+   * Where a trial stands: its row (null before its first admitted call), its
+   * state, and the pause in force if any. A spent ceiling, the
    * month's or the day's, pauses a trial that could otherwise run; one that is
    * over stays over.
    */
   function standing(trialKey, nowMs) {
     const row = trialKey === null ? null : ledger.trialRow(db, trialKey);
-    const endsAtMs = row === null ? null : row.startedAt + config.days * ONE_DAY_MS;
     let state = 'new';
-    if (row !== null) {
-      if (nowMs >= endsAtMs) state = 'expired';
-      else if (row.usedUsd >= config.usdPerId) state = 'spent';
-      else state = 'active';
-    }
+    if (row !== null) state = row.usedUsd >= config.usdPerId ? 'spent' : 'active';
     const pause = pauseOf(nowMs);
     if (pause !== null && !CONTRACT.OVER_STATES.includes(state)) state = 'paused';
-    return { row, endsAtMs, state, pause };
+    return { row, state, pause };
   }
 
-  const OVER_REASON = Object.freeze({ expired: 'trial_expired', spent: 'trial_spent', paused: 'trial_paused' });
+  const OVER_REASON = Object.freeze({ spent: 'trial_spent', paused: 'trial_paused' });
 
   /** Tokens for a number of bytes when nobody counted them. */
   const tokensFor = (bytes) => Math.ceil(bytes / ESTIMATE_BYTES_PER_TOKEN);
@@ -1243,15 +1236,15 @@ function createTrialRouter({ db, config, fetchImpl, now = Date.now, log = consol
 
   const status = guarded((req, res) => {
     const nowMs = clock();
-    const { row, endsAtMs, state, pause } = standing(res.locals.trialKey, nowMs);
+    const { row, state, pause } = standing(res.locals.trialKey, nowMs);
     respond(res, 200, {
       ok: true,
       state,
       usedUsd: row === null ? 0 : round6(row.usedUsd),
       limitUsd: config.usdPerId,
-      days: config.days,
+      days: RELEASED_DAYS,
       startedAt: row === null ? null : new Date(row.startedAt).toISOString(),
-      endsAt: endsAtMs === null ? null : new Date(endsAtMs).toISOString(),
+      endsAt: null,
       pausedUntil: state === 'paused' ? pause.until : null,
       chatModel: config.chatModel,
       speechModel: config.speechModel,
@@ -1331,4 +1324,3 @@ module.exports.createBodyRoom = createBodyRoom;
 module.exports.createNewcomers = createNewcomers;
 module.exports.wavSeconds = wavSeconds;
 module.exports.SENTENCES = SENTENCES;
-module.exports.PAUSED_UNTIL_TOMORROW = PAUSED_UNTIL_TOMORROW;

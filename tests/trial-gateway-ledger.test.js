@@ -363,7 +363,7 @@ function retentionSection() {
   gone = ledger.pruneTrialLedger(db, NOW + 2 * DAY);
   check('two days later the first day\'s count goes', gone.newIds === 1 && gone.trials === 0, show(gone));
   gone = ledger.pruneTrialLedger(db, NOW + 31 * DAY);
-  check('an expired trial keeps its row', gone.trials === 0 && ledger.trialRow(db, a) !== null, show(gone));
+  check('a month later a trial keeps its row', gone.trials === 0 && ledger.trialRow(db, a) !== null, show(gone));
   gone = ledger.pruneTrialLedger(db, NOW + 400 * DAY);
   check('400 days to the millisecond still keeps it', gone.trials === 0 && ledger.trialRow(db, a) !== null, show(gone));
   gone = ledger.pruneTrialLedger(db, NOW + 400 * DAY + 1);

@@ -4,9 +4,9 @@
  * The FSB free trial in API Configuration.
  *
  * A new install opens on the trial: no key field, one model, and a block
- * that says how long the trial lasts and how it stands. The numbers are the
- * server's, and what is left is a percentage and a number of days: the page
- * names no amount of money (decision 0071). The real page runs here
+ * that says the terms and how the trial stands. The numbers are the server's,
+ * and what is left is a percentage: the page names no amount of money
+ * (decision 0071), no last day and no date (decision 0086). The real page runs here
  * (tests/helpers/settings-panel-harness.js) against a server that answers what
  * a test says.
  *
@@ -24,11 +24,11 @@ const MODEL = Trial.CONTRACT.CHAT_MODEL;
 const ID = '3f0c2a54-7b1e-4c7d-9a52-0d6f1e2b3c4d';
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (days) => new Date(Date.now() + days * DAY).toISOString();
-const date = (iso) => new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(iso));
-const dateAndTime = (iso) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
-const active = (usedUsd, endsAt) => ({
-  ok: true, state: 'active', usedUsd, limitUsd: 1, days: 30, startedAt: inDays(-6), endsAt, pausedUntil: null
+// As the server answers: days and endsAt are there for released versions.
+const active = (usedUsd, startedAt = inDays(-6)) => ({
+  ok: true, state: 'active', usedUsd, limitUsd: 1, days: 30, startedAt, endsAt: null, pausedUntil: null
 });
+const TERMS = 'Complimentary Credits have limited usage. Once they are used up, add your own API key to keep going.';
 const shown = (panel, id) => panel.control(id).style.display !== 'none';
 const text = (panel, id) => panel.control(id).textContent;
 const OWN_KEY = Object.freeze({ providerKind: 'api', modelProvider: 'openrouter', modelName: 'openai/gpt-4o', openrouterApiKey: 'sk-or-made-up' });
@@ -47,16 +47,16 @@ test('a new install opens on the free trial, with no key field and one model', a
   assert.equal(panel.saveBarShown(), false, 'nothing waits to be saved');
 });
 
-test('the block states the terms with the server\'s days and no amount, and that the trial has not begun', async () => {
+test('the block states the terms with no amount and no number of days, and that all of it is left', async () => {
   const panel = await openPanel({});
-  assert.equal(text(panel, 'fsbTrialTerms'), 'Complimentary Credits have limited usage and expire within 30 days.');
-  assert.equal(text(panel, 'fsbTrialStatus'), '100% and 30 days left. Your credits start the first time you use them.');
+  assert.equal(text(panel, 'fsbTrialTerms'), TERMS);
+  assert.equal(text(panel, 'fsbTrialStatus'), '100% left.');
   assert.equal(panel.control('fsbTrialMeter').getAttribute('aria-valuenow'), '100');
   assert.equal(panel.control('fsbTrialLeft').style.width, '100%');
 
   const other = await openPanel({}, { trial: { ok: true, state: 'new', usedUsd: 0, limitUsd: 2.5, days: 14, startedAt: null, endsAt: null, pausedUntil: null } });
-  assert.equal(text(other, 'fsbTrialTerms'), 'Complimentary Credits have limited usage and expire within 14 days.', 'another number of days on the server shows without a new build');
-  assert.equal(text(other, 'fsbTrialStatus'), '100% and 14 days left. Your credits start the first time you use them.');
+  assert.equal(text(other, 'fsbTrialTerms'), TERMS, 'the days the server gives released versions are shown to nobody');
+  assert.equal(text(other, 'fsbTrialStatus'), '100% left.');
 });
 
 test('the page asks with the stored trial ID, and makes none of its own', async () => {
@@ -71,67 +71,63 @@ test('the page asks with the stored trial ID, and makes none of its own', async 
   assert.deepEqual(panel.trialAsks[0].headers, { Authorization: 'Bearer ' + ID });
 });
 
-test('a trial under way shows what is left, how many days and until when', async () => {
-  const endsAt = inDays(24);
-  const panel = await openPanel({ fsbTrialId: ID }, { trial: active(0.074, endsAt) });
-  assert.equal(text(panel, 'fsbTrialStatus'), '92% and 24 days left, until ' + date(endsAt) + '.', 'what is left is cut, not rounded up');
+test('a trial under way shows what is left, however long ago it began', async () => {
+  const panel = await openPanel({ fsbTrialId: ID }, { trial: active(0.074) });
+  assert.equal(text(panel, 'fsbTrialStatus'), '92% left.', 'what is left is cut, not rounded up');
   assert.equal(panel.control('fsbTrialStatus').dataset.phase, 'active');
   assert.equal(panel.control('fsbTrialMeter').getAttribute('aria-valuenow'), '92', 'the meter says what the line under it says');
   assert.equal(panel.control('fsbTrialLeft').style.width, '92%');
   assert.equal(panel.stored.fsbTrialState.state, 'active', 'the answer is stored for the bar and the mic');
   assert.equal(panel.stored.fsbTrialState.usedUsd, 0.074);
+
+  const old = await openPanel({ fsbTrialId: ID }, { trial: active(0.074, inDays(-200)) });
+  assert.equal(text(old, 'fsbTrialStatus'), '92% left.');
 });
 
-test('the percentage, the days and the date follow the page\'s language, which is known only after the block was first written', async () => {
-  const endsAt = inDays(24);
-  const panel = await openPanel({ fsbTrialId: ID }, { trial: active(0.27, endsAt) });
+test('the percentage follows the page\'s language, which is known only after the block was first written', async () => {
+  const panel = await openPanel({ fsbTrialId: ID }, { trial: active(0.27) });
   await panel.speak('de');
   const percent = new Intl.NumberFormat('de', { style: 'percent' }).format(0.73);
   assert.notEqual(percent, '73%', 'German sets a space before the sign');
-  const day = new Intl.DateTimeFormat('de', { dateStyle: 'medium' }).format(new Date(endsAt));
-  assert.equal(text(panel, 'fsbTrialStatus'), percent + ' and 24 Tage left, until ' + day + '.');
+  assert.equal(text(panel, 'fsbTrialStatus'), percent + ' left.');
 });
 
-test('the days left are counted up, so the last day is one day', async () => {
-  const endsAt = inDays(0.4);
-  const panel = await openPanel({ fsbTrialId: ID }, { trial: active(0.3, endsAt) });
-  assert.equal(text(panel, 'fsbTrialStatus'), '70% and 1 day left, until ' + date(endsAt) + '.');
-});
-
-test('a trial that is used up or past its last day says so and points at a key of one\'s own', async () => {
-  const spent = await openPanel({ fsbTrialId: ID }, { trial: { ...active(1.003, inDays(20)), state: 'spent' } });
+test('a trial that is used up says so and points at a key of one\'s own', async () => {
+  const spent = await openPanel({ fsbTrialId: ID }, { trial: { ...active(1.003), state: 'spent' } });
   assert.equal(text(spent, 'fsbTrialStatus'), 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.');
   assert.equal(spent.control('fsbTrialLeft').style.width, '0%');
   assert.equal(spent.control('fsbTrialStatus').dataset.phase, 'over');
-
-  const expired = await openPanel({ fsbTrialId: ID }, { trial: { ...active(0.2, inDays(-1)), state: 'expired' } });
-  assert.equal(text(expired, 'fsbTrialStatus'), 'Your Complimentary Credits have expired. Choose another provider above and add your own API key to keep going.');
-  assert.equal(expired.control('fsbTrialLeft').style.width, '0%', 'an ended trial has nothing left, whatever it used');
 });
 
-test('paused trials name the day and the time they come back', async () => {
-  const until = inDays(5);
-  const panel = await openPanel({ fsbTrialId: ID }, { trial: { ...active(0.1, inDays(20)), state: 'paused', pausedUntil: until } });
+test('a last day that an older version stored ends nothing', async () => {
+  const older = { state: 'active', usedUsd: 0.32, limitUsd: 1, days: 30, startedAt: inDays(-31), endsAt: inDays(-1), checkedAt: Date.now() - DAY, blockedUntil: null, blockedReason: null };
+  const panel = await openPanel({ fsbTrialId: ID, fsbTrialState: older }, { trial: null });
+  assert.equal(text(panel, 'fsbTrialStatus'), '68% left.');
+  assert.equal(panel.control('fsbTrialLeft').style.width, '68%');
+});
+
+test('paused trials say what is left and that the pause passes, and name no day', async () => {
+  const panel = await openPanel({ fsbTrialId: ID }, { trial: { ...active(0.32), state: 'paused', pausedUntil: inDays(5) } });
   assert.equal(text(panel, 'fsbTrialStatus'),
-    'Complimentary Credits are paused until ' + dateAndTime(until) + ': FSB has given out all it can for now. To keep going now, choose another provider above and add your own API key.');
+    '68% left. Complimentary Credits are temporarily paused. To keep going now, choose another provider above and add your own API key.');
   assert.equal(panel.control('fsbTrialStatus').dataset.phase, 'paused');
+  assert.equal(panel.control('fsbTrialLeft').style.width, '68%', 'the bar still shows it');
 });
 
-// The server ends a pause with the UTC day. West of UTC that moment is still
-// the day before, so without its time the line would often name today. The time
-// is written out here: one made with the page's own options would match a line
-// that leaves it out.
-test('a pause that ends with the UTC day says at what time that is here', async () => {
-  const zone = process.env.TZ;
-  process.env.TZ = 'Etc/GMT+8'; // eight hours behind UTC, all year
-  try {
-    const midnight = new Date();
-    midnight.setUTCHours(24, 0, 0, 0);
-    const panel = await openPanel({ fsbTrialId: ID }, { trial: { ...active(0.1, inDays(20)), state: 'paused', pausedUntil: midnight.toISOString() } });
-    assert.match(text(panel, 'fsbTrialStatus'), /^Complimentary Credits are paused until [A-Z][a-z]{2} \d{1,2}, \d{4}, 4:00\sPM: /);
-  } finally {
-    if (zone === undefined) delete process.env.TZ;
-    else process.env.TZ = zone;
+test('no language gives the trial a last day, or a pause a date', () => {
+  const folder = path.join(__dirname, '..', 'extension', '_locales');
+  const locales = fs.readdirSync(folder).filter((name) => fs.existsSync(path.join(folder, name, 'messages.json')));
+  assert.ok(locales.length >= 15, locales.join(' '));
+  const holds = { panel_trial_terms: [], panel_trial_active: ['left'], panel_trial_paused: ['left'], panel_voice_trial_active: ['left'], headsup_trial_paused: [] };
+  for (const locale of locales) {
+    const messages = JSON.parse(fs.readFileSync(path.join(folder, locale, 'messages.json'), 'utf8'));
+    for (const [key, names] of Object.entries(holds)) {
+      const { message, placeholders } = messages[key];
+      assert.deepEqual(Array.from(message.matchAll(/\$([A-Z]+)\$/g), (match) => match[1].toLowerCase()), names, locale + ' ' + key);
+      assert.deepEqual(Object.keys(placeholders || {}), names, locale + ' ' + key);
+      assert.doesNotMatch(message, /\d/, locale + ' ' + key);
+    }
+    assert.deepEqual(Object.keys(messages).filter((key) => /trial_(expired|new)$/.test(key)), [], locale);
   }
 });
 
@@ -141,15 +137,14 @@ test('a server that has the trial switched off reads as not available right now'
 });
 
 test('a server that cannot be reached leaves the block as it was stored', async () => {
-  const endsAt = inDays(10);
-  const stored = Trial.applyStatus(null, active(0.5, endsAt), Date.now());
+  const stored = Trial.applyStatus(null, active(0.5), Date.now());
   const panel = await openPanel({ fsbTrialId: ID, fsbTrialState: stored }, { trial: null });
-  assert.equal(text(panel, 'fsbTrialStatus'), '50% and 10 days left, until ' + date(endsAt) + '.');
+  assert.equal(text(panel, 'fsbTrialStatus'), '50% left.');
   assert.deepEqual(panel.stored.fsbTrialState, stored, 'and stores nothing new');
 });
 
 test('Test Connection asks how the trial stands and sends no prompt', async () => {
-  const panel = await openPanel({ fsbTrialId: ID }, { trial: active(0.25, inDays(12)) });
+  const panel = await openPanel({ fsbTrialId: ID }, { trial: active(0.25) });
   const asked = panel.trialAsks.length;
   const ok = await panel.run('checkFsbTrialConnection()');
   assert.equal(panel.trialAsks.length, asked + 1, 'it asks again, however lately the page asked');
@@ -157,7 +152,7 @@ test('Test Connection asks how the trial stands and sends no prompt', async () =
   assert.equal(ok.provider, 'fsb');
   assert.equal(ok.model, MODEL);
 
-  panel.trial = { ...active(1, inDays(12)), state: 'spent' };
+  panel.trial = { ...active(1), state: 'spent' };
   const over = await panel.run('checkFsbTrialConnection()');
   assert.equal(over.ok, false);
   assert.equal(over.error, 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.');
@@ -181,9 +176,8 @@ test('the page asks at most once a minute unless Test Connection forces it', asy
 
 test('an answer the worker stores after a task shows without a reload', async () => {
   const panel = await openPanel({ fsbTrialId: ID });
-  const endsAt = inDays(29);
-  await panel.writeOutside({ fsbTrialState: Trial.applyStatus(null, active(0.31, endsAt), Date.now()) });
-  assert.equal(text(panel, 'fsbTrialStatus'), '69% and 29 days left, until ' + date(endsAt) + '.');
+  await panel.writeOutside({ fsbTrialState: Trial.applyStatus(null, active(0.31), Date.now()) });
+  assert.equal(text(panel, 'fsbTrialStatus'), '69% left.');
 });
 
 test('an install with a key of its own opens on its provider, and the trial is asked nothing', async () => {
@@ -229,9 +223,8 @@ test('where the built-in autopilot is off the page asks the server nothing', () 
 });
 
 test('while Enterprise mode holds the autopilot the page asks the server nothing, and asks once it is off', async () => {
-  const endsAt = inDays(10);
-  const stored = Trial.applyStatus(null, active(0.5, endsAt), Date.now());
-  const panel = await openPanel({ fsbEnterpriseMode: true, fsbTrialId: ID, fsbTrialState: stored }, { trial: active(0.6, endsAt) });
+  const stored = Trial.applyStatus(null, active(0.5), Date.now());
+  const panel = await openPanel({ fsbEnterpriseMode: true, fsbTrialId: ID, fsbTrialState: stored }, { trial: active(0.6) });
   await panel.run('switchSection("api-config")');
   await panel.run('refreshFsbTrial({ force: true })');
   await panel.idle();
@@ -241,7 +234,7 @@ test('while Enterprise mode holds the autopilot the page asks the server nothing
   await panel.writeOutside({ fsbEnterpriseMode: false });
   await panel.idle();
   assert.equal(panel.trialAsks.length, 1);
-  assert.equal(text(panel, 'fsbTrialStatus'), '40% and 10 days left, until ' + date(endsAt) + '.');
+  assert.equal(text(panel, 'fsbTrialStatus'), '40% left.');
 });
 
 test('the markup names the trial first, loads its module and links the privacy page', () => {

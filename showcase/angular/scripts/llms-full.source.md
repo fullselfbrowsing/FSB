@@ -81,7 +81,7 @@ FSB: AI-reviewed result (277/300). Other values are transcribed from the leaderb
 
 ### Is FSB free?
 
-Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage and for up to 30 days. After that, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
+Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage. Once they are used up, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
 
 ### What leaves my device?
 

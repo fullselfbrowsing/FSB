@@ -6,8 +6,8 @@
  *     call, what it has used in USD, what its calls in flight may still cost
  *     (the hold) and two request counts. The trial key is a hash of the
  *     extension's random trial ID; the ID itself is never stored. Kept 400
- *     days from the first call, so an ID cannot start a second trial by
- *     waiting for its row to go.
+ *     days from the first call, as the privacy page says. A trial has no
+ *     time limit, so an ID that is used after that starts a new one.
  *   - trial_monthly: one row per (UTC month, kind, outcome) with request
  *     counts, tokens, seconds, bytes, FSB-borne cost by source and a separate
  *     spend-ceiling accrual. Kept 400 days.

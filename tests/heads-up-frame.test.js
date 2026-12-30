@@ -408,25 +408,19 @@ test('why a task did not start, with the command to copy', async () => {
 });
 
 test('a free trial that is over says so, with the settings first', () => {
-  for (const [trial, words] of [
-    ['trial_spent', /Not started.*Your Complimentary Credits are used up\. Add your own API key to keep going\./],
-    ['trial_expired', /Not started.*Your Complimentary Credits have expired\. Add your own API key to keep going\./]
-  ]) {
-    const over = card({ view: 'error', trial });
-    assert.match(over.says(), words);
-    assert.deepStrictEqual(over.missing, [], trial);
-    assert.ok(over.button('Open settings').classList.contains('go') && !over.button('Try again').classList.contains('go'), 'the settings come first');
-    over.button('Open settings').click();
-    assert.deepStrictEqual(over.last(), { type: 'settings', section: 'api-config' });
-  }
+  const over = card({ view: 'error', trial: 'trial_spent' });
+  assert.match(over.says(), /Not started.*Your Complimentary Credits are used up\. Add your own API key to keep going\./);
+  assert.deepStrictEqual(over.missing, []);
+  assert.ok(over.button('Open settings').classList.contains('go') && !over.button('Try again').classList.contains('go'), 'the settings come first');
+  over.button('Open settings').click();
+  assert.deepStrictEqual(over.last(), { type: 'settings', section: 'api-config' });
   assert.match(card({ view: 'error', trial: 'constructor', text: 'No.' }).says(), /Not started.*No\./, 'a reason that is none of the trial\'s reads as any other error');
 });
 
 test('a task the free trial refused shows the reason in the catalog\'s words, not the worker\'s', () => {
   for (const [trial, words] of [
     ['trial_spent', /Your Complimentary Credits are used up\. Add your own API key to keep going\./],
-    ['trial_expired', /Your Complimentary Credits have expired\. Add your own API key to keep going\./],
-    ['trial_paused', /Complimentary Credits are paused at the moment\. Add your own API key to keep going now\./],
+    ['trial_paused', /Complimentary Credits are temporarily paused\. Add your own API key to keep going now\./],
     ['new_id_limit', /No more Complimentary Credits can start on this network today\. Try again tomorrow, or add your own API key\./]
   ]) {
     const refused = card({ view: 'result', result: { tone: 'failed', text: 'In English, from the worker.', settings: true, trial } });
@@ -631,7 +625,7 @@ test('every end of voice input has its words', () => {
   assert.match(over.says(), /Your Complimentary Credits are used up\. Add your own API key to keep going\. The mic now uses your browser's speech recognition\. Press the mic to dictate again\./);
   over.button('Open settings').click();
   assert.deepStrictEqual(over.last(), { type: 'settings', section: 'api-config' });
-  const ends = ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit', 'unavailable'].map((reason) => says({ why: 'refused', service: 'fsb', reason, next: 'none' }));
+  const ends = ['trial_spent', 'trial_paused', 'new_id_limit', 'unavailable'].map((reason) => says({ why: 'refused', service: 'fsb', reason, next: 'none' }));
   assert.ok(ends.every((text) => /Complimentary Credits/.test(text) && !/dictate again|OpenRouter did not accept/.test(text)), ends.join(' | '));
   assert.match(says({ why: 'refused', service: 'fsb', reason: 'made_up', next: 'none' }), /Complimentary Credits are not available right now\./);
   const f = card({ view: 'voice', why: 'refused', service: 'openai', reason: 'auth', next: 'browser' });

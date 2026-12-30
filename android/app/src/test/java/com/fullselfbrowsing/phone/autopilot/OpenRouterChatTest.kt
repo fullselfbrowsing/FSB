@@ -274,7 +274,7 @@ class OpenRouterChatTest {
         fun refusal(reason: String) = """{"ok":false,"reason":"$reason","httpStatus":402,"resetsAt":null,"retryAfterMs":null,"error":{"message":"fsb_trial:$reason This free trial.","type":"fsb_trial","code":"$reason"}}"""
         fun reason(status: Int, text: String) = (chat(status to text, trial = true).ask(request(Message.User("x")), 5_000, Halt()) as ChatReply.Failed).reason
         val last = mapOf(
-            "trial_spent" to (402 to FsbTrial.SPENT), "trial_expired" to (402 to FsbTrial.EXPIRED), "trial_paused" to (402 to FsbTrial.PAUSED),
+            "trial_spent" to (402 to FsbTrial.SPENT), "trial_paused" to (402 to FsbTrial.PAUSED),
             "new_id_limit" to (403 to FsbTrial.NEW_LIMIT), "disabled" to (503 to FsbTrial.UNAVAILABLE), "upstream_billing" to (502 to FsbTrial.UNAVAILABLE),
             "payload_too_large" to (413 to Ending.INTERNAL),
         )

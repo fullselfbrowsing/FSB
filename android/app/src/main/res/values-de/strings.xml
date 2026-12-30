@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Ohne Computer</string>
     <string name="onboarding_voice_title">Sprich mit FSB</string>
     <string name="onboarding_voice_lead">Tippe in der Benachrichtigung von FSB auf die Schallwelle und sag, was erledigt werden soll.</string>
-    <string name="onboarding_voice_trial_text">Es ist begrenzt und läuft innerhalb von %1$s Tagen ab. Du brauchst kein Konto und keinen Schlüssel.</string>
+    <string name="onboarding_voice_trial_text">Es ist begrenzt. Du brauchst kein Konto und keinen Schlüssel.</string>
     <string name="onboarding_voice_where">Wohin deine Worte gehen</string>
     <string name="onboarding_voice_turn_on">Sprachsteuerung einschalten</string>
     <string name="onboarding_voice_on">Die Sprachsteuerung ist an</string>
@@ -392,15 +392,11 @@
     <string name="settings_trial">Gratis-Guthaben</string>
     <string name="settings_trial_left">%1$s übrig</string>
     <string name="settings_trial_over">Beendet</string>
+    <string name="settings_trial_paused">Vorübergehend pausiert</string>
     <string name="settings_trial_waits">Nicht verfügbar</string>
     <string name="settings_trial_unused">Nicht in Gebrauch</string>
-    <plurals name="settings_trial_days">
-        <item quantity="one">Noch %1$d Tag</item>
-        <item quantity="other">Noch %1$d Tage</item>
-    </plurals>
-    <string name="settings_trial_new">Dein Guthaben startet, sobald du zum ersten Mal mit FSB sprichst.</string>
     <string name="settings_trial_what">Sprich mit FSB ohne API-Schlüssel. Aufgaben laufen mit DeepSeek V4.1 Flash, und Whisper Large V3 Turbo schreibt mit, was du sagst, über das Konto von FSB bei OpenRouter.</string>
-    <string name="settings_trial_terms">Das Gratis-Guthaben ist begrenzt und läuft innerhalb von %1$s Tagen ab.</string>
+    <string name="settings_trial_terms">Das Gratis-Guthaben ist begrenzt. Wenn es aufgebraucht ist, verbinde dein eigenes OpenRouter-Konto, um weiterzumachen.</string>
     <string name="settings_trial_data">Mit Gratis-Guthaben gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, über den Server von FSB an OpenRouter. FSB speichert nichts davon, nur wie viel Guthaben verbraucht ist. Mit deinem eigenen Schlüssel gehen sie direkt von diesem Smartphone an OpenRouter.</string>
     <string name="settings_model">Modell</string>
     <string name="settings_voice_model">Audiomodell</string>
@@ -940,8 +936,7 @@
     <string name="voice_why_provider">OpenRouter hat nicht geantwortet. Prüfe deine Verbindung</string>
     <string name="voice_why_phone">Ein gekoppelter Agent nutzt dieses Smartphone</string>
     <string name="voice_why_trial_spent">Dein Gratis-Guthaben ist aufgebraucht. Verbinde OpenRouter in FSB</string>
-    <string name="voice_why_trial_expired">Dein Gratis-Guthaben ist abgelaufen. Verbinde OpenRouter in FSB</string>
-    <string name="voice_why_trial_paused">Gratis-Guthaben ist gerade pausiert. Verbinde OpenRouter in FSB</string>
+    <string name="voice_why_trial_paused">Gratis-Guthaben ist vorübergehend pausiert. Verbinde OpenRouter in FSB</string>
     <string name="voice_why_trial_limit">In diesem Netzwerk kann heute kein Gratis-Guthaben mehr starten. Versuche es in einem anderen oder morgen</string>
     <string name="voice_why_trial_unavailable">Gratis-Guthaben ist gerade nicht verfügbar</string>
     <string name="voice_why_trial_busy">Gratis-Guthaben ist gerade überlastet. Versuche es gleich noch einmal</string>

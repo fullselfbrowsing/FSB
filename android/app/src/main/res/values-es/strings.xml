@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Sin ordenador</string>
     <string name="onboarding_voice_title">Habla con FSB</string>
     <string name="onboarding_voice_lead">Toca la onda de sonido en la notificación de FSB y di lo que quieres que haga.</string>
-    <string name="onboarding_voice_trial_text">Uso limitado, y caducan en un plazo de %1$s días. No necesitas cuenta ni clave.</string>
+    <string name="onboarding_voice_trial_text">Uso limitado. No necesitas cuenta ni clave.</string>
     <string name="onboarding_voice_where">Adónde va lo que dices</string>
     <string name="onboarding_voice_turn_on">Activar la voz</string>
     <string name="onboarding_voice_on">La voz está activada</string>
@@ -398,16 +398,11 @@
     <string name="settings_trial">Créditos de cortesía</string>
     <string name="settings_trial_left">Queda el %1$s</string>
     <string name="settings_trial_over">Terminados</string>
+    <string name="settings_trial_paused">En pausa temporal</string>
     <string name="settings_trial_waits">No disponible</string>
     <string name="settings_trial_unused">Sin usar</string>
-    <plurals name="settings_trial_days">
-        <item quantity="one">Queda %1$d día</item>
-        <item quantity="many">Quedan %1$d de días</item>
-        <item quantity="other">Quedan %1$d días</item>
-    </plurals>
-    <string name="settings_trial_new">Tus créditos empiezan la primera vez que hables con FSB.</string>
     <string name="settings_trial_what">Habla con FSB sin clave de API. Las tareas usan DeepSeek V4.1 Flash, y Whisper Large V3 Turbo escribe lo que dices, con la cuenta de FSB en OpenRouter.</string>
-    <string name="settings_trial_terms">Los créditos de cortesía tienen un uso limitado y caducan en un plazo de %1$s días.</string>
+    <string name="settings_trial_terms">Los créditos de cortesía tienen un uso limitado. Cuando se agoten, conecta tu propia cuenta de OpenRouter para continuar.</string>
     <string name="settings_trial_data">Con los créditos de cortesía, lo que dices y el contenido de las pantallas en las que trabaja FSB pasan por el servidor de FSB hacia OpenRouter. FSB no guarda nada de ello, solo cuántos créditos has usado. Con tu propia clave van directamente de este teléfono a OpenRouter.</string>
     <string name="settings_model">Modelo</string>
     <string name="settings_voice_model">Modelo de voz</string>
@@ -955,8 +950,7 @@
     <string name="voice_why_provider">OpenRouter no respondió. Revisa tu conexión</string>
     <string name="voice_why_phone">Un agente vinculado está usando este teléfono</string>
     <string name="voice_why_trial_spent">Tus créditos de cortesía se han agotado. Conecta OpenRouter en FSB</string>
-    <string name="voice_why_trial_expired">Tus créditos de cortesía han caducado. Conecta OpenRouter en FSB</string>
-    <string name="voice_why_trial_paused">Los créditos de cortesía están en pausa en este momento. Conecta OpenRouter en FSB</string>
+    <string name="voice_why_trial_paused">Los créditos de cortesía están en pausa temporalmente. Conecta OpenRouter en FSB</string>
     <string name="voice_why_trial_limit">Hoy ya no se pueden iniciar más créditos de cortesía en esta red. Prueba con otra, o mañana</string>
     <string name="voice_why_trial_unavailable">Los créditos de cortesía no están disponibles en este momento</string>
     <string name="voice_why_trial_busy">Los créditos de cortesía están saturados. Inténtalo de nuevo en un momento</string>

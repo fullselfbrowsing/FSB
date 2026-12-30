@@ -31,9 +31,8 @@ const DEFAULT_CHAT_MODEL = CONTRACT.CHAT_MODEL;
 const DEFAULT_SPEECH_MODEL = CONTRACT.SPEECH_MODEL;
 
 const DEFAULTS = Object.freeze({
-  // One trial: this much use, or this many days from its first call.
+  // One trial: this much use, however long it takes.
   usdPerId: CONTRACT.DEFAULT_LIMIT_USD,
-  days: CONTRACT.DEFAULT_DAYS,
   // Every trial together, per UTC month.
   monthlyUsdCap: 100,
   // Every trial together, per UTC day, so a burst cannot use the month up in a
@@ -80,8 +79,6 @@ const DEFAULTS = Object.freeze({
 // Numeric bounds. Out-of-range or unparsable values fall back to DEFAULTS.
 const LIMITS = Object.freeze({
   usdPerIdMax: 100,
-  daysMin: 1,
-  daysMax: 366,
   monthlyUsdCapMax: 100000,
   ipDailyNewIdsMin: 1,
   ipDailyNewIdsMax: 1000,
@@ -200,7 +197,6 @@ function loadTrialConfig(env, options) {
   const int = (name, key, min, max) => positiveSafeIntegerEnv(env, name, DEFAULTS[key], min, max);
   const numbers = {
     usdPerId: positiveFiniteEnv(env, 'TRIAL_USD_PER_ID', DEFAULTS.usdPerId, LIMITS.usdPerIdMax),
-    days: int('TRIAL_DAYS', 'days', LIMITS.daysMin, LIMITS.daysMax),
     monthlyUsdCap: positiveFiniteEnv(env, 'TRIAL_MONTHLY_USD_CAP', DEFAULTS.monthlyUsdCap, LIMITS.monthlyUsdCapMax),
     dailyUsdCap: positiveFiniteEnv(env, 'TRIAL_DAILY_USD_CAP', DEFAULTS.dailyUsdCap, LIMITS.monthlyUsdCapMax),
     ipDailyNewIds: int('TRIAL_IP_DAILY_NEW_IDS', 'ipDailyNewIds', LIMITS.ipDailyNewIdsMin, LIMITS.ipDailyNewIdsMax),

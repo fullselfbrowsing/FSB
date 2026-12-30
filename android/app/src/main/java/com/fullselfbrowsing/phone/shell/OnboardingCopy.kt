@@ -155,8 +155,8 @@ internal object OnboardingCopy {
     /** Under the title, and on Done under its button. */
     val VOICE_LEAD: String get() = words(R.string.onboarding_voice_lead)
 
-    /** The free trial's fact. [days] are the server's, and no amount is named. */
-    fun voiceTrial(days: Int): String = words(R.string.onboarding_voice_trial_text, Figures.grouped(days.toLong()))
+    /** The free trial's fact: usage is limited, and no amount is named. */
+    val VOICE_TRIAL: String get() = words(R.string.onboarding_voice_trial_text)
 
     /** The title over the line that says where the words go, which is the one under the switch in Settings. */
     val VOICE_WHERE_TITLE: String get() = words(R.string.onboarding_voice_where)

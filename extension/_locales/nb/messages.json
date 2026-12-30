@@ -207,18 +207,12 @@
     "message": "Valget Automatisk bruker Whisper large v3 turbo med OpenRouter-nøkkelen din, eller OpenAIs talemodell med OpenAI-nøkkelen din. Uten nøkkel brukes Gratiskreditten din så lenge den varer, og deretter talegjenkjenningen i nettleseren."
   },
   "panel_voice_trial_active": {
-    "message": "Mikrofonen bruker Gratiskreditten din nå: $LEFT$ igjen, til $DATE$.",
+    "message": "Mikrofonen bruker Gratiskreditten din nå: $LEFT$ igjen.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "Mikrofonen bruker Gratiskreditten din nå. Den begynner å gjelde første gang du bruker den."
   },
   "panel_1a5481a21d": {
     "message": "Din egen nøkkel (OpenRouter eller OpenAI)"
@@ -230,12 +224,7 @@
     "message": "Gratiskreditt"
   },
   "panel_trial_terms": {
-    "message": "Gratiskreditt har begrenset bruk og utløper innen $DAYS$ døgn.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Gratiskreditt har begrenset bruk. Når den er brukt opp, legger du til din egen API-nøkkel for å fortsette."
   },
   "panel_trial_meter": {
     "message": "Gratiskreditt som er igjen"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "Med Gratiskreditt går instruksjonene dine, sideinnholdet en oppgave trenger, og taleopptakene dine gjennom FSBs server til OpenRouter. FSB lagrer ingenting av det, bare hvor mye av kreditten som er brukt. Med din egen nøkkel går alt direkte fra nettleseren din til leverandøren."
   },
-  "panel_trial_new": {
-    "message": "$LEFT$ og $DAYS$ igjen. Kreditten begynner å gjelde første gang du bruker den.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "$LEFT$ og $DAYS$ igjen, til $DATE$.",
+    "message": "$LEFT$ igjen.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Gratiskreditten din er brukt opp. Velg en annen leverandør ovenfor, og legg til din egen API-nøkkel for å fortsette."
   },
-  "panel_trial_expired": {
-    "message": "Gratiskreditten din er utløpt. Velg en annen leverandør ovenfor, og legg til din egen API-nøkkel for å fortsette."
-  },
   "panel_trial_paused": {
-    "message": "Gratiskreditt er satt på pause til $DATE$: FSB har delt ut alt som er mulig for nå. Hvis du vil fortsette nå, velger du en annen leverandør ovenfor og legger til din egen API-nøkkel.",
+    "message": "$LEFT$ igjen. Gratiskreditt er midlertidig satt på pause. Hvis du vil fortsette nå, velger du en annen leverandør ovenfor og legger til din egen API-nøkkel.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "Gratiskreditten din er brukt opp. Legg til din egen API-nøkkel for å fortsette."
   },
-  "headsup_trial_expired": {
-    "message": "Gratiskreditten din er utløpt. Legg til din egen API-nøkkel for å fortsette."
-  },
   "headsup_trial_paused": {
-    "message": "Gratiskreditt er satt på pause for øyeblikket. Legg til din egen API-nøkkel for å fortsette nå."
+    "message": "Gratiskreditt er midlertidig satt på pause. Legg til din egen API-nøkkel for å fortsette nå."
   },
   "headsup_trial_day": {
     "message": "Ingen flere kan starte med Gratiskreditt på dette nettverket i dag. Prøv på nytt i morgen, eller legg til din egen API-nøkkel."

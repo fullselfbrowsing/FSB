@@ -207,18 +207,12 @@
     "message": "自动模式会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时，在赠送额度有效期间使用赠送额度；之后再使用浏览器自带的语音识别。"
   },
   "panel_voice_trial_active": {
-    "message": "麦克风目前使用你的赠送额度：还剩 $LEFT$，有效期至 $DATE$。",
+    "message": "麦克风目前使用你的赠送额度：还剩 $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "麦克风目前使用你的赠送额度。有效期从你第一次使用时开始。"
   },
   "panel_1a5481a21d": {
     "message": "你自己的密钥（OpenRouter 或 OpenAI）"
@@ -230,12 +224,7 @@
     "message": "赠送额度"
   },
   "panel_trial_terms": {
-    "message": "赠送额度用量有限，并会在 $DAYS$ 天内到期。",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "赠送额度用量有限。用完后，请添加你自己的 API 密钥以继续使用。"
   },
   "panel_trial_meter": {
     "message": "剩余赠送额度"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "使用赠送额度时，你的指令、任务所需的页面内容以及你的语音录音会经由 FSB 的服务器发送到 OpenRouter。FSB 不保留其中任何内容，只记录额度已用掉多少。使用你自己的密钥时，它们会从浏览器直接发送给提供方。"
   },
-  "panel_trial_new": {
-    "message": "额度还剩 $LEFT$，时间还剩 $DAYS$。有效期从你第一次使用时开始。",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "额度还剩 $LEFT$，时间还剩 $DAYS$，有效期至 $DATE$。",
+    "message": "还剩 $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "你的赠送额度已用完。请在上方选择其他提供方并添加你自己的 API 密钥以继续使用。"
   },
-  "panel_trial_expired": {
-    "message": "你的赠送额度已到期。请在上方选择其他提供方并添加你自己的 API 密钥以继续使用。"
-  },
   "panel_trial_paused": {
-    "message": "赠送额度已暂停至 $DATE$：FSB 目前可提供的额度已全部发放。若要现在继续，请在上方选择其他提供方并添加你自己的 API 密钥。",
+    "message": "还剩 $LEFT$。赠送额度已临时暂停。若要现在继续，请在上方选择其他提供方并添加你自己的 API 密钥。",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "你的赠送额度已用完。请添加你自己的 API 密钥以继续使用。"
   },
-  "headsup_trial_expired": {
-    "message": "你的赠送额度已到期。请添加你自己的 API 密钥以继续使用。"
-  },
   "headsup_trial_paused": {
-    "message": "赠送额度目前已暂停。若要现在继续，请添加你自己的 API 密钥。"
+    "message": "赠送额度已临时暂停。若要现在继续，请添加你自己的 API 密钥。"
   },
   "headsup_trial_day": {
     "message": "此网络今天无法再启用新的赠送额度。请明天再试，或添加你自己的 API 密钥。"

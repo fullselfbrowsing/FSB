@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Uten datamaskin</string>
     <string name="onboarding_voice_title">Snakk med FSB</string>
     <string name="onboarding_voice_lead">Trykk på lydbølgen i varselet fra FSB, og si hva du vil ha gjort.</string>
-    <string name="onboarding_voice_trial_text">Begrenset bruk, og kreditten utløper innen %1$s døgn. Du trenger verken konto eller nøkkel.</string>
+    <string name="onboarding_voice_trial_text">Begrenset bruk. Du trenger verken konto eller nøkkel.</string>
     <string name="onboarding_voice_where">Hvor ordene dine går</string>
     <string name="onboarding_voice_turn_on">Slå på tale</string>
     <string name="onboarding_voice_on">Tale er på</string>
@@ -392,15 +392,11 @@
     <string name="settings_trial">Gratiskreditt</string>
     <string name="settings_trial_left">%1$s igjen</string>
     <string name="settings_trial_over">Avsluttet</string>
+    <string name="settings_trial_paused">Midlertidig på pause</string>
     <string name="settings_trial_waits">Ikke tilgjengelig</string>
     <string name="settings_trial_unused">Ikke i bruk</string>
-    <plurals name="settings_trial_days">
-        <item quantity="one">%1$d døgn igjen</item>
-        <item quantity="other">%1$d døgn igjen</item>
-    </plurals>
-    <string name="settings_trial_new">Kreditten din begynner å gjelde første gang du snakker med FSB.</string>
     <string name="settings_trial_what">Snakk med FSB uten API-nøkkel. Oppgaver kjører på DeepSeek V4.1 Flash, og Whisper Large V3 Turbo skriver ned det du sier, med FSBs konto hos OpenRouter.</string>
-    <string name="settings_trial_terms">Gratiskreditt har begrenset bruk og utløper innen %1$s døgn.</string>
+    <string name="settings_trial_terms">Gratiskreditt har begrenset bruk. Når den er brukt opp, kobler du til din egen OpenRouter-konto for å fortsette.</string>
     <string name="settings_trial_data">Med Gratiskreditt går det du sier, og innholdet på skjermene FSB jobber med, gjennom FSBs server til OpenRouter. FSB beholder ingenting av det, bare hvor mye av kreditten din som er brukt. Med din egen nøkkel går det rett fra denne telefonen til OpenRouter.</string>
     <string name="settings_model">Modell</string>
     <string name="settings_voice_model">Talemodell</string>
@@ -940,8 +936,7 @@
     <string name="voice_why_provider">OpenRouter svarte ikke. Kontroller tilkoblingen</string>
     <string name="voice_why_phone">En sammenkoblet agent bruker denne telefonen</string>
     <string name="voice_why_trial_spent">Gratiskreditten din er brukt opp. Koble til OpenRouter i FSB</string>
-    <string name="voice_why_trial_expired">Gratiskreditten din er utløpt. Koble til OpenRouter i FSB</string>
-    <string name="voice_why_trial_paused">Gratiskreditt er satt på pause for øyeblikket. Koble til OpenRouter i FSB</string>
+    <string name="voice_why_trial_paused">Gratiskreditt er midlertidig satt på pause. Koble til OpenRouter i FSB</string>
     <string name="voice_why_trial_limit">Ingen flere kan starte med Gratiskreditt på dette nettverket i dag. Prøv et annet, eller i morgen</string>
     <string name="voice_why_trial_unavailable">Gratiskreditt er ikke tilgjengelig akkurat nå</string>
     <string name="voice_why_trial_busy">Gratiskreditt er opptatt. Prøv på nytt om et øyeblikk</string>

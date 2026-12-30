@@ -207,18 +207,12 @@
     "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、無料クレジットが残っている間はそれを使い、その後はブラウザの音声認識を使います。"
   },
   "panel_voice_trial_active": {
-    "message": "現在マイクは無料クレジットを使っています。残り $LEFT$、$DATE$ まで。",
+    "message": "現在マイクは無料クレジットを使っています。残り $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
-  },
-  "panel_voice_trial_new": {
-    "message": "現在マイクは無料クレジットを使っています。有効期間は最初に使ったときから始まります。"
   },
   "panel_1a5481a21d": {
     "message": "自分のキー（OpenRouter または OpenAI）"
@@ -230,12 +224,7 @@
     "message": "無料クレジット"
   },
   "panel_trial_terms": {
-    "message": "無料クレジットの利用量には上限があり、$DAYS$ 日以内に期限が切れます。",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "無料クレジットの利用量には上限があります。使い切った後も続けるには、自分の API キーを追加してください。"
   },
   "panel_trial_meter": {
     "message": "無料クレジットの残り"
@@ -243,41 +232,21 @@
   "panel_trial_data": {
     "message": "無料クレジットでは、あなたの指示、タスクに必要なページの内容、音声の録音が FSB のサーバーを経由して OpenRouter に送られます。FSB はそのいずれも保存せず、クレジットの利用量だけを記録します。自分のキーを使う場合は、ブラウザからプロバイダーへ直接送られます。"
   },
-  "panel_trial_new": {
-    "message": "残り $LEFT$、あと $DAYS$。有効期間は最初に使ったときから始まります。",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "残り $LEFT$、あと $DAYS$（$DATE$ まで）。",
+    "message": "残り $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "無料クレジットを使い切りました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
   },
-  "panel_trial_expired": {
-    "message": "無料クレジットの有効期限が切れました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
-  },
   "panel_trial_paused": {
-    "message": "無料クレジットは $DATE$ まで一時停止しています。現時点で FSB が提供できる分をすべて配り終えました。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
+    "message": "残り $LEFT$。無料クレジットは一時的に停止しています。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -5312,11 +5281,8 @@
   "headsup_trial_spent": {
     "message": "無料クレジットを使い切りました。続けるには、自分の API キーを追加してください。"
   },
-  "headsup_trial_expired": {
-    "message": "無料クレジットの有効期限が切れました。続けるには、自分の API キーを追加してください。"
-  },
   "headsup_trial_paused": {
-    "message": "無料クレジットは現在一時停止しています。今すぐ続けるには、自分の API キーを追加してください。"
+    "message": "無料クレジットは一時的に停止しています。今すぐ続けるには、自分の API キーを追加してください。"
   },
   "headsup_trial_day": {
     "message": "このネットワークでは、今日はこれ以上無料クレジットの利用を開始できません。明日もう一度試すか、自分の API キーを追加してください。"

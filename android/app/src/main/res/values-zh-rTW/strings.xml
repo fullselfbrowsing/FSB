@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">不需電腦</string>
     <string name="onboarding_voice_title">對 FSB 說話</string>
     <string name="onboarding_voice_lead">輕觸 FSB 通知中的聲波，說出你想做的事。</string>
-    <string name="onboarding_voice_trial_text">用量有限，%1$s 天內到期。不需要帳戶或金鑰。</string>
+    <string name="onboarding_voice_trial_text">用量有限。不需要帳戶或金鑰。</string>
     <string name="onboarding_voice_where">你說的話傳往何處</string>
     <string name="onboarding_voice_turn_on">開啟語音</string>
     <string name="onboarding_voice_on">語音已開啟</string>
@@ -386,14 +386,11 @@
     <string name="settings_trial">贈送額度</string>
     <string name="settings_trial_left">還剩 %1$s</string>
     <string name="settings_trial_over">已結束</string>
+    <string name="settings_trial_paused">暫停使用中</string>
     <string name="settings_trial_waits">無法使用</string>
     <string name="settings_trial_unused">未使用</string>
-    <plurals name="settings_trial_days">
-        <item quantity="other">還剩 %1$d 天</item>
-    </plurals>
-    <string name="settings_trial_new">有效期從你第一次對 FSB 說話時開始。</string>
     <string name="settings_trial_what">不需要 API 金鑰就能對 FSB 說話。任務使用 DeepSeek V4.1 Flash，你說的話由 Whisper Large V3 Turbo 轉成文字，都透過 FSB 在 OpenRouter 的帳戶執行。</string>
-    <string name="settings_trial_terms">贈送額度用量有限，並會在 %1$s 天內到期。</string>
+    <string name="settings_trial_terms">贈送額度用量有限。用完後，請連線至你自己的 OpenRouter 帳戶以繼續使用。</string>
     <string name="settings_trial_data">使用贈送額度時，你說的話和 FSB 所操作畫面的內容會經由 FSB 的伺服器傳送給 OpenRouter。FSB 不保留這些內容，只記錄額度已用了多少。使用你自己的金鑰時，它們會從此手機直接傳送給 OpenRouter。</string>
     <string name="settings_model">模型</string>
     <string name="settings_voice_model">語音模型</string>
@@ -925,8 +922,7 @@
     <string name="voice_why_provider">OpenRouter 沒有回應。請檢查網路連線</string>
     <string name="voice_why_phone">已配對的代理正在使用此手機</string>
     <string name="voice_why_trial_spent">你的贈送額度已用完。請在 FSB 中連線至 OpenRouter</string>
-    <string name="voice_why_trial_expired">你的贈送額度已到期。請在 FSB 中連線至 OpenRouter</string>
-    <string name="voice_why_trial_paused">贈送額度目前已暫停。請在 FSB 中連線至 OpenRouter</string>
+    <string name="voice_why_trial_paused">贈送額度暫停使用中。請在 FSB 中連線至 OpenRouter</string>
     <string name="voice_why_trial_limit">此網路今天無法再啟用新的贈送額度。請換一個網路，或明天再試</string>
     <string name="voice_why_trial_unavailable">贈送額度目前無法使用</string>
     <string name="voice_why_trial_busy">贈送額度忙碌中。請稍後再試</string>

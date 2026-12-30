@@ -171,17 +171,16 @@ class OnboardingCopyTest {
         assertEquals("No Computer Needed", OnboardingCopy.VOICE_EYEBROW)
         assertEquals("Talk to FSB", OnboardingCopy.VOICE_TITLE)
         assertEquals("Tap the waveform in FSB’s notification and say what you want done.", OnboardingCopy.VOICE_LEAD)
-        assertEquals("Limited usage, and they expire within 14 days. You need no account and no key.", OnboardingCopy.voiceTrial(14))
+        assertEquals("Limited usage. You need no account and no key.", OnboardingCopy.VOICE_TRIAL)
         assertEquals("Where your words go", OnboardingCopy.VOICE_WHERE_TITLE)
         assertEquals("Turn on voice", OnboardingCopy.VOICE_TURN_ON)
         assertEquals("Voice is on", OnboardingCopy.VOICE_ON)
         assertEquals("Shows the waveform you tap to talk to FSB", OnboardingCopy.VOICE_NOTIFICATIONS_TEXT)
         assertEquals("Runs on", OnboardingCopy.GROUP_RUNS)
-        // The days are the server's, and no amount of money is named (owner, 2026-12-26).
+        // No amount of money is named (owner, 2026-12-26), and no number of days: credits have no last day (decision 0086).
         for (folder in folders) {
             val words = StringsFile.read(folder).text.getValue("onboarding_voice_trial_text")
-            assertTrue("$folder $words", "%1\$s" in words)
-            assertFalse("$folder $words", Regex("[0-9$]").containsMatchIn(words.replace("%1\$s", "")))
+            assertFalse("$folder $words", Regex("[0-9$%]").containsMatchIn(words))
         }
     }
 

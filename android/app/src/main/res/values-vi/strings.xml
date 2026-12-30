@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Không cần máy tính</string>
     <string name="onboarding_voice_title">Nói với FSB</string>
     <string name="onboarding_voice_lead">Nhấn vào sóng âm trong thông báo của FSB và nói điều bạn muốn làm.</string>
-    <string name="onboarding_voice_trial_text">Mức sử dụng có giới hạn và hết hạn trong vòng %1$s ngày. Bạn không cần tài khoản hay khoá.</string>
+    <string name="onboarding_voice_trial_text">Mức sử dụng có giới hạn. Bạn không cần tài khoản hay khoá.</string>
     <string name="onboarding_voice_where">Lời bạn nói đi đâu</string>
     <string name="onboarding_voice_turn_on">Bật giọng nói</string>
     <string name="onboarding_voice_on">Giọng nói đang bật</string>
@@ -386,14 +386,11 @@
     <string name="settings_trial">Tín dụng miễn phí</string>
     <string name="settings_trial_left">Còn %1$s</string>
     <string name="settings_trial_over">Đã kết thúc</string>
+    <string name="settings_trial_paused">Đang tạm dừng</string>
     <string name="settings_trial_waits">Không khả dụng</string>
     <string name="settings_trial_unused">Không dùng đến</string>
-    <plurals name="settings_trial_days">
-        <item quantity="other">Còn %1$d ngày</item>
-    </plurals>
-    <string name="settings_trial_new">Thời hạn bắt đầu từ lần đầu bạn nói với FSB.</string>
     <string name="settings_trial_what">Nói với FSB mà không cần khoá API. Tác vụ chạy bằng DeepSeek V4.1 Flash, còn Whisper Large V3 Turbo ghi lại lời bạn nói, trên tài khoản của FSB tại OpenRouter.</string>
-    <string name="settings_trial_terms">Tín dụng miễn phí có mức sử dụng giới hạn và hết hạn trong vòng %1$s ngày.</string>
+    <string name="settings_trial_terms">Tín dụng miễn phí có mức sử dụng giới hạn. Khi dùng hết, hãy kết nối tài khoản OpenRouter của riêng bạn để tiếp tục.</string>
     <string name="settings_trial_data">Khi dùng tín dụng miễn phí, lời bạn nói và nội dung các màn hình mà FSB làm việc đi qua máy chủ của FSB đến OpenRouter. FSB không giữ lại gì trong số đó, chỉ giữ mức tín dụng đã dùng. Với khoá của riêng bạn, chúng đi thẳng từ điện thoại này đến OpenRouter.</string>
     <string name="settings_model">Mô hình</string>
     <string name="settings_voice_model">Mô hình giọng nói</string>
@@ -925,8 +922,7 @@
     <string name="voice_why_provider">OpenRouter không trả lời. Hãy kiểm tra kết nối</string>
     <string name="voice_why_phone">Một tác nhân đã ghép nối đang dùng điện thoại này</string>
     <string name="voice_why_trial_spent">Bạn đã dùng hết tín dụng miễn phí. Hãy kết nối OpenRouter trong FSB</string>
-    <string name="voice_why_trial_expired">Tín dụng miễn phí của bạn đã hết hạn. Hãy kết nối OpenRouter trong FSB</string>
-    <string name="voice_why_trial_paused">Tín dụng miễn phí hiện đang tạm dừng. Hãy kết nối OpenRouter trong FSB</string>
+    <string name="voice_why_trial_paused">Tín dụng miễn phí đang tạm dừng. Hãy kết nối OpenRouter trong FSB</string>
     <string name="voice_why_trial_limit">Hôm nay mạng này không thể nhận thêm tín dụng miễn phí. Hãy thử mạng khác, hoặc ngày mai</string>
     <string name="voice_why_trial_unavailable">Tín dụng miễn phí hiện không khả dụng</string>
     <string name="voice_why_trial_busy">Tín dụng miễn phí đang quá tải. Hãy thử lại sau giây lát</string>
