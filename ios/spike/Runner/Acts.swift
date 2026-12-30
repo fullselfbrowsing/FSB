@@ -331,10 +331,21 @@ extension Commander {
 
     // MARK: Typing
 
-    /// Empties the fields of the open screen `fields`, puts the focus into one and waits until the keyboard has come up. A
-    /// text left in a field can keep the focus there or lie selected, and then the next key replaces all of it. No press of
-    /// this one is measured, so each may be made again.
+    /// Empties the fields of the open screen `fields`, puts the focus into one and waits until the keyboard has come up. When
+    /// a field cannot be emptied or is not there, the screen is beyond repair, and every cell after this one would be lost
+    /// with it. A new start repairs it, once and before anything was typed.
     func focus(_ field: FieldKind) async throws {
+        do {
+            try await giveFocus(to: field)
+        } catch let ending as Answer where ["not_cleared", "no_field"].contains(ending.detail) && !isAlertOpen {
+            try await start("fields")
+            try await giveFocus(to: field)
+        }
+    }
+
+    /// A text left in a field can keep the focus there or lie selected, and then the next key replaces all of it. No press of
+    /// this one is measured, so each may be made again.
+    private func giveFocus(to field: FieldKind) async throws {
         let areEmpty = { FieldKind.allCases.allSatisfy { self.count("len-\($0.rawValue)") == 0 } }
         guard try await press(fixture.buttons["clearFields"], until: areEmpty) else { throw Answer.failed("not_cleared") }
         guard try await press(element(of: field), until: { hasFocus(field) }) else { throw Answer.failed("not_focused") }

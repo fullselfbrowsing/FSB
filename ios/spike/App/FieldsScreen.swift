@@ -145,6 +145,7 @@ private struct WebField: UIViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "fixture")
         let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
         view.loadHTMLString(Self.page, baseURL: nil)
         return view
     }
@@ -155,7 +156,7 @@ private struct WebField: UIViewRepresentable {
         view.evaluateJavaScript("field.value = ''; tellText()")
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         private let typed: Typed
         var clears: Int
 
@@ -167,6 +168,14 @@ private struct WebField: UIViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             if let text = message.body as? String { typed[.web] = text }
             if let hasFocus = message.body as? Bool { typed.focusChanged(.web, hasFocus) }
+        }
+
+        /// iOS may end the process of the page at any time. The text and the focus end with it, and the runner reads that it
+        /// typed into nothing. A new page takes the place of the old one.
+        func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+            typed[.web] = ""
+            typed.focusChanged(.web, false)
+            view.loadHTMLString(WebField.page, baseURL: nil)
         }
     }
 

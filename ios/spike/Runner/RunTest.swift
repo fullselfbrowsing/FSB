@@ -202,6 +202,11 @@ final class Commander {
     /// Opens a screen of the fixture. A change of screen needs a new start, because a running app gets no new environment.
     func show(_ screen: String) async throws {
         if fixture.state != .notRunning, await bringFixtureForward(), openScreen == screen { return }
+        try await start(screen)
+    }
+
+    /// Starts the fixture anew with a screen. Whatever it held is lost.
+    func start(_ screen: String) async throws {
         fixture.launchEnvironment = ["SPIKE_SCREEN": screen]
         fixture.launch()
         guard await isFixtureInFront() else { throw Answer.failed("not_in_front") }
