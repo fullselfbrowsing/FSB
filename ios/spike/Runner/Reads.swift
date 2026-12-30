@@ -153,7 +153,7 @@ extension Commander {
     /// Brings the app of a target to the front: a screen of the fixture, or an app that `set_apps` named.
     private func open(_ target: String) async throws -> XCUIApplication {
         if target.hasPrefix("fixture:") {
-            try show(String(target.trimmingPrefix("fixture:")))
+            try await show(String(target.trimmingPrefix("fixture:")))
             return fixture
         }
         let named = try named(String(target.trimmingPrefix("app:")))
@@ -225,7 +225,7 @@ extension Commander {
 
     /// The key of one row, and its key again after the list was at its far end.
     func stableKey(row: Int) async throws -> Answer {
-        try show("recycled")
+        try await show("recycled")
         let before = try await reach(row)
         _ = try await reach(row < 250 ? 499 : 0)
         let after = try await reach(row)
@@ -270,7 +270,7 @@ extension Commander {
 
     /// Takes and encodes the picture of the fixture's screen again and again, and lets each go at once.
     func screenshotCost(times: Int, encoding: String) async throws -> Answer {
-        guard let openScreen, fixture.state == .runningForeground else { throw Answer.failed("not_in_front") }
+        guard fixture.state != .notRunning, await bringFixtureForward(), let openScreen else { throw Answer.failed("not_in_front") }
         var durations: [Double] = []
         var bytes: [Double] = []
         for _ in 0..<times {

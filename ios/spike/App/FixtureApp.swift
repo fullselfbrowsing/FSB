@@ -5,17 +5,22 @@ import UIKit
 
 @main
 struct FixtureApp: App {
-    /// The runner names the screen when it starts the app. A change of screen is a new start.
-    private let screen = ProcessInfo.processInfo.environment["SPIKE_SCREEN"]
+    /// The runner names the screen when it starts the app. A change of screen is a new start. The icon opens `tap`.
+    private let screen = ProcessInfo.processInfo.environment["SPIKE_SCREEN"] ?? "tap"
 
     var body: some Scene {
         WindowGroup {
-            switch screen {
-            case "eager": EagerScreen()
-            case "recycled": RecycledScreen()
-            case "web": WebScreen()
-            default: TapScreen()
+            Group {
+                switch screen {
+                case "eager": EagerScreen()
+                case "recycled": RecycledScreen()
+                case "web": WebScreen()
+                default: TapScreen()
+                }
             }
+            // The runner reads here which screen is open.
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("screen:\(screen)")
         }
     }
 }

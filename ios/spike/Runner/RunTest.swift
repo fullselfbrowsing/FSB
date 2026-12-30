@@ -64,8 +64,6 @@ final class Commander {
     let fixtureID: String
     let fixture: XCUIApplication
     let springboard = makeApp(springboardID)
-    /// The screen that the fixture was last opened with.
-    private(set) var openScreen: String?
     /// The apps that `set_apps` named, by their keys.
     var apps: [String: NamedApp] = [:]
 
@@ -105,7 +103,7 @@ final class Commander {
         case .wire_report: wireReport(await wire.report)
         case .wrong_pin_check: await wrongPinCheck()
         case .set_apps: setApps(args.object("apps"))
-        case .open_fixture: try unlessIssue { try show(args.text("screen")) }
+        case .open_fixture: try await unlessIssue { try await show(args.text("screen")) }
         case .fixture_state: fixtureState()
         case .read_tree: try await readSeries(args, times: 1)
         case .read_series: try await readSeries(args, times: args.whole("times"))
@@ -141,9 +139,9 @@ final class Commander {
 
     /// XCUITest calls return as if they had worked when an element is missing. This is for a command that has no other
     /// proof of what it did.
-    private func unlessIssue(_ body: () throws -> Void) throws -> Answer {
+    private func unlessIssue(_ body: () async throws -> Void) async throws -> Answer {
         let before = Issues.count
-        try body()
+        try await body()
         return Issues.count > before ? .failed(Issues.lastDetail) : Answer()
     }
 
@@ -190,16 +188,20 @@ final class Commander {
 
     // MARK: The fixture
 
+    /// The screen that is open, as the fixture itself tells it. A person may have closed the fixture and opened it again,
+    /// and the runner that opened the screen may be gone.
+    var openScreen: String? {
+        let prefix = "screen:"
+        let screen = fixture.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+        return screen.exists ? String(screen.identifier.dropFirst(prefix.count)) : nil
+    }
+
     /// Opens a screen of the fixture. A change of screen needs a new start, because a running app gets no new environment.
-    func show(_ screen: String) throws {
-        if openScreen == screen, fixture.state != .notRunning {
-            fixture.activate()
-        } else {
-            fixture.launchEnvironment = ["SPIKE_SCREEN": screen]
-            fixture.launch()
-            openScreen = screen
-        }
-        guard fixture.state == .runningForeground else { throw Answer.failed("not_in_front") }
+    func show(_ screen: String) async throws {
+        if fixture.state != .notRunning, await bringFixtureForward(), openScreen == screen { return }
+        fixture.launchEnvironment = ["SPIKE_SCREEN": screen]
+        fixture.launch()
+        guard await isFixtureInFront() else { throw Answer.failed("not_in_front") }
     }
 
     /// An app of the closed list, once `set_apps` has named its bundle id.
@@ -229,9 +231,10 @@ final class Commander {
     /// Presses the button and asks the fixture each time whether the press arrived. A press that could not be made is no
     /// press that missed (S7): when the fixture dies or another app comes to the front, the series ends with an error.
     private func actSeries(times: Int) async throws -> Answer {
-        try show("tap")
-        guard var count = tapCount() else { return .failed("no_counter") }
+        try await show("tap")
         let button = fixture.buttons["tapButton"]
+        guard await until(seconds: 5, { button.isHittable }) else { return .failed("not_in_front") }
+        guard var count = tapCount() else { return .failed("no_counter") }
         var landed = 0
         var durations: [Double] = []
         for _ in 0..<times {

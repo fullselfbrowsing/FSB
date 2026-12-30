@@ -70,8 +70,7 @@ extension Commander {
     /// from the moment on when the private one failed.
     func switchSeries(times: Int) async throws -> Answer {
         for app in [try named("safari"), try named("settings"), NamedApp(id: unknownID, app: makeApp(unknownID))] { try await requireInstalled(app) }
-        try show("tap")
-        _ = try? await ask(for: fixtureID, by: .private, since: .now)
+        try await show("tap")
         var route = FrontRoute.private
         var trouble: String?
         var counts: [Place: (right: Int, times: Int)] = [:]
@@ -171,6 +170,21 @@ extension Commander {
 
     // MARK: Asking
 
+    /// Brings the fixture to the front. Gives whether it came.
+    func bringFixtureForward() async -> Bool {
+        fixture.activate()
+        return await isFixtureInFront()
+    }
+
+    /// Waits until the fixture is in front, five seconds at most. `activate()` returns before the state says so, and the
+    /// state says so while the app before it still lies over the fixture and takes the presses. The private call knows
+    /// that. No command depends on it, so where it fails or keeps naming another app the state has to do.
+    func isFixtureInFront() async -> Bool {
+        guard await until(seconds: 5, { fixture.state == .runningForeground }) else { return false }
+        _ = try? await ask(for: fixtureID, by: .private, since: .now)
+        return true
+    }
+
     /// Asks every 100 ms, for three seconds at most, until the call names the expected app and no other. After a switch
     /// it can name the app before it, or both. An app that ends meanwhile can make the call raise, so the call has failed
     /// only when it raises to the end.
@@ -263,17 +277,17 @@ extension Commander {
             let icons = springboard.otherElements["Home screen icons"]
             return await until(seconds: 3) { icons.exists || appsInFront.isEmpty } ? Switch(front: springboardID, since: since) : nil
         case .app_switcher:
-            fixture.activate()
+            guard await bringFixtureForward() else { return nil }
             let bottom = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
             let middle = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             bottom.press(forDuration: 0.05, thenDragTo: middle, withVelocity: .default, thenHoldForDuration: 1)
             return appeared(springboard.otherElements["AppSwitcherContentView"], front: springboardID)
         case .system_alert:
-            fixture.activate()
+            guard await bringFixtureForward() else { return nil }
             fixture.buttons["askSystemAlert"].tap()
             return appeared(signInAlert, front: springboardID)
         case .share_sheet:
-            fixture.activate()
+            guard await bringFixtureForward() else { return nil }
             shareButton.tap()
             return appeared(shareSheet, front: fixtureID)
         }
@@ -310,7 +324,7 @@ extension Commander {
         }
     }
 
-    private func until(seconds: Int, _ isDone: () -> Bool) async -> Bool {
+    func until(seconds: Int, _ isDone: () -> Bool) async -> Bool {
         let end = ContinuousClock.now + .seconds(seconds)
         while !isDone() {
             guard ContinuousClock.now < end else { return false }
