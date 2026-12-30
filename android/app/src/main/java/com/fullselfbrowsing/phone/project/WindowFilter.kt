@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.project
 
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityWindowInfo
+import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.safety.AppAccess
 
 object WindowFilter {
@@ -17,5 +18,5 @@ object WindowFilter {
         return true
     }
 
-    const val OWN_PACKAGE = "com.fullselfbrowsing.phone"
+    const val OWN_PACKAGE = BuildConfig.APPLICATION_ID
 }

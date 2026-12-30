@@ -2,18 +2,18 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Whole architecture
-current_phase: 14
-current_phase_name: Voice autopilot
+current_phase: 15
+current_phase_name: Voice lock
 status: executing
-stopped_at: "Phase 14 (Voice autopilot) executed (7 of 7 plans), deep-reviewed with nine fixes, verified human_needed; eight by-hand checks are in 14-HUMAN-UAT.md. Before it: Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
-last_updated: "2026-12-24T17:07:00.000Z"
-last_activity: 2026-12-24 -- Phase 14 (Voice autopilot) built, run on the emulator and reviewed; human_needed
+stopped_at: "Phase 15 (Voice lock): both modes built and tried by the owner on the S24 Ultra on 2026-12-30: they work (15-HUMAN-UAT.md). Committed for a draft pull request, without the model file, whose licence is still open. Next is 15-03, each step on the owner's word. Before it: Phase 14 (Voice autopilot) executed (7 of 7 plans), deep-reviewed with nine fixes, verified human_needed; eight by-hand checks are in 14-HUMAN-UAT.md. Before it: Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
+last_updated: "2026-12-30T05:30:00.000Z"
+last_activity: 2026-12-30 -- Phase 15 (Voice lock) both modes work on the owner's phone; 15-03 waits for the owner
 progress:
-  total_phases: 14
+  total_phases: 15
   completed_phases: 9
-  total_plans: 85
-  completed_plans: 85
-  percent: 100
+  total_plans: 88
+  completed_plans: 87
+  percent: 98
 ---
 
 # Project State
@@ -23,9 +23,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A coding agent completes a real cross-app task on the user's own Android phone over the existing FSB MCP contract, with the accessibility tree as the snapshot and the agent's round trip as the slow part.
-**Current focus:** Phase 14 — Voice autopilot
+**Current focus:** Phase 15 — Voice lock
 
 ## Current Position
+
+Phase: 15 (Voice lock) — BOTH MODES WORK ON THE OWNER'S PHONE
+Plan: 2 of 3; the third (the model's licence, the documents, the default) comes after the phone test
+Status: Waits for the owner: whether the model's licence covers its weights, and the word for a PR
 
 Phase: 14 (Voice autopilot) — VERIFYING
 Plan: 7 of 7
@@ -39,9 +43,9 @@ Progress: [██████████] 100%
 
 Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed. The deep code review and its fixes are applied (12-REVIEW.md, 12-REVIEW-FIX.md), and verification is human_needed (12-VERIFICATION.md). The phase waits for the owner's 15 by-hand checks in 12-HUMAN-UAT.md and the phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification.
 
-**Current Phase:** 14
-**Current Phase Name:** Voice autopilot
-**Total Phases:** 14
+**Current Phase:** 15
+**Current Phase Name:** Voice lock
+**Total Phases:** 15
 
 ## Performance Metrics
 

@@ -6,6 +6,10 @@ plugins {
 // The one number to change for a release. Its tag on main is android-v<appVersion> (android/docs/releasing.md).
 val appVersion = "0.1.0"
 
+// `-PvoiceTest` on the command line builds "FSB voice test", an app of its own beside the FSB that is on the phone already,
+// signed with this computer's debug key: ./gradlew :app:assembleRelease -PvoiceTest
+val voiceTest = providers.gradleProperty("voiceTest").map { it != "false" }.getOrElse(false)
+
 android {
     namespace = "com.fullselfbrowsing.phone"
     // Compose BOM 2026.11.01 and core-ktx 1.19.1 require API 37.1+.
@@ -14,7 +18,9 @@ android {
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "com.fullselfbrowsing.phone"
+        applicationId = "com.fullselfbrowsing.phone" + if (voiceTest) ".voicetest" else ""
+        manifestPlaceholders["appLabel"] = if (voiceTest) "FSB voice test" else "Full Self Browsing"
+        buildConfigField("boolean", "VOICE_TEST", "$voiceTest")
         minSdk = 30
         targetSdk = 36
         // Android refuses an update whose code is lower, so the code follows the version: 0.1.0 is 1000, 1.2.3 is 1002003.
@@ -28,6 +34,7 @@ android {
             // Phones on Android 11 and later use ARM, and the two Intel kinds of ML Kit's libraries are 35 MB.
             // A debug build keeps them, for an emulator on an Intel computer.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            if (voiceTest) signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -66,6 +73,7 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.re2j:re2j:1.9")
     implementation("app.keemobile:kotpass:0.13.0")
+    implementation("com.google.ai.edge.litert:litert:1.4.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

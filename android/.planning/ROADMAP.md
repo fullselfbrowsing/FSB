@@ -414,6 +414,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both 
 | 12. Onboarding | 10/10 | In Progress | - |
 | 13. Settings | 16/16 | In Progress | - |
 | 14. Voice autopilot | 7/7 | In Progress | - |
+| 15. Voice lock | 2/3 | In Progress | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -577,3 +578,21 @@ Plans:
 - [x] 14-05-PLAN.md — OpenRouter in Settings
 - [x] 14-06-PLAN.md — Notification and pill
 - [x] 14-07-PLAN.md — Docs, phone checks, review
+
+### Phase 15: Voice lock
+**Goal**: While voice is on, FSB does what the person who started it says, and passes over other voices near the phone
+**Depends on**: Phase 14
+**Requirements**: none new; [issue 250](https://github.com/fullselfbrowsing/FSB/issues/250) and the owner's answers of 2026-12-30 are the contract (15-CONTEXT.md)
+**Success Criteria** (what must be TRUE):
+  1. In Whoever starts, once a first sentence with 0.6 s of voice is over, a sentence of 1 s or more that is clearly somebody else's changes and stops nothing, does not show on the pill, and is not sent, but for a part that passed for the known voice while it was being spoken (about 2 in 100 in the recordings). A task begun on such words is dropped when the sentence ends
+  2. The voice that started a talk is kept in memory only and is gone when the talk ends
+  3. Anyone's short "stop" still ends a task
+  4. A lock that cannot tell says so. In Whoever starts it lets everybody through, and in Only me nobody
+  5. With "Everyone", voice works as it did in Phase 14
+  6. In Only me nothing but the saved voice is heard from the first word on, and only the fingerprint or the PIN saves, replaces, deletes or loosens it
+**Plans**: 3 plans
+
+Plans:
+- [x] 15-01-PLAN.md — Whoever starts, up to the owner's phone (the first phone test failed; 15-02 fixes it)
+- [x] 15-02-PLAN.md — One command is enough, a still pill, and Only me (the owner tried both on the S24 Ultra, and they work)
+- [ ] 15-03 — The model's licence, the documents and the default, after that test

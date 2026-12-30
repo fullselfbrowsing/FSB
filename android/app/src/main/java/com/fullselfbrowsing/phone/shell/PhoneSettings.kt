@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import com.fullselfbrowsing.phone.BuildConfig
 
 /**
  * The choices the phone makes for the agent, set in the control panel's Settings tab. They are plain choices,
@@ -39,8 +40,8 @@ internal data class PhoneSettings(
      * nothing while [wakeForAgent] is off; [coversApp] is what the session asks.
      */
     val privacyScreen: Boolean = false,
-    /** Send anonymous usage data (quick task 261221-8yq). On until the owner turns it off, as in FSB's extension. */
-    val usageReports: Boolean = true,
+    /** Send anonymous usage data (quick task 261221-8yq). On until the owner turns it off, as in FSB's extension. A test build sends none. */
+    val usageReports: Boolean = !BuildConfig.VOICE_TEST,
     /** Share failure diagnostics. Nothing is shared while [usageReports] is off, whatever this says. */
     val failureReports: Boolean = true,
     /** How wide a session recording's pictures are, in pixels. */

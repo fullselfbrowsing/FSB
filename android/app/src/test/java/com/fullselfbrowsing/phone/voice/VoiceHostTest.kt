@@ -41,7 +41,7 @@ class VoiceHostTest {
                 calls += asked
                 (always?.invoke(clip) ?: answers.removeFirstOrNull())?.let(asked::say)
             }
-        }, { at }) { told += it }
+        }, { at }, locked = null) { told += it }
 
         fun play(frame: FloatArray, ms: Int) = play({ frame }, ms)
         fun play(sound: () -> FloatArray, ms: Int) = repeat(ms / FRAME_MS) { host.frame(sound()) }

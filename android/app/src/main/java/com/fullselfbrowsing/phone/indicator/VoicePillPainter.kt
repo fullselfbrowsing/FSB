@@ -22,18 +22,18 @@ import com.fullselfbrowsing.phone.autopilot.VoiceFace.Look
 import com.fullselfbrowsing.phone.indicator.CssMotion.lerp
 import kotlin.math.roundToInt
 
-/** What the voice pill shows: the voice's state, with its line in the phone's language. */
-internal data class VoiceLine(val face: VoiceFace, val text: String)
+/** What the voice pill shows: the voice's state, with its line and "Listen to everyone" in the phone's language. */
+internal data class VoiceLine(val face: VoiceFace, val text: String, val everyone: String = "")
 
 /**
  * The voice autopilot's pill, drawn as the owner's design has it (`design/voice/continuous/Loop.dc.html`): the wordmark,
- * five bars that move while FSB hears, the time of the task at work, and one line. A tap makes room for Stop. It stands
- * in the status pill's place, and docks and drags as that one does.
+ * five bars that move while FSB hears, the time of the task at work, and one line. A tap makes room for Stop, and with a
+ * voice lock for "Listen to everyone". It stands in the status pill's place, and docks and drags as that one does.
  *
  * It reads no clock and knows no window ([VoicePill] does both). Main thread only.
  */
 internal class VoicePillPainter(private val density: Float, var screen: PillPainter.Screen) {
-    enum class Tap { STOP, OPENED, FOLDED, NONE }
+    enum class Tap { STOP, EVERYONE, OPENED, FOLDED, NONE }
 
     /** A drag ended here: the caller saves it. */
     var onDrop: ((PillPosition) -> Unit)? = null
@@ -61,6 +61,11 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
 
     private val shapeW = FloatTransition(0f)
     private val shapeH = FloatTransition(0f)
+    /** How much of "Listen to everyone" is there, which the pill is higher by, and from when on it takes a touch: once it stands still. */
+    private val row = FloatTransition(0f)
+    private var rowFrom = NEVER
+    /** Where it still takes touches while it gets smaller. */
+    private val kept = PillRoom()
     /** 0 in place, 1 gone: small, 16 dp off and blurred. */
     private val gone = FloatTransition(1f)
     private val blur = FloatTransition(6f)
@@ -73,7 +78,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
     private val stopAlpha = FloatTransition(0f)
     private val stopMix = FloatTransition(0f)
     private val track = FloatTransition(0f)
-    private val moved = listOf(shapeW, shapeH, gone, blur, opacity, padRight, barsAlpha, barsShift, barsRoom, stopAlpha, stopMix, track)
+    private val moved = listOf(shapeW, shapeH, row, gone, blur, opacity, padRight, barsAlpha, barsShift, barsRoom, stopAlpha, stopMix, track)
 
     /** The bars' place in their cycle, which runs twice as fast while the user speaks, and the frame it was counted to. */
     private var bars = 0f
@@ -108,6 +113,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
     private val mark = Path()
     private val tick = Path()
     private var laid: Laid? = null
+    private var laidRow: Laid? = null
 
     // ---- what it shows ----
     fun apply(next: VoiceLine, at: PillPosition, now: Long, reduced: Boolean) {
@@ -121,6 +127,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
                 blur.snap(6f)
                 opacity.snap(0f)
                 ring.snap(ringOf(next.face))
+                row.snap(0f)
                 bars = 0f
                 barsAt = now
             }
@@ -164,6 +171,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         up = false
         line = null
         laid = null
+        laidRow = null
         drag = null
         settle = null
         report(null)
@@ -173,6 +181,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
     fun step(now: Long) {
         if (leaving && now >= goneAt) return destroy()
         val face = line?.face ?: return
+        if (!leaving) report(resting(now))
         val period = if (face.heard) HEARD_MS else BARS_MS
         if (beats(face)) bars = (bars + (now - barsAt).coerceIn(0, period) / period.toFloat()) % 1f
         barsAt = now
@@ -191,14 +200,25 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         )
         // Of what the user says, the last words are the news. Of everything else, the first.
         laid = Laid(lay(shown.text, fit.textW, face.line is Line.Said, fit.lines), fit.textW)
-        val w = VoicePillShape.width(fit, open)
+        val everyone = open && face.locked
+        val bare = VoicePillShape.width(fit, open)
+        val w = if (everyone) VoicePillShape.widthWith(textPaint.measureText(shown.everyone) / density, bare, area.width) else bare
         val h = VoicePillShape.height(fit)
+        if (everyone) {
+            val room = w - VoicePillShape.PAD_LEFT - VoicePillShape.PAD_RIGHT
+            laidRow = Laid(lay(shown.everyone, room, false, 1), room)
+            if (row.target == 0f || h != shapeH.target) rowFrom = now + VoicePillShape.EVERYONE_MS
+        }
         if (first) {
             shapeW.snap(w)
             shapeH.snap(h)
         }
+        val more = if (everyone) VoicePillShape.EVERYONE_H else 0f
+        // Only an open pill has something to press on that would be missed.
+        if (stopAlpha.target > 0f && (w < shapeW.target || h + more < shapeH.target + row.target)) kept.keep(shapeW.value(now), high(now), now)
         go(shapeW, w, now, 520L, 0L, CssMotion.MORPH)
         go(shapeH, h, now, 520L, 0L, CssMotion.MORPH)
+        go(row, more, now, VoicePillShape.EVERYONE_MS, 0L, CssMotion.MORPH)
         go(padRight, if (open) VoicePillShape.STOP_PAD else VoicePillShape.PAD_RIGHT, now, 520L, 0L, CssMotion.MORPH)
         go(barsAlpha, if (open) 0f else 1f, now, 160L, 0L, CssMotion.EASE)
         go(barsShift, if (open) 1f else 0f, now, 320L, 0L, CssMotion.POP)
@@ -207,7 +227,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         go(stopMix, if (open) 1f else 0f, now, if (open) 420L else 320L, if (open) 100L else 0L, CssMotion.POP)
         go(track, if (busy(face)) 1f else 0f, now, 300L, 0L, CssMotion.EASE)
         if (reduced) ring.snap(ringOf(face)) else ring.set(ringOf(face), now, 400L, 0L, CssMotion.EASE)
-        report(if (leaving) null else resting())
+        report(if (leaving) null else resting(now))
     }
 
     private fun busy(face: VoiceFace) = face.since != null && face.look != Look.PAUSED
@@ -264,7 +284,12 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         if (drag != null) finish(false, now)
         if (!up || leaving) return false
         val box = box(now)
-        drag = Drag(x, y, x - box.left, y - box.top)
+        val beside = x < box.left || x > box.right || y < box.top || y > box.bottom
+        val was = room(now)
+        // Beside a pill that got smaller only the place of the Stop button is still something.
+        val zone = if (kept.holds(now) && beside && !VoicePillShape.stops(x - was.left, was.width, open)) VoicePillShape.Zone.NOT_YET
+            else VoicePillShape.zone(y - box.top, high(now), row.value(now), position.top, ready = open && now >= rowFrom)
+        drag = Drag(x, y, x - box.left, y - box.top, zone, stop = VoicePillShape.stops(x - box.left, shapeW.value(now), open))
         return true
     }
 
@@ -284,9 +309,9 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
     fun finish(commit: Boolean, now: Long): Tap {
         val d = drag ?: return Tap.NONE
         drag = null
-        if (!d.active) return if (commit) tap(d.offsetX, now) else Tap.NONE
+        if (!d.active) return if (commit) tap(d, now) else Tap.NONE
         val w = shapeW.value(now)
-        val h = shapeH.value(now)
+        val h = high(now)
         val area = screen.area
         val at = PillGeometry.follow(d.x, d.y, d.offsetX, d.offsetY, w, h, area)
         val next = if (commit) PillGeometry.nearest(at, area, w, h, screen.width / 2f) else position
@@ -295,15 +320,20 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         return Tap.NONE
     }
 
-    private fun tap(x: Float, now: Long): Tap {
+    private fun tap(d: Drag, now: Long): Tap {
         val face = line?.face ?: return Tap.NONE
-        if (VoicePillShape.stops(x, shapeW.value(now), open)) return Tap.STOP
+        if (d.zone != VoicePillShape.Zone.REST) {
+            if (d.zone == VoicePillShape.Zone.NOT_YET || !open) return Tap.NONE
+            fold(false, now)
+            return Tap.EVERYONE
+        }
+        if (d.stop && open) return Tap.STOP
         if (!opens(face)) return Tap.FOLDED
         fold(!open, now)
         return if (open) Tap.OPENED else Tap.FOLDED
     }
 
-    /** Folds the Stop button away, or shows it. */
+    /** Folds the Stop button away, or shows it, with "Listen to everyone" where there is that. */
     fun fold(show: Boolean, now: Long) {
         if (open == show || !up || leaving) return
         open = show
@@ -312,12 +342,14 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
     }
 
     // ---- its place ----
+    private fun high(now: Long) = shapeH.value(now) + row.value(now)
+
     private fun place(next: PillPosition, now: Long, from: PillGeometry.Point? = null) {
         val was = from ?: box(now).let { PillGeometry.Point(it.left, it.top) }
         position = next
-        val rest = dock(shapeW.value(now), shapeH.value(now))
+        val rest = dock(shapeW.value(now), high(now))
         settle = if (reduced) null else Settle(was.x - rest.x, was.y - rest.y, now)
-        report(if (leaving) null else resting())
+        report(if (leaving) null else resting(now))
         onChange?.invoke()
     }
 
@@ -329,7 +361,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
 
     private fun box(now: Long): PillGeometry.Area {
         val w = shapeW.value(now)
-        val h = shapeH.value(now)
+        val h = high(now)
         val d = drag
         val at = if (d != null && d.active) {
             val p = PillGeometry.follow(d.x, d.y, d.offsetX, d.offsetY, w, h, screen.area)
@@ -343,11 +375,17 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         return PillGeometry.Area(at.x, at.y, at.x + w, at.y + h)
     }
 
-    private fun resting(): Rect {
-        val w = shapeW.target
-        val h = shapeH.target
+    /** Where the pill will stand still, and for a moment where it was. */
+    private fun room(now: Long): PillGeometry.Area {
+        val w = kept.width(shapeW.target, now)
+        val h = kept.height(shapeH.target + row.target, now)
         val at = dock(w, h)
-        val hit = PillGeometry.hitArea(at.x, at.y, w, h)
+        return PillGeometry.Area(at.x, at.y, at.x + w, at.y + h)
+    }
+
+    private fun resting(now: Long): Rect {
+        val at = room(now)
+        val hit = PillGeometry.hitArea(at.left, at.top, at.width, at.height)
         return Rect(px(hit.left).roundToInt(), px(hit.top).roundToInt(), px(hit.right).roundToInt(), px(hit.bottom).roundToInt())
     }
 
@@ -371,8 +409,8 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
     fun nextAt(now: Long): Long? {
         if (leaving) return goneAt
         val face = line?.face ?: return null
-        if (beats(face)) return now + BAR_FRAME_MS
-        return face.since?.let { now + 1000 - Math.floorMod(now + lag - it, 1000L) }
+        val next = if (beats(face)) now + BAR_FRAME_MS else face.since?.let { now + 1000 - Math.floorMod(now + lag - it, 1000L) }
+        return if (kept.holds(now)) minOf(kept.until, next ?: kept.until) else next
     }
 
     fun draw(canvas: Canvas, now: Long) {
@@ -435,10 +473,32 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         paint(0xff000000.toInt())
         canvas.drawRect(body, fill)
         val right = w - padRight.value(now)
+        val more = row.value(now)
+        drawEveryone(canvas, now, w, h, more)
+        // Docked at the bottom, the pill grows upward and what it had stays where it was.
+        canvas.save()
+        canvas.translate(0f, if (position.top) 0f else px(more))
         drawRow(canvas, shown.face, now, right)
-        drawText(canvas, shown.face, now, right)
-        drawTrack(canvas, now, right, h)
+        drawText(canvas, shown.face, now, right, h - more)
+        drawTrack(canvas, now, right, h - more)
         drawStop(canvas, now, w)
+        canvas.restore()
+        canvas.restore()
+    }
+
+    /** "Listen to everyone" in the [more] dp the pill has grown by, with a line between it and the rest. */
+    private fun drawEveryone(canvas: Canvas, now: Long, w: Float, h: Float, more: Float) {
+        val text = laidRow ?: return
+        if (more <= 0f) return
+        val a = stopAlpha.value(now).coerceIn(0f, 1f)
+        val from = if (position.top) h - more else 0f
+        val edge = if (position.top) from else more
+        paint(CssMotion.fade(0x1affffff, a))
+        canvas.drawRect(px(VoicePillShape.PAD_LEFT), px(edge - .5f), px(w - VoicePillShape.PAD_RIGHT), px(edge + .5f), fill)
+        textPaint.color = CssMotion.fade(TEXT, a)
+        canvas.save()
+        canvas.translate(px(VoicePillShape.PAD_LEFT), px(from + more / 2f) - text.layout.height / 2f)
+        text.layout.draw(canvas)
         canvas.restore()
     }
 
@@ -496,7 +556,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         }
     }
 
-    private fun drawText(canvas: Canvas, face: VoiceFace, now: Long, right: Float) {
+    private fun drawText(canvas: Canvas, face: VoiceFace, now: Long, right: Float, bottom: Float) {
         val text = laid ?: return
         textPaint.color = inkOf(face)
         val entering = if (reduced) null else CssMotion.once(now - textAt, TEXT_IN_MS, CssMotion.TEXT_IN)
@@ -505,7 +565,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
         val w = px(text.width)
         val h = px(PillGeometry.LINE_H * fit.lines)
         canvas.save()
-        canvas.clipRect(0f, 0f, px(right) + px(1f), body.bottom)
+        canvas.clipRect(0f, 0f, px(right) + px(1f), px(bottom))
         layers.draw(
             canvas, textNode, px(VoicePillShape.PAD_LEFT), px(PillGeometry.TEXT_TOP), w, h, w / 2f, h / 2f,
             (entering ?: 1f).coerceIn(0f, 1f), entering?.let { lerp(1.1f, 1f, it) } ?: 1f,
@@ -580,7 +640,7 @@ internal class VoicePillPainter(private val density: Float, var screen: PillPain
 
     private class Laid(val layout: StaticLayout, val width: Float)
 
-    private class Drag(val startX: Float, val startY: Float, val offsetX: Float, val offsetY: Float) {
+    private class Drag(val startX: Float, val startY: Float, val offsetX: Float, val offsetY: Float, val zone: VoicePillShape.Zone, val stop: Boolean) {
         var active = false
         var x = startX
         var y = startY

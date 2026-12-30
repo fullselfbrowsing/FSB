@@ -11,7 +11,11 @@ internal sealed interface Heard {
     /** Sentence [n] so far, as two transcripts agree: its text and how many words it has. */
     data class Words(val n: Int, val text: String, val count: Int) : Heard
     /** Sentence [n], finished. [failed]: why its last words may be missing. */
-    data class Final(val n: Int, val text: String, val failed: String?, val sound: Sound) : Heard
+    data class Final(
+        val n: Int, val text: String, val failed: String?, val sound: Sound,
+        /** It may be somebody else's: it can stop a task, and nothing else ([Heed.SHORT]). */
+        val stopOnly: Boolean = false,
+    ) : Heard
     /** What was heard since the last message and was no speech. */
     data class Noise(val count: Int, val ms: Int, val peak: Int, val rough: Double, val room: Int) : Heard
     /** Nobody has spoken for [VoiceLimits.IDLE_MS]. */
@@ -24,8 +28,10 @@ internal sealed interface Heard {
 internal data class Sound(
     val ms: Int, val loudMs: Int, val pitchedMs: Int, val peak: Int, val room: Int,
     val noSpeech: Double? = null, val logprob: Double? = null, val language: String? = null,
-    /** Why it is taken for nothing the user said ([SpeechText.silenceReason]), or null. */
+    /** Why it is taken for nothing the user said ([SpeechText.silenceReason], or [VoiceHost.OTHER_VOICE]), or null. */
     val dropped: String? = null,
+    /** What the voice lock made of it, with a lock. */
+    val verdict: Verdict? = null,
     /** How long its last words took to be written down, from the moment it was over. */
     val writtenMs: Long = 0,
 )
@@ -68,9 +74,28 @@ internal class VoiceHost(
     languages: Collection<String>,
     private val transcriber: Transcriber,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Listens to one voice, while its user wants that. It has no default, so that nobody leaves it out unnoticed. */
+    private val locked: LockedEar?,
     private val tell: (Heard) -> Unit,
 ) {
-    private class Sentence(val n: Int, val frames: MutableList<FloatArray>, onset: Int) {
+    private class Sentence(
+        val n: Int, var frames: MutableList<FloatArray>, onset: Int,
+        /** How long nobody whom the user wants heard had spoken as it began. */
+        var quietMs: Int,
+    ) {
+        /** What the voice lock makes of it, with a lock. */
+        var ear: LockedEar.Sentence? = null
+        /** How much of the piece being spoken was in its last transcript, in samples, with a lock that ignores others. */
+        var sent = 0
+        /** Something of it was heard. Until then it may be nobody the user wants heard. */
+        var known = false
+        /**
+         * Only the saved voice is to be heard, and of a part of it nobody can say whose it was. All of it is dropped then:
+         * what is left could say something else, without a "but don't send it" at its end.
+         */
+        var unsure = false
+        /** What the lock made of it: of the last part that was heard, or of the first where none was. */
+        var verdict: Verdict? = null
         val pieces = mutableListOf<String>()
         /** The last transcript of the piece being spoken. */
         var heard = ""
@@ -89,7 +114,7 @@ internal class VoiceHost(
         /** Tells an answer for the piece at hand from one for a piece that is finished. */
         var asked = 0
 
-        fun soFar() = pieces.fold("", SpeechText::join)
+        fun soFar() = if (unsure) "" else pieces.fold("", SpeechText::join)
         fun hasVoice() = pitchedMs >= VoiceLimits.MIN_VOICE_MS && pitchedMs >= loudMs * VoiceLimits.MIN_VOICE_SHARE
         fun clip() = SpeechText.Clip(voicedMs / 1000.0, peak < QUIET_DB)
         fun drop() {
@@ -105,6 +130,8 @@ internal class VoiceHost(
     private val languages = languages.toMutableSet()
     private val detector = VoiceDetector()
     private val before = ArrayDeque<FloatArray>()
+    /** How many frames [before] may still hold beyond [VoiceLimits.PREROLL_MS], since somebody else was speaking. */
+    private var spare = 0
     private val tail = Turns()
     private var onset = 0
     private var count = 0
@@ -127,6 +154,12 @@ internal class VoiceHost(
         sentence = null
         settling?.cancel()
         settling = null
+        locked?.close()
+    }
+
+    /** Everybody is heard until voice ends, with what is being said now. */
+    fun open() {
+        if (!over) locked?.open()
     }
 
     private fun end(why: String, reason: String?) {
@@ -147,7 +180,8 @@ internal class VoiceHost(
 
     private fun waiting(frame: FloatArray, heard: FrameHeard) {
         before += frame
-        if (before.size > VoiceLimits.PREROLL_MS / FRAME_MS) before.removeFirst()
+        while (before.size > VoiceLimits.PREROLL_MS / FRAME_MS + spare) before.removeFirst()
+        spare = max(0, spare - 1)
         onset = if (heard.pitched) onset + FRAME_MS else max(0, onset - FRAME_MS)
         quietMs += FRAME_MS
         countNoise(heard)
@@ -163,8 +197,11 @@ internal class VoiceHost(
         reportNoise()
         sound = Noises()
         count += 1
-        sentence = Sentence(count, before.toMutableList(), onset)
+        // After a sentence that somebody else talked over, more is held than what comes before a voice, and that is voice too.
+        val leadMs = min(before.size * FRAME_MS, VoiceLimits.PREROLL_MS)
+        sentence = Sentence(count, before.toMutableList(), onset, quietMs).also { it.ear = locked?.begin(count, it.frames, leadMs) }
         before.clear()
+        spare = 0
         onset = 0
         tell(Heard.Speech(true, count))
     }
@@ -185,15 +222,32 @@ internal class VoiceHost(
             peak = max(peak, heard.over)
         } else silentMs += FRAME_MS // a breath after the last word is silence too
         frames += frame
+        val ear = ear
+        ear?.grown(silentMs)
+        if (ms % SHUT_EVERY_MS == 0 && locked?.shuts(ear) == true) {
+            unsure = true
+            known = true // it was heard until now, so it was no silence
+            return finish(this)
+        }
         val endMs = if (SpeechText.endsSentence(this.heard)) VoiceLimits.END_AFTER_STOP_MS else VoiceLimits.END_MS
         when {
             silentMs >= endMs -> finish(this)
-            frames.size * FRAME_MS >= VoiceLimits.CUT_MS -> {
+            // A video that never pauses would hold the user's command back.
+            ear?.over == true -> finishUnder(this, ear.judgedTo)
+            // All of a sentence that is lost is dropped at its end, and that of a television has none.
+            frames.size * FRAME_MS >= VoiceLimits.CUT_MS -> if (ear != null && (ear.nobody || unsure && ms >= VoiceLimits.IDLE_MS)) finishUnder(this, ear.judgedTo) else {
                 finishPiece(this, last = false)
                 sinceMs = 0
             }
-            call == null && sinceMs >= Transcription.PARTIAL_EVERY_MS && fresh >= VoiceLimits.MIN_VOICE_MS && hasVoice() -> partial(this)
+            call == null && sinceMs >= Transcription.PARTIAL_EVERY_MS && more(this) && hasVoice() -> partial(this)
         }
+    }
+
+    /** Whether there is more to write down than last time. With a lock that is more of the voice it knows, not more sound. */
+    private fun more(sentence: Sentence): Boolean {
+        if (sentence.unsure) return false
+        val ear = sentence.ear?.takeIf { it.acts } ?: return sentence.fresh >= VoiceLimits.MIN_VOICE_MS
+        return ear.passed.sumOf { it.last - it.first + 1 } > sentence.sent
     }
 
     // ---- what was no speech ----
@@ -240,9 +294,11 @@ internal class VoiceHost(
         fresh = 0
         asked += 1
         val mine = asked
+        val passed = ear?.takeIf { it.acts }?.passed
+        sent = passed?.sumOf { it.last - it.first + 1 } ?: 0
         // An answer can come before the call is there to be kept, so it is told by its number.
         var answered = false
-        val sent = transcriber.ask(joined(frames), Transcription.PARTIAL_TIMEOUT_MS) { reply ->
+        val sent = transcriber.ask(joined(frames).only(passed), Transcription.PARTIAL_TIMEOUT_MS) { reply ->
             answered = true
             if (over || asked != mine) return@ask // finished or cut meanwhile
             call = null
@@ -289,22 +345,64 @@ internal class VoiceHost(
         val sound = soundOf(sentence)
         val place = sentence.pieces.size
         sentence.pieces += heard // until its own transcript is there
-        sentence.frames.clear()
+        sentence.frames = mutableListOf()
+        sentence.sent = 0
         sentence.heard = ""
         sentence.agreement = Agreement()
-        tail.add { done ->
-            if (over) return@add done()
-            settle(heard, clip, voice, again = true) { settled ->
-                sentence.pieces[place] = settled.text
-                if (last) {
-                    val reply = settled.reply
-                    tell(Heard.Final(sentence.n, sentence.soFar(), settled.failed,
-                        sound.copy(noSpeech = reply?.noSpeech, logprob = reply?.logprob, language = reply?.language, dropped = settled.dropped, writtenMs = clock() - from)))
-                    if (failures >= VoiceLimits.FAILURES) end("failing", settled.failed)
-                }
+        val closed = sentence.ear?.run { if (last) last(clip.size) else next(clip.size, sentence.frames) }
+        fun settled(settled: Settled, stopOnly: Boolean = false) {
+            sentence.pieces[place] = settled.text
+            if (!last) return
+            val reply = settled.reply
+            tell(Heard.Final(sentence.n, sentence.soFar(), settled.failed,
+                sound.copy(noSpeech = reply?.noSpeech, logprob = reply?.logprob, language = reply?.language, dropped = settled.dropped,
+                    verdict = sentence.verdict, writtenMs = clock() - from),
+                stopOnly = stopOnly))
+            if (failures >= VoiceLimits.FAILURES) end("failing", settled.failed)
+        }
+        fun write(verdict: Verdict?, done: () -> Unit) {
+            val mine = clip.only(verdict?.keep)
+            val part = if (mine.size == clip.size) voice else voice.copy(seconds = voice.seconds * mine.size / clip.size)
+            settle(heard, mine, part, again = true) {
+                settled(it, stopOnly = verdict?.heed == Heed.SHORT)
                 done()
             }
         }
+        tail.add { done ->
+            if (over) return@add done()
+            fun drop() {
+                // Somebody else's sentence is silence: a video does not keep the microphone open.
+                if (last && !sentence.known) quiet(sentence.quietMs + sentence.ms)
+                settled(Settled("", dropped = if (sentence.known && !sentence.unsure) null else OTHER_VOICE))
+                done()
+            }
+            if (sentence.unsure) {
+                if (last) explain(sentence)
+                return@add drop()
+            }
+            if (closed == null) return@add write(null, done)
+            closed.verdict { verdict ->
+                if (over) return@verdict done()
+                val heed = verdict.heed
+                if (heed == Heed.UNSURE) sentence.unsure = true
+                if (!heed.drops && heed != Heed.SHORT) sentence.known = true
+                if (sentence.verdict == null || !heed.drops || sentence.unsure) sentence.verdict = verdict
+                if (heed.drops) return@verdict drop()
+                if (last && !sentence.known) quiet(sentence.quietMs + sentence.ms)
+                write(verdict, done)
+            }
+        }
+    }
+
+    /** Nothing comes of all that was said because a part of it could not be judged, and the pill says so now that it is over. */
+    private fun explain(done: Sentence) {
+        if (done.unsure && done.verdict?.heed == Heed.UNSURE) done.ear?.dropped()
+    }
+
+    /** For [ms] nobody spoke whom the user wants heard. The next sentence may have begun before that was known. */
+    private fun quiet(ms: Int) {
+        val now = sentence
+        if (now != null) now.quietMs += ms else quietMs += ms
     }
 
     private fun finish(done: Sentence) {
@@ -313,23 +411,59 @@ internal class VoiceHost(
         tell(Heard.Speech(false, done.n))
         if (done.hasVoice()) return finishPiece(done, last = true)
         done.drop()
+        done.ear?.drop()
         val sound = soundOf(done).copy(dropped = "no_voice")
         // What was agreed on in earlier pieces, if anything, is still a sentence.
         tail.add { next ->
-            if (!over) tell(Heard.Final(done.n, done.soFar(), null, sound))
+            if (!over) {
+                // A cough in front of a television does not keep the microphone open either.
+                if (done.ear != null && !done.known) quiet(done.quietMs + done.ms)
+                explain(done)
+                tell(Heard.Final(done.n, done.soFar(), null, sound.copy(verdict = done.verdict)))
+            }
             next()
         }
+    }
+
+    /**
+     * Ends a sentence that somebody else talks over, [judged] samples into the piece at hand: up to there it is known who
+     * spoke. The user may just have begun the next one, so the last of the sound is kept for it, and what is not judged
+     * yet is that one's alone.
+     */
+    private fun finishUnder(done: Sentence, judged: Int) {
+        val frames = done.frames.takeLast(LockLimits.PIECE / FRAME_SAMPLES)
+        done.frames.subList(judged / FRAME_SAMPLES, done.frames.size).clear()
+        done.silentMs = 0
+        finish(done)
+        before += frames
+        spare = max(0, before.size - VoiceLimits.PREROLL_MS / FRAME_MS)
     }
 
     private fun soundOf(sentence: Sentence) =
         Sound(sentence.ms, sentence.loudMs, sentence.pitchedMs, sentence.peak.roundToInt(), room.roundToInt())
 
-    private companion object {
+    companion object {
+        /** Why a sentence has no words: it was not the voice the lock knows, or nobody could say whether it was. */
+        const val OTHER_VOICE = "other_voice"
+        /** So often it is asked whether Settings still let whoever speaks be heard. */
+        private const val SHUT_EVERY_MS = 500
         /** Barely above the room. */
-        const val QUIET_DB = 15
-        val PASSING = setOf("timeout", "network", "unavailable")
+        private const val QUIET_DB = 15
+        private val PASSING = setOf("timeout", "network", "unavailable")
 
-        fun joined(frames: List<FloatArray>): FloatArray {
+        /** What of a sound is in [ranges], or all of it without any. */
+        private fun FloatArray.only(ranges: List<IntRange>?): FloatArray {
+            if (ranges == null || ranges.singleOrNull() == indices) return this
+            val some = FloatArray(ranges.sumOf { it.last - it.first + 1 })
+            var at = 0
+            for (range in ranges) {
+                copyInto(some, at, range.first, range.last + 1)
+                at += range.last - range.first + 1
+            }
+            return some
+        }
+
+        private fun joined(frames: List<FloatArray>): FloatArray {
             val all = FloatArray(frames.sumOf { it.size })
             var at = 0
             for (frame in frames) {

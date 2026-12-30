@@ -34,6 +34,8 @@ Each screen is an editable `.dc.html` file. `canvas.json` holds the layout. Link
 - While autopilot runs, the notification says "Autopilot on" and its waveform button is Stop.
 - One Stop ends both the task and the voice. After a task finishes, it keeps listening until Stop.
 - There is no text input, steer, history or settings on the pill.
+- Not in the design, agreed with the owner on 2026-12-30: while voice listens only to whoever started it, the open pill has one more row, "Listen to everyone". With a saved voice it has not: one tap would let everybody in. It lies on the side the pill grows to, and holds until voice ends.
+- Not in the design either (owner, 2026-12-30): for a voice FSB does not know, the pill looks as if nobody spoke. No words, no notice, and the bars keep still. Once it knows a voice, the bars and the words of its owner wait until about a second and a half of the sentence is judged. "Can't tell voices apart" stands where "Listening…" would when the lock cannot do its work.
 - The pill follows the app's existing "Pill position" setting (default: Top) and can be dragged to either edge. At the top, it hides while the notifications are open.
 
 ## Not designed yet

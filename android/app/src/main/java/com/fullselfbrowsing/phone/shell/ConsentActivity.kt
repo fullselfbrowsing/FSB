@@ -372,6 +372,15 @@ class ConsentActivity : ComponentActivity() {
         VaultLock.cameBack(SystemClock.elapsedRealtime())
     }
 
+    /**
+     * The agent notification again. Android drops what FSB posts before it may show notifications, and tells nobody once
+     * it may: with voice ready before that was answered, nothing else would post it, and the waveform would never come.
+     */
+    override fun onResume() {
+        super.onResume()
+        PhoneAccessibilityService.active?.refreshNotification()
+    }
+
     /** A touch or a key in this window. The service adds what a dialog's window or the keyboard takes. */
     override fun onUserInteraction() {
         super.onUserInteraction()

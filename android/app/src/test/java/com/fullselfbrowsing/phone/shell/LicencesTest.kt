@@ -154,7 +154,7 @@ class LicencesTest {
     fun theIndirectAndBundledLibrariesAreNamed() {
         val names = OpenSourceLicences.all(false).map { it.name }
         for (wanted in listOf("Okio", "kotlinx.coroutines", "Kotlin standard library", "AndroidX", "Google Play services",
-            "RE2/J", "ML Kit", "kotpass", "Bouncy Castle", "Apache Commons Lang 3", "Kotlin Xml Builder", "Poppins")) {
+            "RE2/J", "ML Kit", "LiteRT", "ReDimNet", "kotpass", "Bouncy Castle", "Apache Commons Lang 3", "Kotlin Xml Builder", "Poppins")) {
             assertTrue("$wanted in $names", names.any { it.contains(wanted) })
         }
         val kotpass = OpenSourceLicences.all(false).single { it.name == "kotpass" }

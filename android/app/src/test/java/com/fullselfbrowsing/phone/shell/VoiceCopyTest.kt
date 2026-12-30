@@ -17,6 +17,8 @@ class VoiceCopyTest {
         assertEquals("Got it", VoiceCopy.of(Line.Took(" ")))
         assertEquals("Stopped", VoiceCopy.of(Line.Stopped))
         assertEquals("Done", VoiceCopy.of(Line.Done))
+        assertEquals("Can’t tell voices apart", VoiceCopy.of(Line.Unlocked))
+        assertEquals("Listen to everyone", VoiceCopy.EVERYONE)
     }
 
     @Test

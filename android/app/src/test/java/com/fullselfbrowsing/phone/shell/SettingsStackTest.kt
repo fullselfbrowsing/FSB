@@ -19,6 +19,7 @@ import com.fullselfbrowsing.phone.shell.SettingsRoute.Replay
 import com.fullselfbrowsing.phone.shell.SettingsRoute.Terminal
 import com.fullselfbrowsing.phone.shell.SettingsRoute.Trial
 import com.fullselfbrowsing.phone.shell.SettingsRoute.Updates
+import com.fullselfbrowsing.phone.shell.SettingsRoute.YourVoice
 import com.fullselfbrowsing.phone.shell.SettingsStack.dropped
 import com.fullselfbrowsing.phone.shell.SettingsStack.home
 import com.fullselfbrowsing.phone.shell.SettingsStack.pop
@@ -29,11 +30,11 @@ import org.junit.Test
 
 /** The Settings page stack (D-29): its keys, its push and pop rules, and its saver. */
 class SettingsStackTest {
-    private val pages = listOf(Home, Terminal, Appearance, Language, Agent, Trial, OpenRouter, ChatModel, VoiceModel, PriceAs, Replay, Privacy,
-        Updates, Developer, Help, Legal, Licences)
+    private val pages = listOf(Home, Terminal, Appearance, Language, Agent, Trial, OpenRouter, ChatModel, VoiceModel, YourVoice, PriceAs, Replay,
+        Privacy, Updates, Developer, Help, Legal, Licences)
 
     @Test fun everyRouteKeyComesBack() {
-        assertEquals(17, pages.size)
+        assertEquals(18, pages.size)
         assertEquals("of() knows every page", pages, SettingsRoute.PAGES)
         for (route in pages) {
             assertEquals("each page's key is its own name", route.toString(), route.key)

@@ -24,6 +24,8 @@ internal interface VoiceTouches {
     /** A finger is on the pill, which is no hand on the phone. */
     fun touched()
     fun stop()
+    /** Everybody is to be heard until voice ends. */
+    fun everyone()
     /** The user is done with the answer on the pill. */
     fun read()
 }
@@ -89,7 +91,7 @@ internal class VoicePill(context: Context, private val touches: VoiceTouches) : 
         if (!painter.up) pillClock.start(frameTime)
         painter.lag = pillClock.lag
         painter.resize(screen(), pillClock.at(frameTime))
-        painter.apply(VoiceLine(shown, VoiceCopy.of(shown.line)), at, pillClock.at(frameTime), !ValueAnimator.areAnimatorsEnabled())
+        painter.apply(VoiceLine(shown, VoiceCopy.of(shown.line), VoiceCopy.EVERYONE), at, pillClock.at(frameTime), !ValueAnimator.areAnimatorsEnabled())
     }
 
     fun touch(event: MotionEvent): Boolean {
@@ -123,6 +125,7 @@ internal class VoicePill(context: Context, private val touches: VoiceTouches) : 
     private fun did(tap: VoicePillPainter.Tap) {
         when (tap) {
             VoicePillPainter.Tap.STOP -> touches.stop()
+            VoicePillPainter.Tap.EVERYONE -> touches.everyone()
             VoicePillPainter.Tap.FOLDED -> touches.read()
             VoicePillPainter.Tap.OPENED, VoicePillPainter.Tap.NONE -> Unit
         }
@@ -136,6 +139,7 @@ internal class VoicePill(context: Context, private val touches: VoiceTouches) : 
         info.isClickable = true
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
         if (painter.open) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.voice_pill_fold, VoiceCopy.FOLD))
+        if (face?.locked == true) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.voice_pill_everyone, VoiceCopy.EVERYONE))
     }
 
     fun perform(action: Int, arguments: Bundle?): Boolean {
@@ -146,6 +150,11 @@ internal class VoicePill(context: Context, private val touches: VoiceTouches) : 
                 if (painter.open) touches.stop() else painter.fold(true, now)
             }
             R.id.voice_pill_fold -> painter.fold(false, now)
+            R.id.voice_pill_everyone -> {
+                touches.touched()
+                painter.fold(false, now)
+                touches.everyone()
+            }
             else -> return false
         }
         return true

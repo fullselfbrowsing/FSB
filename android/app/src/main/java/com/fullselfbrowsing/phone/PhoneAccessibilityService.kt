@@ -19,6 +19,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
@@ -133,6 +134,7 @@ import com.fullselfbrowsing.phone.vault.VaultForeground
 import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.voice.Used
+import com.fullselfbrowsing.phone.voice.VoiceRecording
 import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
@@ -653,6 +655,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         badge.voiceTouches = object : VoiceTouches {
             override fun touched() = pillTouches.touched(SystemClock.uptimeMillis())
             override fun stop() = voice.stop()
+            override fun everyone() = voice.everyone()
             override fun read() = voice.read()
         }
         notifier = AgentNotifier(this, badge) { bridge.lease.heldByTerminal(SystemClock.elapsedRealtime()) > 0 }
@@ -887,8 +890,22 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
 
         override fun changed() = refreshNotification()
-        override fun show(face: VoiceFace?) = badge.voice(face)
-        override fun log(line: String) = debugLog.event("voice", line)
+        override fun show(face: VoiceFace?) {
+            badge.voice(face)
+            if (!BuildConfig.VOICE_TEST) return
+            val now = "pill " + (face?.run { "look=$look line=${line.javaClass.simpleName} moves=$heard locked=$locked" } ?: "gone")
+            if (now != shown) tested(now)
+            shown = now
+        }
+        override fun log(line: String) {
+            debugLog.event("voice", line)
+            tested(line)
+        }
+        private var shown = ""
+        /** The build that tries the voice lock (issue 250) says over USB too whom it heard and what the pill showed. No word is in it. */
+        private fun tested(line: String) {
+            if (BuildConfig.VOICE_TEST) Log.i("fsb-voice", line)
+        }
 
         override fun used(what: Used) {
             UsageMeter.current?.voiceReply(what.input.toLong(), what.output.toLong(), what.usd)
@@ -1000,8 +1017,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             val app = foregroundInfo().packageName
             // The Vault tab's own prompts are the vault's only prompts: its unlock, the switch, the one-time update,
             // the legacy move, and an operation on a vault not yet updated. A fill opens none. Over the tab, which
-            // already refuses the agent, a touch on systemui does not pause it only while one of them is open.
-            val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == "com.android.systemui"
+            // already refuses the agent, a touch on systemui does not pause it only while one of them is open. The one
+            // before a change of whom voice listens to is over FSB's own page too (confirmOwner).
+            val tabPrompt = VaultSurface.prompting && (VaultSurface.visible || ConsentActivity.showing) && app == "com.android.systemui"
             // The approval sheet stays exempt until its window is gone: gateVisible drops when the owner answers, and
             // a further tap on Fill card while the sheet leaves must not pause the agent and drop the fill (review WR-01).
             val localApproval = app == packageName &&
@@ -2032,7 +2050,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val held = vaultHolds || gateVisible || ConfirmationActivity.isShowing() || approvedAction != null ||
             capabilities.busy || ReplyGrantActivity.isShowing() ||
             ConsentActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission ||
-            protectedSession.ownScreenShowing
+            protectedSession.ownScreenShowing || VoiceRecording.on
         // The onboarding is FSB's own screen and not the panel, so while it shows the agent's calls are refused (D-20).
         // Who asked the voice autopilot for a task has left the panel by asking: it need not be left alone first.
         val quietMs = if (bridge.localOpen) Long.MAX_VALUE else ConsentActivity.quietMs
@@ -2045,7 +2063,9 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun deviceUiVisible(): Boolean =
         vaultSurfaceProtected() || ReplyGrantActivity.isShowing() || ConsentActivity.showing ||
             ConsentActivity.awaitingCameraPermission ||
-            ConsentActivity.awaitingNotificationPermission || protectedSession.ownScreenShowing
+            ConsentActivity.awaitingNotificationPermission || protectedSession.ownScreenShowing ||
+            // The phone's own page for its PIN stands in front of FSB's app then, and not over it.
+            VaultSurface.prompting || VoiceRecording.on
 
     /** Why the agent gets nothing of the screen in [nodes], or null. A clear attack in its text also stops the agent. */
     internal fun screenRefusal(nodes: List<UiNode> = readWindows().nodes): String? {

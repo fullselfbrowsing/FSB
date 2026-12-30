@@ -68,6 +68,7 @@ The pins are deliberate. Change one only as its own change, with a reason.
 | AndroidX biometric | 1.1.0 | |
 | AndroidX core-ktx | 1.19.1 | |
 | kotpass | 0.13.0 | Reads and writes the vault's KDBX file |
+| LiteRT | 1.4.2 | Runs the voice lock's model (owner, 2026-12-30, #250). 2.5.0 is built with Kotlin 2.4, which the app's Kotlin cannot read |
 | JUnit | 4.13.2 | |
 
 Ask the owner before adding a library. The reasons behind each pin, and what was turned down, are in [`.planning/research/STACK.md`](.planning/research/STACK.md).

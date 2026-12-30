@@ -16,4 +16,5 @@
     <exclude domain="sharedpref" path="phone-telemetry.xml" />
     <exclude domain="sharedpref" path="phone-update.xml" />
     <exclude domain="sharedpref" path="openrouter.xml" />
+    <exclude domain="sharedpref" path="voice-lock.xml" />
 </full-backup-content>
