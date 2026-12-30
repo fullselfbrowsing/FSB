@@ -373,3 +373,51 @@ test('S6 says whether the key is the same after scroll and return', () => {
   assert.equal(table(render([])).S6.answer, 'Not checked');
   assert.equal(table(render([keys({ key_after: keyOf(changed) })])).S6.answer, 'Not checked', 'a key that does not fit its inputs is an answer');
 });
+
+/** Fifty switches round the eight cases, as `switch_series` counts them. */
+const CASES = ['fixture', 'safari', 'settings', 'home', 'app_switcher', 'system_alert', 'share_sheet', 'unknown_app'];
+const SWITCHES = {
+  times: 50, right: 50, route: 'private', max_ms: 812.4, left_clean: true,
+  cases: Object.fromEntries(CASES.map((name, place) => [name, { right: place < 2 ? 7 : 6, times: place < 2 ? 7 : 6 }])),
+};
+const s16 = (cmd, part, value, more = {}) => buildLine(answer({ cmd, value, ...more }), { labels: COUNTING_LABELS, row: 'S16', part });
+const switches = (value = {}, more = {}) => s16('switch_series', 'switch_series', { ...SWITCHES, ...value }, more);
+
+test('S16 shows how often the front app was right, by case, and by which call', () => {
+  const right = table(render([switches()])).S16.answer;
+  assert.match(right, /switch_series: right 50 of 50 by the private call, the slowest after 812 ms: fixture 7 of 7, safari 7 of 7, settings 6 of 6, home 6 of 6, app_switcher 6 of 6, system_alert 6 of 6, share_sheet 6 of 6, unknown_app 6 of 6/);
+  assert.doesNotMatch(right, /clean/);
+  const cases = { ...SWITCHES.cases, unknown_app: { right: 0, times: 6 } };
+  const wrong = table(render([switches({ right: 44, route: 'public_scan', cases, left_clean: false })])).S16.answer;
+  assert.match(wrong, /right 44 of 50 by the public_scan call.*unknown_app 0 of 6, the screen was not left clean/);
+  assert.equal(table(render([])).S16.answer, 'Not checked');
+  assert.equal(table(render([buildLine(answer({ cmd: 'switch_series', value: SWITCHES, evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS, row: 'S16', part: 'switch_series' })])).S16.answer, 'Not checked');
+});
+
+test('S16 shows the cost of a scan over 50, 200 and 500 ids, each on its own', () => {
+  const cost = (ids, make, scan, rseq) => s16('probe_cost', 'probe_cost', { ids, make_ms: make, scan_ms: scan }, { rseq });
+  const { answer: given } = table(render([cost(50, 135, 0.3, 5), cost(200, 622.2, 0.21, 6), cost(500, 2279, 0.4, 7), cost(50, 140, 0.35, 8)])).S16;
+  assert.match(given, /50 ids: 140 ms to make them, 0.35 ms to scan/);
+  assert.match(given, /200 ids: 622 ms to make them, 0.21 ms to scan/);
+  assert.match(given, /500 ids: 2279 ms to make them, 0.4 ms to scan/);
+  assert.doesNotMatch(given, /135/);
+  assert.match(given, /Not checked: front_app, switch_series, launch_app, app_list/);
+});
+
+test('S16 shows both launch calls, both ways to ask, and the list of apps', () => {
+  const lines = [
+    s16('launch_app', 'launch_app', { app: 'settings', route: 'public', opened: true, open_ms: 1201.7 }, { rseq: 1 }),
+    s16('launch_app', 'launch_app', { app: 'settings', route: 'private', opened: false }, { rseq: 2, detail: 'FBSOpenApplicationServiceErrorDomain:4' }),
+    s16('front_app', 'front_app', { route: 'private', expect: 'settings', matches: true, reported_key: 'settings', ms_to_first_correct: 104, polls: 2 }, { rseq: 3 }),
+    s16('front_app', 'front_app', { route: 'public_scan', expect: 'settings', matches: false, reported_key: 'springboard', polls: 30 }, { rseq: 4 }),
+    s16('app_list_probe', 'app_list', { listed: 160, known_listed: 7 }, { rseq: 5 }),
+  ];
+  const { answer: given } = table(render(lines)).S16;
+  assert.match(given, /launch_app: settings opened by the public call after 1202 ms/);
+  assert.match(given, /launch_app: settings not opened by the private call, FBSOpenApplicationServiceErrorDomain:4/);
+  assert.match(given, /front_app: settings expected, right by the private call after 104 ms/);
+  assert.match(given, /front_app: settings expected, wrong by the public_scan call, which gave springboard/);
+  assert.match(given, /app_list: 160 apps listed, 7 of the known ones among them/);
+  const none = s16('app_list_probe', 'app_list', {}, { status: 'no_call_found', detail: 'see_devicectl_device_info_apps' });
+  assert.match(table(render([none])).S16.answer, /app_list: no call found, see_devicectl_device_info_apps/);
+});

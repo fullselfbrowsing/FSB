@@ -270,6 +270,17 @@ test('a content key is sixteen hex digits', () => {
   }
 });
 
+test('an app is known by its key, and no bundle id goes under any key of a value', () => {
+  const words = { app: ['settings', 'owner_game'], expect: ['safari', 'fixture', 'springboard'], reported_key: ['mail', 'fixture', 'springboard', 'other', 'several', 'none'] };
+  for (const [key, allowed] of Object.entries(words)) {
+    for (const word of allowed) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+    for (const text of ['com.apple.Preferences', 'Settings', 'files', 'other app', '']) rejected(changed(countingLine(), 'value', { [key]: text }), `${key}: ${text}`);
+  }
+  for (const key of VALUE_STRING_KEYS) rejected(changed(countingLine(), 'value', { [key]: 'com.apple.Preferences' }), key);
+  rejected(changed(countingLine(), 'value', { cases: { 'com.apple.Preferences': { right: 1, times: 1 } } }), 'a bundle id as a key');
+  rejected(changed(countingLine(), 'value', { apps: { settings: 'com.apple.Preferences' } }), 'the map of set_apps');
+});
+
 test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {
   for (const number of [NaN, Infinity, -Infinity]) {
     rejected(changed(countingLine(), 'value.landed', number), `landed ${number}`);

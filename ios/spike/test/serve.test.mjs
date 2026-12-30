@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
-import { APP_KEYS, COMMANDS } from '../harness/rows.mjs';
+import { APPLE_APPS, APP_KEYS, COMMANDS } from '../harness/rows.mjs';
 import { DEFAULTS, pidFileOf, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
@@ -1020,4 +1020,17 @@ test('a port that is taken for the pages ends serve before a runner can come', a
     assert.ok(!existsSync(options.pidFile));
     await assert.rejects(serve({ ...options, pagesPort: 7226 }), { name: 'UsageError' });
   });
+});
+
+test('serve adds the ids of the seven Apple apps to every set_apps step, and no line holds an id', async (t) => {
+  assert.deepEqual(Object.keys(APPLE_APPS), APP_KEYS.slice(0, 7));
+  const own = { owner_game: 'com.example.game' };
+  const script = [ICON, { cmd: 'set_apps' }, { cmd: 'set_apps', args: { apps: own } }, { cmd: 'evidence' }];
+  const sitting = await startSitting(t, { script });
+  const runner = sitting.runner({ answers: { set_apps: ({ args }) => ({ value: { count: Object.keys(args.apps).length } }) } });
+  await runner.dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(runner.received.map(({ args }) => args), [{ apps: APPLE_APPS }, { apps: { ...APPLE_APPS, ...own } }, {}]);
+  assert.deepEqual(sitting.lines().filter(({ cmd }) => cmd === 'set_apps').map(({ value }) => value), [{ count: 7 }, { count: 8 }]);
+  assert.doesNotMatch(readFileSync(sitting.options.results, 'utf8'), /com\.[a-z]/i);
 });
