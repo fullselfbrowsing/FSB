@@ -15,6 +15,8 @@ struct FixtureApp: App {
                 case "eager": EagerScreen()
                 case "recycled": RecycledScreen()
                 case "web": WebScreen()
+                case "gestures": GestureScreen()
+                case "fields": FieldsScreen()
                 default: TapScreen()
                 }
             }
@@ -25,9 +27,11 @@ struct FixtureApp: App {
     }
 }
 
-/// A UIKit button, how many times it was pressed, and two buttons that bring something of the system forward.
+/// A UIKit button and a row of a SwiftUI list, each with how often it was pressed, and two buttons that bring something of
+/// the system forward.
 struct TapScreen: View {
     @State private var taps = 0
+    @State private var rowTaps = 0
     @Environment(\.webAuthenticationSession) private var signIn
 
     var body: some View {
@@ -43,6 +47,13 @@ struct TapScreen: View {
             .accessibilityIdentifier("askSystemAlert")
             ShareLink("Share", item: "Spike share")
                 .accessibilityIdentifier("shareButton")
+            Text("\(rowTaps)")
+                .accessibilityIdentifier("rowTapCount")
+            List {
+                Button("Row") { rowTaps += 1 }
+                    .accessibilityIdentifier("swiftuiRow")
+            }
+            .frame(height: 120)
         }
     }
 }

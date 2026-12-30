@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { brokenIn, counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
-import { COMMANDS, ROWS } from './rows.mjs';
+import { COMMANDS, GESTURES, ROWS, S7_BAR } from './rows.mjs';
 
 const spike = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NOT_CHECKED = 'Not checked';
@@ -116,6 +116,10 @@ function detailsOf({ parts, last, others, words }) {
   return [...named, ...last.filter((line) => !parts.some(({ part }) => part === line.part)).map(shownBy)];
 }
 
+/** A line of a table with so many cells, and the lines at its head. */
+const tableLine = (cells, width) => `| ${[...cells, ...Array(width - cells.length).fill('')].map(cell).join(' | ')} |`;
+const tableHead = (names) => [tableLine(names, names.length), `|${'---|'.repeat(names.length)}`];
+
 /** The four ways in which S4 reads a tree. A read with no depth is a whole one. */
 const READS = [['public', undefined], ['private', undefined], ['private', 12], ['private', 4]];
 const isRead = (line, [mode, depth]) => line.value.mode === mode && line.value.max_depth === depth;
@@ -138,7 +142,7 @@ function readsAnswer(context) {
 /** S4's table: a line for each app, call and depth, and the fixture's big screen in a block of its own. */
 function readsTable({ parts, last }) {
   const head = ['Call', 'Depth', 'Reads', 'Median', '90th percentile', 'Nodes', 'Depth seen', 'Bytes', 'Projected tokens (estimate)'];
-  const line = (cells) => `| ${[...cells, ...Array(head.length + 1 - cells.length).fill('')].map(cell).join(' | ')} |`;
+  const line = (cells) => tableLine(cells, head.length + 1);
   const lines = ({ part }) => {
     const reads = last.filter((read) => read.part === part);
     if (reads.length === 0 && part !== 'eager') return line([part, NOT_CHECKED]);
@@ -151,7 +155,7 @@ function readsTable({ parts, last }) {
       return line([...name, times.length, ms(median(times)), ms(percentile90(times)), nodes, depth, bytes ?? 'not told', tokens]);
     });
   };
-  const table = (name, those) => [`| ${[name, ...head].join(' | ')} |`, `|${'---|'.repeat(head.length + 1)}`, ...those.flatMap(lines)];
+  const table = (name, those) => [...tableHead([name, ...head]), ...those.flatMap(lines)];
   return [
     ...table('App', parts.filter(({ part }) => part !== 'eager')),
     '',
@@ -188,6 +192,60 @@ function stableKey({ row, same_key: isSame, key_before: before, key_after: after
   return `${isSame ? 'yes' : 'no'}, row ${row} has the key ${before} before and ${isSame ? '' : `${after} `}after`;
 }
 
+const byCall = (gesture, route) => `${gesture} by the ${route} call`;
+const isSeries = (line) => line.cmd === 'act_series' && isOfItsRow(line);
+
+/** What each S7 command found out, by its name. */
+const ACTED = {
+  act_series: ({ gesture, target, route, landed, times }) => `${gesture} on ${target} by the ${route} call: landed ${landed} of ${times}`,
+};
+
+/**
+ * The pairs of one gesture and one route that reach the bar on every target (D-21), or null when no pair was counted on all
+ * of them. Two pairs that share the targets are no tap path, and a call that is not there has no count.
+ */
+export function tapPaths(lines, bar = S7_BAR) {
+  const counts = lines.filter((line) => isSeries(line) && line.status === 'value');
+  const pairs = Object.entries(GESTURES).flatMap(([gesture, { routes }]) => routes.map((route) => ({ name: byCall(gesture, route), gesture, route })));
+  const whole = pairs.map(({ name, gesture, route }) => ({
+    name,
+    counts: bar.targets.map((target) => counts.findLast(({ value }) => value.gesture === gesture && value.route === route && value.target === target)),
+  })).filter((pair) => !pair.counts.includes(undefined));
+  if (whole.length === 0) return null;
+  return whole.filter((pair) => pair.counts.every(({ value }) => value.times === bar.times && value.landed >= bar.landed)).map(({ name }) => name);
+}
+
+function tapPathLine(lines) {
+  const met = tapPaths(lines);
+  const words = met === null ? NOT_CHECKED : met.length === 0 ? 'no' : `yes, ${met.join(' and ')}`;
+  return `one tap path, ${S7_BAR.landed} of ${S7_BAR.times} on all four targets: ${words}`;
+}
+
+function actsAnswer(context) {
+  const { last, words } = context;
+  if (last.length === 0) return NOT_CHECKED;
+  return withMissing([tapPathLine(last), ...last.map((line) => (isSeries(line) && line.status === 'value' ? said(line, words) : `${partOf(line)}: ${said(line, words)}`))], context);
+}
+
+/** S7's table: a line for each gesture, target and call. Whatever else stands under the row comes below it. */
+function actsTable({ last, words }) {
+  const head = ['Gesture', 'Target', 'Call', 'Landed', 'Mean', 'Slowest', 'Slowest proof'];
+  const cells = Object.entries(GESTURES).flatMap(([gesture, { targets, routes }]) => targets.flatMap((target) => routes.map((route) => {
+    const line = last.findLast((one) => isSeries(one) && one.value.gesture === gesture && one.value.target === target && one.value.route === route);
+    if (!line) return [gesture, target, route, NOT_CHECKED];
+    if (line.status !== 'value') return [gesture, target, route, said({ ...line, value: {} })];
+    const { landed, times, mean_ms: mean, max_ms: slowest, max_proof_ms: proof } = line.value;
+    return [gesture, target, route, `${landed} of ${times}`, ...[mean, slowest, proof].map((time) => (time === undefined || time === null ? 'not told' : ms(time)))];
+  })));
+  return [
+    ...tableHead(head),
+    ...cells.map((line) => tableLine(line, head.length)),
+    '',
+    `- ${tapPathLine(last)}`,
+    ...last.filter((line) => !isSeries(line)).map((line) => `- ${partOf(line)}: ${cell(said(line, words))} (${evidenceOf(line)})`),
+  ];
+}
+
 /** What each S16 command found out, by its name. */
 const FRONT_APP = {
   front_app: ({ expect: wanted, route, matches, ms_to_first_correct: after, reported_key: given }) => (
@@ -212,6 +270,12 @@ const CELLS = {
   S4: { asks: ({ mode, max_depth: depth }) => [mode, depth], answer: readsAnswer, details: readsTable },
   S5: { words: webContent },
   S6: { words: stableKey },
+  S7: {
+    asks: ({ gesture, target, route }) => [gesture, target, route],
+    words: (value, { cmd }) => ACTED[cmd](value),
+    answer: actsAnswer,
+    details: actsTable,
+  },
   S9: {
     asks: ({ encoding }) => encoding,
     words: (value) => `${screenshot(value)}, ${round(median(value.bytes))} bytes, screen ${value.screen}, private call ${value.encoded_call}${

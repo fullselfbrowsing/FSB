@@ -31,6 +31,10 @@ enum Rule: Sendable {
     /// One that may be missing. The value takes its place, if there is one.
     indirect case optional(Rule, Value? = nil)
 
+    static func word<Word: CaseIterable & RawRepresentable<String>>(of list: Word.Type) -> Rule {
+        .oneOf(list.allCases.map(\.rawValue))
+    }
+
     func allows(_ value: Value) -> Bool {
         switch (self, value) {
         case let (.oneOf(words), .text(word)): words.contains(word)
@@ -50,11 +54,45 @@ enum Rule: Sendable {
 }
 
 /// The screens of the fixture.
-private let screens = ["tap", "eager", "recycled", "web"]
+private let screens = ["tap", "eager", "recycled", "web", "gestures", "fields"]
 /// The apps that a command may name (D-31). No command holds a bundle id, except `set_apps`.
 private let appKeys = [
     "settings", "messages", "mail", "maps", "appstore", "photos", "safari", "owner_swiftui", "owner_crossplatform", "owner_game",
 ]
+
+/// The gestures of S7. Each has targets and routes of its own, and `act_series` refuses any other pair.
+enum Gesture: String, CaseIterable, Sendable {
+    case tap_element, tap_point, long_press, swipe, drag, home, app_switcher, open_link
+
+    var targets: [Target] {
+        switch self {
+        case .tap_element, .tap_point: [.uikit_button, .swiftui_row, .safari_link, .keyboard_key]
+        case .long_press: [.long_press_target]
+        case .swipe: [.swipe_target]
+        case .drag: [.drop_zone]
+        case .home, .app_switcher: [.springboard]
+        case .open_link: [.safari_page]
+        }
+    }
+
+    var routes: [Route] { [.public] }
+}
+
+/// What a gesture is made on, or brings to the front.
+enum Target: String, CaseIterable, Sendable {
+    case uikit_button, swiftui_row, safari_link, keyboard_key, long_press_target, swipe_target, drop_zone, springboard, safari_page
+}
+
+/// By Apple's published calls, or by one that only its own tools use.
+enum Route: String, CaseIterable, Sendable {
+    case `public`, `private`
+}
+
+/// The fields of the screen `fields`.
+enum FieldKind: String, CaseIterable, Sendable {
+    case plain, multi
+}
+
 /// The trees that may be read.
 private let readTargets = screens.map { "fixture:\($0)" } + appKeys.map { "app:\($0)" }
 
@@ -85,10 +123,10 @@ extension CommandName {
         .app_list_probe: [:],
         .probe_cost: ["ids": .number([50, 200, 500])],
         .act_series: [
-            "gesture": .oneOf(["tap_element"]),
-            "target": .oneOf(["uikit_button"]),
-            "times": .whole(1...50),
-            "route": .oneOf(["public"]),
+            "gesture": .word(of: Gesture.self),
+            "target": .word(of: Target.self),
+            "times": .optional(.whole(1...50), .number(20)),
+            "route": .word(of: Route.self),
         ],
         .fail_on_purpose: [:],
         .sleep: ["seconds": .whole(1...600)],

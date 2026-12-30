@@ -14,6 +14,24 @@ export const APPLE_APPS = {
   safari: 'com.apple.mobilesafari',
 };
 
+/** The four targets of a tap (D-21). */
+const TAP_TARGETS = ['uikit_button', 'swiftui_row', 'safari_link', 'keyboard_key'];
+
+/** The gestures of `act_series`, each with its targets and the calls that make it. Commands.swift holds the same lists. */
+export const GESTURES = {
+  tap_element: { targets: TAP_TARGETS, routes: ['public'] },
+  tap_point: { targets: TAP_TARGETS, routes: ['public'] },
+  long_press: { targets: ['long_press_target'], routes: ['public'] },
+  swipe: { targets: ['swipe_target'], routes: ['public'] },
+  drag: { targets: ['drop_zone'], routes: ['public'] },
+  home: { targets: ['springboard'], routes: ['public'] },
+  app_switcher: { targets: ['springboard'], routes: ['public'] },
+  open_link: { targets: ['safari_page'], routes: ['public'] },
+};
+
+/** What one pair of gesture and route must reach on every target, unless the owner changes it (D-21). */
+export const S7_BAR = { landed: 20, times: 20, targets: TAP_TARGETS };
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 
@@ -63,7 +81,7 @@ export const ROWS = [
     id: 'S7',
     requirement: 'DT-S07',
     question: 'The success count out of 20 for tap by element, tap by point, long press, swipe, drag, Home, the app switcher and opening a link, and whether a path of several points and the other `press_key` keys work.',
-    parts: [],
+    parts: runner(...Object.keys(GESTURES)),
   },
   {
     id: 'S8',

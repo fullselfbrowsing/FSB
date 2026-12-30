@@ -32,6 +32,7 @@ private struct Switch {
 }
 
 let springboardID = "com.apple.springboard"
+let safariID = "com.apple.mobilesafari"
 /// An app that is in no list of the runner. Files shows no prompt at its first start.
 private let unknownID = "com.apple.DocumentsApp"
 /// What `daemonLaunch` gives when the daemon never says how the launch ended.
@@ -187,7 +188,27 @@ extension Commander {
         throw Answer.failed("share_sheet_stays")
     }
 
+    // MARK: SpringBoard
+
+    /// Whether the Home Screen is in front. The state of an app can stay at "in the foreground" after a launch by the private
+    /// call.
+    var isHomeShown: Bool { springboard.otherElements["Home screen icons"].exists || appsInFront.isEmpty }
+
+    var appSwitcher: XCUIElement { springboard.otherElements["AppSwitcherContentView"] }
+
+    /// Drags from the bottom edge to the middle of the screen, and holds.
+    func openAppSwitcher() {
+        let bottom = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
+        let middle = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bottom.press(forDuration: 0.05, thenDragTo: middle, withVelocity: .default, thenHoldForDuration: 1)
+    }
+
     // MARK: Asking
+
+    /// Whether one app and no other is in front now, by the private call, or by the state where that call fails.
+    func isInFront(_ app: XCUIApplication, _ id: String) -> Bool {
+        (try? frontApps(by: .private)).map { $0 == [id] } ?? (app.state == .runningForeground)
+    }
 
     /// Brings the fixture to the front. Gives whether it came.
     func bringFixtureForward() async -> Bool {
@@ -292,15 +313,11 @@ extension Commander {
         case .home:
             XCUIDevice.shared.press(.home)
             let since = ContinuousClock.now
-            // The state of an app can stay at "in the foreground" after a launch by the private call.
-            let icons = springboard.otherElements["Home screen icons"]
-            return await until(seconds: 3) { icons.exists || appsInFront.isEmpty } ? Switch(front: springboardID, since: since) : nil
+            return await until(seconds: 3) { isHomeShown } ? Switch(front: springboardID, since: since) : nil
         case .app_switcher:
             guard await bringFixtureForward() else { return nil }
-            let bottom = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
-            let middle = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            bottom.press(forDuration: 0.05, thenDragTo: middle, withVelocity: .default, thenHoldForDuration: 1)
-            return appeared(springboard.otherElements["AppSwitcherContentView"], front: springboardID)
+            openAppSwitcher()
+            return appeared(appSwitcher, front: springboardID)
         case .system_alert:
             guard await bringFixtureForward() else { return nil }
             fixture.buttons["askSystemAlert"].tap()

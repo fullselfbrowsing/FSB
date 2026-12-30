@@ -210,15 +210,23 @@ extension Commander {
         case "fixture_webview":
             return try await open("fixture:web")
         case "safari":
-            // Safari itself, whatever the default browser of the phone is.
-            let safari = makeApp("com.apple.mobilesafari")
-            guard let page = config.url("http", port: config.pagesPort, path: "/a") else { throw Answer.failed("no_address") }
-            safari.open(page)
-            guard safari.wait(for: .runningForeground, timeout: 10) else { throw Answer.failed("app_not_opened") }
-            return safari
+            return try openSafari()
         default:
             return try await open(target)
         }
+    }
+
+    /// The first of the two pages that the harness serves.
+    func firstPage() throws -> URL {
+        guard let page = config.url("http", port: config.pagesPort, path: "/a") else { throw Answer.failed("no_address") }
+        return page
+    }
+
+    /// Opens that page in Safari itself, whatever the default browser of the phone is.
+    func openSafari() throws -> XCUIApplication {
+        safari.open(try firstPage())
+        guard safari.wait(for: .runningForeground, timeout: 10) else { throw Answer.failed("app_not_opened") }
+        return safari
     }
 
     // MARK: S6

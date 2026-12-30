@@ -52,7 +52,9 @@ const MAY_ANSWER = ['value', 'not_possible_on_simulator', 'no_call_found', 'prob
  * spike and are no evidence. A later plan enters its own together with its commands.
  */
 const MINIMUMS = [
-  { cmd: 'act_series', match: { gesture: 'tap_element', target: 'uikit_button', times: 1 }, holds: ({ landed }) => landed === 1, wants: 'landed 1 of 1' },
+  { cmd: 'act_series', match: {}, holds: ({ landed }) => Number.isInteger(landed), wants: 'a count of those that landed' },
+  // 18 of 20, and so 1 of 1.
+  ...['tap_element', 'tap_point'].map((gesture) => ({ cmd: 'act_series', match: { gesture }, holds: ({ landed, times }) => landed * 10 >= times * 9, wants: '18 of 20 landed' })),
   ...['fixture_webview', 'safari'].map((target) => ({ cmd: 'web_content', match: { target }, holds: ({ expected_link_found: isFound }) => isFound, wants: 'the link of the known page' })),
   { cmd: 'switch_series', match: { times: 50 }, holds: ({ right, left_clean: isClean }) => right >= 45 && isClean, wants: '45 of 50 right and a clean screen' },
 ];

@@ -454,9 +454,12 @@ test('a command that a script files under the row of another is shown in plain v
   assert.match(table(render([read(eager), shots({}, { rseq: 5 }), after])).S9.answer, /png screenshot median 95 ms, public full read median 3100 ms/);
 });
 
+/** The number of the next line. Two lines of one run with one number are one line. */
+let lastRseq = 100;
+const nextRseq = () => (lastRseq += 1);
 /** The line for one series of twenty, which counts. */
 const series = (gesture, target, route = 'public', landed = 20, more = {}, labels = COUNTING_LABELS) => buildLine(answer({
-  value: { gesture, target, route, times: 20, landed, mean_ms: 351.2, max_ms: 402.8, max_proof_ms: 96.4 }, ...more,
+  rseq: nextRseq(), value: { gesture, target, route, times: 20, landed, mean_ms: 351.2, max_ms: 402.8, max_proof_ms: 96.4 }, ...more,
 }), { labels, row: 'S7', part: route === 'private' ? `${gesture}_private` : gesture });
 const TARGETS = ['uikit_button', 'swiftui_row', 'safari_link', 'keyboard_key'];
 /** One pair of gesture and route on the four targets. `landed` names the targets that did not get all twenty. */
@@ -485,9 +488,9 @@ test('S7 shows landed of times for each gesture, target and route, and names wha
 });
 
 test('S7 shows the later series of one cell, and what a call that is not there answered', () => {
-  const again = [series('swipe', 'swipe_target', 'public', 20, { rseq: 4 }), series('swipe', 'swipe_target', 'public', 11, { rseq: 5 })];
+  const again = [series('swipe', 'swipe_target', 'public', 20), series('swipe', 'swipe_target', 'public', 11)];
   assert.match(detailsOf(render(again), 'S7'), /\| swipe \| swipe_target \| public \| 11 of 20 \|/);
-  const failed = series('swipe', 'swipe_target', 'public', 20, { rseq: 6, status: 'error', detail: 'interrupted', value: { gesture: 'swipe', target: 'swipe_target', route: 'public', times: 20 } });
+  const failed = series('swipe', 'swipe_target', 'public', 20, { status: 'error', detail: 'interrupted', value: { gesture: 'swipe', target: 'swipe_target', route: 'public', times: 20 } });
   const text = render([...again, failed]);
   assert.match(detailsOf(text, 'S7'), /\| 11 of 20 \|/, 'a series that could not be made took the place of a count');
   assert.match(table(text).S7.otherWay, /error, interrupted/);
@@ -523,7 +526,7 @@ test('a tap path is not told from lines that do not count, from shorter series, 
   const [first, ...rest] = onAllFour('tap_element');
   const attached = series('tap_element', 'uikit_button', 'public', 20, {}, { ...COUNTING_LABELS, cable: 'attached' });
   assert.equal(tapPath([attached, ...rest]), 'Not checked');
-  const short = buildLine(answer({ value: { ...first.value, times: 5, landed: 5 } }), { labels: COUNTING_LABELS, row: 'S7', part: 'tap_element' });
+  const short = buildLine(answer({ rseq: nextRseq(), value: { ...first.value, times: 5, landed: 5 } }), { labels: COUNTING_LABELS, row: 'S7', part: 'tap_element' });
   assert.equal(tapPath([short, ...rest]), 'no', 'five of five passed for twenty of twenty');
   const missing = TARGETS.map((target) => series('tap_point', target, 'private', 0, { status: 'probe_missing', detail: 'XCPointerEventPath', value: { gesture: 'tap_point', target, route: 'private', times: 20 } }));
   assert.equal(tapPath(missing), 'Not checked', 'a call that is not there was taken for one that misses');

@@ -94,7 +94,24 @@ The screen of 600 rows in the fixture, `fixture:eager`:
 
 ### S7 (DT-S07)
 
-- Not checked
+| Gesture | Target | Call | Landed | Mean | Slowest | Slowest proof |
+|---|---|---|---|---|---|---|
+| tap_element | uikit_button | public | Not checked |  |  |  |
+| tap_element | swiftui_row | public | Not checked |  |  |  |
+| tap_element | safari_link | public | Not checked |  |  |  |
+| tap_element | keyboard_key | public | Not checked |  |  |  |
+| tap_point | uikit_button | public | Not checked |  |  |  |
+| tap_point | swiftui_row | public | Not checked |  |  |  |
+| tap_point | safari_link | public | Not checked |  |  |  |
+| tap_point | keyboard_key | public | Not checked |  |  |  |
+| long_press | long_press_target | public | Not checked |  |  |  |
+| swipe | swipe_target | public | Not checked |  |  |  |
+| drag | drop_zone | public | Not checked |  |  |  |
+| home | springboard | public | Not checked |  |  |  |
+| app_switcher | springboard | public | Not checked |  |  |  |
+| open_link | safari_page | public | Not checked |  |  |  |
+
+- one tap path, 20 of 20 on all four targets: Not checked
 
 ### S8 (DT-S08)
 

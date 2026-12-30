@@ -64,6 +64,7 @@ final class Commander {
     let fixtureID: String
     let fixture: XCUIApplication
     let springboard = makeApp(springboardID)
+    lazy var safari = makeApp(safariID)
     /// The apps that `set_apps` named, by their keys.
     var apps: [String: NamedApp] = [:]
 
@@ -104,7 +105,7 @@ final class Commander {
         case .wrong_pin_check: await wrongPinCheck()
         case .set_apps: setApps(args.object("apps"))
         case .open_fixture: try await unlessIssue { try await show(args.text("screen")) }
-        case .fixture_state: fixtureState()
+        case .fixture_state: await fixtureState()
         case .read_tree: try await readSeries(args, times: 1)
         case .read_series: try await readSeries(args, times: args.whole("times"))
         case .web_content: try await webContent(of: args.text("target"))
@@ -115,7 +116,7 @@ final class Commander {
         case .launch_app: try await launchApp(args.text("app"), isPrivate: args.text("route") == "private")
         case .app_list_probe: appList()
         case .probe_cost: probeCost(ids: args.whole("ids"))
-        case .act_series: try await actSeries(times: args.whole("times"))
+        case .act_series: try await actSeries(args.word("gesture"), on: args.word("target"), by: args.word("route"), times: args.whole("times"))
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
         default: .refused("not_implemented")
@@ -214,48 +215,22 @@ final class Commander {
     /// while the fixture says that it is in the foreground and that its buttons can be touched.
     var isAlertOpen: Bool { springboard.alerts.firstMatch.exists }
 
-    /// The fixture's own count of presses, or nil when it cannot be read.
-    private func tapCount() -> Int? {
-        let counter = fixture.staticTexts["tapCount"]
-        return counter.exists || counter.waitForExistence(timeout: 2) ? Int(counter.label) : nil
+    /// Opens a screen for a command that presses, drags or types on it. While an alert lies over it nothing is pressed.
+    func ready(_ screen: String) async throws {
+        try await show(screen)
+        if isAlertOpen { throw Answer.failed("other_alert_open") }
     }
 
-    /// The count after a press. The screen may show it a moment after the press returned.
-    private func tapCount(changedFrom before: Int) -> Int? {
-        let end = ContinuousClock.now + .seconds(1)
-        var count = tapCount()
-        while count == before, ContinuousClock.now < end { count = tapCount() }
-        return count
+    /// A count that the fixture shows, or nil when it cannot be read.
+    func count(_ name: String) -> Int? {
+        let label = fixture.staticTexts[name]
+        return label.exists ? Int(label.label) : nil
     }
 
-    private func fixtureState() -> Answer {
-        tapCount().map { Answer(value: ["tap_count": Value($0)]) } ?? .failed("no_counter")
-    }
-
-    /// Presses the button and asks the fixture each time whether the press arrived. A press that could not be made is no
-    /// press that missed (S7): when the fixture dies, or another app or its alert comes to the front, the series ends with an
-    /// error.
-    private func actSeries(times: Int) async throws -> Answer {
-        try await show("tap")
-        let button = fixture.buttons["tapButton"]
-        guard await until(seconds: 5, { button.isHittable }) else { return .failed("not_in_front") }
-        guard !isAlertOpen else { return .failed("other_alert_open") }
-        guard var count = tapCount() else { return .failed("no_counter") }
-        var landed = 0
-        var durations: [Double] = []
-        for _ in 0..<times {
-            try await checkStop()
-            let issues = Issues.count
-            let began = ContinuousClock.now
-            button.tap()
-            durations.append(milliseconds(ContinuousClock.now - began))
-            let after = tapCount(changedFrom: count)
-            guard fixture.state == .runningForeground, let after else { return .failed("interrupted") }
-            guard Issues.count == issues else { return .failed(Issues.lastDetail) }
-            if after == count + 1 { landed += 1 } else if isAlertOpen { return .failed("interrupted") }
-            count = after
-        }
-        return Answer(value: ["landed": Value(landed), "durations_ms": Value(durations)])
+    private func fixtureState() async -> Answer {
+        var taps: Int?
+        _ = await until(seconds: 2) { taps = count("tapCount"); return taps != nil }
+        return taps.map { Answer(value: ["tap_count": Value($0)]) } ?? .failed("no_counter")
     }
 
     /// A missing element and a failed assertion, both of which must leave the runner alive.
@@ -271,6 +246,12 @@ final class Commander {
 extension [String: Value] {
     func text(_ name: String) -> String {
         if case let .text(text)? = self[name] { text } else { "" }
+    }
+
+    /// A word of one of the closed lists.
+    func word<Word: RawRepresentable<String>>(_ name: String) throws(Answer) -> Word {
+        guard let word = Word(rawValue: text(name)) else { throw .refused("argument:\(name)") }
+        return word
     }
 
     func whole(_ name: String) -> Int {
