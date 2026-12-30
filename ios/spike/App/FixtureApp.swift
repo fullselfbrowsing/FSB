@@ -53,6 +53,8 @@ struct TapButton: UIViewRepresentable {
         let button = UIButton(type: .system)
         button.setTitle("Tap", for: .normal)
         button.accessibilityIdentifier = "tapButton"
+        // Half an emoji, as an app leaves it when it cuts a text by UTF-16 units. A read of the tree has to live with it.
+        button.accessibilityValue = NSString(characters: [0xD83D], length: 1) as String
         button.addTarget(context.coordinator, action: #selector(Coordinator.tapped), for: .touchUpInside)
         return button
     }

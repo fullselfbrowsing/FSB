@@ -7,17 +7,18 @@ struct TreeSize: Sendable {
     var nodes = 0
     /// The depth of the deepest node. The app itself has 0.
     var depth = 0
-    /// The size of the tree as JSON.
-    var bytes = 0
+    /// The size of the tree as JSON, or nil for a tree that JSON cannot hold.
+    var bytes: Int?
     /// What the tree would cost a model after FSB's projection. An estimate: Phase 4 writes the projection.
     var projectedTokens = 0
 
-    @MainActor init(_ tree: any XCUIElementSnapshot) throws {
+    @MainActor init(_ tree: any XCUIElementSnapshot) {
         var characters = 0
         add(tree, at: 0, &characters)
         projectedTokens = Int((Double(characters) / 4).rounded(.up))
+        // The size is a side figure. A tree that has none must not cost the times of its reads.
         if let json = Self.storable(tree.dictionaryRepresentation as NSDictionary) {
-            bytes = try JSONSerialization.data(withJSONObject: json).count
+            bytes = try? JSONSerialization.data(withJSONObject: json).count
         }
     }
 
@@ -32,7 +33,8 @@ struct TreeSize: Sendable {
         for child in node.children { add(child, at: depth + 1, &characters) }
     }
 
-    /// What JSON can hold of a tree. A frame with a number that is not finite is left out whole: writing it raises.
+    /// What JSON can hold of a tree. A frame with a number that is not finite is left out whole: writing it raises. Half an
+    /// emoji, which an app leaves when it cuts a text by UTF-16 units, becomes the sign for a character that is missing.
     private static func storable(_ value: Any) -> Any? {
         switch value {
         case let number as NSNumber:
@@ -47,7 +49,7 @@ struct TreeSize: Sendable {
             }
             return kept
         case let text as NSString:
-            return text
+            return String(decoding: (text as String).utf16, as: UTF16.self)
         default:
             return nil
         }
@@ -103,9 +105,9 @@ private struct FoundRow {
     /// The nodes of the whole tree, which stay few because the list keeps no row that is far away.
     let nodes: Int
 
-    @MainActor init(_ row: any XCUIElementSnapshot, in tree: any XCUIElementSnapshot) throws {
+    @MainActor init(_ row: any XCUIElementSnapshot, in tree: any XCUIElementSnapshot) {
         inputs = [row.elementType.name, row.identifier, row.label, row.valueText].joined(separator: "|")
-        nodes = try TreeSize(tree).nodes
+        nodes = TreeSize(tree).nodes
     }
 
     /// The first 16 hex digits of the SHA-256 of the inputs. `key.mjs` computes the same.
@@ -138,7 +140,7 @@ extension Commander {
             last = tree
         }
         guard let last, app.state == .runningForeground else { throw Answer.failed("interrupted") }
-        let size = try TreeSize(last)
+        let size = TreeSize(last)
         return Answer(value: [
             "durations_ms": Value(durations),
             "node_count": Value(size.nodes),
@@ -247,7 +249,7 @@ extension Commander {
             let tree = try fixture.snapshot()
             let rows = Self.rows(in: tree)
             guard let first = rows.keys.min(), let last = rows.keys.max() else { break }
-            if let row = rows[wanted], fixture.staticTexts[row.identifier].isHittable { return try FoundRow(row, in: tree) }
+            if let row = rows[wanted], fixture.staticTexts[row.identifier].isHittable { return FoundRow(row, in: tree) }
             let way = wanted - (first + last) / 2
             // A swipe that is too fast for the list does not move it at all.
             let speed: XCUIGestureVelocity = abs(way) > 80 && earlier != first...last ? 6000 : abs(way) > 25 ? .fast : .slow

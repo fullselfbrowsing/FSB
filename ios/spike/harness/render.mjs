@@ -148,7 +148,7 @@ function readsTable({ parts, last }) {
       if (!read) return line([...name, NOT_CHECKED]);
       if (read.status !== 'value') return line([...name, said({ ...read, value: {} })]);
       const { durations_ms: times, node_count: nodes, max_depth_seen: depth, bytes, projected_tokens_estimate: tokens } = read.value;
-      return line([...name, times.length, ms(median(times)), ms(percentile90(times)), nodes, depth, bytes, tokens]);
+      return line([...name, times.length, ms(median(times)), ms(percentile90(times)), nodes, depth, bytes ?? 'not told', tokens]);
     });
   };
   const table = (name, those) => [`| ${[name, ...head].join(' | ')} |`, `|${'---|'.repeat(head.length + 1)}`, ...those.flatMap(lines)];

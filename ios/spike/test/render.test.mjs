@@ -282,6 +282,11 @@ test('the fixture screen of 600 rows has a block of its own', () => {
   ]);
 });
 
+test('a tree whose size JSON could not tell keeps its times', () => {
+  const [settings] = cellsOf(detailsOf(render([read({ bytes: null })]), 'S4')).filter(([app]) => app === 'settings');
+  assert.deepEqual(settings.slice(3), ['20', '805 ms', '880 ms', '165', '14', 'not told', '643']);
+});
+
 test('the projected size is called an estimate wherever it stands', () => {
   const text = render([read()]);
   assert.match(table(text).S4.answer, /estimate[^;,]*643/);
