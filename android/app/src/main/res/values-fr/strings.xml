@@ -949,7 +949,7 @@
     <string name="voice_why_phone">Un agent associé utilise ce téléphone</string>
     <string name="voice_why_trial_spent">Vos crédits offerts sont épuisés. Connectez OpenRouter dans FSB</string>
     <string name="voice_why_trial_expired">Vos crédits offerts ont expiré. Connectez OpenRouter dans FSB</string>
-    <string name="voice_why_trial_paused">Les crédits offerts sont en pause jusqu’au mois prochain. Connectez OpenRouter dans FSB</string>
+    <string name="voice_why_trial_paused">Les crédits offerts sont en pause pour le moment. Connectez OpenRouter dans FSB</string>
     <string name="voice_why_trial_limit">Ce réseau ne peut plus activer de crédits offerts aujourd’hui. Essayez-en un autre, ou demain</string>
     <string name="voice_why_trial_unavailable">Les crédits offerts ne sont pas disponibles pour le moment</string>
     <string name="voice_why_trial_busy">Les crédits offerts sont très demandés. Réessayez dans un instant</string>

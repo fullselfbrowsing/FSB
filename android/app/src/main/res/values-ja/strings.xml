@@ -919,7 +919,7 @@
     <string name="voice_why_phone">ペア設定済みのエージェントがこのスマートフォンを使用中です</string>
     <string name="voice_why_trial_spent">無料クレジットを使い切りました。FSB で OpenRouter を接続してください</string>
     <string name="voice_why_trial_expired">無料クレジットの有効期限が切れました。FSB で OpenRouter を接続してください</string>
-    <string name="voice_why_trial_paused">無料クレジットは来月まで一時停止しています。FSB で OpenRouter を接続してください</string>
+    <string name="voice_why_trial_paused">無料クレジットは現在一時停止しています。FSB で OpenRouter を接続してください</string>
     <string name="voice_why_trial_limit">このネットワークでは今日はこれ以上無料クレジットを始められません。別のネットワークか、明日お試しください</string>
     <string name="voice_why_trial_unavailable">無料クレジットは現在ご利用いただけません</string>
     <string name="voice_why_trial_busy">無料クレジットが混み合っています。少し待ってからお試しください</string>

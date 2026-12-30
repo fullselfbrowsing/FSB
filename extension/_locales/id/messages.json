@@ -275,7 +275,7 @@
     "message": "Kredit gratis Anda sudah kedaluwarsa. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
   "panel_trial_paused": {
-    "message": "Kredit gratis dijeda hingga $DATE$: FSB sudah memberikan semua yang bisa diberikan bulan ini. Untuk melanjutkan sekarang, pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri.",
+    "message": "Kredit gratis dijeda hingga $DATE$: FSB sudah memberikan semua yang bisa diberikan untuk saat ini. Untuk melanjutkan sekarang, pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -5316,7 +5316,7 @@
     "message": "Kredit gratis Anda sudah kedaluwarsa. Tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
   "headsup_trial_paused": {
-    "message": "Kredit gratis dijeda hingga bulan depan. Tambahkan kunci API Anda sendiri untuk melanjutkan sekarang."
+    "message": "Kredit gratis sedang dijeda. Tambahkan kunci API Anda sendiri untuk melanjutkan sekarang."
   },
   "headsup_trial_day": {
     "message": "Jaringan ini tidak dapat memulai kredit gratis lagi hari ini. Coba lagi besok, atau tambahkan kunci API Anda sendiri."

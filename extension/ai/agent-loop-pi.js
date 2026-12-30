@@ -269,7 +269,9 @@
     });
     log('info', 'Pi loop ended', { sessionId, outcome: end.outcome, reason: end.reason || null, steps: run.step, inputTokens: run.usage.input, outputTokens: run.usage.output });
     // A run on the free trial moved its meter: the panel and the next start read it from storage.
-    if (run.modelCalls && typeof Provider.trialSettle === 'function') Provider.trialSettle(run.settings).catch(() => {});
+    // One the trial was paused for may have moved nothing, but only the server knows whether that
+    // pause ends with the day or with the month.
+    if ((run.modelCalls || end.reason === 'trial_paused') && typeof Provider.trialSettle === 'function') Provider.trialSettle(run.settings).catch(() => {});
     try {
       if (typeof automationLogger !== 'undefined' && automationLogger.saveSession) {
         automationLogger.logSessionEnd(sessionId, session.status, (session.actionHistory || []).length, Date.now() - (session.startTime || Date.now()));

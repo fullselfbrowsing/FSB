@@ -949,7 +949,7 @@
     <string name="voice_why_phone">Un agente vinculado está usando este teléfono</string>
     <string name="voice_why_trial_spent">Tus créditos de cortesía se han agotado. Conecta OpenRouter en FSB</string>
     <string name="voice_why_trial_expired">Tus créditos de cortesía han caducado. Conecta OpenRouter en FSB</string>
-    <string name="voice_why_trial_paused">Los créditos de cortesía están en pausa hasta el mes que viene. Conecta OpenRouter en FSB</string>
+    <string name="voice_why_trial_paused">Los créditos de cortesía están en pausa en este momento. Conecta OpenRouter en FSB</string>
     <string name="voice_why_trial_limit">Hoy ya no se pueden iniciar más créditos de cortesía en esta red. Prueba con otra, o mañana</string>
     <string name="voice_why_trial_unavailable">Los créditos de cortesía no están disponibles en este momento</string>
     <string name="voice_why_trial_busy">Los créditos de cortesía están saturados. Inténtalo de nuevo en un momento</string>

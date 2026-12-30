@@ -964,7 +964,7 @@
     <string name="voice_why_phone">Этим телефоном управляет связанный агент</string>
     <string name="voice_why_trial_spent">Бесплатные кредиты израсходованы. Подключите OpenRouter в FSB</string>
     <string name="voice_why_trial_expired">Срок бесплатных кредитов истёк. Подключите OpenRouter в FSB</string>
-    <string name="voice_why_trial_paused">Бесплатные кредиты приостановлены до следующего месяца. Подключите OpenRouter в FSB</string>
+    <string name="voice_why_trial_paused">Бесплатные кредиты сейчас приостановлены. Подключите OpenRouter в FSB</string>
     <string name="voice_why_trial_limit">В этой сети сегодня больше нельзя получить бесплатные кредиты. Попробуйте в другой сети или завтра</string>
     <string name="voice_why_trial_unavailable">Бесплатные кредиты сейчас недоступны</string>
     <string name="voice_why_trial_busy">Сервер бесплатных кредитов перегружен. Попробуйте чуть позже</string>

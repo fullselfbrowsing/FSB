@@ -934,7 +934,7 @@
     <string name="voice_why_phone">En sammenkoblet agent bruker denne telefonen</string>
     <string name="voice_why_trial_spent">Gratiskreditten din er brukt opp. Koble til OpenRouter i FSB</string>
     <string name="voice_why_trial_expired">Gratiskreditten din er utløpt. Koble til OpenRouter i FSB</string>
-    <string name="voice_why_trial_paused">Gratiskreditt er satt på pause til neste måned. Koble til OpenRouter i FSB</string>
+    <string name="voice_why_trial_paused">Gratiskreditt er satt på pause for øyeblikket. Koble til OpenRouter i FSB</string>
     <string name="voice_why_trial_limit">Ingen flere kan starte med Gratiskreditt på dette nettverket i dag. Prøv et annet, eller i morgen</string>
     <string name="voice_why_trial_unavailable">Gratiskreditt er ikke tilgjengelig akkurat nå</string>
     <string name="voice_why_trial_busy">Gratiskreditt er opptatt. Prøv på nytt om et øyeblikk</string>

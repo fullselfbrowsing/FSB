@@ -275,7 +275,7 @@
     "message": "Dein Gratis-Guthaben ist abgelaufen. Wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
   },
   "panel_trial_paused": {
-    "message": "Gratis-Guthaben ist bis $DATE$ pausiert: FSB hat für diesen Monat alles vergeben, was möglich ist. Um jetzt weiterzumachen, wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu.",
+    "message": "Gratis-Guthaben ist bis $DATE$ pausiert: FSB hat vorerst alles vergeben, was möglich ist. Um jetzt weiterzumachen, wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -5316,7 +5316,7 @@
     "message": "Dein Gratis-Guthaben ist abgelaufen. Füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
   },
   "headsup_trial_paused": {
-    "message": "Gratis-Guthaben ist bis zum nächsten Monat pausiert. Füge deinen eigenen API-Schlüssel hinzu, um jetzt weiterzumachen."
+    "message": "Gratis-Guthaben ist gerade pausiert. Füge deinen eigenen API-Schlüssel hinzu, um jetzt weiterzumachen."
   },
   "headsup_trial_day": {
     "message": "Über dieses Netzwerk kann heute kein weiteres Gratis-Guthaben starten. Versuche es morgen noch einmal, oder füge deinen eigenen API-Schlüssel hinzu."

@@ -934,7 +934,7 @@
     <string name="voice_why_phone">Ein gekoppelter Agent nutzt dieses Smartphone</string>
     <string name="voice_why_trial_spent">Dein Gratis-Guthaben ist aufgebraucht. Verbinde OpenRouter in FSB</string>
     <string name="voice_why_trial_expired">Dein Gratis-Guthaben ist abgelaufen. Verbinde OpenRouter in FSB</string>
-    <string name="voice_why_trial_paused">Gratis-Guthaben ist bis zum nächsten Monat pausiert. Verbinde OpenRouter in FSB</string>
+    <string name="voice_why_trial_paused">Gratis-Guthaben ist gerade pausiert. Verbinde OpenRouter in FSB</string>
     <string name="voice_why_trial_limit">In diesem Netzwerk kann heute kein Gratis-Guthaben mehr starten. Versuche es in einem anderen oder morgen</string>
     <string name="voice_why_trial_unavailable">Gratis-Guthaben ist gerade nicht verfügbar</string>
     <string name="voice_why_trial_busy">Gratis-Guthaben ist gerade überlastet. Versuche es gleich noch einmal</string>

@@ -275,7 +275,7 @@
     "message": "Tín dụng miễn phí của bạn đã hết hạn. Hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn để tiếp tục."
   },
   "panel_trial_paused": {
-    "message": "Tín dụng miễn phí tạm dừng đến $DATE$: FSB đã cấp hết mức có thể trong tháng này. Để tiếp tục ngay, hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn.",
+    "message": "Tín dụng miễn phí tạm dừng đến $DATE$: FSB đã cấp hết mức có thể vào lúc này. Để tiếp tục ngay, hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -5316,7 +5316,7 @@
     "message": "Tín dụng miễn phí của bạn đã hết hạn. Hãy thêm khoá API của riêng bạn để tiếp tục."
   },
   "headsup_trial_paused": {
-    "message": "Tín dụng miễn phí tạm dừng đến tháng sau. Hãy thêm khoá API của riêng bạn để tiếp tục ngay."
+    "message": "Tín dụng miễn phí hiện đang tạm dừng. Hãy thêm khoá API của riêng bạn để tiếp tục ngay."
   },
   "headsup_trial_day": {
     "message": "Hôm nay mạng này không thể nhận thêm tín dụng miễn phí. Hãy thử lại vào ngày mai, hoặc thêm khoá API của riêng bạn."

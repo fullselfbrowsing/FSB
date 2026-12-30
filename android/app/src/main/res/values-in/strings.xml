@@ -919,7 +919,7 @@
     <string name="voice_why_phone">Agen yang tersambung sedang memakai ponsel ini</string>
     <string name="voice_why_trial_spent">Kredit gratis Anda sudah habis. Hubungkan OpenRouter di FSB</string>
     <string name="voice_why_trial_expired">Kredit gratis Anda sudah kedaluwarsa. Hubungkan OpenRouter di FSB</string>
-    <string name="voice_why_trial_paused">Kredit gratis dijeda hingga bulan depan. Hubungkan OpenRouter di FSB</string>
+    <string name="voice_why_trial_paused">Kredit gratis sedang dijeda. Hubungkan OpenRouter di FSB</string>
     <string name="voice_why_trial_limit">Jaringan ini tidak dapat memulai kredit gratis lagi hari ini. Coba jaringan lain, atau besok</string>
     <string name="voice_why_trial_unavailable">Kredit gratis sedang tidak tersedia</string>
     <string name="voice_why_trial_busy">Kredit gratis sedang sibuk. Coba lagi sebentar lagi</string>

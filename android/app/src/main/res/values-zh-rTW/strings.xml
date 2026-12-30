@@ -919,7 +919,7 @@
     <string name="voice_why_phone">已配對的代理正在使用此手機</string>
     <string name="voice_why_trial_spent">你的贈送額度已用完。請在 FSB 中連線至 OpenRouter</string>
     <string name="voice_why_trial_expired">你的贈送額度已到期。請在 FSB 中連線至 OpenRouter</string>
-    <string name="voice_why_trial_paused">贈送額度已暫停至下個月。請在 FSB 中連線至 OpenRouter</string>
+    <string name="voice_why_trial_paused">贈送額度目前已暫停。請在 FSB 中連線至 OpenRouter</string>
     <string name="voice_why_trial_limit">此網路今天無法再啟用新的贈送額度。請換一個網路，或明天再試</string>
     <string name="voice_why_trial_unavailable">贈送額度目前無法使用</string>
     <string name="voice_why_trial_busy">贈送額度忙碌中。請稍後再試</string>

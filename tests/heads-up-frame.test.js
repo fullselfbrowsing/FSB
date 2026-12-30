@@ -426,7 +426,7 @@ test('a task the free trial refused shows the reason in the catalog\'s words, no
   for (const [trial, words] of [
     ['trial_spent', /Your Complimentary Credits are used up\. Add your own API key to keep going\./],
     ['trial_expired', /Your Complimentary Credits have expired\. Add your own API key to keep going\./],
-    ['trial_paused', /Complimentary Credits are paused until next month\. Add your own API key to keep going now\./],
+    ['trial_paused', /Complimentary Credits are paused at the moment\. Add your own API key to keep going now\./],
     ['new_id_limit', /No more Complimentary Credits can start on this network today\. Try again tomorrow, or add your own API key\./]
   ]) {
     const refused = card({ view: 'result', result: { tone: 'failed', text: 'In English, from the worker.', settings: true, trial } });

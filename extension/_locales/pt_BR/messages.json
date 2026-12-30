@@ -275,7 +275,7 @@
     "message": "Seus créditos de cortesia expiraram. Escolha outro provedor acima e adicione a sua própria chave de API para continuar."
   },
   "panel_trial_paused": {
-    "message": "Os créditos de cortesia estão em pausa até $DATE$: o FSB já distribuiu tudo o que pode neste mês. Para continuar agora, escolha outro provedor acima e adicione a sua própria chave de API.",
+    "message": "Os créditos de cortesia estão em pausa até $DATE$: o FSB já distribuiu tudo o que pode por enquanto. Para continuar agora, escolha outro provedor acima e adicione a sua própria chave de API.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -5316,7 +5316,7 @@
     "message": "Seus créditos de cortesia expiraram. Adicione a sua própria chave de API para continuar."
   },
   "headsup_trial_paused": {
-    "message": "Os créditos de cortesia estão em pausa até o mês que vem. Adicione a sua própria chave de API para continuar agora."
+    "message": "Os créditos de cortesia estão em pausa no momento. Adicione a sua própria chave de API para continuar agora."
   },
   "headsup_trial_day": {
     "message": "Esta rede não pode iniciar mais créditos de cortesia hoje. Tente de novo amanhã, ou adicione a sua própria chave de API."

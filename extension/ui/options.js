@@ -2332,10 +2332,11 @@ function fsbTrialPercent(view) {
   }
 }
 
-function fsbTrialDate(ms) {
+// A date in the page's language, with the time of day when `withTime` is set.
+function fsbTrialDate(ms, withTime) {
   const date = new Date(ms);
   try {
-    return new Intl.DateTimeFormat(fsbTrialLanguage(), { dateStyle: 'medium' }).format(date);
+    return new Intl.DateTimeFormat(fsbTrialLanguage(), { dateStyle: 'medium', timeStyle: withTime ? 'short' : undefined }).format(date);
   } catch (_error) {
     return date.toISOString().slice(0, 10);
   }
@@ -2361,8 +2362,10 @@ function fsbTrialLine(view) {
   }
   if (view.phase === 'paused') {
     return {
-      english: 'Complimentary Credits are paused until $DATE$: FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.',
-      subs: { date: fsbTrialDate(view.until) }
+      english: 'Complimentary Credits are paused until $DATE$: FSB has given out all it can for now. To keep going now, choose another provider above and add your own API key.',
+      // A pause ends at midnight UTC, which in the Americas is still the day
+      // before: without its time, the line would often name today.
+      subs: { date: fsbTrialDate(view.until, true) }
     };
   }
   if (view.phase === 'limit') {

@@ -140,7 +140,7 @@
   const TRIAL_SENTENCES = {
     trial_spent: 'Your Complimentary Credits are used up. Add an API key of your own in settings to keep going.',
     trial_expired: 'Your Complimentary Credits have expired. Add an API key of your own in settings to keep going.',
-    trial_paused: 'Complimentary Credits are paused until next month. Add an API key of your own in settings to keep going now.',
+    trial_paused: 'Complimentary Credits are paused at the moment. Add an API key of your own in settings to keep going now.',
     new_id_limit: 'No more Complimentary Credits can start on this network today. Try again tomorrow, or add an API key of your own in settings.',
     cooldown: 'Complimentary Credits are not available right now. Try again later, or add an API key of your own in settings.',
     busy: 'Complimentary Credits are busy right now. Wait a minute and try again.',

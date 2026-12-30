@@ -587,6 +587,30 @@ scenario('a 401 and a 400 end the run with the reason', {}, async (t, world) => 
   t.eq(only(t, world, second).error, 'API rejected request (400): 400: tools.3.name: invalid', 'bad request error');
 });
 
+// The free trial can be paused for a day or for a month, and the refusal of a call names no time. A
+// run that is refused at its first call has made no model call, and asks the server all the same:
+// kept as a pause until the next month, one that ends with the day would keep the mic off for weeks.
+const TRIAL_ID = '3f0c2a54-7b1e-4c7d-9a52-0d6f1e2b3c4d';
+scenario('a trial paused before the first step is kept until the time the server names', { wires: ['fsb'], local: { fsbTrialId: TRIAL_ID } }, async (t, world) => {
+  world.addTab();
+  const now = world.clock.now();
+  const tomorrow = new Date(Date.UTC(2026, 0, 6)).toISOString();
+  const asked = [];
+  world.setGlobal('fetch', async (url, init) => {
+    asked.push([String(url), init.headers.Authorization]);
+    return { status: 200, text: async () => JSON.stringify({ ok: true, state: 'paused', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: tomorrow }) };
+  });
+  world.model.push(fail(402, 'fsb_trial:trial_paused Complimentary Credits are paused until tomorrow.'));
+  const id = world.go({});
+  await world.run();
+  t.ok(/^Complimentary Credits are paused at the moment\./.test(only(t, world, id).error), 'the run ends on the trial\'s refusal, whose words fit a pause of any length');
+  t.eq(asked, [['https://full-selfbrowsing.com/api/trial/status', 'Bearer ' + TRIAL_ID]], 'the server is asked once how the trial stands');
+  const kept = (await world.chrome.storage.local.get('fsbTrialState')).fsbTrialState;
+  const Trial = world.get('FsbTrial');
+  t.eq([kept.blockedReason, new Date(kept.blockedUntil).toISOString()], ['trial_paused', tomorrow], 'the pause ends when the server says');
+  t.eq([Trial.usable(kept, now), Trial.usable(kept, Date.parse(tomorrow))], [false, true], 'so the mic is back the next day');
+});
+
 scenario('retries are pi-ai\'s; a 429 or a network error it could not get past ends the run', {}, async (t, world) => {
   world.addTab();
   world.model.push(fail(429, 'rate limited'));

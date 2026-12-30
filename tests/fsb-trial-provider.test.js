@@ -151,7 +151,7 @@ test('a refusal of the trial\'s server is told in the user\'s words and kept in 
   for (const [reason, sentence, phase] of [
     ['trial_spent', 'Your Complimentary Credits are used up. Add an API key of your own in settings to keep going.', 'over'],
     ['trial_expired', 'Your Complimentary Credits have expired. Add an API key of your own in settings to keep going.', 'over'],
-    ['trial_paused', 'Complimentary Credits are paused until next month. Add an API key of your own in settings to keep going now.', 'paused'],
+    ['trial_paused', 'Complimentary Credits are paused at the moment. Add an API key of your own in settings to keep going now.', 'paused'],
     ['new_id_limit', 'No more Complimentary Credits can start on this network today. Try again tomorrow, or add an API key of your own in settings.', 'limit'],
     ['disabled', 'Complimentary Credits are not available right now. Try again later, or add an API key of your own in settings.', 'unavailable']
   ]) {
@@ -284,7 +284,9 @@ test('the loop ends a run on the trial\'s own reason, sends no screenshot, and s
   assert.ok(loop.indexOf('Provider.trialRefusal(run.settings, text)') < loop.indexOf("'API key invalid or expired."), 'the trial\'s refusal is read before a 401 reads as a bad key');
   assert.match(loop, /reason: next\.reason \|\| 'error'/);
   assert.match(loop, /settings\.providerKey === 'fsb' && Array\.isArray\(model\.input\) && model\.input\.indexOf\('image'\) === -1\) run\.noImages = true;/);
-  assert.match(loop, /if \(run\.modelCalls && typeof Provider\.trialSettle === 'function'\) Provider\.trialSettle\(run\.settings\)\.catch\(\(\) => \{\}\);/);
+  // A run that was paused before its first step settles too: the server's /status says until when
+  // (tests/agent-loop-pi-e2e.test.js runs it).
+  assert.match(loop, /if \(\(run\.modelCalls \|\| end\.reason === 'trial_paused'\) && typeof Provider\.trialSettle === 'function'\) Provider\.trialSettle\(run\.settings\)\.catch\(\(\) => \{\}\);/);
 });
 
 // background.js applyFsbTrialDefault, lifted from the worker and run against a store.

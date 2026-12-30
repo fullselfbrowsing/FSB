@@ -994,7 +994,7 @@
     <string name="voice_why_phone">وكيل مقترن يستخدم هذا الهاتف</string>
     <string name="voice_why_trial_spent">نفد رصيدك المجاني. اربط OpenRouter في FSB</string>
     <string name="voice_why_trial_expired">انتهت صلاحية رصيدك المجاني. اربط OpenRouter في FSB</string>
-    <string name="voice_why_trial_paused">الرصيد المجاني متوقف مؤقتًا حتى الشهر القادم. اربط OpenRouter في FSB</string>
+    <string name="voice_why_trial_paused">الرصيد المجاني متوقف مؤقتًا في الوقت الحالي. اربط OpenRouter في FSB</string>
     <string name="voice_why_trial_limit">لا يمكن لهذه الشبكة بدء رصيد مجاني جديد اليوم. جرّب شبكة أخرى، أو غدًا</string>
     <string name="voice_why_trial_unavailable">الرصيد المجاني غير متاح الآن</string>
     <string name="voice_why_trial_busy">خادم الرصيد المجاني مشغول. حاول مجددًا بعد لحظة</string>

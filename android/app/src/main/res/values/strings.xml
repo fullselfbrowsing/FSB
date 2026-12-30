@@ -934,7 +934,7 @@
     <string name="voice_why_phone">A paired agent is using this phone</string>
     <string name="voice_why_trial_spent">Your Complimentary Credits are used up. Connect OpenRouter in FSB</string>
     <string name="voice_why_trial_expired">Your Complimentary Credits have expired. Connect OpenRouter in FSB</string>
-    <string name="voice_why_trial_paused">Complimentary Credits are paused until next month. Connect OpenRouter in FSB</string>
+    <string name="voice_why_trial_paused">Complimentary Credits are paused at the moment. Connect OpenRouter in FSB</string>
     <string name="voice_why_trial_limit">No more Complimentary Credits can start on this network today. Try another one, or tomorrow</string>
     <string name="voice_why_trial_unavailable">Complimentary Credits aren’t available right now</string>
     <string name="voice_why_trial_busy">Complimentary Credits are busy. Try again in a moment</string>

@@ -275,7 +275,7 @@
     "message": "Vos crédits offerts ont expiré. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
   },
   "panel_trial_paused": {
-    "message": "Les crédits offerts sont en pause jusqu'au $DATE$ : FSB a distribué tout ce qu'il pouvait ce mois-ci. Pour continuer maintenant, choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API.",
+    "message": "Les crédits offerts sont en pause jusqu'au $DATE$ : FSB a distribué tout ce qu'il pouvait pour l'instant. Pour continuer maintenant, choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -5316,7 +5316,7 @@
     "message": "Vos crédits offerts ont expiré. Ajoutez votre propre clé API pour continuer."
   },
   "headsup_trial_paused": {
-    "message": "Les crédits offerts sont en pause jusqu'au mois prochain. Ajoutez votre propre clé API pour continuer maintenant."
+    "message": "Les crédits offerts sont en pause pour le moment. Ajoutez votre propre clé API pour continuer maintenant."
   },
   "headsup_trial_day": {
     "message": "Ce réseau ne peut plus activer de crédits offerts aujourd'hui. Réessayez demain, ou ajoutez votre propre clé API."

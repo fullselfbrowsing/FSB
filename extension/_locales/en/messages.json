@@ -275,7 +275,7 @@
     "message": "Your Complimentary Credits have expired. Choose another provider above and add your own API key to keep going."
   },
   "panel_trial_paused": {
-    "message": "Complimentary Credits are paused until $DATE$: FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.",
+    "message": "Complimentary Credits are paused until $DATE$: FSB has given out all it can for now. To keep going now, choose another provider above and add your own API key.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -5316,7 +5316,7 @@
     "message": "Your Complimentary Credits have expired. Add your own API key to keep going."
   },
   "headsup_trial_paused": {
-    "message": "Complimentary Credits are paused until next month. Add your own API key to keep going now."
+    "message": "Complimentary Credits are paused at the moment. Add your own API key to keep going now."
   },
   "headsup_trial_day": {
     "message": "No more Complimentary Credits can start on this network today. Try again tomorrow, or add your own API key."

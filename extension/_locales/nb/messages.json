@@ -275,7 +275,7 @@
     "message": "Gratiskreditten din er utløpt. Velg en annen leverandør ovenfor, og legg til din egen API-nøkkel for å fortsette."
   },
   "panel_trial_paused": {
-    "message": "Gratiskreditt er satt på pause til $DATE$: FSB har delt ut alt som er mulig denne måneden. Hvis du vil fortsette nå, velger du en annen leverandør ovenfor og legger til din egen API-nøkkel.",
+    "message": "Gratiskreditt er satt på pause til $DATE$: FSB har delt ut alt som er mulig for nå. Hvis du vil fortsette nå, velger du en annen leverandør ovenfor og legger til din egen API-nøkkel.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -5316,7 +5316,7 @@
     "message": "Gratiskreditten din er utløpt. Legg til din egen API-nøkkel for å fortsette."
   },
   "headsup_trial_paused": {
-    "message": "Gratiskreditt er satt på pause til neste måned. Legg til din egen API-nøkkel for å fortsette nå."
+    "message": "Gratiskreditt er satt på pause for øyeblikket. Legg til din egen API-nøkkel for å fortsette nå."
   },
   "headsup_trial_day": {
     "message": "Ingen flere kan starte med Gratiskreditt på dette nettverket i dag. Prøv på nytt i morgen, eller legg til din egen API-nøkkel."

@@ -919,7 +919,7 @@
     <string name="voice_why_phone">Một tác nhân đã ghép nối đang dùng điện thoại này</string>
     <string name="voice_why_trial_spent">Bạn đã dùng hết tín dụng miễn phí. Hãy kết nối OpenRouter trong FSB</string>
     <string name="voice_why_trial_expired">Tín dụng miễn phí của bạn đã hết hạn. Hãy kết nối OpenRouter trong FSB</string>
-    <string name="voice_why_trial_paused">Tín dụng miễn phí tạm dừng đến tháng sau. Hãy kết nối OpenRouter trong FSB</string>
+    <string name="voice_why_trial_paused">Tín dụng miễn phí hiện đang tạm dừng. Hãy kết nối OpenRouter trong FSB</string>
     <string name="voice_why_trial_limit">Hôm nay mạng này không thể nhận thêm tín dụng miễn phí. Hãy thử mạng khác, hoặc ngày mai</string>
     <string name="voice_why_trial_unavailable">Tín dụng miễn phí hiện không khả dụng</string>
     <string name="voice_why_trial_busy">Tín dụng miễn phí đang quá tải. Hãy thử lại sau giây lát</string>

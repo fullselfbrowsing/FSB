@@ -65,6 +65,7 @@ const FAULTS = [
   { id: 'status-not-read', file: CORE, find: 'const m = /^\\s*(\\d{3})\\b/.exec(text) ||', replace: 'const m =' },
   { id: 'refusal-read-as-failure', file: CORE, find: "if (REFUSALS.test(String(message.rawStopReason || '')) || /prompt blocked/i.test(text)) return", replace: 'if (false) return' },
   { id: 'key-error-generic', file: CORE, find: "if (status === 401 || status === 403) return { failed: 'API key invalid", replace: "if (false) return { failed: 'API key invalid" },
+  { id: 'pause-at-first-call-not-settled', file: CORE, find: "if ((run.modelCalls || end.reason === 'trial_paused') &&", replace: 'if (run.modelCalls &&' },
   { id: 'rate-limit-generic', file: CORE, find: 'if (status === 429) return', replace: 'if (false) return' },
   { id: 'cap-not-raised', file: CORE, find: 'if (spent) run.outputCap = Math.min(run.outputCap * 2, LIMITS.outputCapMax);', replace: 'void 0;' },
   { id: 'raised-cap-kept', file: CORE, find: 'if (status === 400 && run.outputCap > run.settings.outputCap) {', replace: 'if (false) {' },

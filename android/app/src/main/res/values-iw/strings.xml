@@ -949,7 +949,7 @@
     <string name="voice_why_phone">סוכן מותאם משתמש בטלפון הזה</string>
     <string name="voice_why_trial_spent">הקרדיט החינמי נוצל עד תום. חברו את OpenRouter ב־FSB</string>
     <string name="voice_why_trial_expired">תוקף הקרדיט החינמי פג. חברו את OpenRouter ב־FSB</string>
-    <string name="voice_why_trial_paused">הקרדיט החינמי מושהה עד החודש הבא. חברו את OpenRouter ב־FSB</string>
+    <string name="voice_why_trial_paused">הקרדיט החינמי מושהה כרגע. חברו את OpenRouter ב־FSB</string>
     <string name="voice_why_trial_limit">מהרשת הזו אי אפשר להתחיל היום עוד קרדיט חינם. נסו מרשת אחרת, או מחר</string>
     <string name="voice_why_trial_unavailable">הקרדיט החינמי אינו זמין כרגע</string>
     <string name="voice_why_trial_busy">הקרדיט החינמי עמוס. נסו שוב בעוד רגע</string>

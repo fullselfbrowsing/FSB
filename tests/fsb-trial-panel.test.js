@@ -25,6 +25,7 @@ const ID = '3f0c2a54-7b1e-4c7d-9a52-0d6f1e2b3c4d';
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (days) => new Date(Date.now() + days * DAY).toISOString();
 const date = (iso) => new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(iso));
+const dateAndTime = (iso) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 const active = (usedUsd, endsAt) => ({
   ok: true, state: 'active', usedUsd, limitUsd: 1, days: 30, startedAt: inDays(-6), endsAt, pausedUntil: null
 });
@@ -108,12 +109,30 @@ test('a trial that is used up or past its last day says so and points at a key o
   assert.equal(expired.control('fsbTrialLeft').style.width, '0%', 'an ended trial has nothing left, whatever it used');
 });
 
-test('paused trials name the day they come back', async () => {
+test('paused trials name the day and the time they come back', async () => {
   const until = inDays(5);
   const panel = await openPanel({ fsbTrialId: ID }, { trial: { ...active(0.1, inDays(20)), state: 'paused', pausedUntil: until } });
   assert.equal(text(panel, 'fsbTrialStatus'),
-    'Complimentary Credits are paused until ' + date(until) + ': FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.');
+    'Complimentary Credits are paused until ' + dateAndTime(until) + ': FSB has given out all it can for now. To keep going now, choose another provider above and add your own API key.');
   assert.equal(panel.control('fsbTrialStatus').dataset.phase, 'paused');
+});
+
+// The server ends a pause with the UTC day. West of UTC that moment is still
+// the day before, so without its time the line would often name today. The time
+// is written out here: one made with the page's own options would match a line
+// that leaves it out.
+test('a pause that ends with the UTC day says at what time that is here', async () => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'Etc/GMT+8'; // eight hours behind UTC, all year
+  try {
+    const midnight = new Date();
+    midnight.setUTCHours(24, 0, 0, 0);
+    const panel = await openPanel({ fsbTrialId: ID }, { trial: { ...active(0.1, inDays(20)), state: 'paused', pausedUntil: midnight.toISOString() } });
+    assert.match(text(panel, 'fsbTrialStatus'), /^Complimentary Credits are paused until [A-Z][a-z]{2} \d{1,2}, \d{4}, 4:00\sPM: /);
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });
 
 test('a server that has the trial switched off reads as not available right now', async () => {
