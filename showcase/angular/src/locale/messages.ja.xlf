@@ -9619,8 +9619,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 26, 2026</source>
-        <target state="translated">最終更新日：2026年12月26日</target>
+        <source>Last updated: December 29, 2026</source>
+        <target state="translated">最終更新日：2026年12月29日</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -10651,8 +10651,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
-        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, operation, cause and recovery status.</source>
-        <target state="translated">失敗時の診断は初期設定で有効です。利用報告が有効な状態でアップデートした場合も同様で、アップデート後に発生した失敗だけを集計します。信頼性の改善のため、バージョン、操作、原因、復旧状況別に集計した日ごとの件数を90日間保存します。</target>
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, kind of browser or device, install source (a store or a development copy), operation, whether Autopilot or a connected agent ran it, cause and recovery status.</source>
+        <target state="translated">失敗時の診断は初期設定で有効です。利用報告が有効な状態でアップデートした場合も同様で、アップデート後に発生した失敗だけを集計します。信頼性の改善のため、バージョン、ブラウザまたは端末の種類、インストール元（ストアまたは開発用コピー）、操作、実行したのがオートパイロットか接続したエージェントか、原因、復旧状況別に集計した日ごとの件数を90日間保存します。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">208,210</context>
@@ -10675,8 +10675,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
-        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
-        <target state="translated">診断サービスはリクエストをログに記録せず、ネットワークアドレスから位置情報を取得することもありません。ホスティング事業者の<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>はトラブルシューティング用に抽出したトレースの一部として、クライアントのIPアドレスを最長60日間保持する場合があります。これは <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> のサーバーへのすべてのリクエストに当てはまります。</target>
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. The only thing it logs is how many reports it refused in a minute and for which kind of fault, with nothing taken from a report. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
+        <target state="translated">診断サービスはリクエストをログに記録せず、ネットワークアドレスから位置情報を取得することもありません。記録するのは、1分間に拒否した報告の件数とその不備の種類だけで、報告の内容は一切含みません。ホスティング事業者の<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>はトラブルシューティング用に抽出したトレースの一部として、クライアントのIPアドレスを最長60日間保持する場合があります。これは <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> のサーバーへのすべてのリクエストに当てはまります。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">213,214</context>

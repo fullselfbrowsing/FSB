@@ -28,6 +28,9 @@ is ambiguous, report that to the user and leave the action pending.
 | Action response deadline | ACTION_RESPONSE_TIMEOUT means work may still be running. Inspect its effect before retrying. |
 | Action outcome unknown | Verify the actual state using the protocol above. |
 | Tool routing | The direct route is unavailable. Read the recovery hint. For "No current window", open a normal window. |
+| Tab unavailable | The tab or its window is gone, or the browser has no window open. Call `list_tabs` or `open_tab`. If there is no window, ask the user to open one. |
+| File access | `upload_file` was refused because the browser's "Allow access to file URLs" setting is off for FSB. Ask the user to turn it on under the extension's details. A retry cannot work before that. |
+| Tool failure | The tool met an error FSB has no name for. Why holds the browser's own message. Retry once, then report it. |
 | Agent scope | Supply an owned tab, disambiguate multiple tabs, or bring the tab forward for native input as directed. For an agent cap, release an idle session. |
 | Tab visibility | The element was not drawn because its tab is hidden. Bring the tab forward with `switch_tab` and `active: true`, then retry. Reading again does not change it. |
 | Tab ownership | Choose an owned tab in the session's normal window. |
@@ -52,6 +55,18 @@ is ambiguous, report that to the user and leave the action pending.
   refresh its selector. SCREENSHOT_TOO_LARGE: narrow the region. SCREENSHOT_DEBUGGER_BUSY:
   resolve the debugger conflict. SCREENSHOT_CAPTURE_FAILED: inspect the target and,
   if it does not render in the background, bring it forward before a fresh capture.
+  SCREENSHOT_PAGE_NOT_SCRIPTABLE: the page runs no script (a browser error page, a
+  page in mid-navigation), so the selector was never tried. Take a viewport
+  screenshot. In Safari a viewport screenshot answers this too: navigate or wait
+  first. A capture that succeeds with the warning SCREENSHOT_OVERLAYS_NOT_HIDDEN
+  may show FSB's own overlays.
+- An `execute_js` failure: Why is the script's own message or the browser's, and Next
+  action tells the cases apart. A script that threw needs fixing. An error page, or a
+  page that is not ready or gone, needs `navigate` or a wait. If FSB got nothing back,
+  read the page before running the script again.
+- A `type_text` failure that says the field did not take the text: the field kept the
+  value it had. A date, time or number field takes only text in its own format. A success whose note says the page reformatted
+  the text carries the value the field now holds.
 - FOREIGN_EXTENSION_FRAME: another extension, often a password manager, has a frame of
   its own open on the page, so Chrome lets FSB take no screenshot and send no native
   input. Close it with `press_key` Escape or `focus` on another element, then retry.

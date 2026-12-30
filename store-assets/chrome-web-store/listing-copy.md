@@ -63,7 +63,7 @@ What FSB collects:
 - Browser-call token estimates and separate whole-task token reports. Each task report includes a random receipt ID, completion minute, client, tool-use category, and measured or estimated tokens. Estimates include a model version and range. Measured reports include cache hits when available.
 - A count of active FSB agents on the install (an integer).
 
-Share failure diagnostics is on by default in Advanced Settings. It sends counts of failures by extension version, operation, cause and recovery status, sometimes including how a target was selected. Reports exclude identifiers, browsing history, transcripts, selectors, tool inputs and raw errors. Turning off usage reporting also stops diagnostics. FSB keeps only daily diagnostic counts for 90 days. The hosting provider, Fly.io, may retain client IPs in sampled troubleshooting traces for up to 60 days.
+Share failure diagnostics is on by default in Advanced Settings. It sends counts of failures by extension version, kind of browser, install source (a store or a development copy), operation, whether Autopilot or a connected agent ran it, cause and recovery status, sometimes including how a target was selected. Reports exclude identifiers, browsing history, transcripts, selectors, tool inputs and raw errors. Turning off usage reporting also stops diagnostics. FSB keeps only daily diagnostic counts for 90 days. The hosting provider, Fly.io, may retain client IPs in sampled troubleshooting traces for up to 60 days.
 
 Complimentary Credits:
 

@@ -615,7 +615,10 @@ as upside, not a dependency.
   (2.4 s on a covered window, where it used to hang until the caller's 45 s
   timeout). A browser that returns no frame within 5 s gives a retryable
   `SCREENSHOT_CAPTURE_FAILED`, and a page that answers nothing hits the same
-  15 s deadline as the CDP path, as `PAGE_UNRESPONSIVE`.
+  15 s deadline as the CDP path, as `PAGE_UNRESPONSIVE`. A page that will not
+  run the script that reads its viewport (an error page, a page in
+  mid-navigation) returns `SCREENSHOT_PAGE_NOT_SCRIPTABLE`: without CDP there is
+  no picture without that script.
 - **Trusted input** — `press_key`, the drag family and `scroll_at` dispatch
   untrusted DOM events. They report `trusted:false, degraded:true` rather than
   claiming success, and will not work on sites gating on `event.isTrusted` or

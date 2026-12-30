@@ -995,7 +995,9 @@ const HANDLE_GET_CONFIG_SHA256_BASE = 'd6af3f7528df7487b8e215e6d861cd5067a5c0ac9
 // never may (D-06, T-66.1-11).
 // utils/mcp-session-recorder.js names them only in JOURNAL_FULL_RESULT_TOOLS,
 // a journal projection table (plan 66.1-06).
-const ALLOWED_SETTINGS_TYPE_FILES = ['utils/mcp-session-recorder.js', 'ws/mcp-bridge-client.js', 'ws/mcp-tool-dispatcher.js'];
+// utils/failure-classifier.js names them only in messageTools, which files a
+// failed call under a tool label; it handles no message.
+const ALLOWED_SETTINGS_TYPE_FILES = ['utils/failure-classifier.js', 'utils/mcp-session-recorder.js', 'ws/mcp-bridge-client.js', 'ws/mcp-tool-dispatcher.js'];
 
 function createVmFakeTimers() {
   const noop = { cleared: false };

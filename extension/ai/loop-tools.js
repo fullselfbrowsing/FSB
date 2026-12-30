@@ -45,6 +45,9 @@
   // longer ships any, so the tool answers "no guide" for every site), and the
   // four trigger tools, which only suit a caller that waits for a fire.
   const NOT_DECLARED = ['get_dom_snapshot', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
+  // The tool that answers with a picture. A model that reads text only could
+  // not see it, so it is not offered the tool (project, options.images).
+  const IMAGE_TOOLS = ['capture_screenshot'];
   // Fields that exist for MCP callers. The loop owns the tab and the visual
   // session; the model gives visual_reason with each action, as they do.
   const HIDDEN_FIELDS = ['client', 'is_final', 'session_token', 'tab_id'];
@@ -237,14 +240,16 @@
    * then settings, then the vault tools (two for cards, and two for logins with
    * options.logins), then the two capability tools unless switched off. With
    * options.spoken the closing tools ask for less text.
-   * 57 - 8 + 1 + 2 + 2 = 54, and 56 with the logins.
+   * 57 - 8 + 1 + 2 + 2 = 54, and 56 with the logins. With options.images false
+   * the model reads text only, and capture_screenshot is left out as well.
    */
   function project(options) {
     const shared = registry();
     const watched = !(options && options.watched === false);
+    const leftOut = options && options.images === false ? NOT_DECLARED.concat(IMAGE_TOOLS) : NOT_DECLARED;
     const reasonField = (shared.find((t) => t.name === FALLBACK).inputSchema.properties || {}).visual_reason;
     const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), settingsTool(watched, reasonField), vaultTools().filter((t) => t._setting !== 'enableLogin' || !!(options && options.logins)));
-    const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
+    const tools = ordered.filter((t) => leftOut.indexOf(t.name) < 0).map((t) => {
       const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null, options && options.spoken ? SPOKEN_TEXT[t.name] : null);
       const dropped = (MCP_ONLY[t.name] || []).concat(own.drop || []);
       const shape = t.inputSchema || { type: 'object', properties: {} };
@@ -557,6 +562,7 @@
   function noteFailure(call, raw, outcome, left, refused) {
     const classifier = root.FsbFailureClassifier;
     if (!classifier || outcome.kind === 'ok' || (left && left.expired)) return;   // expired: the run's time was up, not the tool's
+    if (raw && raw.loopRule) return;   // the loop's own rule turned the call away (ruledOut): no part of FSB failed
     const late = left && left.late ? (isRead(call.name) ? { success: false, code: 'ACTION_RESPONSE_TIMEOUT' } : { success: false, outcome: 'unknown' }) : null;
     try { classifier.action(call.name, call.args, late || raw || { success: false }, false, refused || null); } catch (_error) { /* diagnostics never break a run */ }
   }
@@ -787,6 +793,10 @@
 
   // The executor's own result shape, for calls the loop answers itself.
   const local = (success, result, error) => ({ success, hadEffect: false, error: error || null, navigationTriggered: false, result: result || null });
+  // A call that one of the loop's own rules turns away before it reaches the
+  // browser. `loopRule` names the rule. The model reads the text as it reads
+  // any failed call, and the failure diagnostics get nothing (noteFailure).
+  const ruledOut = (loopRule, text) => Object.assign(local(false, null, text), { loopRule });
 
   async function dispatch(run, call, tabId, wanted, signal) {
     const session = run.session;
@@ -808,15 +818,17 @@
         : local(false, null, (reply && reply.error) || 'Snapshot unavailable');
     }
     if (call.name === 'switch_tab' && !scope(run).has(Number(args.tabId))) {
-      return local(false, null, 'Tab ' + args.tabId + ' is not one of this task\'s tabs. Use list_tabs to see them.');
+      return ruledOut('tab_outside_task', 'Tab ' + args.tabId + ' is not one of this task\'s tabs. Use list_tabs to see them.');
     }
     // A run starts with every tab of its window, so another run can be in one.
     if (call.name === 'switch_tab' && run.tabBusy(Number(args.tabId))) {
       return local(false, null, 'Another task is working in tab ' + args.tabId + ' right now, so this task cannot use it.');
     }
-    if (call.name === 'capture_screenshot' && run.noImages) return local(false, null, 'This model does not accept images. Use read_page or get_page_snapshot instead.');
+    // A model that reads text only is not offered this tool (project). One that
+    // refused an image in the middle of a run still has it declared.
+    if (call.name === 'capture_screenshot' && run.noImages) return ruledOut('no_images', 'This model does not accept images. Use read_page or get_page_snapshot instead.');
     if (call.name === 'capture_screenshot' && run.shots.length >= Provider.LIMITS.screenshotsPerRun) {
-      return local(false, null, 'This run has reached its limit of ' + Provider.LIMITS.screenshotsPerRun + ' screenshots. Use read_page or get_page_snapshot instead.');
+      return ruledOut('screenshot_limit', 'This run has reached its limit of ' + Provider.LIMITS.screenshotsPerRun + ' screenshots. Use read_page or get_page_snapshot instead.');
     }
     // Found in stage 3: stuck at a sign-in, the model typed made-up passwords.
     // Text the user did not give goes out marked, and a password field then

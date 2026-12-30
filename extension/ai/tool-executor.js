@@ -851,7 +851,18 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         if (execResult && execResult.success) {
           return makeResult({ success: true, hadEffect: true, result: execResult });
         }
-        return makeResult({ success: false, error: execResult?.error || 'JS execution returned no result' });
+        const failure = makeResult({ success: false, error: execResult?.error || 'JS execution returned no result' });
+        // The script threw or did not compile, and its message is passed on
+        // as it is. A code beside it says so, as MCP's execute_js does, so
+        // the failure log (utils/failure-classifier.js) never reads a
+        // script's own words for a cause. One message has a code of its own:
+        // the engine's refusal to compile a string on a page whose policy
+        // forbids that, where none of the script ran.
+        if (execResult) {
+          failure.code = /^(?:Refused to evaluate a string as JavaScript|Evaluating a string as JavaScript violates)/.test(failure.error)
+            ? 'EXECUTE_JS_BLOCKED_BY_CSP' : 'EXECUTE_JS_SCRIPT_ERROR';
+        }
+        return failure;
       }
 
       case 'upload_file': {

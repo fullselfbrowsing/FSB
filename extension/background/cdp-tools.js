@@ -85,6 +85,9 @@ async function evaluateExecuteJsWithDebugger(tabId, code) {
         }),
         new Promise(resolve => { timer = setTimeout(() => resolve(null), EXECUTE_JS_DEBUGGER_TIMEOUT_MS + 2000); })
       ]);
+      // Neither unknown outcome below carries an errorCode. With one, a dialog
+      // the code opened would no longer count as its effect
+      // (ws/mcp-tool-dispatcher.js _withOpenedDialog).
       if (!response) {
         return { success: false, outcome: 'unknown', mayHaveExecuted: true, tool: 'execute_js',
           error: 'execute_js did not finish within 10 seconds. The code may still be running in the page.' };
@@ -95,12 +98,13 @@ async function evaluateExecuteJsWithDebugger(tabId, code) {
         const description = details.exception && typeof details.exception.description === 'string'
           ? details.exception.description.split('\n')[0]
           : '';
-        return { success: false, tool: 'execute_js', error: description || details.text || 'execute_js threw an exception' };
+        return { success: false, tool: 'execute_js', errorCode: 'EXECUTE_JS_SCRIPT_ERROR',
+          error: description || details.text || 'execute_js threw an exception' };
       }
       const value = response.result ? response.result.value : undefined;
       if (value && Array.isArray(value.blocked) && value.blocked.length > 0) return blockedPageScriptResult(value);
       if (value && typeof value.error === 'string') {
-        return { success: false, tool: 'execute_js', error: value.error };
+        return { success: false, tool: 'execute_js', errorCode: 'EXECUTE_JS_SCRIPT_ERROR', error: value.error };
       }
       return { success: true, result: value && typeof value.value === 'string' ? value.value : 'undefined', tool: 'execute_js' };
     } catch (error) {
