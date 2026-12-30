@@ -1089,3 +1089,65 @@ test('serve adds the ids of the seven Apple apps to every set_apps step, and no 
   assert.deepEqual(sitting.lines().filter(({ cmd }) => cmd === 'set_apps').map(({ value }) => value), [{ count: 7 }, { count: 8 }]);
   assert.doesNotMatch(readFileSync(sitting.options.results, 'utf8'), /com\.[a-z]/i);
 });
+
+/** A runner whose apps are kept as the real one keeps them: in its process, from `set_apps` on. */
+function withApps(more = {}) {
+  let apps = null;
+  return {
+    set_apps: ({ args }) => {
+      apps = args.apps;
+      return { value: { count: Object.keys(apps).length } };
+    },
+    read_series: ({ args: { target } }) => (apps?.[target.split(':')[1]] ? { value: { target } } : { status: 'error', detail: 'app_not_set', value: { target } }),
+    ...more,
+  };
+}
+const readOf = (key) => ({ cmd: 'read_series', args: { target: `app:${key}` }, row: 'S4', part: key, timeout_s: 6 });
+
+test('a runner that takes over in the middle of a script gets the apps of the last set_apps before its step', async (t) => {
+  const own = { owner_game: 'com.example.game' };
+  const sitting = await startSitting(t, {
+    script: [ICON, readOf('mail'), { cmd: 'set_apps', args: { apps: own } }, readOf('settings'), readOf('messages'), readOf('owner_game'), readOf('maps'), { cmd: 'stop' }],
+  });
+  const answers = withApps();
+  const first = await sitting.runner({ answers: { ...answers, read_series: (command) => (command.args.target === 'app:messages' ? null : answers.read_series(command)) } }).dial();
+  await first.got('read_series', 3);
+  first.drop();
+  const second = await sitting.runner({ answers: withApps() }).dial();
+  assert.equal(await sitting.code, 1);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines), [
+    'hello value', 'read_series error app_not_set', 'set_apps value', 'read_series value', 'hello value', 'read_series error no_answer',
+    'set_apps value', 'read_series value', 'read_series value', 'stop value',
+  ]);
+  assert.deepEqual(second.names(), ['set_apps', 'read_series', 'read_series', 'stop']);
+  assert.deepEqual(second.received[0].args, { apps: { ...APPLE_APPS, ...own } });
+  assert.deepEqual([lines[6].run, lines[6].row, lines[6].part, lines[6].value], [second.run, 'meta', null, { count: 8 }]);
+});
+
+test('the apps that were lost with a connection are sent again before the step', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'set_apps' }, readOf('settings'), readOf('mail')] });
+  const first = await sitting.runner({ answers: withApps({ read_series: null }) }).dial();
+  await first.got('read_series');
+  first.drop();
+  let isLost = true;
+  const answers = withApps();
+  const second = sitting.runner({
+    answers: {
+      ...answers,
+      async set_apps(command, own) {
+        if (!isLost) return answers.set_apps(command);
+        isLost = false;
+        own.received.pop(); // It went into a dead connection and never came, and nor does the step behind it.
+        own.connection.nextFrame = async () => null;
+        own.drop();
+        await own.dial();
+        return null;
+      },
+    },
+  });
+  await second.dial();
+  await sitting.code;
+  assert.deepEqual(second.names(), ['set_apps', 'read_series']);
+  assert.equal(told(sitting.lines()).at(-1), 'read_series value');
+});

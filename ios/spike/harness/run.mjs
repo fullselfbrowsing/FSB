@@ -252,6 +252,8 @@ class Sitting {
     }
     /** What each command was sent for, by run and id. */
     this.homes = new Map();
+    /** The arguments of the last `set_apps` step. */
+    this.apps = null;
     /** The lines that are here already, by run and rseq. */
     this.seen = new Set();
     // One runner can meet several harnesses, so no id is ever given twice. The clock is above every id of an earlier
@@ -362,6 +364,7 @@ class Sitting {
     this.lastId += 1;
     const home = { cmd: step.cmd, row: step.row ?? COMMANDS[step.cmd].row, part: step.part ?? COMMANDS[step.cmd].part, visits: this.pages.visits };
     const current = { id: this.lastId, home, args: argsOf(step), runner: null, sentAt: null, heardAt: null, answer: null };
+    if (step.cmd === 'set_apps') this.apps = current.args;
     this.step = current;
     try {
       this.settle();
@@ -411,8 +414,24 @@ class Sitting {
 
   sendStep(current) {
     const { id, home, args } = current;
+    if (home.cmd === 'set_apps') this.runner.apps = { id, args, isAnswered: false };
+    else this.sendApps(this.runner);
     current.sentAt = Date.now();
     return this.server.send({ id, cmd: home.cmd, args });
+  }
+
+  /**
+   * The apps of `set_apps` are in the runner's process and end with it. One that took over in the middle of a script gets
+   * them before its first step, and once more under the same id when a dropped connection may have lost them.
+   */
+  sendApps(runner) {
+    if (this.apps === null) return;
+    if (runner.apps?.args !== this.apps) {
+      this.lastId += 1;
+      runner.apps = { id: this.lastId, args: this.apps, isAnswered: false };
+      this.homes.set(`${runner.run} ${this.lastId}`, { cmd: 'set_apps', row: 'meta', part: null });
+    }
+    if (!runner.apps.isAnswered) this.server.send({ id: runner.apps.id, cmd: 'set_apps', args: runner.apps.args });
   }
 
   answered({ home, answer }, expected) {
@@ -436,7 +455,7 @@ class Sitting {
   /** Remembers a runner by its start. `evidence` is its own, and `labels` those of its `wait`. */
   know(run, evidence, labels) {
     const own = Object.fromEntries(Object.keys(LABELS).map((field) => [field, labels[field]]));
-    const runner = { run, evidence, labels: own, goneSince: 0, hasStopped: false, isGivenUp: false, mayHaveEnded: false };
+    const runner = { run, evidence, labels: own, goneSince: 0, hasStopped: false, isGivenUp: false, mayHaveEnded: false, apps: null };
     this.runners.set(run, runner);
     return runner;
   }
@@ -586,6 +605,7 @@ class Sitting {
     const home = this.homes.get(`${runner.run} ${message.id}`);
     const written = this.write(this.isPageLost(message, home) ? { ...message, status: 'error', detail: 'page_not_fetched' } : message, runner, home);
     if (message.cmd === 'stop' && written.status === 'value') runner.hasStopped = true;
+    if (runner.apps && message.id === runner.apps.id) runner.apps.isAnswered = true;
     if (this.step?.id === message.id && this.step.runner === runner) {
       this.step.heardAt = Date.now();
       if (message.cmd === this.step.home.cmd) this.step.answer = written;
