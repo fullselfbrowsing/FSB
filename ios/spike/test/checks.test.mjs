@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { shortfallOf } from '../harness/checks.mjs';
 
 const switches = (value) => ({ cmd: 'switch_series', status: 'value', value: { times: 50, right: 50, left_clean: true, ...value } });
@@ -18,4 +19,11 @@ test('a minimum is for the lines that it names only', () => {
   assert.equal(shortfallOf({ cmd: 'evidence', status: 'value', value: {} }), null);
   const web = { cmd: 'web_content', status: 'value', value: { target: 'safari', expected_link_found: false } };
   assert.match(shortfallOf(web), /the link of the known page/);
+});
+
+test('a script for the Mac gives the start of the runner five minutes, because Xcode takes long beside other work', () => {
+  for (const name of ['smoke', 'rehearsal']) {
+    const script = JSON.parse(readFileSync(new URL(`../harness/scripts/${name}.json`, import.meta.url), 'utf8'));
+    for (const step of script.filter(({ wait }) => wait)) assert.ok(step.timeout_s >= 300, `${name}: ${step.timeout_s} s`);
+  }
 });

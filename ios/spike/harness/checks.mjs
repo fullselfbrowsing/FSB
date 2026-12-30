@@ -37,7 +37,7 @@ const SCRIPTS = ['smoke', 'rehearsal'];
 const HARNESS_COMES_LATER_MS = 20_000;
 /** What M8 asks a runner that was started without Xcode. The process is older than the harness, hence `allow_running`. */
 const BARE_SCRIPT = [
-  { wait: 'hello', launched_by: 'simctl-launch', install_method: 'simctl-install', cable: 'not_applicable', timeout_s: 60, allow_running: true },
+  { wait: 'hello', launched_by: 'simctl-launch', install_method: 'simctl-install', cable: 'not_applicable', timeout_s: 300, allow_running: true },
   { cmd: 'evidence' },
   { cmd: 'start_report' },
   { cmd: 'wire_report' },

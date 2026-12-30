@@ -1,5 +1,5 @@
 [
-  { "wait": "hello", "launched_by": "xcodebuild-test", "install_method": "xcodebuild", "cable": "not_applicable", "timeout_s": 120 },
+  { "wait": "hello", "launched_by": "xcodebuild-test", "install_method": "xcodebuild", "cable": "not_applicable", "timeout_s": 300 },
   { "cmd": "evidence" },
   { "cmd": "set_apps" },
   { "cmd": "start_report" },
