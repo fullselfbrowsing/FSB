@@ -68,10 +68,14 @@ func allocated(_ className: String) -> AnyObject? {
 /// What came of turning off XCTest's own alert handler, for `start_report`. Nil before the first app object.
 @MainActor private(set) var handlerSwitch: Outcome<Void>?
 
+/// How many app objects this process has made. XCTest keeps something of each, so every further one costs more (S16).
+@MainActor private(set) var appsMade = 0
+
 /// The one place that makes an app object. XCTest answers a system alert by itself while the runner acts, which would press
 /// a button nobody asked for (D-26), so its handler is off.
 @MainActor
 func makeApp(_ bundleID: String) -> XCUIApplication {
+    appsMade += 1
     let app = XCUIApplication(bundleIdentifier: bundleID)
     handlerSwitch = probe("XCUIApplication", "setDoesNotHandleUIInterruptions:") { selector, method in
         unsafeBitCast(method, to: WriteFlag.self)(app, selector, true)

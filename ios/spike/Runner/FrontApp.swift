@@ -151,16 +151,22 @@ extension Commander {
         return Answer(value: ["listed": Value(list.count), "known_listed": Value(apps.values.count { ids.contains($0.id) })])
     }
 
-    /// What one public scan over so many ids costs. The known ones are filled up with made-up ones.
+    /// What one public scan over so many ids costs. The known ones are filled up with made-up ones, which are new at each
+    /// call: an id that XCTest has met costs a tenth.
     func probeCost(ids count: Int) -> Answer {
         let known = [fixtureID, springboardID] + apps.values.map(\.id)
-        let madeUp = (0..<count).map { "com.example.fsbspike.none\(count).app\($0)" }
+        let madeBefore = appsMade
+        let madeUp = (0..<count).map { "com.example.fsbspike.none\(madeBefore + $0)" }
         let began = ContinuousClock.now
         let list = (known + madeUp).prefix(count).map(makeApp)
         let made = ContinuousClock.now
         _ = list.filter { $0.state == .runningForeground }
         let scanned = ContinuousClock.now
-        return Answer(value: ["make_ms": .number(milliseconds(made - began)), "scan_ms": .number(milliseconds(scanned - made))])
+        return Answer(value: [
+            "make_ms": .number(milliseconds(made - began)),
+            "scan_ms": .number(milliseconds(scanned - made)),
+            "made_before": Value(madeBefore),
+        ])
     }
 
     // MARK: The share sheet

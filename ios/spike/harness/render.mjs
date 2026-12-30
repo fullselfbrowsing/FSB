@@ -200,7 +200,7 @@ const FRONT_APP = {
   ].join(', '),
   launch_app: ({ app, route, opened, open_ms: after }) => `${app} ${opened ? 'opened' : 'not opened'} by the ${route} call${opened ? ` after ${ms(after)}` : ''}`,
   app_list_probe: ({ listed, known_listed: known }) => `${counted(listed, 'app')} listed, ${known} of the known ones among them`,
-  probe_cost: ({ ids, make_ms: making, scan_ms: scanning }) => `${ids} ids: ${ms(making)} to make them, ${ms(scanning)} to scan`,
+  probe_cost: ({ ids, make_ms: making, scan_ms: scanning, made_before: before }) => `${ids} ids: ${ms(making)} to make them after ${before} others, ${ms(scanning)} to scan`,
 };
 
 /**

@@ -85,7 +85,7 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
   'by_public_scan', 'bytes', 'cases', 'connect_ms', 'count', 'dials', 'durations_ms', 'encoded_ms', 'expected_link_found', 'ids', 'interruption_handler_off',
-  'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'make_ms', 'matches', 'max_depth', 'max_depth_seen',
+  'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'made_before', 'make_ms', 'matches', 'max_depth', 'max_depth_seen',
   'max_ms', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before', 'open_ms', 'opened', 'polls', 'projected_tokens_estimate',
   'reconnects', 'refused', 'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'session_identifier_present',
   'static_texts', 'tap_count', 'text_fields', 'times', 'web_content_present', 'web_views',

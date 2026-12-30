@@ -402,11 +402,11 @@ test('S16 shows how often the front app was right, by case, and by which call', 
 });
 
 test('S16 shows the cost of a scan over 50, 200 and 500 ids, each on its own', () => {
-  const cost = (ids, make, scan, rseq) => s16('probe_cost', 'probe_cost', { ids, make_ms: make, scan_ms: scan }, { rseq });
-  const { answer: given } = table(render([cost(50, 135, 0.3, 5), cost(200, 622.2, 0.21, 6), cost(500, 2279, 0.4, 7), cost(50, 140, 0.35, 8)])).S16;
-  assert.match(given, /50 ids: 140 ms to make them, 0.35 ms to scan/);
-  assert.match(given, /200 ids: 622 ms to make them, 0.21 ms to scan/);
-  assert.match(given, /500 ids: 2279 ms to make them, 0.4 ms to scan/);
+  const cost = (ids, make, scan, before, rseq) => s16('probe_cost', 'probe_cost', { ids, make_ms: make, scan_ms: scan, made_before: before }, { rseq });
+  const { answer: given } = table(render([cost(50, 135, 0.3, 12, 5), cost(200, 622.2, 0.21, 62, 6), cost(500, 2279, 0.4, 262, 7), cost(50, 140, 0.35, 762, 8)])).S16;
+  assert.match(given, /50 ids: 140 ms to make them after 762 others, 0.35 ms to scan/);
+  assert.match(given, /200 ids: 622 ms to make them after 62 others, 0.21 ms to scan/);
+  assert.match(given, /500 ids: 2279 ms to make them after 262 others, 0.4 ms to scan/);
   assert.doesNotMatch(given, /135/);
   assert.match(given, /Not checked: front_app, switch_series, launch_app, app_list/);
 });
