@@ -1,9 +1,18 @@
+import Combine
 import SwiftUI
 import UIKit
 
 /// The kinds of field, by the names in their identifiers: `plainField` and `len-plain`.
 private enum Kind: String, CaseIterable {
     case plain, multi
+
+    init?(of view: Any?) {
+        switch view {
+        case is UITextField: self = .plain
+        case is UITextView: self = .multi
+        default: return nil
+        }
+    }
 }
 
 /// What the fields hold, and which of them has the focus.
@@ -28,7 +37,6 @@ private enum Kind: String, CaseIterable {
 /// The fields that the runner types into, with what each of them received. The keyboard covers the lower part of the screen.
 struct FieldsScreen: View {
     @State private var typed = Typed()
-    @FocusState private var focus: Kind?
 
     var body: some View {
         VStack(spacing: 6) {
@@ -36,12 +44,15 @@ struct FieldsScreen: View {
                 Text("\(typed.text(in: kind).count)").accessibilityIdentifier("len-\(kind.rawValue)")
             }
             .font(.caption2)
-            Text(typed.focused?.rawValue ?? "none").accessibilityIdentifier("focusedField").font(.caption2)
-            PlainField(typed: typed)
+            HStack {
+                Button("Clear") { (typed.plain, typed.multi) = ("", "") }.accessibilityIdentifier("clearFields")
+                Text(typed.focused?.rawValue ?? "none").accessibilityIdentifier("focusedField")
+            }
+            .font(.caption2)
+            PlainField(typed: typed, text: typed.plain)
                 .frame(height: 36)
                 .border(.gray)
             TextEditor(text: $typed.multi)
-                .focused($focus, equals: .multi)
                 .accessibilityIdentifier("multiField")
                 .frame(height: 64)
                 .border(.gray)
@@ -49,16 +60,22 @@ struct FieldsScreen: View {
         }
         .padding(.horizontal)
         .ignoresSafeArea(.keyboard)
-        .onChange(of: focus) { before, now in
-            if let before { typed.focusChanged(before, false) }
-            if let now { typed.focusChanged(now, true) }
-        }
+        .onReceive(told(UITextField.textDidBeginEditingNotification)) { typed.focusChanged($0, true) }
+        .onReceive(told(UITextView.textDidBeginEditingNotification)) { typed.focusChanged($0, true) }
+        .onReceive(told(UITextField.textDidEndEditingNotification)) { typed.focusChanged($0, false) }
+        .onReceive(told(UITextView.textDidEndEditingNotification)) { typed.focusChanged($0, false) }
+    }
+
+    /// The fields of a notification of UIKit. SwiftUI's own `FocusState` never hears of a focus that goes to a UIKit field.
+    private func told(_ name: Notification.Name) -> some Publisher<Kind, Never> {
+        NotificationCenter.default.publisher(for: name).compactMap { Kind(of: $0.object) }
     }
 }
 
 /// A field of UIKit, with autocorrection as iOS sets it.
 private struct PlainField: UIViewRepresentable {
     let typed: Typed
+    let text: String
 
     func makeCoordinator() -> Coordinator { Coordinator(typed) }
 
@@ -66,22 +83,19 @@ private struct PlainField: UIViewRepresentable {
         let field = UITextField()
         field.placeholder = "Plain"
         field.accessibilityIdentifier = "plainField"
-        field.delegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed), for: .editingChanged)
         return field
     }
 
     func updateUIView(_ field: UITextField, context: Context) {
-        if field.text != typed.plain { field.text = typed.plain }
+        if field.text != text { field.text = text }
     }
 
-    final class Coordinator: NSObject, UITextFieldDelegate {
+    final class Coordinator: NSObject {
         private let typed: Typed
 
         init(_ typed: Typed) { self.typed = typed }
 
         @objc func changed(_ field: UITextField) { typed.plain = field.text ?? "" }
-        func textFieldDidBeginEditing(_ field: UITextField) { typed.focusChanged(.plain, true) }
-        func textFieldDidEndEditing(_ field: UITextField) { typed.focusChanged(.plain, false) }
     }
 }

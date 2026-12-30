@@ -1,5 +1,13 @@
 import XCTest
 
+private typealias BeginTouch = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Unmanaged<AnyObject>?
+private typealias MoveTouch = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Void
+private typealias LiftTouch = @convention(c) (AnyObject, Selector, Double) -> Void
+private typealias MakeRecord = @convention(c) (AnyObject, Selector, NSString, Int) -> Unmanaged<AnyObject>?
+private typealias AddPath = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+private typealias Synthesize = @convention(c) (AnyObject, Selector, UnsafeMutablePointer<Unmanaged<NSError>?>?) -> Bool
+private typealias Press = @convention(c) (AnyObject, Selector) -> Void
+
 /// One gesture: when it can be made, how, and how the runner sees that it arrived. That a call came back proves nothing.
 @MainActor private struct Act {
     /// Looks for what is to be touched and gives the gesture ready to be made, or nil while it cannot be made.
@@ -21,6 +29,26 @@ private struct Attempt {
     let proofMs: Double?
 }
 
+/// By what the runner sees that a key did something, or `none` when it cannot see that.
+private enum Proof: String {
+    case field_length, previous_screen, springboard_front, front_app_changed, none
+}
+
+private extension Key {
+    /// What `typeKey` gets for it. XCTest's own names for Return and Delete do nothing on iOS: Return is a line feed there,
+    /// and nothing stands for Delete, which has a key on the screen.
+    var forTypeKey: String? {
+        switch self {
+        case .return: "\n"
+        case .space: " "
+        case .tab: "\t"
+        case .text_a: "a"
+        case .text_1: "1"
+        default: nil
+        }
+    }
+}
+
 extension Commander {
     // MARK: S7
 
@@ -29,7 +57,7 @@ extension Commander {
     func actSeries(_ gesture: Gesture, on target: Target, by route: Route, times: Int) async throws -> Answer {
         guard gesture.targets.contains(target) else { throw Answer.refused("argument:target") }
         guard gesture.routes.contains(route) else { throw Answer.refused("argument:route") }
-        let act = try await act(gesture, on: target)
+        let act = try await act(gesture, on: target, by: route)
         var attempts: [Attempt] = []
         for turn in 0..<times {
             try await checkStop()
@@ -71,16 +99,19 @@ extension Commander {
     }
 
     /// Opens the screen that a gesture needs, once: a change of screen sets the counts back to 0.
-    private func act(_ gesture: Gesture, on target: Target) async throws -> Act {
+    private func act(_ gesture: Gesture, on target: Target, by route: Route) async throws -> Act {
         switch gesture {
         case .tap_element: return try await tap(target) { element, _ in { element.tap() } }
         case .tap_point: return try await tap(target) { element, app in
             let point = element.center
-            return { app.coordinate(at: point).tap() }
+            return route == .private ? { try self.touch([point], hold: 0.05) } : { app.coordinate(at: point).tap() }
         }
         case .long_press:
             try await ready("gestures")
-            return counted("longPressCount", on: fixture.staticTexts["longPressTarget"]) { target in { target.press(forDuration: 1) } }
+            return counted("longPressCount", on: fixture.staticTexts["longPressTarget"]) { target in
+                let point = target.center
+                return route == .private ? { try self.touch([point], hold: 1) } : { target.press(forDuration: 1) }
+            }
         case .swipe:
             try await ready("gestures")
             return counted("swipeCount", on: fixture.staticTexts["swipeTarget"]) { target in { target.swipeLeft() } }
@@ -106,7 +137,7 @@ extension Commander {
     }
 
     /// A tap on one of the four targets. `press` gives it for an element that can be touched.
-    private func tap(_ target: Target, _ press: @escaping (XCUIElement, XCUIApplication) -> () -> Void) async throws -> Act {
+    private func tap(_ target: Target, _ press: @escaping (XCUIElement, XCUIApplication) -> () throws -> Void) async throws -> Act {
         switch target {
         case .swiftui_row:
             try await ready("tap")
@@ -139,7 +170,7 @@ extension Commander {
     }
 
     /// A gesture on something in the fixture, which counts those that arrive.
-    private func counted(_ counter: String, on target: XCUIElement, _ press: @escaping (XCUIElement) -> () -> Void) -> Act {
+    private func counted(_ counter: String, on target: XCUIElement, _ press: @escaping (XCUIElement) -> () throws -> Void) -> Act {
         Act(
             aim: { target.isHittable ? press(target) : nil },
             proof: { self.count(counter) },
@@ -162,19 +193,170 @@ extension Commander {
         ["A", "B"].firstIndex { safari.webViews.staticTexts["Spike page \($0)"].exists }
     }
 
+    /// One path through the middles of so many zones. The fixture counts the paths that ended, so that a path which never
+    /// arrived is not taken for the one before it.
+    func multiPointPath(through count: Int) async throws -> Answer {
+        try await ready("gestures")
+        let zones = (1...count).map { fixture.otherElements["zone-\($0)"] }
+        let path = counted("pathCount", on: zones[0]) { _ in
+            let points = zones.map(\.center)
+            return { try self.touch(points, pace: 0.3, hold: 0.2) }
+        }
+        let hasArrived = try await attempt(path, isFirst: true).proofMs != nil
+        return Answer(value: ["zonesVisited": hasArrived ? Value(self.count("zonesVisited")) : Value(0)])
+    }
+
+    // MARK: Keys
+
+    /// Presses one key once. A key that nothing presses here is answered so and never faked.
+    func pressKey(_ key: Key) async throws -> Answer {
+        switch key {
+        case .home: return try await press(act(.home, on: .springboard, by: .public), seenBy: .springboard_front)
+        case .app_switcher: return try await press(act(.app_switcher, on: .springboard, by: .public), seenBy: .springboard_front)
+        case .return, .delete, .space, .tab, .text_a, .text_1: return try await press(typing(key), seenBy: .field_length)
+        case .back_button, .back_edge_swipe: return try await press(goingBack(key), seenBy: .previous_screen)
+        case .action: return try await press(openingApp(.action), seenBy: .front_app_changed)
+        case .camera: return try await press(openingApp(.camera), seenBy: .front_app_changed)
+        #if targetEnvironment(simulator)
+        case .volume_up, .volume_down, .lock: return Answer(status: .not_possible_on_simulator)
+        #else
+        case .volume_up: return try await pressUnseen { XCUIDevice.shared.press(.volumeUp) }
+        case .volume_down: return try await pressUnseen { XCUIDevice.shared.press(.volumeDown) }
+        case .lock: return try await pressUnseen { try pressLock() }
+        #endif
+        }
+    }
+
+    private func press(_ act: Act, seenBy proof: Proof) async throws -> Answer {
+        let hasLanded = try await attempt(act, isFirst: true).proofMs != nil
+        return Answer(value: ["landed": Value(hasLanded ? 1 : 0), "proof": .text(proof.rawValue)])
+    }
+
+    /// A press that leaves nothing behind which the runner could look at. It is never said to have landed.
+    private func pressUnseen(_ press: () throws -> Void) async throws -> Answer {
+        try await ready("tap")
+        let issues = Issues.count
+        try press()
+        guard Issues.count == issues else { throw Answer.failed(Issues.lastDetail) }
+        return Answer(value: ["landed": Value(0), "proof": .text(Proof.none.rawValue)])
+    }
+
+    /// Locks the phone as its side button does. No public call does that, and only the owner's passcode opens it again.
+    func pressLock() throws(Answer) {
+        try probe("XCUIDevice", "pressLockButton") { selector, method in
+            unsafeBitCast(method, to: Press.self)(XCUIDevice.shared, selector)
+        }.get()
+    }
+
+    /// A key of the keyboard, pressed while the field of several lines has the focus.
+    private func typing(_ key: Key) async throws -> Act {
+        try await ready("fields")
+        try await focus(.multi)
+        if key == .delete {
+            fixture.typeText("a")
+            guard await until(seconds: 5, { count("len-multi") == 1 }) else { throw Answer.failed("nothing_to_delete") }
+        }
+        let name = key.forTypeKey
+        var act = counted("len-multi", on: name == nil ? fixture.keyboards.keys["delete"] : element(of: .multi)) { target in
+            { if let name { target.typeKey(name, modifierFlags: []) } else { target.tap() } }
+        }
+        act.hasLanded = key == .delete ? { $1 < $0 } : { $1 > $0 }
+        return act
+    }
+
+    /// The way back from the second page, by the button above it or by a swipe from the left edge.
+    private func goingBack(_ key: Key) async throws -> Act {
+        try await ready("nav")
+        if count("pageShown") == 1 { fixture.buttons["openSecondPage"].tap() }
+        guard await until(seconds: 5, { count("pageShown") == 2 }) else { throw Answer.failed("no_second_page") }
+        let edge = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        let farSide = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        var act = counted("pageShown", on: fixture.navigationBars.buttons.firstMatch) { button in
+            key == .back_button ? { button.tap() } : { edge.press(forDuration: 0.05, thenDragTo: farSide) }
+        }
+        act.hasLanded = { $1 == $0 - 1 }
+        return act
+    }
+
+    /// A button of the phone that opens an app, or whatever the owner chose for it.
+    private func openingApp(_ button: XCUIDevice.Button) async throws -> Act {
+        guard XCUIDevice.shared.hasHardwareButton(button) else { throw Answer(status: .no_call_found, detail: "no_such_button") }
+        try await ready("tap")
+        return leaving(proof: { !self.isInFront(self.fixture, self.fixtureID) }) { XCUIDevice.shared.press(button) }
+    }
+
+    // MARK: The private touch path
+
+    /// One finger that comes down on the first point, goes on to each of the others every `pace` seconds, stays for `hold`
+    /// seconds and lifts. Nothing public takes its place when a call is missing.
+    private func touch(_ points: [CGPoint], pace: Double = 0, hold: Double) throws {
+        let begin = try find("XCPointerEventPath", "initForTouchAtPoint:offset:")
+        let move = try find("XCPointerEventPath", "moveToPoint:atOffset:")
+        let lift = try find("XCPointerEventPath", "liftUpAtOffset:")
+        var path: AnyObject?
+        let exception = SpikeTry.catching {
+            path = allocated("XCPointerEventPath").flatMap {
+                unsafeBitCast(begin.method, to: BeginTouch.self)($0, begin.selector, points[0], 0)?.takeRetainedValue()
+            }
+            guard let path else { return }
+            for (number, point) in points.enumerated().dropFirst() {
+                unsafeBitCast(move.method, to: MoveTouch.self)(path, move.selector, point, Double(number) * pace)
+            }
+            unsafeBitCast(lift.method, to: LiftTouch.self)(path, lift.selector, Double(points.count - 1) * pace + hold)
+        }
+        try play(path, exception)
+    }
+
+    /// Has the system carry out a path of touches or of text, as XCTest does with its own. `exception` is what making the
+    /// path raised.
+    func play(_ path: AnyObject?, _ exception: String?) throws {
+        if let exception { throw Answer(status: .probe_raised, detail: exception) }
+        guard let path else { throw Answer.failed("no_path") }
+        let make = try find("XCSynthesizedEventRecord", "initWithName:interfaceOrientation:")
+        let add = try find("XCSynthesizedEventRecord", "addPointerEventPath:")
+        let synthesize = try find("XCSynthesizedEventRecord", "synthesizeWithError:")
+        var isPlayed = false
+        var fault: Unmanaged<NSError>?
+        let exception = SpikeTry.catching {
+            let record = allocated("XCSynthesizedEventRecord").flatMap {
+                unsafeBitCast(make.method, to: MakeRecord.self)($0, make.selector, "spike", UIInterfaceOrientation.portrait.rawValue)?.takeRetainedValue()
+            }
+            guard let record else { return }
+            unsafeBitCast(add.method, to: AddPath.self)(record, add.selector, path)
+            isPlayed = unsafeBitCast(synthesize.method, to: Synthesize.self)(record, synthesize.selector, &fault)
+        }
+        if let exception { throw Answer(status: .probe_raised, detail: exception) }
+        if !isPlayed { throw fault?.takeUnretainedValue() ?? Answer.failed("not_played") }
+    }
+
     // MARK: Typing
 
-    /// Puts the focus into a field of the open screen `fields` and waits for the keyboard.
+    /// Empties the fields of the open screen `fields`, puts the focus into one and waits until the keyboard has come up. A
+    /// text left in a field can keep the focus there or lie selected, and then the next key replaces all of it. No press of
+    /// this one is measured, so each may be made again.
     func focus(_ field: FieldKind) async throws {
+        let areEmpty = { FieldKind.allCases.allSatisfy { self.count("len-\($0.rawValue)") == 0 } }
+        guard try await press(fixture.buttons["clearFields"], until: areEmpty) else { throw Answer.failed("not_cleared") }
         let isFocused = { self.fixture.staticTexts["focusedField"].label == field.rawValue }
-        let element = element(of: field)
-        guard await until(seconds: 15, { element.isHittable }) else { throw Answer.failed("no_field") }
-        if !isFocused() { element.tap() }
-        guard await until(seconds: 5, isFocused) else { throw Answer.failed("not_focused") }
-        guard fixture.keyboards.firstMatch.waitForExistence(timeout: 5) else { throw Answer.failed("no_keyboard") }
+        guard try await press(element(of: field), until: isFocused) else { throw Answer.failed("not_focused") }
+        // It is in the tree before it has come up, and a key pressed by `typeKey` sends it below the screen for a second.
+        let bottom = fixture.frame.maxY
+        guard await until(seconds: 10, { (try? fixture.keyboards.firstMatch.snapshot().frame.maxY).map { $0 <= bottom } ?? false }) else {
+            throw Answer.failed("no_keyboard")
+        }
         // The first keyboard of a new phone lies under an introduction.
         let introduction = fixture.buttons["Continue"]
         if introduction.exists { introduction.tap() }
+    }
+
+    /// Taps an element up to three times until something holds. Gives whether it does.
+    private func press(_ element: XCUIElement, until condition: () -> Bool) async throws -> Bool {
+        guard await until(seconds: 15, { element.isHittable }) else { throw Answer.failed("no_field") }
+        for _ in 0..<3 where !condition() {
+            element.tap()
+            _ = await until(seconds: 3, condition)
+        }
+        return condition()
     }
 
     private func element(of field: FieldKind) -> XCUIElement {

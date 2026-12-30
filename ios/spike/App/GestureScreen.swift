@@ -44,13 +44,34 @@ struct GestureScreen: View {
     }
 }
 
-/// Five zones, and how many of them the last touch went through.
+/// Two pages, with the second one open. The number above them says which is shown, also while one slides over the other.
+struct BackScreen: View {
+    @State private var path = [2]
+
+    var body: some View {
+        VStack {
+            Text("\(path.count + 1)").accessibilityIdentifier("pageShown")
+            NavigationStack(path: $path) {
+                NavigationLink("Second page", value: 2)
+                    .accessibilityIdentifier("openSecondPage")
+                    .navigationTitle("First page")
+                    .navigationDestination(for: Int.self) { _ in Text("Nothing here") }
+            }
+        }
+    }
+}
+
+/// Five zones, how many of them the last touch went through, and how many touches there were.
 private struct PathCanvas: UIViewRepresentable {
     func makeUIView(context: Context) -> Canvas { Canvas() }
     func updateUIView(_ canvas: Canvas, context: Context) {}
 
     final class Canvas: UIView {
         private let label = UILabel(frame: CGRect(x: 0, y: 270, width: 60, height: 30))
+        private let touchLabel = UILabel(frame: CGRect(x: 260, y: 270, width: 60, height: 30))
+        private var touchCount = 0 {
+            didSet { touchLabel.text = "\(touchCount)" }
+        }
         private let zones = [(0, 0), (260, 40), (0, 100), (260, 160), (130, 230)].map { UIView(frame: CGRect(x: $0.0, y: $0.1, width: 60, height: 60)) }
         private var visited: Set<Int> = [] {
             didSet { label.text = "\(visited.count)" }
@@ -62,7 +83,10 @@ private struct PathCanvas: UIViewRepresentable {
             accessibilityIdentifier = "pathCanvas"
             label.text = "0"
             label.accessibilityIdentifier = "zonesVisited"
+            touchLabel.text = "0"
+            touchLabel.accessibilityIdentifier = "pathCount"
             addSubview(label)
+            addSubview(touchLabel)
             for (index, zone) in zones.enumerated() {
                 zone.backgroundColor = .orange
                 zone.isUserInteractionEnabled = false
@@ -80,7 +104,10 @@ private struct PathCanvas: UIViewRepresentable {
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { follow(touches, event) }
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { follow(touches, event) }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            follow(touches, event)
+            touchCount += 1
+        }
 
         /// iOS gives several places of a quick touch at once.
         private func follow(_ touches: Set<UITouch>, _ event: UIEvent?) {

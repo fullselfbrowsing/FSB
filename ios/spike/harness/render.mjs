@@ -36,12 +36,13 @@ const ms = (number) => `${number < 10 ? round(number) : Math.round(number)} ms`;
 /** Whether a runner answered a command of the row. What the owner saw, what the Mac read and any other command hold other values. */
 const isOfItsRow = ({ source, cmd, row }) => (source === 'socket' || source === 'journal') && COMMANDS[cmd]?.row === row;
 
-/** What a line says, without how it was taken. `words` puts the value of an answer into the words of its row. */
+/** What a line says, without how it was taken. `words` puts the value of an answer into the words of its row, if it has some. */
 function said(line, words) {
   const values = Object.entries(line.value).map(([key, value]) => `${key} ${shown(value)}`);
   if (line.status !== 'value') return [line.status.replace(/_/g, ' '), line.detail, ...values].filter(Boolean).join(', ');
   if (line.cmd === 'hello') return 'said hello';
-  return [...(words && isOfItsRow(line) ? [words(line.value, line)] : values), line.detail].filter(Boolean).join(', ') || 'answered';
+  const inWords = words && isOfItsRow(line) ? words(line.value, line) : undefined;
+  return [...(inWords === undefined ? values : [inWords]), line.detail].filter(Boolean).join(', ') || 'answered';
 }
 
 const debuggerOf = ({ debugger: attached }) => (attached === null ? 'debugger not told' : attached ? 'debugger attached' : 'no debugger');
@@ -198,6 +199,11 @@ const isSeries = (line) => line.cmd === 'act_series' && isOfItsRow(line);
 /** What each S7 command found out, by its name. */
 const ACTED = {
   act_series: ({ gesture, target, route, landed, times }) => `${gesture} on ${target} by the ${route} call: landed ${landed} of ${times}`,
+  multi_point_path: ({ points, zonesVisited }) => `went through ${zonesVisited} of ${counted(points, 'zone')}`,
+  press_key: ({ landed, proof }) => {
+    if (proof === 'none') return 'sent, effect not seen';
+    return landed === 1 ? `landed, seen by ${proof}` : `not landed, looked for by ${proof}`;
+  },
 };
 
 /**
@@ -227,8 +233,9 @@ function actsAnswer(context) {
   return withMissing([tapPathLine(last), ...last.map((line) => (isSeries(line) && line.status === 'value' ? said(line, words) : `${partOf(line)}: ${said(line, words)}`))], context);
 }
 
-/** S7's table: a line for each gesture, target and call. Whatever else stands under the row comes below it. */
-function actsTable({ last, words }) {
+/** S7's table: a line for each gesture, target and call. The path, the keys and whatever else stands under the row come below it. */
+function actsTable({ parts, last, others, words }) {
+  const isInTable = (part) => Object.hasOwn(GESTURES, part.replace(/_private$/, ''));
   const head = ['Gesture', 'Target', 'Call', 'Landed', 'Mean', 'Slowest', 'Slowest proof'];
   const cells = Object.entries(GESTURES).flatMap(([gesture, { targets, routes }]) => targets.flatMap((target) => routes.map((route) => {
     const line = last.findLast((one) => isSeries(one) && one.value.gesture === gesture && one.value.target === target && one.value.route === route);
@@ -242,7 +249,7 @@ function actsTable({ last, words }) {
     ...cells.map((line) => tableLine(line, head.length)),
     '',
     `- ${tapPathLine(last)}`,
-    ...last.filter((line) => !isSeries(line)).map((line) => `- ${partOf(line)}: ${cell(said(line, words))} (${evidenceOf(line)})`),
+    ...detailsOf({ parts: parts.filter(({ part }) => !isInTable(part)), last: last.filter((line) => !isSeries(line)), others, words }),
   ];
 }
 
@@ -272,7 +279,7 @@ const CELLS = {
   S6: { words: stableKey },
   S7: {
     asks: ({ gesture, target, route }) => [gesture, target, route],
-    words: (value, { cmd }) => ACTED[cmd](value),
+    words: (value, { cmd }) => ACTED[cmd]?.(value),
     answer: actsAnswer,
     details: actsTable,
   },
@@ -290,9 +297,10 @@ function rowOf({ id, parts }, lines, countedVariant) {
   const { asks = () => null, words, answer = answerOf, details = detailsOf } = CELLS[id] ?? {};
   const keyOf = (line) => JSON.stringify([partOf(line), asks(line.value)]);
   const counting = lines.filter((line) => counts(line, { countedVariant }) && isAnswer(line));
-  const own = lines.filter((line) => line.row === id);
-  const answers = own.filter((line) => counting.includes(line));
-  const others = own.filter((line) => !counting.includes(line));
+  /** The part of this row that a line answers, which can stand under another row. */
+  const partFor = ({ row, part }) => (row === id ? part : parts.find(({ from }) => from?.row === row && from.part === part)?.part);
+  const answers = counting.filter((line) => partFor(line) !== undefined).map((line) => ({ ...line, part: partFor(line) }));
+  const others = lines.filter((line) => line.row === id && !counting.includes(line));
   const context = { parts, last: lastBy(answers, keyOf), others, counting, words };
   const given = answer(context);
   return {

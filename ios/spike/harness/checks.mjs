@@ -55,6 +55,7 @@ const MINIMUMS = [
   { cmd: 'act_series', match: {}, holds: ({ landed }) => Number.isInteger(landed), wants: 'a count of those that landed' },
   // 18 of 20, and so 1 of 1.
   ...['tap_element', 'tap_point'].map((gesture) => ({ cmd: 'act_series', match: { gesture }, holds: ({ landed, times }) => landed * 10 >= times * 9, wants: '18 of 20 landed' })),
+  { cmd: 'multi_point_path', match: {}, holds: ({ zonesVisited }) => zonesVisited === 5, wants: 'a path through all five zones' },
   ...['fixture_webview', 'safari'].map((target) => ({ cmd: 'web_content', match: { target }, holds: ({ expected_link_found: isFound }) => isFound, wants: 'the link of the known page' })),
   { cmd: 'switch_series', match: { times: 50 }, holds: ({ right, left_clean: isClean }) => right >= 45 && isClean, wants: '45 of 50 right and a clean screen' },
 ];
@@ -174,6 +175,8 @@ async function onSimulator(body) {
   const id = simulatorId();
   try {
     simctl('bootstatus', id, '-b');
+    // A simulator starts with the Mac's keyboard attached, and then keeps its own below the screen. A phone has none attached.
+    simctl('spawn', id, 'defaults', 'write', 'com.apple.keyboard.preferences', 'AutomaticMinimizationEnabled', '-bool', 'false');
     return await body(id);
   } finally {
     for (const process_ of [...started]) await end(process_);

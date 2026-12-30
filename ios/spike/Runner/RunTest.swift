@@ -117,6 +117,8 @@ final class Commander {
         case .app_list_probe: appList()
         case .probe_cost: probeCost(ids: args.whole("ids"))
         case .act_series: try await actSeries(args.word("gesture"), on: args.word("target"), by: args.word("route"), times: args.whole("times"))
+        case .multi_point_path: try await multiPointPath(through: args.whole("points"))
+        case .press_key: try await pressKey(args.word("key"))
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
         default: .refused("not_implemented")

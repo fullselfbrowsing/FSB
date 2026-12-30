@@ -54,7 +54,7 @@ enum Rule: Sendable {
 }
 
 /// The screens of the fixture.
-private let screens = ["tap", "eager", "recycled", "web", "gestures", "fields"]
+private let screens = ["tap", "eager", "recycled", "web", "gestures", "fields", "nav"]
 /// The apps that a command may name (D-31). No command holds a bundle id, except `set_apps`.
 private let appKeys = [
     "settings", "messages", "mail", "maps", "appstore", "photos", "safari", "owner_swiftui", "owner_crossplatform", "owner_game",
@@ -75,7 +75,12 @@ enum Gesture: String, CaseIterable, Sendable {
         }
     }
 
-    var routes: [Route] { [.public] }
+    var routes: [Route] {
+        switch self {
+        case .tap_point, .long_press: [.public, .private]
+        default: [.public]
+        }
+    }
 }
 
 /// What a gesture is made on, or brings to the front.
@@ -86,6 +91,12 @@ enum Target: String, CaseIterable, Sendable {
 /// By Apple's published calls, or by one that only its own tools use.
 enum Route: String, CaseIterable, Sendable {
     case `public`, `private`
+}
+
+/// The keys of `press_key`: those of the phone, those of a keyboard, and the two ways back.
+enum Key: String, CaseIterable, Sendable {
+    case home, app_switcher, `return`, delete, space, tab, text_a, text_1, back_edge_swipe, back_button
+    case volume_up, volume_down, lock, action, camera
 }
 
 /// The fields of the screen `fields`.
@@ -128,6 +139,8 @@ extension CommandName {
             "times": .optional(.whole(1...50), .number(20)),
             "route": .word(of: Route.self),
         ],
+        .multi_point_path: ["points": .optional(.whole(2...5), .number(5))],
+        .press_key: ["key": .word(of: Key.self)],
         .fail_on_purpose: [:],
         .sleep: ["seconds": .whole(1...600)],
         .stop: [:],

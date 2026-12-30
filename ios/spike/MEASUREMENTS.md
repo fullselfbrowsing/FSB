@@ -101,10 +101,15 @@ The screen of 600 rows in the fixture, `fixture:eager`:
 | tap_element | safari_link | public | Not checked |  |  |  |
 | tap_element | keyboard_key | public | Not checked |  |  |  |
 | tap_point | uikit_button | public | Not checked |  |  |  |
+| tap_point | uikit_button | private | Not checked |  |  |  |
 | tap_point | swiftui_row | public | Not checked |  |  |  |
+| tap_point | swiftui_row | private | Not checked |  |  |  |
 | tap_point | safari_link | public | Not checked |  |  |  |
+| tap_point | safari_link | private | Not checked |  |  |  |
 | tap_point | keyboard_key | public | Not checked |  |  |  |
+| tap_point | keyboard_key | private | Not checked |  |  |  |
 | long_press | long_press_target | public | Not checked |  |  |  |
+| long_press | long_press_target | private | Not checked |  |  |  |
 | swipe | swipe_target | public | Not checked |  |  |  |
 | drag | drop_zone | public | Not checked |  |  |  |
 | home | springboard | public | Not checked |  |  |  |
@@ -112,6 +117,22 @@ The screen of 600 rows in the fixture, `fixture:eager`:
 | open_link | safari_page | public | Not checked |  |  |  |
 
 - one tap path, 20 of 20 on all four targets: Not checked
+- multi_point_path: Not checked
+- key_home: Not checked
+- key_app_switcher: Not checked
+- key_return: Not checked
+- key_delete: Not checked
+- key_space: Not checked
+- key_tab: Not checked
+- key_text_a: Not checked
+- key_text_1: Not checked
+- key_back_edge_swipe: Not checked
+- key_back_button: Not checked
+- key_volume_up: Not checked
+- key_volume_down: Not checked
+- key_action: Not checked
+- key_camera: Not checked
+- lock: Not checked
 
 ### S8 (DT-S08)
 

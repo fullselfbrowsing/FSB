@@ -17,6 +17,7 @@ struct FixtureApp: App {
                 case "web": WebScreen()
                 case "gestures": GestureScreen()
                 case "fields": FieldsScreen()
+                case "nav": BackScreen()
                 default: TapScreen()
                 }
             }

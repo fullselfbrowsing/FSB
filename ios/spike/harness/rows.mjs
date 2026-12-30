@@ -20,8 +20,8 @@ const TAP_TARGETS = ['uikit_button', 'swiftui_row', 'safari_link', 'keyboard_key
 /** The gestures of `act_series`, each with its targets and the calls that make it. Commands.swift holds the same lists. */
 export const GESTURES = {
   tap_element: { targets: TAP_TARGETS, routes: ['public'] },
-  tap_point: { targets: TAP_TARGETS, routes: ['public'] },
-  long_press: { targets: ['long_press_target'], routes: ['public'] },
+  tap_point: { targets: TAP_TARGETS, routes: ['public', 'private'] },
+  long_press: { targets: ['long_press_target'], routes: ['public', 'private'] },
   swipe: { targets: ['swipe_target'], routes: ['public'] },
   drag: { targets: ['drop_zone'], routes: ['public'] },
   home: { targets: ['springboard'], routes: ['public'] },
@@ -32,12 +32,19 @@ export const GESTURES = {
 /** What one pair of gesture and route must reach on every target, unless the owner changes it (D-21). */
 export const S7_BAR = { landed: 20, times: 20, targets: TAP_TARGETS };
 
+/** The keys of `press_key`. Commands.swift holds the same list. */
+export const KEYS = [
+  'home', 'app_switcher', 'return', 'delete', 'space', 'tab', 'text_a', 'text_1', 'back_edge_swipe', 'back_button',
+  'volume_up', 'volume_down', 'lock', 'action', 'camera',
+];
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 
 /**
  * The rows of the table, in the words of REQUIREMENTS.md, section "Device test".
- * `parts` lists what a row needs, and who gives it: `runner`, `owner`, `mac` or `conditional`.
+ * `parts` lists what a row needs, and who gives it: `runner`, `owner`, `mac` or `conditional`. A part with `from` is filled
+ * by the lines of another row's part.
  * This list holds the parts that SKELETON.md names. A later plan enters its own together with their cells.
  */
 export const ROWS = [
@@ -81,7 +88,11 @@ export const ROWS = [
     id: 'S7',
     requirement: 'DT-S07',
     question: 'The success count out of 20 for tap by element, tap by point, long press, swipe, drag, Home, the app switcher and opening a link, and whether a path of several points and the other `press_key` keys work.',
-    parts: runner(...Object.keys(GESTURES)),
+    parts: [
+      ...runner(...Object.keys(GESTURES), 'tap_point_private', 'long_press_private', 'multi_point_path', ...KEYS.filter((key) => key !== 'lock').map((key) => `key_${key}`)),
+      // No sitting presses it as a key: `lock_now` makes the same call and is followed by the owner's passcode.
+      { part: 'lock', by: 'runner', from: { row: 'S10', part: 'lock' } },
+    ],
   },
   {
     id: 'S8',

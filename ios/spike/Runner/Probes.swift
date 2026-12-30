@@ -60,6 +60,12 @@ func probe<Result>(_ className: String, _ selectorName: String, classMethod: Boo
     return .returned(result)
 }
 
+/// A private method that is there and not called yet. Whoever calls it does so inside `SpikeTry.catching`.
+@MainActor
+func find(_ className: String, _ selectorName: String) throws(Answer) -> (selector: Selector, method: IMP) {
+    try probe(className, selectorName) { ($0, $1) }.get()
+}
+
 /// An object of a private class for one of its `init` methods, which takes it over.
 func allocated(_ className: String) -> AnyObject? {
     (NSClassFromString(className) as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue()
