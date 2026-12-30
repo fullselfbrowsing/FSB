@@ -90,6 +90,22 @@ describe('Globe tooltip', () => {
     expect(tooltip.hidden).toBeTrue();
   });
 
+  it('keeps every pin as it was when a static globe redraws later under a moving pointer', () => {
+    const ctx = canvas.getContext('2d')!;
+    const clock = spyOn(performance, 'now').and.returnValue(1000);
+    let drawn: string[] = [];
+    spyOn(ctx, 'arc').and.callFake((x, y, radius) => { drawn.push([x, y, radius, ctx.fillStyle].join()); });
+    setup();
+    const first = drawn;
+    drawn = [];
+    clock.and.returnValue(3000);
+    // No pin is near the corner, so nothing is highlighted either.
+    grip.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5, pointerType: 'mouse' }));
+    expect(tooltip.hidden).toBeTrue();
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn).toEqual(first);
+  });
+
   it('dismisses on press and exit, ignores touch and pressed moves, and unhooks on teardown', () => {
     setup();
     move(grip);

@@ -208,7 +208,8 @@ export class GlobeVisualizationService {
       this.drawLandDots(ctx, landDots, project, rotation, landColor, light, false, scale);
       this.drawLandDots(ctx, landDots, project, rotation, landColor, light, true, scale);
 
-      const tsec = now / 1000;
+      // Under reduced motion the pointer can ask for a redraw, which must not move the pulse on.
+      const tsec = animate ? now / 1000 : 0;
       const probes = nodes.map(node => {
         const base = project(node.theta, node.phi, rotation);
         const reach = 1 + node.len;
