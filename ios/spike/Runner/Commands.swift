@@ -24,6 +24,10 @@ enum CommandName: String, Codable, CaseIterable, Sendable {
 /// What one argument may be.
 enum Rule: Sendable {
     case oneOf([String])
+    /// A list of such words, each once and at least one.
+    case some([String])
+    /// Eight hex digits.
+    case digits
     case whole(ClosedRange<Int>)
     case number([Int])
     /// A map from keys of the closed list to bundle ids.
@@ -38,6 +42,8 @@ enum Rule: Sendable {
     func allows(_ value: Value) -> Bool {
         switch (self, value) {
         case let (.oneOf(words), .text(word)): words.contains(word)
+        case let (.some(words), .list(list)): !list.isEmpty && Set(list.map(\.word)).count == list.count && list.allSatisfy { words.contains($0.word) }
+        case let (.digits, .text(digits)): digits.wholeMatch(of: /[0-9a-f]{8}/) != nil
         case let (.whole(range), .number(number)): Int(exactly: number).map(range.contains) ?? false
         case let (.number(list), .number(number)): Int(exactly: number).map(list.contains) ?? false
         case let (.apps, .object(ids)): ids.allSatisfy { appKeys.contains($0) && Self.isBundleID($1) }
@@ -101,7 +107,17 @@ enum Key: String, CaseIterable, Sendable {
 
 /// The fields of the screen `fields`.
 enum FieldKind: String, CaseIterable, Sendable {
-    case plain, multi
+    case plain, multi, secure, web
+}
+
+/// What S8 types. The marker is no script: its text ends in the digits that the harness gives (D-22).
+enum Script: String, CaseIterable, Sendable {
+    case ascii, accented, korean, emoji, marker
+}
+
+/// The ways of typing, in the order of `type_run`. The early window closes ten minutes after a restart, so the slowest is last.
+enum TypingMethod: String, CaseIterable, Sendable {
+    case xctest_text, private_text, paste, key_taps
 }
 
 /// The trees that may be read.
@@ -141,6 +157,16 @@ extension CommandName {
         ],
         .multi_point_path: ["points": .optional(.whole(2...5), .number(5))],
         .press_key: ["key": .word(of: Key.self)],
+        .type_cell: [
+            "field": .word(of: FieldKind.self),
+            "script": .word(of: Script.self),
+            "method": .word(of: TypingMethod.self),
+            "marker": .optional(.digits),
+        ],
+        .type_run: [
+            "methods": .optional(.some(TypingMethod.allCases.map(\.rawValue)), .list(TypingMethod.allCases.map { .text($0.rawValue) })),
+            "marker": .digits,
+        ],
         .fail_on_purpose: [:],
         .sleep: ["seconds": .whole(1...600)],
         .stop: [:],
@@ -279,6 +305,11 @@ enum Value: Sendable, Codable {
         case let .list(list): try container.encode(list)
         case let .object(object): try container.encode(object)
         }
+    }
+
+    /// The text of a value, or nothing when it is none.
+    var word: String {
+        if case let .text(text) = self { text } else { "" }
     }
 
     /// One line of JSON. Nothing in a `Value` can fail to encode.

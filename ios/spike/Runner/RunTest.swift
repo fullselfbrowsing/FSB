@@ -83,7 +83,7 @@ final class Commander {
         do {
             let command = try request.checked()
             args = command.args
-            answer = try await perform(command.name, args)
+            answer = try await perform(command.name, args, id: request.id)
         } catch let ending as Answer {
             answer = ending
         } catch {
@@ -97,7 +97,7 @@ final class Commander {
         return isLast
     }
 
-    private func perform(_ command: CommandName, _ args: [String: Value]) async throws -> Answer {
+    private func perform(_ command: CommandName, _ args: [String: Value], id: Int) async throws -> Answer {
         switch command {
         case .evidence, .stop: Answer()
         case .start_report: startReport()
@@ -119,6 +119,8 @@ final class Commander {
         case .act_series: try await actSeries(args.word("gesture"), on: args.word("target"), by: args.word("route"), times: args.whole("times"))
         case .multi_point_path: try await multiPointPath(through: args.whole("points"))
         case .press_key: try await pressKey(args.word("key"))
+        case .type_cell: try await typeCell(args.word("script"), into: args.word("field"), by: args.word("method"), marker: args.text("marker"))
+        case .type_run: try await typeRun(by: args.words("methods"), marker: args.text("marker"), id: id)
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
         default: .refused("not_implemented")
@@ -246,14 +248,16 @@ final class Commander {
 
 /// The arguments were checked against `CommandName.arguments`, so what is missing here was never asked for.
 extension [String: Value] {
-    func text(_ name: String) -> String {
-        if case let .text(text)? = self[name] { text } else { "" }
-    }
+    func text(_ name: String) -> String { self[name]?.word ?? "" }
 
     /// A word of one of the closed lists.
     func word<Word: RawRepresentable<String>>(_ name: String) throws(Answer) -> Word {
         guard let word = Word(rawValue: text(name)) else { throw .refused("argument:\(name)") }
         return word
+    }
+
+    func words<Word: RawRepresentable<String>>(_ name: String) -> [Word] {
+        if case let .list(list)? = self[name] { list.compactMap { Word(rawValue: $0.word) } } else { [] }
     }
 
     func whole(_ name: String) -> Int {

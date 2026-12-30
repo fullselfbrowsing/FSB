@@ -38,6 +38,10 @@ export const KEYS = [
   'volume_up', 'volume_down', 'lock', 'action', 'camera',
 ];
 
+/** The kinds of field and the ways of typing of `type_cell`, in the order in which `type_run` goes through them. Commands.swift holds the same lists. */
+export const FIELDS = ['plain', 'multi', 'secure', 'web'];
+export const METHODS = ['xctest_text', 'private_text', 'paste', 'key_taps'];
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 

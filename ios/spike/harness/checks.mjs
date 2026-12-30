@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinOf } from './cert.mjs';
 import { readResults, validateLine } from './results.mjs';
-import { APPLE_APPS } from './rows.mjs';
+import { APPLE_APPS, FIELDS } from './rows.mjs';
 import { GENERATED_FILE, prepare } from './run.mjs';
+import { SCRIPTS as TYPED, checksum, markerText } from './typing.mjs';
 import { startServer } from './wss.mjs';
 
 const ios = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -57,6 +58,14 @@ const MINIMUMS = [
   ...['tap_element', 'tap_point'].map((gesture) => ({ cmd: 'act_series', match: { gesture }, holds: ({ landed, times }) => landed * 10 >= times * 9, wants: '18 of 20 landed' })),
   { cmd: 'multi_point_path', match: {}, holds: ({ zonesVisited }) => zonesVisited === 5, wants: 'a path through all five zones' },
   ...['fixture_webview', 'safari'].map((target) => ({ cmd: 'web_content', match: { target }, holds: ({ expected_link_found: isFound }) => isFound, wants: 'the link of the known page' })),
+  { cmd: 'type_cell', match: { script: 'ascii', method: 'xctest_text' }, holds: ({ exact }) => exact, wants: 'the exact text' },
+  {
+    cmd: 'type_cell',
+    match: {},
+    holds: ({ exact, script, marker, got_checksum: got, expected_checksum: wanted }) => typeof exact === 'boolean' && typeof got === 'string'
+      && wanted === checksum(script === 'marker' ? markerText(marker) : TYPED[script]),
+    wants: 'the checksum of typing.mjs',
+  },
   { cmd: 'switch_series', match: { times: 50 }, holds: ({ right, left_clean: isClean }) => right >= 45 && isClean, wants: '45 of 50 right and a clean screen' },
 ];
 
@@ -364,6 +373,29 @@ async function tryFaults(id, port) {
   expect(missing.length === 0, `the runner's own file lacks the lines ${missing.join(', ')}`);
 }
 
+/**
+ * What must hold for the typing runs among the lines: each cell once, the slowest method last, and a time for each. No line
+ * may hold what was typed, and the digits of a marker may stand under `marker` only.
+ */
+export function checkTyping(lines, log) {
+  for (const { id, value } of lines.filter(({ cmd, status }) => cmd === 'type_run' && status === 'value')) {
+    const cells = lines.filter((line) => line.cmd === 'type_cell' && line.id === id).map((line) => line.value);
+    const wanted = value.methods.length * FIELDS.length * Object.keys(TYPED).length + 1;
+    expect(cells.length === wanted && value.cells === wanted, `the typing run has ${cells.length} lines of ${wanted} cells, and says ${value.cells}`, log);
+    const names = new Set(cells.map(({ field, script, method }) => `${field} ${script} ${method}`));
+    expect(names.size === wanted, 'the typing run does not have each cell once', log);
+    const slow = cells.findIndex(({ method }) => method === 'key_taps');
+    expect(slow < 0 || cells.slice(slow, -1).every(({ method }) => method === 'key_taps'), 'the typing run goes on with another method after key_taps', log);
+    expect(value.methods.every((method) => value.ms_per_method?.[method] > 0), 'the typing run does not tell the time of each method', log);
+  }
+  const markers = new Set(lines.map(({ value }) => value.marker).filter(Boolean));
+  for (const line of lines) {
+    const text = JSON.stringify({ ...line, value: { ...line.value, marker: undefined } });
+    expect(![...Object.values(TYPED), markerText('')].some((typed) => text.includes(typed)), `the ${line.cmd} line ${line.seq} holds a typed text`, log);
+    expect(![...markers].some((marker) => text.includes(marker)), `the ${line.cmd} line ${line.seq} holds the digits of the marker outside marker`, log);
+  }
+}
+
 /** What must hold for the lines of a rehearsal (M7 and M8). `start` is the evidence of how the runner was started. */
 export function checkLines(lines, journal, start, log) {
   for (const line of lines) {
@@ -378,6 +410,7 @@ export function checkLines(lines, journal, start, log) {
     const shortfall = shortfallOf(line);
     expect(!shortfall, `${place} ${shortfall}`, log);
   }
+  checkTyping(lines, log);
   const [{ run }] = lines;
   const known = (list) => list.filter((line) => line.run === run).map((line) => `${line.run} ${line.rseq} ${line.cmd} ${line.status}`).sort();
   const received = known(lines.filter((line) => line.source === 'socket'));

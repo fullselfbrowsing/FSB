@@ -604,12 +604,12 @@ const cell = (method, field, script, exact = true, { minutes = 45, age = 3600, p
 };
 /** S8's matrix of one window: the text of each cell by `field/script`, and the lines under it. Null when the window has none. */
 function matrixOf(lines, window) {
-  const text = detailsOf(render(lines), 'S8');
+  const text = detailsOf(render(lines), 'S8').trim();
   const block = text.split('\n\n').findIndex((part) => part.startsWith(`${window}:`));
   assert.notEqual(block, -1, `${window} is not named in\n${text}`);
   const parts = text.split('\n\n').slice(block);
   if (parts[0] === `${window}: Not checked`) return null;
-  const [head, , ...rows] = cellsOf(`\n${parts[1]}`);
+  const [head, ...rows] = cellsOf(parts[1]);
   const cells = Object.fromEntries(rows.flatMap(([field, ...held]) => held.map((one, index) => [`${field}/${head[index + 1]}`, one])));
   return { cells, below: parts[2].split('\n') };
 }
@@ -675,6 +675,13 @@ test('one line names the cells that no method delivered, and the two secure ones
   assert.ok(matrixOf([cell('paste', 'plain', 'ascii')], LATE).below.includes('- exact by no method: none'));
 });
 
+test('a cell whose time since the restart was not told is in none of the windows, and is named', () => {
+  const lines = [cell('paste', 'plain', 'ascii', true, { minutes: null })];
+  for (const window of [EARLY, BETWEEN, LATE, EIGHT_HOURS]) assert.equal(matrixOf(lines, window), null, window);
+  assert.equal(matrixOf(lines, 'unknown').cells['plain/ascii'], 'paste');
+  assert.equal(table(render(lines)).S8.answer, 'unknown: 1 of 16 exact; Not checked: early, late, after_eight_hours');
+});
+
 test('the marker for the log is in no matrix', () => {
   const marker = cell('xctest_text', 'secure', 'marker');
   assert.equal(matrixOf([marker], LATE), null);
@@ -690,6 +697,9 @@ test('a cell that could not be typed, and a call that is not there, are no text 
   const missing = ['ascii', 'korean'].map((script) => cell('private_text', 'plain', script, false, { status: 'probe_missing', detail: 'initForTextInput', value: { field: 'plain', script, method: 'private_text' } }));
   assert.equal(matrixOf(missing, LATE), null);
   assert.match(detailsOf(render(missing), 'S8'), /private_text: probe missing, initForTextInput, in 2 cells/);
+  const taps = cell('key_taps', 'plain', 'emoji', false, { detail: 'key_not_on_keyboard' });
+  assert.equal(matrixOf([taps], LATE).cells['plain/emoji'], 'not exact by key_taps');
+  assert.match(detailsOf(render([taps]), 'S8'), /key_taps: not exact, key_not_on_keyboard, in 1 cell\n/);
 });
 
 test('S8 says what counts only, how long each method took, and in its one cell how many of the sixteen were exact', () => {

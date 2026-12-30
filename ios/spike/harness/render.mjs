@@ -6,7 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { brokenIn, counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
-import { COMMANDS, GESTURES, ROWS, S7_BAR } from './rows.mjs';
+import { COMMANDS, FIELDS, GESTURES, METHODS, ROWS, S7_BAR } from './rows.mjs';
+import { SCRIPTS, windowOf } from './typing.mjs';
 
 const spike = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NOT_CHECKED = 'Not checked';
@@ -38,7 +39,8 @@ const isOfItsRow = ({ source, cmd, row }) => (source === 'socket' || source === 
 
 /** What a line says, without how it was taken. `words` puts the value of an answer into the words of its row, if it has some. */
 function said(line, words) {
-  const values = Object.entries(line.value).map(([key, value]) => `${key} ${shown(value)}`);
+  // The digits of the marker are for the search in the phone's log only.
+  const values = Object.entries(line.value).filter(([key]) => key !== 'marker').map(([key, value]) => `${key} ${shown(value)}`);
   if (line.status !== 'value') return [line.status.replace(/_/g, ' '), line.detail, ...values].filter(Boolean).join(', ');
   if (line.cmd === 'hello') return 'said hello';
   const inWords = words && isOfItsRow(line) ? words(line.value, line) : undefined;
@@ -253,6 +255,91 @@ function actsTable({ parts, last, others, words }) {
   ];
 }
 
+const EIGHT_HOURS_S = 28_800;
+/** The windows of S8. The last is a run of its own: the process has been idle for a night, whatever the phone's last restart. */
+const WINDOWS = ['early', 'between', 'late', 'after_eight_hours'];
+const windowOfLine = ({ part, evidence }) => (
+  part === 'after_eight_hours' && evidence.process_age_s >= EIGHT_HOURS_S ? part : windowOf(evidence.minutes_since_restart));
+const FIELD_SCRIPTS = FIELDS.flatMap((field) => Object.keys(SCRIPTS).map((script) => `${field}/${script}`));
+/** iOS takes no typed Hangul or emoji in a secure field, so these two stand on a line of their own. */
+const PASTE_ONLY = ['secure/korean', 'secure/emoji'];
+
+/** What the counting cells of S8 say for each window that has some: by field and script, which methods were exact and which not. */
+function typedIn(counting) {
+  const cells = counting.filter((line) => line.row === 'S8' && line.cmd === 'type_cell' && line.status === 'value' && line.value.script !== 'marker');
+  return [...WINDOWS, 'unknown'].flatMap((window) => {
+    const those = cells.filter((line) => windowOfLine(line) === window).map((line) => line.value);
+    if (those.length === 0) return [];
+    const held = (place) => METHODS.flatMap((method) => those.findLast((one) => one.method === method && `${one.field}/${one.script}` === place) ?? []);
+    const by = Object.fromEntries(FIELD_SCRIPTS.map((place) => {
+      const [exact, others] = [true, false].map((isExact) => held(place).filter((one) => one.exact === isExact).map(({ method }) => method));
+      return [place, { exact, others }];
+    }));
+    return { window, by, failed: FIELD_SCRIPTS.filter((place) => by[place].exact.length === 0 && by[place].others.length > 0) };
+  });
+}
+
+const typedBy = ({ exact, others }) => exact.join(', ') || (others.length > 0 ? `not exact by ${others.join(', ')}` : NOT_CHECKED);
+
+/** How many of the sixteen cells some method delivered, for each window. */
+function typedAnswer({ parts, counting }) {
+  const windows = typedIn(counting);
+  if (windows.length === 0) return NOT_CHECKED;
+  const missing = parts.filter(({ part, by }) => by === 'runner' && !windows.some(({ window }) => window === part)).map(({ part }) => part);
+  return [
+    ...windows.map(({ window, by, failed }) => {
+      const exact = FIELD_SCRIPTS.filter((place) => by[place].exact.length > 0).length;
+      return `${window}: ${exact} of ${FIELD_SCRIPTS.length} exact${failed.length > 0 ? `, not exact ${failed.join(', ')}` : ''}`;
+    }),
+    ...(missing.length > 0 ? [`${NOT_CHECKED}: ${missing.join(', ')}`] : []),
+  ].join('; ');
+}
+
+/** The matrix of one window with what no method delivered below it. */
+function typedMatrix({ window, by, failed }) {
+  const scripts = Object.keys(SCRIPTS);
+  return [
+    `${window}:`,
+    '',
+    ...tableHead(['Field', ...scripts]),
+    ...FIELDS.map((field) => tableLine([field, ...scripts.map((script) => typedBy(by[`${field}/${script}`]))], scripts.length + 1)),
+    '',
+    `- exact by no method: ${failed.filter((place) => !PASTE_ONLY.includes(place)).join(', ') || 'none'}`,
+    `- iOS drops typed Hangul and emoji in a secure field, and only a paste delivers them: ${PASTE_ONLY.map((place) => `${place}: ${typedBy(by[place])}`).join('; ')}`,
+  ];
+}
+
+/** S8's matrices, and below them the runs, the marker, what kept a method from its text, and what the Mac read. */
+function typedTables({ parts, last, others, counting, words }) {
+  const windows = typedIn(counting);
+  const names = [...WINDOWS, ...(windows.some(({ window }) => window === 'unknown') ? ['unknown'] : [])];
+  const cells = last.filter((line) => line.cmd === 'type_cell' && line.value.script !== 'marker');
+  const told = {};
+  for (const { status, detail, value } of cells) {
+    const outcome = status === 'value' ? `${value.exact ? '' : 'not '}exact` : status.replace(/_/g, ' ');
+    const what = [`${value.method}: ${outcome}`, detail].filter(Boolean).join(', ');
+    if (status !== 'value' || detail !== null) told[what] = (told[what] ?? 0) + 1;
+  }
+  const asked = cells.filter(({ value }) => typeof value.paste_prompt === 'boolean');
+  const matrices = names.map((name) => {
+    const window = windows.find((one) => one.window === name);
+    return window ? typedMatrix(window) : [`${name}: ${NOT_CHECKED}`];
+  });
+  const below = [
+    ...Object.entries(told).map(([what, number]) => `- ${what}, in ${counted(number, 'cell')}`),
+    ...(asked.length > 0 ? [`- paste: iOS asked first in ${asked.filter(({ value }) => value.paste_prompt).length} of ${counted(asked.length, 'cell')}`] : []),
+    ...detailsOf({ parts: parts.filter(({ by }) => by !== 'runner'), last: last.filter((line) => !cells.includes(line)), others, words }),
+  ];
+  return [...matrices, ...(below.length > 0 ? [below] : [])].flatMap((lines, index) => (index === 0 ? lines : ['', ...lines]));
+}
+
+/** What each S8 command found out, by its name. */
+const TYPED = {
+  type_cell: ({ field, script, method, exact }) => (
+    script === 'marker' ? `the marker for the log was typed${exact ? '' : ', but not'} exactly` : `${field}/${script} by ${method} ${exact ? 'exact' : 'not exact'}`),
+  type_run: ({ cells, ms_per_method: times }) => [`${cells} cells`, ...Object.entries(times).map(([method, time]) => `${method} ${Math.round(time / 1000)} s`)].join(', '),
+};
+
 /** What each S16 command found out, by its name. */
 const FRONT_APP = {
   front_app: ({ expect: wanted, route, matches, ms_to_first_correct: after, reported_key: given }) => (
@@ -283,6 +370,12 @@ const CELLS = {
     answer: actsAnswer,
     details: actsTable,
   },
+  S8: {
+    asks: ({ field, script, method }, line) => [windowOfLine(line), field, script, method],
+    words: (value, { cmd }) => TYPED[cmd]?.(value),
+    answer: typedAnswer,
+    details: typedTables,
+  },
   S9: {
     asks: ({ encoding }) => encoding,
     words: (value) => `${screenshot(value)}, ${round(median(value.bytes))} bytes, screen ${value.screen}, private call ${value.encoded_call}${
@@ -295,7 +388,7 @@ const CELLS = {
 /** The five cells of one row, and what stands below the table. */
 function rowOf({ id, parts }, lines, countedVariant) {
   const { asks = () => null, words, answer = answerOf, details = detailsOf } = CELLS[id] ?? {};
-  const keyOf = (line) => JSON.stringify([partOf(line), asks(line.value)]);
+  const keyOf = (line) => JSON.stringify([partOf(line), asks(line.value, line)]);
   const counting = lines.filter((line) => counts(line, { countedVariant }) && isAnswer(line));
   /** The part of this row that a line answers, which can stand under another row. */
   const partFor = ({ row, part }) => (row === id ? part : parts.find(({ from }) => from?.row === row && from.part === part)?.part);

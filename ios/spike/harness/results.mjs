@@ -4,7 +4,8 @@ import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, 
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from './key.mjs';
-import { APP_KEYS, COMMANDS, GESTURES, KEYS, ROWS } from './rows.mjs';
+import { APP_KEYS, COMMANDS, FIELDS, GESTURES, KEYS, METHODS, ROWS } from './rows.mjs';
+import { SCRIPTS } from './typing.mjs';
 
 const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
 
@@ -54,10 +55,12 @@ const MAY_BE_NULL = ['model', 'debugger', 'minutes_since_restart', 'screen_recor
 const NAME = /^[a-z][a-z0-9_:]*$/;
 /** The four inputs of a content key, joined by a bar. They are text of the fixture, the only text that may hold a space. */
 const KEY_INPUTS = /^[\w .,:-]*(?:\|[\w .,:-]*){3}$/;
-/** What `contentKey` gives. */
+/** What `contentKey` gives, and `checksum` of typing.mjs. */
 const KEY = /^[0-9a-f]{16}$/;
 /** Such as `17.0`. */
 const VERSION = /^\d{1,3}(?:\.\d{1,3}){1,2}$/;
+/** The digits that make the marker of a typing run one of a kind. */
+const MARKER = /^[0-9a-f]{8}$/;
 const wordOf = (...words) => new RegExp(`^(?:${words.join('|')})$`);
 /** What text may stand under a key of `value`. A plan that adds such a key gives it the narrowest rule that fits. */
 const TEXT_RULES = {
@@ -65,13 +68,20 @@ const TEXT_RULES = {
   encoded_call: wordOf('missing', 'raised', 'nothing', 'returned'),
   encoding: wordOf('png', 'jpeg'),
   expect: wordOf(...APP_KEYS, 'fixture', 'springboard'),
+  expected_checksum: KEY,
+  field: wordOf(...FIELDS),
   gesture: wordOf(...Object.keys(GESTURES)),
+  got_checksum: KEY,
   key: wordOf(...KEYS),
+  marker: MARKER,
+  method: wordOf(...METHODS),
+  methods: wordOf(...METHODS),
   mode: NAME,
   proof: wordOf('field_length', 'previous_screen', 'springboard_front', 'front_app_changed', 'none'),
   reported_key: wordOf(...APP_KEYS, 'fixture', 'springboard', 'other', 'several', 'none'),
   route: wordOf('public', 'private', 'public_scan'),
   screen: NAME,
+  script: wordOf(...Object.keys(SCRIPTS), 'marker'),
   target: NAME,
   host_min_os: VERSION,
   inputs_before: KEY_INPUTS,
@@ -86,11 +96,15 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'by_public_scan', 'bytes', 'cases', 'connect_ms', 'count', 'dials', 'durations_ms', 'encoded_ms', 'expected_link_found', 'ids', 'interruption_handler_off',
+  'autocorrect_changed', 'by_public_scan', 'bytes', 'cases', 'cells', 'connect_ms', 'count', 'dials', 'durations_ms', 'encoded_ms', 'exact', 'expected_link_found',
+  'got_length', 'got_scalars', 'ids', 'interruption_handler_off',
   'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'made_before', 'make_ms', 'matches', 'max_depth', 'max_depth_seen',
-  'max_ms', 'max_proof_ms', 'mean_ms', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before', 'open_ms', 'opened', 'points', 'polls', 'projected_tokens_estimate',
+  'max_ms', 'max_proof_ms', 'mean_ms', 'ms', 'ms_per_method', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before', 'open_ms', 'opened',
+  'paste_prompt', 'points', 'polls', 'projected_tokens_estimate',
   'reconnects', 'refused', 'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'session_identifier_present',
   'static_texts', 'tap_count', 'text_fields', 'times', 'web_content_present', 'web_views', 'zonesVisited',
+  // The times of a typing run, which stand under `ms_per_method`.
+  ...METHODS,
   // The eight cases of `switch_series`, which stand under `cases`.
   'fixture', 'safari', 'settings', 'home', 'app_switcher', 'system_alert', 'share_sheet', 'unknown_app',
 ];

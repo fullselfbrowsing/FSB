@@ -136,9 +136,13 @@ The screen of 600 rows in the fixture, `fixture:eager`:
 
 ### S8 (DT-S08)
 
-- early: Not checked
-- late: Not checked
-- after_eight_hours: Not checked
+early: Not checked
+
+between: Not checked
+
+late: Not checked
+
+after_eight_hours: Not checked
 
 ### S9 (DT-S09)
 

@@ -1,5 +1,5 @@
-// The import ban (D-33): nothing under ios/ outside spike/ may name the spike, and the spike may not hold a team id
-// or a device identifier. Exit 0 when that holds, 1 with one line per file when it does not, 2 for a wrong call.
+// The import ban (D-33): nothing under ios/ outside spike/ may name the spike, and the spike may not hold a team id,
+// a device identifier or an emoji. Exit 0 when that holds, 1 with one line per file when it does not, 2 for a wrong call.
 //   node spike/check.mjs [--root <folder>]
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -8,6 +8,9 @@ import { parseArgs } from 'node:util';
 import { holdsIdentifier } from './harness/results.mjs';
 
 const SPIKE = 'spike';
+/** An emoji, in a file that a person or a program reads. macOS's own grep cannot look for one. */
+const EMOJI = /[\u2600-\u27bf\u{1f000}-\u{1faff}]/u;
+const WRITTEN = /\.(?:mjs|swift|json|md)$/;
 /** In quotes: the folder at the start of a word with anything below it, or at the end of a path. */
 const QUOTED_PATH = /(["'`])(?:(?:[^"'`\n]*[^\w"'`\n-])?spike\/[^"'`\n]*|(?:[^"'`\n]*\/)?spike)\1/;
 /** Without quotes, as in a shell script: a folder or file of the spike. */
@@ -47,6 +50,7 @@ export function check(root) {
     const top = name.split(sep)[0];
     if (top === SPIKE) {
       const text = readFileSync(path, 'utf8');
+      if (WRITTEN.test(name) && EMOJI.test(text)) faults.push(`${name}: holds an emoji`);
       if (TEAM.test(text)) faults.push(`${name}: holds a team id`);
       if (name.startsWith(join(SPIKE, 'results') + sep) && holdsIdentifier(text)) faults.push(`${name}: holds a device identifier or a UUID`);
       continue;

@@ -337,16 +337,21 @@ extension Commander {
     func focus(_ field: FieldKind) async throws {
         let areEmpty = { FieldKind.allCases.allSatisfy { self.count("len-\($0.rawValue)") == 0 } }
         guard try await press(fixture.buttons["clearFields"], until: areEmpty) else { throw Answer.failed("not_cleared") }
-        let isFocused = { self.fixture.staticTexts["focusedField"].label == field.rawValue }
-        guard try await press(element(of: field), until: isFocused) else { throw Answer.failed("not_focused") }
-        // It is in the tree before it has come up, and a key pressed by `typeKey` sends it below the screen for a second.
+        guard try await press(element(of: field), until: { hasFocus(field) }) else { throw Answer.failed("not_focused") }
+        // It is in the tree before it has come up, and a key pressed by `typeKey` sends it below the screen for a second. The
+        // first keyboard of a new phone lies under an introduction.
         let bottom = fixture.frame.maxY
-        guard await until(seconds: 10, { (try? fixture.keyboards.firstMatch.snapshot().frame.maxY).map { $0 <= bottom } ?? false }) else {
-            throw Answer.failed("no_keyboard")
-        }
-        // The first keyboard of a new phone lies under an introduction.
         let introduction = fixture.buttons["Continue"]
-        if introduction.exists { introduction.tap() }
+        let isUp = await until(seconds: 10) {
+            if introduction.exists { introduction.tap() }
+            return (try? fixture.keyboards.firstMatch.snapshot().frame.maxY).map { $0 <= bottom } ?? false
+        }
+        guard isUp else { throw Answer.failed("no_keyboard") }
+    }
+
+    func hasFocus(_ field: FieldKind) -> Bool {
+        let focused = fixture.staticTexts["focusedField"]
+        return focused.exists && focused.label == field.rawValue
     }
 
     /// Taps an element up to three times until something holds. Gives whether it does.
@@ -359,10 +364,12 @@ extension Commander {
         return condition()
     }
 
-    private func element(of field: FieldKind) -> XCUIElement {
+    func element(of field: FieldKind) -> XCUIElement {
         switch field {
         case .plain: fixture.textFields["plainField"]
         case .multi: fixture.textViews["multiField"]
+        case .secure: fixture.secureTextFields["secureField"]
+        case .web: fixture.webViews.textFields["webInput"]
         }
     }
 }
