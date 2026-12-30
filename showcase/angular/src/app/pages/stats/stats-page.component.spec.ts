@@ -677,6 +677,30 @@ describe('StatsPageComponent public status presentation', () => {
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
   });
 
+  it('keeps the version, the view picker and the language together below the chart', async () => {
+    const fixture = await createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    const line = root.querySelector('footer.stats-tab-dock')!;
+    expect(root.querySelectorAll('footer').length).toBe(1);
+    expect(Array.from(line.children).map(part => part.className || part.localName))
+      .toEqual(['footer-version', 'stats-tab-wrap', 'app-language-picker']);
+  });
+
+  it('gives the chart or globe the height the rest of the window leaves', async () => {
+    const fixture = await createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    const shell = root.querySelector<HTMLElement>('.stats-shell')!;
+    const card = root.querySelector<HTMLElement>('.chart-card')!;
+    shell.style.minHeight = '1200px';
+    const before = card.offsetHeight;
+    shell.style.minHeight = '1500px';
+    expect(card.offsetHeight - before).toBe(300);
+    expect(shell.offsetHeight).toBe(1500);
+    // Back to a smaller window: nothing drawn at the old size may hold the page open.
+    shell.style.minHeight = '1200px';
+    expect(shell.offsetHeight).toBe(1200);
+  });
+
   it('reveals the four other views above the underlined name, then returns focus on selection', async () => {
     const fixture = await createFixture();
     const root: HTMLElement = fixture.nativeElement;
@@ -773,6 +797,34 @@ describe('StatsPageComponent public status presentation', () => {
       expect(root.querySelector('.tools')).toBe(tools);
       expect(root.querySelector('.timeline')).toBe(timeline);
     }
+  });
+
+  it('shortens token counts on the axis and in the readout, and tells a screen reader all digits', async () => {
+    const { Chart } = await import('chart.js/auto');
+    TestBed.overrideProvider(STATS_CHART_LOADER, { useValue: () => Promise.resolve({ default: Chart }) });
+    const fixture = await createFixture('fsb-tokens');
+    const root: HTMLElement = fixture.nativeElement;
+    const total = 4_126_000_000;
+    fsb.headline$.next(readyState(fsbHeadline({
+      session_tokens: {
+        ...sessionTokens(), cumulative: taskTotals(total + 37), last_24h: taskTotals(total),
+        d30: [{ day_utc: '2026-12-14', session_tokens: 37 }, { day_utc: '2026-12-15', session_tokens: total }],
+      },
+    })));
+    await render(fixture);
+    const axis = () => Chart.getChart(root.querySelector<HTMLCanvasElement>('.chart-canvas-box canvas')!)!
+      .scales['y'].ticks.map(tick => String(tick.label));
+    expect(axis()).toContain('4B');
+    expect(axis().every(label => label.length <= 6)).toBeTrue();
+    expect(new Set(axis()).size).toBe(axis().length);
+
+    const plot = root.querySelector<HTMLElement>('.plot')!;
+    plot.focus();
+    await render(fixture);
+    expect(text(fixture, '.readout strong')).toBe('4.13B');
+    expect(plot.getAttribute('aria-valuetext')).toContain('4,126,000,000');
+    expect(fixture.componentInstance.accessibleChartData.at(-1)?.value).toBe('4,126,000,000');
+    fixture.destroy();
   });
 
   it('explores Stars by keyboard without changing live pills or sharing a range with Commits', async () => {

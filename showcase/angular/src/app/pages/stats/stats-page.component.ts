@@ -47,7 +47,7 @@ import {
   StatsViewId,
 } from '../../core/stats/github-stats.types';
 import { ChartRange, DAY, point, tokenChartPoints } from '../../core/stats/chart-range';
-import { ChartExplorerComponent, chartNotePlugin, chartResizePlugin } from './chart-explorer.component';
+import { ChartExplorerComponent, chartNotePlugin, chartResizePlugin, spreadDates } from './chart-explorer.component';
 import { FSBTelemetryService } from '../../core/stats/fsb-telemetry.service';
 import {
   DatasetState as FSBDatasetState,
@@ -914,6 +914,9 @@ export class StatsPageComponent implements OnInit, OnDestroy {
     };
     const animation = this.prefersReducedMotion ? false : { duration: 400 };
     const range = this.lineRange;
+    const isTokens = this.selectedView === 'fsb-tokens';
+    // Three digits, so that neighbouring values on a zoomed axis stay different.
+    const shortTokens = new Intl.NumberFormat(this.localeId, { notation: 'compact', maximumFractionDigits: 3 });
     const lineOpts = {
       responsive: true,
       maintainAspectRatio: false,
@@ -940,15 +943,21 @@ export class StatsPageComponent implements OnInit, OnDestroy {
           type: 'linear',
           min: range?.extent ? range.start : undefined,
           max: range?.extent ? range.end : undefined,
+          afterBuildTicks: range?.extent ? spreadDates(formatDate) : undefined,
           ticks: {
             color: tokens.muted,
-            maxTicksLimit: range?.extent ? Math.min(8, 1 + range.span / DAY) : 8,
+            autoSkip: !range?.extent,
+            maxTicksLimit: 8,
+            maxRotation: 0,
             callback: (value: unknown) => formatDate(value),
           },
           grid: { color: tokens.border },
         },
         y: {
-          ticks: { color: tokens.muted },
+          ticks: {
+            color: tokens.muted,
+            ...(isTokens && { callback: (value: unknown) => shortTokens.format(Number(value)) }),
+          },
           grid: { color: tokens.border },
           beginAtZero: true,
         },
@@ -964,7 +973,6 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       },
     };
     if (range) {
-      const isTokens = this.selectedView === 'fsb-tokens';
       const label = this.selectedView === 'stars-cumulative'
         ? $localize`:@@stats.chart.cumulativeStars.legend:Cumulative stars`
         : this.selectedView === 'commits-cumulative'

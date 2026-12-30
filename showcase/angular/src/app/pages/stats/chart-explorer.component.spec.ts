@@ -146,6 +146,35 @@ describe('ChartExplorerComponent on a real chart', () => {
     expect(range().span / DAY).toBeLessThan(180);
   });
 
+  for (const [width, fewest] of [[320, 2], [400, 3], [800, 7], [1150, 8]]) {
+    it(`writes level, evenly spaced dates that never touch in a ${width}px card`, async () => {
+      await show(daily, width);
+      const check = () => {
+        const x = chart().scales['x'];
+        const { ctx, ticks } = x;
+        ctx.save();
+        ctx.font = `${chart().options.font!.size}px ${chart().options.font!.family}`;
+        const labels = ticks.map((tick, i) => {
+          const half = ctx.measureText(String(tick.label)).width / 2;
+          return { day: tick.value / DAY, left: x.getPixelForTick(i) - half, right: x.getPixelForTick(i) + half };
+        });
+        ctx.restore();
+        expect((x as unknown as { labelRotation: number }).labelRotation).toBe(0);
+        expect(labels[0].day).toBe(range().start / DAY);
+        expect(labels.at(-1)!.day).toBe(range().end / DAY);
+        const steps = labels.slice(1).map((label, i) => label.day - labels[i].day);
+        expect(steps.every(Number.isInteger)).toBeTrue();
+        expect(Math.max(...steps) - Math.min(...steps)).toBeLessThanOrEqual(1);
+        for (let i = 1; i < labels.length; i++) expect(labels[i].left - labels[i - 1].right).toBeGreaterThan(8);
+        return labels.length;
+      };
+      expect(check()).toBeGreaterThanOrEqual(fewest);
+      root.querySelector<HTMLButtonElement>('.presets button')!.click();
+      await fixture.whenStable();
+      check();
+    });
+  }
+
   it('keeps the crosshair on its point when the chart is resized or rebuilt', async () => {
     await show(daily);
     plot().focus();

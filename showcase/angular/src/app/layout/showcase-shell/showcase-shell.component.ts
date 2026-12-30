@@ -59,6 +59,9 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
   shellless = shelllessForPath(this.location.path());
   depthPage: DepthPageKey | null = depthPageForPath(this.location.path());
   cueOpen = false;
+  /* Stats has its view picker where the depth pages have their cue, and the assistant's
+     bar has to stay above both. */
+  onStats = false;
 
   /* The website assistant speaks English only. Its bar is a chunk of its own, loaded
      on Support, and elsewhere once someone reaches for the brand in the nav. */
@@ -164,6 +167,7 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
       this.shellless = activeRoute.snapshot.data['shellless'] === true;
       const depth = activeRoute.snapshot.data['depth'];
       this.depthPage = isDepthPageKey(depth) ? depth : null;
+      this.onStats = activeRoute.snapshot.routeConfig?.path === 'stats';
     }
     if (this.shellless || this.depthPage) this.closeMobileMenu();
   }

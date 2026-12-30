@@ -23,6 +23,9 @@ import {
   ProjectedPoint,
 } from './globe-visualization.types';
 
+/** Radius the interactive globe's strokes and dots were drawn for. */
+const DRAWN_RADIUS = 181;
+
 const NATURAL_EARTH_LAND_URL =
   'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson';
 
@@ -46,7 +49,7 @@ export class GlobeVisualizationService {
 
   /**
    * Wire the globe into `canvas`, scattering pulsing nodes around `regions`.
-   * Starts a requestAnimationFrame loop and a window resize listener. Pass
+   * Starts a requestAnimationFrame loop and follows the size of the canvas. Pass
    * `animate = false` for a single-frame, reduced-motion rendering that still
    * redraws after resize, coastline load or a manual turn.
    *
@@ -69,6 +72,7 @@ export class GlobeVisualizationService {
     let width = 0;
     let height = 0;
     let radius = 0;
+    let scale = 1;
     let cx = 0;
     let cy = 0;
     let redrawStatic: (() => void) | null = null;
@@ -81,6 +85,8 @@ export class GlobeVisualizationService {
       cx = width / 2;
       cy = height / 2;
       radius = Math.min(width, height) * (interactive ? 0.365 : 0.42);
+      // A bigger globe keeps the weight of its lines, dots and pins.
+      scale = interactive ? Math.max(1, radius / DRAWN_RADIUS) : 1;
       if (grip) grip.style.width = `${2 * GRIP * radius}px`;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -177,7 +183,7 @@ export class GlobeVisualizationService {
           }
         }
         ctx.strokeStyle = `rgba(${lineBase},${((light ? 0.08 : 0.09) * lift).toFixed(3)})`;
-        ctx.lineWidth = 0.7;
+        ctx.lineWidth = 0.7 * scale;
         ctx.stroke();
       }
 
@@ -194,13 +200,13 @@ export class GlobeVisualizationService {
           }
         }
         ctx.strokeStyle = `rgba(${lineBase},${((light ? 0.07 : 0.09) * lift).toFixed(3)})`;
-        ctx.lineWidth = 0.7;
+        ctx.lineWidth = 0.7 * scale;
         ctx.stroke();
       }
 
       const landColor = light ? '51,65,85' : '150,170,205';
-      this.drawLandDots(ctx, landDots, project, rotation, landColor, light, false);
-      this.drawLandDots(ctx, landDots, project, rotation, landColor, light, true);
+      this.drawLandDots(ctx, landDots, project, rotation, landColor, light, false, scale);
+      this.drawLandDots(ctx, landDots, project, rotation, landColor, light, true, scale);
 
       const tsec = now / 1000;
       const probes = nodes.map(node => {
@@ -224,10 +230,10 @@ export class GlobeVisualizationService {
         ctx.moveTo(base.x, base.y);
         ctx.lineTo(tip.x, tip.y);
         ctx.strokeStyle = `rgba(${accent.join(',')},${(alpha * 0.7).toFixed(3)})`;
-        ctx.lineWidth = active ? 1.45 : 0.9;
+        ctx.lineWidth = (active ? 1.45 : 0.9) * scale;
         ctx.stroke();
 
-        const dotRadius = (1.3 + pulse * 2.2) * (active ? 1.2 : 1);
+        const dotRadius = (1.3 + pulse * 2.2) * (active ? 1.2 : 1) * scale;
         ctx.beginPath();
         ctx.arc(tip.x, tip.y, dotRadius, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${accent.join(',')},${alpha.toFixed(3)})`;
@@ -239,7 +245,7 @@ export class GlobeVisualizationService {
         ctx.fill();
 
         ctx.beginPath();
-        ctx.arc(base.x, base.y, 1.1, 0, Math.PI * 2);
+        ctx.arc(base.x, base.y, 1.1 * scale, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${accent.join(',')},${emphasis(front * 0.4).toFixed(3)})`;
         ctx.fill();
       }
@@ -254,7 +260,20 @@ export class GlobeVisualizationService {
       redrawStatic();
     }
 
+    // The box can change without the window, when figures or fonts arrive. Setting a canvas
+    // size clears it, so draw at once rather than show an empty frame.
+    const boxObserver = new ResizeObserver(() => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === width && rect.height === height) return;
+      resize();
+      if (rafId === null) return;
+      window.cancelAnimationFrame(rafId);
+      draw(performance.now());
+    });
+    boxObserver.observe(canvas);
+
     const stop = () => {
+      boxObserver.disconnect();
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
         rafId = null;
@@ -279,9 +298,10 @@ export class GlobeVisualizationService {
     rotation: number,
     landColor: string,
     light: boolean,
-    frontHemisphere: boolean
+    frontHemisphere: boolean,
+    scale: number
   ): void {
-    const dotRadius = 0.85;
+    const dotRadius = 0.85 * scale;
     ctx.fillStyle = `rgba(${landColor},${frontHemisphere ? (light ? 0.34 : 0.42) : (light ? 0.13 : 0.16)})`;
     ctx.beginPath();
     for (const dot of landDots) {

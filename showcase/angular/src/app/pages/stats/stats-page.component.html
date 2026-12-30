@@ -87,7 +87,7 @@
             </div>
             @if (lineRange; as range) {
               @if (range.hasData) {
-                <app-chart-explorer [range]="range" [label]="activeViewLabel" />
+                <app-chart-explorer [range]="range" [label]="activeViewLabel" [compact]="selectedView === 'fsb-tokens'" />
               }
             }
             @if (accessibleChartData.length) {
@@ -139,7 +139,8 @@
         }
       </div>
 
-      <div class="stats-tab-dock">
+      <footer class="footer stats-footer stats-tab-dock">
+        <p class="footer-version" i18n="@@stats.footer.version"><span class="version-tag" [attr.translate]="'no'">▽{{ appVersion }}</span></p>
         <div #viewPicker class="stats-tab-wrap" [class.is-open]="pickerOpen"
              role="group" i18n-aria-label="@@stats.view.aria" aria-label="Stats view"
              (pointerenter)="onPickerHover($event)" (pointerleave)="onPickerHover($event)"
@@ -161,16 +162,8 @@
             }
           </ul>
         </div>
-      </div>
+        <app-language-picker [mode]="'text'" />
+      </footer>
     </section>
   </main>
-
-  <footer class="footer stats-footer">
-    <div class="container">
-      <div class="footer-bottom">
-        <p class="footer-version" i18n="@@stats.footer.version"><span class="version-tag" [attr.translate]="'no'">▽{{ appVersion }}</span></p>
-        <app-language-picker [mode]="'text'" />
-      </div>
-    </div>
-  </footer>
 </div>
