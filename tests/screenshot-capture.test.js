@@ -5,6 +5,11 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const captureEngine = require('../extension/utils/screenshot-capture.js');
 const cdpLease = require('../extension/utils/cdp-lease.js');
+const SecretRegistry = require('../extension/vault/secret-registry.js');
+// Loading that file installs the worker's own record of filled values, which
+// the engine would pick up; each test here says which record it captures with.
+delete globalThis.fsbSecretRegistry;
+delete globalThis.FsbSecretRegistry;
 
 function pngBase64(width, height, byteLength = 24) {
   const bytes = Buffer.alloc(Math.max(24, byteLength));
@@ -32,6 +37,8 @@ function scriptNames(calls) {
 
 function harness(options = {}) {
   const calls = [];
+  // What the capture asks the browser about the tab, apart from the page.
+  const browserCalls = [];
   const metrics = options.metrics || {
     cssVisualViewport: { pageX: 10, pageY: 20, clientWidth: 800, clientHeight: 600 },
     cssLayoutViewport: { pageX: 10, pageY: 20, clientWidth: 800, clientHeight: 600 },
@@ -83,10 +90,18 @@ function harness(options = {}) {
   };
   return {
     calls,
+    browserCalls,
     options: {
       debugger: debuggerApi,
       scripting,
-      tabs: { get: async () => ({ id: 7, url: 'https://example.test/fixture' }) },
+      tabs: {
+        // tabStatus(nth) says what the nth tabs.get reports; a loaded tab unless told.
+        get: async () => {
+          browserCalls.push('tabs.get');
+          const status = options.tabStatus ? options.tabStatus(browserCalls.length) : 'complete';
+          return { id: 7, url: 'https://example.test/fixture', status };
+        },
+      },
       crypto,
       skipLease: true,
     },
@@ -362,6 +377,78 @@ test('a page that will not run the element lookup is not reported as a missing t
   assert.equal(hung && hung.code, 'PAGE_UNRESPONSIVE');
 });
 
+// A tab whose renderer crashed: every script is refused, as Chrome does there,
+// and tabs.get reports the tab as unloaded.
+const NO_PAGE = 'Cannot access contents of the page. Extension manifest must request permission to access the respective host.';
+
+test('a tab with no page loaded is answered at once, before any CDP command waits on it', async () => {
+  for (const params of [{}, { mode: 'element', selector: '#card' }, { mode: 'full_page' }]) {
+    const h = harness({ refuseScript: () => true, tabStatus: () => 'unloaded' });
+    const result = await captureEngine.capture(params, 7, h.options);
+    const mode = params.mode || 'viewport';
+    assert.equal(result.success, false, mode);
+    assert.equal(result.code, 'PAGE_UNRESPONSIVE', mode);
+    assert.equal(result.retryable, false, mode);
+    assert.match(result.error, /no page loaded/, mode);
+    assert.match(result.error, /Navigate the tab or close it/, mode);
+    // The crashed renderer would answer none of these; the capture never asks.
+    assert.deepEqual(h.calls.map((call) => (call[0] === 'script' ? call[1] : call[0])),
+      ['attach', 'overlayInstallScript', 'overlayRemoveScript', 'detach'], mode);
+    assert.deepEqual(h.browserCalls, ['tabs.get'], mode);
+  }
+});
+
+test('a tab whose page went away during the settle wait is answered on the second overlay try', async () => {
+  const h = harness({
+    refuseScript: (name, nth) => name !== 'overlayInstallScript' || nth === 2,
+    tabStatus: () => 'unloaded',
+  });
+  const result = await captureEngine.capture({}, 7, h.options);
+  assert.equal(result.code, 'PAGE_UNRESPONSIVE');
+  assert.match(result.error, /no page loaded/);
+  assert.equal(h.calls.some((call) => /^(Page|Runtime)\./.test(call[0])), false);
+  assert.equal(h.calls.at(-1)[0], 'detach');
+});
+
+test('the tab is asked for its state only when the overlay script was refused', async () => {
+  // The overlay script ran: the one tabs.get is the read of the tab's URL for the result.
+  const ran = harness();
+  assert.equal((await captureEngine.capture({}, 7, ran.options)).success, true);
+  assert.deepEqual(ran.browserCalls, ['tabs.get']);
+
+  // Refused on a tab that has a page (a browser error page): one read per
+  // refused try, and the capture goes on.
+  const refused = harness({ refuseScript: (name) => name === 'overlayInstallScript' });
+  const result = await captureEngine.capture({}, 7, refused.options);
+  assert.equal(result.success, true);
+  assert.deepEqual(refused.browserCalls, ['tabs.get', 'tabs.get', 'tabs.get']);
+
+  // A tab that cannot be read is not taken for a crashed one.
+  const unreadable = harness({ refuseScript: (name) => name === 'overlayInstallScript' });
+  const get = unreadable.options.tabs.get;
+  let reads = 0;
+  unreadable.options.tabs.get = async () => {
+    reads += 1;
+    if (reads <= 2) throw new Error('No tab with id: 7.');
+    return get();
+  };
+  assert.equal((await captureEngine.capture({}, 7, unreadable.options)).success, true);
+
+  // With the overlays left in the picture no overlay script runs, so nothing asks.
+  const kept = harness({ tabStatus: () => 'unloaded' });
+  assert.equal((await captureEngine.capture({ include_fsb_overlays: true }, 7, kept.options)).success, true);
+  assert.deepEqual(kept.browserCalls, ['tabs.get']);
+});
+
+test('a read of the tab\'s state that never answers ends at the deadline', async () => {
+  const h = harness({ refuseScript: (name) => name === 'overlayInstallScript' });
+  h.options.tabs.get = () => new Promise(() => {});
+  const result = await answered(captureEngine.capture({}, 7, { ...h.options, deadlineMs: 20 }));
+  assert.equal(result && result.code, 'PAGE_UNRESPONSIVE');
+  assert.match(result.error, /did not respond before the capture deadline/);
+  assert.equal(h.calls.at(-1)[0], 'detach');
+});
+
 // --- The deadline covers the lease and the attach ---------------------------
 
 test('an attach that never resolves ends at the capture deadline', async () => {
@@ -389,6 +476,40 @@ test('an attach that lands after the deadline is ended', async () => {
   land();
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(h.calls.map((call) => call[0]), ['attach', 'detach']);
+});
+
+test('an attach that fails after the deadline is left alone', async () => {
+  let refuse;
+  const h = harness({ attachGate: new Promise((_, reject) => { refuse = reject; }) });
+  const result = await answered(captureEngine.capture({}, 7, { ...h.options, deadlineMs: 20 }));
+  assert.equal(result && result.code, 'PAGE_UNRESPONSIVE');
+  refuse(new Error('Cannot attach to this target.'));
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  // Nothing was attached, so there is nothing of this capture's to detach.
+  assert.deepEqual(h.calls.map((call) => call[0]), ['attach']);
+});
+
+test('a visibility-lease touch that never answers ends at the deadline', async () => {
+  const h = harness();
+  let released = false;
+  let touched = null;
+  globalThis.FsbVisibilityLease = { touch: (tabId) => { touched = tabId; return new Promise(() => {}); } };
+  try {
+    const result = await answered(captureEngine.capture({}, 7, {
+      ...h.options,
+      deadlineMs: 20,
+      skipLease: false,
+      lease: { acquire: async () => ({ release: () => { released = true; } }) },
+    }));
+    assert.ok(result, 'the capture answers');
+    assert.equal(result.code, 'PAGE_UNRESPONSIVE');
+    assert.equal(touched, 7);
+    assert.equal(released, true, 'the lease is given back');
+    assert.deepEqual(h.calls.map((call) => call[0]), ['attach', 'detach']);
+  } finally {
+    delete globalThis.FsbVisibilityLease;
+  }
 });
 
 test('a stuck release of an idle FSB debugger ends at the deadline too', async () => {
@@ -421,6 +542,449 @@ test('a wait for the lease does not use up the page\'s deadline', async () => {
   assert.equal(result && result.success, true, 'the page still gets its whole deadline');
   assert.equal(released, true, 'the lease is given back');
   assert.equal(h.calls.some((call) => call[0] === 'Page.captureScreenshot'), true);
+});
+
+// --- A value FSB filled, and a tab that moves on during the capture ----------
+
+const SHOP = 'https://shop.example';
+const CARD = '4111111111111111';
+
+// The pages a tab can show: whether they run scripts, whether they show the
+// card number FSB filled on SHOP, and where their viewport is.
+const PAGES = {
+  checkout: { url: `${SHOP}/checkout`, scripts: true, showsCard: true, viewport: { pageX: 0, pageY: 300, clientWidth: 640, clientHeight: 480 }, content: { width: 1000, height: 1500 } },
+  'the shop\'s error page': { url: `${SHOP}/pay`, scripts: false, showsCard: false, viewport: { pageX: 0, pageY: 0, clientWidth: 640, clientHeight: 480 }, content: { width: 640, height: 480 } },
+  'an error page of another site': { url: 'https://pay.example/3ds', scripts: false, showsCard: false, viewport: { pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600 }, content: { width: 800, height: 600 } },
+  'a page of another site': { url: 'https://pay.example/3ds', scripts: true, showsCard: false, viewport: { pageX: 10, pageY: 20, clientWidth: 800, clientHeight: 600 }, content: { width: 1200, height: 2000 } },
+  'a page of a third site': { url: 'https://bank.example/done', scripts: true, showsCard: false, viewport: { pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600 }, content: { width: 1200, height: 2000 } },
+};
+const ELEMENT = { x: 40, y: 360, width: 100, height: 50 };
+
+// A move that is a step back in history to the document the capture began on.
+// The browser kept that document whole, so it is the same one, under the same
+// id and as it was left.
+const BACK = 'back to the first document';
+
+// A tab that moves from one page to another while it is captured, with the
+// real record of a card number FSB filled into it on SHOP. `moves` names the
+// page the tab commits at a step: just before the nth call of a CDP command or
+// script is answered ('Page.getLayoutMetrics': [first, second, ...]), or right
+// after the nth picture ('after picture'). A move of the form { elsewhere }
+// is a commit the browser reports of another tab or of a frame inside this
+// one: the tab stays where it is. The browser reports each commit to whoever
+// listens before it answers the call the move was made at, as Chrome does.
+// Every picture notes the page it shows, whether the card number was readable
+// in it, whether FSB's overlays were hidden, and the clip it was taken with.
+function movingTab(start, moves = {}, extra = {}) {
+  const tab = { page: start, documentId: 'doc-1', dotted: false, overlaysHidden: false, status: 'complete' };
+  const calls = [];
+  const browserCalls = [];
+  const pictures = [];
+  const counts = {};
+  const listeners = new Set();
+  let documents = 1;
+  let first = null;
+  const report = (details) => { for (const listener of [...listeners]) listener(details); };
+  const show = (page) => {
+    if (page && page.elsewhere) return report(page.elsewhere);
+    if (tab.documentId === 'doc-1') first = { ...tab };
+    if (page === BACK) Object.assign(tab, first);
+    else {
+      documents += 1;
+      Object.assign(tab, { page, documentId: `doc-${documents}`, dotted: false, overlaysHidden: false });
+    }
+    return report({ tabId: 7, frameId: 0, url: PAGES[tab.page].url, documentId: tab.documentId });
+  };
+  const step = (name) => {
+    counts[name] = (counts[name] || 0) + 1;
+    const next = (moves[name] || [])[counts[name] - 1];
+    if (next) show(next);
+  };
+  const scripting = {
+    async executeScript(request) {
+      const name = request.func.name;
+      const operation = name === 'secretFieldsInPage' ? request.args[0] : null;
+      step(operation ? `${name}:${operation}` : name);
+      calls.push(operation ? `${name}:${operation}` : name);
+      const page = PAGES[tab.page];
+      const wanted = request.target.documentIds;
+      if (wanted && wanted[0] !== tab.documentId) throw new Error(`No document with id ${wanted[0]} in tab with id ${request.target.tabId}`);
+      if (!page.scripts) throw new Error(ERROR_PAGE);
+      if (operation === 'unmask') { tab.dotted = false; return [{ result: 1 }]; }
+      if (operation) {
+        // The page call does nothing in a page of another origin than its values'.
+        if (request.args[4] !== new URL(page.url).origin) return [{ result: 0 }];
+        if (operation === 'mask') { tab.dotted = true; return [{ result: page.showsCard ? 1 : 0 }]; }
+        if (operation === 'verify') return [{ result: page.showsCard && !tab.dotted ? 1 : 0 }];
+      }
+      if (name === 'overlayInstallScript') tab.overlaysHidden = true;
+      if (name === 'elementRectScript') return [{ result: tab.page === 'checkout' ? ELEMENT : null }];
+      return [{ result: true }];
+    },
+  };
+  const webNavigation = {
+    async getFrame() {
+      browserCalls.push('webNavigation.getFrame');
+      return { frameId: 0, url: PAGES[tab.page].url, documentId: tab.documentId };
+    },
+  };
+  // extra.commitEvents: false for a browser that reports no commits.
+  if (extra.commitEvents !== false) {
+    webNavigation.onCommitted = {
+      addListener(listener) { browserCalls.push('onCommitted.addListener'); listeners.add(listener); },
+      removeListener(listener) { browserCalls.push('onCommitted.removeListener'); listeners.delete(listener); },
+    };
+  }
+  const registry = SecretRegistry.createSecretRegistry({ chrome: { webNavigation, scripting }, keepAwake() {} });
+  if (extra.filled !== false) registry.note(7, [CARD], SHOP);
+  const debuggerApi = {
+    async attach() { calls.push('attach'); },
+    async detach() { calls.push('detach'); },
+    async sendCommand(_target, method, params) {
+      step(method);
+      calls.push(method);
+      const page = PAGES[tab.page];
+      if (method === 'Page.getLayoutMetrics') {
+        return { cssVisualViewport: page.viewport, cssLayoutViewport: page.viewport, cssContentSize: page.content };
+      }
+      if (method === 'Runtime.evaluate') return { result: { value: 1 } };
+      if (method === 'Page.captureScreenshot') {
+        // Each picture has a length of its own, so a result can be told apart.
+        const data = pngBase64(Math.ceil(params.clip.width), Math.ceil(params.clip.height), 24 + pictures.length);
+        pictures.push({ page: tab.page, cardReadable: page.showsCard && !tab.dotted, overlaysHidden: tab.overlaysHidden, clip: params.clip, data });
+        step('after picture');
+        return { data };
+      }
+      return {};
+    },
+  };
+  return {
+    tab,
+    calls,
+    browserCalls,
+    pictures,
+    registry,
+    listeners,
+    // The picture a result carries, by its bytes.
+    returned: (result) => pictures.find((picture) => picture.data === result.image_data) || null,
+    options: {
+      skipLease: true,
+      secrets: extra.secrets === undefined ? registry : extra.secrets,
+      scripting,
+      debugger: debuggerApi,
+      webNavigation: extra.webNavigation === undefined ? webNavigation : extra.webNavigation,
+      tabs: {
+        get: async () => {
+          browserCalls.push('tabs.get');
+          return { id: 7, url: PAGES[tab.page].url, status: tab.status };
+        },
+      },
+      crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000001', subtle: { digest: async () => new Uint8Array(32).buffer } },
+    },
+  };
+}
+
+const MODES = {
+  viewport: {},
+  full_page: { mode: 'full_page' },
+  region: { mode: 'region', x: 5, y: 6, width: 300, height: 200 },
+  element: { mode: 'element', selector: '#card' },
+};
+// What each mode captures of the checkout, as the checkout measures it.
+const CHECKOUT_RECT = {
+  viewport: { x: 0, y: 300, width: 640, height: 480 },
+  full_page: { x: 0, y: 0, width: 1000, height: 1500 },
+  region: { x: 5, y: 306, width: 300, height: 200 },
+  element: ELEMENT,
+};
+
+test('a capture begun on another page never returns the filled value of the page the tab lands on', async () => {
+  for (const start of ['an error page of another site', 'a page of another site']) {
+    for (const [mode, params] of Object.entries(MODES)) {
+      const label = `${mode}, from ${start}`;
+      // As in Chrome: the layout metrics are answered only once the page the
+      // tab is on its way to has committed, and the picture is of that page.
+      const t = movingTab(start, { 'Page.getLayoutMetrics': ['checkout'] });
+      const result = await captureEngine.capture(params, 7, t.options);
+      assert.equal(result.success, true, label);
+      assert.equal(t.pictures.length, 2, `${label}: the picture is taken again`);
+      assert.equal(t.pictures[0].cardReadable, true, `${label}: the first picture shows the card number`);
+      const returned = t.returned(result);
+      assert.equal(returned, t.pictures[1], `${label}: the second picture is the one returned`);
+      assert.equal(returned.page, 'checkout', label);
+      assert.equal(returned.cardReadable, false, `${label}: the card number is dots in it`);
+      assert.equal(returned.overlaysHidden, true, `${label}: FSB's overlays are hidden on the page it shows`);
+      assert.deepEqual(result.metadata.css_rect, CHECKOUT_RECT[mode], label);
+      assert.deepEqual(result.metadata.warnings.map((warning) => warning.code),
+        start === 'an error page of another site' ? ['SCREENSHOT_SETTLE_INCOMPLETE'] : [], label);
+      assert.equal(t.tab.dotted, false, `${label}: the dots come off the page afterwards`);
+      assert.equal(JSON.stringify(result).includes(CARD), false, label);
+    }
+  }
+});
+
+test('with the overlays left in the picture, the landing page\'s value is hidden the same way', async () => {
+  const t = movingTab('an error page of another site', { 'Page.getLayoutMetrics': ['checkout'] });
+  const result = await captureEngine.capture({ include_fsb_overlays: true }, 7, t.options);
+  assert.equal(result.success, true);
+  assert.equal(t.returned(result).cardReadable, false);
+  assert.equal(t.pictures.length, 2);
+});
+
+test('a picture taken again is measured again, on the page the tab shows then', async () => {
+  // The tab moves after the first measurement: the first picture is of the
+  // checkout, cut with the clip of the page before it.
+  for (const [mode, params] of Object.entries(MODES)) {
+    if (mode === 'element') continue;
+    const t = movingTab('a page of another site', { 'Page.captureScreenshot': ['checkout'] });
+    const result = await captureEngine.capture(params, 7, t.options);
+    assert.equal(result.success, true, mode);
+    assert.equal(t.pictures[0].cardReadable, true, mode);
+    assert.notDeepEqual({ ...t.pictures[0].clip, scale: undefined }, { ...CHECKOUT_RECT[mode], scale: undefined }, mode);
+    const returned = t.returned(result);
+    assert.equal(returned.cardReadable, false, mode);
+    assert.deepEqual(returned.clip, { ...CHECKOUT_RECT[mode], scale: 1 }, mode);
+    assert.deepEqual(result.metadata.css_rect, CHECKOUT_RECT[mode], mode);
+  }
+  // An element only the checkout has: the lookup is run again on the page the
+  // tab moved to, and finds nothing there.
+  const t = movingTab('checkout', { 'after picture': ['a page of another site'] });
+  const result = await captureEngine.capture(MODES.element, 7, t.options);
+  assert.equal(result.code, 'SCREENSHOT_TARGET_NOT_FOUND');
+  assert.equal(t.pictures.length, 1);
+});
+
+test('a page the tab lands on that cannot be dotted gets no screenshot', async () => {
+  for (const [mode, params] of Object.entries(MODES)) {
+    const t = movingTab('a page of another site', { 'Page.getLayoutMetrics': ['the shop\'s error page'] });
+    const result = await captureEngine.capture(params, 7, t.options);
+    assert.equal(result.success, false, mode);
+    assert.equal(result.image_data, undefined, mode);
+    if (mode === 'element') {
+      // The lookup is refused there before any picture is taken.
+      assert.equal(result.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE', mode);
+      assert.equal(t.pictures.length, 0, mode);
+      continue;
+    }
+    assert.equal(result.code, 'SCREENSHOT_CAPTURE_FAILED', mode);
+    // The overlay script ran on the page before it, so this may be a passing state.
+    assert.equal(result.retryable, true, mode);
+    assert.match(result.error, /could not hide the values it filled/, mode);
+    assert.equal(t.pictures.length, 1, mode);
+  }
+});
+
+test('a picture is returned only if the tab showed one document from the mask to the check after it', async () => {
+  // Two moves inside one capture: the checkout commits before the picture, and
+  // the tab has left it again before the page is checked. The page checked
+  // then has nothing to hide, yet the picture shows the card number.
+  // The document's name tells of this move by itself, in a browser that
+  // reports no commits too.
+  for (const commitEvents of [true, false]) for (const [mode, params] of Object.entries(MODES)) {
+    for (const start of ['an error page of another site', 'a page of another site']) {
+      const label = `${mode}, from ${start}${commitEvents ? '' : ', no commit events'}`;
+      const t = movingTab(start, { 'Page.getLayoutMetrics': ['checkout'], 'after picture': ['a page of a third site'] }, { commitEvents });
+      const result = await captureEngine.capture(params, 7, t.options);
+      assert.equal(t.pictures[0].cardReadable, true, `${label}: the first picture shows the card number`);
+      if (mode === 'element') {
+        // The page the tab moved to has no such element: no picture at all.
+        assert.equal(result.code, 'SCREENSHOT_TARGET_NOT_FOUND', label);
+        assert.equal(result.image_data, undefined, label);
+        continue;
+      }
+      assert.equal(result.success, true, label);
+      const returned = t.returned(result);
+      assert.equal(returned, t.pictures[1], `${label}: it is dropped for a second one`);
+      assert.equal(returned.page, 'a page of a third site', label);
+      assert.equal(returned.cardReadable, false, label);
+    }
+  }
+
+  // The same when the tab left a page that was dotted for one that was not:
+  // the check after the picture asks the page the tab shows then, and that
+  // page has nothing to hide.
+  const reloaded = movingTab('checkout', { 'Page.captureScreenshot': ['checkout'], 'after picture': ['a page of a third site'] });
+  const result = await captureEngine.capture({}, 7, reloaded.options);
+  assert.equal(reloaded.pictures[0].cardReadable, true, 'the checkout loaded anew wears no dots in the first picture');
+  assert.equal(result.success, true);
+  assert.equal(reloaded.returned(result).cardReadable, false);
+  assert.equal(reloaded.returned(result).page, 'a page of a third site');
+});
+
+test('a step back to the very document the tab showed before does not hide that it moved', async () => {
+  // The checkout commits before the picture and the tab steps back in history
+  // right after it. The document it shows then is the one the mask pass saw,
+  // under the same id, with nothing to hide: only the commits tell.
+  for (const [mode, params] of Object.entries(MODES)) {
+    const t = movingTab('a page of another site', { 'Page.getLayoutMetrics': ['checkout'], 'after picture': [BACK] });
+    const result = await captureEngine.capture(params, 7, t.options);
+    assert.equal(t.pictures[0].page, 'checkout', mode);
+    assert.equal(t.pictures[0].cardReadable, true, `${mode}: the first picture shows the card number`);
+    assert.equal(t.tab.documentId, 'doc-1', `${mode}: the tab is back on its first document`);
+    if (mode === 'element') {
+      // The page the tab stepped back to has no such element: no picture at all.
+      assert.equal(result.code, 'SCREENSHOT_TARGET_NOT_FOUND', mode);
+      assert.equal(result.image_data, undefined, mode);
+      continue;
+    }
+    assert.equal(result.success, true, mode);
+    assert.equal(t.pictures.length, 2, `${mode}: the picture is taken again`);
+    const returned = t.returned(result);
+    assert.equal(returned, t.pictures[1], mode);
+    assert.equal(returned.page, 'a page of another site', mode);
+    assert.equal(returned.cardReadable, false, mode);
+  }
+
+  // The same when the tab stepped away from the checkout and back to it: the
+  // checkout is dotted again, but the picture is of the page in between.
+  const away = movingTab('checkout', { 'Page.captureScreenshot': ['a page of another site'], 'after picture': [BACK] });
+  const result = await captureEngine.capture({}, 7, away.options);
+  assert.equal(away.pictures[0].page, 'a page of another site');
+  assert.equal(result.success, true);
+  assert.equal(away.pictures.length, 2);
+  assert.equal(away.returned(result), away.pictures[1]);
+  assert.equal(away.returned(result).page, 'checkout');
+  assert.equal(away.returned(result).cardReadable, false);
+});
+
+test('a commit before the mask pass, in another tab or in a frame of this one, is no move', async () => {
+  // The tab landed on the checkout during the settle wait: every mask pass
+  // after that saw the checkout, and one picture is enough.
+  const settled = movingTab('a page of another site', { settleScript: ['checkout'] });
+  assert.equal((await captureEngine.capture({}, 7, settled.options)).success, true);
+  assert.equal(settled.pictures.length, 1);
+  assert.equal(settled.pictures[0].cardReadable, false);
+
+  for (const [label, elsewhere] of [
+    ['another tab', { tabId: 8, frameId: 0 }],
+    ['a frame inside this tab', { tabId: 7, frameId: 3 }],
+  ]) {
+    for (const start of ['checkout', 'a page of another site']) {
+      const t = movingTab(start, { 'Page.getLayoutMetrics': [{ elsewhere }], 'after picture': [{ elsewhere }] });
+      const result = await captureEngine.capture({}, 7, t.options);
+      assert.equal(result.success, true, `${label}, ${start}`);
+      assert.equal(t.pictures.length, 1, `${label}, ${start}`);
+    }
+  }
+});
+
+test('the tab\'s commits are listened to only while a capture guards a filled value', async () => {
+  const listening = (t) => t.browserCalls.filter((call) => call.startsWith('onCommitted.'));
+  // One listener for the capture, taken off when it ends: with a picture,
+  // with a refusal, and when the capture never got to a picture.
+  const fine = movingTab('checkout');
+  assert.equal((await captureEngine.capture({}, 7, fine.options)).success, true);
+  assert.deepEqual(listening(fine), ['onCommitted.addListener', 'onCommitted.removeListener']);
+  assert.equal(fine.listeners.size, 0);
+  assert.equal(fine.browserCalls[0], 'onCommitted.addListener', 'it listens before the first mask pass asks for the document');
+  assert.equal(fine.browserCalls.at(-1), 'onCommitted.removeListener');
+
+  const restless = movingTab('a page of another site', {
+    'Page.getLayoutMetrics': ['checkout'],
+    'after picture': ['a page of a third site', 'a page of another site', 'a page of a third site'],
+  });
+  assert.equal((await captureEngine.capture({}, 7, restless.options)).success, false);
+  assert.deepEqual(listening(restless), ['onCommitted.addListener', 'onCommitted.removeListener']);
+  assert.equal(restless.listeners.size, 0);
+
+  const refused = movingTab('the shop\'s error page');
+  assert.equal((await captureEngine.capture({}, 7, refused.options)).code, 'SCREENSHOT_CAPTURE_FAILED');
+  assert.equal(refused.pictures.length, 0);
+  assert.deepEqual(listening(refused), ['onCommitted.addListener', 'onCommitted.removeListener']);
+  assert.equal(refused.listeners.size, 0);
+
+  // A browser whose event cannot be listened to: the capture goes on without.
+  const broken = movingTab('checkout', {}, { commitEvents: false });
+  broken.options.webNavigation.onCommitted = { addListener() { throw new Error('no such event'); }, removeListener() {} };
+  assert.equal((await captureEngine.capture({}, 7, broken.options)).success, true);
+  assert.equal(broken.pictures.length, 1);
+  assert.equal(broken.pictures[0].cardReadable, false);
+});
+
+test('where the browser names no document, the tab\'s address tells that it moved', async () => {
+  // No webNavigation for the engine: it falls back on the tab's URL.
+  const t = movingTab('a page of another site',
+    { 'Page.getLayoutMetrics': ['checkout'], 'after picture': ['a page of a third site'] }, { webNavigation: null });
+  const result = await captureEngine.capture({}, 7, t.options);
+  assert.equal(result.success, true);
+  assert.equal(t.pictures[0].cardReadable, true);
+  assert.equal(t.returned(result).cardReadable, false);
+  assert.equal(t.pictures.length, 2);
+});
+
+test('the look after the picture does not depend on the browser naming the tab\'s document', async () => {
+  // The browser cannot say which document the tab shows, so nothing can tell
+  // that the tab moved. The page it shows after the picture is still asked.
+  for (const start of ['an error page of another site', 'a page of another site']) {
+    const t = movingTab(start, { 'Page.getLayoutMetrics': ['checkout'] },
+      { webNavigation: { getFrame: () => Promise.reject(new Error('No frame with id 0 in tab with id 7.')) } });
+    const result = await captureEngine.capture({}, 7, t.options);
+    assert.equal(result.success, true, start);
+    assert.equal(t.pictures[0].cardReadable, true, start);
+    assert.equal(t.pictures.length, 2, start);
+    assert.equal(t.returned(result).cardReadable, false, start);
+  }
+});
+
+test('a tab that moves at every picture gets no screenshot after three', async () => {
+  const t = movingTab('a page of another site', {
+    'Page.getLayoutMetrics': ['checkout'],
+    'after picture': ['a page of a third site', 'a page of another site', 'a page of a third site'],
+  });
+  const result = await captureEngine.capture({}, 7, t.options);
+  assert.equal(result.success, false);
+  assert.equal(result.code, 'SCREENSHOT_CAPTURE_FAILED');
+  assert.equal(result.retryable, true);
+  assert.match(result.error, /kept moving to another page/);
+  assert.equal(result.image_data, undefined);
+  assert.equal(t.pictures.length, 3);
+  assert.equal(t.calls.at(-1), 'detach');
+});
+
+test('a value FSB filled is no reason to take a second picture of a tab that stays where it is', async () => {
+  for (const [start, masks] of [['checkout', 2], ['a page of another site', 0]]) {
+    const t = movingTab(start);
+    const result = await captureEngine.capture({}, 7, t.options);
+    assert.equal(result.success, true, start);
+    assert.equal(t.pictures.length, 1, start);
+    assert.equal(t.returned(result).cardReadable, false, start);
+    assert.equal(t.calls.filter((call) => call === 'secretFieldsInPage:mask').length, masks, start);
+    assert.equal(t.calls.filter((call) => call === 'secretFieldsInPage:verify').length, masks ? 1 : 0, start);
+  }
+});
+
+test('a capture on a tab where FSB filled nothing makes no call it did not make before', async () => {
+  const ordinary = [
+    'attach', 'overlayInstallScript', 'settleScript', 'overlayInstallScript',
+    'Page.getLayoutMetrics', 'Runtime.evaluate', 'Page.captureScreenshot', 'overlayRemoveScript', 'detach',
+  ];
+  // No record of filled values at all, and a record that holds nothing: the
+  // page and the browser are asked exactly what a capture always asked them.
+  for (const [label, extra] of [['no record', { secrets: null }], ['an empty record', { filled: false }]]) {
+    const t = movingTab('a page of another site', {}, extra);
+    const result = await captureEngine.capture({}, 7, t.options);
+    assert.equal(result.success, true, label);
+    assert.deepEqual(t.calls, ordinary, label);
+    assert.deepEqual(t.browserCalls, ['tabs.get'], label);
+  }
+  const element = movingTab('checkout', {}, { filled: false });
+  assert.equal((await captureEngine.capture(MODES.element, 7, element.options)).success, true);
+  assert.deepEqual(element.calls, [
+    'attach', 'overlayInstallScript', 'settleScript', 'overlayInstallScript',
+    'Page.getLayoutMetrics', 'elementRectScript', 'Runtime.evaluate', 'Page.captureScreenshot', 'overlayRemoveScript', 'detach',
+  ]);
+  assert.deepEqual(element.browserCalls, ['tabs.get']);
+
+  // FSB filled a value on another site: this page is still sent nothing and
+  // gets no call more. Only the browser is asked which document the tab shows
+  // and told to report the tab's commits while the capture runs.
+  const elsewhere = movingTab('a page of another site');
+  const result = await captureEngine.capture({}, 7, elsewhere.options);
+  assert.equal(result.success, true);
+  assert.deepEqual(elsewhere.calls, ordinary);
+  assert.equal(elsewhere.browserCalls.every((call) => call === 'webNavigation.getFrame' || call === 'tabs.get' || call.startsWith('onCommitted.')), true);
+  assert.equal(elsewhere.browserCalls.filter((call) => call === 'tabs.get').length, 1);
+  assert.equal(elsewhere.listeners.size, 0);
 });
 
 test('rejects oversized output before capture and never tiles or downscales', async () => {

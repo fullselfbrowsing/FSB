@@ -19,8 +19,14 @@
  *      a frame that never comes is a typed, retryable error, and a page that
  *      answers nothing at all hits the capture deadline;
  *   7. a page that will not run the overlay script is still captured, with a
- *      warning; one that will not run the viewport script or the element
- *      lookup gets SCREENSHOT_PAGE_NOT_SCRIPTABLE, not a missing element.
+ *      warning, and the try just before the picture decides that warning; one
+ *      that will not run the viewport script or the element lookup gets
+ *      SCREENSHOT_PAGE_NOT_SCRIPTABLE, not a missing element;
+ *   8. a value FSB filled is dots in every picture that is returned, also when
+ *      the tab lands on the page holding it while the capture runs: the page
+ *      the tab shows is looked at again after the picture, the picture is
+ *      taken again when the tab moved, and a tab where FSB filled nothing gets
+ *      no call more than before.
  *
  * Run: node tests/safari-screenshot-capture.test.js
  */
@@ -29,6 +35,11 @@
 
 const { webcrypto } = require('crypto');
 const engine = require('../extension/utils/screenshot-capture.js');
+const SecretRegistry = require('../extension/vault/secret-registry.js');
+// Loading that file installs the worker's own record of filled values, which
+// the engine would pick up; each check here says which record it captures with.
+delete globalThis.fsbSecretRegistry;
+delete globalThis.FsbSecretRegistry;
 
 let passed = 0;
 let failed = 0;
@@ -78,8 +89,10 @@ function harness(opts = {}) {
         // page answers nothing at all.
         if (opts.hang === 'settle' && func.name === 'settleScript') return new Promise(() => {});
         if (opts.hang === 'page' && func.name !== 'overlayInstallScript') return new Promise(() => {});
-        // opts.refuse(name) picks the scripts a page will not run.
-        if (opts.refuse && opts.refuse(func.name)) throw new Error('Frame with ID 0 is showing error page');
+        // opts.refuse(name, nth) picks the scripts a page will not run: nth
+        // counts the calls of that name.
+        const nth = calls.scripts.filter((script) => script.name === func.name).length;
+        if (opts.refuse && opts.refuse(func.name, nth)) throw new Error('Frame with ID 0 is showing error page');
         if (func.name === 'viewportScript') return [{ result: view }];
         if (func.name === 'elementRectScript') return [{ result: opts.elementRect === undefined ? null : opts.elementRect }];
         return [{ result: true }];
@@ -104,6 +117,141 @@ function harness(opts = {}) {
     calls,
     options: { platform: { caps: { cdp: false } }, chrome, crypto: webcrypto, imaging },
     names: () => calls.scripts.map((s) => s.name)
+  };
+}
+
+const SHOP = 'https://shop.example';
+const CARD = '4111111111111111';
+// The pages a tab can show: whether they run scripts, whether they show the
+// card number FSB filled on SHOP, and how far they are scrolled.
+const PAGES = {
+  checkout: { url: SHOP + '/checkout', scripts: true, showsCard: true, scrollY: 1000 },
+  'the shop\'s error page': { url: SHOP + '/pay', scripts: false, showsCard: false, scrollY: 0 },
+  'a page of another site': { url: 'https://pay.example/3ds', scripts: true, showsCard: false, scrollY: 0 },
+  'a page of a third site': { url: 'https://bank.example/done', scripts: true, showsCard: false, scrollY: 400 },
+};
+// On the checkout alone; 100 px below the top of its viewport.
+const CARD_FIELD = { x: 40, y: 1100, width: 120, height: 60 };
+
+// A move that is a step back in history to the page the capture began on: the
+// same address again, and the page as it was left.
+const BACK = 'back to the first page';
+
+// A tab on screen that moves from one page to another while it is captured,
+// with the real record of a card number FSB filled into it on SHOP. `moves`
+// names the page the tab commits just before the nth picture is taken
+// ('captureVisibleTab': [first, second, ...]) or right after it ('after
+// picture'). A move of the form { elsewhere } is a commit the browser reports
+// of another tab or of a frame inside this one: the tab stays where it is.
+// The browser reports each commit to whoever listens. Every picture notes the
+// page it shows and whether the card number was readable in it. As in Safari,
+// the browser gives documents no id.
+function movingTab(start, moves = {}, extra = {}) {
+  const tab = { page: start, dotted: false, overlaysHidden: false };
+  const calls = [];
+  const browserCalls = [];
+  const pictures = [];
+  const crops = [];
+  const counts = {};
+  const listeners = new Set();
+  let first = null;
+  let left = false;
+  const show = (page) => {
+    if (page && page.elsewhere) { for (const listener of [...listeners]) listener(page.elsewhere); return; }
+    if (!left) { first = { ...tab }; left = true; }
+    if (page === BACK) { Object.assign(tab, first); left = false; }
+    else Object.assign(tab, { page, dotted: false, overlaysHidden: false });
+    for (const listener of [...listeners]) listener({ tabId: 7, frameId: 0, url: PAGES[tab.page].url });
+  };
+  const step = (name) => {
+    counts[name] = (counts[name] || 0) + 1;
+    const next = (moves[name] || [])[counts[name] - 1];
+    if (next) show(next);
+  };
+  const scripting = {
+    executeScript: async ({ target, func, args }) => {
+      const operation = func.name === 'secretFieldsInPage' ? args[0] : null;
+      calls.push(operation ? func.name + ':' + operation : func.name);
+      const page = PAGES[tab.page];
+      if (!page.scripts || (extra.refuse && extra.refuse(func.name))) throw new Error('Frame with ID 0 is showing error page');
+      if (operation === 'unmask') { tab.dotted = false; return [{ result: 1 }]; }
+      if (operation) {
+        // The page call does nothing in a page of another origin than its values'.
+        if (args[4] !== new URL(page.url).origin) return [{ result: 0 }];
+        if (operation === 'mask') { tab.dotted = true; return [{ result: page.showsCard ? 1 : 0 }]; }
+        if (operation === 'verify') return [{ result: page.showsCard && !tab.dotted ? 1 : 0 }];
+      }
+      if (func.name === 'overlayInstallScript') tab.overlaysHidden = true;
+      if (func.name === 'viewportScript') return [{ result: { x: 0, y: page.scrollY, width: 800, height: 600, contentWidth: 800, contentHeight: 4000 } }];
+      if (func.name === 'elementRectScript') return [{ result: tab.page === 'checkout' ? CARD_FIELD : null }];
+      return [{ result: target.tabId === 7 }];
+    }
+  };
+  const webNavigation = {
+    getFrame: async () => {
+      browserCalls.push('webNavigation.getFrame');
+      return { frameId: 0, url: PAGES[tab.page].url };
+    }
+  };
+  // extra.commitEvents: false for a browser that reports no commits.
+  if (extra.commitEvents !== false) {
+    webNavigation.onCommitted = {
+      addListener: (listener) => { browserCalls.push('onCommitted.addListener'); listeners.add(listener); },
+      removeListener: (listener) => { browserCalls.push('onCommitted.removeListener'); listeners.delete(listener); }
+    };
+  }
+  const registry = SecretRegistry.createSecretRegistry({ chrome: { webNavigation, scripting }, keepAwake() {} });
+  if (extra.filled !== false) registry.note(7, [CARD], SHOP);
+  const chrome = {
+    tabs: {
+      get: async (id) => {
+        browserCalls.push('tabs.get');
+        return { id, windowId: 31, active: true, url: PAGES[tab.page].url };
+      },
+      captureVisibleTab: async () => {
+        step('captureVisibleTab');
+        calls.push('captureVisibleTab');
+        // Each picture has a length of its own, so a result can be told apart.
+        const bytes = new Uint8Array(33 + pictures.length + 1);
+        bytes.set(pngBytes(1600, 1200), 0);
+        const data = Buffer.from(bytes).toString('base64');
+        pictures.push({ page: tab.page, cardReadable: PAGES[tab.page].showsCard && !tab.dotted, overlaysHidden: tab.overlaysHidden, data, size: bytes.length });
+        step('after picture');
+        return 'data:image/png;base64,' + data;
+      }
+    },
+    scripting
+  };
+  // extra.webNavigation: false for a browser without it, or the engine's own.
+  if (extra.webNavigation !== false) chrome.webNavigation = extra.webNavigation || webNavigation;
+  const imaging = {
+    Blob,
+    // Remembers which picture a crop was cut out of.
+    createImageBitmap: async (blob) => ({ from: pictures.find((picture) => picture.size === blob.size), close() {} }),
+    OffscreenCanvas: class {
+      constructor(w, h) { this.w = w; this.h = h; }
+      getContext() {
+        return { drawImage: (bitmap, ...at) => crops.push({ from: bitmap.from, at: at.slice(0, 4) }) };
+      }
+      async convertToBlob() {
+        const out = pngBytes(this.w, this.h);
+        return { arrayBuffer: async () => out.buffer };
+      }
+    }
+  };
+  const options = { platform: { caps: { cdp: false } }, chrome, crypto: webcrypto, imaging };
+  if (extra.secrets !== null) options.secrets = registry;
+  return {
+    tab,
+    calls,
+    browserCalls,
+    pictures,
+    crops,
+    listeners,
+    options,
+    // The picture a result shows: the visible-tab image itself, or the one its crop was cut out of.
+    returned: (result) => pictures.find((picture) => picture.data === result.image_data)
+      || (crops.length > 0 ? crops[crops.length - 1].from : null) || null
   };
 }
 
@@ -265,6 +413,16 @@ function harness(opts = {}) {
     passAssertEqual(h.names().filter((n) => n === 'overlayInstallScript').length, 2, 'after trying before and after the settle wait');
     passAssertEqual(h.names()[h.names().length - 1], 'overlayRemoveScript', 'and the restore is still asked for');
 
+    // The try just before the picture decides whether the overlays count as hidden.
+    const overlayWarned = (res) => ((res.metadata || {}).warnings || []).some((w) => w.code === 'SCREENSHOT_OVERLAYS_NOT_HIDDEN');
+    const late = harness({ refuse: (name, nth) => name === 'overlayInstallScript' && nth === 1 });
+    const hidden = await engine.capture({}, 7, late.options);
+    passAssert(hidden.success === true && !overlayWarned(hidden), 'refused on the first try alone, the overlays were hidden for the picture: no warning');
+    const early = harness({ refuse: (name, nth) => name === 'overlayInstallScript' && nth === 2 });
+    const shown = await engine.capture({}, 7, early.options);
+    passAssert(shown.success === true && overlayWarned(shown), 'refused on the second try alone, they may show: the warning is there');
+    passAssertEqual(((shown.metadata || {}).warnings || []).filter((w) => w.code === 'SCREENSHOT_OVERLAYS_NOT_HIDDEN').length, 1, 'once');
+
     const lookup = harness({ refuse: (name) => name === 'elementRectScript' });
     const el = await engine.capture({ mode: 'element', selector: '#card' }, 7, lookup.options);
     passAssertEqual(el.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE', 'a lookup the page will not run is not a missing element');
@@ -280,6 +438,156 @@ function harness(opts = {}) {
     passAssertEqual(res2.retryable, false, 'not retryable');
     passAssertEqual(none.calls.captures.length, 0, 'nothing is captured');
     passAssertEqual(none.names()[none.names().length - 1], 'overlayRemoveScript', 'and the restore is still asked for');
+  }
+
+  console.log('\n=== 8. a value FSB filled, and a tab that moves on during the capture ===');
+  const SAFARI_MODES = {
+    viewport: {},
+    region: { mode: 'region', x: 100, y: 50, width: 200, height: 100 },
+    element: { mode: 'element', selector: '#card' }
+  };
+  for (const [mode, params] of Object.entries(SAFARI_MODES)) {
+    // The tab commits the checkout between the mask pass and the picture.
+    const t = movingTab(mode === 'element' ? 'checkout' : 'a page of another site', { captureVisibleTab: ['checkout'] });
+    const res = await engine.capture(params, 7, t.options);
+    passAssert(res.success === true, mode + ': a capture during which the tab lands on the page holding a filled value still succeeds');
+    passAssert(t.pictures.length === 2 && t.pictures[0].cardReadable === true, mode + ': the first picture shows the card number, so a second is taken');
+    const returned = t.returned(res);
+    passAssert(returned === t.pictures[1] && returned.cardReadable === false, mode + ': the one returned is the second, with the card number as dots');
+    passAssert(returned && returned.overlaysHidden === true, mode + ': and FSB\'s overlays hidden on the page it shows');
+    passAssertEqual(res.metadata.css_rect.y, { viewport: 1000, region: 1050, element: 1100 }[mode], mode + ': measured on the page the picture shows');
+    passAssert(t.tab.dotted === false, mode + ': the dots come off the page afterwards');
+    passAssert(!JSON.stringify(res).includes(CARD), mode + ': no value in the result');
+  }
+  {
+    // The element is measured again for the second picture: the crop is cut
+    // where the checkout has it, out of the second picture.
+    const t = movingTab('checkout', { captureVisibleTab: ['checkout'] });
+    await engine.capture(SAFARI_MODES.element, 7, t.options);
+    const crop = t.crops[t.crops.length - 1];
+    passAssertEqual(JSON.stringify(crop && crop.at), JSON.stringify([80, 200, 240, 120]), 'the element is cut out at device pixels');
+    passAssert(!!crop && crop.from === t.pictures[1], 'of the picture taken again');
+
+    const gone = movingTab('checkout', { 'after picture': ['a page of another site'] });
+    const none = await engine.capture(SAFARI_MODES.element, 7, gone.options);
+    passAssertEqual(none.code, 'SCREENSHOT_TARGET_NOT_FOUND', 'an element the page the tab moved to does not have is looked up again, and not found');
+    passAssert(!none.image_data && gone.pictures.length === 1, 'so no picture is returned');
+
+    const full = movingTab('a page of another site', { captureVisibleTab: ['checkout'] });
+    const fp = await engine.capture({ mode: 'full_page' }, 7, full.options);
+    passAssert(fp.code === 'INVALID_SCREENSHOT_ARGUMENTS' && full.pictures.length === 0 && full.calls.length === 0,
+      'full_page is refused here as before, without a picture or a page call');
+  }
+  {
+    const t = movingTab('a page of another site', { captureVisibleTab: ['the shop\'s error page'] });
+    const res = await engine.capture({}, 7, t.options);
+    passAssertEqual(res.code, 'SCREENSHOT_CAPTURE_FAILED', 'a page the tab lands on that cannot be dotted gets no screenshot');
+    passAssert(res.success === false && !res.image_data && /could not hide the values it filled/.test(res.error), 'and the answer says why');
+    passAssertEqual(res.retryable, true, 'retryably: the overlay script ran on the page before it');
+  }
+  {
+    // Two moves inside one capture: the checkout commits before the picture
+    // and the tab has left it again before the page is checked.
+    for (const [mode, params] of Object.entries(SAFARI_MODES)) {
+      if (mode === 'element') continue;
+      const t = movingTab('a page of another site', { captureVisibleTab: ['checkout'], 'after picture': ['a page of a third site'] });
+      const res = await engine.capture(params, 7, t.options);
+      passAssert(t.pictures[0].cardReadable === true, mode + ': the tab left the checkout again before the check, and the first picture shows the card number');
+      const returned = t.returned(res);
+      passAssert(res.success === true && returned === t.pictures[1], mode + ': the tab moved, so that picture is dropped for a second one');
+      passAssert(returned && returned.page === 'a page of a third site' && returned.cardReadable === false, mode + ': of the page the tab shows now');
+    }
+    // The same in a browser that reports no commits: the address tells.
+    const quiet = movingTab('a page of another site', { captureVisibleTab: ['checkout'], 'after picture': ['a page of a third site'] }, { commitEvents: false });
+    const told = await engine.capture({}, 7, quiet.options);
+    passAssert(told.success === true && quiet.pictures.length === 2 && quiet.returned(told).cardReadable === false,
+      'with no commits reported the address the browser names tells that the tab moved');
+
+    // No webNavigation at all: the tab's own address tells that it moved.
+    const plain = movingTab('a page of another site', { captureVisibleTab: ['checkout'], 'after picture': ['a page of a third site'] }, { webNavigation: false });
+    const res = await engine.capture({}, 7, plain.options);
+    passAssert(res.success === true && plain.pictures.length === 2 && plain.returned(res).cardReadable === false,
+      'without webNavigation the tab\'s address tells that it moved');
+
+    // A browser that cannot say what the tab shows: nothing can tell that the
+    // tab moved, and the page it shows after the picture is still asked.
+    const blind = movingTab('a page of another site', { captureVisibleTab: ['checkout'] },
+      { webNavigation: { getFrame: () => Promise.reject(new Error('No frame with id 0 in tab with id 7.')) } });
+    const seen = await engine.capture({}, 7, blind.options);
+    passAssert(seen.success === true && blind.pictures.length === 2 && blind.pictures[0].cardReadable === true && blind.returned(seen).cardReadable === false,
+      'the look after the picture does not depend on the browser naming what the tab shows');
+
+    const restless = movingTab('a page of another site', {
+      captureVisibleTab: ['checkout'],
+      'after picture': ['a page of a third site', 'a page of another site', 'a page of a third site']
+    });
+    const refused = await engine.capture({}, 7, restless.options);
+    passAssertEqual(refused.code, 'SCREENSHOT_CAPTURE_FAILED', 'a tab that moves at every picture gets no screenshot');
+    passAssert(refused.retryable === true && /kept moving to another page/.test(refused.error) && !refused.image_data, 'retryably, and the answer says the tab kept moving');
+    passAssertEqual(restless.pictures.length, 3, 'after three pictures');
+    passAssertEqual(restless.calls[restless.calls.length - 1], 'overlayRemoveScript', 'and the overlays are restored');
+  }
+  {
+    // The checkout commits before the picture and the tab steps back right
+    // after it, to the address the mask pass saw, where nothing is to hide:
+    // only the commits tell that the picture is of a page in between.
+    for (const [mode, params] of Object.entries(SAFARI_MODES)) {
+      if (mode === 'element') continue;
+      const t = movingTab('a page of another site', { captureVisibleTab: ['checkout'], 'after picture': [BACK] });
+      const res = await engine.capture(params, 7, t.options);
+      passAssert(t.pictures[0].page === 'checkout' && t.pictures[0].cardReadable === true && t.tab.page === 'a page of another site',
+        mode + ': the tab showed the checkout for the picture and stepped back to the address it had before');
+      const returned = t.returned(res);
+      passAssert(res.success === true && t.pictures.length === 2 && returned === t.pictures[1], mode + ': its commits tell that it moved, so that picture is dropped for a second one');
+      passAssert(returned && returned.page === 'a page of another site' && returned.cardReadable === false, mode + ': of the page the tab is back on');
+    }
+    // A commit of another tab, or of a frame inside this one, is no move.
+    for (const [label, elsewhere] of [['another tab', { tabId: 8, frameId: 0 }], ['a frame inside this tab', { tabId: 7, frameId: 3 }]]) {
+      const t = movingTab('checkout', { captureVisibleTab: [{ elsewhere }], 'after picture': [{ elsewhere }] });
+      const res = await engine.capture({}, 7, t.options);
+      passAssert(res.success === true && t.pictures.length === 1, 'a commit in ' + label + ' is no reason for a second picture');
+    }
+    // One listener for the capture, taken off when it ends, picture or not.
+    const listening = (t) => JSON.stringify(t.browserCalls.filter((call) => call.startsWith('onCommitted.')));
+    const once = JSON.stringify(['onCommitted.addListener', 'onCommitted.removeListener']);
+    const fine = movingTab('checkout');
+    await engine.capture({}, 7, fine.options);
+    passAssert(listening(fine) === once && fine.listeners.size === 0, 'the tab\'s commits are listened to for the length of the capture');
+    const none = movingTab('a page of another site', { captureVisibleTab: ['the shop\'s error page'] });
+    const refusedHere = await engine.capture({}, 7, none.options);
+    passAssert(refusedHere.success === false && !refusedHere.image_data && listening(none) === once && none.listeners.size === 0,
+      'and the listener comes off when the capture ends without a picture');
+  }
+  {
+    // The mask stays in force on a page that refuses the overlay script.
+    const t = movingTab('checkout', {}, { refuse: (name) => name === 'overlayInstallScript' });
+    const res = await engine.capture({}, 7, t.options);
+    passAssert(res.success === true && t.returned(res).cardReadable === false, 'a page that refuses the overlay script alone is captured with the card number as dots');
+    const shot = t.calls.indexOf('captureVisibleTab');
+    passAssert(t.calls.indexOf('secretFieldsInPage:mask') >= 0 && t.calls.indexOf('secretFieldsInPage:mask') < shot
+        && t.calls.indexOf('secretFieldsInPage:verify') > shot, 'dotted before the picture and checked after it');
+    passAssert(res.metadata.warnings.some((w) => w.code === 'SCREENSHOT_OVERLAYS_NOT_HIDDEN'), 'and the result says the overlays may show');
+  }
+  {
+    // A tab that stays where it is: one picture, and no call more than before.
+    const ordinary = ['overlayInstallScript', 'settleScript', 'overlayInstallScript', 'viewportScript', 'captureVisibleTab', 'overlayRemoveScript'];
+    for (const [label, extra] of [['no record of filled values', { secrets: null }], ['a record that holds nothing', { filled: false }]]) {
+      const t = movingTab('a page of another site', {}, extra);
+      const res = await engine.capture({}, 7, t.options);
+      passAssert(res.success === true && JSON.stringify(t.calls) === JSON.stringify(ordinary), label + ': the page is asked what a capture always asked it');
+      passAssertEqual(JSON.stringify(t.browserCalls), JSON.stringify(['tabs.get', 'tabs.get', 'tabs.get']), label + ': and the browser too');
+    }
+    const elsewhere = movingTab('a page of another site');
+    const res = await engine.capture({}, 7, elsewhere.options);
+    passAssert(res.success === true && JSON.stringify(elsewhere.calls) === JSON.stringify(ordinary),
+      'a value FSB filled on another site: this page still gets no call more');
+    passAssertEqual(elsewhere.browserCalls.filter((call) => call === 'tabs.get').length, 3, 'only the browser is asked which document the tab shows');
+    passAssert(elsewhere.browserCalls.every((call) => call === 'tabs.get' || call === 'webNavigation.getFrame' || call.startsWith('onCommitted.')) && elsewhere.listeners.size === 0,
+      'and told to report the tab\'s commits while the capture runs');
+    const stays = movingTab('checkout');
+    const kept = await engine.capture({}, 7, stays.options);
+    passAssert(kept.success === true && stays.pictures.length === 1 && stays.returned(kept).cardReadable === false,
+      'on the page holding the value, one picture is enough: dotted before it, checked after it');
   }
 
   console.log('\n---');

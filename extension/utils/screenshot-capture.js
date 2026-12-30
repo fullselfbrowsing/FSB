@@ -563,16 +563,25 @@
     return Promise.race([work, expiry]).finally(() => clearTimeout(timer));
   }
 
+  function reasonOf(error) {
+    return error && error.message ? error.message : String(error);
+  }
+
   // FSB's own overlays are hidden for the picture. A page that will not run
   // the script (a browser error page, a page in mid-navigation) is captured
   // all the same: this then resolves false, and the result says so in a
-  // warning. Only the capture deadline rejects.
-  async function hideOverlays(scripting, tabId, styleId, bounded) {
+  // warning. Only the capture deadline rejects. `page` is what this capture
+  // has learnt of the page: here, how it refused the latest try (null once a
+  // try ran), which tells the mask a page that runs no script from one that
+  // failed a single call.
+  async function hideOverlays(scripting, tabId, styleId, bounded, page) {
     try {
       await bounded(executeScript(scripting, tabId, overlayInstallScript, [styleId]));
+      page.overlayRefusal = null;
       return true;
     } catch (error) {
       if (error instanceof ScreenshotError) throw error;
+      page.overlayRefusal = reasonOf(error);
       return false;
     }
   }
@@ -584,8 +593,67 @@
     };
   }
 
-  function captureMask(secrets, targetTabId, scripting, bounded) {
+  // No picture after SECRET_CAPTURE_ATTEMPTS tries because the tab showed a
+  // new page at every one of them.
+  function failTabKeptMoving() {
+    fail('SCREENSHOT_CAPTURE_FAILED',
+      'The tab kept moving to another page while the picture was taken, so FSB could not check the picture for the values it filled and returned no screenshot.',
+      { retryable: true });
+  }
+
+  // browser: { webNavigation, tabs }, asked which document the tab shows.
+  function captureMask(secrets, targetTabId, scripting, bounded, page, browser) {
+    const canMask = !!secrets && typeof secrets.maskForCapture === 'function';
     let maskToken = null;
+    // The document the tab showed when the latest mask pass began.
+    let maskedDocument = null;
+    // The tab is watched only while FSB keeps a value it filled: with none
+    // kept, a capture makes no call and hears no event for this.
+    const guarding = () => canMask && typeof secrets.hasAny === 'function' && secrets.hasAny();
+    // Pages the tab's top frame committed since the capture began to watch,
+    // and how many it had committed when the latest mask pass began. A step
+    // in history can bring back the very document the tab showed before
+    // (Chrome keeps it whole, under the same id), so the tab can show another
+    // page for a moment and the document's name alone not tell.
+    let commits = 0;
+    let maskedCommits = 0;
+    let commitEvent = null;
+    const countCommit = (details) => {
+      if (details && details.tabId === targetTabId && details.frameId === 0) commits += 1;
+    };
+    const watchCommits = () => {
+      if (commitEvent || !guarding()) return;
+      const event = browser && browser.webNavigation && browser.webNavigation.onCommitted;
+      if (!event || typeof event.addListener !== 'function') return;
+      try {
+        event.addListener(countCommit);
+        commitEvent = event;
+      } catch (_) { /* the document's name still tells of most moves */ }
+    };
+    const stopWatchingCommits = () => {
+      if (!commitEvent) return;
+      try { commitEvent.removeListener(countCommit); } catch (_) { /* nothing to take off */ }
+      commitEvent = null;
+    };
+    // The document in the tab's top frame, by the browser's own id for it, or
+    // by its URL where the browser gives none; null when the browser cannot
+    // tell. Answered by the browser, not the page.
+    const shownDocument = async () => {
+      if (!guarding()) return null;
+      try {
+        const nav = browser && browser.webNavigation;
+        const frame = nav && typeof nav.getFrame === 'function'
+          ? await bounded(nav.getFrame({ tabId: targetTabId, frameId: 0 }))
+          : null;
+        if (frame && (frame.documentId || frame.url)) return frame.documentId || frame.url;
+        const tabs = browser && browser.tabs;
+        const tab = tabs && typeof tabs.get === 'function' ? await bounded(tabs.get(targetTabId)) : null;
+        return (tab && tab.url) || null;
+      } catch (error) {
+        if (error instanceof ScreenshotError) throw error;
+        return null;
+      }
+    };
     // Every field holding a value FSB filled is drawn as dots, here and
     // again just before the capture, and until the capture is done the
     // page call dots a field the page puts in or restyles as it appears.
@@ -594,31 +662,62 @@
     // back exactly as it was once the capture is done. A page that
     // cannot be reached for this gets no screenshot.
     const maskFilledValues = async () => {
-      if (!secrets || typeof secrets.maskForCapture !== 'function') return;
+      if (!canMask) return;
       try {
         const token = await bounded(secrets.maskForCapture(targetTabId, scripting, maskToken));
         if (token) maskToken = token;
       } catch (error) {
         if (error instanceof ScreenshotError) throw error;
+        // The page refused this capture's overlay script in the same words:
+        // it runs no script at all (the browser's error page for a site FSB
+        // filled a value on), and a second try would find it no different.
+        if (page.overlayRefusal !== null && page.overlayRefusal === reasonOf(error)) {
+          fail('SCREENSHOT_CAPTURE_FAILED',
+            'This page runs no script, so FSB cannot hide the values it filled on this site and took no screenshot. '
+            + `Trying again changes nothing while the tab shows this page. Reason: ${page.overlayRefusal}`,
+            { cause: error });
+        }
         fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not hide the values it filled on this page, so it took no screenshot.',
           { retryable: true, cause: error });
       }
     };
+    // After a picture: whether it may show a value FSB filled, so that it is
+    // dropped and taken again. 'shown' when the page the tab shows now held
+    // one without dots, or has one to hide where nothing was hidden before
+    // the picture (the tab landed on that page meanwhile). 'moved' when the
+    // tab's top document is not the one the latest mask pass began on, or
+    // the tab committed a page since then: the picture may be of a page that
+    // was never looked at. false when the picture is of a page that was
+    // dotted before it and checked after it. The commits are counted last:
+    // the browser tells of a commit before it answers a call with the page
+    // that commit brought.
     const filledValuesSlipped = async () => {
-      if (!maskToken || typeof secrets.recheckAfterCapture !== 'function') return false;
-      try {
-        return (await bounded(secrets.recheckAfterCapture(targetTabId, maskToken, scripting))) > 0;
-      } catch (error) {
-        if (error instanceof ScreenshotError) throw error;
-        fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not check that the values it filled stayed hidden, so it returned no screenshot.',
-          { retryable: true, cause: error });
+      if (!canMask) return false;
+      if (!maskToken) {
+        await maskFilledValues();
+        if (maskToken) return 'shown';
+      } else if (typeof secrets.recheckAfterCapture === 'function') {
+        try {
+          if ((await bounded(secrets.recheckAfterCapture(targetTabId, maskToken, scripting))) > 0) return 'shown';
+        } catch (error) {
+          if (error instanceof ScreenshotError) throw error;
+          fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not check that the values it filled stayed hidden, so it returned no screenshot.',
+            { retryable: true, cause: error });
+        }
       }
-      return false;
+      const shown = await shownDocument();
+      return shown === maskedDocument && commits === maskedCommits ? false : 'moved';
     };
     return {
-      apply: maskFilledValues,
+      async apply() {
+        watchCommits();
+        maskedCommits = commits;
+        maskedDocument = await shownDocument();
+        await maskFilledValues();
+      },
       slipped: filledValuesSlipped,
       restore() {
+        stopWatchingCommits();
         if (!maskToken) return Promise.resolve();
         return secrets.unmaskAfterCapture(targetTabId, maskToken, scripting).catch(() => {});
       }
@@ -648,7 +747,8 @@
     });
     expiry.catch(() => {});
     const bounded = (work) => Promise.race([work, expiry]);
-    const mask = captureMask(secrets, targetTabId, scripting, bounded);
+    const page = { overlayRefusal: null };
+    const mask = captureMask(secrets, targetTabId, scripting, bounded, page, { webNavigation: deps.webNavigation, tabs });
     try {
       if (params.mode === 'full_page') {
         fail('INVALID_SCREENSHOT_ARGUMENTS', 'full_page needs chrome.debugger, which this browser does not provide. Use viewport, region or element for what is on screen.');
@@ -668,7 +768,7 @@
 
       if (!params.include_fsb_overlays) {
         overlayStyleId = `fsb-screenshot-hide-${captureId(cryptoApi)}`;
-        await hideOverlays(scripting, targetTabId, overlayStyleId, bounded);
+        await hideOverlays(scripting, targetTabId, overlayStyleId, bounded, page);
       }
       try {
         // The settle wait ends on the page's next painted frame. A window that
@@ -679,39 +779,46 @@
         if (error === expiredError) throw error;
         warnings.push({ code: 'SCREENSHOT_SETTLE_INCOMPLETE', message: 'The page settle wait did not complete; the live frame was captured.' });
       }
-      // Hidden again right before the picture. This try decides the warning.
-      if (overlayStyleId && !(await hideOverlays(scripting, targetTabId, overlayStyleId, bounded))) {
-        warnings.push(overlaysNotHidden());
-      }
 
-      // Every mode needs the viewport here: it gives the picture its scale.
+      let overlaysShown = false;
       let view = null;
-      try {
-        view = await bounded(executeScript(scripting, targetTabId, viewportScript, []));
-      } catch (error) {
-        if (error === expiredError) throw error;
-        failNotScriptable(VIEWPORT_REFUSED, error);
-      }
-      if (!view || ![view.x, view.y, view.width, view.height].every(finite) || view.width <= 0 || view.height <= 0) {
-        fail('SCREENSHOT_CAPTURE_FAILED', 'Could not read the page viewport.');
-      }
-      let elementRect = null;
-      if (params.mode === 'element') {
+      let rect = null;
+      // What a picture needs just before it: FSB's overlays hidden and the page
+      // measured. Done again before a picture that is taken again, because the
+      // tab may show another page by then.
+      const prepare = async () => {
+        // Hidden again right before the picture. This try decides the warning.
+        overlaysShown = !!overlayStyleId && !(await hideOverlays(scripting, targetTabId, overlayStyleId, bounded, page));
+
+        // Every mode needs the viewport here: it gives the picture its scale.
         try {
-          elementRect = await bounded(executeScript(scripting, targetTabId, elementRectScript, [params.selector]));
+          view = await bounded(executeScript(scripting, targetTabId, viewportScript, []));
         } catch (error) {
           if (error === expiredError) throw error;
-          failNotScriptable(LOOKUP_REFUSED, error);
+          failNotScriptable(VIEWPORT_REFUSED, error);
         }
-      }
-      const visible = { x: view.x, y: view.y, width: view.width, height: view.height };
-      const rect = selectCaptureRect(params, {
-        cssVisualViewport: { pageX: view.x, pageY: view.y, clientWidth: view.width, clientHeight: view.height },
-        cssContentSize: { width: view.contentWidth, height: view.contentHeight }
-      }, elementRect);
-      if (!within(rect, visible)) {
-        fail('SCREENSHOT_REGION_OUT_OF_BOUNDS', 'Only what is on screen can be captured here. Scroll the target into view, then retry.');
-      }
+        if (!view || ![view.x, view.y, view.width, view.height].every(finite) || view.width <= 0 || view.height <= 0) {
+          fail('SCREENSHOT_CAPTURE_FAILED', 'Could not read the page viewport.');
+        }
+        let elementRect = null;
+        if (params.mode === 'element') {
+          try {
+            elementRect = await bounded(executeScript(scripting, targetTabId, elementRectScript, [params.selector]));
+          } catch (error) {
+            if (error === expiredError) throw error;
+            failNotScriptable(LOOKUP_REFUSED, error);
+          }
+        }
+        const visible = { x: view.x, y: view.y, width: view.width, height: view.height };
+        rect = selectCaptureRect(params, {
+          cssVisualViewport: { pageX: view.x, pageY: view.y, clientWidth: view.width, clientHeight: view.height },
+          cssContentSize: { width: view.contentWidth, height: view.contentHeight }
+        }, elementRect);
+        if (!within(rect, visible)) {
+          fail('SCREENSHOT_REGION_OUT_OF_BOUNDS', 'Only what is on screen can be captured here. Scroll the target into view, then retry.');
+        }
+      };
+      await prepare();
 
       const checkActive = async () => {
         const current = await bounded(tabs.get(targetTabId));
@@ -731,11 +838,15 @@
             { retryable: true }))));
         // captureVisibleTab chooses the active tab asynchronously.
         await checkActive();
-        if (!(await mask.slipped())) break;
+        const slipped = await mask.slipped();
+        if (!slipped) break;
         if (attempt >= SECRET_CAPTURE_ATTEMPTS) {
+          if (slipped === 'moved') failTabKeptMoving();
           fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not keep filled values hidden during capture.', { retryable: true });
         }
+        await prepare();
       }
+      if (overlaysShown) warnings.push(overlaysNotHidden());
       let bytes = decodeBase64(screenBase64);
       const screen = pngDimensions(bytes);
       const scale = screen.width / view.width;
@@ -834,7 +945,9 @@
     let expiredError = null;
     let deadlineTimer = null;
     const bounded = (work) => (expiry ? Promise.race([work, expiry]) : work);
-    const mask = captureMask(secrets, targetTabId, scripting, bounded);
+    const page = { overlayRefusal: null };
+    const webNavigation = options.webNavigation || (chromeApi && chromeApi.webNavigation);
+    const mask = captureMask(secrets, targetTabId, scripting, bounded, page, { webNavigation, tabs });
     const deadlineMs = finite(options.deadlineMs) && options.deadlineMs > 0
       ? options.deadlineMs
       : CAPTURE_DEADLINE_MS;
@@ -850,6 +963,7 @@
       return captureVisibleTabFrame(params, targetTabId, {
         tabs,
         scripting,
+        webNavigation,
         cryptoApi,
         secrets,
         imaging: options.imaging || {
@@ -958,9 +1072,28 @@
         }
       }
 
+      // Hides FSB's overlays; resolves whether the page ran the script. A tab
+      // with no live page (its renderer crashed) refuses the script at once
+      // and then answers no CDP command, which would hold this capture to its
+      // deadline, so that tab is answered now. Asked of the browser only when
+      // the script was refused: a page that runs it costs no call for this.
+      const hideOverlaysOfLivePage = async () => {
+        if (await hideOverlays(scripting, targetTabId, overlayStyleId, bounded, page)) return true;
+        let tab = null;
+        try {
+          tab = await bounded(tabs.get(targetTabId));
+        } catch (error) {
+          if (error === expiredError) throw error;
+        }
+        if (tab && tab.status === 'unloaded') {
+          fail('PAGE_UNRESPONSIVE', 'The tab has no page loaded: its page crashed or was unloaded. Navigate the tab or close it to recover it.');
+        }
+        return false;
+      };
+
       if (!params.include_fsb_overlays) {
         overlayStyleId = `fsb-screenshot-hide-${captureId(cryptoApi)}`;
-        await hideOverlays(scripting, targetTabId, overlayStyleId, bounded);
+        await hideOverlaysOfLivePage();
       }
 
       await mask.apply();
@@ -973,38 +1106,48 @@
         if (error === expiredError) throw error;
         warnings.push({ code: 'SCREENSHOT_SETTLE_INCOMPLETE', message: 'The page settle wait did not complete; the live frame was captured.' });
       }
-      // Hidden again right before the picture. This try decides the warning.
-      if (overlayStyleId && !(await hideOverlays(scripting, targetTabId, overlayStyleId, bounded))) {
-        warnings.push(overlaysNotHidden());
-      }
-      await mask.apply();
 
-      const metrics = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.getLayoutMetrics'));
-      let elementRect = null;
-      if (params.mode === 'element') {
-        try {
-          elementRect = await bounded(executeScript(scripting, targetTabId, elementRectScript, [params.selector]));
-        } catch (error) {
-          if (error === expiredError) throw error;
-          failNotScriptable(LOOKUP_REFUSED, error);
-        }
-      }
-      const rect = selectCaptureRect(params, metrics || {}, elementRect);
+      let overlaysShown = false;
+      let scaleUnknown = false;
+      let rect = null;
+      let scaleFactor = 1;
+      // What a picture needs just before it: FSB's overlays hidden, the filled
+      // values dotted and the page measured. Done again before a picture that
+      // is taken again, because the tab may show another page by then.
+      const prepare = async () => {
+        // Hidden again right before the picture. This try decides the warning.
+        overlaysShown = !!overlayStyleId && !(await hideOverlaysOfLivePage());
+        await mask.apply();
 
-      let scaleFactor = params.device_mode === 'current' ? 1 : params.device_scale_factor;
-      if (params.device_mode === 'current') {
-        try {
-          const evaluated = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Runtime.evaluate', {
-            expression: 'window.devicePixelRatio',
-            returnByValue: true
-          }));
-          const measured = evaluated && evaluated.result && evaluated.result.value;
-          if (finite(measured) && measured > 0) scaleFactor = measured;
-        } catch (_error) {
-          warnings.push({ code: 'SCREENSHOT_SCALE_FACTOR_UNKNOWN', message: 'Could not read devicePixelRatio; output limits were checked again after capture.' });
+        const metrics = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.getLayoutMetrics'));
+        let elementRect = null;
+        if (params.mode === 'element') {
+          try {
+            elementRect = await bounded(executeScript(scripting, targetTabId, elementRectScript, [params.selector]));
+          } catch (error) {
+            if (error === expiredError) throw error;
+            failNotScriptable(LOOKUP_REFUSED, error);
+          }
         }
-      }
-      assertSize(Math.ceil(rect.width * scaleFactor), Math.ceil(rect.height * scaleFactor));
+        rect = selectCaptureRect(params, metrics || {}, elementRect);
+
+        scaleFactor = params.device_mode === 'current' ? 1 : params.device_scale_factor;
+        scaleUnknown = false;
+        if (params.device_mode === 'current') {
+          try {
+            const evaluated = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Runtime.evaluate', {
+              expression: 'window.devicePixelRatio',
+              returnByValue: true
+            }));
+            const measured = evaluated && evaluated.result && evaluated.result.value;
+            if (finite(measured) && measured > 0) scaleFactor = measured;
+          } catch (_error) {
+            scaleUnknown = true;
+          }
+        }
+        assertSize(Math.ceil(rect.width * scaleFactor), Math.ceil(rect.height * scaleFactor));
+      };
+      await prepare();
 
       let captured = null;
       // A hidden tab stalls every second capture of a page that is not
@@ -1018,14 +1161,20 @@
             captureBeyondViewport: params.mode !== 'viewport',
             clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
           }));
-          if (!(await mask.slipped())) break;
+          const slipped = await mask.slipped();
+          if (!slipped) break;
           if (attempt >= SECRET_CAPTURE_ATTEMPTS) {
+            if (slipped === 'moved') failTabKeptMoving();
             fail('SCREENSHOT_CAPTURE_FAILED', 'The page kept showing a value FSB filled in fields it could not hide in time, so FSB returned no screenshot.',
               { retryable: true });
           }
-          await mask.apply();
+          await prepare();
         }
       });
+      if (overlaysShown) warnings.push(overlaysNotHidden());
+      if (scaleUnknown) {
+        warnings.push({ code: 'SCREENSHOT_SCALE_FACTOR_UNKNOWN', message: 'Could not read devicePixelRatio; output limits were checked again after capture.' });
+      }
       const imageData = captured && captured.data;
       const bytes = decodeBase64(imageData);
       const output = pngDimensions(bytes);
