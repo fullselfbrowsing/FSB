@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
 import { render } from '../harness/render.mjs';
 import { appendResult, buildLine, buildMacLine, median, percentile90 } from '../harness/results.mjs';
-import { APP_KEYS, ROWS } from '../harness/rows.mjs';
+import { APP_KEYS, GESTURES, ROWS, S7_BAR } from '../harness/rows.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const renderFile = fileURLToPath(new URL('../harness/render.mjs', import.meta.url));
@@ -452,4 +452,87 @@ test('a command that a script files under the row of another is shown in plain v
   const eager = { target: 'fixture:eager', durations_ms: [3100] };
   const after = buildLine(answer({ cmd: 'evidence', value: {}, rseq: 6 }), { labels: COUNTING_LABELS, row: 'S9', part: 'cost' });
   assert.match(table(render([read(eager), shots({}, { rseq: 5 }), after])).S9.answer, /png screenshot median 95 ms, public full read median 3100 ms/);
+});
+
+/** The line for one series of twenty, which counts. */
+const series = (gesture, target, route = 'public', landed = 20, more = {}, labels = COUNTING_LABELS) => buildLine(answer({
+  value: { gesture, target, route, times: 20, landed, mean_ms: 351.2, max_ms: 402.8, max_proof_ms: 96.4 }, ...more,
+}), { labels, row: 'S7', part: route === 'private' ? `${gesture}_private` : gesture });
+const TARGETS = ['uikit_button', 'swiftui_row', 'safari_link', 'keyboard_key'];
+/** One pair of gesture and route on the four targets. `landed` names the targets that did not get all twenty. */
+const onAllFour = (gesture, route = 'public', landed = {}) => TARGETS.map((target) => series(gesture, target, route, landed[target] ?? 20));
+/** The line of the details that answers D-21. */
+const tapPath = (lines) => detailsOf(render(lines), 'S7').split('\n').find((line) => line.startsWith('- one tap path, 20 of 20 on all four targets: '))?.split(': ')[1];
+
+test('S7 shows landed of times for each gesture, target and route, and names what nobody took', () => {
+  const lines = [series('tap_element', 'uikit_button'), series('tap_point', 'keyboard_key', 'public', 18), series('swipe', 'swipe_target', 'public', 0)];
+  const cells = cellsOf(detailsOf(render(lines), 'S7'));
+  const cell = (gesture, target, route) => cells.find(([one, on, by]) => one === gesture && on === target && by === route)?.slice(3);
+  assert.deepEqual(cell('tap_element', 'uikit_button', 'public'), ['20 of 20', '351 ms', '403 ms', '96 ms']);
+  assert.equal(cell('tap_point', 'keyboard_key', 'public')[0], '18 of 20');
+  assert.equal(cell('swipe', 'swipe_target', 'public')[0], '0 of 20');
+  for (const [gesture, { targets, routes }] of Object.entries(GESTURES)) {
+    for (const target of targets) {
+      for (const route of routes) {
+        const isTaken = lines.some(({ value }) => value.gesture === gesture && value.target === target && value.route === route);
+        if (!isTaken) assert.equal(cell(gesture, target, route)?.[0], 'Not checked', `${gesture} ${target} ${route}`);
+      }
+    }
+  }
+  const { answer: given } = table(render(lines)).S7;
+  assert.match(given, /tap_element on uikit_button by the public call: landed 20 of 20/);
+  assert.match(given, /Not checked: .*long_press/);
+});
+
+test('S7 shows the later series of one cell, and what a call that is not there answered', () => {
+  const again = [series('swipe', 'swipe_target', 'public', 20, { rseq: 4 }), series('swipe', 'swipe_target', 'public', 11, { rseq: 5 })];
+  assert.match(detailsOf(render(again), 'S7'), /\| swipe \| swipe_target \| public \| 11 of 20 \|/);
+  const failed = series('swipe', 'swipe_target', 'public', 20, { rseq: 6, status: 'error', detail: 'interrupted', value: { gesture: 'swipe', target: 'swipe_target', route: 'public', times: 20 } });
+  const text = render([...again, failed]);
+  assert.match(detailsOf(text, 'S7'), /\| 11 of 20 \|/, 'a series that could not be made took the place of a count');
+  assert.match(table(text).S7.otherWay, /error, interrupted/);
+});
+
+test('the bar of S7 is 20 of 20 on the four targets of D-21', () => {
+  assert.deepEqual(S7_BAR, { landed: 20, times: 20, targets: TARGETS });
+  assert.deepEqual(GESTURES.tap_element.targets, TARGETS);
+  assert.deepEqual(GESTURES.tap_point.targets, TARGETS);
+});
+
+test('one tap path holds when one pair of gesture and route landed 20 of 20 on all four targets, and it is named', () => {
+  assert.equal(tapPath(onAllFour('tap_element')), 'yes, tap_element by the public call');
+  assert.match(table(render(onAllFour('tap_element'))).S7.answer, /one tap path, 20 of 20 on all four targets: yes, tap_element by the public call/);
+  const oneOfTwo = [...onAllFour('tap_element', 'public', { safari_link: 19 }), ...onAllFour('tap_point')];
+  assert.equal(tapPath(oneOfTwo), 'yes, tap_point by the public call');
+});
+
+test('two gestures that share the four targets are no tap path', () => {
+  const shared = [...onAllFour('tap_element').slice(0, 3), series('tap_point', 'keyboard_key')];
+  assert.equal(tapPath(shared), 'Not checked');
+  const routes = [...onAllFour('tap_point').slice(0, 2), ...onAllFour('tap_point', 'private').slice(2)];
+  assert.equal(tapPath(routes), 'Not checked', 'two routes shared the targets');
+});
+
+test('two gestures that each miss on another target are no tap path either', () => {
+  const each = [...onAllFour('tap_element', 'public', { safari_link: 19 }), ...onAllFour('tap_point', 'public', { swiftui_row: 12 })];
+  assert.equal(tapPath(each), 'no');
+  assert.match(table(render(each)).S7.answer, /one tap path, 20 of 20 on all four targets: no/);
+});
+
+test('a tap path is not told from lines that do not count, from shorter series, or from a call that is not there', () => {
+  const [first, ...rest] = onAllFour('tap_element');
+  const attached = series('tap_element', 'uikit_button', 'public', 20, {}, { ...COUNTING_LABELS, cable: 'attached' });
+  assert.equal(tapPath([attached, ...rest]), 'Not checked');
+  const short = buildLine(answer({ value: { ...first.value, times: 5, landed: 5 } }), { labels: COUNTING_LABELS, row: 'S7', part: 'tap_element' });
+  assert.equal(tapPath([short, ...rest]), 'no', 'five of five passed for twenty of twenty');
+  const missing = TARGETS.map((target) => series('tap_point', target, 'private', 0, { status: 'probe_missing', detail: 'XCPointerEventPath', value: { gesture: 'tap_point', target, route: 'private', times: 20 } }));
+  assert.equal(tapPath(missing), 'Not checked', 'a call that is not there was taken for one that misses');
+  assert.equal(tapPath([]), 'Not checked');
+});
+
+test('a line under S7 that is no series is shown in plain values', () => {
+  const other = buildLine(answer({ cmd: 'evidence', value: {} }), { labels: COUNTING_LABELS, row: 'S7', part: 'swipe' });
+  const text = render([other]);
+  assert.match(table(text).S7.answer, /swipe: answered/);
+  assert.match(detailsOf(text, 'S7'), /- swipe: answered/);
 });

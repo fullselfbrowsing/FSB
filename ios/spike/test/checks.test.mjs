@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkLines, shortfallOf } from '../harness/checks.mjs';
 import { buildLine } from '../harness/results.mjs';
-import { COMMANDS, ROWS } from '../harness/rows.mjs';
+import { COMMANDS, GESTURES, ROWS } from '../harness/rows.mjs';
 import { SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const switches = (value) => ({ cmd: 'switch_series', status: 'value', value: { times: 50, right: 50, left_clean: true, ...value } });
@@ -32,6 +32,25 @@ test('a minimum is for the lines that it names only', () => {
   assert.match(shortfallOf(web), /the link of the known page/);
 });
 
+const series = (value) => ({ cmd: 'act_series', status: 'value', value: { gesture: 'tap_element', target: 'uikit_button', route: 'public', times: 20, landed: 20, ...value } });
+
+test('a series without its count fails M7, whatever the gesture', () => {
+  for (const gesture of Object.keys(GESTURES)) assert.match(shortfallOf(series({ gesture, landed: undefined })), /a bug check and not evidence/, gesture);
+  assert.equal(shortfallOf({ ...series({ landed: undefined }), status: 'probe_missing' }), null);
+});
+
+test('a tap that lands fewer than 18 times of 20 fails M7, by element and by point, on every target', () => {
+  for (const gesture of ['tap_element', 'tap_point']) {
+    for (const target of GESTURES[gesture].targets) {
+      for (const landed of [20, 18]) assert.equal(shortfallOf(series({ gesture, target, landed })), null, `${gesture} ${target} ${landed}`);
+      for (const landed of [17, 0]) assert.match(shortfallOf(series({ gesture, target, landed })), /18 of 20/, `${gesture} ${target} ${landed}`);
+    }
+    assert.match(shortfallOf(series({ gesture, times: 1, landed: 0 })), /18 of 20/, 'a single tap that missed');
+    assert.equal(shortfallOf(series({ gesture, times: 1, landed: 1 })), null);
+  }
+  assert.equal(shortfallOf(series({ gesture: 'drag', landed: 3 })), null, 'the other gestures have no minimum');
+});
+
 const scriptOf = (name) => JSON.parse(readFileSync(new URL(`../harness/scripts/${name}.json`, import.meta.url), 'utf8'));
 
 test('a script for the Mac gives the start of the runner five minutes, because Xcode takes long beside other work', () => {
@@ -51,6 +70,20 @@ test('a rehearsal step for a row with named parts names the row and one of them,
     assert.ok(partsOf(home).includes(step.part), JSON.stringify(step));
     reached.add(`${step.row} ${step.part}`);
   }
-  const wanted = ['S5', 'S6', 'S9', 'S16'].flatMap((id) => partsOf(id).map((part) => `${id} ${part}`));
+  const wanted = ['S5', 'S6', 'S7', 'S9', 'S16'].flatMap((id) => partsOf(id).map((part) => `${id} ${part}`));
   for (const place of [...wanted, 'S4 eager', 'S4 settings']) assert.ok(reached.has(place), `no step for ${place}`);
+});
+
+test('the rehearsal makes every gesture twenty times on each of its targets by each of its routes', () => {
+  const steps = scriptOf('rehearsal').filter(({ cmd, args }) => cmd === 'act_series' && args.times === 20);
+  for (const [gesture, { targets, routes }] of Object.entries(GESTURES)) {
+    for (const target of targets) {
+      for (const route of routes) {
+        const step = steps.find(({ args }) => args.gesture === gesture && args.target === target && args.route === route);
+        assert.ok(step, `no step for ${gesture} on ${target} by the ${route} call`);
+        assert.equal(step.part, route === 'private' ? `${gesture}_private` : gesture);
+        assert.equal(step.timeout_s, 240);
+      }
+    }
+  }
 });

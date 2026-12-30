@@ -21,7 +21,7 @@ import {
   readResults,
   validateLine,
 } from '../harness/results.mjs';
-import { COMMANDS, P_CHECKS, ROWS } from '../harness/rows.mjs';
+import { COMMANDS, GESTURES, P_CHECKS, ROWS } from '../harness/rows.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const trackedResults = join(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -279,6 +279,17 @@ test('an app is known by its key, and no bundle id goes under any key of a value
   for (const key of VALUE_STRING_KEYS) rejected(changed(countingLine(), 'value', { [key]: 'com.apple.Preferences' }), key);
   rejected(changed(countingLine(), 'value', { cases: { 'com.apple.Preferences': { right: 1, times: 1 } } }), 'a bundle id as a key');
   rejected(changed(countingLine(), 'value', { apps: { settings: 'com.apple.Preferences' } }), 'the map of set_apps');
+});
+
+test('a series of presses holds counts and times, and the words of the closed lists', () => {
+  const value = { gesture: 'tap_point', target: 'safari_link', route: 'public', times: 20, landed: 20, mean_ms: 351.2, max_ms: 402.8, max_proof_ms: 1204.9 };
+  accepted(changed(countingLine(), 'value', value), 'a series');
+  accepted(changed(countingLine(), 'value', { ...value, landed: 0, max_proof_ms: null }), 'a series in which nothing landed');
+  for (const key of ['mean_ms', 'max_ms', 'max_proof_ms']) rejected(changed(countingLine(), 'value', { ...value, [key]: 'long' }), key);
+  for (const [key, words] of Object.entries({ gesture: Object.keys(GESTURES), route: ['public', 'private', 'public_scan'] })) {
+    for (const word of words) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+    for (const word of ['pinch', 'general', 'Tap', '', `${words[0]}s`]) rejected(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+  }
 });
 
 test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {
