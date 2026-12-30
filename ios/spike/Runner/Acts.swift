@@ -62,12 +62,11 @@ extension Commander {
         var after: Int?
         let hasLanded = await until(seconds: act.patience) {
             after = act.proof()
-            return act.isLost() || after.map { act.hasLanded(ready.before, $0) } ?? false
+            return after.map { act.hasLanded(ready.before, $0) } ?? false
         }
         let proofMs = milliseconds(ContinuousClock.now - made)
-        guard after != nil, !act.isLost() else { throw Answer.failed("interrupted") }
+        if !hasLanded, after == nil || act.isLost() || isAlertOpen { throw Answer.failed("interrupted") }
         guard Issues.count == issues else { throw Answer.failed(Issues.lastDetail) }
-        if !hasLanded, isAlertOpen { throw Answer.failed("interrupted") }
         return Attempt(callMs: milliseconds(made - began), proofMs: hasLanded ? proofMs : nil)
     }
 
@@ -94,7 +93,7 @@ extension Commander {
             return leaving(proof: { self.isHomeShown }) { XCUIDevice.shared.press(.home) }
         case .app_switcher:
             try await ready("tap")
-            return leaving(proof: { self.appSwitcher.exists }) { self.openAppSwitcher() }
+            return leaving(proof: { self.isAppSwitcherShown }) { self.openAppSwitcher() }
         case .open_link:
             let page = try firstPage()
             try await ready("tap")

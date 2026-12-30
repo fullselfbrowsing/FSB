@@ -194,7 +194,12 @@ extension Commander {
     /// call.
     var isHomeShown: Bool { springboard.otherElements["Home screen icons"].exists || appsInFront.isEmpty }
 
-    var appSwitcher: XCUIElement { springboard.otherElements["AppSwitcherContentView"] }
+    /// Whether the app switcher is open. SpringBoard keeps its view and a card for the app in front at all times, so the view
+    /// alone says nothing. The cards are smaller than the screen only while the switcher shows them.
+    var isAppSwitcherShown: Bool {
+        guard let switcher = try? springboard.otherElements["AppSwitcherContentView"].snapshot() else { return false }
+        return switcher.children.contains { $0.identifier.hasPrefix("card:") && $0.frame.width < switcher.frame.width * 0.9 }
+    }
 
     /// Drags from the bottom edge to the middle of the screen, and holds.
     func openAppSwitcher() {
@@ -317,7 +322,7 @@ extension Commander {
         case .app_switcher:
             guard await bringFixtureForward() else { return nil }
             openAppSwitcher()
-            return appeared(appSwitcher, front: springboardID)
+            return await until(seconds: 10) { isAppSwitcherShown } ? Switch(front: springboardID, since: .now) : nil
         case .system_alert:
             guard await bringFixtureForward() else { return nil }
             fixture.buttons["askSystemAlert"].tap()
