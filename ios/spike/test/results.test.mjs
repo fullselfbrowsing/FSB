@@ -261,6 +261,15 @@ test('only the inputs of a key, which are text of the fixture, may hold a space'
   }
 });
 
+test('a content key is sixteen hex digits', () => {
+  for (const key of ['key_before', 'key_after']) {
+    accepted(changed(countingLine(), 'value', { [key]: '1a55937a5b1c20ff' }), key);
+    for (const text of ['1a55937a5b1c20f', '1a55937a5b1c20ff0', '1A55937A5B1C20FF', 'staticText|row-1', 'g'.repeat(16), '']) {
+      rejected(changed(countingLine(), 'value', { [key]: text }), `${key}: ${text}`);
+    }
+  }
+});
+
 test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {
   for (const number of [NaN, Infinity, -Infinity]) {
     rejected(changed(countingLine(), 'value.landed', number), `landed ${number}`);

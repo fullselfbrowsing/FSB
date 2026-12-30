@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contentKey } from '../harness/key.mjs';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
 import { APP_KEYS, COMMANDS } from '../harness/rows.mjs';
 import { DEFAULTS, pidFileOf, serve, stop } from '../harness/run.mjs';
@@ -774,7 +777,7 @@ test('a script with a fault is refused before the port is open', { timeout: 120_
       assert.deepEqual(printed, [], `the port was opened for ${what}`);
     }
     const { script, results, state } = optionsFor({ folder, script: [{ sing: 'loudly' }], sitting: 'rehearsal' });
-    const args = ['serve', '--script', script, '--results', results, '--sitting', 'rehearsal', '--install-method', 'xcodebuild', '--state', state, '--port', '0'];
+    const args = ['serve', '--script', script, '--results', results, '--sitting', 'rehearsal', '--install-method', 'xcodebuild', '--state', state, '--port', '0', '--pages-port', '0'];
     const { status, stdout, stderr } = spawnSync(process.execPath, [runFile, ...args], { encoding: 'utf8' });
     assert.equal(status, 2, stderr);
     assert.equal(stdout, '');
@@ -959,4 +962,62 @@ test('the runner knows the ten apps of rows.mjs by their keys', () => {
   const source = readFileSync(join(spike, 'Runner', 'Commands.swift'), 'utf8');
   const [, body] = /private let appKeys = \[([^\]]*)\]/.exec(source);
   assert.deepEqual([...body.matchAll(/"([^"]+)"/g)].map(([, key]) => key), APP_KEYS);
+});
+
+/** What a runner says of row 250, with keys that fit. */
+const ROW_250 = 'staticText|row-250|Row 250|';
+const STABLE = {
+  row: 250, same_key: true, nodes_before: 91, nodes_after: 90,
+  key_before: contentKey(ROW_250.split('|')), key_after: contentKey(ROW_250.split('|')), inputs_before: ROW_250, inputs_after: ROW_250,
+};
+
+test('a stable_key answer whose keys do not come from its inputs is written as an error', async (t) => {
+  const other = contentKey(['cell', 'row-250', 'Row 250', '']);
+  const cases = {
+    'both keys fit': [{}, 'stable_key value'],
+    'another key after, from other inputs': [{ same_key: false, key_after: other, inputs_after: 'cell|row-250|Row 250|' }, 'stable_key value'],
+    'the key before is another one': [{ key_before: other }, 'stable_key error key_mismatch'],
+    'the key after is another one': [{ key_after: other }, 'stable_key error key_mismatch'],
+    'the inputs changed and the key did not': [{ inputs_after: 'cell|row-250|Row 250|' }, 'stable_key error key_mismatch'],
+    'the keys are the same and same_key says no': [{ same_key: false }, 'stable_key error key_mismatch'],
+    'there is no key': [{ key_before: undefined }, 'stable_key error key_mismatch'],
+    'an answer that found no row': [null, 'stable_key error row_not_found'],
+  };
+  for (const [what, [value, expected]] of Object.entries(cases)) {
+    await t.test(what, async (inner) => {
+      const sitting = await startSitting(inner, { script: [ICON, { cmd: 'stable_key', args: { row: 250 } }, { cmd: 'evidence' }] });
+      const reply = value ? { value: { ...STABLE, ...value } } : { status: 'error', detail: 'row_not_found', value: { row: 250 } };
+      await sitting.runner({ answers: { stable_key: reply } }).dial();
+      assert.equal(await sitting.code, 0);
+      assert.deepEqual(told(sitting.lines()), ['hello value', expected, 'evidence value']);
+    });
+  }
+});
+
+test('serve shows the two pages on the same address while it runs, on any free port that it prints', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'evidence' }] });
+  const address = sitting.printed.map((text) => /^pages on (http:\/\/127\.0\.0\.1:\d+)\/a$/.exec(text)?.[1]).find(Boolean);
+  assert.ok(address, `no address in: ${sitting.printed.join(' / ')}`);
+  assert.ok(sitting.printed.findIndex((text) => text.startsWith('pages on')) < sitting.printed.findIndex((text) => text.startsWith('listening')),
+    'whoever waits for the open port has not seen the pages');
+  const page = await fetch(`${address}/a`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Spike page A/);
+  await sitting.runner().dial();
+  assert.equal(await sitting.code, 0);
+  await assert.rejects(fetch(`${address}/a`), 'the pages are still there');
+});
+
+test('a port that is taken for the pages ends serve before a runner can come', async (t) => {
+  const taken = createServer().listen(0, '127.0.0.1');
+  await once(taken, 'listening');
+  t.after(() => taken.close());
+  await withFolder(async (folder) => {
+    const printed = [];
+    const options = optionsFor({ folder, script: [ICON], pagesPort: taken.address().port, print: (text) => printed.push(text) });
+    await assert.rejects(serve(options), { code: 'EADDRINUSE' });
+    assert.ok(!printed.some((text) => text.startsWith('listening')));
+    assert.ok(!existsSync(options.pidFile));
+    await assert.rejects(serve({ ...options, pagesPort: 7226 }), { name: 'UsageError' });
+  });
 });

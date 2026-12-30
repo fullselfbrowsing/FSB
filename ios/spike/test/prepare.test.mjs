@@ -49,7 +49,7 @@ test('the key, certificate, token and prepare.json are readable by the owner onl
     assert.deepEqual(readdirSync(state).sort(), ['cert.pem', 'key.pem', 'prepare.json', 'token']);
     for (const name of readdirSync(state)) assert.equal(statSync(join(state, name)).mode & 0o777, 0o600, name);
     assert.equal(statSync(join(out, 'SpikeBuildConfig.generated.swift')).mode & 0o777, 0o600);
-    assert.deepEqual(JSON.parse(readFileSync(join(state, 'prepare.json'), 'utf8')), { host: '127.0.0.1', port: 18443 });
+    assert.deepEqual(JSON.parse(readFileSync(join(state, 'prepare.json'), 'utf8')), { host: '127.0.0.1', port: 18443, pages_port: 18080 });
     assert.equal(readFileSync(join(state, 'token'), 'utf8').trim(), field(source(), 'token'));
   });
 });
@@ -96,6 +96,24 @@ test('an identity or a token that is broken is made anew, and prepare says that 
       assert.equal(prepare().stderr, '', `${name}: the next run still has something to replace`);
     }
     assert.deepEqual(readdirSync(state).sort(), ['cert.pem', 'key.pem', 'prepare.json', 'token'], 'a file was left behind');
+  });
+});
+
+test('the port of the pages stands beside the port in the class and in prepare.json', () => {
+  withFolders(({ state, prepare, source }) => {
+    const kept = () => JSON.parse(readFileSync(join(state, 'prepare.json'), 'utf8')).pages_port;
+    assert.equal(prepare().status, 0);
+    assert.equal(field(source(), 'pages_port'), '18080', 'the default');
+    assert.equal(kept(), 18080);
+    assert.equal(prepare('--pages-port', '18081').status, 0);
+    assert.equal(field(source(), 'pages_port'), '18081');
+    assert.equal(field(source(), 'port'), '18443');
+    assert.equal(kept(), 18081);
+  });
+  withFolders(({ out, prepare }) => {
+    // The runner needs the port before the harness starts, and one server cannot have the port of the other.
+    for (const port of ['0', '7225', '7227', '18443', '65536', 'x']) assert.equal(prepare('--pages-port', port).status, 2, port);
+    assert.throws(() => readdirSync(out), /ENOENT/);
   });
 });
 

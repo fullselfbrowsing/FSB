@@ -148,6 +148,7 @@ export function optionsFor({ folder, script, sitting = 'first', ...more }) {
     sitting,
     installMethod: isRehearsal ? 'xcodebuild' : 'devicectl-install',
     port: 0,
+    pagesPort: 0,
     state: madeIdentity().state,
     pidFile: join(folder, 'harness.pid'),
     deviceRoot,

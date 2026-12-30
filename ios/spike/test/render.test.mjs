@@ -333,3 +333,38 @@ test('S9 shows the screenshot beside the public full read of the same screen', (
   }
   assert.match(detailsOf(render([shots()]), 'S9'), /- cost: png screenshot median 95 ms/, 'what was measured is lost');
 });
+
+/** What a page in a web view gave. */
+const WEB = { target: 'safari', web_views: 3, links: 1, text_fields: 0, static_texts: 2, web_content_present: true, expected_link_found: true };
+const web = (value = {}, more = {}) => {
+  const whole = { ...WEB, ...value };
+  return buildLine(answer({ cmd: 'web_content', value: whole, ...more }), { labels: COUNTING_LABELS, row: 'S5', part: whole.target });
+};
+
+test('S5 says for each web view whether its content is in the tree', () => {
+  const row = table(render([web(), web({ target: 'fixture_webview', web_content_present: false, links: 0, static_texts: 0, expected_link_found: false }, { rseq: 5 })])).S5;
+  assert.match(row.answer, /safari: web content in the tree, the known link found, 1 link, 0 text fields, 2 texts/);
+  assert.match(row.answer, /fixture_webview: no web content in the tree, the known link not found/);
+  assert.match(table(render([web()])).S5.answer, /Not checked: fixture_webview/);
+  assert.equal(table(render([])).S5.answer, 'Not checked');
+});
+
+test('S5 says nothing of a known link where there is none', () => {
+  const { expected_link_found: _none, ...other } = WEB;
+  const line = buildLine(answer({ cmd: 'web_content', value: { ...other, target: 'app:mail' } }), { labels: COUNTING_LABELS, row: 'S5', part: 'mail' });
+  const { answer: given } = table(render([line])).S5;
+  assert.match(given, /mail: web content in the tree, 1 link/);
+  assert.doesNotMatch(given, /known link/);
+});
+
+/** The key of row 250 before and after the way to the end of the list. */
+const KEY = { row: 250, same_key: true, key_before: '1a55937a5b1c20ff', key_after: '1a55937a5b1c20ff', inputs_before: 'staticText|row-250|Row 250|', inputs_after: 'staticText|row-250|Row 250|', nodes_before: 91, nodes_after: 90 };
+const keys = (value = {}) => buildLine(answer({ cmd: 'stable_key', value: { ...KEY, ...value } }), { labels: COUNTING_LABELS, row: 'S6', part: 'same_key' });
+
+test('S6 says whether the key is the same after scroll and return', () => {
+  const same = table(render([keys()])).S6.answer;
+  assert.match(same, /same_key: yes, row 250 has the key 1a55937a5b1c20ff before and after/);
+  const other = table(render([keys({ same_key: false, key_after: '00000000000000ff', inputs_after: 'staticText|row-250|Row 250|1' })])).S6.answer;
+  assert.match(other, /same_key: no, row 250 has the key 1a55937a5b1c20ff before and 00000000000000ff after/);
+  assert.equal(table(render([])).S6.answer, 'Not checked');
+});
