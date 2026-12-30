@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { brokenIn, counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
-import { ROWS } from './rows.mjs';
+import { COMMANDS, ROWS } from './rows.mjs';
 
 const spike = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NOT_CHECKED = 'Not checked';
@@ -33,12 +33,15 @@ function shown(value) {
 
 const ms = (number) => `${number < 10 ? round(number) : Math.round(number)} ms`;
 
+/** Whether a runner answered a command of the row. What the owner saw, what the Mac read and any other command hold other values. */
+const isOfItsRow = ({ source, cmd, row }) => (source === 'socket' || source === 'journal') && COMMANDS[cmd]?.row === row;
+
 /** What a line says, without how it was taken. `words` puts the value of an answer into the words of its row. */
 function said(line, words) {
   const values = Object.entries(line.value).map(([key, value]) => `${key} ${shown(value)}`);
   if (line.status !== 'value') return [line.status.replace(/_/g, ' '), line.detail, ...values].filter(Boolean).join(', ');
   if (line.cmd === 'hello') return 'said hello';
-  return [...(words ? [words(line.value, line)] : values), line.detail].filter(Boolean).join(', ') || 'answered';
+  return [...(words && isOfItsRow(line) ? [words(line.value, line)] : values), line.detail].filter(Boolean).join(', ') || 'answered';
 }
 
 const debuggerOf = ({ debugger: attached }) => (attached === null ? 'debugger not told' : attached ? 'debugger attached' : 'no debugger');
@@ -162,7 +165,7 @@ const screenshot = ({ encoding, durations_ms: times }) => `${encoding} screensho
 
 /** A screenshot answers S9 only beside a public full read of the screen it was taken of. */
 function screenshotAnswer({ last, counting }) {
-  const shots = last.filter((line) => line.status === 'value');
+  const shots = last.filter((line) => line.status === 'value' && isOfItsRow(line));
   const screen = shots.at(-1)?.value.screen;
   const read = counting.findLast((line) => line.cmd === 'read_series' && line.status === 'value' && line.value.target === `fixture:${screen}` && line.value.mode === 'public');
   if (!read) return NOT_CHECKED;

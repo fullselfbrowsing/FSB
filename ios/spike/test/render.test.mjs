@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
 import { render } from '../harness/render.mjs';
 import { appendResult, buildLine, buildMacLine, median, percentile90 } from '../harness/results.mjs';
-import { APP_KEYS } from '../harness/rows.mjs';
+import { APP_KEYS, ROWS } from '../harness/rows.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const renderFile = fileURLToPath(new URL('../harness/render.mjs', import.meta.url));
@@ -420,4 +420,29 @@ test('S16 shows both launch calls, both ways to ask, and the list of apps', () =
   assert.match(given, /app_list: 160 apps listed, 7 of the known ones among them/);
   const none = s16('app_list_probe', 'app_list', {}, { status: 'no_call_found', detail: 'see_devicectl_device_info_apps' });
   assert.match(table(render([none])).S16.answer, /app_list: no call found, see_devicectl_device_info_apps/);
+});
+
+test('what the owner saw or the Mac read stands under every row in plain values, also in the rows with words of their own', () => {
+  const lines = [{ ...buildLine(hello(), { labels: COUNTING_LABELS }), row: 'meta' }];
+  for (const { id } of ROWS) {
+    for (const [source, how] of [['owner', 'the owner saw'], ['mac', 'read on the Mac']]) {
+      for (const [value, words] of [[{}, 'answered'], [{ count: 1 }, 'count 1']]) {
+        const seen = buildMacLine({ cmd: 'observe', source, status: 'value', row: id, part: 'seen', value }, { lines });
+        const row = table(render([...lines, seen]))[id];
+        assert.equal(row.otherWay, `${how}: seen: ${words}`, id);
+        assert.equal(row.answer, 'Not checked', id);
+      }
+    }
+  }
+});
+
+test('a command that a script files under the row of another is shown in plain values, and hides no answer', () => {
+  for (const [row, part] of [['S5', 'safari'], ['S6', 'same_key'], ['S9', 'cost'], ['S16', 'front_app']]) {
+    const other = buildLine(answer({ cmd: 'evidence', value: {} }), { labels: COUNTING_LABELS, row, part });
+    if (row !== 'S9') assert.match(table(render([other]))[row].answer, new RegExp(`^${part}: answered`), row);
+    assert.match(detailsOf(render([other]), row), new RegExp(`- ${part}: answered`), row);
+  }
+  const eager = { target: 'fixture:eager', durations_ms: [3100] };
+  const after = buildLine(answer({ cmd: 'evidence', value: {}, rseq: 6 }), { labels: COUNTING_LABELS, row: 'S9', part: 'cost' });
+  assert.match(table(render([read(eager), shots({}, { rseq: 5 }), after])).S9.answer, /png screenshot median 95 ms, public full read median 3100 ms/);
 });
