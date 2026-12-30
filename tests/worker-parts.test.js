@@ -1,11 +1,12 @@
 'use strict';
 
 /**
- * The parts of the service worker load where their code used to stand.
+ * The parts of the service worker load in time for the code that uses them.
  *
- * Each file in extension/background/ holds one stretch of what was a single
- * background.js, loaded by a plain line in the place it was cut from. All of
- * them share one global scope, so nothing changes but one thing: a function
+ * Each file in extension/background/ holds code of what was a single
+ * background.js, loaded by a plain line where that code stood or, for
+ * message-handlers.js, above the message router that calls it. All of them
+ * share one global scope, so nothing changes but one thing: a function
  * written in background.js exists from the file's first line, a function in a
  * part only once the part has loaded. Code that names it earlier does not
  * fail. `typeof fn === 'function'` is false, and the worker quietly takes

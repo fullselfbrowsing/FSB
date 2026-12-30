@@ -4089,6 +4089,8 @@ function fsbDelegationOwning(tabId, owner) {
   }
 }
 
+importScripts('background/message-handlers.js'); // before the router, which calls these
+
 // Listen for messages from extension pages and content scripts. Named (rather than
 // inline) so fsbDispatchInternalMessage, defined right after the listener
 // body, can invoke it directly for same-service-worker callers.
@@ -4196,346 +4198,29 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       return false;
     }
 
-    case 'ensureLegacyAgent': {
-      // Phase 240 D-02: FSB's own surfaces (headsup, autopilot) use a constant
-      // agentId via the registry's getOrRegisterLegacyAgent, which mints the
-      // agent if missing or returns the existing record. The registry accepts
-      // only those two names (T-240-04 mitigation).
-      const surface = (request && typeof request.surface === 'string') ? request.surface : null;
-      if (!globalThis.fsbAgentRegistryInstance) {
-        sendResponse({ success: false, error: 'agent_registry_not_initialized' });
-        return true;
-      }
-      globalThis.fsbAgentRegistryInstance.getOrRegisterLegacyAgent(surface)
-        .then((result) => {
-          if (result && result.error) {
-            sendResponse({ success: false, error: result.error, surface: result.surface || surface });
-            return;
-          }
-          sendResponse({
-            success: true,
-            agentId: result.agentId,
-            ownershipToken: (result && result.ownershipToken) || null
-          });
-        })
-        .catch((err) => {
-          sendResponse({ success: false, error: (err && err.message) || String(err) });
-        });
-      return true; // async response
-    }
+    case 'ensureLegacyAgent':
+      return fsbOnEnsureLegacyAgent(request, sender, sendResponse);
 
-    case 'getGrokBuildAuthStatus': {
-      if (!fsbDelegationHasExactKeys(request, ['action'])) {
-        sendResponse({ success: false, errorCode: 'invalid_request' });
-        return false;
-      }
-      (async () => {
-        const readiness = await fsbEnsureAgentBridgeReady();
-        if (!readiness || readiness.ok !== true) {
-          sendResponse({
-            success: false,
-            errorCode: readiness && typeof readiness.code === 'string'
-              ? readiness.code
-              : 'bridge_not_ready'
-          });
-          return;
-        }
-        try {
-          const value = await mcpBridgeClient.sendExtRequest(
-            'provider.auth.status',
-            { providerId: FSB_GROK_BUILD_PROVIDER_ID },
-            { timeout: FSB_GROK_AUTH_STATUS_REQUEST_TIMEOUT_MS }
-          );
-          const result = fsbSafeGrokAuthResponse(value);
-          if (!result) throw new Error('provider_auth_malformed');
-          if (result.state === 'oauth') {
-            try { await fsbRefreshMcpCompatibility(); }
-            catch (_error) { /* delegation preflight retries stale Grok auth evidence */ }
-          }
-          sendResponse({ success: true, state: result.state });
-        } catch (error) {
-          sendResponse({
-            success: false,
-            errorCode: error && error.code === 'ext_request_timeout'
-              ? 'provider_auth_timeout'
-              : 'provider_auth_failed'
-          });
-        }
-      })();
-      return true;
-    }
+    case 'getGrokBuildAuthStatus':
+      return fsbOnGetGrokBuildAuthStatus(request, sender, sendResponse);
 
-    case 'beginGrokBuildAuth': {
-      if (!fsbDelegationHasExactKeys(request, ['action'])) {
-        sendResponse({ success: false, errorCode: 'invalid_request' });
-        return false;
-      }
-      (async () => {
-        const readiness = await fsbEnsureAgentBridgeReady();
-        if (!readiness || readiness.ok !== true) {
-          sendResponse({
-            success: false,
-            errorCode: readiness && typeof readiness.code === 'string'
-              ? readiness.code
-              : 'bridge_not_ready'
-          });
-          return;
-        }
-        try {
-          const value = await mcpBridgeClient.sendExtRequest(
-            'provider.auth.begin',
-            { providerId: FSB_GROK_BUILD_PROVIDER_ID },
-            {
-              onEvent: async (eventName, payload) => {
-                const progress = fsbSafeGrokAuthProgress(eventName, payload);
-                if (!progress) throw new Error('provider_auth_malformed');
-                fsbBroadcastGrokAuthProgress(progress);
-              }
-            }
-          );
-          const result = fsbSafeGrokAuthBeginResponse(value);
-          if (!result) throw new Error('provider_auth_malformed');
-          if (result.state === 'oauth') {
-            try { await fsbRefreshMcpCompatibility(); }
-            catch (_error) { /* delegation preflight retries stale Grok auth evidence */ }
-          }
-          // reason travels even on success so the panel can tell a completed
-          // sign-in apart from a refusal it must explain.
-          sendResponse({ success: true, state: result.state, reason: result.reason });
-        } catch (error) {
-          sendResponse({
-            success: false,
-            errorCode: error && error.code === 'ext_request_timeout'
-              ? 'provider_auth_timeout'
-              : 'provider_auth_failed'
-          });
-        }
-      })();
-      return true;
-    }
+    case 'beginGrokBuildAuth':
+      return fsbOnBeginGrokBuildAuth(request, sender, sendResponse);
 
-    case 'logoutGrokBuildAuth': {
-      if (!fsbDelegationHasExactKeys(request, ['action'])) {
-        sendResponse({ success: false, errorCode: 'invalid_request' });
-        return false;
-      }
-      (async () => {
-        const readiness = await fsbEnsureAgentBridgeReady();
-        if (!readiness || readiness.ok !== true) {
-          sendResponse({
-            success: false,
-            errorCode: readiness && typeof readiness.code === 'string'
-              ? readiness.code
-              : 'bridge_not_ready'
-          });
-          return;
-        }
-        try {
-          const value = await mcpBridgeClient.sendExtRequest(
-            'provider.auth.logout',
-            { providerId: FSB_GROK_BUILD_PROVIDER_ID },
-            { timeout: FSB_GROK_AUTH_LOGOUT_REQUEST_TIMEOUT_MS }
-          );
-          const result = fsbSafeGrokLogoutResponse(value);
-          if (!result) throw new Error('provider_auth_malformed');
-          if (result.locked === true) {
-            sendResponse({ success: false, errorCode: 'provider_auth_locked' });
-            return;
-          }
-          try { await fsbRefreshMcpCompatibility(); }
-          catch (_error) { /* status refresh remains available from the provider panel */ }
-          sendResponse({ success: true, state: result.state });
-        } catch (error) {
-          sendResponse({
-            success: false,
-            errorCode: error && error.code === 'ext_request_timeout'
-              ? 'provider_auth_timeout'
-              : 'provider_auth_failed'
-          });
-        }
-      })();
-      return true;
-    }
+    case 'logoutGrokBuildAuth':
+      return fsbOnLogoutGrokBuildAuth(request, sender, sendResponse);
 
-    case 'testAgentProviderConnection': {
-      const exactRequest = fsbDelegationHasExactKeys(request, ['action', 'providerId']);
-      const providerId = exactRequest && typeof request.providerId === 'string'
-        ? request.providerId
-        : '';
-      const providers = globalThis.FsbDelegationProviders;
-      if (
-        !exactRequest
-        || !providers
-        || typeof providers.isShippedId !== 'function'
-        || !providers.isShippedId(providerId)
-      ) {
-        sendResponse({
-          success: false,
-          ok: false,
-          errorCode: 'invalid_request',
-          message: 'Select a supported agent provider.'
-        });
-        return false;
-      }
-      (async () => {
-        const readiness = await fsbEnsureAgentBridgeReady();
-        if (!readiness || readiness.ok !== true) {
-          const code = readiness && typeof readiness.code === 'string'
-            ? readiness.code
-            : 'bridge_not_ready';
-          sendResponse({
-            success: true,
-            ok: false,
-            providerId: providerId,
-            errorCode: code,
-            message: fsbAgentConnectionFailureMessage(code, providerId)
-          });
-          return;
-        }
-        try {
-          const result = await mcpBridgeClient.sendExtRequest(
-            'provider.test-connection',
-            { providerId: providerId },
-            { timeout: FSB_AGENT_CONNECTION_TEST_REQUEST_TIMEOUT_MS }
-          );
-          const success = result
-            && typeof result === 'object'
-            && !Array.isArray(result)
-            && Object.keys(result).length === 2
-            && result.ok === true
-            && result.providerId === providerId;
-          const failed = result
-            && typeof result === 'object'
-            && !Array.isArray(result)
-            && Object.keys(result).length === 3
-            && result.ok === false
-            && result.providerId === providerId
-            && typeof result.code === 'string'
-            && fsbSafeAgentConnectionFailureCode(result.code) === result.code;
-          if (success) {
-            sendResponse({
-              success: true,
-              ok: true,
-              providerId: providerId
-            });
-          } else if (failed) {
-            sendResponse({
-              success: true,
-              ok: false,
-              providerId: providerId,
-              errorCode: result.code,
-              message: fsbAgentConnectionFailureMessage(result.code, providerId)
-            });
-          } else {
-            throw Object.assign(new Error('invalid connection response'), {
-              code: 'connection_test_malformed'
-            });
-          }
-        } catch (error) {
-          const code = fsbSafeAgentConnectionFailureCode(
-            error && typeof error.code === 'string' ? error.code : ''
-          );
-          sendResponse({
-            success: true,
-            ok: false,
-            providerId: providerId,
-            errorCode: code,
-            message: fsbAgentConnectionFailureMessage(code, providerId)
-          });
-        }
-      })().catch(() => {
-        sendResponse({
-          success: true,
-          ok: false,
-          providerId: providerId,
-          errorCode: 'connection_test_failed',
-          message: fsbAgentConnectionFailureMessage('connection_test_failed', providerId)
-        });
-      });
-      return true;
-    }
+    case 'testAgentProviderConnection':
+      return fsbOnTestAgentProviderConnection(request, sender, sendResponse);
 
-    case 'getMcpClients': {
-      (async () => {
-        try {
-          const result = await fsbReadCachedMcpClients();
-          sendResponse({
-            success: true,
-            clients: result.clients,
-            refreshOutcome: result.refreshOutcome,
-            compatibilityExpiresAt: result.compatibilityExpiresAt
-          });
-        } catch (_error) {
-          sendResponse({ success: false, error: 'mcp_client_inventory_unavailable' });
-        }
-      })();
-      return true;
-    }
+    case 'getMcpClients':
+      return fsbOnGetMcpClients(request, sender, sendResponse);
 
-    case 'refreshMcpCompatibility': {
-      let exactRequest = false;
-      try {
-        const keys = Reflect.ownKeys(request);
-        const action = Object.getOwnPropertyDescriptor(request, 'action');
-        exactRequest = keys.length === 1
-          && keys[0] === 'action'
-          && action
-          && action.enumerable
-          && Object.prototype.hasOwnProperty.call(action, 'value')
-          && action.value === 'refreshMcpCompatibility';
-      } catch (_error) { /* reject malformed runtime input below */ }
-      if (!exactRequest) {
-        sendResponse({ success: false, error: 'mcp_client_inventory_unavailable' });
-        return false;
-      }
-      (async () => {
-        try {
-          const result = await fsbRefreshMcpCompatibility();
-          sendResponse({
-            success: true,
-            clients: result.clients,
-            refreshOutcome: result.refreshOutcome,
-            compatibilityExpiresAt: result.compatibilityExpiresAt
-          });
-        } catch (_error) {
-          sendResponse({ success: false, error: 'mcp_client_inventory_unavailable' });
-        }
-      })();
-      return true;
-    }
+    case 'refreshMcpCompatibility':
+      return fsbOnRefreshMcpCompatibility(request, sender, sendResponse);
 
-    case 'reloadMcpBridgePairing': {
-      // Pairing credentials cross only from the trusted options page directly
-      // into chrome.storage.session. Runtime messages carry no secret data.
-      const forbiddenPairingFields = ['pairingCode', 'secret', 'token'];
-      if (forbiddenPairingFields.some((field) => Object.prototype.hasOwnProperty.call(request, field))) {
-        sendResponse({ success: false, errorCode: 'pairing_secret_in_runtime_message' });
-        return false;
-      }
-      if (!mcpBridgeClient || typeof mcpBridgeClient.reloadPairingAndReconnect !== 'function') {
-        sendResponse({ success: false, errorCode: 'mcp_bridge_pairing_reload_unavailable' });
-        return false;
-      }
-      (async () => {
-        try {
-          const result = await mcpBridgeClient.reloadPairingAndReconnect();
-          sendResponse({
-            success: true,
-            pairingStatus: result && result.pairingStatus
-              ? result.pairingStatus
-              : mcpBridgeClient.getState().pairingStatus
-          });
-        } catch (error) {
-          sendResponse({
-            success: false,
-            errorCode: error && typeof error.code === 'string'
-              ? error.code
-              : 'mcp_bridge_pairing_reload_failed'
-          });
-        }
-      })();
-      return true;
-    }
+    case 'reloadMcpBridgePairing':
+      return fsbOnReloadMcpBridgePairing(request, sender, sendResponse);
 
     case 'startAutomation':
       handleStartAutomation(request, sender, sendResponse);
@@ -4617,264 +4302,47 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       return true; // Will respond asynchronously
 
     case 'contentScriptReady':
-      // Content script signals it's ready and message listener is registered
-      debugLog('[FSB Background] contentScriptReady received', { tab: sender.tab?.id, frame: sender.frameId });
-      const tabId = sender.tab?.id;
-      const frameId = sender.frameId;
-      if (tabId) {
-        // Only track main frame (frameId: 0) readiness for health checks
-        // Iframe signals are logged but don't mark the tab as ready
-        if (frameId === 0) {
-          contentScriptReadyStatus.set(tabId, {
-            ready: true,
-            timestamp: Date.now(),
-            url: request.url || sender.url,
-            frameId: frameId
-          });
-          contentScriptAbsentTabs.delete(tabId);
-          debugLog('[FSB Background] Tab marked as ready:', tabId);
-          automationLogger.logInit('content_script', 'ready', { tabId, frameId, readyState: request.readyState, retry: request.retry || false });
-          replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'contentScriptReady' })
-            .then((replayed) => replayed || replayMcpVisualLifecycleForTab(tabId))
-            .catch((error) => {
-              automationLogger.debug('MCP visual-session replay on contentScriptReady failed', {
-                tabId,
-                error: error?.message || String(error),
-              });
-            });
-            globalThis.fsbHeadsUp.restore(tabId).catch(() => {});
-        } else {
-          debugLog('[FSB Background] Iframe ready ignored, frame:', frameId);
-          automationLogger.debug('Iframe content script ready (ignored)', { tabId, frameId });
-        }
-      }
-      sendResponse({ success: true });
-      break;
+      return fsbOnContentScriptReady(request, sender, sendResponse);
 
     case 'contentScriptConfirmation':
-      // Content script sends confirmation ping to verify bidirectional communication
-      const confirmTabId = sender.tab?.id;
-      const confirmFrameId = sender.frameId;
-      if (confirmTabId) {
-        // Only track main frame confirmations
-        if (confirmFrameId === 0) {
-          const existingStatus = contentScriptReadyStatus.get(confirmTabId);
-          if (existingStatus) {
-            existingStatus.confirmed = true;
-            existingStatus.confirmTimestamp = Date.now();
-            contentScriptReadyStatus.set(confirmTabId, existingStatus);
-          }
-          automationLogger.logComm(null, 'receive', 'confirmation', true, { tabId: confirmTabId, frameId: confirmFrameId });
-        }
-        // Silently ignore iframe confirmations
-      }
-      sendResponse({ success: true });
-      break;
+      return fsbOnContentScriptConfirmation(request, sender, sendResponse);
 
     case 'spaNavigation':
-      // Content script detected SPA navigation (Google, etc.)
-      const spaTabId = sender.tab?.id;
-      if (spaTabId) {
-        const status = contentScriptReadyStatus.get(spaTabId);
-        if (status) {
-          status.url = request.url;
-          status.lastSpaNav = Date.now();
-        }
-        automationLogger.logComm(null, 'receive', 'spa_navigation', true, {
-          tabId: spaTabId,
-          url: request.url,
-          method: request.method
-        });
-      }
-      sendResponse({ success: true });
-      break;
+      return fsbOnSpaNavigation(request, sender, sendResponse);
 
     case 'contentScriptError':
-      // Content script encountered an error during initialization
-      automationLogger.logInit('content_script', 'failed', {
-        tabId: sender.tab?.id,
-        url: request.url,
-        error: request.error,
-        stack: request.stack,
-        filename: request.filename,
-        lineno: request.lineno,
-        colno: request.colno
-      });
-      sendResponse({ success: true });
-      break;
+      return fsbOnContentScriptError(request, sender, sendResponse);
 
-    case 'deleteSessionHistory': {
-      const sessionId = typeof request.sessionId === 'string' ? request.sessionId.trim() : '';
-      if (!sessionId) {
-        sendResponse({ success: false, error: 'Session ID is required' });
-        break;
-      }
-      (async () => {
-        try {
-          const isJournalSession = globalThis.FsbMcpLatticeJournal &&
-            typeof globalThis.FsbMcpLatticeJournal.hasSession === 'function' &&
-            await globalThis.FsbMcpLatticeJournal.hasSession(sessionId);
-          const deleted = isJournalSession
-            ? await globalThis.FsbMcpLatticeJournal.deleteSession(sessionId)
-            : await automationLogger.deleteSession(sessionId);
-          // Its page recording goes with it.
-          if (deleted && globalThis.FsbPageRecorderHost) {
-            globalThis.FsbPageRecorderHost.onHistoryDeleted([sessionId]);
-          }
-          sendResponse(deleted
-            ? { success: true }
-            : { success: false, error: 'Failed to delete session history' });
-        } catch (error) {
-          sendResponse({ success: false, error: error?.message || 'Failed to delete session history' });
-        }
-      })();
-      return true;
-    }
+    case 'deleteSessionHistory':
+      return fsbOnDeleteSessionHistory(request, sender, sendResponse);
 
     case 'clearSessionHistory':
-      (async () => {
-        try {
-          if (globalThis.FsbMcpLatticeJournal &&
-              typeof globalThis.FsbMcpLatticeJournal.clearSessions === 'function') {
-            await globalThis.FsbMcpLatticeJournal.clearSessions();
-          }
-          const cleared = await automationLogger.clearAllSessions();
-          if (cleared && globalThis.FsbPageRecorderHost) globalThis.FsbPageRecorderHost.onHistoryCleared();
-          sendResponse(cleared
-            ? { success: true }
-            : { success: false, error: 'Failed to clear session history' });
-        } catch (error) {
-          sendResponse({ success: false, error: error?.message || 'Failed to clear session history' });
-        }
-      })();
-      return true;
+      return fsbOnClearSessionHistory(request, sender, sendResponse);
 
     case 'getSessionReplayData':
-      // Get structured replay data for session visualization
-      (async () => {
-        try {
-          const isJournalSession = globalThis.FsbMcpLatticeJournal &&
-            typeof globalThis.FsbMcpLatticeJournal.hasSession === 'function' &&
-            await globalThis.FsbMcpLatticeJournal.hasSession(request.sessionId);
-          const replay = isJournalSession && typeof globalThis.FsbMcpLatticeJournal.getReplayData === 'function'
-            ? await globalThis.FsbMcpLatticeJournal.getReplayData(request.sessionId)
-            : await automationLogger.getReplayData(request.sessionId);
-          sendResponse({ replay });
-        } catch (error) {
-          sendResponse({ replay: null, error: error.message });
-        }
-      })();
-      return true; // Will respond asynchronously
+      return fsbOnGetSessionReplayData(request, sender, sendResponse);
 
     case 'exportSessionHumanReadable':
-      // Export session as human-readable text report
-      (async () => {
-        try {
-          const isJournalSession = globalThis.FsbMcpLatticeJournal &&
-            typeof globalThis.FsbMcpLatticeJournal.hasSession === 'function' &&
-            await globalThis.FsbMcpLatticeJournal.hasSession(request.sessionId);
-          const text = isJournalSession && typeof globalThis.FsbMcpLatticeJournal.exportHumanReadable === 'function'
-            ? await globalThis.FsbMcpLatticeJournal.exportHumanReadable(request.sessionId)
-            : await automationLogger.exportHumanReadable(request.sessionId);
-          sendResponse({ text });
-        } catch (error) {
-          sendResponse({ text: null, error: error.message });
-        }
-      })();
-      return true; // Will respond asynchronously
+      return fsbOnExportSessionHumanReadable(request, sender, sendResponse);
 
     case 'getSessionDetail':
-      (async () => {
-        try {
-          const journal = globalThis.FsbMcpLatticeJournal;
-          const detail = journal && typeof journal.getSessionDetail === 'function'
-            ? await journal.getSessionDetail({
-              sessionId: request.sessionId,
-              afterSequence: request.afterSequence,
-              limit: request.limit
-            })
-            : null;
-          if (detail) {
-            sendResponse({ success: true, ...detail });
-            return;
-          }
-          const session = await automationLogger.loadSession(request.sessionId);
-          sendResponse(session
-            ? { success: true, session, events: [], nextSequence: null, hasMore: false, legacy: true }
-            : { success: false, error: 'Session not found' });
-        } catch (error) {
-          sendResponse({ success: false, error: error?.message || 'Failed to load session detail' });
-        }
-      })();
-      return true;
+      return fsbOnGetSessionDetail(request, sender, sendResponse);
 
     case 'readSessionArtifact':
-      (async () => {
-        try {
-          const artifact = globalThis.FsbMcpLatticeJournal &&
-            typeof globalThis.FsbMcpLatticeJournal.readSessionArtifact === 'function'
-            ? await globalThis.FsbMcpLatticeJournal.readSessionArtifact({
-              sessionId: request.sessionId,
-              artifactId: request.artifactId,
-              offset: request.offset,
-              limit: request.limit
-            })
-            : null;
-          sendResponse(artifact
-            ? { success: true, artifact }
-            : { success: false, error: 'Session artifact not found' });
-        } catch (error) {
-          sendResponse({ success: false, error: error?.message || 'Failed to read session artifact' });
-        }
-      })();
-      return true;
+      return fsbOnReadSessionArtifact(request, sender, sendResponse);
 
     case 'prepareSessionReplay':
       handlePrepareSessionReplay(request, sender, sendResponse);
       return true;
 
     case 'getPendingMcpReplayApprovals':
-      if (!fsbReplayIsTrustedUiSender(sender)) {
-        sendResponse({ success: false, error: 'Replay approvals require the extension UI' });
-        break;
-      }
-      (async () => {
-        try {
-          sendResponse({ success: true, approvals: await fsbReadPendingMcpReplayApprovals() });
-        } catch (error) {
-          sendResponse({ success: false, error: error?.message || String(error) });
-        }
-      })();
-      return true;
+      return fsbOnGetPendingMcpReplayApprovals(request, sender, sendResponse);
 
     case 'approveMcpReplay':
-      if (!fsbReplayIsTrustedUiSender(sender)) {
-        sendResponse({ success: false, error: 'Replay approval requires the extension UI' });
-        break;
-      }
-      (async () => {
-        try {
-          sendResponse(await fsbApprovePendingMcpReplay(request, sender));
-        } catch (error) {
-          sendResponse({ success: false, error: error?.message || String(error) });
-        }
-      })();
-      return true;
+      return fsbOnApproveMcpReplay(request, sender, sendResponse);
 
     case 'cancelMcpReplay':
-      if (!fsbReplayIsTrustedUiSender(sender)) {
-        sendResponse({ success: false, error: 'Replay cancellation requires the extension UI' });
-        break;
-      }
-      (async () => {
-        try {
-          await fsbRemovePendingMcpReplayApproval(request.requestId);
-          sendResponse({ success: true });
-        } catch (error) {
-          sendResponse({ success: false, error: error?.message || String(error) });
-        }
-      })();
-      return true;
+      return fsbOnCancelMcpReplay(request, sender, sendResponse);
 
     case 'replaySession':
       handleReplaySession(request, sender, sendResponse);

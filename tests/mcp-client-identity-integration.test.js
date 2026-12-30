@@ -207,6 +207,7 @@ function loadRuntimeQueryHarness(providers, registry) {
     'const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {',
     '\nchrome.runtime.onMessage.addListener(fsbHandleRuntimeMessage);'
   );
+  const inventoryHandler = extractBetween(source, 'function fsbOnGetMcpClients(', '\nfunction ');
   const dispatcher = extractBetween(
     source,
     'function fsbDispatchInternalMessage(request) {',
@@ -227,7 +228,7 @@ function loadRuntimeQueryHarness(providers, registry) {
   };
   context.globalThis = context;
   vm.runInNewContext(
-    `${handler}\nconst FSB_INTERNAL_DISPATCH_TIMEOUT_MS = 20000;\n${dispatcher}\n` +
+    `${inventoryHandler}\n${handler}\nconst FSB_INTERNAL_DISPATCH_TIMEOUT_MS = 20000;\n${dispatcher}\n` +
       'this.__dispatch = fsbDispatchInternalMessage;',
     context,
     { filename: 'background.js#phase57-integration' }

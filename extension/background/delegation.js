@@ -1959,3 +1959,234 @@ async function bootstrapDelegationController() {
   });
   return fsbDelegationBootPromise;
 }
+
+function fsbOnGetGrokBuildAuthStatus(request, sender, sendResponse) {
+  if (!fsbDelegationHasExactKeys(request, ['action'])) {
+    sendResponse({ success: false, errorCode: 'invalid_request' });
+    return false;
+  }
+  (async () => {
+    const readiness = await fsbEnsureAgentBridgeReady();
+    if (!readiness || readiness.ok !== true) {
+      sendResponse({
+        success: false,
+        errorCode: readiness && typeof readiness.code === 'string'
+          ? readiness.code
+          : 'bridge_not_ready'
+      });
+      return;
+    }
+    try {
+      const value = await mcpBridgeClient.sendExtRequest(
+        'provider.auth.status',
+        { providerId: FSB_GROK_BUILD_PROVIDER_ID },
+        { timeout: FSB_GROK_AUTH_STATUS_REQUEST_TIMEOUT_MS }
+      );
+      const result = fsbSafeGrokAuthResponse(value);
+      if (!result) throw new Error('provider_auth_malformed');
+      if (result.state === 'oauth') {
+        try { await fsbRefreshMcpCompatibility(); }
+        catch (_error) { /* delegation preflight retries stale Grok auth evidence */ }
+      }
+      sendResponse({ success: true, state: result.state });
+    } catch (error) {
+      sendResponse({
+        success: false,
+        errorCode: error && error.code === 'ext_request_timeout'
+          ? 'provider_auth_timeout'
+          : 'provider_auth_failed'
+      });
+    }
+  })();
+  return true;
+}
+
+function fsbOnBeginGrokBuildAuth(request, sender, sendResponse) {
+  if (!fsbDelegationHasExactKeys(request, ['action'])) {
+    sendResponse({ success: false, errorCode: 'invalid_request' });
+    return false;
+  }
+  (async () => {
+    const readiness = await fsbEnsureAgentBridgeReady();
+    if (!readiness || readiness.ok !== true) {
+      sendResponse({
+        success: false,
+        errorCode: readiness && typeof readiness.code === 'string'
+          ? readiness.code
+          : 'bridge_not_ready'
+      });
+      return;
+    }
+    try {
+      const value = await mcpBridgeClient.sendExtRequest(
+        'provider.auth.begin',
+        { providerId: FSB_GROK_BUILD_PROVIDER_ID },
+        {
+          onEvent: async (eventName, payload) => {
+            const progress = fsbSafeGrokAuthProgress(eventName, payload);
+            if (!progress) throw new Error('provider_auth_malformed');
+            fsbBroadcastGrokAuthProgress(progress);
+          }
+        }
+      );
+      const result = fsbSafeGrokAuthBeginResponse(value);
+      if (!result) throw new Error('provider_auth_malformed');
+      if (result.state === 'oauth') {
+        try { await fsbRefreshMcpCompatibility(); }
+        catch (_error) { /* delegation preflight retries stale Grok auth evidence */ }
+      }
+      // reason travels even on success so the panel can tell a completed
+      // sign-in apart from a refusal it must explain.
+      sendResponse({ success: true, state: result.state, reason: result.reason });
+    } catch (error) {
+      sendResponse({
+        success: false,
+        errorCode: error && error.code === 'ext_request_timeout'
+          ? 'provider_auth_timeout'
+          : 'provider_auth_failed'
+      });
+    }
+  })();
+  return true;
+}
+
+function fsbOnLogoutGrokBuildAuth(request, sender, sendResponse) {
+  if (!fsbDelegationHasExactKeys(request, ['action'])) {
+    sendResponse({ success: false, errorCode: 'invalid_request' });
+    return false;
+  }
+  (async () => {
+    const readiness = await fsbEnsureAgentBridgeReady();
+    if (!readiness || readiness.ok !== true) {
+      sendResponse({
+        success: false,
+        errorCode: readiness && typeof readiness.code === 'string'
+          ? readiness.code
+          : 'bridge_not_ready'
+      });
+      return;
+    }
+    try {
+      const value = await mcpBridgeClient.sendExtRequest(
+        'provider.auth.logout',
+        { providerId: FSB_GROK_BUILD_PROVIDER_ID },
+        { timeout: FSB_GROK_AUTH_LOGOUT_REQUEST_TIMEOUT_MS }
+      );
+      const result = fsbSafeGrokLogoutResponse(value);
+      if (!result) throw new Error('provider_auth_malformed');
+      if (result.locked === true) {
+        sendResponse({ success: false, errorCode: 'provider_auth_locked' });
+        return;
+      }
+      try { await fsbRefreshMcpCompatibility(); }
+      catch (_error) { /* status refresh remains available from the provider panel */ }
+      sendResponse({ success: true, state: result.state });
+    } catch (error) {
+      sendResponse({
+        success: false,
+        errorCode: error && error.code === 'ext_request_timeout'
+          ? 'provider_auth_timeout'
+          : 'provider_auth_failed'
+      });
+    }
+  })();
+  return true;
+}
+
+function fsbOnTestAgentProviderConnection(request, sender, sendResponse) {
+  const exactRequest = fsbDelegationHasExactKeys(request, ['action', 'providerId']);
+  const providerId = exactRequest && typeof request.providerId === 'string'
+    ? request.providerId
+    : '';
+  const providers = globalThis.FsbDelegationProviders;
+  if (
+    !exactRequest
+    || !providers
+    || typeof providers.isShippedId !== 'function'
+    || !providers.isShippedId(providerId)
+  ) {
+    sendResponse({
+      success: false,
+      ok: false,
+      errorCode: 'invalid_request',
+      message: 'Select a supported agent provider.'
+    });
+    return false;
+  }
+  (async () => {
+    const readiness = await fsbEnsureAgentBridgeReady();
+    if (!readiness || readiness.ok !== true) {
+      const code = readiness && typeof readiness.code === 'string'
+        ? readiness.code
+        : 'bridge_not_ready';
+      sendResponse({
+        success: true,
+        ok: false,
+        providerId: providerId,
+        errorCode: code,
+        message: fsbAgentConnectionFailureMessage(code, providerId)
+      });
+      return;
+    }
+    try {
+      const result = await mcpBridgeClient.sendExtRequest(
+        'provider.test-connection',
+        { providerId: providerId },
+        { timeout: FSB_AGENT_CONNECTION_TEST_REQUEST_TIMEOUT_MS }
+      );
+      const success = result
+        && typeof result === 'object'
+        && !Array.isArray(result)
+        && Object.keys(result).length === 2
+        && result.ok === true
+        && result.providerId === providerId;
+      const failed = result
+        && typeof result === 'object'
+        && !Array.isArray(result)
+        && Object.keys(result).length === 3
+        && result.ok === false
+        && result.providerId === providerId
+        && typeof result.code === 'string'
+        && fsbSafeAgentConnectionFailureCode(result.code) === result.code;
+      if (success) {
+        sendResponse({
+          success: true,
+          ok: true,
+          providerId: providerId
+        });
+      } else if (failed) {
+        sendResponse({
+          success: true,
+          ok: false,
+          providerId: providerId,
+          errorCode: result.code,
+          message: fsbAgentConnectionFailureMessage(result.code, providerId)
+        });
+      } else {
+        throw Object.assign(new Error('invalid connection response'), {
+          code: 'connection_test_malformed'
+        });
+      }
+    } catch (error) {
+      const code = fsbSafeAgentConnectionFailureCode(
+        error && typeof error.code === 'string' ? error.code : ''
+      );
+      sendResponse({
+        success: true,
+        ok: false,
+        providerId: providerId,
+        errorCode: code,
+        message: fsbAgentConnectionFailureMessage(code, providerId)
+      });
+    }
+  })().catch(() => {
+    sendResponse({
+      success: true,
+      ok: false,
+      providerId: providerId,
+      errorCode: 'connection_test_failed',
+      message: fsbAgentConnectionFailureMessage('connection_test_failed', providerId)
+    });
+  });
+  return true;
+}

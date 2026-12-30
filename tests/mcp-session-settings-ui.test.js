@@ -105,9 +105,11 @@ check(optionsDelete.indexOf('if (!response?.success)') < optionsDelete.indexOf('
   'the individual-delete view refreshes only after a successful response');
 check(optionsClear.indexOf('if (!response?.success)') < optionsClear.indexOf('loadSessionList()'),
   'the clear-all view refreshes only after a successful response');
-check(/case 'deleteSessionHistory':[\s\S]*automationLogger\.deleteSession\(sessionId\)/.test(background),
+check(/case 'deleteSessionHistory':\s*return fsbOnDeleteSessionHistory\(/.test(background) &&
+      /function fsbOnDeleteSessionHistory\((?:(?!\n\}\n)[\s\S])*automationLogger\.deleteSession\(sessionId\)/.test(background),
   'background deletion action uses the race-safe automation logger path');
-check(/case 'clearSessionHistory':[\s\S]*automationLogger\.clearAllSessions\(\)/.test(background),
+check(/case 'clearSessionHistory':\s*return fsbOnClearSessionHistory\(/.test(background) &&
+      /function fsbOnClearSessionHistory\((?:(?!\n\}\n)[\s\S])*automationLogger\.clearAllSessions\(\)/.test(background),
   'background clear-all action uses the race-safe automation logger path');
 
 console.log('\n--- Journal detail pagination recovery contract ---');

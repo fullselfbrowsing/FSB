@@ -820,7 +820,7 @@ async function caseO() {
     .includes('contentScriptAbsentTabs.add(tabId);'), 'O.9 a main-frame commit marks the tab as holding no content script');
   check(block("if (port.name === 'content-script') {", 'port.onMessage.addListener(')
     .includes('contentScriptAbsentTabs.delete(tabId);'), 'O.10 a content-script port connecting clears the mark');
-  check(block("case 'contentScriptReady':", 'replayMcpVisualSessionForTab(tabId')
+  check(block('function fsbOnContentScriptReady(', 'replayMcpVisualSessionForTab(tabId')
     .includes('contentScriptAbsentTabs.delete(tabId);'), 'O.11 contentScriptReady from the main frame clears the mark');
   check(block('chrome.tabs.onRemoved.addListener((tabId) => {\n  contentScriptPorts.delete(tabId);', '\n});\n')
     .includes('contentScriptAbsentTabs.delete(tabId);'), 'O.12 closing the tab clears the mark');
