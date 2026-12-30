@@ -161,3 +161,11 @@ test('M7 fails when a typed text or the digits of the marker stand where they ma
     assert.throws(() => checkTyping(lines), /typed text|marker/);
   }
 });
+
+test('M7 holds the lines of every rehearsal to this, and not only those that a test hands over', () => {
+  const linesWith = (detail) => [hello({ evidence: SIMULATOR_EVIDENCE }), answer({ cmd: 'type_cell', value: typed('secure', 'marker', 'xctest_text').value, detail, evidence: SIMULATOR_EVIDENCE })]
+    .map((message, index) => ({ seq: index + 1, at: '2026-12-30T10:00:00.000Z', ...buildLine({ ...message, run: '99999999' }, { labels: SIMULATOR_LABELS }) }));
+  const check = (lines) => checkLines(lines, lines, { start_method: 'xcodebuild', config_source: 'environment' });
+  assert.doesNotThrow(() => check(linesWith(null)));
+  assert.throws(() => check(linesWith(`x${MARKER}`)), /the digits of the marker outside marker/);
+});
