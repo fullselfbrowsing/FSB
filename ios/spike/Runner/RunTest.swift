@@ -210,6 +210,10 @@ final class Commander {
         return app
     }
 
+    /// Whether an alert of the system lies over the screen, such as a prompt that another app raised. It takes every press,
+    /// while the fixture says that it is in the foreground and that its buttons can be touched.
+    var isAlertOpen: Bool { springboard.alerts.firstMatch.exists }
+
     /// The fixture's own count of presses, or nil when it cannot be read.
     private func tapCount() -> Int? {
         let counter = fixture.staticTexts["tapCount"]
@@ -229,11 +233,13 @@ final class Commander {
     }
 
     /// Presses the button and asks the fixture each time whether the press arrived. A press that could not be made is no
-    /// press that missed (S7): when the fixture dies or another app comes to the front, the series ends with an error.
+    /// press that missed (S7): when the fixture dies, or another app or its alert comes to the front, the series ends with an
+    /// error.
     private func actSeries(times: Int) async throws -> Answer {
         try await show("tap")
         let button = fixture.buttons["tapButton"]
         guard await until(seconds: 5, { button.isHittable }) else { return .failed("not_in_front") }
+        guard !isAlertOpen else { return .failed("other_alert_open") }
         guard var count = tapCount() else { return .failed("no_counter") }
         var landed = 0
         var durations: [Double] = []
@@ -246,7 +252,7 @@ final class Commander {
             let after = tapCount(changedFrom: count)
             guard fixture.state == .runningForeground, let after else { return .failed("interrupted") }
             guard Issues.count == issues else { return .failed(Issues.lastDetail) }
-            if after == count + 1 { landed += 1 }
+            if after == count + 1 { landed += 1 } else if isAlertOpen { return .failed("interrupted") }
             count = after
         }
         return Answer(value: ["landed": Value(landed), "durations_ms": Value(durations)])

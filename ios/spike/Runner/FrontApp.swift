@@ -93,7 +93,7 @@ extension Commander {
         }
         fixture.activate()
         // The app before it can still lie over the button for a moment.
-        let isClean = await until(seconds: 5) { fixture.state == .runningForeground && springboard.alerts.count == 0 && shareButton.isHittable }
+        let isClean = await until(seconds: 5) { fixture.state == .runningForeground && !isAlertOpen && shareButton.isHittable }
         return Answer(
             value: [
                 "right": Value(counts.values.reduce(0) { $0 + $1.right }),

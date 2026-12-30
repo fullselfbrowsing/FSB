@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinOf } from './cert.mjs';
 import { readResults, validateLine } from './results.mjs';
+import { APPLE_APPS } from './rows.mjs';
 import { GENERATED_FILE, prepare } from './run.mjs';
 import { startServer } from './wss.mjs';
 
@@ -285,8 +286,8 @@ async function endedSeries(id, send, heard) {
 
 /**
  * What no script can ask for: a connection that dies without a word, also under the answer to `stop`, a harness that
- * closes it, a port where nobody listens, a fixture that is ended in the middle of a series, and a line of the runner's
- * own file that was cut short.
+ * closes it, a port where nobody listens, a fixture that is ended in the middle of a series, the prompt of another app
+ * over the fixture, and a line of the runner's own file that was cut short.
  */
 async function tryFaults(id, port) {
   const heard = [];
@@ -332,6 +333,17 @@ async function tryFaults(id, port) {
 
     const { status, detail, value } = await endedSeries(id, send, heard);
     expect(detail === 'interrupted', `the fixture was ended in the middle of a series, which says ${status} ${detail ?? ''} ${JSON.stringify(value)}`);
+
+    // Nobody answers the location prompt of Maps, so it takes every press that is meant for the fixture.
+    const { maps } = APPLE_APPS;
+    simctl('privacy', id, 'reset', 'location', maps);
+    await answerTo(send('set_apps', { apps: { maps } }));
+    await answerTo(send('launch_app', { app: 'maps', route: 'public' }));
+    for (let tries = 1; !(await answerTo(send('front_app', { route: 'private', expect: 'springboard' }))).value.matches; tries += 1) {
+      expect(tries < 20, 'Maps did not ask for the location');
+    }
+    const covered = await answerTo(send('act_series', { gesture: 'tap_element', target: 'uikit_button', times: 3, route: 'public' }));
+    expect(covered.detail === 'other_alert_open', `a prompt lay over the fixture, and the series says ${covered.status} ${covered.detail ?? ''} ${JSON.stringify(covered.value)}`);
 
     // The last answer goes into a dead connection too. The runner ends only when it has arrived.
     door.kill();
