@@ -348,7 +348,7 @@ async function tryFaults(id, port) {
 }
 
 /** What must hold for the lines of a rehearsal (M7 and M8). `start` is the evidence of how the runner was started. */
-function checkLines(lines, journal, start, log) {
+export function checkLines(lines, journal, start, log) {
   for (const line of lines) {
     const place = `line ${line.seq} (${line.cmd})`;
     const reasons = validateLine(line);

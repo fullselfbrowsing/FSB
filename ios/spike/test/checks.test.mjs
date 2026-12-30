@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shortfallOf } from '../harness/checks.mjs';
+import { checkLines, shortfallOf } from '../harness/checks.mjs';
+import { buildLine } from '../harness/results.mjs';
 import { COMMANDS, ROWS } from '../harness/rows.mjs';
+import { SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const switches = (value) => ({ cmd: 'switch_series', status: 'value', value: { times: 50, right: 50, left_clean: true, ...value } });
 
@@ -12,6 +14,14 @@ test('the rehearsal fails when fewer than 45 of 50 switches are right, or when t
   for (const value of [{ right: 44 }, { right: 0 }, { left_clean: false }, { right: undefined }]) {
     assert.match(shortfallOf(switches(value)), /a bug check and not evidence/, JSON.stringify(value));
   }
+});
+
+test('M7 fails on such a line, and passes on the same lines with 45 right', () => {
+  const linesWith = (right) => [hello({ evidence: SIMULATOR_EVIDENCE }), answer({ cmd: 'switch_series', value: switches({ right }).value, evidence: SIMULATOR_EVIDENCE })]
+    .map((message, index) => ({ seq: index + 1, at: '2026-12-30T10:00:00.000Z', ...buildLine(message, { labels: SIMULATOR_LABELS }) }));
+  const check = (lines) => checkLines(lines, lines, { start_method: 'xcodebuild', config_source: 'environment' });
+  assert.doesNotThrow(() => check(linesWith(45)));
+  assert.throws(() => check(linesWith(44)), /line 2 \(switch_series\) has not 45 of 50 right.*a bug check and not evidence/);
 });
 
 test('a minimum is for the lines that it names only', () => {
