@@ -1397,9 +1397,11 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
     ? platform.CDP_DOM_FALLBACKS?.[verb]
     : null;
   if (domVerb) {
-    return sendMessageWithRetry(tabId, {
+    const answer = await sendMessageWithRetry(tabId, {
       action: 'executeAction', tool: domVerb, params: params || {}
     });
+    // The bridge reads an answer without a verdict as success.
+    return answer && typeof answer === 'object' ? answer : emptyPageAnswer(true);
   }
 
   // Attach only after the caller owns the per-tab lease. Internal warm

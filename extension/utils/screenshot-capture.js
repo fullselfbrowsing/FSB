@@ -43,9 +43,9 @@
     throw new ScreenshotError(code, message, options);
   }
 
-  // Refusals of a page that is changing, which the next page may not repeat.
-  // "Failed to execute script." is Safari's, for a tab without a page yet.
-  const PASSING_REFUSAL = /\b(?:was removed|is not ready|no (?:frame|document) with id)\b|^Failed to execute script\.$/i;
+  // What a browser says of a page that is changing, which the next page may not
+  // repeat: Chrome's script calls, its debugger, and Safari (the last three).
+  const PASSING_REFUSAL = /\b(?:was removed|is not ready|no (?:frame|document) with id|not attached to an active page|targeted an invalid frame)\b|^(?:Failed to execute script\.|A JavaScript exception occurred)$/i;
 
   // The page refused a script this capture cannot do without. That says
   // nothing about what the caller asked for, a selector included.
@@ -502,9 +502,10 @@
   }
 
   function errorResult(error) {
+    const message = error && error.message ? error.message : String(error);
     const typed = error instanceof ScreenshotError
       ? error
-      : new ScreenshotError('SCREENSHOT_CAPTURE_FAILED', error && error.message ? error.message : String(error), { cause: error });
+      : new ScreenshotError('SCREENSHOT_CAPTURE_FAILED', message, { retryable: PASSING_REFUSAL.test(message), cause: error });
     return {
       success: false,
       error: typed.message,

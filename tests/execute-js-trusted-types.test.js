@@ -345,6 +345,10 @@ async function failureCodeCases() {
     const debugged = await evaluate(7, code);
     passAssert([inPage, debugged].every((res) => res.success === false && res.errorCode === SCRIPT && res.error === '[object Object]'),
       'a script that throws an object with no text in it is a script error on both paths');
+    for (const silent of ["throw ''", 'throw { message: [] }']) {
+      const empty = await run({ pageResult: pageFunction({})(silent) });
+      passAssert(empty.success === false && empty.errorCode === SCRIPT && empty.error === 'The script threw an error without a message.', `so is one that throws nothing readable (${silent})`);
+    }
   }
 
   // The browser did not inject: Chrome's own sentences for a page that cannot run a script now.
@@ -382,6 +386,10 @@ async function failureCodeCases() {
     passAssert(other.success === false && other.errorCode === NONE && mayHaveRun(other), 'Safari: any other reason leaves open whether it ran');
     const silent = await safari();
     passAssert(silent.success === false && silent.errorCode === NONE && mayHaveRun(silent), 'an empty result without a reason is no success either');
+    for (const [reason, code] of [['This extension does not have access to this tab.', RESTRICTED], ['Tab not found.', PAGE], ['Could not execute script on this tab.', PAGE]]) {
+      const refused = await run({ cdp: false, executeScript: rejects('Invalid call to scripting.executeScript(). ' + reason), tabUrl: 'https://shop.example/' });
+      passAssert(refused.success === false && refused.errorCode === code && !mayHaveRun(refused), `Safari: "${reason}" was said before the script was sent`);
+    }
     const nothing = await run({ cdp: false, pageResult: pageFunction({})('') });
     passAssert(nothing.success === true && nothing.result === 'undefined', 'a script that returns nothing still worked');
   }
@@ -400,7 +408,7 @@ async function failureCodeCases() {
   // No answer, and neither the script nor the page is known to be at fault.
   {
     const empty = await run({ executeScript: async () => [] });
-    passAssert(empty.success === false && empty.errorCode === NONE && empty.error === 'No result from script execution', 'no injection result is no result');
+    passAssert(empty.success === false && empty.errorCode === NONE && /^No result from script execution\. /.test(empty.error), 'no injection result is no result');
     const unknown = await run({ executeScript: rejects('Something Chrome has not said before') });
     passAssert(unknown.errorCode === NONE && unknown.error === 'execute_js failed: Something Chrome has not said before', 'an injection failure FSB does not know is no result');
     const noRunner = await run({ globals: { fsbRunGuardedPageScript: undefined } });

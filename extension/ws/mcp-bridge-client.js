@@ -195,11 +195,11 @@ function isPlainMcpClientInventory(value) {
 // page that cannot take a script now: a browser error page, or a frame or tab
 // that is not there or not ready. The second is a page no extension may script
 // (chrome://, the Web Store, a site the user or a policy keeps extensions
-// off). "Failed to execute script." is Safari's. "Frame with ID 0 was removed."
-// is in neither: Chrome also says it of a page that went away with the script
+// off). The last ones in each are Safari's. "Frame with ID 0 was removed." is
+// in neither: Chrome also says it of a page that went away with the script
 // already running in it.
-const EXECUTE_JS_PAGE_UNAVAILABLE_ERRORS = /^(?:Frame with ID -?\d+ (?:is showing error page|is not ready)|No frame with ID: |No tab with id: |Failed to execute script\.$)/;
-const EXECUTE_JS_RESTRICTED_PAGE_ERRORS = /^(?:Cannot access |The extensions gallery cannot be scripted|The New Tab Page cannot be scripted|This page cannot be scripted|Failed to execute script\. Extension does not have access )/;
+const EXECUTE_JS_PAGE_UNAVAILABLE_ERRORS = /^(?:Frame with ID -?\d+ (?:is showing error page|is not ready)|No frame with ID: |No tab with id: |Failed to execute script\.$|Invalid call to scripting\.executeScript\(\)\. (?:Tab not found|Could not execute script on this tab))/;
+const EXECUTE_JS_RESTRICTED_PAGE_ERRORS = /^(?:Cannot access |The extensions gallery cannot be scripted|The New Tab Page cannot be scripted|This page cannot be scripted|Failed to execute script\. Extension does not have access |Invalid call to scripting\.executeScript\(\)\. This extension does not have access )/;
 
 /**
  * The code of an execute_js call whose injection the browser refused or lost.
@@ -3119,10 +3119,11 @@ class MCPBridgeClient {
       const resultValue = injectionResult && injectionResult.result;
       if (!resultValue) {
         // The page function always answers with an object, so it did not
-        // finish. Safari says why beside the empty result; Chrome rejects.
+        // finish. Safari says why beside the empty result, where Chrome mostly
+        // rejects. Chrome says nothing of a site it blocks JavaScript on.
         const reason = injectionResult && injectionResult.error;
         if (typeof reason === 'string' && reason) throw new Error(reason);
-        return withExecuteJsHint({ success: false, errorCode: 'EXECUTE_JS_NO_RESULT', error: 'No result from script execution' });
+        return withExecuteJsHint({ success: false, errorCode: 'EXECUTE_JS_NO_RESULT', error: 'No result from script execution. The browser may block JavaScript on this site.' });
       }
       if (resultValue.blockedByPolicy) {
         return this._executeJsPastPagePolicy(tab, code, resultValue.error, routeParams);

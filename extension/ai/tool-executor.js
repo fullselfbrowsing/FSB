@@ -126,7 +126,7 @@ function autopilotTriggerHadEffect(toolName, response) {
  */
 function fsbRunGuardedPageScript(__fsbCode, __fsbMode, __fsbCompiled) {
   function __fsbDescribe(error) {
-    var message = String((error && error.message) || error);
+    var message = String((error && error.message) || error) || 'The script threw an error without a message.';
     if (/Trusted ?Type/i.test(message)) {
       return message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.';
     }
@@ -487,7 +487,12 @@ async function sendContentAction(tool, message, tabId) {
     ? await sendMessageWithRetry(tabId, Object.assign({}, message, { _fsbDeadlineAt: Date.now() + 150000 }))
     : await chrome.tabs.sendMessage(tabId, message);
   if (answer && typeof answer === 'object') return answer;
-  const mayHaveRun = tool._readOnly !== true;
+  return emptyPageAnswer(tool._readOnly !== true);
+}
+
+// What a call reports when Safari hands back nothing for it: the page did not
+// run the message, or went away before it answered.
+function emptyPageAnswer(mayHaveRun) {
   return {
     success: false,
     errorCode: 'PAGE_UNRESPONSIVE',

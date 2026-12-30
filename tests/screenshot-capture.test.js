@@ -56,7 +56,7 @@ function harness(options = {}) {
     async sendCommand(target, method, params) {
       calls.push([method, params]);
       if (options.hangMethod === method) return new Promise(() => {});
-      if (options.failMethod === method) throw new Error(`failed ${method}`);
+      if (options.failMethod === method) throw new Error(options.failure || `failed ${method}`);
       if (method === 'Page.getLayoutMetrics') return metrics;
       if (method === 'Runtime.evaluate') return { result: { value: options.dpr || 1 } };
       if (method === 'Page.captureScreenshot') {
@@ -348,6 +348,16 @@ test('a stalled overlay restore cannot hold a finished capture', async () => {
   assert.ok(result, 'the capture answers');
   assert.equal(result.success, true);
   assert.equal(h.calls.at(-1)[0], 'detach');
+});
+
+test('a debugger command that met a page change can be tried again', async () => {
+  // Chrome's debugger rejects with its answer as JSON.
+  const moving = await captureEngine.capture({}, 7, harness({ failMethod: 'Page.captureScreenshot',
+    failure: '{"code":-32000,"message":"Not attached to an active page"}' }).options);
+  assert.equal(moving.code, 'SCREENSHOT_CAPTURE_FAILED');
+  assert.equal(moving.retryable, true);
+  const broken = await captureEngine.capture({}, 7, harness({ failMethod: 'Page.captureScreenshot' }).options);
+  assert.equal(broken.retryable, false);
 });
 
 test('a page that will not run the element lookup is not reported as a missing target', async () => {

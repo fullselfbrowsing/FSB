@@ -437,6 +437,10 @@ function movingTab(start, moves = {}, extra = {}) {
     passAssertEqual(lookup.calls.captures.length, 0, 'nothing is captured');
 
     // Without the viewport there is no scale, so no mode can go on.
+    for (const reason of ['JavaScript execution targeted an invalid frame', 'A JavaScript exception occurred']) {
+      const moving = await engine.capture({ mode: 'element', selector: '#card' }, 7, harness({ refuse: (name) => name === 'elementRectScript', reason }).options);
+      passAssert(moving.code === 'SCREENSHOT_PAGE_NOT_SCRIPTABLE' && moving.retryable === true, `"${reason}" comes with a page change, so the next page may take the lookup`);
+    }
     const none = harness({ refuse: () => true });
     const res2 = await engine.capture({}, 7, none.options);
     passAssertEqual(res2.code, 'SCREENSHOT_PAGE_NOT_SCRIPTABLE', 'a page that runs no script at all cannot be captured here');
