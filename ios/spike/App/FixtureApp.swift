@@ -4,9 +4,16 @@ import UIKit
 
 @main
 struct FixtureApp: App {
+    /// The runner names the screen when it starts the app. A change of screen is a new start.
+    private let screen = ProcessInfo.processInfo.environment["SPIKE_SCREEN"]
+
     var body: some Scene {
         WindowGroup {
-            TapScreen()
+            switch screen {
+            case "eager": EagerScreen()
+            case "recycled": RecycledScreen()
+            default: TapScreen()
+            }
         }
     }
 }

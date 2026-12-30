@@ -61,7 +61,27 @@ The answers of the device test (Phase 1), one row for each question S1 to S17. T
 
 ### S4 (DT-S04)
 
-- Not checked
+| App | Call | Depth | Reads | Median | 90th percentile | Nodes | Depth seen | Bytes | Projected tokens (estimate) |
+|---|---|---|---|---|---|---|---|---|---|
+| settings | Not checked |  |  |  |  |  |  |  |  |
+| messages | Not checked |  |  |  |  |  |  |  |  |
+| mail | Not checked |  |  |  |  |  |  |  |  |
+| maps | Not checked |  |  |  |  |  |  |  |  |
+| appstore | Not checked |  |  |  |  |  |  |  |  |
+| photos | Not checked |  |  |  |  |  |  |  |  |
+| safari | Not checked |  |  |  |  |  |  |  |  |
+| owner_swiftui | Not checked |  |  |  |  |  |  |  |  |
+| owner_crossplatform | Not checked |  |  |  |  |  |  |  |  |
+| owner_game | Not checked |  |  |  |  |  |  |  |  |
+
+The screen of 600 rows in the fixture, `fixture:eager`:
+
+| Screen | Call | Depth | Reads | Median | 90th percentile | Nodes | Depth seen | Bytes | Projected tokens (estimate) |
+|---|---|---|---|---|---|---|---|---|---|
+| eager | public | all | Not checked |  |  |  |  |  |  |
+| eager | private | all | Not checked |  |  |  |  |  |  |
+| eager | private | 12 | Not checked |  |  |  |  |  |  |
+| eager | private | 4 | Not checked |  |  |  |  |  |  |
 
 ### S5 (DT-S05)
 
@@ -83,7 +103,7 @@ The answers of the device test (Phase 1), one row for each question S1 to S17. T
 
 ### S9 (DT-S09)
 
-- Not checked
+- cost: Not checked
 
 ### S10 (DT-S10)
 

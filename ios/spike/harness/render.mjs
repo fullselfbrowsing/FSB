@@ -31,12 +31,14 @@ function shown(value) {
   return typeof value === 'number' ? round(value) : String(value);
 }
 
-/** What a line says, without how it was taken. */
-function said(line) {
+const ms = (number) => `${number < 10 ? round(number) : Math.round(number)} ms`;
+
+/** What a line says, without how it was taken. `words` puts the value of an answer into the words of its row. */
+function said(line, words) {
   const values = Object.entries(line.value).map(([key, value]) => `${key} ${shown(value)}`);
   if (line.status !== 'value') return [line.status.replace(/_/g, ' '), line.detail, ...values].filter(Boolean).join(', ');
   if (line.cmd === 'hello') return 'said hello';
-  return [...values, line.detail].filter(Boolean).join(', ') || 'answered';
+  return [...(words ? [words(line.value, line)] : values), line.detail].filter(Boolean).join(', ') || 'answered';
 }
 
 const debuggerOf = ({ debugger: attached }) => (attached === null ? 'debugger not told' : attached ? 'debugger attached' : 'no debugger');
@@ -82,35 +84,123 @@ function lastBy(lines, keyOf) {
   return [...last.values()];
 }
 
-/** The five cells of one row, and the parts below the table. */
-function rowOf({ id, parts }, lines, countedVariant) {
-  const own = lines.filter((line) => line.row === id);
-  const answers = own.filter((line) => counts(line, { countedVariant }) && isAnswer(line));
-  const others = own.filter((line) => !answers.includes(line));
-  const last = lastBy(answers, partOf);
-  const missing = parts.filter(({ part, by }) => by === 'runner' && !last.some((line) => line.part === part)).map(({ part }) => part);
-  const filled = last.map((line) => `${partOf(line)}: ${said(line)}`);
-  if (filled.length > 0 && missing.length > 0) filled.push(`${NOT_CHECKED}: ${missing.join(', ')}`);
-  return {
-    answer: filled.join('; ') || NOT_CHECKED,
-    evidence: last.length === 0 ? '' : evidenceOf(answers.at(-1)),
-    otherWay: lastBy(others, (line) => `${howTaken(line)} ${partOf(line)}`).map((line) => `${howTaken(line)}: ${partOf(line)}: ${said(line)}`).join('; '),
-    details: details(parts, last, others),
-  };
+/** Which of a row's own parts no line answers. */
+const missingOf = ({ parts, last }) => parts.filter(({ part, by }) => by === 'runner' && !last.some((line) => line.part === part)).map(({ part }) => part);
+
+/** What the answers of a row say in its one cell, and which of its parts nobody took. */
+function answerOf(context) {
+  const { last, words } = context;
+  return withMissing(last.map((line) => `${partOf(line)}: ${said(line, words)}`), context);
 }
 
-/** One line for each part a row needs, and for each answer that belongs to no named part. */
-function details(parts, last, others) {
-  const named = parts.map(({ part, by }) => {
-    const line = by === 'mac' || by === 'owner'
-      ? others.findLast((other) => other.source === by && other.part === part && isAnswer(other) && other.evidence.environment === 'device')
-      : last.find((answer) => answer.part === part);
-    const lead = by === 'mac' ? 'read on the Mac, ' : by === 'owner' ? 'the owner saw, ' : '';
-    const how = line && lead === '' ? ` (${evidenceOf(line)})` : '';
-    return `- ${part}: ${line ? `${lead}${cell(said(line))}${how}` : NOT_CHECKED}`;
+function withMissing(filled, context) {
+  if (filled.length === 0) return NOT_CHECKED;
+  const missing = missingOf(context);
+  return [...filled, ...(missing.length > 0 ? [`${NOT_CHECKED}: ${missing.join(', ')}`] : [])].join('; ');
+}
+
+/** The lines for each part a row needs, and for each answer that belongs to no named part. */
+function detailsOf({ parts, last, others, words }) {
+  const shownBy = (line) => `- ${partOf(line)}: ${cell(said(line, words))} (${evidenceOf(line)})`;
+  const named = parts.flatMap(({ part, by }) => {
+    if (by === 'mac' || by === 'owner') {
+      const line = others.findLast((other) => other.source === by && other.part === part && isAnswer(other) && other.evidence.environment === 'device');
+      return `- ${part}: ${line ? `${by === 'mac' ? 'read on the Mac' : 'the owner saw'}, ${cell(said(line, words))}` : NOT_CHECKED}`;
+    }
+    const lines = last.filter((line) => line.part === part);
+    return lines.length > 0 ? lines.map(shownBy) : `- ${part}: ${NOT_CHECKED}`;
   });
-  const rest = last.filter((line) => !parts.some(({ part }) => part === line.part));
-  return [...named, ...rest.map((line) => `- ${partOf(line)}: ${cell(said(line))} (${evidenceOf(line)})`)];
+  return [...named, ...last.filter((line) => !parts.some(({ part }) => part === line.part)).map(shownBy)];
+}
+
+/** The four ways in which S4 reads a tree. A read with no depth is a whole one. */
+const READS = [['public', undefined], ['private', undefined], ['private', 12], ['private', 4]];
+const isRead = (line, [mode, depth]) => line.value.mode === mode && line.value.max_depth === depth;
+const readTime = ({ durations_ms: times }) => `median ${ms(median(times))}, 90th percentile ${ms(percentile90(times))}`;
+
+/** The whole reads of each app in one cell. The bounded ones stand in the table below only. */
+function readsAnswer(context) {
+  const filled = context.parts.flatMap(({ part }) => {
+    const whole = READS.slice(0, 2).flatMap((way) => {
+      const line = context.last.find((read) => read.part === part && isRead(read, way));
+      if (!line) return [];
+      const { projected_tokens_estimate: tokens } = line.value;
+      return `${way[0]} ${line.status === 'value' ? `${readTime(line.value)}, projected tokens (estimate) ${tokens}` : said({ ...line, value: {} })}`;
+    });
+    return whole.length > 0 ? `${part}: ${whole.join(', ')}` : [];
+  });
+  return withMissing(filled, context);
+}
+
+/** S4's table: a line for each app, call and depth, and the fixture's big screen in a block of its own. */
+function readsTable({ parts, last }) {
+  const head = ['Call', 'Depth', 'Reads', 'Median', '90th percentile', 'Nodes', 'Depth seen', 'Bytes', 'Projected tokens (estimate)'];
+  const line = (cells) => `| ${[...cells, ...Array(head.length + 1 - cells.length).fill('')].map(cell).join(' | ')} |`;
+  const lines = ({ part }) => {
+    const reads = last.filter((read) => read.part === part);
+    if (reads.length === 0 && part !== 'eager') return line([part, NOT_CHECKED]);
+    return READS.map((way) => {
+      const read = reads.find((one) => isRead(one, way));
+      const name = [part, way[0], way[1] ?? 'all'];
+      if (!read) return line([...name, NOT_CHECKED]);
+      if (read.status !== 'value') return line([...name, said({ ...read, value: {} })]);
+      const { durations_ms: times, node_count: nodes, max_depth_seen: depth, bytes, projected_tokens_estimate: tokens } = read.value;
+      return line([...name, times.length, ms(median(times)), ms(percentile90(times)), nodes, depth, bytes, tokens]);
+    });
+  };
+  const table = (name, those) => [`| ${[name, ...head].join(' | ')} |`, `|${'---|'.repeat(head.length + 1)}`, ...those.flatMap(lines)];
+  return [
+    ...table('App', parts.filter(({ part }) => part !== 'eager')),
+    '',
+    'The screen of 600 rows in the fixture, `fixture:eager`:',
+    '',
+    ...table('Screen', parts.filter(({ part }) => part === 'eager')),
+  ];
+}
+
+const screenshot = ({ encoding, durations_ms: times }) => `${encoding} screenshot median ${ms(median(times))}`;
+
+/** A screenshot answers S9 only beside a public full read of the screen it was taken of. */
+function screenshotAnswer({ last, counting }) {
+  const shots = last.filter((line) => line.status === 'value');
+  const screen = shots.at(-1)?.value.screen;
+  const read = counting.findLast((line) => line.cmd === 'read_series' && line.status === 'value' && line.value.target === `fixture:${screen}` && line.value.mode === 'public');
+  if (!read) return NOT_CHECKED;
+  const there = shots.filter((line) => line.value.screen === screen).map((line) => screenshot(line.value));
+  return `screen ${screen}: ${there.join(', ')}, public full read median ${ms(median(read.value.durations_ms))}`;
+}
+
+/**
+ * The rows whose cells need more than the last line of each part.
+ * `asks`: what tells two lines of one part apart, so that both are shown. `words`: the value of an answer in words.
+ * `answer` and `details`: the cell in the table and the lines below it, in place of `answerOf` and `detailsOf`.
+ */
+const CELLS = {
+  S4: { asks: ({ mode, max_depth: depth }) => [mode, depth], answer: readsAnswer, details: readsTable },
+  S9: {
+    asks: ({ encoding }) => encoding,
+    words: (value) => `${screenshot(value)}, ${round(median(value.bytes))} bytes, screen ${value.screen}, private call ${value.encoded_call}${
+      value.encoded_call === 'returned' ? ` after ${ms(value.encoded_ms)}` : ''}`,
+    answer: screenshotAnswer,
+  },
+};
+
+/** The five cells of one row, and what stands below the table. */
+function rowOf({ id, parts }, lines, countedVariant) {
+  const { asks = () => null, words, answer = answerOf, details = detailsOf } = CELLS[id] ?? {};
+  const keyOf = (line) => JSON.stringify([partOf(line), asks(line.value)]);
+  const counting = lines.filter((line) => counts(line, { countedVariant }) && isAnswer(line));
+  const own = lines.filter((line) => line.row === id);
+  const answers = own.filter((line) => counting.includes(line));
+  const others = own.filter((line) => !counting.includes(line));
+  const context = { parts, last: lastBy(answers, keyOf), others, counting, words };
+  const given = answer(context);
+  return {
+    answer: given,
+    evidence: given === NOT_CHECKED ? '' : evidenceOf(answers.at(-1)),
+    otherWay: lastBy(others, (line) => `${howTaken(line)} ${keyOf(line)}`).map((line) => `${howTaken(line)}: ${partOf(line)}: ${said(line, words)}`).join('; '),
+    details: details(context),
+  };
 }
 
 const notesOf = (notes = []) => notes.map(({ part, text }) => (part ? `${part}: ${text}` : text)).join('; ');

@@ -59,10 +59,12 @@ enum Issues {
 /// Executes the commands. Every XCUITest call is made here, on the main actor.
 @MainActor
 final class Commander {
-    private let wire: Wire
-    private let fixture: XCUIApplication
+    let wire: Wire
+    let fixture: XCUIApplication
     /// The screen that the fixture was last opened with.
-    private var openScreen: String?
+    private(set) var openScreen: String?
+    /// The apps that `set_apps` named, by their keys.
+    var apps: [String: XCUIApplication] = [:]
 
     init(wire: Wire, fixtureID: String) {
         self.wire = wire
@@ -72,20 +74,20 @@ final class Commander {
     /// Executes one command and sends its answer. The answer to `stop` ends the socket. Gives whether it was the last.
     func answer(_ request: Request) async -> Bool {
         let began = ContinuousClock.now
+        var args: [String: Value] = [:]
         let answer: Answer
-        switch request.checked() {
-        case let .success(name):
-            do {
-                answer = try await perform(name, request.args ?? [:])
-            } catch {
-                answer = .failed(Line.detail(of: error))
-            }
-        case let .failure(refusal):
-            answer = Answer(status: .refused, detail: refusal.detail)
+        do {
+            let command = try request.checked()
+            args = command.args
+            answer = try await perform(command.name, args)
+        } catch let ending as Answer {
+            answer = ending
+        } catch {
+            answer = .failed(Line.detail(of: error))
         }
         let durationMs = milliseconds(ContinuousClock.now - began)
         Evidence.readRecording()
-        let line = Line.answer(answer, to: request, durationMs: durationMs)
+        let line = Line.answer(answer, to: request, args: args, durationMs: durationMs)
         let isLast = request.cmd == CommandName.stop.rawValue && answer.status == .value
         if isLast { await wire.finish(with: line) } else { await wire.send(line) }
         return isLast
@@ -99,11 +101,13 @@ final class Commander {
         case .wrong_pin_check: await wrongPinCheck()
         case .open_fixture: try unlessIssue { try show(args.text("screen")) }
         case .fixture_state: fixtureState()
-        case .read_tree: try readTree()
+        case .read_tree: try await readSeries(args, times: 1)
+        case .read_series: try await readSeries(args, times: args.whole("times"))
+        case .screenshot_cost: try await screenshotCost(times: args.whole("times"), encoding: args.text("encoding"))
         case .act_series: try await actSeries(times: args.whole("times"))
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
-        default: Answer(status: .refused, detail: "not_implemented")
+        default: .refused("not_implemented")
         }
     }
 
@@ -117,12 +121,17 @@ final class Commander {
         return true
     }
 
+    /// Ends a command that takes long when the harness has asked for the end meanwhile.
+    func checkStop() async throws {
+        if await wire.isStopWaiting { throw Answer.failed("stopped") }
+    }
+
     /// XCUITest calls return as if they had worked when an element is missing. This is for a command that has no other
     /// proof of what it did.
-    private func unlessIssue(_ body: () throws -> Answer) rethrows -> Answer {
+    private func unlessIssue(_ body: () throws -> Void) throws -> Answer {
         let before = Issues.count
-        let answer = try body()
-        return Issues.count > before ? .failed(Issues.lastDetail) : answer
+        try body()
+        return Issues.count > before ? .failed(Issues.lastDetail) : Answer()
     }
 
     // MARK: How the runner was started, and its socket
@@ -169,7 +178,7 @@ final class Commander {
     // MARK: The fixture
 
     /// Opens a screen of the fixture. A change of screen needs a new start, because a running app gets no new environment.
-    private func show(_ screen: String) throws -> Answer {
+    func show(_ screen: String) throws {
         if openScreen == screen, fixture.state != .notRunning {
             fixture.activate()
         } else {
@@ -177,7 +186,13 @@ final class Commander {
             fixture.launch()
             openScreen = screen
         }
-        return fixture.state == .runningForeground ? Answer() : .failed("not_in_front")
+        guard fixture.state == .runningForeground else { throw Answer.failed("not_in_front") }
+    }
+
+    /// An app of the closed list, once `set_apps` has named its bundle id.
+    func app(_ key: String) throws -> XCUIApplication {
+        guard let app = apps[key] else { throw Answer.failed("app_not_set") }
+        return app
     }
 
     /// The fixture's own count of presses, or nil when it cannot be read.
@@ -198,57 +213,16 @@ final class Commander {
         tapCount().map { Answer(value: ["tap_count": Value($0)]) } ?? .failed("no_counter")
     }
 
-    private func readTree() throws -> Answer {
-        let opened = try show("tap")
-        guard opened.status == .value else { return opened }
-        let tree = try fixture.snapshot()
-        let size = Self.size(of: tree)
-        let storable = Self.storable(tree.dictionaryRepresentation as NSDictionary)
-        let json = try storable.map { try JSONSerialization.data(withJSONObject: $0) }
-        return Answer(value: [
-            "node_count": Value(size.nodes), "max_depth_seen": Value(size.depth), "bytes": Value(json?.count),
-        ])
-    }
-
-    private static func size(of node: any XCUIElementSnapshot, depth: Int = 0) -> (nodes: Int, depth: Int) {
-        node.children.reduce((1, depth)) { sum, child in
-            let below = size(of: child, depth: depth + 1)
-            return (sum.0 + below.nodes, max(sum.1, below.depth))
-        }
-    }
-
-    /// What JSON can hold of a tree. A frame with a number that is not finite is left out whole: writing it raises.
-    private static func storable(_ value: Any) -> Any? {
-        switch value {
-        case let number as NSNumber:
-            return number.doubleValue.isFinite ? number : nil
-        case let list as NSArray:
-            return list.compactMap(storable)
-        case let map as NSDictionary:
-            var kept: [String: Any] = [:]
-            for case let (key as String, item) in map {
-                if let number = item as? NSNumber, !number.doubleValue.isFinite { return nil }
-                kept[key] = storable(item)
-            }
-            return kept
-        case let text as NSString:
-            return text
-        default:
-            return nil
-        }
-    }
-
     /// Presses the button and asks the fixture each time whether the press arrived. A press that could not be made is no
     /// press that missed (S7): when the fixture dies or another app comes to the front, the series ends with an error.
     private func actSeries(times: Int) async throws -> Answer {
-        let opened = try show("tap")
-        guard opened.status == .value else { return opened }
+        try show("tap")
         guard var count = tapCount() else { return .failed("no_counter") }
         let button = fixture.buttons["tapButton"]
         var landed = 0
         var durations: [Double] = []
         for _ in 0..<times {
-            if await wire.isStopWaiting { return .failed("stopped") }
+            try await checkStop()
             let issues = Issues.count
             let began = ContinuousClock.now
             button.tap()
@@ -273,11 +247,11 @@ final class Commander {
 
 /// The arguments were checked against `CommandName.arguments`, so what is missing here was never asked for.
 extension [String: Value] {
-    fileprivate func text(_ name: String) -> String {
+    func text(_ name: String) -> String {
         if case let .text(text)? = self[name] { text } else { "" }
     }
 
-    fileprivate func whole(_ name: String) -> Int {
+    func whole(_ name: String) -> Int {
         if case let .number(number)? = self[name] { Int(exactly: number) ?? 0 } else { 0 }
     }
 }

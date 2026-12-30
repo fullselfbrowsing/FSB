@@ -1,5 +1,8 @@
 // What the spike has to answer: the seventeen rows, the commands that answer them, and the checks on the phone.
 
+/** The ten apps of S4 (D-31), by the only names that a command, a line or the table has for them. The owner names the last three. */
+export const APP_KEYS = ['settings', 'messages', 'mail', 'maps', 'appstore', 'photos', 'safari', 'owner_swiftui', 'owner_crossplatform', 'owner_game'];
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 
@@ -31,7 +34,7 @@ export const ROWS = [
     id: 'S4',
     requirement: 'DT-S04',
     question: 'Read time (median and 90th percentile) and projected size on ten everyday apps, by the public call and by the private one.',
-    parts: [],
+    parts: runner(...APP_KEYS, 'eager'),
   },
   {
     id: 'S5',
@@ -61,7 +64,7 @@ export const ROWS = [
     id: 'S9',
     requirement: 'DT-S09',
     question: 'The cost of a screenshot against a full read, as the change signal after an action.',
-    parts: [],
+    parts: runner('cost'),
   },
   {
     id: 'S10',

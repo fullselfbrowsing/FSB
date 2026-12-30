@@ -1,0 +1,23 @@
+[
+  { "wait": "hello", "launched_by": "xcodebuild-test", "install_method": "xcodebuild", "cable": "not_applicable", "timeout_s": 120 },
+  { "cmd": "evidence" },
+  { "cmd": "start_report" },
+  { "cmd": "wire_report" },
+  { "cmd": "wrong_pin_check" },
+  { "cmd": "open_fixture", "args": { "screen": "tap" } },
+  { "cmd": "read_tree", "args": { "target": "fixture:tap", "mode": "public" } },
+  { "cmd": "act_series", "args": { "gesture": "tap_element", "target": "uikit_button", "times": 1, "route": "public" } },
+  { "cmd": "fixture_state" },
+  { "cmd": "fail_on_purpose" },
+  { "cmd": "sleep", "args": { "seconds": 1 } },
+  { "cmd": "open_fixture", "args": { "screen": "eager" } },
+  { "cmd": "read_tree", "args": { "target": "fixture:eager", "mode": "public" }, "row": "S4", "part": "eager" },
+  { "cmd": "read_tree", "args": { "target": "fixture:eager", "mode": "private", "max_depth": 4 }, "row": "S4", "part": "eager" },
+  { "cmd": "read_series", "args": { "target": "fixture:eager", "mode": "public", "times": 10 }, "row": "S4", "part": "eager", "timeout_s": 240 },
+  { "cmd": "read_series", "args": { "target": "fixture:eager", "mode": "private", "max_depth": 4, "times": 5 }, "row": "S4", "part": "eager", "timeout_s": 120 },
+  { "cmd": "read_series", "args": { "target": "fixture:eager", "mode": "private", "max_depth": 12, "times": 5 }, "row": "S4", "part": "eager", "timeout_s": 120 },
+  { "cmd": "read_series", "args": { "target": "fixture:eager", "mode": "private", "times": 5 }, "row": "S4", "part": "eager", "timeout_s": 120 },
+  { "cmd": "screenshot_cost", "args": { "encoding": "png" }, "row": "S9", "part": "cost" },
+  { "cmd": "screenshot_cost", "args": { "encoding": "jpeg" }, "row": "S9", "part": "cost" },
+  { "cmd": "stop" }
+]

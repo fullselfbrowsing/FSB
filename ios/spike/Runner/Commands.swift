@@ -25,27 +25,48 @@ enum CommandName: String, Codable, CaseIterable, Sendable {
 enum Rule: Sendable {
     case oneOf([String])
     case whole(ClosedRange<Int>)
+    case number([Int])
+    /// One that may be missing. The value takes its place, if there is one.
+    indirect case optional(Rule, Value? = nil)
 
     func allows(_ value: Value) -> Bool {
         switch (self, value) {
         case let (.oneOf(words), .text(word)): words.contains(word)
         case let (.whole(range), .number(number)): Int(exactly: number).map(range.contains) ?? false
+        case let (.number(list), .number(number)): Int(exactly: number).map(list.contains) ?? false
+        case let (.optional(rule, _), value): rule.allows(value)
         default: false
         }
     }
 }
 
+/// The screens of the fixture.
+private let screens = ["tap", "eager", "recycled"]
+/// The apps that a command may name (D-31). No command holds a bundle id, except `set_apps`.
+private let appKeys = [
+    "settings", "messages", "mail", "maps", "appstore", "photos", "safari", "owner_swiftui", "owner_crossplatform", "owner_game",
+]
+/// The trees that may be read.
+private let readTargets = screens.map { "fixture:\($0)" } + appKeys.map { "app:\($0)" }
+
 extension CommandName {
-    /// The arguments of every command that is built. All of them must be there. A command, an argument or a value that is
-    /// not in this table is refused and not executed.
+    /// The arguments of every command that is built. All that are not optional must be there. A command, an argument or a
+    /// value that is not in this table is refused and not executed.
     static let arguments: [CommandName: [String: Rule]] = [
         .evidence: [:],
         .start_report: [:],
         .wire_report: [:],
         .wrong_pin_check: [:],
-        .open_fixture: ["screen": .oneOf(["tap"])],
+        .open_fixture: ["screen": .oneOf(screens)],
         .fixture_state: [:],
-        .read_tree: ["target": .oneOf(["fixture:tap"]), "mode": .oneOf(["public"])],
+        .read_tree: ["target": .oneOf(readTargets), "mode": .oneOf(["public", "private"]), "max_depth": .optional(.number([4, 12]))],
+        .read_series: [
+            "target": .oneOf(readTargets),
+            "mode": .oneOf(["public", "private"]),
+            "max_depth": .optional(.number([4, 12])),
+            "times": .optional(.whole(1...50), .number(20)),
+        ],
+        .screenshot_cost: ["encoding": .oneOf(["png", "jpeg"]), "times": .optional(.whole(1...50), .number(10))],
         .act_series: [
             "gesture": .oneOf(["tap_element"]),
             "target": .oneOf(["uikit_button"]),
@@ -64,21 +85,23 @@ struct Request: Sendable, Decodable {
     let cmd: String
     let args: [String: Value]?
 
-    /// The command, or why it is refused.
-    func checked() -> Result<CommandName, Refusal> {
-        guard let name = CommandName(rawValue: cmd) else { return .failure(Refusal(detail: "unknown_command")) }
-        guard let rules = CommandName.arguments[name] else { return .failure(Refusal(detail: "not_implemented")) }
-        let given = args ?? [:]
-        guard given.keys.allSatisfy({ rules[$0] != nil }) else { return .failure(Refusal(detail: "unknown_argument")) }
-        for (argument, rule) in rules where !(given[argument].map(rule.allows) ?? false) {
-            return .failure(Refusal(detail: "argument:\(argument)"))
+    /// The command and its arguments with those that take the place of missing ones. It throws why the command is refused.
+    func checked() throws(Answer) -> (name: CommandName, args: [String: Value]) {
+        guard let name = CommandName(rawValue: cmd) else { throw .refused("unknown_command") }
+        guard let rules = CommandName.arguments[name] else { throw .refused("not_implemented") }
+        var args = args ?? [:]
+        guard args.keys.allSatisfy({ rules[$0] != nil }) else { throw .refused("unknown_argument") }
+        for (argument, rule) in rules {
+            if let value = args[argument] {
+                guard rule.allows(value) else { throw .refused("argument:\(argument)") }
+            } else if case let .optional(_, instead) = rule {
+                args[argument] = instead
+            } else {
+                throw .refused("argument:\(argument)")
+            }
         }
-        return .success(name)
+        return (name, args)
     }
-}
-
-struct Refusal: Error {
-    let detail: String
 }
 
 enum Status: String, Sendable {
@@ -86,14 +109,18 @@ enum Status: String, Sendable {
     case not_possible_on_simulator
 }
 
-/// What a command found out.
-struct Answer: Sendable {
+/// What a command found out. One that is thrown ends its command there.
+struct Answer: Error, Sendable {
     var status = Status.value
     var value: [String: Value] = [:]
     var detail: String?
 
     static func failed(_ detail: String) -> Answer {
         Answer(status: .error, detail: detail)
+    }
+
+    static func refused(_ detail: String) -> Answer {
+        Answer(status: .refused, detail: detail)
     }
 }
 
@@ -107,10 +134,10 @@ struct Line: Sendable {
     let durationMs: Double?
     let evidence: [String: Value]
 
-    /// The only way to a line for a command. It repeats the accepted arguments, except the bundle ids of `set_apps`.
-    static func answer(_ answer: Answer, to request: Request, durationMs: Double) -> Line {
+    /// The only way to a line for a command. It repeats the arguments that were accepted, except the bundle ids of `set_apps`.
+    static func answer(_ answer: Answer, to request: Request, args: [String: Value], durationMs: Double) -> Line {
         let isRepeated = answer.status != .refused && request.cmd != CommandName.set_apps.rawValue
-        let arguments = isRepeated ? request.args ?? [:] : [:]
+        let arguments = isRepeated ? args : [:]
         return Line(
             id: request.id,
             cmd: request.cmd,

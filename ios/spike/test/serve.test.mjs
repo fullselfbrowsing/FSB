@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
-import { COMMANDS } from '../harness/rows.mjs';
+import { APP_KEYS, COMMANDS } from '../harness/rows.mjs';
 import { DEFAULTS, pidFileOf, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
@@ -953,4 +953,10 @@ test('the runner knows every command of the catalogue and no other', () => {
   const [, body] = /enum CommandName: String, Codable, CaseIterable, Sendable \{([^}]*)\}/.exec(source);
   const names = [...body.replace(/\/\/.*$/gm, '').matchAll(/[a-z][a-z0-9_]+/g)].map(([name]) => name).filter((name) => name !== 'case');
   assert.deepEqual(names.sort(), Object.keys(COMMANDS).sort());
+});
+
+test('the runner knows the ten apps of rows.mjs by their keys', () => {
+  const source = readFileSync(join(spike, 'Runner', 'Commands.swift'), 'utf8');
+  const [, body] = /private let appKeys = \[([^\]]*)\]/.exec(source);
+  assert.deepEqual([...body.matchAll(/"([^"]+)"/g)].map(([, key]) => key), APP_KEYS);
 });

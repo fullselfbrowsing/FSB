@@ -2,7 +2,7 @@ import XCTest
 
 /// What became of a private call (D-41). A method that exists can still raise.
 enum Outcome<Result> {
-    /// What is not there: the class, or the class and the method.
+    /// The name of what is not there: the class, or its method.
     case missing(String)
     /// The name of the exception.
     case raised(String)
@@ -20,6 +20,26 @@ enum Outcome<Result> {
         case .returned: nil
         }
     }
+
+    /// What the call gave. A command that is about the call alone ends with this answer when it did not go well.
+    func get() throws(Answer) -> Result {
+        switch self {
+        case let .missing(name): throw Answer(status: .probe_missing, detail: name)
+        case let .raised(exception): throw Answer(status: .probe_raised, detail: exception)
+        case let .returned(result): result
+        }
+    }
+}
+
+extension Outcome where Result == AnyObject? {
+    /// The outcome in one word, for a line that has another answer beside it. A call that returns can still give nothing.
+    var word: String {
+        switch self {
+        case .missing: "missing"
+        case .raised: "raised"
+        case let .returned(result): result == nil ? "nothing" : "returned"
+        }
+    }
 }
 
 typealias ReadFlag = @convention(c) (AnyObject, Selector) -> Bool
@@ -32,12 +52,17 @@ func probe<Result>(_ className: String, _ selectorName: String, classMethod: Boo
     guard let owner: AnyClass = NSClassFromString(className) else { return .missing(className) }
     let selector = NSSelectorFromString(selectorName)
     guard let method = classMethod ? class_getClassMethod(owner, selector) : class_getInstanceMethod(owner, selector) else {
-        return .missing("\(className):\(selectorName)")
+        return .missing(selectorName)
     }
     var result: Result?
     let exception = SpikeTry.catching { result = call(selector, method_getImplementation(method)) }
     guard let result else { return .raised(exception ?? "unknown") }
     return .returned(result)
+}
+
+/// An object of a private class for one of its `init` methods, which takes it over.
+func allocated(_ className: String) -> AnyObject? {
+    (NSClassFromString(className) as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue()
 }
 
 /// What came of turning off XCTest's own alert handler, for `start_report`. Nil before the first app object.

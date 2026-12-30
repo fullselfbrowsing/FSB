@@ -55,8 +55,11 @@ const NAME = /^[a-z][a-z0-9_:]*$/;
 const KEY_INPUTS = /^[\w .,:-]*(?:\|[\w .,:-]*){3}$/;
 /** Such as `17.0`. */
 const VERSION = /^\d{1,3}(?:\.\d{1,3}){1,2}$/;
+const wordOf = (...words) => new RegExp(`^(?:${words.join('|')})$`);
 /** What text may stand under a key of `value`. A plan that adds such a key gives it the narrowest rule that fits. */
 const TEXT_RULES = {
+  encoded_call: wordOf('missing', 'raised', 'nothing', 'returned'),
+  encoding: wordOf('png', 'jpeg'),
   gesture: NAME,
   mode: NAME,
   route: NAME,
@@ -73,8 +76,8 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'bytes', 'connect_ms', 'dials', 'durations_ms', 'interruption_handler_off', 'issues', 'landed', 'last_close_code', 'max_depth_seen',
-  'node_count', 'reconnects', 'refused', 'report_results_to_ide', 'runner_alive', 'seconds', 'session_identifier_present', 'tap_count', 'times',
+  'bytes', 'connect_ms', 'dials', 'durations_ms', 'encoded_ms', 'interruption_handler_off', 'issues', 'landed', 'last_close_code',
+  'max_depth', 'max_depth_seen', 'node_count', 'projected_tokens_estimate', 'reconnects', 'refused', 'report_results_to_ide', 'runner_alive', 'seconds', 'session_identifier_present', 'tap_count', 'times',
 ];
 
 // These look inside longer words too: "id" and "device" end in hex digits, so a boundary would hide what follows them.
