@@ -3508,7 +3508,7 @@ scenario('what failed reaches the failure diagnostics, as fixed labels', {}, asy
 // a model that takes no images. The rule did its work, so no part of FSB failed.
 // The model reads each refusal as it did before the rules had names. A rule's
 // name is for noteFailure alone (ai/loop-tools.js ruledOut) and is no part of
-// the text, so the whole line is compared here, not only how it begins.
+// the text, so the whole answer is compared here, not only how it begins.
 const RULED_OUT = {
   tab: 'error: Tab 555 is not one of this task\'s tabs. Use list_tabs to see them.',
   limit: 'error: This run has reached its limit of 12 screenshots. Use read_page or get_page_snapshot instead.',
@@ -3522,25 +3522,25 @@ scenario('a call the loop\'s own rule turns away is not counted as a failure', {
   world.model.push(turn('', [call('switch_tab', { tabId: 555 })]), done('Stayed'));
   world.go({});
   await world.run();
-  t.eq(answers(world, 1)[0].split('\n')[0], RULED_OUT.tab, 'the model is told that the tab is not the task\'s');
+  t.eq(answers(world, 1)[0], RULED_OUT.tab + '\naddress: https://example.test/', 'the model is told that the tab is not the task\'s, and where it still is');
   t.eq(brief(), [], 'and that is no failure');
   for (let i = 0; i < 13; i += 1) world.model.push(turn('', [call('capture_screenshot', {})]));
   world.model.push(done());
   world.go({ sessionId: 'session_shots', task: 'Second' });
   await world.run();
-  t.eq(answers(world, 15)[0].split('\n')[0], RULED_OUT.limit, 'the thirteenth screenshot is refused');
+  t.eq(answers(world, 15)[0], RULED_OUT.limit, 'the thirteenth screenshot is refused');
   t.eq([world.cdpCalls.length, brief()], [12, []], 'the limit did its work: twelve were taken, and nothing failed');
   world.model.push(turn('', [call('capture_screenshot', {})]), fail(400, 'image input is not supported by this model'), turn('', [call('capture_screenshot', {})]), done('ok'));
   world.go({ sessionId: 'session_text', task: 'Third' });
   await world.run();
-  t.eq(answers(world, 19)[0].split('\n')[0], RULED_OUT.noImages, 'a model that refused an image is given no second one');
+  t.eq(answers(world, 19)[0], RULED_OUT.noImages, 'a model that refused an image is given no second one');
   t.eq([world.cdpCalls.length, brief()], [13, []], 'nothing more is captured, and nothing failed');
 });
 
 // Turned away or not, the model made the call. It stays in the session's
-// history and in the usage figures as a failed call, and it counts toward the
-// note that tells a model it is sending the same thing again. Only the
-// failure diagnostics leave it out.
+// history and in the usage figures as a failed call, and it counts toward both
+// notes: the one for sending the same thing again, and the one for a run of
+// failed calls. Only the failure diagnostics leave it out.
 scenario('a call the loop\'s own rule turns away is kept in the history and the usage, and counted for the notes', { wires: ['xai'] }, async (t, world) => {
   world.addTab();
   world.addTab({ id: 555, url: 'https://bank.test/', title: 'Bank' });
@@ -3558,6 +3558,12 @@ scenario('a call the loop\'s own rule turns away is kept in the history and the 
   t.eq([1, 2, 3].map((index) => latest(world, index)), ['', '', 'Note: "Switching tabs" has now been sent 3 times on this page without a confirmed effect. Read the page before sending it again.'],
     'the third time the model is told that it is sending the same call again');
   t.eq(rows, [], 'and none of the three is counted as a failure');
+  for (const tabId of [555, 556, 557]) world.model.push(turn('', [call('switch_tab', { tabId })]));
+  world.model.push(done('Stayed'));
+  world.go({ sessionId: 'session_three_tabs', task: 'Second' });
+  await world.run();
+  t.eq([5, 6, 7].map((index) => /^Note: the last 3 actions failed\./.test(latest(world, index))), [false, false, true], 'three different calls in a row that are turned away are a run of failed calls to the model');
+  t.eq(rows, [], 'and still none is counted as a failure');
 });
 
 // What the browser refuses is FSB's to explain, and so is a call the model
