@@ -15,7 +15,7 @@ import { startPages } from './pages.mjs';
 import {
   LABELS, ROW_IDS, STATUSES, appendResult, buildLine, buildMacLine, isDeviceFile, readResults, validateLine,
 } from './results.mjs';
-import { COMMANDS } from './rows.mjs';
+import { APPLE_APPS, COMMANDS } from './rows.mjs';
 import { TELLS } from './tells.mjs';
 import { checkAddress, startServer } from './wss.mjs';
 
@@ -220,6 +220,11 @@ class Ended extends Error {}
 /** The whole lines of a file or a folder that keep the rules. Any other is none that a sitting can go by. */
 const soundLines = (path) => readResults(path, { skipBroken: true }).filter((line) => validateLine(line).length === 0);
 
+/** What a step sends. Every `set_apps` brings the ids of Apple's apps, so that no script holds one (T-01-14). */
+function argsOf({ cmd, args = {} }) {
+  return cmd === 'set_apps' ? { ...args, apps: { ...APPLE_APPS, ...args.apps } } : args;
+}
+
 /** Xcode's start is told by the runner itself. Every other start is a bare one. */
 const startMethodOf = (launchedBy) => (launchedBy === 'xcodebuild-test' ? 'xcodebuild' : 'bare');
 
@@ -355,7 +360,7 @@ class Sitting {
   async command(step) {
     this.lastId += 1;
     const home = { cmd: step.cmd, row: step.row ?? COMMANDS[step.cmd].row, part: step.part ?? COMMANDS[step.cmd].part };
-    const current = { id: this.lastId, home, args: step.args ?? {}, runner: null, sentAt: null, heardAt: null, answer: null };
+    const current = { id: this.lastId, home, args: argsOf(step), runner: null, sentAt: null, heardAt: null, answer: null };
     this.step = current;
     try {
       this.settle();

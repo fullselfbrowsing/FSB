@@ -4,7 +4,7 @@ import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, 
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from './key.mjs';
-import { COMMANDS, ROWS } from './rows.mjs';
+import { APP_KEYS, COMMANDS, ROWS } from './rows.mjs';
 
 const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
 
@@ -61,10 +61,13 @@ const VERSION = /^\d{1,3}(?:\.\d{1,3}){1,2}$/;
 const wordOf = (...words) => new RegExp(`^(?:${words.join('|')})$`);
 /** What text may stand under a key of `value`. A plan that adds such a key gives it the narrowest rule that fits. */
 const TEXT_RULES = {
+  app: wordOf(...APP_KEYS),
   encoded_call: wordOf('missing', 'raised', 'nothing', 'returned'),
   encoding: wordOf('png', 'jpeg'),
+  expect: wordOf(...APP_KEYS, 'fixture', 'springboard'),
   gesture: NAME,
   mode: NAME,
+  reported_key: wordOf(...APP_KEYS, 'fixture', 'springboard', 'other', 'several', 'none'),
   route: NAME,
   screen: NAME,
   target: NAME,
@@ -81,10 +84,13 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'bytes', 'connect_ms', 'dials', 'durations_ms', 'encoded_ms', 'expected_link_found', 'interruption_handler_off', 'issues', 'landed',
-  'last_close_code', 'links', 'max_depth', 'max_depth_seen', 'node_count', 'nodes_after', 'nodes_before', 'projected_tokens_estimate',
-  'reconnects', 'refused', 'report_results_to_ide', 'row', 'runner_alive', 'same_key', 'seconds', 'session_identifier_present', 'static_texts',
-  'tap_count', 'text_fields', 'times', 'web_content_present', 'web_views',
+  'bytes', 'cases', 'connect_ms', 'count', 'dials', 'durations_ms', 'encoded_ms', 'expected_link_found', 'ids', 'interruption_handler_off',
+  'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'make_ms', 'matches', 'max_depth', 'max_depth_seen',
+  'max_ms', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before', 'open_ms', 'opened', 'polls', 'projected_tokens_estimate',
+  'reconnects', 'refused', 'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'session_identifier_present',
+  'static_texts', 'tap_count', 'text_fields', 'times', 'web_content_present', 'web_views',
+  // The eight cases of `switch_series`, which stand under `cases`.
+  'fixture', 'safari', 'settings', 'home', 'app_switcher', 'system_alert', 'share_sheet', 'unknown_app',
 ];
 
 // These look inside longer words too: "id" and "device" end in hex digits, so a boundary would hide what follows them.

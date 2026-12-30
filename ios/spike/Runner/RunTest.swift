@@ -61,15 +61,18 @@ enum Issues {
 final class Commander {
     let wire: Wire
     let config: BuildConfig
+    let fixtureID: String
     let fixture: XCUIApplication
+    let springboard = makeApp(springboardID)
     /// The screen that the fixture was last opened with.
     private(set) var openScreen: String?
     /// The apps that `set_apps` named, by their keys.
-    var apps: [String: XCUIApplication] = [:]
+    var apps: [String: NamedApp] = [:]
 
     init(wire: Wire, config: BuildConfig, fixtureID: String) {
         self.wire = wire
         self.config = config
+        self.fixtureID = fixtureID
         fixture = makeApp(fixtureID)
     }
 
@@ -101,6 +104,7 @@ final class Commander {
         case .start_report: startReport()
         case .wire_report: wireReport(await wire.report)
         case .wrong_pin_check: await wrongPinCheck()
+        case .set_apps: setApps(args.object("apps"))
         case .open_fixture: try unlessIssue { try show(args.text("screen")) }
         case .fixture_state: fixtureState()
         case .read_tree: try await readSeries(args, times: 1)
@@ -108,6 +112,11 @@ final class Commander {
         case .web_content: try await webContent(of: args.text("target"))
         case .stable_key: try await stableKey(row: args.whole("row"))
         case .screenshot_cost: try await screenshotCost(times: args.whole("times"), encoding: args.text("encoding"))
+        case .front_app: try await frontApp(expect: args.text("expect"), route: args.text("route") == "private" ? .private : .public_scan)
+        case .switch_series: try await switchSeries(times: args.whole("times"))
+        case .launch_app: try await launchApp(args.text("app"), isPrivate: args.text("route") == "private")
+        case .app_list_probe: appList()
+        case .probe_cost: probeCost(ids: args.whole("ids"))
         case .act_series: try await actSeries(times: args.whole("times"))
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
@@ -194,7 +203,7 @@ final class Commander {
     }
 
     /// An app of the closed list, once `set_apps` has named its bundle id.
-    func app(_ key: String) throws -> XCUIApplication {
+    func named(_ key: String) throws -> NamedApp {
         guard let app = apps[key] else { throw Answer.failed("app_not_set") }
         return app
     }
@@ -257,5 +266,9 @@ extension [String: Value] {
 
     func whole(_ name: String) -> Int {
         if case let .number(number)? = self[name] { Int(exactly: number) ?? 0 } else { 0 }
+    }
+
+    func object(_ name: String) -> [String: Value] {
+        if case let .object(object)? = self[name] { object } else { [:] }
     }
 }

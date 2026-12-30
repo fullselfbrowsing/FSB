@@ -133,7 +133,11 @@ The screen of 600 rows in the fixture, `fixture:eager`:
 
 ### S16 (DT-S16)
 
-- Not checked
+- front_app: Not checked
+- switch_series: Not checked
+- launch_app: Not checked
+- app_list: Not checked
+- probe_cost: Not checked
 
 ### S17 (DT-S17)
 

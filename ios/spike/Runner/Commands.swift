@@ -26,6 +26,8 @@ enum Rule: Sendable {
     case oneOf([String])
     case whole(ClosedRange<Int>)
     case number([Int])
+    /// A map from keys of the closed list to bundle ids.
+    case apps
     /// One that may be missing. The value takes its place, if there is one.
     indirect case optional(Rule, Value? = nil)
 
@@ -34,9 +36,16 @@ enum Rule: Sendable {
         case let (.oneOf(words), .text(word)): words.contains(word)
         case let (.whole(range), .number(number)): Int(exactly: number).map(range.contains) ?? false
         case let (.number(list), .number(number)): Int(exactly: number).map(list.contains) ?? false
+        case let (.apps, .object(ids)): ids.allSatisfy { appKeys.contains($0) && Self.isBundleID($1) }
         case let (.optional(rule, _), value): rule.allows(value)
         default: false
         }
+    }
+
+    /// Two words or more of letters, digits and dashes, with a dot between them.
+    private static func isBundleID(_ value: Value) -> Bool {
+        guard case let .text(id) = value else { return false }
+        return id.count <= 155 && id.wholeMatch(of: /[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/) != nil
     }
 }
 
@@ -57,6 +66,7 @@ extension CommandName {
         .start_report: [:],
         .wire_report: [:],
         .wrong_pin_check: [:],
+        .set_apps: ["apps": .apps],
         .open_fixture: ["screen": .oneOf(screens)],
         .fixture_state: [:],
         .read_tree: ["target": .oneOf(readTargets), "mode": .oneOf(["public", "private"]), "max_depth": .optional(.number([4, 12]))],
@@ -69,6 +79,11 @@ extension CommandName {
         .web_content: ["target": .oneOf(["fixture_webview", "safari"] + appKeys.map { "app:\($0)" })],
         .stable_key: ["row": .optional(.whole(0...499), .number(250))],
         .screenshot_cost: ["encoding": .oneOf(["png", "jpeg"]), "times": .optional(.whole(1...50), .number(10))],
+        .front_app: ["route": .oneOf(["private", "public_scan"]), "expect": .oneOf(appKeys + ["fixture", "springboard"])],
+        .switch_series: ["times": .optional(.whole(1...50), .number(50))],
+        .launch_app: ["app": .oneOf(appKeys), "route": .oneOf(["public", "private"])],
+        .app_list_probe: [:],
+        .probe_cost: ["ids": .number([50, 200, 500])],
         .act_series: [
             "gesture": .oneOf(["tap_element"]),
             "target": .oneOf(["uikit_button"]),

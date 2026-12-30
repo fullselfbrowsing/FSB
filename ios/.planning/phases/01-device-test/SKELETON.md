@@ -246,6 +246,10 @@ Every name below is in `COMMANDS` in `spike/harness/rows.mjs`. "Sim" says what t
 
 A press that could not be made is no press that missed. When the app of the target leaves the front in the middle of an `act_series`, or its proof cannot be read any more, the series ends with status `error` and detail `interrupted`. When XCTest finds an issue in it, the detail is `xct_issue:<type>`. Such a line holds no `landed` and neither passes nor fails S7.
 
+A switch that did not come about is no wrong answer about the front app. `switch_series` makes it again, three times in all, and then ends with status `error` and detail `not_made:<case>`. Such a line holds no `right` and neither passes nor fails S16.
+
+`activate()` waits more than five minutes for an app that is not installed, and nothing stops it. A command that opens an app of `set_apps` which is not running therefore asks the private launch call first, and ends with `error` within seconds when the app is not there. `launch_app` with route `public` measures `activate()` itself and has no such guard, so a script names only an app that is surely installed.
+
 ## Checks on the Mac
 
 `node spike/harness/checks.mjs <names>` runs M3 to M8 by number, writes full logs under `../.context/tmp/ios/spike-logs/`, and prints one line per check. The commands, from `ios/`:
@@ -262,7 +266,7 @@ A press that could not be made is no press that missed. When the app of the targ
 | M8 | `xcrun simctl install` twice, `xcrun simctl launch` with the two `SIMCTL_CHILD_DYLD_*` paths and the generated config, then a Node assertion that a line with `start_method` `bare` arrived. A second start goes through what no script can ask for: a connection that dies under an answer and under the answer to `stop`, a command that comes twice under one `id`, a close with 4001, a port where nobody listens during `wrong_pin_check`, a fixture that is ended in the middle of an `act_series`, and a torn line in the runner's own file. Run it after every change to `Wire.swift`, `Journal.swift`, the loop of `testRun` or `act_series` |
 | M9 | `node spike/harness/render.mjs --check` |
 
-The rehearsal's minimum counts are bug checks and not evidence: `landed` 18 of 20 or more for `tap_element` and `tap_point` on all four targets; `exact` true for `xctest_text` with `ascii` in all four fields; `zonesVisited` 5 when the path's status is `value`; `right` 45 of 50 or more in `switch_series`; `changed` true for `surface_touch` on `permission_alert`.
+The rehearsal's minimum counts are bug checks and not evidence: `landed` 18 of 20 or more for `tap_element` and `tap_point` on all four targets; `exact` true for `xctest_text` with `ascii` in all four fields; `zonesVisited` 5 when the path's status is `value`; `right` 45 of 50 or more in `switch_series`, with `left_clean` true; `expected_link_found` true for both known pages of `web_content`; `changed` true for `surface_touch` on `permission_alert`.
 
 No M check closes a P row, and no plan before 12 marks a requirement complete. P0 to P18 in `DEVICE-GAP.md` are closed only by lines taken on the owner's iPhone.
 

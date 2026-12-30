@@ -185,6 +185,20 @@ function stableKey({ row, same_key: isSame, key_before: before, key_after: after
   return `${isSame ? 'yes' : 'no'}, row ${row} has the key ${before} before and ${isSame ? '' : `${after} `}after`;
 }
 
+/** What each S16 command found out, by its name. */
+const FRONT_APP = {
+  front_app: ({ expect: wanted, route, matches, ms_to_first_correct: after, reported_key: given }) => (
+    `${wanted} expected, ${matches ? `right by the ${route} call after ${ms(after)}` : `wrong by the ${route} call, which gave ${given}`}`),
+  switch_series: ({ right, times, route, max_ms: slowest, cases, left_clean: isClean }) => [
+    `right ${right} of ${times} by the ${route} call${slowest === null ? '' : `, the slowest after ${ms(slowest)}`}: ${
+      Object.entries(cases).map(([name, one]) => `${name} ${one.right} of ${one.times}`).join(', ')}`,
+    ...(isClean ? [] : ['the screen was not left clean']),
+  ].join(', '),
+  launch_app: ({ app, route, opened, open_ms: after }) => `${app} ${opened ? 'opened' : 'not opened'} by the ${route} call${opened ? ` after ${ms(after)}` : ''}`,
+  app_list_probe: ({ listed, known_listed: known }) => `${counted(listed, 'app')} listed, ${known} of the known ones among them`,
+  probe_cost: ({ ids, make_ms: making, scan_ms: scanning }) => `${ids} ids: ${ms(making)} to make them, ${ms(scanning)} to scan`,
+};
+
 /**
  * The rows whose cells need more than the last line of each part.
  * `asks`: what tells two lines of one part apart, so that both are shown. `words`: the value of an answer in words.
@@ -200,6 +214,7 @@ const CELLS = {
       value.encoded_call === 'returned' ? ` after ${ms(value.encoded_ms)}` : ''}`,
     answer: screenshotAnswer,
   },
+  S16: { asks: ({ route, expect: wanted, app, ids }) => [route, wanted, app, ids], words: (value, { cmd }) => FRONT_APP[cmd](value) },
 };
 
 /** The five cells of one row, and what stands below the table. */

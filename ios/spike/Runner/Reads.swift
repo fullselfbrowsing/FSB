@@ -127,7 +127,7 @@ extension Commander {
         let isPrivate = args.text("mode") == "private"
         let maxDepth = args["max_depth"] == nil ? nil : args.whole("max_depth")
         guard isPrivate || maxDepth == nil else { throw Answer.refused("argument:max_depth") }
-        let app = try open(args.text("target"))
+        let app = try await open(args.text("target"))
         var durations: [Double] = []
         var last: (any XCUIElementSnapshot)?
         for _ in 0..<times {
@@ -149,15 +149,16 @@ extension Commander {
     }
 
     /// Brings the app of a target to the front: a screen of the fixture, or an app that `set_apps` named.
-    private func open(_ target: String) throws -> XCUIApplication {
+    private func open(_ target: String) async throws -> XCUIApplication {
         if target.hasPrefix("fixture:") {
             try show(String(target.trimmingPrefix("fixture:")))
             return fixture
         }
-        let app = try app(String(target.trimmingPrefix("app:")))
-        app.activate()
-        guard app.wait(for: .runningForeground, timeout: 5) else { throw Answer.failed("app_not_opened") }
-        return app
+        let named = try named(String(target.trimmingPrefix("app:")))
+        try await requireInstalled(named)
+        named.app.activate()
+        guard named.app.wait(for: .runningForeground, timeout: 5) else { throw Answer.failed("app_not_opened") }
+        return named.app
     }
 
     /// The bounded read. Its bounds are the four keys of `-[XCAXClient_iOS defaultParameters]`.
@@ -177,7 +178,7 @@ extension Commander {
 
     /// Looks for web content in the fixture's web view, on the harness's page in Safari, or in an app as it stands.
     func webContent(of target: String) async throws -> Answer {
-        let app = try openWeb(target)
+        let app = try await openWeb(target)
         let isKnownPage = !target.hasPrefix("app:")
         let end = ContinuousClock.now + .seconds(isKnownPage ? 20 : 5)
         var found = WebContent()
@@ -202,10 +203,10 @@ extension Commander {
         return Answer(value: value, detail: isKnownPage && !found.hasHeading ? "no_heading" : nil)
     }
 
-    private func openWeb(_ target: String) throws -> XCUIApplication {
+    private func openWeb(_ target: String) async throws -> XCUIApplication {
         switch target {
         case "fixture_webview":
-            return try open("fixture:web")
+            return try await open("fixture:web")
         case "safari":
             // Safari itself, whatever the default browser of the phone is.
             let safari = makeApp("com.apple.mobilesafari")
@@ -214,7 +215,7 @@ extension Commander {
             guard safari.wait(for: .runningForeground, timeout: 10) else { throw Answer.failed("app_not_opened") }
             return safari
         default:
-            return try open(target)
+            return try await open(target)
         }
     }
 

@@ -1,4 +1,5 @@
 // The screens the runner acts on. Ugly on purpose: this is no design surface (D-06).
+import AuthenticationServices
 import SwiftUI
 import UIKit
 
@@ -19,9 +20,10 @@ struct FixtureApp: App {
     }
 }
 
-/// A UIKit button, and how many times it was pressed.
+/// A UIKit button, how many times it was pressed, and two buttons that bring something of the system forward.
 struct TapScreen: View {
     @State private var taps = 0
+    @Environment(\.webAuthenticationSession) private var signIn
 
     var body: some View {
         VStack(spacing: 24) {
@@ -29,6 +31,13 @@ struct TapScreen: View {
                 .accessibilityIdentifier("tapCount")
             TapButton { taps += 1 }
                 .frame(width: 200, height: 60)
+            // iOS asks before it opens the page, at every press. The runner always answers Cancel.
+            Button("Ask") {
+                Task { _ = try? await signIn.authenticate(using: URL(string: "https://example.com/")!, callbackURLScheme: "fsbspike") }
+            }
+            .accessibilityIdentifier("askSystemAlert")
+            ShareLink("Share", item: "Spike share")
+                .accessibilityIdentifier("shareButton")
         }
     }
 }

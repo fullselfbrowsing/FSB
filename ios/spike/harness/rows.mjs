@@ -3,6 +3,17 @@
 /** The ten apps of S4 (D-31), by the only names that a command, a line or the table has for them. The owner names the last three. */
 export const APP_KEYS = ['settings', 'messages', 'mail', 'maps', 'appstore', 'photos', 'safari', 'owner_swiftui', 'owner_crossplatform', 'owner_game'];
 
+/** The bundle ids of the first seven. `serve` hands them to the runner with `set_apps`, so no script and no line holds one. */
+export const APPLE_APPS = {
+  settings: 'com.apple.Preferences',
+  messages: 'com.apple.MobileSMS',
+  mail: 'com.apple.mobilemail',
+  maps: 'com.apple.Maps',
+  appstore: 'com.apple.AppStore',
+  photos: 'com.apple.mobileslideshow',
+  safari: 'com.apple.mobilesafari',
+};
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 
@@ -106,7 +117,7 @@ export const ROWS = [
     id: 'S16',
     requirement: 'DT-S16',
     question: 'How the bundle id of the front app is found when FSB did not open it, which call opens an app by bundle id, and whether any list of apps exists.',
-    parts: [],
+    parts: runner('front_app', 'switch_series', 'launch_app', 'app_list', 'probe_cost'),
   },
   {
     id: 'S17',
@@ -152,7 +163,7 @@ export const COMMANDS = {
   read_tree: command('S4', VALUE, rehearsalOnly),
   read_series: command('S4', VALUE),
   web_content: command('S5', VALUE),
-  stable_key: command('S6', VALUE),
+  stable_key: command('S6', VALUE, { part: 'same_key' }),
 
   act_series: command('S7', VALUE),
   multi_point_path: command('S7', VALUE),
@@ -160,7 +171,7 @@ export const COMMANDS = {
 
   type_cell: command('S8', VALUE, rehearsalOnly),
   type_run: command('S8', VALUE),
-  screenshot_cost: command('S9', VALUE),
+  screenshot_cost: command('S9', VALUE, { part: 'cost' }),
 
   lock_probe: command('S10', NOT_HERE),
   lock_now: command('S10', NOT_HERE),
@@ -187,11 +198,11 @@ export const COMMANDS = {
   battery_sample: command('S14', NOT_HERE),
   loop_ten_minutes: command('S14', VALUE),
 
-  front_app: command('S16', PERHAPS),
-  switch_series: command('S16', PERHAPS),
-  launch_app: command('S16', PERHAPS),
-  app_list_probe: command('S16', PERHAPS),
-  probe_cost: command('S16', PERHAPS),
+  front_app: command('S16', PERHAPS, { part: 'front_app' }),
+  switch_series: command('S16', PERHAPS, { part: 'switch_series' }),
+  launch_app: command('S16', PERHAPS, { part: 'launch_app' }),
+  app_list_probe: command('S16', PERHAPS, { part: 'app_list' }),
+  probe_cost: command('S16', PERHAPS, { part: 'probe_cost' }),
 
   surface_read: command('S17', VALUE),
   surface_touch: command('S17', VALUE),

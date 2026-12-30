@@ -53,7 +53,15 @@ const MAY_ANSWER = ['value', 'not_possible_on_simulator', 'no_call_found', 'prob
 const MINIMUMS = [
   { cmd: 'act_series', match: { gesture: 'tap_element', target: 'uikit_button', times: 1 }, holds: ({ landed }) => landed === 1, wants: 'landed 1 of 1' },
   ...['fixture_webview', 'safari'].map((target) => ({ cmd: 'web_content', match: { target }, holds: ({ expected_link_found: isFound }) => isFound, wants: 'the link of the known page' })),
+  { cmd: 'switch_series', match: { times: 50 }, holds: ({ right, left_clean: isClean }) => right >= 45 && isClean, wants: '45 of 50 right and a clean screen' },
 ];
+
+/** What a line lacks of its minimum, or null. */
+export function shortfallOf(line) {
+  const missed = MINIMUMS.find(({ cmd, match, holds }) => (
+    line.cmd === cmd && line.status === 'value' && Object.entries(match).every(([key, value]) => line.value[key] === value) && !holds(line.value)));
+  return missed ? `has not ${missed.wants}, which is a bug check and not evidence: ${JSON.stringify(line.value)}` : null;
+}
 
 const DEVICE = { destination: 'generic/platform=iOS', derivedData: join(scratch, 'spike-dd-dev'), products: 'Debug-iphoneos' };
 
@@ -350,10 +358,8 @@ function checkLines(lines, journal, start, log) {
     }
     expect(line.evidence.screen_recording_active !== true, `${place} was sent while XCTest recorded the screen`, log);
     expect(MAY_ANSWER.includes(line.status), `${place} is ${line.status} ${line.detail ?? ''}`, log);
-    for (const { cmd, match, holds, wants } of MINIMUMS) {
-      const isMeant = line.cmd === cmd && line.status === 'value' && Object.entries(match).every(([key, value]) => line.value[key] === value);
-      expect(!isMeant || holds(line.value), `${place} has not ${wants}, which is a bug check and not evidence: ${JSON.stringify(line.value)}`, log);
-    }
+    const shortfall = shortfallOf(line);
+    expect(!shortfall, `${place} ${shortfall}`, log);
   }
   const [{ run }] = lines;
   const known = (list) => list.filter((line) => line.run === run).map((line) => `${line.run} ${line.rseq} ${line.cmd} ${line.status}`).sort();
