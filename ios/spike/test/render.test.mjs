@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
 import { render } from '../harness/render.mjs';
 import { appendResult, buildLine, buildMacLine, median, percentile90 } from '../harness/results.mjs';
-import { APP_KEYS, GESTURES, KEYS, ROWS, S7_BAR } from '../harness/rows.mjs';
+import { APP_KEYS, FIELDS, GESTURES, KEYS, METHODS, ROWS, S7_BAR } from '../harness/rows.mjs';
+import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const renderFile = fileURLToPath(new URL('../harness/render.mjs', import.meta.url));
@@ -588,4 +589,114 @@ test('S7 shows how many zones a path of several points went through, and the pri
   assert.match(text, /\| long_press \| long_press_target \| private \| 20 of 20 \|/);
   assert.match(text, /\| long_press \| long_press_target \| public \| Not checked \|/);
   assert.equal(tapPath(onAllFour('tap_point', 'private')), 'yes, tap_point by the private call');
+});
+
+/** The line for one cell of S8, which counts. `script` can be the marker. */
+const cell = (method, field, script, exact = true, { minutes = 45, age = 3600, part = 'late', labels = COUNTING_LABELS, ...more } = {}) => {
+  const expected = checksum(script === 'marker' ? markerText('0a1b2c3d') : SCRIPTS[script]);
+  return buildLine(answer({
+    rseq: nextRseq(), cmd: 'type_cell', evidence: { ...RUNNER_EVIDENCE, minutes_since_restart: minutes, process_age_s: age },
+    value: {
+      field, script, method, exact, got_length: exact ? 40 : 38, got_scalars: exact ? 40 : 38, got_checksum: exact ? expected : checksum(''), expected_checksum: expected,
+      autocorrect_changed: !exact, paste_prompt: method === 'paste' ? false : null, ms: 920.5, ...(script === 'marker' ? { marker: '0a1b2c3d' } : {}),
+    }, ...more,
+  }), { labels, row: 'S8', part });
+};
+/** S8's matrix of one window: the text of each cell by `field/script`, and the lines under it. Null when the window has none. */
+function matrixOf(lines, window) {
+  const text = detailsOf(render(lines), 'S8');
+  const block = text.split('\n\n').findIndex((part) => part.startsWith(`${window}:`));
+  assert.notEqual(block, -1, `${window} is not named in\n${text}`);
+  const parts = text.split('\n\n').slice(block);
+  if (parts[0] === `${window}: Not checked`) return null;
+  const [head, , ...rows] = cellsOf(`\n${parts[1]}`);
+  const cells = Object.fromEntries(rows.flatMap(([field, ...held]) => held.map((one, index) => [`${field}/${head[index + 1]}`, one])));
+  return { cells, below: parts[2].split('\n') };
+}
+const [EARLY, BETWEEN, LATE, EIGHT_HOURS] = ['early', 'between', 'late', 'after_eight_hours'];
+
+test('S8 has a matrix for each window, by the minutes since the restart and not by the name of the run', () => {
+  const lines = [
+    cell('xctest_text', 'plain', 'ascii', true, { minutes: 4, part: 'early' }),
+    cell('key_taps', 'plain', 'ascii', true, { minutes: 11, part: 'early' }),
+    cell('paste', 'plain', 'ascii', true, { minutes: 90, part: 'early' }),
+  ];
+  assert.equal(matrixOf(lines, EARLY).cells['plain/ascii'], 'xctest_text');
+  assert.equal(matrixOf(lines, BETWEEN).cells['plain/ascii'], 'key_taps');
+  assert.equal(matrixOf(lines, LATE).cells['plain/ascii'], 'paste');
+  assert.equal(matrixOf(lines, EIGHT_HOURS), null);
+  assert.deepEqual(Object.keys(matrixOf(lines, EARLY).cells), FIELDS.flatMap((field) => Object.keys(SCRIPTS).map((script) => `${field}/${script}`)));
+});
+
+test('an empty window reads Not checked, and so does a cell that nobody typed', () => {
+  for (const window of [EARLY, BETWEEN, LATE, EIGHT_HOURS]) assert.equal(matrixOf([], window), null, window);
+  assert.equal(table(render([])).S8.answer, 'Not checked');
+  const { cells } = matrixOf([cell('paste', 'web', 'korean')], LATE);
+  assert.equal(cells['web/korean'], 'paste');
+  assert.equal(Object.values(cells).filter((held) => held === 'Not checked').length, 15);
+});
+
+test('a cell names the methods that were exact, or those that were not when none was', () => {
+  const some = [cell('xctest_text', 'plain', 'emoji', false), cell('private_text', 'plain', 'emoji'), cell('paste', 'plain', 'emoji')];
+  assert.equal(matrixOf(some, LATE).cells['plain/emoji'], 'private_text, paste');
+  const none = METHODS.map((method) => cell(method, 'web', 'accented', false));
+  assert.equal(matrixOf(none, LATE).cells['web/accented'], `not exact by ${METHODS.join(', ')}`);
+  const again = [cell('xctest_text', 'plain', 'emoji'), cell('xctest_text', 'plain', 'emoji', false)];
+  assert.equal(matrixOf(again, LATE).cells['plain/emoji'], 'not exact by xctest_text', 'the later line of a cell stands');
+});
+
+test('the run after eight hours is a matrix of its own, and neither window fills the other', () => {
+  const night = { part: 'after_eight_hours', minutes: 700, age: 29_000 };
+  const exactAtNight = [cell('xctest_text', 'plain', 'ascii', true, night), cell('xctest_text', 'plain', 'ascii', false)];
+  assert.equal(matrixOf(exactAtNight, EIGHT_HOURS).cells['plain/ascii'], 'xctest_text');
+  assert.equal(matrixOf(exactAtNight, LATE).cells['plain/ascii'], 'not exact by xctest_text');
+  const exactLate = [cell('xctest_text', 'plain', 'ascii', false, night), cell('xctest_text', 'plain', 'ascii')];
+  assert.equal(matrixOf(exactLate, EIGHT_HOURS).cells['plain/ascii'], 'not exact by xctest_text');
+  assert.equal(matrixOf(exactLate, LATE).cells['plain/ascii'], 'xctest_text');
+  assert.equal(matrixOf(exactAtNight.slice(0, 1), LATE), null);
+  const young = [cell('xctest_text', 'plain', 'ascii', true, { ...night, age: 28_799 })];
+  assert.equal(matrixOf(young, EIGHT_HOURS), null, 'a process that is younger than eight hours');
+  assert.equal(matrixOf(young, LATE).cells['plain/ascii'], 'xctest_text');
+});
+
+test('one line names the cells that no method delivered, and the two secure ones have a line of their own', () => {
+  const lines = [
+    cell('xctest_text', 'web', 'accented', false), cell('paste', 'plain', 'ascii'),
+    cell('xctest_text', 'secure', 'korean', false), cell('paste', 'secure', 'korean'), cell('xctest_text', 'secure', 'emoji', false),
+  ];
+  const { below } = matrixOf(lines, LATE);
+  const none = below.filter((line) => line.startsWith('- exact by no method: '));
+  assert.deepEqual(none, ['- exact by no method: web/accented']);
+  const secure = below.filter((line) => line.includes('secure/korean'));
+  assert.equal(secure.length, 1);
+  assert.match(secure[0], /iOS drops typed Hangul and emoji in a secure field, and only a paste delivers them/);
+  assert.match(secure[0], /secure\/korean: paste/);
+  assert.match(secure[0], /secure\/emoji: not exact by xctest_text/);
+  assert.ok(matrixOf([cell('paste', 'plain', 'ascii')], LATE).below.includes('- exact by no method: none'));
+});
+
+test('the marker for the log is in no matrix', () => {
+  const marker = cell('xctest_text', 'secure', 'marker');
+  assert.equal(matrixOf([marker], LATE), null);
+  assert.doesNotMatch(Object.values(matrixOf([marker, cell('paste', 'plain', 'ascii')], LATE).cells).join(' '), /xctest_text/);
+  assert.match(detailsOf(render([marker]), 'S8'), /the marker for the log was typed exactly/);
+  assert.doesNotMatch(render([marker]), /0a1b2c3d/, 'the digits are for the search only');
+});
+
+test('a cell that could not be typed, and a call that is not there, are no text that arrived wrong', () => {
+  const failed = cell('xctest_text', 'web', 'ascii', false, { status: 'error', detail: 'no_keyboard', value: { field: 'web', script: 'ascii', method: 'xctest_text' } });
+  assert.equal(matrixOf([failed], LATE), null);
+  assert.match(table(render([failed])).S8.otherWay, /error, no_keyboard, field web, script ascii, method xctest_text/);
+  const missing = ['ascii', 'korean'].map((script) => cell('private_text', 'plain', script, false, { status: 'probe_missing', detail: 'initForTextInput', value: { field: 'plain', script, method: 'private_text' } }));
+  assert.equal(matrixOf(missing, LATE), null);
+  assert.match(detailsOf(render(missing), 'S8'), /private_text: probe missing, initForTextInput, in 2 cells/);
+});
+
+test('S8 says what counts only, how long each method took, and in its one cell how many of the sixteen were exact', () => {
+  const attached = cell('xctest_text', 'plain', 'ascii', true, { labels: { ...COUNTING_LABELS, cable: 'attached' } });
+  assert.equal(matrixOf([attached], LATE), null);
+  const run = buildLine(answer({ rseq: nextRseq(), cmd: 'type_run', value: { methods: METHODS, marker: '0a1b2c3d', cells: 65, ms_per_method: { xctest_text: 52_934, paste: 93_439 } } }), { labels: COUNTING_LABELS, row: 'S8', part: 'late' });
+  const lines = [cell('xctest_text', 'plain', 'ascii'), cell('xctest_text', 'web', 'ascii', false), run];
+  assert.match(detailsOf(render(lines), 'S8'), /- late: 65 cells, xctest_text 53 s, paste 93 s/);
+  assert.match(table(render(lines)).S8.answer, /^late: 1 of 16 exact, not exact web\/ascii; Not checked: early, after_eight_hours$/);
 });

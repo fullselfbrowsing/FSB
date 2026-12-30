@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkLines, shortfallOf } from '../harness/checks.mjs';
+import { checkLines, checkTyping, shortfallOf } from '../harness/checks.mjs';
 import { buildLine } from '../harness/results.mjs';
-import { COMMANDS, GESTURES, KEYS, ROWS } from '../harness/rows.mjs';
+import { COMMANDS, FIELDS, GESTURES, KEYS, METHODS, ROWS } from '../harness/rows.mjs';
+import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
 import { SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const switches = (value) => ({ cmd: 'switch_series', status: 'value', value: { times: 50, right: 50, left_clean: true, ...value } });
@@ -83,7 +84,7 @@ test('a rehearsal step for a row with named parts names the row and one of them,
     reached.add(`${step.row} ${step.part}`);
   }
   const wanted = ['S5', 'S6', 'S7', 'S9', 'S16'].flatMap((id) => partsOf(id).map((part) => `${id} ${part}`));
-  for (const place of [...wanted, 'S4 eager', 'S4 settings']) assert.ok(reached.has(place), `no step for ${place}`);
+  for (const place of [...wanted, 'S4 eager', 'S4 settings', 'S8 early']) assert.ok(reached.has(place), `no step for ${place}`);
 });
 
 test('the rehearsal makes every gesture twenty times on each of its targets by each of its routes', () => {
@@ -107,4 +108,56 @@ test('the rehearsal presses every key, and goes Home after the two that open som
   for (const key of ['action', 'camera']) assert.equal(keyOf(steps[steps.findIndex((step) => keyOf(step) === key) + 1]), 'home', key);
   for (const step of steps.filter(keyOf)) assert.equal(step.part, keyOf(step) === 'lock' ? 'lock' : `key_${keyOf(step)}`);
   assert.equal(steps.at(-1).cmd, 'stop');
+});
+
+const MARKER = '0a1b2c3d';
+const typed = (field, script, method, more = {}) => {
+  const expected = checksum(script === 'marker' ? markerText(MARKER) : SCRIPTS[script]);
+  return {
+    id: 7, cmd: 'type_cell', status: 'value',
+    value: {
+      field, script, method, exact: true, got_length: 40, got_scalars: 40, got_checksum: expected, expected_checksum: expected, autocorrect_changed: false, paste_prompt: null, ms: 900,
+      ...(script === 'marker' ? { marker: MARKER } : {}), ...more,
+    },
+  };
+};
+const wholeRun = () => [
+  ...METHODS.flatMap((method) => Object.keys(SCRIPTS).flatMap((script) => FIELDS.map((field) => typed(field, script, method)))),
+  typed('secure', 'marker', 'xctest_text'),
+  { id: 7, cmd: 'type_run', status: 'value', value: { methods: METHODS, marker: MARKER, cells: 65, ms_per_method: Object.fromEntries(METHODS.map((method) => [method, 50_000])) } },
+];
+
+test('M7 fails when XCTest cannot type plain ASCII into one of the four fields', () => {
+  for (const field of FIELDS) {
+    assert.equal(shortfallOf(typed(field, 'ascii', 'xctest_text')), null, field);
+    assert.match(shortfallOf(typed(field, 'ascii', 'xctest_text', { exact: false })), /the exact text/, field);
+  }
+  assert.equal(shortfallOf(typed('secure', 'emoji', 'xctest_text', { exact: false })), null, 'iOS drops it, and that is an answer');
+  assert.equal(shortfallOf(typed('plain', 'ascii', 'key_taps', { exact: false })), null);
+});
+
+test('M7 fails when the runner types another text than typing.mjs holds, or does not say whether it was exact', () => {
+  assert.match(shortfallOf(typed('plain', 'korean', 'paste', { expected_checksum: checksum('x') })), /the checksum of typing\.mjs/);
+  assert.match(shortfallOf(typed('secure', 'marker', 'xctest_text', { expected_checksum: checksum(markerText('00000000')) })), /the checksum of typing\.mjs/);
+  for (const exact of [undefined, null, 1]) assert.match(shortfallOf(typed('plain', 'korean', 'paste', { exact })), /the checksum of typing\.mjs/);
+});
+
+test('M7 holds a typing run to its cells, its order and its closing line', () => {
+  const failsWith = (lines, words) => assert.throws(() => checkTyping(lines), words);
+  assert.doesNotThrow(() => checkTyping(wholeRun()));
+  failsWith(wholeRun().slice(1), /64 lines of 65 cells/);
+  failsWith([...wholeRun().slice(0, 40), typed('plain', 'ascii', 'xctest_text'), ...wholeRun().slice(41)], /each cell once/);
+  const [first, ...rest] = wholeRun();
+  failsWith([...rest.slice(0, 63), first, ...rest.slice(63)], /key_taps/);
+  const short = wholeRun();
+  short.at(-1).value.ms_per_method = { paste: 1 };
+  failsWith(short, /the time of each method/);
+});
+
+test('M7 fails when a typed text or the digits of the marker stand where they may not', () => {
+  for (const text of [...Object.values(SCRIPTS), `x${MARKER}`]) {
+    const lines = wholeRun();
+    lines[3].detail = text;
+    assert.throws(() => checkTyping(lines), /typed text|marker/);
+  }
 });

@@ -21,7 +21,7 @@ import {
   readResults,
   validateLine,
 } from '../harness/results.mjs';
-import { COMMANDS, GESTURES, KEYS, P_CHECKS, ROWS } from '../harness/rows.mjs';
+import { COMMANDS, FIELDS, GESTURES, KEYS, METHODS, P_CHECKS, ROWS } from '../harness/rows.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const trackedResults = join(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -300,6 +300,32 @@ test('a key and its proof are words of their lists, and a path holds counts', ()
   }
   accepted(changed(countingLine(), 'value', { points: 5, zonesVisited: 5 }), 'a path');
   rejected(changed(countingLine(), 'value', { zonesVisited: 'five' }), 'a count in words');
+});
+
+test('a cell of S8 holds sizes and checksums, and no text can stand in it', () => {
+  const value = {
+    field: 'secure', script: 'emoji', method: 'paste', exact: true, got_length: 40, got_scalars: 46, got_checksum: '1a55937a5b1c20ff', expected_checksum: '1a55937a5b1c20ff',
+    autocorrect_changed: false, paste_prompt: null, ms: 4980.5,
+  };
+  const cell = (more) => changed(countingLine(), 'value', { ...value, ...more });
+  accepted(cell({}), 'a cell');
+  accepted(cell({ script: 'marker', marker: '0a1b2c3d' }), 'the marker');
+  for (const key of ['typed', 'got', 'text', 'content']) rejected(cell({ [key]: 'The quick brown fox' }), key);
+  for (const key of ALLOWED_FIELDS) {
+    for (const text of ['The quick brown fox jumps over 12 dogs. ', 'FSBSPIKEMARK0a1b2c3d', '\ud83d\ude00']) rejected(cell({ [key]: text }), `${key}: ${text}`);
+  }
+  for (const [key, words] of Object.entries({ field: FIELDS, method: METHODS, script: ['ascii', 'accented', 'korean', 'emoji', 'marker'] })) {
+    for (const word of words) accepted(cell({ [key]: word }), `${key}: ${word}`);
+    for (const word of ['the', 'plainField', '', `${words[0]}s`]) rejected(cell({ [key]: word }), `${key}: ${word}`);
+  }
+  for (const marker of ['0a1b2c3', '0a1b2c3d4', '0A1B2C3D', 'password']) rejected(cell({ marker }), `marker ${marker}`);
+});
+
+test('the closing line of a typing run holds its methods, the number of cells and the time for each method', () => {
+  const value = { methods: METHODS, marker: '0a1b2c3d', cells: 65, ms_per_method: Object.fromEntries(METHODS.map((method) => [method, 52934.1])) };
+  accepted(changed(countingLine(), 'value', value), 'a run');
+  rejected(changed(countingLine(), 'value', { ...value, methods: ['xctest_text', 'dictation'] }), 'a method outside the list');
+  rejected(changed(countingLine(), 'value', { ...value, ms_per_method: { dictation: 1 } }), 'a time for a method outside the list');
 });
 
 test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {
