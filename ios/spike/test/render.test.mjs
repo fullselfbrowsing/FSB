@@ -382,7 +382,7 @@ test('S6 says whether the key is the same after scroll and return', () => {
 /** Fifty switches round the eight cases, as `switch_series` counts them. */
 const CASES = ['fixture', 'safari', 'settings', 'home', 'app_switcher', 'system_alert', 'share_sheet', 'unknown_app'];
 const SWITCHES = {
-  times: 50, right: 50, route: 'private', max_ms: 812.4, left_clean: true,
+  times: 50, right: 50, route: 'private', by_public_scan: 0, max_ms: 812.4, left_clean: true,
   cases: Object.fromEntries(CASES.map((name, place) => [name, { right: place < 2 ? 7 : 6, times: place < 2 ? 7 : 6 }])),
 };
 const s16 = (cmd, part, value, more = {}) => buildLine(answer({ cmd, value, ...more }), { labels: COUNTING_LABELS, row: 'S16', part });
@@ -393,7 +393,9 @@ test('S16 shows how often the front app was right, by case, and by which call', 
   assert.match(right, /switch_series: right 50 of 50 by the private call, the slowest after 812 ms: fixture 7 of 7, safari 7 of 7, settings 6 of 6, home 6 of 6, app_switcher 6 of 6, system_alert 6 of 6, share_sheet 6 of 6, unknown_app 6 of 6/);
   assert.doesNotMatch(right, /clean/);
   const cases = { ...SWITCHES.cases, unknown_app: { right: 0, times: 6 } };
-  const wrong = table(render([switches({ right: 44, route: 'public_scan', cases, left_clean: false })])).S16.answer;
+  const once = table(render([switches({ by_public_scan: 1 }, { detail: 'nothing:activeForegroundApplications' })])).S16.answer;
+  assert.match(once, /right 50 of 50 by the private call \(1 switch by the public scan\), .*, nothing:activeForegroundApplications/);
+  const wrong = table(render([switches({ right: 44, route: 'public_scan', by_public_scan: 50, cases, left_clean: false })])).S16.answer;
   assert.match(wrong, /right 44 of 50 by the public_scan call.*unknown_app 0 of 6, the screen was not left clean/);
   assert.equal(table(render([])).S16.answer, 'Not checked');
   assert.equal(table(render([buildLine(answer({ cmd: 'switch_series', value: SWITCHES, evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS, row: 'S16', part: 'switch_series' })])).S16.answer, 'Not checked');

@@ -192,8 +192,9 @@ function stableKey({ row, same_key: isSame, key_before: before, key_after: after
 const FRONT_APP = {
   front_app: ({ expect: wanted, route, matches, ms_to_first_correct: after, reported_key: given }) => (
     `${wanted} expected, ${matches ? `right by the ${route} call after ${ms(after)}` : `wrong by the ${route} call, which gave ${given}`}`),
-  switch_series: ({ right, times, route, max_ms: slowest, cases, left_clean: isClean }) => [
-    `right ${right} of ${times} by the ${route} call${slowest === null ? '' : `, the slowest after ${ms(slowest)}`}: ${
+  switch_series: ({ right, times, route, by_public_scan: scanned, max_ms: slowest, cases, left_clean: isClean }) => [
+    `right ${right} of ${times} by the ${route} call${route === 'private' && scanned > 0 ? ` (${counted(scanned, 'switch', 'switches')} by the public scan)` : ''}${
+      slowest === null ? '' : `, the slowest after ${ms(slowest)}`}: ${
       Object.entries(cases).map(([name, one]) => `${name} ${one.right} of ${one.times}`).join(', ')}`,
     ...(isClean ? [] : ['the screen was not left clean']),
   ].join(', '),

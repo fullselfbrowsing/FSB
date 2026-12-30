@@ -67,12 +67,12 @@ extension Commander {
     }
 
     /// Goes round the eight places and asks each time which app is in front: by the private call, and by the public scan
-    /// from the moment on when the private one failed.
+    /// at a switch where the private one failed.
     func switchSeries(times: Int) async throws -> Answer {
         for app in [try named("safari"), try named("settings"), NamedApp(id: unknownID, app: makeApp(unknownID))] { try await requireInstalled(app) }
         try await show("tap")
-        var route = FrontRoute.private
         var trouble: String?
+        var scanned = 0
         var counts: [Place: (right: Int, times: Int)] = [:]
         var slowest: Double?
         for turn in 0..<times {
@@ -81,10 +81,10 @@ extension Commander {
             let made = try await go(to: place)
             var asked: Asked
             do {
-                asked = try await ask(for: made.front, by: route, since: made.since)
-            } catch let fault as Answer where route == .private {
-                (route, trouble) = (.public_scan, fault.detail)
-                asked = try await ask(for: made.front, by: route, since: made.since)
+                asked = try await ask(for: made.front, by: .private, since: made.since)
+            } catch let fault as Answer {
+                (trouble, scanned) = (fault.detail, scanned + 1)
+                asked = try await ask(for: made.front, by: .public_scan, since: made.since)
             }
             try leave(place)
             let earlier = counts[place, default: (0, 0)]
@@ -97,7 +97,8 @@ extension Commander {
         return Answer(
             value: [
                 "right": Value(counts.values.reduce(0) { $0 + $1.right }),
-                "route": .text(route.rawValue),
+                "route": .text((scanned < times ? FrontRoute.private : .public_scan).rawValue),
+                "by_public_scan": Value(scanned),
                 "cases": .object(Dictionary(uniqueKeysWithValues: counts.map { place, count in
                     (place.rawValue, .object(["right": Value(count.right), "times": Value(count.times)]))
                 })),
@@ -196,8 +197,8 @@ extension Commander {
     }
 
     /// Asks every 100 ms, for three seconds unless `seconds` says otherwise, until the call names the expected app and no
-    /// other. After a switch it can name the app before it, or both. An app that ends meanwhile can make the call raise, so
-    /// the call has failed only when it raises to the end.
+    /// other. After a switch it can name the app before it, or both. An app that ends meanwhile can make the call raise
+    /// or give nothing, so the call has failed only when it does so to the end, or when it is not there at all.
     private func ask(for expected: String, by route: FrontRoute, since: ContinuousClock.Instant, seconds: Int = 3) async throws -> Asked {
         let end = ContinuousClock.now + .seconds(seconds)
         var asked = Asked()
@@ -206,7 +207,7 @@ extension Commander {
             asked.polls += 1
             do {
                 asked.last = try frontApps(by: route)
-            } catch where !isLast && error.status == .probe_raised {
+            } catch where !isLast && error.status != .probe_missing {
                 asked.last = []
             }
             if asked.last == [expected] {
@@ -225,7 +226,7 @@ extension Commander {
         case .private:
             guard let client = try read("accessibilityInterface", of: XCUIDevice.shared).get(),
                   let front = try read("activeForegroundApplications", of: client).get() as? [AnyObject] else {
-                throw Answer(status: .probe_missing, detail: "activeForegroundApplications")
+                throw Answer(status: .no_call_found, detail: "nothing:activeForegroundApplications")
             }
             var ids: [String] = []
             for app in front { ids.append(try read("bundleID", of: app).get() as? String ?? "") }

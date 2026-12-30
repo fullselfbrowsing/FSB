@@ -84,7 +84,7 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'bytes', 'cases', 'connect_ms', 'count', 'dials', 'durations_ms', 'encoded_ms', 'expected_link_found', 'ids', 'interruption_handler_off',
+  'by_public_scan', 'bytes', 'cases', 'connect_ms', 'count', 'dials', 'durations_ms', 'encoded_ms', 'expected_link_found', 'ids', 'interruption_handler_off',
   'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'make_ms', 'matches', 'max_depth', 'max_depth_seen',
   'max_ms', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before', 'open_ms', 'opened', 'polls', 'projected_tokens_estimate',
   'reconnects', 'refused', 'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'session_identifier_present',

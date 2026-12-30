@@ -246,7 +246,7 @@ Every name below is in `COMMANDS` in `spike/harness/rows.mjs`. "Sim" says what t
 
 A press that could not be made is no press that missed. When the app of the target leaves the front in the middle of an `act_series`, or its proof cannot be read any more, the series ends with status `error` and detail `interrupted`. When XCTest finds an issue in it, the detail is `xct_issue:<type>`. Such a line holds no `landed` and neither passes nor fails S7.
 
-A switch that did not come about is no wrong answer about the front app. `switch_series` makes it again, three times in all, and then ends with status `error` and detail `not_made:<case>`. Such a line holds no `right` and neither passes nor fails S16.
+A switch that did not come about is no wrong answer about the front app. `switch_series` makes it again, three times in all, and then ends with status `error` and detail `not_made:<case>`. Such a line holds no `right` and neither passes nor fails S16. A switch at which the private call raises or gives nothing for three seconds is asked by the public scan, and the next one by the private call again: `by_public_scan` counts them, and `detail` says what the call did. `route` is `public_scan` only when the private call answered at no switch.
 
 A page that Safari never fetched says nothing about its tree. When `web_content` on `safari` comes back with the detail `no_heading` and nobody asked the page server for `/a` since the step was sent, the harness writes the line as status `error`, detail `page_not_fetched`. With a request it stays a value, because content that is missing from the tree is an answer to S5.
 
