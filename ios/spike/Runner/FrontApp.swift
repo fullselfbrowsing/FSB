@@ -121,6 +121,8 @@ extension Commander {
     func launchApp(_ key: String, isPrivate: Bool) async throws -> Answer {
         let named = try named(key)
         guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
+        // While the private call still names another app, its next answer proves nothing about this launch.
+        if let asked = try? await ask(for: fixtureID, by: .private, since: .now), !asked.isRight { throw Answer.failed("not_in_front") }
         let earlier = named.app.state
         let began = ContinuousClock.now
         var trouble: String?
