@@ -116,7 +116,8 @@ const typed = (field, script, method, more = {}) => {
   return {
     id: 7, cmd: 'type_cell', status: 'value',
     value: {
-      field, script, method, exact: true, got_length: 40, got_scalars: 40, got_checksum: expected, expected_checksum: expected, autocorrect_changed: false, paste_prompt: null, ms: 900,
+      field, script, method, exact: true, got_length: 40, got_scalars: 40, got_checksum: more.exact === false ? checksum('') : expected, expected_checksum: expected, autocorrect_changed: false,
+      paste_prompt: null, ms: 900,
       ...(script === 'marker' ? { marker: MARKER } : {}), ...more,
     },
   };
@@ -140,6 +141,12 @@ test('M7 fails when the runner types another text than typing.mjs holds, or does
   assert.match(shortfallOf(typed('plain', 'korean', 'paste', { expected_checksum: checksum('x') })), /the checksum of typing\.mjs/);
   assert.match(shortfallOf(typed('secure', 'marker', 'xctest_text', { expected_checksum: checksum(markerText('00000000')) })), /the checksum of typing\.mjs/);
   for (const exact of [undefined, null, 1]) assert.match(shortfallOf(typed('plain', 'korean', 'paste', { exact })), /the checksum of typing\.mjs/);
+});
+
+test('M7 fails on a cell that contradicts itself', () => {
+  assert.equal(shortfallOf(typed('secure', 'korean', 'xctest_text', { exact: false })), null, 'a text that did not arrive is an answer');
+  assert.match(shortfallOf(typed('secure', 'ascii', 'xctest_text', { got_length: 0, got_checksum: checksum('') })), /its own checksums/, 'exact, although nothing arrived');
+  assert.match(shortfallOf(typed('secure', 'korean', 'paste', { exact: false, got_checksum: checksum(SCRIPTS.korean) })), /its own checksums/, 'not exact, although it arrived');
 });
 
 test('M7 holds a typing run to its cells, its order and its closing line', () => {

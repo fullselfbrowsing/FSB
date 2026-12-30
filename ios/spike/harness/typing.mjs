@@ -18,6 +18,12 @@ export const markerText = (marker) => `FSBSPIKEMARK${marker}`;
 /** The first 16 hex digits of the SHA-256 of a text in UTF-8. The fixture shows the same for what a field received. */
 export const checksum = (text) => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16);
 
+/** Whether the checksums that a cell gives are those of its text by our own count, and `exact` says the same as they do. */
+export function textFits({ script, marker, exact, got_checksum: got, expected_checksum: wanted }) {
+  const text = script === 'marker' ? markerText(marker) : SCRIPTS[script];
+  return text !== undefined && typeof got === 'string' && wanted === checksum(text) && exact === (got === wanted);
+}
+
 /** The window of S8 by the minutes since the last restart. The fault is reported to hide for a while after one. */
 export function windowOf(minutes) {
   if (minutes === null || minutes === undefined) return 'unknown';

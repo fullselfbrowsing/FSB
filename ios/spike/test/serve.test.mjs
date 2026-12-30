@@ -12,6 +12,7 @@ import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harnes
 import { APPLE_APPS, APP_KEYS, COMMANDS } from '../harness/rows.mjs';
 import { DEFAULTS, pidFileOf, prepare, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
+import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
 import { optionsFor, pause, standInFor, startSitting, until } from './stand-in.mjs';
 
@@ -28,6 +29,9 @@ const missed = (more = {}) => ({ ...ICON, timeout_s: 1, ...more });
 const told = (lines) => lines.map((line) => [line.cmd, line.status, line.detail].filter(Boolean).join(' '));
 const labelsOf = (line) => Object.fromEntries(Object.keys(COUNTING_LABELS).map((field) => [field, line.evidence[field]]));
 const withCmd = (lines, cmd) => lines.filter((line) => line.cmd === cmd);
+
+/** A cell of S8 that arrived as it was typed. */
+const CELL = { field: 'plain', script: 'ascii', method: 'paste', exact: true, got_length: 40, got_scalars: 40, got_checksum: checksum(SCRIPTS.ascii), expected_checksum: checksum(SCRIPTS.ascii) };
 
 function withFolder(body) {
   const folder = mkdtempSync(join(tmpdir(), 'spike-serve-'));
@@ -81,7 +85,7 @@ test('a step ends with the line of its own command, and the next is sent only th
   const runner = await sitting.runner({
     answers: {
       async type_run({ id }, runner) {
-        for (let cell = 0; cell < 3; cell += 1) runner.send({ id, cmd: 'type_cell' });
+        for (let cell = 0; cell < 3; cell += 1) runner.send({ id, cmd: 'type_cell', value: CELL });
         await until(() => withCmd(sitting.lines(), 'type_cell').length === 3, 'three lines of cells');
         await pause(500);
         before = runner.names();
@@ -103,7 +107,7 @@ test('the time of a step counts from its last line', async (t) => {
     answers: {
       async type_run({ id }, runner) {
         for (let cell = 0; cell < 8; cell += 1) {
-          runner.send({ id, cmd: 'type_cell' });
+          runner.send({ id, cmd: 'type_cell', value: CELL });
           await pause(1000);
         }
         return {};
@@ -999,6 +1003,33 @@ test('a stable_key answer whose keys do not come from its inputs is written as a
       const sitting = await startSitting(inner, { script: [ICON, { cmd: 'stable_key', args: { row: 250 } }, { cmd: 'evidence' }] });
       const reply = value ? { value: { ...STABLE, ...value } } : { status: 'error', detail: 'row_not_found', value: { row: 250 } };
       await sitting.runner({ answers: { stable_key: reply } }).dial();
+      assert.equal(await sitting.code, 0);
+      assert.deepEqual(told(sitting.lines()), ['hello value', expected, 'evidence value']);
+    });
+  }
+});
+
+test('a typing cell whose word is not that of its checksums is written as an error', async (t) => {
+  const nothing = { got_length: 0, got_checksum: checksum('') };
+  const marker = checksum(markerText('0a1b2c3d'));
+  const mismatch = 'type_cell error checksum_mismatch';
+  const cases = {
+    'exact, and the checksums are the same': [{}, 'type_cell value'],
+    'not exact, and the checksums differ': [{ exact: false, ...nothing }, 'type_cell value'],
+    'the marker, with its own digits': [{ script: 'marker', marker: '0a1b2c3d', got_checksum: marker, expected_checksum: marker }, 'type_cell value'],
+    'exact, although nothing arrived': [nothing, mismatch],
+    'not exact, although the text arrived': [{ exact: false }, mismatch],
+    'exact, and the text is not the one of the script': [{ got_checksum: checksum('x'), expected_checksum: checksum('x') }, mismatch],
+    'the marker with the digits of another': [{ script: 'marker', marker: '00000000', got_checksum: marker, expected_checksum: marker }, mismatch],
+    'no word on whether it was exact': [{ exact: undefined }, mismatch],
+    'no script': [{ script: undefined }, mismatch],
+    'a cell that was not typed': [null, 'type_cell error no_keyboard'],
+  };
+  for (const [what, [value, expected]] of Object.entries(cases)) {
+    await t.test(what, async (inner) => {
+      const sitting = await startSitting(inner, { script: [ICON, { cmd: 'type_cell' }, { cmd: 'evidence' }] });
+      const reply = value ? { value: { ...CELL, ...value } } : { status: 'error', detail: 'no_keyboard', value: { field: 'plain', script: 'ascii', method: 'paste' } };
+      await sitting.runner({ answers: { type_cell: reply } }).dial();
       assert.equal(await sitting.code, 0);
       assert.deepEqual(told(sitting.lines()), ['hello value', expected, 'evidence value']);
     });

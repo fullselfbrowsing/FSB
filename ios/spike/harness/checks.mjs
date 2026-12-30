@@ -12,7 +12,7 @@ import { pinOf } from './cert.mjs';
 import { readResults, validateLine } from './results.mjs';
 import { APPLE_APPS, FIELDS } from './rows.mjs';
 import { GENERATED_FILE, prepare } from './run.mjs';
-import { SCRIPTS as TYPED, checksum, markerText } from './typing.mjs';
+import { SCRIPTS as TYPED, markerText, textFits } from './typing.mjs';
 import { startServer } from './wss.mjs';
 
 const ios = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -59,13 +59,7 @@ const MINIMUMS = [
   { cmd: 'multi_point_path', match: {}, holds: ({ zonesVisited }) => zonesVisited === 5, wants: 'a path through all five zones' },
   ...['fixture_webview', 'safari'].map((target) => ({ cmd: 'web_content', match: { target }, holds: ({ expected_link_found: isFound }) => isFound, wants: 'the link of the known page' })),
   { cmd: 'type_cell', match: { script: 'ascii', method: 'xctest_text' }, holds: ({ exact }) => exact, wants: 'the exact text' },
-  {
-    cmd: 'type_cell',
-    match: {},
-    holds: ({ exact, script, marker, got_checksum: got, expected_checksum: wanted }) => typeof exact === 'boolean' && typeof got === 'string'
-      && wanted === checksum(script === 'marker' ? markerText(marker) : TYPED[script]),
-    wants: 'the checksum of typing.mjs',
-  },
+  { cmd: 'type_cell', match: {}, holds: textFits, wants: 'the checksum of typing.mjs and an exact that agrees with its own checksums' },
   { cmd: 'switch_series', match: { times: 50 }, holds: ({ right, left_clean: isClean }) => right >= 45 && isClean, wants: '45 of 50 right and a clean screen' },
 ];
 

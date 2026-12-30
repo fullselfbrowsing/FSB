@@ -5,7 +5,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from './key.mjs';
 import { APP_KEYS, COMMANDS, FIELDS, GESTURES, KEYS, METHODS, ROWS } from './rows.mjs';
-import { SCRIPTS } from './typing.mjs';
+import { SCRIPTS, textFits } from './typing.mjs';
 
 const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
 
@@ -158,6 +158,12 @@ function keysFit({ same_key: isSame, key_before: before, key_after: after, input
   return fits(before, first) && fits(after, last) && isSame === (before === after);
 }
 
+/** The answers that we count again ourselves, and the detail of the error that takes the place of one that does not hold. */
+const COUNTED_AGAIN = {
+  stable_key: { holds: keysFit, detail: 'key_mismatch' },
+  type_cell: { holds: textFits, detail: 'checksum_mismatch' },
+};
+
 /**
  * Line for a runner's hello or answer. `row` and `part` come from the command when the script names none.
  * `labels` holds the five fields of the harness. What the runner says about them is dropped.
@@ -165,8 +171,8 @@ function keysFit({ same_key: isSame, key_before: before, key_after: after, input
 export function buildLine(message, { labels, row, part, source = 'socket' }) {
   const isHello = message.cmd === 'hello';
   const home = isHello ? { row: 'S1', part: 'start' } : Object.hasOwn(COMMANDS, message.cmd) ? COMMANDS[message.cmd] : null;
-  const isWrongKey = message.cmd === 'stable_key' && message.status === 'value' && !keysFit(message.value ?? {});
-  const { status, detail } = isWrongKey ? { status: 'error', detail: 'key_mismatch' } : message;
+  const again = message.status === 'value' && Object.hasOwn(COUNTED_AGAIN, message.cmd) ? COUNTED_AGAIN[message.cmd] : null;
+  const { status, detail } = again && !again.holds(message.value ?? {}) ? { status: 'error', detail: again.detail } : message;
   return {
     id: message.id ?? null,
     run: message.run,
