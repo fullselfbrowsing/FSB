@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render } from '../harness/render.mjs';
-import { appendResult, buildLine, buildMacLine } from '../harness/results.mjs';
+import { appendResult, buildLine, buildMacLine, median, percentile90 } from '../harness/results.mjs';
+import { APP_KEYS } from '../harness/rows.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const renderFile = fileURLToPath(new URL('../harness/render.mjs', import.meta.url));
@@ -222,4 +223,113 @@ test('a line that was cut short is left out, and the head of the table says how 
     assert.match(head, /2 lines of `second-a\.jsonl`/);
     assert.match(table(text).S7.answer, /landed 20/);
   });
+});
+
+/** Twenty reads: the median is 805 ms and the 90th percentile 880 ms. */
+const TWENTY = Array.from({ length: 20 }, (_, i) => (i === 19 ? 4000 : 710 + i * 10));
+const READ = { target: 'app:settings', mode: 'public', times: 20, durations_ms: TWENTY, node_count: 165, max_depth_seen: 14, bytes: 48213, projected_tokens_estimate: 643 };
+/** A read of the tree that counts, under the part of its target. */
+const read = (value = {}, more = {}, labels = COUNTING_LABELS) => {
+  const whole = { ...READ, ...value };
+  const part = whole.target.split(':')[1];
+  return buildLine(answer({ cmd: 'read_series', value: whole, ...more }), { labels, row: 'S4', part });
+};
+/** The part of the details that belongs to one row. */
+const detailsOf = (text, id) => text.split(`### ${id} (`)[1].split('\n### ')[0];
+/** The lines of a table in it, as lists of cells. */
+const cellsOf = (text) => text.split('\n').filter((line) => line.startsWith('| ')).map((line) => line.slice(2, -2).split(' | ').map((cell) => cell.trim()));
+
+test('S4 shows the median and the 90th percentile of the reads, one line for each app, call and depth', () => {
+  assert.equal(median(TWENTY), 805);
+  assert.equal(percentile90(TWENTY), 880);
+  const lines = [
+    read({}, { rseq: 4 }),
+    read({ mode: 'private' }, { rseq: 5 }),
+    read({ mode: 'private', max_depth: 4, durations_ms: [50, 70, 60], times: 3, node_count: 4 }, { rseq: 6 }),
+    read({ mode: 'private', max_depth: 12, durations_ms: [300], times: 1 }, { rseq: 7 }),
+    read({ target: 'app:mail', durations_ms: [90], times: 1 }, { rseq: 8 }),
+  ];
+  const text = render(lines);
+  const rows = cellsOf(detailsOf(text, 'S4'));
+  const settings = rows.filter(([app]) => app === 'settings');
+  assert.deepEqual(settings.map((cells) => cells.slice(1, 6)), [
+    ['public', 'all', '20', '805 ms', '880 ms'],
+    ['private', 'all', '20', '805 ms', '880 ms'],
+    ['private', '12', '1', '300 ms', '300 ms'],
+    ['private', '4', '3', '60 ms', '70 ms'],
+  ]);
+  // Mail was read by the public call only, and nobody read Photos.
+  assert.deepEqual(rows.filter(([app]) => app === 'mail').map((cells) => cells.slice(1, 4)), [
+    ['public', 'all', '1'], ['private', 'all', 'Not checked'], ['private', '12', 'Not checked'], ['private', '4', 'Not checked'],
+  ]);
+  assert.deepEqual(rows.filter(([app]) => app === 'photos').map((cells) => cells.slice(0, 2)), [['photos', 'Not checked']]);
+  for (const app of APP_KEYS) assert.ok(rows.some(([name]) => name === app), `no line for ${app}`);
+
+  const { answer: given } = table(text).S4;
+  assert.match(given, /settings: public median 805 ms, 90th percentile 880 ms/);
+  assert.match(given, /private median 805 ms/);
+  assert.match(given, /Not checked: messages, maps/);
+});
+
+test('the fixture screen of 600 rows has a block of its own', () => {
+  const text = detailsOf(render([read({ target: 'fixture:eager', mode: 'private', max_depth: 4 })]), 'S4');
+  const [apps, eager] = text.split('`fixture:eager`');
+  assert.ok(eager, 'there is no block');
+  assert.ok(!cellsOf(apps).some(([name]) => name === 'eager'), 'it stands among the apps');
+  assert.deepEqual(cellsOf(eager).filter(([name]) => name === 'eager').map((cells) => cells.slice(1, 5)), [
+    ['public', 'all', 'Not checked', ''], ['private', 'all', 'Not checked', ''], ['private', '12', 'Not checked', ''], ['private', '4', '20', '805 ms'],
+  ]);
+});
+
+test('the projected size is called an estimate wherever it stands', () => {
+  const text = render([read()]);
+  assert.match(table(text).S4.answer, /estimate[^;,]*643/);
+  const [head, , line] = detailsOf(text, 'S4').split('\n').filter((row) => row.startsWith('|'));
+  const place = head.split('|').findIndex((cell) => /estimate/.test(cell));
+  assert.equal(line.split('|')[place].trim(), '643');
+  assert.match(table(render([read({}, {}, { ...COUNTING_LABELS, cable: 'attached' })])).S4.otherWay, /estimate 643/);
+});
+
+test('a private read that is not there is an answer beside the public one', () => {
+  const missing = read({ mode: 'private' }, { rseq: 5, status: 'probe_missing', detail: 'snapshotWithParameters:error:', value: { target: 'app:settings', mode: 'private', times: 20 } });
+  const text = render([read({}, { rseq: 4 }), missing]);
+  assert.match(table(text).S4.answer, /public median 805 ms.*private probe missing/);
+  assert.match(detailsOf(text, 'S4'), /\| settings \| private \| all \| probe missing, snapshotWithParameters:error: \|/);
+});
+
+test('reads that do not count stand side by side by call and depth, and fill nothing', () => {
+  const labels = { ...COUNTING_LABELS, cable: 'attached' };
+  const { answer: given, otherWay } = table(render([read({}, {}, labels), read({ mode: 'private', max_depth: 4 }, { rseq: 5 }, labels)])).S4;
+  assert.equal(given, 'Not checked');
+  assert.match(otherWay, /mode public/);
+  assert.match(otherWay, /mode private.*max_depth 4/);
+});
+
+/** Ten screenshots of the screen with 600 rows. */
+const shots = (value = {}, more = {}) => buildLine(answer({
+  cmd: 'screenshot_cost',
+  value: { encoding: 'png', times: 10, screen: 'eager', durations_ms: [90, 100, 95], bytes: [217000, 217000, 217100], encoded_call: 'returned', encoded_ms: 92, ...value },
+  ...more,
+}), { labels: COUNTING_LABELS, row: 'S9', part: 'cost' });
+
+test('S9 shows the screenshot beside the public full read of the same screen', () => {
+  const eager = { target: 'fixture:eager', durations_ms: [3000, 3200, 3100] };
+  const both = table(render([read(eager), shots({}, { rseq: 5 }), shots({ encoding: 'jpeg', durations_ms: [60] }, { rseq: 6 })])).S9;
+  assert.match(both.answer, /png screenshot median 95 ms/);
+  assert.match(both.answer, /jpeg screenshot median 60 ms/);
+  assert.match(both.answer, /public full read median 3100 ms/);
+  assert.notEqual(both.evidence, '');
+  const lacking = {
+    'no read': [shots()],
+    'no screenshot': [read(eager)],
+    'a private read': [read({ ...eager, mode: 'private' }), shots({}, { rseq: 5 })],
+    'a read of another screen': [read({ ...eager, target: 'fixture:recycled' }), shots({}, { rseq: 5 })],
+    'a read on the simulator': [buildLine(answer({ cmd: 'read_series', value: { ...READ, ...eager }, evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS }), shots({}, { rseq: 5 })],
+  };
+  for (const [what, lines] of Object.entries(lacking)) {
+    const row = table(render(lines)).S9;
+    assert.equal(row.answer, 'Not checked', what);
+    assert.equal(row.evidence, '', what);
+  }
+  assert.match(detailsOf(render([shots()]), 'S9'), /- cost: png screenshot median 95 ms/, 'what was measured is lost');
 });

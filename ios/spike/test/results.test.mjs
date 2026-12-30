@@ -214,6 +214,37 @@ test('validateLine rejects a string under a key that holds none, and a sentence 
   rejected(changed(countingLine(), 'value.target', 'Hello from the owner'), 'a sentence');
 });
 
+test('a line with a key named label, title or text is rejected, however deep it stands', () => {
+  for (const name of ['label', 'title', 'text']) {
+    for (const held of ['Inbox', 'inbox', 7, true, null, []]) {
+      const places = [{ [name]: held }, { times: { [name]: held } }, { durations_ms: [{ [name]: held }] }, { times: [[{ times: { [name]: held } }]] }];
+      for (const value of places) rejected(changed(countingLine(), 'value', { ...countingLine().value, ...value }), JSON.stringify(value));
+    }
+  }
+});
+
+/** What a runner that reads other apps can meet: words on a screen, a name, a number to call and the id of an app. */
+const OF_ANOTHER_APP = ['General', 'Meeting at five', 'Mom', 'someone@example.com', '+15551234567', 'com.apple.Preferences', 'com.example.bank', 'https://example.com/', '\ud83d\ude00'];
+
+test('no key of value takes what the screen of another app says, or its bundle id', () => {
+  for (const key of ALLOWED_FIELDS) {
+    for (const text of OF_ANOTHER_APP) {
+      for (const held of [text, [text], { [key]: text }]) rejected(changed(countingLine(), 'value', { [key]: held }), `${key}: ${JSON.stringify(held)}`);
+    }
+  }
+});
+
+test('text from a closed list is one of its words', () => {
+  const lists = {
+    encoding: ['png', 'jpeg'],
+    encoded_call: ['missing', 'raised', 'nothing', 'returned'],
+  };
+  for (const [key, words] of Object.entries(lists)) {
+    for (const word of words) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+    for (const word of ['general', 'inbox', '', `${words[0]}s`, `${words[0]}\n`, words[0].toUpperCase()]) rejected(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+  }
+});
+
 test('text under value is a name, whatever else has no space in it', () => {
   for (const name of ['uikit_button', 'fixture:tap', 'app:owner_swiftui', 'public']) accepted(changed(countingLine(), 'value.target', name), name);
   for (const text of ['someone@example.com', '+15551234567', '/Users/somebody/Library/x', 'com.example.bank', 'AB12CD34' + 'EF.com.example',
