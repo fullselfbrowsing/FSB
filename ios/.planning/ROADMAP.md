@@ -66,7 +66,7 @@ Rules that hold in every phase:
 **Plans**: 12 plans, one after the other (01 to 07 need only the Mac; 08 to 12 need the owner and the iPhone)
 
 - [x] 01-01-PLAN.md - Harness, renderer, import ban and the hand-written project
-- [ ] 01-02-PLAN.md - The script engine and the first command and tap, end to end on the simulator
+- [x] 01-02-PLAN.md - The script engine and the first command and tap, end to end on the simulator
 - [ ] 01-03-PLAN.md - Reads, web content, stable keys and the front app
 - [ ] 01-04-PLAN.md - Gestures, keys and typing
 - [ ] 01-05-PLAN.md - Approvals, system surfaces, the session and the locked phone
