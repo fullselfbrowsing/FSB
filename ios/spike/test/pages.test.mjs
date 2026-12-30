@@ -23,20 +23,19 @@ async function withPages(body) {
   }
 }
 
-test('each page has its heading and one link, to the other page', () => withPages(async ({ port }) => {
-  const pages = [['/a', 'Spike page A', '/b', 'Spike link B'], ['/b', 'Spike page B', '/a', 'Spike link A']];
-  for (const [path, heading, to, link] of pages) {
-    const { status, headers, body } = await ask(port, path);
-    assert.equal(status, 200);
-    assert.match(headers['content-type'], /^text\/html; charset=utf-8$/);
-    assert.deepEqual([...body.matchAll(/<h1>([^<]*)<\/h1>/g)].map(([, text]) => text), [heading]);
-    assert.deepEqual([...body.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map(([, ...found]) => found), [[to, link]]);
-    assert.equal((await ask(port, path)).body, body, 'the page is not the same every time');
-    assert.doesNotMatch(body, /<script|src=|https?:/, 'the page loads something');
-  }
+test('each page has its heading and one link, to the other page, and no link asks for anything', () => withPages(async ({ port }) => {
+  const { status, headers, body } = await ask(port, '/a');
+  assert.equal(status, 200);
+  assert.match(headers['content-type'], /^text\/html; charset=utf-8$/);
+  const pages = [...body.matchAll(/<section id="(\w)"><h1>([^<]*)<\/h1><p><a href="([^"]*)">([^<]*)<\/a><\/p><\/section>/g)].map(([, ...found]) => found);
+  // A page that comes late would make a tap on the link that landed look like one that missed.
+  assert.deepEqual(pages, [['b', 'Spike page B', '#a', 'Spike link A'], ['a', 'Spike page A', '#b', 'Spike link B']]);
+  assert.equal(body.match(/href=/g).length, 2);
+  assert.equal((await ask(port, '/a')).body, body, 'the page is not the same every time');
+  assert.doesNotMatch(body, /<script|src=|https?:/, 'the page loads something');
 }));
 
-test('the server counts how often the first page was asked for', () => withPages(async (pages) => {
+test('the server counts how often the pages were asked for', () => withPages(async (pages) => {
   assert.equal(pages.visits, 0);
   for (const [path, more] of [['/b'], ['/c'], ['/a', { method: 'POST' }]]) await ask(pages.port, path, more);
   assert.equal(pages.visits, 0, 'something else counted');
@@ -46,7 +45,7 @@ test('the server counts how often the first page was asked for', () => withPages
 }));
 
 test('any other path is 404', () => withPages(async ({ port }) => {
-  for (const path of ['/', '/c', '/A', '/a/', '/a?b', '/a/../b', '/favicon.ico', '//a', '/%61']) {
+  for (const path of ['/', '/b', '/c', '/A', '/a/', '/a?b', '/a/../b', '/favicon.ico', '//a', '/%61']) {
     const { status, body } = await ask(port, path);
     assert.equal(status, 404, path);
     assert.ok(!body.includes(path) || path === '/', `the answer repeats ${path}`);
