@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
 import { APPLE_APPS, APP_KEYS, COMMANDS } from '../harness/rows.mjs';
-import { DEFAULTS, pidFileOf, serve, stop } from '../harness/run.mjs';
+import { DEFAULTS, pidFileOf, prepare, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
 import { optionsFor, pause, standInFor, startSitting, until } from './stand-in.mjs';
@@ -1006,6 +1006,61 @@ test('serve shows the two pages on the same address while it runs, on any free p
   await sitting.runner().dial();
   assert.equal(await sitting.code, 0);
   await assert.rejects(fetch(`${address}/a`), 'the pages are still there');
+});
+
+test('the flag --pages-port 0 takes a free port, and serve prints it', async (t) => {
+  await withFolder(async (folder) => {
+    const { script, results, state } = optionsFor({ folder, script: [{ ...XCODE, install_method: 'xcodebuild' }], sitting: 'rehearsal' });
+    const args = ['serve', '--script', script, '--results', results, '--sitting', 'rehearsal', '--state', state, '--port', '0', '--pages-port', '0'];
+    const child = spawn(process.execPath, [runFile, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const ended = once(child, 'exit');
+    t.after(() => child.kill('SIGKILL'));
+    let printed = '';
+    child.stdout.on('data', (text) => {
+      printed += text;
+    });
+    const [, address, port] = await until(() => /^pages on (http:\/\/127\.0\.0\.1:(\d+)\/a)$/m.exec(printed), 'the address of the pages');
+    assert.notEqual(port, '18080', 'the flag was not taken');
+    assert.match(await (await fetch(address)).text(), /Spike page A/);
+    child.kill('SIGTERM');
+    assert.deepEqual(await ended, [1, null]);
+  });
+});
+
+test('the pages stand where the runner was told to look, unless serve is told another port', async (t) => {
+  await withFolder(async (folder) => {
+    const free = createServer().listen(0, '127.0.0.1');
+    await once(free, 'listening');
+    const { port: pagesPort } = free.address();
+    await new Promise((resolve) => free.close(resolve));
+    const state = join(folder, 'identity');
+    prepare({ host: '127.0.0.1', port: 18443, pagesPort, state, out: join(folder, 'out') });
+    const sitting = await startSitting(t, { script: [{ tell: 'tap_icon' }], state, pagesPort: undefined });
+    assert.equal(await sitting.code, 0);
+    assert.ok(sitting.printed.includes(`pages on http://127.0.0.1:${pagesPort}/a`), sitting.printed.join(' / '));
+  });
+});
+
+test('a page that Safari never asked for is no answer about its tree', async (t) => {
+  const unseen = { detail: 'no_heading', value: { target: 'safari', web_views: 3, links: 0, text_fields: 0, static_texts: 0, web_content_present: false, expected_link_found: false } };
+  const step = (target) => ({ cmd: 'web_content', args: { target }, row: 'S5', part: target });
+  const sitting = await startSitting(t, { script: [ICON, step('safari'), step('safari'), step('fixture_webview'), { cmd: 'evidence' }] });
+  const address = sitting.printed.map((text) => /^pages on (.*)$/.exec(text)?.[1]).find(Boolean);
+  let asked = 0;
+  await sitting.runner({
+    answers: {
+      async web_content({ args: { target } }) {
+        asked += 1;
+        // The first time the page never comes. The second time Safari has it, and its tree does not.
+        if (asked === 2) await fetch(address);
+        return { ...unseen, value: { ...unseen.value, target } };
+      },
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  const lines = withCmd(sitting.lines(), 'web_content');
+  assert.deepEqual(told(lines), ['web_content error page_not_fetched', 'web_content value no_heading', 'web_content value no_heading']);
+  assert.deepEqual(lines.map(({ part }) => part), ['safari', 'safari', 'fixture_webview']);
 });
 
 test('a port that is taken for the pages ends serve before a runner can come', async (t) => {

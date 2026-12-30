@@ -11,16 +11,20 @@ const page = (name, other) => `<!doctype html>
 
 const PAGES = new Map([['/a', page('A', 'B')], ['/b', page('B', 'A')]]);
 
-/** Serves the pages on one address. Gives the port, any free one for 0, and `stop`. */
+/** Serves the pages on one address. Gives the port, any free one for 0, how often `/a` was asked for, and `stop`. */
 export async function startPages({ host, port }) {
   checkAddress(host, port);
+  let visits = 0;
   const server = createServer((request, response) => {
     request.resume();
     const body = PAGES.get(request.url);
     const plain = { 'content-type': 'text/plain; charset=utf-8' };
     if (request.method !== 'GET') response.writeHead(405, { ...plain, allow: 'GET' }).end('Only GET\n');
     else if (body === undefined) response.writeHead(404, plain).end('No such page\n');
-    else response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(body);
+    else {
+      if (request.url === '/a') visits += 1;
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(body);
+    }
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -29,6 +33,9 @@ export async function startPages({ host, port }) {
   return {
     host,
     port: server.address().port,
+    get visits() {
+      return visits;
+    },
     stop: () => new Promise((resolve) => {
       server.close(resolve);
       server.closeAllConnections();

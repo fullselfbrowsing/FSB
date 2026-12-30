@@ -2,7 +2,7 @@
 //   node spike/harness/run.mjs prepare --host <address of this Mac> [--port 18443] [--pages-port 18080] [--out <folder>]
 //     [--state <folder>]
 //   node spike/harness/run.mjs serve --script <file> --results <file> --sitting <name> [--install-method <name>]
-//     [--build-variant default] [--bind 127.0.0.1] [--port 18443] [--pages-port 18080] [--state <folder>]
+//     [--build-variant default] [--bind 127.0.0.1] [--port 18443] [--pages-port <that of prepare>] [--state <folder>]
 //   node spike/harness/run.mjs stop
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
@@ -238,6 +238,7 @@ class Sitting {
   constructor({ script, results, deviceRoot, isRehearsal, flags, lostAfterMs, returnAfterMs, say, print, signal }) {
     Object.assign(this, { script, results, deviceRoot, isRehearsal, flags, lostAfterMs, returnAfterMs, say, print, signal });
     this.server = null;
+    this.pages = null;
     this.openedAt = null;
     /** The lines of the results file, and those that the disk has not taken yet. */
     this.lines = soundLines(results);
@@ -359,7 +360,7 @@ class Sitting {
 
   async command(step) {
     this.lastId += 1;
-    const home = { cmd: step.cmd, row: step.row ?? COMMANDS[step.cmd].row, part: step.part ?? COMMANDS[step.cmd].part };
+    const home = { cmd: step.cmd, row: step.row ?? COMMANDS[step.cmd].row, part: step.part ?? COMMANDS[step.cmd].part, visits: this.pages.visits };
     const current = { id: this.lastId, home, args: argsOf(step), runner: null, sentAt: null, heardAt: null, answer: null };
     this.step = current;
     try {
@@ -582,13 +583,22 @@ class Sitting {
   /** Writes a line of a runner whose start is written, and ends the step in hand when it is its answer. */
   take(message, runner) {
     if (this.isRepeated(message)) return;
-    const written = this.write(message, runner, this.homes.get(`${runner.run} ${message.id}`));
+    const home = this.homes.get(`${runner.run} ${message.id}`);
+    const written = this.write(this.isPageLost(message, home) ? { ...message, status: 'error', detail: 'page_not_fetched' } : message, runner, home);
     if (message.cmd === 'stop' && written.status === 'value') runner.hasStopped = true;
     if (this.step?.id === message.id && this.step.runner === runner) {
       this.step.heardAt = Date.now();
       if (message.cmd === this.step.home.cmd) this.step.answer = written;
       this.wake();
     }
+  }
+
+  /**
+   * Whether Safari never asked for the page that the runner did not find in its tree. The runner cannot tell this from a
+   * page whose content is missing there, which is an answer to S5.
+   */
+  isPageLost({ cmd, status, detail, value }, home) {
+    return cmd === 'web_content' && status === 'value' && detail === 'no_heading' && value?.target === 'safari' && home?.visits === this.pages.visits;
   }
 
   /** Whether a line is here already. After a drop the runner sends again what may not have arrived. */
@@ -664,11 +674,11 @@ const say = (sentence, { signal }) => new Promise((resolve, reject) => {
   execFile('/usr/bin/say', [sentence], { timeout: 20_000, signal }, (error) => (error ? reject(error) : resolve()));
 });
 
-/** The folder that `prepare` filled. */
+/** The folder that `prepare` filled. `pagesPort` is where the runner looks for the pages. */
 function readIdentity(state) {
-  const [key, cert, token] = ['key.pem', 'cert.pem', 'token'].map((name) => readText(join(state, name)));
-  if (!key || !cert || !token) throw new UsageError(`${state} holds no identity: run prepare first`);
-  return { key, cert, token: token.trim() };
+  const [key, cert, token, prepared] = ['key.pem', 'cert.pem', 'token', 'prepare.json'].map((name) => readText(join(state, name)));
+  if (!key || !cert || !token || !prepared) throw new UsageError(`${state} holds no identity: run prepare first`);
+  return { key, cert, token: token.trim(), pagesPort: JSON.parse(prepared).pages_port };
 }
 
 function readScript(file) {
@@ -694,7 +704,7 @@ export async function serve({
   buildVariant = 'default',
   bind = '127.0.0.1',
   port = 18443,
-  pagesPort = PAGES_PORT,
+  pagesPort: wantedPagesPort,
   state = IDENTITY,
   say: speak = say,
   print = (text) => process.stdout.write(`${text}\n`),
@@ -713,8 +723,9 @@ export async function serve({
   const isDevice = isDeviceFile(results, { deviceRoot });
   if (isRehearsal && isDevice) throw new UsageError('the results of a rehearsal may not lie among the device results');
   if (!isRehearsal && !isDevice) throw new UsageError('the results of a sitting must lie in spike/results/');
+  const { pagesPort: preparedPagesPort, ...identity } = readIdentity(state);
+  const pagesPort = wantedPagesPort ?? preparedPagesPort;
   orUsageError(() => checkAddresses(bind, port, pagesPort));
-  const identity = readIdentity(state);
   const script = readScript(file);
   checkScript(script, { installMethod });
 
@@ -743,7 +754,7 @@ export async function serve({
     await pages.stop();
     throw error;
   });
-  sitting.server = server;
+  Object.assign(sitting, { server, pages });
   sitting.openedAt = Date.now();
 
   const pids = pidFile ?? pidFileOf(name);
@@ -810,8 +821,8 @@ const VERBS = {
   },
   serve: {
     options: { script: text, results: text, sitting: text, 'install-method': text, 'build-variant': text, bind: text, port: text, 'pages-port': text, state: text },
-    run: ({ 'install-method': installMethod, 'build-variant': buildVariant, port = '18443', 'pages-port': pages = `${PAGES_PORT}`, ...flags }) => (
-      serve({ ...flags, installMethod, buildVariant, port: Number(port), pagesPort: Number(pages) })
+    run: ({ 'install-method': installMethod, 'build-variant': buildVariant, port = '18443', 'pages-port': pages, ...flags }) => (
+      serve({ ...flags, installMethod, buildVariant, port: Number(port), pagesPort: pages && Number(pages) })
     ),
   },
   stop: {

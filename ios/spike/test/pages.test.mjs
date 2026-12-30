@@ -36,6 +36,15 @@ test('each page has its heading and one link, to the other page', () => withPage
   }
 }));
 
+test('the server counts how often the first page was asked for', () => withPages(async (pages) => {
+  assert.equal(pages.visits, 0);
+  for (const [path, more] of [['/b'], ['/c'], ['/a', { method: 'POST' }]]) await ask(pages.port, path, more);
+  assert.equal(pages.visits, 0, 'something else counted');
+  await ask(pages.port, '/a');
+  await ask(pages.port, '/a');
+  assert.equal(pages.visits, 2);
+}));
+
 test('any other path is 404', () => withPages(async ({ port }) => {
   for (const path of ['/', '/c', '/A', '/a/', '/a?b', '/a/../b', '/favicon.ico', '//a', '/%61']) {
     const { status, body } = await ask(port, path);

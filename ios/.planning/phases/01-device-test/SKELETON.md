@@ -75,7 +75,7 @@ No line may hold a field outside the allowed list in `spike/harness/results.mjs`
 
 ## The script engine
 
-`spike/harness/run.mjs serve` runs one script: a JSON array of steps, each `{"cmd": ...}`, `{"wait": "hello", ...}`, `{"tell": "<key>"}`, `{"mac": "<verb>", ...}`, `{"guard": ...}` or `{"goto": "<label>"}`. Flags: `--script`, `--results`, `--sitting`, `--install-method`, `--build-variant` (default `default`), `--bind`, `--port`, `--pages-port`, `--state`, `--from <label>`. It writes `../.context/ios/spike/harness.pid` itself (the rehearsal writes its own under `../.context/tmp/ios/`) and deletes it on exit. `run.mjs stop` reads that file, signals the process only when `ps -o command= -p <pid>` holds `run.mjs serve`, and deletes the file. Nothing else stops a harness, and nothing is ever stopped by name.
+`spike/harness/run.mjs serve` runs one script: a JSON array of steps, each `{"cmd": ...}`, `{"wait": "hello", ...}`, `{"tell": "<key>"}`, `{"mac": "<verb>", ...}`, `{"guard": ...}` or `{"goto": "<label>"}`. Flags: `--script`, `--results`, `--sitting`, `--install-method`, `--build-variant` (default `default`), `--bind`, `--port`, `--pages-port`, `--state`, `--from <label>`. Without `--pages-port` the pages stand on the port that `prepare` was told, because the runner looks for them there. It writes `../.context/ios/spike/harness.pid` itself (the rehearsal writes its own under `../.context/tmp/ios/`) and deletes it on exit. `run.mjs stop` reads that file, signals the process only when `ps -o command= -p <pid>` holds `run.mjs serve`, and deletes the file. Nothing else stops a harness, and nothing is ever stopped by name.
 
 | Step | Keys | What it does |
 |---|---|---|
@@ -247,6 +247,8 @@ Every name below is in `COMMANDS` in `spike/harness/rows.mjs`. "Sim" says what t
 A press that could not be made is no press that missed. When the app of the target leaves the front in the middle of an `act_series`, or its proof cannot be read any more, the series ends with status `error` and detail `interrupted`. When XCTest finds an issue in it, the detail is `xct_issue:<type>`. Such a line holds no `landed` and neither passes nor fails S7.
 
 A switch that did not come about is no wrong answer about the front app. `switch_series` makes it again, three times in all, and then ends with status `error` and detail `not_made:<case>`. Such a line holds no `right` and neither passes nor fails S16.
+
+A page that Safari never fetched says nothing about its tree. When `web_content` on `safari` comes back with the detail `no_heading` and nobody asked the page server for `/a` since the step was sent, the harness writes the line as status `error`, detail `page_not_fetched`. With a request it stays a value, because content that is missing from the tree is an answer to S5.
 
 `activate()` waits more than five minutes for an app that is not installed, and nothing stops it. A command that opens an app of `set_apps` which is not running therefore asks the private launch call first, and ends with `error` within seconds when the app is not there. `launch_app` with route `public` measures `activate()` itself and has no such guard, so a script names only an app that is surely installed.
 
