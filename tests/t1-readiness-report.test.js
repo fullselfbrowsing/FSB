@@ -6,6 +6,8 @@
  * Run: node tests/t1-readiness-report.test.js
  */
 
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -22,6 +24,19 @@ function check(cond, msg) {
 
 function bySlug(rows, slug) {
   return rows.find(function(row) { return row && row.slug === slug; }) || null;
+}
+
+// The extension as it is, but for the worker's parts: those are copies a test may edit.
+function rootWithOwnParts() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-readiness-'));
+  const link = (rel) => fs.symlinkSync(path.join(REPO_ROOT, rel), path.join(root, rel));
+  fs.mkdirSync(path.join(root, 'extension'));
+  link('catalog');
+  for (const name of fs.readdirSync(path.join(REPO_ROOT, 'extension'))) {
+    if (name !== 'background') link('extension/' + name);
+  }
+  fs.cpSync(path.join(REPO_ROOT, 'extension', 'background'), path.join(root, 'extension', 'background'), { recursive: true });
+  return root;
 }
 
 (async function run() {
@@ -54,6 +69,23 @@ function bySlug(rows, slug) {
       && ['hackernews.list_top_stories', 'hackernews.get_item', 'hackernews.get_user']
         .every(slug => bySlug(stamped.rows, slug).executionStatus === 'unverified'),
     'only a matching Chrome runtime stamp verifies a read');
+  const root = rootWithOwnParts();
+  try {
+    const buildOf = (at) => metadata.buildReadVerification(at, catalog).build;
+    const before = buildOf(root);
+    check(before === buildOf(REPO_ROOT), 'the same files give the same runtime stamp');
+    const missed = fs.readdirSync(path.join(root, 'extension', 'background')).filter((name) => {
+      const part = path.join(root, 'extension', 'background', name);
+      const text = fs.readFileSync(part, 'utf8');
+      fs.writeFileSync(part, text + '// edited\n');
+      const same = buildOf(root) === before;
+      fs.writeFileSync(part, text);
+      return same;
+    });
+    check(missed.length === 0, "an edit to any of the worker's parts resets the runtime stamp" + (missed.length ? ', but not ' + missed.join(', ') : ''));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
   check(bySlug(stamped.rows, 'todoist.create_task').executionStatus === 'not-invocable'
       && bySlug(stamped.rows, 'netflix.search_titles').executionStatus === 'not-invocable',
     'guarded writes and denied origins are not invocable');

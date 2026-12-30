@@ -65,6 +65,10 @@ function runtimeBuild(root, catalogData) {
       files.push('extension/utils/' + name);
     }
   }
+  // The parts that background.js loads: the worker's code, whichever file it is in.
+  for (const name of readdirSync(join(root, 'extension/background'))) {
+    if (name.endsWith('.js')) files.push('extension/background/' + name);
+  }
   for (const name of readdirSync(join(root, 'extension/catalog/handlers'))) {
     if (name.endsWith('.js')) files.push('extension/catalog/handlers/' + name);
   }
