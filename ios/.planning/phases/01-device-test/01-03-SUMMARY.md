@@ -89,19 +89,19 @@ No phone was contacted, nothing was signed with a team, nothing was installed wi
 - **Completed:** 2026-12-30T10:33Z
 - **Tasks:** 3 of 3
 - **Files:** 10 created, 20 changed, all under `ios/`
-- **After the review:** twelve more commits the same day, see "What the review changed"
+- **After the review:** twelve more commits the same day, see "What the review changed", and two after a look at those twelve, see "What the second look changed"
 
 ## Checks on this Mac
 
-All of them ran again on the code as it is committed after the review.
+All of them ran again on the code as it is committed after the second look.
 
 | Check | Result | Time |
 |---|---|---|
 | M1 `node spike/check.mjs` | exit 0 | under 1 s |
-| M2 `node --test spike/test/*.test.mjs` | 208 passed, 0 failed, on this Mac's Node and on Node 20.20.2 | 84 s |
-| M3, M4, M5, M6 | ok | 1.5 s, 9.1 s, 6.8 s, under 0.1 s |
-| M7 `checks.mjs m7 --script rehearsal` | ok, 38 lines | 329 s |
-| M8 `checks.mjs m8` | ok | 137 s |
+| M2 `node --test spike/test/*.test.mjs` | 208 passed, 0 failed, on this Mac's Node and on Node 20.20.2 | about 83 s |
+| M3, M4, M5, M6 | ok | under 10 s each |
+| M7 `checks.mjs m7 --script rehearsal` | ok, 38 lines | about 305 s |
+| M8 `checks.mjs m8` | ok | about 130 s |
 | M9 `render.mjs --check` | exit 0 | under 1 s |
 
 ## What the simulator answered
@@ -112,34 +112,35 @@ From the last rehearsal. **None of it is evidence for a row.** It shows that the
 
 | Read | Reads | Times |
 |---|---|---|
-| public | 10 | 774 to 874 ms, 375,215 bytes, projected tokens (estimate) 6,006 |
-| private, whole | 5 | 770 to 854 ms, the same tree |
-| private, depth 12 | 5 | 744 to 814 ms, the same tree, because it is 9 deep |
-| private, depth 4 | 5 | 369 to 386 ms, 4 nodes |
+| public | 10 | 683 to 702 ms, 376,430 bytes, projected tokens (estimate) 6,006 |
+| private, whole | 5 | 687 to 693 ms, the same tree |
+| private, depth 12 | 5 | 687 to 708 ms, the same tree, because it is 9 deep |
+| private, depth 4 | 5 | 300 to 304 ms, 4 nodes |
 
-A screenshot of the same screen took about 68 ms as PNG and 89 ms as JPEG by the public call. The private call that lets the system encode the picture took 65 ms as PNG and 15 ms as JPEG. Settings, read from outside, has 165 to 176 nodes and took 60 to 260 ms.
+A screenshot of the same screen took about 57 ms as PNG and 74 ms as JPEG by the public call. The private call that lets the system encode the picture took 57 ms as PNG and 12 ms as JPEG. Settings, read from outside, has 165 to 176 nodes and took 49 to 260 ms.
 
 **S5.** The fixture's web view and Safari both show heading, link and texts in the tree, and the known link was found in both. Each page has three nested web-view nodes. Settings has none.
 
-**S6.** Row 250 has the key `cb48d25e31ef77e9` before and after the way to the end of the list and back, in 65 s. Rows 0 and 499 kept their keys too. The tree holds about 150 nodes, so the list does recycle.
+**S6.** Row 250 has the key `cb48d25e31ef77e9` before and after the way to the end of the list and back, in 71 s. Rows 0 and 499 kept their keys too. The tree holds about 150 nodes, so the list does recycle.
 
-**S16.** `switch_series` was right 50 of 50 by the private call, in 160 s. The slowest right answer came 813 ms after its switch, and the screen was left clean. Settings was the one app in front 797 ms after the private launch and 825 ms after `activate()`, while it was running already. `app_list_probe` counted 160 apps by a private call of Launch Services, five of the seven known ones among them. Whether a phone gives that list is open.
+**S16.** `switch_series` was right 50 of 50 by the private call, in 159 s. The slowest right answer came 841 ms after its switch, and the screen was left clean. Settings was the one app in front 797 ms after the private launch and 820 ms after `activate()`, while it was running already. `app_list_probe` counted 160 apps by a private call of Launch Services, five of the seven known ones among them. Whether a phone gives that list is open.
 
 | Ids | Made before in this process | Making the app objects | Scanning them |
 |---|---|---|---|
 | 50 | 17 | 69 ms | 0.04 ms |
-| 200 | 67 | 575 ms | 0.04 ms |
-| 500 | 267 | 3,202 ms | 0.11 ms |
+| 200 | 67 | 549 ms | 0.04 ms |
+| 500 | 267 | 3,097 ms | 0.10 ms |
 
 The cost of one object grows with the number made before: 500 took 2,518 ms as the first call of a process and 7,707 ms after 809 others. A second call with ids that XCTest had met cost a tenth, so the made-up ids are new at every call.
 
-### Five findings that matter for the phone
+### Six findings that matter for the phone
 
 1. **The public scan cannot pass S16.** With the private call broken on purpose, the series went over to the public scan and was right 10 times of 16. It was wrong every time for the app switcher, the system alert and the app that is in no list. SpringBoard says at any time that it is in the foreground, and the app under an alert or the switcher does too. At best the scan is right in 32 of 50 switches. If the private call is missing on the phone, S16 fails.
 2. **`activate()` hangs for an app that is not installed.** After 300 seconds it had still not come back, and nothing can stop it. The runner now asks the private launch call first, which fails within seconds.
 3. **After a private launch of an app that was running already, the public state is wrong.** Settings read `runningForeground` while the Home Screen was in front. One such case broke the first version of the `home` switch.
-4. **The private call names the old app, or both, for a while after a change.** It took up to 2.8 seconds after a private launch of Maps, and up to 0.9 seconds after the switches of the series. `front_app` gives up after three seconds.
+4. **The private call names the old app, or both, for a while after a change.** It took up to 3.4 seconds after the first start of Settings, 2.8 after a private launch of Maps, and up to 0.9 after the switches of the series. `front_app` gives up after three seconds.
 5. **An app that was just activated may not have the screen yet.** `activate()` returns before the state says foreground, and the state says so for about 0.8 seconds while the app before it still takes the presses. Before the fix, on a loaded Mac, 4 of 20 series ended as `not_in_front` and 5 lost their first press.
+6. **A prompt that nobody answers takes every press.** The location prompt of Maps stays when the fixture comes forward. The fixture then says that it is in the foreground and that its button can be touched, and no press lands. The private call names SpringBoard as long as the prompt is there. One open prompt costs a sitting all of S7 and S16, so the owner opens each app once beforehand.
 
 ## Task Commits
 
@@ -172,11 +173,22 @@ The review of the six commits named sixteen faults. Each was reproduced or confi
 | `586f19782` | No test noticed when M7 let fewer than 45 of 50 pass. One does |
 | `3fcdfe789` | No test held the plan's defaults for `times` and `row`. One does |
 
+## What the second look changed
+
+The twelve commits were read and run as new code. All sixteen faults are closed as they were reported. Two of the fixes had left a hole beside the fault, and both are proven by a run that fails without the change.
+
+| Commit | What was wrong, and what holds now |
+|---|---|
+| `d43ae787a` | `launch_app` still took an old answer for a launch: with a launch that does nothing and a private call that was four seconds behind, `opened` was true after 3 ms. Nothing is launched while the call names another app than the fixture, and the line is `error`, `not_in_front` |
+| `c0cc6e105` | With the prompt of another app over the fixture, `act_series` said `value` with `landed` 0 of 3, which fails S7. It presses nothing and ends as `other_alert_open`, or as `interrupted` when the alert comes in the middle. M8 goes through the first case |
+
+The four seconds were planted. The longest that the simulator needed was 3.4, and `launch_app` waits six. A private call that is further behind than the time between two steps would still be believed.
+
 ## Checks beyond the plan
 
 - **The fallback of `switch_series`.** The selector's name was broken in a scratch build. The line then said `route` `public_scan` with the missing name as its detail. Such a series would fail M7. With one planted silence of four seconds, one switch of 16 went to the public scan, `route` stayed `private` and `by_public_scan` was 1.
 - **A page that is not there.** With the page server closed, or accepting and never answering, the line was `error` with `page_not_fetched`, after 24 s.
-- **A launch that does nothing.** With the private launch call replaced by an empty one, `opened` was false three times of three.
+- **A launch that does nothing.** With the private launch call replaced by an empty one, `opened` was false three times of three, and later twelve times of twelve in turn with real launches of Safari and Settings, which were all true.
 - **The fixture closed and opened by hand.** The next read of `eager` still found 1,215 nodes.
 - **A loaded Mac.** At a load average between 110 and 355, 20 series of presses had no error and no missing press, and `switch_series` was right 8 of 8 twice.
 - **Refusals.** An app key outside the list, an id without a dot, an id that is a number or holds a space, a bundle id in place of a key, and an address as target were each `refused`. A key that was not set was `error`, `app_not_set`.
@@ -199,6 +211,11 @@ The review added five more:
 6. **The fallback of `switch_series`.** It is chosen anew at each switch, `by_public_scan` counts it, and `route` is `public_scan` only when the private call answered at no switch. This touches plans 07, 09 and 12.
 7. **`page_not_fetched`.** A page that nobody fetched is an `error`. This touches plan 06.
 8. **`launch_app` with route `private`.** A failure is an answer only for an app that was running already. `opened` is true when the private call names the app in front. This touches plans 09 and 12.
+
+The second look added two:
+
+9. **An old answer in `launch_app`.** Nothing is launched while the private call names another app than the fixture. This touches plans 09 and 12.
+10. **An alert over the fixture.** `act_series` answers `other_alert_open` and presses nothing. This touches plans 04, 05 and 08, whose texts now say so.
 
 ### Auto-fixed issues
 
@@ -225,8 +242,8 @@ The review added five more:
 
 ## Issues Encountered
 
-- Opening Maps on the simulator raises its location prompt, which then lies in SpringBoard's tree and makes `left_clean` false. The rehearsal does not open Maps.
-- Mail is not on the simulator, so the reads of `app:mail` could only be tried for their error. Of the ten apps only Settings, Maps and Safari were opened.
+- Opening Maps on the simulator raises its location prompt, which then lies in SpringBoard's tree, takes every press and makes `left_clean` false. The rehearsal does not open Maps. M8 does.
+- Mail is not on the simulator, so the reads of `app:mail` could only be tried for their error. Of the ten apps only Settings, Maps, Photos and Safari were opened.
 
 ## What the next plans need to know
 
@@ -234,7 +251,7 @@ The review added five more:
 
 - A new screen of the fixture is an entry in `screens` of `Commands.swift` and a case in `FixtureApp.swift`. It is then a target of `open_fixture`, `read_tree` and `read_series`, and gets its identifier `screen:<name>` by itself.
 - Each step of a sitting script that belongs to a row names `row` and `part`, also where `COMMANDS` has the same part. A test holds the rehearsal to it.
-- `Commander` has `named(key)`, `requireInstalled(_:)`, `show(_:)`, `bringFixtureForward()`, `isFixtureInFront()`, `until(...)`, `checkStop()`, `springboard` and `fixtureID`. `show(_:)` is `async` and comes back with the screen open and in front. A command that leaves the fixture goes back with `bringFixtureForward()` or `show(_:)`, and not with `activate()` alone.
+- `Commander` has `named(key)`, `requireInstalled(_:)`, `show(_:)`, `bringFixtureForward()`, `isFixtureInFront()`, `isAlertOpen`, `until(...)`, `checkStop()`, `springboard` and `fixtureID`. `show(_:)` is `async` and comes back with the screen open and in front. An alert can still lie over it, so a command that presses or types asks `isAlertOpen` first. A command that leaves the fixture goes back with `bringFixtureForward()` or `show(_:)`, and not with `activate()` alone.
 - Every test and check that starts `serve` passes port 0 for the pages. Without the flag `serve` takes the port that `prepare` was told, 18080 when it was told none.
 
 **Plan 05** can call `closeShareSheet()` in `FrontApp.swift`. It drags, waits, and throws `share_sheet_stays` after three tries. The sign-in alert is known by `example.com` in its label.
@@ -245,7 +262,7 @@ The review added five more:
 
 - `argsOf` in `run.mjs` adds Apple's seven ids to each `set_apps` step. What the step itself names wins, so `args_from` only has to put the owner's three into `args.apps`. They must be there before the harness keeps the apps for a later runner.
 - A dry run sees one more `set_apps` at each new `run` after the first.
-- Times on this Mac: `stable_key` 65 s, and 107 s for row 499, `switch_series` 160 s. The rehearsal gives them 300 s and 900 s.
+- Times on this Mac: `stable_key` 65 to 71 s, and 107 s for row 499, `switch_series` 160 s. The rehearsal gives them 300 s and 900 s.
 - Put `launch_app` with route `private` behind `switch_series` and behind every command that uses the public state, and name Settings in it. Put `probe_cost` last.
 - `set_apps` must come before `switch_series`, `front_app` with an app key, and each read of an app.
 
@@ -267,4 +284,4 @@ None.
 
 ## Self-Check: PASSED
 
-The ten created files are there, the six commits of the tasks and the twelve after the review are in the log, and the numbers above are from the results files of the last runs, where nothing else is said.
+The ten created files are there, the six commits of the tasks, the twelve after the review and the two after the second look are in the log, and the numbers above are from the results files of the last runs, where nothing else is said.
