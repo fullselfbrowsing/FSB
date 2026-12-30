@@ -1,6 +1,9 @@
 import SwiftUI
 import UIKit
 
+/// The banner of a message lies over this much of the top for some seconds, and takes what is pressed there.
+private let bannerHeight: CGFloat = 100
+
 /// What a hold, a swipe, a drag and a path of several points act on, each with a count of those that arrived (S7).
 struct GestureScreen: View {
     @State private var holds = 0
@@ -37,6 +40,7 @@ struct GestureScreen: View {
             PathCanvas().frame(width: 320, height: 300)
             Spacer()
         }
+        .padding(.top, bannerHeight)
     }
 
     private func block(_ name: String, width: CGFloat) -> some View {
@@ -58,6 +62,7 @@ struct BackScreen: View {
                     .navigationDestination(for: Int.self) { _ in Text("Nothing here") }
             }
         }
+        .padding(.top, bannerHeight)
     }
 }
 

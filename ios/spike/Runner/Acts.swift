@@ -333,11 +333,13 @@ extension Commander {
 
     /// Empties the fields of the open screen `fields`, puts the focus into one and waits until the keyboard has come up. When
     /// a field cannot be emptied or is not there, the screen is beyond repair, and every cell after this one would be lost
-    /// with it. A new start repairs it, once and before anything was typed.
+    /// with it. A new start repairs it, once and before anything was typed. An alert that came up meanwhile took the presses.
     func focus(_ field: FieldKind) async throws {
         do {
             try await giveFocus(to: field)
-        } catch let ending as Answer where ["not_cleared", "no_field"].contains(ending.detail) && !isAlertOpen {
+        } catch let ending as Answer {
+            if isAlertOpen { throw Answer.failed("other_alert_open") }
+            guard ["not_cleared", "no_field"].contains(ending.detail) else { throw ending }
             try await start("fields")
             try await giveFocus(to: field)
         }

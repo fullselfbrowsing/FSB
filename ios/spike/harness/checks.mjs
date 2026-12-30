@@ -300,10 +300,22 @@ async function endedSeries(id, send, heard) {
   }
 }
 
+/** The answer to a series of long presses while a message comes in every few seconds. Its banner takes what is pressed under it. */
+async function seriesUnderBanners(id, send, heard) {
+  const message = join(scratch, 'spike-message.json');
+  writeFileSync(message, JSON.stringify({ aps: { alert: { title: 'Someone', body: 'A message that is too long for one line of a banner, so that iOS shows it on two' } } }));
+  const series = send('act_series', { gesture: 'long_press', target: 'long_press_target', times: 10, route: 'private' });
+  return until(() => {
+    const found = heard.find((answer) => answer.id === series.id);
+    if (!found) simctl('push', id, 'com.apple.MobileSMS', message);
+    return found;
+  }, 'the answer to a series under banners', 2500);
+}
+
 /**
  * What no script can ask for: a connection that dies without a word, also under the answer to `stop`, a harness that
- * closes it, a port where nobody listens, a fixture that is ended in the middle of a series, the prompt of another app
- * over the fixture, and a line of the runner's own file that was cut short.
+ * closes it, a port where nobody listens, a fixture that is ended in the middle of a series, the banner of a message and
+ * the prompt of another app over the fixture, and a line of the runner's own file that was cut short.
  */
 async function tryFaults(id, port) {
   const heard = [];
@@ -350,6 +362,9 @@ async function tryFaults(id, port) {
     const { status, detail, value } = await endedSeries(id, send, heard);
     expect(detail === 'interrupted', `the fixture was ended in the middle of a series, which says ${status} ${detail ?? ''} ${JSON.stringify(value)}`);
 
+    const held = await seriesUnderBanners(id, send, heard);
+    expect(!shortfallOf(held), `messages came in during a series of long presses, which ${shortfallOf(held)}`);
+
     // Nobody answers the location prompt of Maps, so it takes every press that is meant for the fixture.
     const { maps } = APPLE_APPS;
     simctl('privacy', id, 'reset', 'location', maps);
@@ -360,6 +375,12 @@ async function tryFaults(id, port) {
     }
     const covered = await answerTo(send('act_series', { gesture: 'tap_element', target: 'uikit_button', times: 3, route: 'public' }));
     expect(covered.detail === 'other_alert_open', `a prompt lay over the fixture, and the series says ${covered.status} ${covered.detail ?? ''} ${JSON.stringify(covered.value)}`);
+
+    // A typing run waits a minute for somebody to answer it. It does not go through its cells under the prompt.
+    const typing = send('type_run', { methods: ['xctest_text'], marker: '0a1b2c3d' });
+    const closing = await until(() => heard.find((message) => message.id === typing.id && message.cmd === typing.cmd), 'the end of a typing run');
+    const cells = heard.filter((message) => message.id === typing.id).length - 1;
+    expect(closing.detail === 'other_alert_open' && cells === 0, `a prompt lay over the fixture, and the typing run says ${closing.status} ${closing.detail ?? ''} after ${cells} cells`);
 
     // The last answer goes into a dead connection too. The runner ends only when it has arrived.
     door.kill();
