@@ -67,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Fra startskjermen åpner en agent klokken, starter en nedtelling på ti minutter og går tilbake til startskjermen. Den oransje gløden og statusindikatoren fra FSB viser hvert trinn." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/nb/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/nb/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/nb/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/nb/android-demo-light.avif">
+    <img src="../docs/assets/nb/android-demo-still-light.webp" alt="Fra startskjermen åpner en agent klokken, starter en nedtelling på ti minutter og går tilbake til startskjermen. Den oransje gløden og statusindikatoren fra FSB viser hvert trinn." width="220">
   </picture>
 </p>
 

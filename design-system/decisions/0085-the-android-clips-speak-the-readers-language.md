@@ -5,7 +5,7 @@
 
 ## Context and problem statement
 
-The Android page, the root README and the Android guide exist in 14 languages, but the phone in their clips spoke English in all of them. Both clips were recorded from drawn pages, and the page behind the home screen one was not in the repository. The app had moved on as well: its setup shows the agents' logos now, and a way in without a computer. The owner asked for the clips in every language.
+The Android page, the root README and the Android guide exist in 15 languages, but the phone in their clips spoke English in all of them. Both clips were recorded from drawn pages, and the page behind the home screen one was not in the repository. The app had moved on as well: its setup shows the agents' logos now, and a way in without a computer. The owner asked for the clips in every language.
 
 ## Considered options
 
