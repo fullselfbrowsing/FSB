@@ -74,6 +74,6 @@
   { "cmd": "press_key", "args": { "key": "camera" }, "row": "S7", "part": "key_camera" },
   { "cmd": "press_key", "args": { "key": "home" }, "row": "S7", "part": "key_home" },
   { "cmd": "type_cell", "args": { "field": "secure", "script": "ascii", "method": "xctest_text" }, "row": "S8", "part": "early" },
-  { "cmd": "type_run", "args": { "marker": "5e1f0a37" }, "row": "S8", "part": "early", "timeout_s": 90 },
+  { "cmd": "type_run", "args": { "marker": "5e1f0a37" }, "row": "S8", "part": "early", "timeout_s": 120 },
   { "cmd": "stop" }
 ]

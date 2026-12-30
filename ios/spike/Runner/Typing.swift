@@ -93,6 +93,7 @@ extension Commander {
         var cells = 0
         func send(_ script: Script, _ field: FieldKind, _ method: TypingMethod, marker: String? = nil) async throws {
             try await checkStop()
+            try await waitForAnswer()
             var args: [String: Value] = ["field": .text(field.rawValue), "script": .text(script.rawValue), "method": .text(method.rawValue)]
             args["marker"] = marker.map(Value.text)
             _ = await answer(Request(id: id, cmd: CommandName.type_cell.rawValue, args: args))
@@ -108,6 +109,17 @@ extension Commander {
         }
         try await send(.marker, .secure, .xctest_text, marker: marker)
         return Answer(value: ["cells": Value(cells), "ms_per_method": .object(times)])
+    }
+
+    /// Waits a minute for the person at the phone to answer a prompt that lies over the screen. When nobody does, the run ends
+    /// there: nothing can be typed under it, and every cell that is left would be used up in seconds.
+    private func waitForAnswer() async throws {
+        let end = ContinuousClock.now + .seconds(60)
+        while isAlertOpen {
+            guard ContinuousClock.now < end else { throw Answer.failed("other_alert_open") }
+            try await checkStop()
+            try await Task.sleep(for: .seconds(1))
+        }
     }
 
     private func received(in field: FieldKind) -> Received? {

@@ -131,7 +131,8 @@ test('the rehearsal types every cell of S8 in one run, by all methods and with a
   const [{ args: { methods = METHODS, marker }, timeout_s: seconds }] = runs;
   assert.deepEqual(methods, METHODS);
   assert.match(marker, /^[0-9a-f]{8}$/);
-  assert.equal(seconds, 90);
+  // A minute in which somebody may answer a prompt, and the slowest cell.
+  assert.equal(seconds, 120);
 });
 
 const MARKER = '0a1b2c3d';
