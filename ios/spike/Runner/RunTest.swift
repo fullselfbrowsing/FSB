@@ -84,10 +84,8 @@ final class Commander {
             let command = try request.checked()
             args = command.args
             answer = try await perform(command.name, args, id: request.id)
-        } catch let ending as Answer {
-            answer = ending
         } catch {
-            answer = .failed(Line.detail(of: error))
+            answer = Answer(error)
         }
         let durationMs = milliseconds(ContinuousClock.now - began)
         Evidence.readRecording()

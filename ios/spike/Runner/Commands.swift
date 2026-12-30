@@ -218,6 +218,13 @@ struct Answer: Error, Sendable {
     }
 }
 
+extension Answer {
+    /// What ended a command, whether a command said it or a call of Apple's.
+    init(_ error: any Error) {
+        self = error as? Answer ?? .failed(Line.detail(of: error))
+    }
+}
+
 /// One line for the harness and the journal. `Journal` gives it its number.
 struct Line: Sendable {
     let id: Int?

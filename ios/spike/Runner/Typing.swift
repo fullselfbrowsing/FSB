@@ -124,8 +124,7 @@ extension Commander {
             element(of: field).typeText(text)
             return Delivery()
         case .private_text:
-            try typePrivately(text, isSecret: field == .secure)
-            return Delivery()
+            return try typePrivately(text, isSecret: field == .secure)
         case .paste:
             return paste(text, into: element(of: field))
         case .key_taps:
@@ -133,8 +132,9 @@ extension Commander {
         }
     }
 
-    /// The text as one event for the system, as XCTest makes it. A secret is marked, so that no log should hold it.
-    private func typePrivately(_ text: String, isSecret: Bool) throws {
+    /// The text as one event for the system, as XCTest makes it. A secret is marked, so that no log should hold it. A call
+    /// that is there and gives an error could not give the text, as XCTest's own call may, so that is no error of the cell.
+    private func typePrivately(_ text: String, isSecret: Bool) throws -> Delivery {
         let begin = try find("XCPointerEventPath", "initForTextInput")
         let add = try find("XCPointerEventPath", "typeText:atOffset:typingSpeed:shouldRedact:")
         var path: AnyObject?
@@ -145,7 +145,14 @@ extension Commander {
             guard let path else { return }
             unsafeBitCast(add.method, to: AddText.self)(path, add.selector, text as NSString, 0, 60, isSecret)
         }
-        try play(path, exception)
+        do {
+            try play(path, exception)
+            return Delivery()
+        } catch {
+            let ending = Answer(error)
+            guard ending.status == .error else { throw ending }
+            return Delivery(trouble: ending.detail)
+        }
     }
 
     /// Gives the text to this phone's pasteboard only, and not to the owner's other devices. The menu of a paste comes up
