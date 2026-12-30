@@ -2,7 +2,7 @@
 
 ## Title
 
-FSB v1.1.0
+FSB v1.2.0
 
 ## Summary
 
