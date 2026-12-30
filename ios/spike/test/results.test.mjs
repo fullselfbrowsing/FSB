@@ -21,7 +21,7 @@ import {
   readResults,
   validateLine,
 } from '../harness/results.mjs';
-import { COMMANDS, GESTURES, P_CHECKS, ROWS } from '../harness/rows.mjs';
+import { COMMANDS, GESTURES, KEYS, P_CHECKS, ROWS } from '../harness/rows.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const trackedResults = join(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -290,6 +290,16 @@ test('a series of presses holds counts and times, and the words of the closed li
     for (const word of words) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
     for (const word of ['pinch', 'general', 'Tap', '', `${words[0]}s`]) rejected(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
   }
+});
+
+test('a key and its proof are words of their lists, and a path holds counts', () => {
+  const lists = { key: KEYS, proof: ['field_length', 'previous_screen', 'springboard_front', 'front_app_changed', 'none'] };
+  for (const [key, words] of Object.entries(lists)) {
+    for (const word of words) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+    for (const word of ['a', 'escape', 'Home', '', `${words[0]}s`]) rejected(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+  }
+  accepted(changed(countingLine(), 'value', { points: 5, zonesVisited: 5 }), 'a path');
+  rejected(changed(countingLine(), 'value', { zonesVisited: 'five' }), 'a count in words');
 });
 
 test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {

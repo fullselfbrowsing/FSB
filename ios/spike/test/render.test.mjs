@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
 import { render } from '../harness/render.mjs';
 import { appendResult, buildLine, buildMacLine, median, percentile90 } from '../harness/results.mjs';
-import { APP_KEYS, GESTURES, ROWS, S7_BAR } from '../harness/rows.mjs';
+import { APP_KEYS, GESTURES, KEYS, ROWS, S7_BAR } from '../harness/rows.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const renderFile = fileURLToPath(new URL('../harness/render.mjs', import.meta.url));
@@ -538,4 +538,54 @@ test('a line under S7 that is no series is shown in plain values', () => {
   const text = render([other]);
   assert.match(table(text).S7.answer, /swipe: answered/);
   assert.match(detailsOf(text, 'S7'), /- swipe: answered/);
+});
+
+/** The answer to one press of a key, which counts. */
+const press = (key, value, more = {}) => buildLine(answer({
+  rseq: nextRseq(), cmd: 'press_key', value: { key, ...value }, ...more,
+}), { labels: COUNTING_LABELS, row: 'S7', part: key === 'lock' ? 'lock' : `key_${key}` });
+/** The line below S7's table for one part. */
+const partOf = (lines, part) => detailsOf(render(lines), 'S7').split('\n').find((line) => line.startsWith(`- ${part}: `))?.slice(part.length + 4);
+
+test('S7 has a cell for each key and for the path, and names what nobody took', () => {
+  const taken = [press('home', { landed: 1, proof: 'springboard_front' }), press('tab', { landed: 0, proof: 'field_length' })];
+  assert.match(partOf(taken, 'key_home'), /^landed, seen by springboard_front \(/);
+  assert.match(partOf(taken, 'key_tab'), /^not landed, looked for by field_length \(/);
+  assert.equal(KEYS.length, 15);
+  const cells = [...KEYS.filter((key) => !['home', 'tab', 'lock'].includes(key)).map((key) => `key_${key}`), 'lock', 'multi_point_path'];
+  for (const part of cells) assert.equal(partOf(taken, part), 'Not checked', part);
+  assert.match(table(render(taken)).S7.answer, /key_home: landed.*Not checked: .*key_volume_up/);
+});
+
+test('a key whose effect the runner cannot see is sent and never landed', () => {
+  for (const landed of [0, 1]) {
+    const lines = [press('volume_up', { landed, proof: 'none' })];
+    assert.match(partOf(lines, 'key_volume_up'), /^sent, effect not seen \(/);
+    assert.doesNotMatch(table(render(lines)).S7.answer, /key_volume_up: .*landed/);
+  }
+});
+
+test('a key with no call for it is named, and is not taken for one that misses', () => {
+  const line = press('camera', {}, { status: 'no_call_found', detail: 'no_such_button' });
+  assert.match(partOf([line], 'key_camera'), /^no call found, no_such_button/);
+});
+
+test("the cell of the lock key is filled from plan 05's lock_now, and from nothing else", () => {
+  const locked = (labels) => buildLine(answer({ rseq: nextRseq(), cmd: 'lock_now', value: {} }), { labels, row: 'S10', part: 'lock' });
+  const lines = [locked(COUNTING_LABELS)];
+  assert.match(partOf(lines, 'lock'), /^answered \(iPhone18,1/);
+  const { answer: given, evidence } = table(render(lines)).S7;
+  assert.match(given, /lock: answered/);
+  assert.match(evidence, /cable detached/);
+  assert.equal(partOf([locked({ ...COUNTING_LABELS, cable: 'attached' })], 'lock'), 'Not checked');
+  assert.equal(partOf([press('home', { landed: 1, proof: 'springboard_front' })], 'lock'), 'Not checked');
+});
+
+test('S7 shows how many zones a path of several points went through, and the private calls in lines of their own', () => {
+  const path = buildLine(answer({ rseq: nextRseq(), cmd: 'multi_point_path', value: { points: 5, zonesVisited: 4 } }), { labels: COUNTING_LABELS, row: 'S7', part: 'multi_point_path' });
+  assert.match(partOf([path], 'multi_point_path'), /^went through 4 of 5 zones \(/);
+  const text = detailsOf(render([series('long_press', 'long_press_target', 'private', 20)]), 'S7');
+  assert.match(text, /\| long_press \| long_press_target \| private \| 20 of 20 \|/);
+  assert.match(text, /\| long_press \| long_press_target \| public \| Not checked \|/);
+  assert.equal(tapPath(onAllFour('tap_point', 'private')), 'yes, tap_point by the private call');
 });

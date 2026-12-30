@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkLines, shortfallOf } from '../harness/checks.mjs';
 import { buildLine } from '../harness/results.mjs';
-import { COMMANDS, GESTURES, ROWS } from '../harness/rows.mjs';
+import { COMMANDS, GESTURES, KEYS, ROWS } from '../harness/rows.mjs';
 import { SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const switches = (value) => ({ cmd: 'switch_series', status: 'value', value: { times: 50, right: 50, left_clean: true, ...value } });
@@ -51,6 +51,18 @@ test('a tap that lands fewer than 18 times of 20 fails M7, by element and by poi
   assert.equal(shortfallOf(series({ gesture: 'drag', landed: 3 })), null, 'the other gestures have no minimum');
 });
 
+test('a path that comes through fewer than five zones fails M7, unless its call is not there', () => {
+  const path = (zonesVisited, status = 'value') => ({ cmd: 'multi_point_path', status, value: { points: 5, zonesVisited } });
+  assert.equal(shortfallOf(path(5)), null);
+  for (const zones of [4, 0, 6, undefined]) assert.match(shortfallOf(path(zones)), /five zones/, `${zones}`);
+  assert.equal(shortfallOf(path(undefined, 'probe_missing')), null);
+});
+
+test('a tap by the private call has the same minimum, and a call that is not there has none', () => {
+  assert.match(shortfallOf(series({ gesture: 'tap_point', route: 'private', landed: 17 })), /18 of 20/);
+  assert.equal(shortfallOf({ ...series({ gesture: 'tap_point', route: 'private', landed: undefined }), status: 'probe_raised' }), null);
+});
+
 const scriptOf = (name) => JSON.parse(readFileSync(new URL(`../harness/scripts/${name}.json`, import.meta.url), 'utf8'));
 
 test('a script for the Mac gives the start of the runner five minutes, because Xcode takes long beside other work', () => {
@@ -86,4 +98,13 @@ test('the rehearsal makes every gesture twenty times on each of its targets by e
       }
     }
   }
+});
+
+test('the rehearsal presses every key, and goes Home after the two that open something of their own', () => {
+  const steps = scriptOf('rehearsal');
+  const keyOf = (step) => (step?.cmd === 'press_key' ? step.args.key : undefined);
+  assert.deepEqual([...new Set(steps.map(keyOf).filter(Boolean))].sort(), [...KEYS].sort());
+  for (const key of ['action', 'camera']) assert.equal(keyOf(steps[steps.findIndex((step) => keyOf(step) === key) + 1]), 'home', key);
+  for (const step of steps.filter(keyOf)) assert.equal(step.part, keyOf(step) === 'lock' ? 'lock' : `key_${keyOf(step)}`);
+  assert.equal(steps.at(-1).cmd, 'stop');
 });
