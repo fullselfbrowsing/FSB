@@ -294,6 +294,7 @@ function initializeDashboard() {
   
   // Cache DOM elements
   cacheElements();
+  initializeYourVoice();
 
   // What the build has. Enterprise mode comes and goes: followEnterpriseMode().
   const platformCaps = globalThis.FsbPlatform?.built;
@@ -490,6 +491,7 @@ function followEnterpriseMode() {
       if (held && document.getElementById('api-config')?.classList.contains('active')) switchSection('dashboard');
     }
     showWhoLocked(held, state.managed);
+    globalThis.fsbYourVoice?.locked();
     if (!held && heldProviderLoad) heldProviderLoad();
   });
 }
@@ -738,6 +740,37 @@ function initializeVoiceInputSettings() {
     onError: (message) => showToast(message, 'error')
   });
   void voiceInputSettingsController.init();
+}
+
+// Whom voice input listens to, and the page Your voice (your-voice.js). In
+// Safari nothing tells voices apart, so neither is there.
+function initializeYourVoice() {
+  const { FSBYourVoice: module, FsbVoicePrints: prints, FsbPlatform: platform } = globalThis;
+  if (!module || !prints || platform?.built?.micHost === 'native') {
+    hiddenSections.add('your-voice');
+    document.getElementById('your-voice')?.remove();
+    document.getElementById('voiceWho')?.remove();
+    return;
+  }
+  const yourVoice = new module.YourVoiceController({
+    prints,
+    // A build without the autopilot has no voice input either.
+    tells: async () => platform?.built?.builtInAI !== false && await prints.tells(),
+    held: () => globalThis.FsbPlatform?.held === true,
+    connect: () => chrome.runtime.connect({ name: module.PORT }),
+    hears: fsbHearsOnlyMe,
+    hearsBy: fsbHearsOnlyMeBy(),
+    show: (section) => switchSection(section),
+    askForMicrophone: () => voiceInputSettingsController?.openPermissionPage(),
+    write: (node, key, english, subs) => { fsbUiLocale.fill(node, key, english, subs); },
+    stored: (keys) => chrome.storage.local.get(keys),
+    onStored: (listener) => { chrome.storage.onChanged.addListener(listener); },
+    document
+  });
+  globalThis.fsbYourVoice = yourVoice;
+  void yourVoice.init();
+  // How much of a voice is learnt is a number in the page's language.
+  globalThis.fsbUiLocale?.onChange?.(() => yourVoice.render());
 }
 
 function getProviderPanelHelper() {
@@ -2007,6 +2040,7 @@ function buildFsbSelectItem(o, pick) {
   li.setAttribute('data-value', o.value);
   if (o.disabled) li.classList.add('is-disabled');
   if (o.selected) li.classList.add('is-selected');
+  li.setAttribute('aria-selected', String(o.selected));
   li.addEventListener('click', () => { if (o.disabled) return; pick(o.value); });
   return li;
 }
@@ -2018,14 +2052,14 @@ function setFsbSelectCardOpen(wrap, open) {
 
 function closeFsbSelect(wrap) {
   const menu = wrap.querySelector('.fsb-select__menu'); if (menu) menu.hidden = true;
-  const btn = wrap.querySelector('.fsb-select__btn'); if (btn) btn.classList.remove('is-open');
+  const btn = wrap.querySelector('.fsb-select__btn'); if (btn) { btn.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false'); }
   const chev = wrap.querySelector('.fsb-select__chev');
   if (chev) { chev.classList.add('fa-chevron-down'); chev.classList.remove('fa-chevron-up'); }
   setFsbSelectCardOpen(wrap, false);
 }
 
 function initFsbSelects() {
-  document.querySelectorAll('.form-select, .chart-select').forEach((sel) => {
+  document.querySelectorAll('.form-select, .chart-select').forEach((sel, index) => {
     if (sel.getAttribute('data-enh') === '1'
         || sel.classList.contains('model-combobox__native')) return;
     sel.setAttribute('data-enh', '1');
@@ -2038,6 +2072,7 @@ function initFsbSelects() {
     btn.type = 'button';
     btn.className = 'fsb-select__btn';
     btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
     const lbl = document.createElement('span');
     lbl.className = 'fsb-select__label';
     const chev = document.createElement('i');
@@ -2047,19 +2082,54 @@ function initFsbSelects() {
     const menu = document.createElement('ul');
     menu.className = 'fsb-select__menu';
     menu.setAttribute('role', 'listbox');
+    menu.setAttribute('tabindex', '-1');
     menu.hidden = true;
+
+    // The native select is out of sight, so its label and its description go to the button.
+    const id = sel.id || 'fsbSelect' + index;
+    menu.id = id + 'Menu';
+    const label = sel.id ? document.querySelector('label[for="' + sel.id + '"]') : null;
+    if (label) {
+      label.id = label.id || id + 'Label';
+      lbl.id = id + 'Value';
+      btn.setAttribute('aria-labelledby', label.id + ' ' + lbl.id);
+      menu.setAttribute('aria-labelledby', label.id);
+    }
+    if (sel.getAttribute('aria-describedby')) btn.setAttribute('aria-describedby', sel.getAttribute('aria-describedby'));
 
     function setOpen(open) {
       menu.hidden = !open;
       btn.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
       chev.classList.toggle('fa-chevron-up', open);
       chev.classList.toggle('fa-chevron-down', !open);
       setFsbSelectCardOpen(wrap, open);
     }
+    // The option the arrow keys are on while the menu is open, and has the focus.
+    let at = 0;
+    function point(to, step) {
+      const items = Array.prototype.slice.call(menu.children);
+      while (items[to] && items[to].classList.contains('is-disabled')) to += step;
+      if (!items[to]) return;
+      at = to;
+      items.forEach((li, i) => { li.classList.toggle('is-active', i === to); });
+      menu.setAttribute('aria-activedescendant', items[to].id);
+      if (typeof items[to].scrollIntoView === 'function') items[to].scrollIntoView({ block: 'nearest' });
+    }
+    function enterMenu() {
+      point(Math.max(0, Array.prototype.findIndex.call(menu.children, (li) => li.classList.contains('is-selected'))), 1);
+      menu.focus();
+    }
+    function closeMenu() {
+      setOpen(false);
+      btn.focus();
+    }
     function sync() {
       const v = sel.value;
       Array.prototype.slice.call(menu.children).forEach((li) => {
-        li.classList.toggle('is-selected', li.getAttribute('data-value') === v);
+        const selected = li.getAttribute('data-value') === v;
+        li.classList.toggle('is-selected', selected);
+        li.setAttribute('aria-selected', String(selected));
       });
       const sl = menu.querySelector('.is-selected');
       if (sl) lbl.textContent = sl.textContent;
@@ -2071,7 +2141,7 @@ function initFsbSelects() {
     function pick(val) {
       sel.value = val;
       sync();
-      setOpen(false);
+      closeMenu();
       sel.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
@@ -2079,7 +2149,7 @@ function initFsbSelects() {
       menu.textContent = '';
       lbl.textContent = '';
       Array.prototype.slice.call(sel.options).forEach((o) => {
-        menu.appendChild(buildFsbSelectItem(o, pick));
+        menu.appendChild(buildFsbSelectItem(o, pick)).id = menu.id + menu.children.length;
         if (o.selected) lbl.textContent = o.textContent;
       });
       if (!lbl.textContent && sel.options[0]) lbl.textContent = sel.options[0].textContent;
@@ -2101,10 +2171,24 @@ function initFsbSelects() {
         if (w !== wrap) closeFsbSelect(w);
       });
       setOpen(willOpen);
+      if (willOpen) enterMenu();
     });
     btn.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); }
-      else if (e.key === 'Escape') { setOpen(false); }
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); enterMenu(); }
+      else if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); setOpen(false); }
+    });
+    menu.addEventListener('keydown', (e) => {
+      const last = menu.children.length - 1;
+      if (e.key === 'Tab') { closeMenu(); return; }   // and on from the button
+      if (e.key === 'ArrowDown') point(at + 1, 1);
+      else if (e.key === 'ArrowUp') point(at - 1, -1);
+      else if (e.key === 'Home') point(0, 1);
+      else if (e.key === 'End') point(last, -1);
+      // It closes the list and nothing else: further up it discards what is not saved.
+      else if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); }
+      else if (e.key === 'Enter' || e.key === ' ') menu.children[at]?.click();
+      else return;
+      e.preventDefault();
     });
     sel.addEventListener('change', sync);
   });
@@ -2163,9 +2247,10 @@ function normalizeSectionId(sectionId) {
 function switchSection(sectionId) {
   sectionId = normalizeSectionId(sectionId);
 
-  // Update navigation
+  // Update navigation. Your voice is a page of Advanced Settings.
+  const navSection = sectionId === 'your-voice' ? 'advanced' : sectionId;
   elements.navItems.forEach(item => {
-    item.classList.toggle('active', item.dataset.section === sectionId);
+    item.classList.toggle('active', item.dataset.section === navSection);
   });
   
   // Update content sections. Consent & Audit is merged under Advanced Settings:
@@ -2206,6 +2291,7 @@ function switchSection(sectionId) {
 
   // Update URL hash without scrolling
   history.replaceState(null, null, `#${sectionId}`);
+  globalThis.fsbYourVoice?.entered(sectionId);
 }
 
 function initializeSections() {
@@ -2214,6 +2300,11 @@ function initializeSections() {
   if (hash && document.getElementById(hash)) {
     switchSection(hash);
   }
+  // A card of the bar that names a section leads to a panel that is open already.
+  window.addEventListener('hashchange', () => {
+    const section = normalizeSectionId(window.location.hash.slice(1));
+    if (document.getElementById(section)?.classList.contains('content-section')) switchSection(section);
+  });
 }
 
 // Update model options based on provider
@@ -3142,6 +3233,28 @@ async function fsbTrialForVoice() {
   const without = globalThis.FsbPlatform?.caps?.micHost === 'native' ? models.NATIVE_WITHOUT : [];
   const [first] = models.route({ provider, keys, state: stored[models.STORAGE_KEY], now: Date.now(), trial: view.usable, without });
   return first && first.engine === models.TRIAL ? view : null;
+}
+
+// What is stored that decides whether "Only me" hears the user.
+function fsbHearsOnlyMeBy() {
+  const { FsbVoiceModels: models, FsbTrial: trial } = globalThis;
+  return ['sttProvider', 'voiceContinuous', models.STORAGE_KEY, trial.KEYS.state, ...Object.values(models.KEY_FIELDS)];
+}
+
+// Whether "Only me" has an engine that hands FSB the sound, for continuous mode
+// or for dictation. The worker asks the same of a press (utils/voice-session.js).
+async function fsbHearsOnlyMe() {
+  const { FsbVoiceModels: models, FsbTrial: trial } = globalThis;
+  const stored = await chrome.storage.local.get(fsbHearsOnlyMeBy());
+  const now = Date.now();
+  const has = {
+    provider: stored.sttProvider, state: stored[models.STORAGE_KEY], now, voiceOn: true,
+    keys: Object.fromEntries(models.SERVICES.map((service) => [service, stored[models.KEY_FIELDS[service]]])),
+    trial: trial.usable(stored[trial.KEYS.state], now)
+  };
+  const talk = stored.voiceContinuous === true ? models.continuous(has) : { ok: false };
+  // A key nobody has checked yet is checked by the press itself.
+  return talk.ok || talk.reason === 'unchecked' || models.routeForLock(has).length > 0;
 }
 
 // What the free trial has left, shown only while it does the mic's work. The

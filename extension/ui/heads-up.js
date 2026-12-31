@@ -38,6 +38,8 @@
   const box = document.getElementById('box');
   const mic = document.getElementById('mic');
   const level = document.getElementById('level');
+  const everyone = document.getElementById('everyone');
+  const unlocked = document.getElementById('unlocked');
   const card = document.getElementById('card');
   const inner = document.getElementById('inner');
 
@@ -86,6 +88,7 @@
   let port = null;           // to the worker
   let trying = false;
   let keepText = false;      // the box is newer than the draft the worker is about to send
+  let back = false;          // the port is a new one: the worker slept, and sends the card again
   const waiting = [];
   const outbox = [];
 
@@ -103,6 +106,7 @@
         accepted = hello;
         role = hello.role;
         port = link;
+        back = true;
         waiting.length = 0;
         begin();
       } else if (message?.type === 'refused') {
@@ -170,8 +174,17 @@
 
   function receive(message) {
     if (role === 'field') onField(message);
-    else if (message.type === 'card') draw(message);
+    else if (message.type === 'card') {
+      const stands = back && !!view.view && sorted(message) === sorted(view);
+      back = false;
+      if (stands) size();        // only its place on the page is told again
+      else draw(message);
+    }
   }
+
+  // The same for the same message, also when storage has given its fields another order.
+  const sorted = (message) => JSON.stringify(message, (_key, value) => (value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value));
 
   // ---- the text box -----------------------------------------------------------
 
@@ -207,6 +220,7 @@
       box.hidden = false;
       box.className = bar.open === 'steer' ? 'steer' : '';
       box.readOnly = bar.hint === 'locked';
+      offer(!!bar.open && bar.opens === true);
       if (!bar.open) {
         wantsFocus = false;
         box.blur();
@@ -217,8 +231,12 @@
     }
   }
 
+  // Beside a task the pill's status line says it, over the box.
+  const unsure = () => bar.unlocked === true && bar.open === 'ask';
+  const apart = () => say('lang_voice_unlocked', "Can't tell voices apart");
+
   function nameBox() {
-    box.placeholder = (HINTS[bar.hint] || HINTS.ask)();
+    box.placeholder = unsure() ? apart() : (HINTS[bar.hint] || HINTS.ask)();
     box.setAttribute('aria-label', bar.open === 'steer'
       ? say('headsup_steer', 'Steer the autopilot') : say('headsup_field', 'Task for the autopilot'));
   }
@@ -248,16 +266,46 @@
   }
 
   // A press leaves the keyboard in the box; Tab can bring it here.
-  mic.addEventListener('mousedown', (event) => event.preventDefault());
+  for (const node of [mic, everyone]) node.addEventListener('mousedown', (event) => event.preventDefault());
   mic.addEventListener('click', () => send({ type: 'mic' }));
 
+  // ---- over the box ---------------------------------------------------------------
+
+  // "Listen to everyone" takes a press only once it has stood for a moment: it can come up
+  // under the pointer, and the second of two clicks on the pill is not meant for it.
+  let offered = false;
+  let offerTimer = null;
+  let takes = false;
+  function offer(on) {
+    if (on === offered) return;
+    offered = on;
+    takes = false;
+    clearTimeout(offerTimer);
+    if (on) offerTimer = setTimeout(() => { takes = true; }, ARM_MS);
+  }
+  everyone.addEventListener('click', () => { if (takes) send({ type: 'everyone' }); });
+
+  // The state comes again whenever somebody speaks: words that stand are not written anew.
+  const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+
+  function drawOver() {
+    const held = document.activeElement === everyone;
+    write(everyone, say('lang_voice_everyone', 'Listen to everyone'));
+    everyone.hidden = bar.opens !== true;
+    if (held && everyone.hidden) takeFocus();
+    // An empty box says it in its placeholder.
+    write(unlocked, apart());
+    unlocked.hidden = !unsure() || !box.value;
+  }
+
   function fit() {
+    drawOver();
     box.style.height = BOX + 'px';
     const wanted = Math.max(BOX, box.value ? box.scrollHeight : 0);
     const height = Math.min(wanted, BOX + LINE * (MAX_LINES - 1));
     box.style.height = height + 'px';
     box.style.overflowY = wanted > height ? 'auto' : 'hidden';
-    tellBar({ type: 'size', height });
+    tellBar({ type: 'size', height: height + everyone.offsetHeight + unlocked.offsetHeight });
     const has = !!box.value.trim();
     if (has !== hadText) {
       hadText = has;
@@ -297,11 +345,13 @@
       send({ type: 'key' });
     }
   });
-  mic.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    send({ type: 'escape' });
-  });
+  for (const node of [mic, everyone]) {
+    node.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      send({ type: 'escape' });
+    });
+  }
   window.addEventListener('focus', () => {
     if (role !== 'field') return;
     // Chrome clears the box when the page's own focus on this frame arrives
@@ -388,7 +438,7 @@
     return el('h2', '', text);
   }
 
-  const settings = (label) => button(label || line('Open provider setup'), () => send({ type: 'settings', section: 'api-config' }));
+  const settings = (label, section = 'api-config') => button(label || line('Open provider setup'), () => send({ type: 'settings', section }));
 
   function copyButton(label, command) {
     return button(label, async (node) => {
@@ -701,13 +751,19 @@
     mac_mic_off: () => say('headsup_voice_mac_off', 'The microphone is off for FSB. Turn FSB on in System Settings, under Privacy & Security, then Microphone, and press the mic again.'),
     mac_app_silent: () => say('headsup_voice_mac_silent', "FSB's Mac app did not answer. Open the FSB app once, then press the mic again."),
     mac_mic_failed: () => say('headsup_voice_mac_failed', "FSB could not open the Mac's microphone. Check the input in System Settings, under Sound, then try again."),
-    no_engine: () => say('headsup_voice_no_engine', 'Voice input in Safari needs an OpenRouter or OpenAI API key that works, or Complimentary Credits. Add or check your key in API Configuration.')
+    no_engine: () => say('headsup_voice_no_engine', 'Voice input in Safari needs an OpenRouter or OpenAI API key that works, or Complimentary Credits. Add or check your key in API Configuration.'),
+    // The user chose that FSB hears only them.
+    no_engine_me: () => say('lang_voice_no_engine_me', "With Only me, FSB needs your own key or Complimentary Credits to hear you. Browser speech recognition can't tell voices apart."),
+    no_voice: () => say('lang_voice_no_voice', "FSB can't check your voice, so it hears nobody. Record your voice.")
   };
   // The one thing a card's reader can do about it. A key of one's own is the
   // way on from a free trial that is over or held back, and from a key that was refused.
   const VOICE_DOES = {
     refused: () => ((view.service === 'fsb' ? trialLine(view.reason) : view.reason !== 'missing_model') ? settings(say('headsup_settings', 'Open settings')) : null),
     no_engine: () => settings(say('headsup_settings', 'Open settings')),
+    // Whoever picked the browser's recognition changes that, and the others need a key.
+    no_engine_me: () => settings(say('headsup_settings', 'Open settings'), view.picked === true ? 'advanced' : undefined),
+    no_voice: () => settings(say('headsup_settings', 'Open settings'), 'your-voice'),
     mac_mic_off: () => button(say('headsup_voice_mac_settings', 'Open System Settings'), () => send({ type: 'mic-settings' }))
   };
   const NEXT = {
@@ -966,7 +1022,7 @@
 
   if (locale) {
     const relabel = () => {
-      if (role === 'field') { nameBox(); drawMic(); }
+      if (role === 'field') { nameBox(); drawMic(); fit(); }
       else if (role === 'card' && view.view) draw(view);
     };
     locale.boot().then(relabel).catch(() => {});

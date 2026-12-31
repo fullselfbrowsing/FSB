@@ -49,6 +49,8 @@
   // What FSB took from a spoken sentence, in the model's words (utils/heads-up-controller.js say).
   // Lines with the user's words have the class `words`: a recording leaves them out (page-recorder.js).
   var TOOK = /^Got it\. (.+)$/;
+  // The lines that say what became of a sentence (utils/heads-up-controller.js TAKEN, QUEUED).
+  var ANSWERED = /^(?:Got it(?:\.|$)|Queued for when this task ends$)/;
   // Active phases arrive as "Acting…"; translate the label and keep the ellipsis.
   function overlayLabel(english) {
     if (typeof english !== 'string' || !english) return english;
@@ -127,6 +129,7 @@
     if (locale && typeof locale.current === 'function' && typeof root.setAttribute === 'function') root.setAttribute('lang', locale.current());
     rewriteKeyed(root.querySelector('.pl-open'));
     rewriteKeyed(root.querySelector('.pl-lvl'));
+    rewriteKeyed(root.querySelector('.pl-unlocked'));
     // The pill's status line; the outgoing copy behind it is only ever animating out.
     rewriteLabel(root.querySelector('.pl-in'));
     ['.fsb-replay-speed', '.badge-watching', '.badge-fired'].forEach(function (selector) {
@@ -420,7 +423,7 @@
       /* The status takes a line of its own under the name, and wraps once before
          the pill gets any wider. */
       .pl-text { position: relative; flex: none; display: block; margin-top: -5px; padding: 0 14px 10px 12px; transition: opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s; }
-      .pl-in, .pl-out, .pl-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 17px; overflow-wrap: anywhere; transform-origin: left top; }
+      .pl-in, .pl-out, .pl-said, .pl-unlocked { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 17px; overflow-wrap: anywhere; transform-origin: left top; }
       .pl-out { position: absolute; left: 12px; top: 0; right: 14px; opacity: 0; }
       .pl-in.a { animation: plInA 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-in.b { animation: plInB 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
@@ -430,6 +433,9 @@
       /* While the user speaks to FSB their words have the line. The status goes on under them. */
       .pl-said { color: #ffb45c; /* design-literal-ok: --fsb-ov-pill-said */ }
       .pl-host:not(.said) .pl-said, .pl-host.said .pl-in, .pl-host.said .pl-out { display: none; }
+      /* So has, for a few seconds, that FSB could not tell who spoke. */
+      .pl-unlocked { animation: plInA 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+      .pl-host:not(.unlocked) .pl-unlocked, .pl-host.said .pl-unlocked, .pl-host.unlocked .pl-in, .pl-host.unlocked .pl-out { display: none; }
       .pl-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       .pl-count { display: none; flex: none; font: 400 10.5px/17px ${PILL_MONO}; letter-spacing: 0.04em; color: #ffb45c; white-space: nowrap; }
       .pl-text.split { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -459,9 +465,11 @@
       .pl-host.ask .pl-field, .pl-host.steer .pl-field { opacity: 1; visibility: visible; transition: opacity 0.3s ease 0.2s, transform 0.5s var(--morph) 0.14s, visibility 0s; }
       .pl-host.ask .pl-row, .pl-host.ask .pl-text, .pl-host.ask .pl-more { opacity: 0; transition: opacity 0.14s ease; }
       .pl-field.box { left: 8px; width: calc(var(--pill-bar, ${PILL_BAR_W}px) - 16px); bottom: 8px; top: auto; height: var(--pill-field, ${PILL_FIELD_HEIGHT}px); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+      /* A box that gets taller waits for the pill to grow, so it never covers the status line. */
+      .pl-field.box { min-height: ${PILL_FIELD_HEIGHT}px; max-height: calc(100% - ${PILL_ROW_HEIGHT + 5 + 17 + PILL_FIELD_GAPS.above + PILL_FIELD_GAPS.below}px); }
       .pl-host:not(.steer) .pl-field.box { transform: translateY(6px); }
       .pl-host.typing .pl-field.box { box-shadow: inset 0 0 0 1px rgba(255, 140, 0, 0.6); }
-      .pl-host.steer .pl-in, .pl-host.steer .pl-out, .pl-host.steer .pl-said { -webkit-line-clamp: 1; }
+      .pl-host.steer .pl-in, .pl-host.steer .pl-out, .pl-host.steer .pl-said, .pl-host.steer .pl-unlocked { -webkit-line-clamp: 1; }
       /* A click on the pill opens the bar; this is the same for the keyboard. */
       .pl-open { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 18px; background: none; pointer-events: none; }
       .pl-open:focus-visible { outline: 2px solid #ffb45c; outline-offset: 2px; }
@@ -489,7 +497,7 @@
         .pl-host, .pl-host.shrink { animation: none; transition: none; }
         .pl-lvl i { animation: none; transform: scaleY(0.6); }
         .pl-body, .pl-row, .pl-div, .pl-agent, .pl-time, .pl-lvl, .pl-ok, .pl-text, .pl-more, .pl-host.more .pl-more, .pl-track, .pl-host.det .pl-fill, .pl-bead, .pl-field { transition: none; }
-        .pl-in.a, .pl-in.b, .pl-out.a, .pl-out.b, .pl-name.a, .pl-name.b { animation: none; }
+        .pl-in.a, .pl-in.b, .pl-out.a, .pl-out.b, .pl-name.a, .pl-name.b, .pl-unlocked { animation: none; }
       }
     `;
 
@@ -505,7 +513,7 @@
           '<span class="pl-lvl" role="img"><i></i><i></i><i></i><i></i><i></i></span>' +
           '<span class="pl-time">0:00</span>' +
         '</div>' +
-        '<div class="pl-text"><span class="pl-out" aria-hidden="true"></span><span class="pl-in"></span><span class="pl-said words" dir="auto" aria-hidden="true"></span><span class="pl-count"></span></div>' +
+        '<div class="pl-text"><span class="pl-out" aria-hidden="true"></span><span class="pl-in"></span><span class="pl-said words" dir="auto" aria-hidden="true"></span><span class="pl-unlocked"></span><span class="pl-count"></span></div>' +
         '<span class="pl-live words" role="status"></span>' +
         '<div class="pl-more">' +
           '<div class="pl-meta"><span class="pl-tick"></span><span class="pl-who" translate="no"></span><span class="pl-slug" translate="no"></span><span class="pl-tag"></span></div>' +
@@ -644,6 +652,7 @@
       this._pinned = false;              // the bar or an answer keeps the pill up
       this._voice = null;                // voice mode: 'listening', 'hearing', or null
       this._said = '';                   // the user's own words while they speak
+      this._unlocked = false;            // FSB could not tell who spoke, and says so: true, or 'read' once an answer to the user has the line
       this._view = this._freshView();
     }
 
@@ -718,6 +727,8 @@
         this._shownEnglish = english;
         // The user is not looking at the pill while they talk: what FSB took is read out.
         if (this._voice && /^Got it(\.|$)/.test(english)) this._setText('.pl-live', inEl ? inEl.textContent : '');
+        // What became of their words matters more than that FSB could not tell whose they were.
+        if (this._unlocked && ANSWERED.test(english)) this._unlocked = 'read';
         this._flip = 1 - this._flip;
         var side = this._flip ? 'a' : 'b';
         [inEl, outEl].forEach(function (el) {
@@ -783,7 +794,7 @@
         if (time !== this._view.time) this._setTime(time);
       }
       // A language change redraws the status in place, so measure it again.
-      var inEl = this.container.querySelector(this._said ? '.pl-said' : '.pl-in');
+      var inEl = this.container.querySelector(this._line());
       if (inEl && inEl.textContent !== this._view.measuredText) this._render();
       this._paintMotion(Date.now());
     }
@@ -870,8 +881,9 @@
       if (kind) v.lastKind = kind;
 
       var said = !!this._said;
+      var unlocked = this._unlocked === true;
       var voice = !!this._voice;
-      var inEl = c.querySelector(said ? '.pl-said' : '.pl-in');
+      var inEl = c.querySelector(this._line());
       var statusText = inEl ? inEl.textContent : '';
       if (statusText !== v.measuredText) {
         v.measuredText = statusText;
@@ -882,7 +894,7 @@
       var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + (voice ? PILL_LEVEL_W : 0) + timeW + 14;
       var lines = 1;
       var lineW;
-      var count = said ? '' : v.count;
+      var count = said || unlocked ? '' : v.count;
       if (count) {
         var countW = pillMonoWidth(count, 6.75) + 1;
         lineW = Math.min(PILL_MAX_W, Math.max(headW, v.statusW + 10 + countW + 26));
@@ -895,7 +907,7 @@
       var fullH = PILL_ROW_HEIGHT + 5 + lines * 17 + (kind === 'guard' ? 38 : kind ? 20 : 0);
       // Three shapes to morph between: the seed (wordmark only), the top line, and the full pill.
       // The open bar is a fourth: the text box, alone or under one line of status.
-      var head = !seed && !bar && (this._stage === 1 || this._leaving === 1 || (((this._folded && !said) || !statusText) && !kind));
+      var head = !seed && !bar && (this._stage === 1 || this._leaving === 1 || (((this._folded && !said && !unlocked) || !statusText) && !kind));
       var w = seed ? 56 : head ? headW : fullW;
       var h = seed || head ? PILL_ROW_HEIGHT : fullH;
       if (bar) {
@@ -929,6 +941,7 @@
       c.classList.toggle('voice', voice);
       c.classList.toggle('hears', this._voice === 'hearing');
       c.classList.toggle('said', said);
+      c.classList.toggle('unlocked', unlocked);
       c.classList.toggle('ask', bar === 'ask');
       c.classList.toggle('steer', bar === 'steer');
       c.classList.toggle('det', v.percent !== null && !ended);
@@ -985,6 +998,30 @@
       if (!this.container) return;
       this._writeSaid();
       this._render();
+    }
+
+    /**
+     * FSB could not tell who spoke: that has the status line for as long as the worker
+     * says so, unless the user's own words do. A screen reader hears it once each time.
+     */
+    setUnlocked(on) {
+      if (!!this._unlocked === on) return;
+      this._unlocked = on;
+      if (!this.container) return;
+      var el = this.container.querySelector('.pl-unlocked');
+      var live = this.container.querySelector('.pl-live');
+      if (!el || !live) return;
+      var before = el.textContent;
+      if (on) writeKeyed(el, 'lang_voice_unlocked', "Can't tell voices apart");
+      else el.textContent = '';
+      // Emptied afterwards: the same words again would be no news to a screen reader.
+      if (on || live.textContent === before) live.textContent = el.textContent;
+      this._render();
+    }
+
+    // What the status line shows now: the user's words, that FSB could not tell who spoke, or the status.
+    _line() {
+      return this._said ? '.pl-said' : this._unlocked === true ? '.pl-unlocked' : '.pl-in';
     }
 
     // The last words are the ones to see, so the line drops the first.
@@ -1589,6 +1626,7 @@
       this._pinned = false;
       this._voice = null;
       this._said = '';
+      this._unlocked = false;
       this._fieldH = PILL_FIELD_HEIGHT;
       this._peek = false;
       this._actionInFlight = false;

@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "들을 대상"
+  },
+  "panel_listen_everyone": {
+    "message": "모든 사람"
+  },
+  "panel_listen_starter": {
+    "message": "먼저 말한 사람"
+  },
+  "panel_listen_me": {
+    "message": "나만"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB는 먼저 말한 사람의 목소리를 이 컴퓨터에서만, 음성이 꺼질 때까지만 기억합니다. 익힌 뒤에는 구별할 수 있으면 다른 목소리를 무시합니다. 브라우저 음성 인식을 쓸 때는 목소리를 구별할 수 없습니다. 짧은 말로 작업을 중지하는 것은 여전히 누구나 할 수 있습니다."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB는 저장한 내 목소리만 듣습니다. 다른 사람은 무시하고, 가끔 내 말도 놓칩니다. 그럴 때는 다시 말하면 됩니다. 이 기능은 필터이지 자물쇠가 아니어서, 가끔 다른 사람의 목소리나 내 목소리를 녹음한 소리가 통과할 수 있고, 이 컴퓨터를 쓰는 사람은 누구나 여기에서 끌 수 있습니다. 짧은 말로 작업을 중지하는 것은 여전히 누구나 할 수 있습니다."
+  },
+  "panel_listen_me_no_model": {
+    "message": "이 버전의 FSB는 목소리를 구별할 수 없어 누구의 말도 듣지 않습니다. 음성을 사용하려면 ‘모든 사람’을 선택하세요."
+  },
+  "panel_your_voice": {
+    "message": "내 목소리"
+  },
+  "panel_voice_saved": {
+    "message": "저장됨"
+  },
+  "panel_voice_not_saved": {
+    "message": "저장 안 됨"
+  },
+  "panel_voice_what": {
+    "message": "몇 문장을 소리 내어 읽으면 FSB가 내 목소리를 익힙니다. 내 목소리를 다른 목소리와 구별하는 특징만 이 컴퓨터에 암호화해 저장하고, 녹음은 절대 보관하지 않습니다. 읽은 내용은 전송되거나 실행되지 않습니다."
+  },
+  "panel_voice_how": {
+    "message": "조용한 방에서 혼자, 평소처럼 컴퓨터 앞에 앉아서 하세요."
+  },
+  "panel_voice_record": {
+    "message": "내 목소리 녹음"
+  },
+  "panel_voice_record_again": {
+    "message": "다시 녹음"
+  },
+  "panel_voice_delete": {
+    "message": "내 목소리 삭제"
+  },
+  "panel_voice_starting": {
+    "message": "마이크를 켜는 중…"
+  },
+  "panel_voice_read": {
+    "message": "소리 내어 읽으세요"
+  },
+  "panel_voice_say_1": {
+    "message": "시계를 열고 타이머를 이십 분으로 맞춰 줘."
+  },
+  "panel_voice_say_2": {
+    "message": "목요일 저녁에 갈 만한 역 근처의 조용한 카페를 찾아 줘."
+  },
+  "panel_voice_say_3": {
+    "message": "동생이 보낸 마지막 메시지를 읽어 줘."
+  },
+  "panel_voice_say_4": {
+    "message": "지금 공항까지 차로 얼마나 걸려?"
+  },
+  "panel_voice_say_5": {
+    "message": "다음 노래를 틀고 소리를 조금 줄여 줘."
+  },
+  "panel_voice_say_6": {
+    "message": "짧은 메모를 써 줘. 우유, 빵, 오렌지 일곱 개 사기."
+  },
+  "panel_voice_say_7": {
+    "message": "내일 아침 날씨는 어때?"
+  },
+  "panel_voice_say_8": {
+    "message": "첫 페이지로 돌아가서 더 싼 것을 찾아 줘."
+  },
+  "panel_voice_read_more": {
+    "message": "평소 속도로 말하세요. 끝까지 읽어도 막대가 다 차지 않으면 처음부터 다시 읽으세요."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ 완료",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB가 이제 내 목소리를 알고, 내 말만 듣습니다."
+  },
+  "panel_voice_deleted": {
+    "message": "내 목소리를 삭제했습니다. 이제 FSB가 모든 사람의 말을 듣습니다."
+  },
+  "panel_voice_failed": {
+    "message": "잘되지 않았습니다. 더 조용한 방에서 혼자 다시 시도하세요."
+  },
+  "panel_voice_not_kept": {
+    "message": "이 브라우저에 목소리를 저장하지 못했습니다. 다시 시도하세요."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB가 저장된 목소리를 읽을 수 없습니다. 다시 녹음하세요."
+  },
+  "panel_voice_needs_mic": {
+    "message": "녹음하려면 FSB에 마이크가 필요합니다. FSB가 연 탭에서 허용한 다음 목소리를 녹음하세요."
+  },
+  "panel_voice_mic_lost": {
+    "message": "마이크 연결이 끊겼습니다. 다시 연결한 뒤 시도하세요."
+  },
+  "panel_voice_broken": {
+    "message": "FSB가 목소리 구별 기능을 시작하지 못했습니다. 다시 시도하거나 브라우저를 다시 시작하세요."
+  },
+  "panel_voice_held": {
+    "message": "기업 모드가 켜져 있어 FSB가 목소리를 녹음할 수 없습니다."
+  },
+  "lang_voice_unlocked": {
+    "message": "목소리를 구별할 수 없습니다"
+  },
+  "lang_voice_everyone": {
+    "message": "모두의 말 듣기"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "‘나만’을 선택하면 내 키나 무료 크레딧이 있어야 FSB가 내 말을 들을 수 있습니다. 브라우저 음성 인식은 목소리를 구별할 수 없습니다."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB가 내 목소리를 확인할 수 없어 누구의 말도 듣지 않습니다. 목소리를 녹음하세요."
+  },
   "panel_1a5481a21d": {
     "message": "내 키(OpenRouter 또는 OpenAI)"
   },

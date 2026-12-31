@@ -4,6 +4,20 @@ All notable changes to the FSB product (Chrome extension + showcase site) are do
 
 The independently published `fsb-mcp-server` npm package keeps its own semver changelog in [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md).
 
+## Unreleased
+
+### Added
+
+- **Voice can listen to one voice (#250).** Voice mode and the mic hear everyone nearby, so a video or somebody else in the room could start a task. The Chrome extension and FSB for Android get a setting, **Listen to**, which starts at Everyone and has two more choices. **Whoever starts** learns the voice that speaks first, keeps it in memory and forgets it when voice ends. **Only me** listens to a voice you save: you read a few sentences aloud, and FSB keeps 192 numbers that tell your voice from others, encrypted on your device, and neither the sound nor the words. A small model on your device compares the voices. What FSB takes for another voice is not sent, does not show on the pill and starts nothing, and anyone can still say "stop". It is a filter, not proof of who speaks: somebody else sometimes gets through, with Whoever starts more often than with Only me, and a recording of your voice can pass. No agent can read or change the setting or the saved voice. The browser's own speech recognition can't tell voices apart, so Only me does not use it. Safari and the website's assistant do not have the setting. No released version has it yet: the licence of the model is still open, and a version without the model leaves the setting out (decision 0088).
+
+### Changed
+
+- **The autopilot stays off FSB's own pages.** It could open the Control Panel in its tab. It could not click or type there, but it could put a file into the page. Now it neither opens nor switches to such a page, and no agent can upload a file there. Settings are changed with the settings tool and its rules, as before.
+
+### Fixed
+
+- **The lists in the Control Panel work from the keyboard.** The arrow keys, Home and End now move through an open list and Enter picks, and a screen reader hears the list's name, its choices and which one is picked. The arrow keys used to open a list and could not choose anything in it.
+
 ## v1.2.0 — Let FSB Cook — 2026-12-30
 
 The extension, showcase, skill, documentation, and store metadata align at `1.2.0`. The independently versioned `fsb-mcp-server` advances to `1.2.0`, whose tab tools work on Windows again and which says what failed when a call does; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.2.0).

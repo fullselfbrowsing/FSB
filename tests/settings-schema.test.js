@@ -1490,13 +1490,17 @@ function splitTopLevel(text) {
 const lineAt = (src, index) => src.slice(0, index).split('\n').length;
 
 // String constants: per file first, then a name defined in exactly one file.
+// The names in a frozen table, KEYS.print, count in their own file only.
 function constantTables(files) {
   const perFile = new Map();
   const global = new Map();
   for (const [rel, src] of files) {
     const table = new Map();
     for (const m of src.matchAll(/\b(?:var|let|const)\s+([A-Z][A-Z0-9_]*)\s*=\s*'([^'\n]+)';/g)) table.set(m[1], m[2]);
-    perFile.set(rel, table);
+    perFile.set(rel, new Map(table));
+    for (const m of src.matchAll(/\bconst\s+([A-Z][A-Z0-9_]*)\s*=\s*Object\.freeze\(\{([^{}]*)\}\);/g)) {
+      for (const entry of m[2].matchAll(/([A-Za-z_$][\w$]*)\s*:\s*'([^'\n]+)'/g)) perFile.get(rel).set(`${m[1]}.${entry[1]}`, entry[2]);
+    }
     for (const [name, value] of table) global.set(name, global.has(name) && global.get(name) !== value ? null : value);
   }
   return { perFile, global };
@@ -1509,16 +1513,22 @@ function resolveName(name, rel, constants) {
   return typeof shared === 'string' ? shared : null;
 }
 
-// Keys of an object literal body, a string, or an array of strings. Returns
-// { keys, unresolved } where unresolved lists pieces the scan cannot name.
+// Keys of an object literal body, a string, or an array of strings, or of
+// either side of `flag ? this : that`. Returns { keys, unresolved } where
+// unresolved lists pieces the scan cannot name.
 function literalKeys(argText, rel, constants) {
   const text = argText.trim();
+  const either = text.match(/^[a-z][\w$]*\s\?\s([\s\S]+)\s:\s([\s\S]+)$/);
+  if (either) {
+    const [one, other] = [literalKeys(either[1], rel, constants), literalKeys(either[2], rel, constants)];
+    return { keys: [...new Set([...one.keys, ...other.keys])], unresolved: [...one.unresolved, ...other.unresolved] };
+  }
   const keys = [];
   const unresolved = [];
   const fromPiece = (piece) => {
     const stringMatch = piece.match(/^'([^']+)'$|^"([^"]+)"$/);
     if (stringMatch) { keys.push(stringMatch[1] || stringMatch[2]); return; }
-    if (/^[A-Z][A-Z0-9_]*$/.test(piece)) {
+    if (/^[A-Z][A-Z0-9_]*(?:\.[A-Za-z_$][\w$]*)?$/.test(piece)) {
       const value = resolveName(piece, rel, constants);
       if (value) keys.push(value); else unresolved.push(piece);
       return;
@@ -1621,6 +1631,8 @@ const WRITER_EXCLUSIONS = {
   fsbSessionLogs: 'session history and its index',
   fsbSessionIndex: 'session history and its index',
   fsbSearchEngine: 'Safari only: the search engine the toolbar icon opens, which Chrome asks the browser for',
+  voiceListenTo: 'whom voice input listens to: who may speak to FSB is the user\'s business and no agent\'s, and the choice is kept the moment it is made',
+  voicePrint: 'the user\'s voice, encrypted: only a recording in the panel makes one',
   openrouterSignIn: 'a one-way fingerprint of the key Sign in with OpenRouter issued, never the key; only that button writes it',
 };
 
@@ -1643,8 +1655,9 @@ function scanStorageWriters(fileEntries) {
     for (const m of src.matchAll(/\bstorage\.(local|sync|session)\.(set|remove|clear)\s*\(/g)) {
       calls.push({ at: m.index, area: m[1], op: m[2], open: m.index + m[0].length - 1 });
     }
+    // An alias can be a function that answers with the area: local().set(...).
     for (const [name, area] of aliases) {
-      const re = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}\\.(set|remove|clear)\\s*\\(`, 'g');
+      const re = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?:\\(\\))?\\.(set|remove|clear)\\s*\\(`, 'g');
       for (const m of src.matchAll(re)) calls.push({ at: m.index, area, op: m[1], open: m.index + m[0].length - 1 });
     }
     for (const call of calls.sort((a, b) => a.at - b.at)) {
@@ -1745,8 +1758,10 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   // under it (38). The free trial's block stores the server's answer about the
   // trial (39). Config.save, which nothing called, went, and the module that
   // encrypts the provider keys writes the ones an earlier version saved (39).
-  check(scan.sites.length === 39 && writerFiles.size === 14,
-    `the panel's scripts hold 39 storage writes in 14 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // Whom voice input listens to is kept as it is chosen, and the user's voice as
+  // it is saved and deleted, all in utils/voice-print-store.js (44).
+  check(scan.sites.length === 44 && writerFiles.size === 15,
+    `the panel's scripts hold 44 storage writes in 15 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
@@ -1763,6 +1778,12 @@ runSection('writer coverage: every control-panel storage write is a setting or a
     checkDeep((report.written.get(key) || []).map((where) => where.split(':')[0]), ['extension/ui/vault-page.js'],
       `${key} is found only in the Vault page's saveSwitch, through its computed key`);
   }
+
+  const voiceRel = 'extension/utils/voice-print-store.js';
+  checkDeep(['voiceListenTo', 'voicePrint'].map((key) => [...new Set((report.written.get(key) || []).map((where) => where.split(':')[0]))]), [[voiceRel], [voiceRel]],
+    'whom to listen to and the saved voice are written by their own store alone');
+  check((report.written.get('voiceListenTo') || []).length === 4 && (report.written.get('voicePrint') || []).length === 3,
+    'each write of theirs is found: through the alias that is a function, a frozen table of names and a choice of two keys');
 
   const saveKeys = extractSaveSettingsKeys(OPTIONS_SOURCE);
   check(Array.isArray(saveKeys), 'extractSaveSettingsKeys finds the saveSettings settings object');
@@ -1817,7 +1838,13 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const unclosed = `${OPTIONS_SOURCE.slice(0, closeAt)}\n  }; // moved${OPTIONS_SOURCE.slice(closeAt + '\n  };'.length)}`;
   check(extractSaveSettingsKeys(unclosed) === null, 'the extractor returns null when the object has no exact closing line');
 
-  for (const key of ['speedMode', 'serverSyncEnabled', 'fsbThemePreference', 'fsbThemeEffective', 'fsbConsentPolicies', 'fsbDiscoveryCache']) {
+  const voiceSource = readRepo(voiceRel);
+  const moreVoice = voiceSource.replace("print: 'voicePrint' }", "print: 'voicePrintProbe' }");
+  check(moreVoice !== voiceSource
+      && coverageReport(scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML, { [voiceRel]: moreVoice }))).unclassified.includes('voicePrintProbe'),
+    'a key the voice store renames without a word here is reported');
+
+  for (const key of ['voiceListenTo', 'voicePrint', 'speedMode', 'serverSyncEnabled', 'fsbThemePreference', 'fsbThemeEffective', 'fsbConsentPolicies', 'fsbDiscoveryCache']) {
     check(schema.get(key) === null, `${key} is not a schema key`);
   }
 });

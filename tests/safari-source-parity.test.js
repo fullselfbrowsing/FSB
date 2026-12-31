@@ -198,10 +198,12 @@ const REQUIRED_REASON_APIS = {
     // kit, the bound-read dispatcher and the local capability observer. Then one
     // of each for every part of the worker in extension/background/, which
     // background.js loads with a line of its own.
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 240,
-      'extension/background.js still has exactly 240 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 238,
-      'extension/background.js still has exactly 238 script-import call sites');
+    // And one of each for the user's saved voice (utils/voice-print-store.js,
+    // decision 0088).
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 241,
+      'extension/background.js still has exactly 241 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 239,
+      'extension/background.js still has exactly 239 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');

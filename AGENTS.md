@@ -22,7 +22,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 - `npm run test:design` runs only the design-system checks.
 - `npm run perf:gate` times a set of MCP calls on the commit your branch left `main` at and on your tree, in turns, and fails when one got more than 15% and 15 ms slower. It runs an isolated Chrome for Testing (set `FSB_CHROME_BIN`, or install one with `npx @puppeteer/browsers install chrome@stable --path ~/.cache/puppeteer`), takes six to ten minutes, and is not part of `npm test`.
 - In `showcase/angular`: `npm run lint:i18n` and `npm run test:ci`.
-- In `android`: `./gradlew :app:testDebugUnitTest`. `npm test` does not run it. The app's tests read `mcp/src`, `mcp/ai`, `mcp/data`, `extension/ai/tool-definitions.js` and `showcase/server/src/trial`, so CI also runs them when those change.
+- In `android`: `./gradlew :app:testDebugUnitTest`. `npm test` does not run it. The app's tests read `mcp/src`, `mcp/ai`, `mcp/data`, `extension/ai/tool-definitions.js`, `showcase/server/src/trial` and `tests/fixtures/voice-lock-parity.txt`, so CI also runs them when those change.
 - CI runs Node 20, so do not use Node 22+ APIs in scripts or tests. Only the `android` job uses Node 24.
 - CI tests each commit once: for its pull request into `main`, or from the push (`branch-ci.yml`) when there is none. A new push cancels the run before it, so collect commits into one push.
 

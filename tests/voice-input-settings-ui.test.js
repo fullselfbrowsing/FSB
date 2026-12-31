@@ -260,6 +260,24 @@ test('the switch of continuous voice mode: off by default, saved with the form, 
   assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);\s*void renderVoiceMode\(\);/);
 });
 
+test('whom voice input listens to: a row of its own, hidden until it is known to work, and no part of Save', () => {
+  const at = (id) => html.indexOf(`id="${id}"`);
+  assert.ok(at('voiceContinuousWhy') < at('voiceWho') && at('voiceWho') < at('voiceInputPermissionStatus'));
+  assert.match(html, /<div class="setting-item voice-who" id="voiceWho" hidden>/);
+  assert.match(html, /<label for="voiceListenTo" data-i18n="panel_listen_to">Listen to<\/label>/);
+  assert.ok(at('voiceInputSettings') < at('voiceWho') && at('your-voice') > html.indexOf('</section>', at('voiceWho')), 'the page Your voice is outside the card, which can be locked');
+  // The choice and the voice are kept as they are made (utils/voice-print-store.js):
+  // a Save of the form, which another panel can hold open for days, must not write them.
+  const save = optionsSource.slice(optionsSource.indexOf('function saveSettings() {'), optionsSource.indexOf('function discardChanges() {'));
+  assert.ok(save.length > 1000);
+  for (const name of ['voiceListenTo', 'voicePrint']) assert.ok(!save.includes(name), name);
+  assert.ok(!/elements\.voiceListenTo|voiceListenTo:/.test(optionsSource), 'nor does the form know the select');
+  // The store and the page's own script are there before the panel starts them.
+  const script = (src) => html.indexOf(`<script src="${src}"></script>`);
+  assert.ok(script('../utils/voice-print-store.js') > 0);
+  assert.ok(script('../utils/voice-print-store.js') < script('your-voice.js') && script('your-voice.js') < script('options.js'));
+});
+
 test('permission states expose the correct setup and recovery actions', async () => {
   const h = makeHarness('prompt');
   await h.controller.init();

@@ -78,7 +78,12 @@ const EXCLUDE = [
   // Replay's host, which needs that document.
   'dist/offscreen/lattice-host.js',
   // Source of dist/pi/agent.js, which the worker loads.
-  'pi'
+  'pi',
+  // The voice lock's engine, model and licence texts. It runs in the offscreen
+  // document. Without the model, Safari's Control Panel leaves the setting out.
+  'dist/voice',
+  'assets/voice',
+  'lib/licenses/voice'
 ];
 
 // The files inside an excluded folder that Safari needs after all, with the

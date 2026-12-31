@@ -63,6 +63,15 @@ export function findRigChrome() {
   throw new Error('No Chrome for Testing or Chromium found. Set FSB_CHROME_BIN (branded Chrome cannot load an unpacked extension).');
 }
 
+// A copy of the extension that dials `bridgePort` and never the bridge in daily
+// use. With no server there, as on the default port, it reaches nothing.
+export function copyExtension({ to, tree = repoRoot, bridgePort = 9 }) {
+  fs.cpSync(path.join(tree, 'extension'), to, { recursive: true });
+  replaceOnce(path.join(to, 'ws', 'mcp-bridge-client.js'),
+    "const MCP_BRIDGE_URL = 'ws://localhost:7225';", `const MCP_BRIDGE_URL = 'ws://localhost:${bridgePort}';`);
+  return to;
+}
+
 // Copies the extension and the server build of `tree` into `dir` and points
 // both at the rig's ports. Returns what a caller needs to start the server.
 export async function buildRig({ dir, tree = repoRoot, bridgePort = RIG_BRIDGE_PORT, healthPort = RIG_HEALTH_PORT } = {}) {
@@ -77,9 +86,7 @@ export async function buildRig({ dir, tree = repoRoot, bridgePort = RIG_BRIDGE_P
   for (const stale of [extensionDir, serverRoot, home, path.join(dir, 'profile')]) fs.rmSync(stale, { recursive: true, force: true });
   fs.mkdirSync(home, { recursive: true });
 
-  fs.cpSync(path.join(tree, 'extension'), extensionDir, { recursive: true });
-  replaceOnce(path.join(extensionDir, 'ws', 'mcp-bridge-client.js'),
-    "const MCP_BRIDGE_URL = 'ws://localhost:7225';", `const MCP_BRIDGE_URL = 'ws://localhost:${bridgePort}';`);
+  copyExtension({ to: extensionDir, tree, bridgePort });
 
   const serverSource = path.join(tree, 'mcp');
   if (!fs.existsSync(path.join(serverSource, 'build', 'index.js'))) throw new Error(`${serverSource} has no build; run npm run build in mcp first.`);

@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "聆聽對象"
+  },
+  "panel_listen_everyone": {
+    "message": "所有人"
+  },
+  "panel_listen_starter": {
+    "message": "先開口的人"
+  },
+  "panel_listen_me": {
+    "message": "僅限我"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB 會記住先開口的人的聲音，僅存於此電腦，語音關閉即清除。記住之後，能分辨時會忽略其他人的聲音。使用瀏覽器語音辨識時，無法區分不同人的聲音。任何人仍可用一個簡短的詞停止任務。"
+  },
+  "panel_listen_me_note": {
+    "message": "FSB 只聆聽你儲存的聲音。它會忽略其他人，偶爾也會漏掉你，再說一次即可。它只是過濾，不是鎖：偶爾會有其他人的聲音通過，播放你的錄音也可能通過，使用此電腦的任何人也都可以在這裡將它關閉。任何人仍可用一個簡短的詞停止任務。"
+  },
+  "panel_listen_me_no_model": {
+    "message": "此版本的 FSB 無法區分不同人的聲音，因此不會聆聽任何人。要使用語音，請選擇「所有人」。"
+  },
+  "panel_your_voice": {
+    "message": "你的聲音"
+  },
+  "panel_voice_saved": {
+    "message": "已儲存"
+  },
+  "panel_voice_not_saved": {
+    "message": "未儲存"
+  },
+  "panel_voice_what": {
+    "message": "朗讀幾句話，讓 FSB 記住你的聲音。它只儲存能區分你與他人聲音的特徵，加密存放在此電腦上，絕不儲存錄音。你朗讀的內容不會被傳送，也不會被執行。"
+  },
+  "panel_voice_how": {
+    "message": "請獨自在安靜的房間裡，像平時一樣坐在電腦前。"
+  },
+  "panel_voice_record": {
+    "message": "錄製我的聲音"
+  },
+  "panel_voice_record_again": {
+    "message": "重新錄製"
+  },
+  "panel_voice_delete": {
+    "message": "刪除我的聲音"
+  },
+  "panel_voice_starting": {
+    "message": "正在開啟麥克風…"
+  },
+  "panel_voice_read": {
+    "message": "請朗讀以下內容"
+  },
+  "panel_voice_say_1": {
+    "message": "打開時鐘，設一個二十分鐘的計時器。"
+  },
+  "panel_voice_say_2": {
+    "message": "幫我找一間車站附近安靜的咖啡廳，星期四晚上去。"
+  },
+  "panel_voice_say_3": {
+    "message": "唸給我聽哥哥傳來的最後一則訊息。"
+  },
+  "panel_voice_say_4": {
+    "message": "現在開車去機場要多久？"
+  },
+  "panel_voice_say_5": {
+    "message": "播放下一首歌，把音量調低一點。"
+  },
+  "panel_voice_say_6": {
+    "message": "寫一則簡短的備忘：買牛奶、麵包和七顆柳橙。"
+  },
+  "panel_voice_say_7": {
+    "message": "明天早上的天氣如何？"
+  },
+  "panel_voice_say_8": {
+    "message": "回到第一頁，找一個更便宜的。"
+  },
+  "panel_voice_read_more": {
+    "message": "用平時的語速說話。如果唸完後進度列還沒滿，請從頭再唸一次。"
+  },
+  "panel_voice_learned": {
+    "message": "已完成 $SHARE$",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB 已記住你的聲音，現在只聆聽你。"
+  },
+  "panel_voice_deleted": {
+    "message": "你的聲音已刪除。FSB 現在聆聽所有人。"
+  },
+  "panel_voice_failed": {
+    "message": "沒有成功。請獨自在更安靜的房間裡再試一次。"
+  },
+  "panel_voice_not_kept": {
+    "message": "此瀏覽器無法儲存你的聲音。請再試一次。"
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB 無法讀取你儲存的聲音。請重新錄製。"
+  },
+  "panel_voice_needs_mic": {
+    "message": "FSB 需要使用你的麥克風。請在 FSB 開啟的分頁中允許，然後錄製你的聲音。"
+  },
+  "panel_voice_mic_lost": {
+    "message": "麥克風已中斷連線。請重新連接，然後重試。"
+  },
+  "panel_voice_broken": {
+    "message": "FSB 未能啟動區分聲音的功能。請重試，或重新啟動瀏覽器。"
+  },
+  "panel_voice_held": {
+    "message": "企業模式已開啟，因此 FSB 無法錄製你的聲音。"
+  },
+  "lang_voice_unlocked": {
+    "message": "無法區分不同人的聲音"
+  },
+  "lang_voice_everyone": {
+    "message": "聆聽所有人"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "選擇「僅限我」時，FSB 需要你自己的金鑰或贈送額度才能聽到你。瀏覽器語音辨識無法區分不同人的聲音。"
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB 無法核對你的聲音，因此不會聆聽任何人。請錄製你的聲音。"
+  },
   "panel_1a5481a21d": {
     "message": "你自己的金鑰（OpenRouter 或 OpenAI）"
   },

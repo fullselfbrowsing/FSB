@@ -9,7 +9,8 @@
  *      that came with the accepted token is the only one used.
  *   2. The text box: Enter sends, Shift+Enter does not, a half-typed character
  *      is never sent, Alt+Enter queues while a task runs, Escape closes, and
- *      a draft typed while the worker sleeps is not overwritten.
+ *      a draft typed while the worker sleeps is not overwritten. Over it:
+ *      "Listen to everyone", only while that would let more people be heard.
  *   3. The card: what each view shows and sends, its size, and that approve
  *      buttons wait until the card has been in plain sight.
  *   4. Every line is in every catalog, and the stylesheet draws controls
@@ -46,6 +47,11 @@ function makeFrame() {
   box.setSelectionRange = () => {};
   Object.defineProperty(box, 'scrollHeight', { get: () => 26 + 18 * box.value.split('\n').length });
   inner.offsetHeight = 120;
+  // There is no layout here: the lines over the box are as tall as heads-up.css makes them.
+  for (const [id, tall] of [['everyone', 44], ['unlocked', 26]]) {
+    const over = document.getElementById(id);
+    Object.defineProperty(over, 'offsetHeight', { get: () => (over.hidden ? 0 : tall) });
+  }
   const f = { document, box, inner, height: 120, ports: [], toBar: [], again: 0, clock: 1000, timers: new Map(), observer: null, opened: [], scripts: [], listeners: {}, missing: [] };
   const parent = { postMessage: (message) => { if (message.fsbHeadsUp === 'again') f.again += 1; } };
   let timer = 0;
@@ -572,6 +578,126 @@ test('while it listens the steer box still steers', () => {
   assert.deepStrictEqual(f.last(), { type: 'send', text: 'only the blue one', queue: true });
 });
 
+// Voice mode in the ask box, with FSB listening to whoever began.
+const TALKING = { type: 'state', open: 'ask', hint: 'listening', mic: { state: 'on', hearing: false, talk: true }, unlocked: false, opens: false };
+
+test('"Listen to everyone" shows only while it would let more people be heard', () => {
+  const f = field(TALKING);
+  const everyone = f.document.getElementById('everyone');
+  assert.deepStrictEqual([everyone.hidden, f.bars('size').pop().height], [true, 44], 'not for everyone, nor with "Only me"');
+  f.worker(Object.assign({}, TALKING, { opens: true }));
+  assert.deepStrictEqual([everyone.hidden, everyone.textContent, f.bars('size').pop().height], [false, 'Listen to everyone', 88]);
+  f.type('one\ntwo');
+  assert.strictEqual(f.bars('size').pop().height, 106, 'over the box, whose lines are counted as ever');
+  f.type(Array(12).fill('line').join('\n'));
+  assert.strictEqual(f.bars('size').pop().height, 178);
+  for (const opens of [undefined, false, null, 0, 'yes']) {
+    f.worker(Object.assign({}, TALKING, { opens }));
+    assert.strictEqual(everyone.hidden, true, String(opens));
+  }
+  assert.strictEqual(f.bars('size').pop().height, 134);
+});
+
+test('"Listen to everyone" is asked for once it has stood a moment, each time the box opens', () => {
+  const f = field(Object.assign({}, TALKING, { opens: true }));
+  const everyone = f.document.getElementById('everyone');
+  const press = makeEvent('mousedown');
+  everyone.dispatchEvent(press);
+  assert.strictEqual(press.defaultPrevented, true, 'the keyboard stays in the box');
+  everyone.click();
+  f.after(399);
+  everyone.click();
+  assert.strictEqual(f.sent('everyone').length, 0, 'the second of two clicks on the pill is not meant for it');
+  f.after(1);
+  f.worker(Object.assign({}, TALKING, { opens: true, mic: { state: 'on', hearing: true, talk: true } }));
+  everyone.click();
+  assert.deepStrictEqual(f.sent('everyone'), [{ type: 'everyone' }], 'a state that says the same does not start the wait again');
+  f.worker(Object.assign({}, TALKING, { opens: true, open: null }));
+  f.worker(Object.assign({}, TALKING, { opens: true }));
+  everyone.click();
+  assert.strictEqual(f.sent('everyone').length, 1, 'opened again, it waits again');
+  f.after(400);
+  everyone.click();
+  assert.strictEqual(f.sent('everyone').length, 2);
+});
+
+test('a state that says the same does not write the words over the box anew', () => {
+  const f = field(Object.assign({}, TALKING, { opens: true, unlocked: true }));
+  f.type('Find');
+  const over = ['everyone', 'unlocked'].map((id) => f.document.getElementById(id));
+  const before = over.map((node) => node.childNodes[0]);
+  assert.ok(before.every(Boolean));
+  // One comes whenever somebody speaks: a screen reader on the button would tell of it.
+  f.worker(Object.assign({}, TALKING, { opens: true, unlocked: true }));
+  assert.ok(over.every((node, i) => node.childNodes[0] === before[i]));
+});
+
+test('the button gives the keyboard back to the box when it goes, and its Escape closes the bar', () => {
+  const f = field(Object.assign({}, TALKING, { opens: true }));
+  const everyone = f.document.getElementById('everyone');
+  everyone.focus();
+  everyone.dispatchEvent(makeEvent('keydown', { key: 'Escape' }));
+  assert.deepStrictEqual(f.last(), { type: 'escape' });
+  f.worker(TALKING);
+  assert.strictEqual(f.document.activeElement, f.box);
+});
+
+test('that FSB could not tell who spoke: the empty box says it, a line over a box with text, and the pill beside a task', () => {
+  const says = "Can't tell voices apart";
+  const f = field(TALKING);
+  const over = f.document.getElementById('unlocked');
+  assert.deepStrictEqual([f.box.placeholder, over.hidden], ['Listening...', true]);
+  f.worker(Object.assign({}, TALKING, { unlocked: true }));
+  assert.deepStrictEqual([f.box.placeholder, over.hidden, f.bars('size').pop().height], [says, true, 44]);
+  f.type('Find');
+  assert.deepStrictEqual([over.hidden, over.textContent, f.bars('size').pop().height], [false, says, 70]);
+  assert.ok(!over.hasAttribute('role') && !over.hasAttribute('aria-live'), 'the pill has it read out, once');
+  // Dictation that has just ended says it too: nothing it heard was written down.
+  f.type('');
+  f.worker(Object.assign({}, TALKING, { unlocked: true, hint: 'ask', mic: { state: 'idle', hearing: false } }));
+  assert.strictEqual(f.box.placeholder, says);
+  f.type('Find');
+  f.worker(Object.assign({}, TALKING, { unlocked: true, open: 'steer' }));
+  assert.deepStrictEqual([f.box.placeholder, over.hidden], ['Listening...', true], 'the pill\'s status line is over the steer box');
+  f.worker(TALKING);
+  assert.deepStrictEqual([f.box.placeholder, over.hidden, f.bars('size').pop().height], ['Listening...', true, 44]);
+});
+
+test('"Only me" that cannot hear the user says why, and leads to where that is put right', () => {
+  const key = card({ view: 'voice', why: 'no_engine_me' });
+  assert.match(key.says(), /With Only me, FSB needs your own key or Complimentary Credits to hear you\. Browser speech recognition can't tell voices apart\./);
+  key.button('Open settings').click();
+  assert.deepStrictEqual(key.last(), { type: 'settings', section: 'api-config' });
+  const picked = card({ view: 'voice', why: 'no_engine_me', picked: true });
+  picked.button('Open settings').click();
+  assert.deepStrictEqual(picked.last(), { type: 'settings', section: 'advanced' }, 'where the browser\'s recognition was picked');
+  const voice = card({ view: 'voice', why: 'no_voice' });
+  assert.match(voice.says(), /FSB can't check your voice, so it hears nobody\. Record your voice\./);
+  voice.button('Open settings').click();
+  assert.deepStrictEqual(voice.last(), { type: 'settings', section: 'your-voice' });
+  for (const f of [key, voice]) assert.ok(!/Safari|dictate again/.test(f.says()), f.says());
+});
+
+test('a worker that slept sends the card that stands: it is not drawn anew, only its place is told', () => {
+  const answer = { type: 'card', busy: false, returned: null, view: 'result', result: { tone: 'done', text: 'It costs 12 euros.', steps: 2 } };
+  const f = card(answer);
+  const drawn = f.inner.querySelector('.answer');
+  f.drop();
+  f.fromBar({ type: 'wake' });
+  f.worker({ type: 'ready', role: 'card' });
+  const told = f.bars('size').length;
+  f.worker({ view: 'result', type: 'card', returned: null, busy: false, result: { text: 'It costs 12 euros.', steps: 2, tone: 'done' } });
+  assert.strictEqual(f.inner.querySelector('.answer'), drawn, 'a screen reader would read it out again');
+  assert.strictEqual(f.bars('size').length, told + 1, 'the page may have hidden it meanwhile');
+  f.worker(answer);
+  assert.notStrictEqual(f.inner.querySelector('.answer'), drawn, 'what the worker sends after that is news');
+  f.drop();
+  f.fromBar({ type: 'wake' });
+  f.worker({ type: 'ready', role: 'card' });
+  f.worker(Object.assign({}, answer, { result: { tone: 'done', text: 'It costs 14 euros.', steps: 2 } }));
+  assert.match(f.says(), /14 euros/, 'and so is another card');
+});
+
 test('before its first use an engine says where the audio goes, and waits for a press in plain sight', () => {
   for (const [engine, words] of [
     ['openrouter', /goes to OpenRouter .*your own key/], ['openai', /goes to OpenAI /], ['fsb', /goes through FSB's server to OpenRouter to be turned into text, using your Complimentary Credits\. FSB keeps neither the audio nor the text/], ['browser', /to Google/]
@@ -693,6 +819,9 @@ test('controls are 44px tall, focus shows, and secrets have no field here', asyn
   assert.match(CSS, /#mic \{[^}]*width: 36px; height: 36px/);
   assert.match(CSS, /#mic::before \{[^}]*inset: -4px/, 'a press area of 44px');
   assert.match(CSS, /#mic:focus-visible \{ outline: 2px solid var\(--focus\)/);
+  assert.match(CSS, /#everyone \{[^}]*min-height: 44px/);
+  assert.match(CSS, /#everyone:focus-visible \{ outline: 2px solid var\(--focus\)/);
+  assert.match(CSS, /#field:has\(\.steer\) #everyone, #everyone:focus-visible \{ padding-inline: 12px; \}/, 'the ring stands clear of the words');
   assert.ok(!/type="password"/.test(HTML) && !/'password'/.test(SCRIPT), 'passwords and PINs belong to the vault sheet');
 });
 

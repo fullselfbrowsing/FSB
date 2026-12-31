@@ -95,6 +95,15 @@ test('a microphone outside the browser has every engine but the browser\'s own',
   assert.deepStrictEqual(engines({ without: 'browser', keys: ROUTER }), engines({ keys: ROUTER }), 'what is no list is none');
 });
 
+test('to tell voices apart FSB needs the sound, which the browser keeps to itself', () => {
+  const lock = (over) => M.routeForLock({ provider: 'auto', keys: {}, state: null, now: NOW, trial: true, ...over }).map((one) => one.engine);
+  assert.deepStrictEqual(lock({ keys: BOTH }), ['openrouter', 'openai', 'fsb']);
+  assert.deepStrictEqual(lock({}), ['fsb']);
+  assert.deepStrictEqual(lock({ trial: false }), []);
+  assert.deepStrictEqual([lock({ provider: 'whisper' }), lock({ provider: 'fsb', keys: BOTH })], [[], ['fsb']]);
+  assert.deepStrictEqual(lock({ provider: 'browser', keys: BOTH }), [], 'who picked the browser is not moved to a key or the credits');
+});
+
 test('an OpenAI key gets the best model its list names', async () => {
   for (const [ids, want] of [
     [['whisper-large-v3-turbo', 'gpt-transcribe', 'whisper-1'], 'openai:whisper-large-v3-turbo'],

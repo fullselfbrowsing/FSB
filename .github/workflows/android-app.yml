@@ -16,6 +16,7 @@ on:
       - 'mcp/test/**'
       - 'extension/ai/tool-definitions.js'
       - 'showcase/server/src/trial/**'
+      - 'tests/fixtures/voice-lock-parity.txt'
       - '.github/workflows/android-app.yml'
       - '.github/workflows/android-build.yml'
     tags:

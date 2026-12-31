@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "למי להקשיב"
+  },
+  "panel_listen_everyone": {
+    "message": "לכולם"
+  },
+  "panel_listen_starter": {
+    "message": "למי שמתחיל"
+  },
+  "panel_listen_me": {
+    "message": "רק לי"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB לומד את הקול של מי שמתחיל, רק במחשב הזה ורק עד שהקול נכבה. אחרי שלמד אותו, הוא מתעלם מקולות אחרים כשהוא יכול להבחין בינם לבינו. עם זיהוי הדיבור של הדפדפן הוא לא יכול להבדיל בין קולות. כל אחד עדיין יכול לעצור משימה במילה קצרה."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB מקשיב רק לקול ששמרתם. הוא מתעלם מכל השאר, ומדי פעם גם מכם: פשוט אמרו שוב. זה מסנן ולא מנעול: מדי פעם גם מישהו אחר עלול לעבור, וגם הקלטה של הקול שלכם, וכל מי שמשתמש במחשב הזה יכול לכבות את זה כאן. כל אחד עדיין יכול לעצור משימה במילה קצרה."
+  },
+  "panel_listen_me_no_model": {
+    "message": "הגרסה הזו של FSB לא מצליחה להבדיל בין קולות, ולכן היא לא מקשיבה לאף אחד. כדי להשתמש בקול, בחרו “לכולם”."
+  },
+  "panel_your_voice": {
+    "message": "הקול שלכם"
+  },
+  "panel_voice_saved": {
+    "message": "נשמר"
+  },
+  "panel_voice_not_saved": {
+    "message": "לא נשמר"
+  },
+  "panel_voice_what": {
+    "message": "קראו כמה משפטים בקול כדי ש-FSB ילמד את הקול שלכם. הוא שומר רק את מה שמבדיל את הקול שלכם מאחרים, מוצפן במחשב הזה, ואף פעם לא את ההקלטה. שום דבר שתקראו לא נשלח ולא מבוצע."
+  },
+  "panel_voice_how": {
+    "message": "היו לבד בחדר שקט, ושבו מול המחשב כרגיל."
+  },
+  "panel_voice_record": {
+    "message": "הקלטת הקול שלי"
+  },
+  "panel_voice_record_again": {
+    "message": "הקלטה מחדש"
+  },
+  "panel_voice_delete": {
+    "message": "מחיקת הקול שלי"
+  },
+  "panel_voice_starting": {
+    "message": "מפעיל את המיקרופון…"
+  },
+  "panel_voice_read": {
+    "message": "קראו את זה בקול"
+  },
+  "panel_voice_say_1": {
+    "message": "פתח את השעון והפעל טיימר לעשרים דקות."
+  },
+  "panel_voice_say_2": {
+    "message": "מצא בית קפה שקט ליד התחנה ליום חמישי בערב."
+  },
+  "panel_voice_say_3": {
+    "message": "הקרא לי את ההודעה האחרונה מאחי."
+  },
+  "panel_voice_say_4": {
+    "message": "כמה זמן לוקחת עכשיו הנסיעה לשדה התעופה?"
+  },
+  "panel_voice_say_5": {
+    "message": "נגן את השיר הבא והנמך קצת את עוצמת הקול."
+  },
+  "panel_voice_say_6": {
+    "message": "כתוב פתק קצר: לקנות חלב, לחם ושבעה תפוזים."
+  },
+  "panel_voice_say_7": {
+    "message": "מה יהיה מזג האוויר מחר בבוקר?"
+  },
+  "panel_voice_say_8": {
+    "message": "חזור לעמוד הראשון וחפש משהו זול יותר."
+  },
+  "panel_voice_read_more": {
+    "message": "דברו בקצב הרגיל שלכם. אם הפס לא מלא בסוף, התחילו שוב מההתחלה."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ הושלמו",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB מכיר עכשיו את הקול שלכם ומקשיב רק לכם."
+  },
+  "panel_voice_deleted": {
+    "message": "הקול שלכם נמחק. FSB מקשיב עכשיו לכולם."
+  },
+  "panel_voice_failed": {
+    "message": "זה לא הצליח. נסו שוב, לבד ובחדר שקט יותר."
+  },
+  "panel_voice_not_kept": {
+    "message": "הדפדפן הזה לא הצליח לשמור את הקול שלכם. נסו שוב."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB לא מצליח לקרוא את הקול השמור שלכם. הקליטו אותו שוב."
+  },
+  "panel_voice_needs_mic": {
+    "message": "בשביל זה FSB צריך את המיקרופון שלכם. אשרו אותו בכרטיסייה ש-FSB פתח, ואז הקליטו את הקול שלכם."
+  },
+  "panel_voice_mic_lost": {
+    "message": "המיקרופון נותק. חברו אותו ונסו שוב."
+  },
+  "panel_voice_broken": {
+    "message": "FSB לא הצליח להתחיל להבדיל בין קולות. נסו שוב או הפעילו מחדש את הדפדפן."
+  },
+  "panel_voice_held": {
+    "message": "המצב הארגוני פועל, ולכן FSB לא יכול להקליט את הקול שלכם."
+  },
+  "lang_voice_unlocked": {
+    "message": "לא מצליח להבדיל בין הקולות"
+  },
+  "lang_voice_everyone": {
+    "message": "להקשיב לכולם"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "כשבוחרים “רק לי”, FSB צריך את המפתח שלכם או את הקרדיט החינמי כדי לשמוע אתכם. זיהוי הדיבור של הדפדפן לא יכול להבדיל בין קולות."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB לא יכול לבדוק את הקול שלכם, ולכן הוא לא מקשיב לאף אחד. הקליטו את הקול שלכם."
+  },
   "panel_1a5481a21d": {
     "message": "המפתח שלכם (OpenRouter או OpenAI)"
   },

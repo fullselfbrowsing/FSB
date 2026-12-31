@@ -42,14 +42,15 @@ test('the policy has a summary, navigable topics and stable public bookmarks', (
   assert.ok(rail.length > 0);
   for (const id of ['telemetry-disclosure', 'telemetry-region', 'failure-diagnostics', 'erase-data', 'local-service',
     'vault', 'legal-posture', 'relay-non-persistence', 'free-trial', 'free-trial-records', 'safari', 'android',
-    'android-voice', 'assistant']) {
+    'android-voice', 'listen-to', 'assistant']) {
     assert.equal(html.split(' id="' + id + '"').length - 1, 1, id);
   }
   const wordCount = wholePage.split(/\s+/).length;
   // Since December 26, 2026 the policy goes topic by topic, in the wording of an older edition of
   // FSB's own: a sentence or two, then a line for each rule. It covers the Chrome extension, the
   // Safari app, the Android app and this website, so it is longer than the paragraphs before it.
-  assert.ok(wordCount >= 800 && wordCount <= 3800, 'current policy length: ' + wordCount);
+  // Up to 3800 words until December 30, 2026, when listening to one voice came in with some 350.
+  assert.ok(wordCount >= 800 && wordCount <= 4200, 'current policy length: ' + wordCount);
   assert.match(html, /class="privacy-callout"[^>]*>\s*<h2[^>]*>TL;DR<\/h2>\s*<p[^>]*i18n="@@privacy\.current\.overview"/);
   const overview = policy('current.overview');
   assert.match(overview, /on your own devices, as an extension in Chrome and Safari and as an app on Android/);
@@ -116,7 +117,11 @@ test('the policy names every permission the products ask for, and what Safari le
 
 // What a policy says of days and amounts goes stale without anybody noticing. These are read from the code.
 test('the figures in the policy are the ones the code applies', () => {
-  const word = { 5: 'five', 7: 'seven' };
+  const word = { 1: 'a second', 5: 'five', 7: 'seven' };
+  const savedNumbers = { 'current.listen.me': (size) => 'keeps ' + size + ' numbers that tell your voice from others' };
+  const savedCipher = { 'current.listen.me': (bits) => 'encrypted on your device with AES-' + bits };
+  const savedSeconds = { 'current.listen.me': (seconds) => 'has heard ' + seconds + ' seconds of your voice' };
+  const shortSound = { 'current.listen.sent': (seconds) => 'any sound of under ' + word[seconds] + ' while a task runs or may be about to start' };
   const figures = [
     ['showcase/server/src/trial/ledger.js', /const RETENTION_DAYS = (\d+);/, {
       'current.trialRecords': (days) => 'deletes them ' + days + ' days after that first request',
@@ -155,6 +160,15 @@ test('the figures in the policy are the ones the code applies', () => {
     ['android/app/src/main/java/com/fullselfbrowsing/phone/shell/PhoneSettings.kt', /val retentionDays: Int = (\d+),/, {
       'android.recordings': (days) => days + ' days by default',
     }],
+    // The extension and the app save a voice alike, so each figure is read in both.
+    ['extension/utils/voice-print-store.js', /const SIZE = (\d+);/, savedNumbers],
+    ['android/app/src/main/java/com/fullselfbrowsing/phone/voice/SpeakerModel.kt', /const val SIZE = (\d+)/, savedNumbers],
+    ['extension/utils/voice-print-store.js', /generateKey\(\{ name: 'AES-GCM', length: (\d+) \}, false,/, savedCipher],
+    ['android/app/src/main/java/com/fullselfbrowsing/phone/autopilot/OpenRouterAccount.kt', /\.setKeySize\((\d+)\)/, savedCipher],
+    ['extension/offscreen/voice-learner.js', /savedMs: (\d+)000,/, savedSeconds],
+    ['android/app/src/main/java/com/fullselfbrowsing/phone/voice/VoiceLearner.kt', /const val SAVED_MS = (\d+)_000\b/, savedSeconds],
+    ['extension/offscreen/voice-lock.js', /shortMs: (\d+)000,/, shortSound],
+    ['android/app/src/main/java/com/fullselfbrowsing/phone/voice/VoiceLock.kt', /const val SHORT_MS = (\d+)_000\b/, shortSound],
   ];
   for (const [file, constant, sentences] of figures) {
     const found = read(file).match(constant);
@@ -219,6 +233,45 @@ test('task data, the free trial, agents and the microphone name their recipients
   const phone = policy('android.voice');
   assert.match(phone, /off until you turn it on.*OpenRouter, straight from the phone with your own key/);
   assert.match(phone, /FSB’s server with Complimentary Credits, without pictures of the screen.*keeps no recording or transcript/);
+});
+
+test('listening to one voice: who is heard, what is kept of a voice, and what is still sent', () => {
+  // Everyone is heard until the user chooses, in the browser and on the phone.
+  const { listenTo } = require('../extension/utils/voice-print-store.js');
+  assert.equal(listenTo({}), 'everyone');
+  assert.match(read('android/app/src/main/java/com/fullselfbrowsing/phone/voice/LockedEar.kt'), /val DEFAULT = EVERYONE\b/);
+  const listen = policy('current.listen');
+  assert.match(listen, /^By default, FSB hears everyone near the microphone\./);
+  // A build without the speaker model has no such setting, so the policy promises it to nobody.
+  assert.match(listen, /Where the Chrome extension or the Android app has the Listen to setting/);
+  assert.match(listen, /compares voices on your device, keeps neither the sound nor the words of the others, and sends nothing it learns about a voice/);
+  assert.match(listen, /Safari and this website’s assistant do not have the setting\.$/);
+  assert.match(policy('current.listen.starter'), /^Whoever starts: .*in memory only, and forgets it when it stops listening/);
+  assert.match(policy('current.listen.me'), /^Only me: you read aloud.*Nothing you read is sent.*neither the sound nor the words/);
+  assert.match(policy('current.listen.delete'), /delete your voice.*Your voice in the Control Panel.*Android app’s Settings/);
+
+  // What it does not keep to itself, and what it is not.
+  assert.match(policy('current.listen.sent'), /before it knows a voice is still sent.*another voice that it takes for the known one.*anyone can say “stop”/);
+  assert.match(policy('current.listen.fails'), /Whoever starts sends what everyone says, and Only me sends nothing but those short sounds/);
+  const filter = policy('current.listen.filter');
+  assert.match(filter, /a filter, not proof of who speaks/);
+  assert.match(filter, /Somebody else sometimes gets through, more often with Whoever starts than with Only me, and a recording of your voice can pass/);
+  assert.match(policy('current.listen.agents'), /agent that works through FSB can neither read nor change this setting or your saved voice/);
+  assert.match(policy('current.listen.chrome'), /^Chrome: .*same browser profile.*copied settings file, not a computer someone else controls/);
+  assert.match(policy('current.listen.chrome'), /Anyone who uses the computer can turn the setting off/);
+  assert.match(policy('current.listen.chrome'), /browser speech recognition no voices are compared, and Only me does not use it/);
+  assert.match(policy('android.listen'), /^Android: the phone holds the key.*in no backup.*asks for your fingerprint or screen lock.*turning Only me off/);
+  assert.match(policy('android.listen'), /While the phone plays sound, Whoever starts hears everyone/);
+  assert.match(policy('android.permissions'), /your fingerprint for the vault and for a saved voice/);
+
+  // "In no backup" holds for a cloud backup and for a move to a new phone, on every Android version.
+  const store = read('android/app/src/main/java/com/fullselfbrowsing/phone/voice/VoiceLockStore.kt');
+  const kept = '<exclude domain="sharedpref" path="' + store.match(/const val PREFS = "([^"]+)"/)[1] + '.xml" />';
+  assert.equal(read('android/app/src/main/res/xml/backup_rules.xml').split(kept).length - 1, 1);
+  const moved = read('android/app/src/main/res/xml/data_extraction_rules.xml');
+  for (const route of ['cloud-backup', 'device-transfer']) {
+    assert.ok(moved.match(new RegExp('<' + route + '\\b[\\s\\S]*?</' + route + '>'))[0].includes(kept), route);
+  }
 });
 
 test('keys, memories, history and recordings: what is saved on the device, and how to clear it', () => {
@@ -362,6 +415,13 @@ const extensionSteps = {
   'current.memory.clear': ['panel_c3963aedaa'], // Memory
   'current.consent': ['panel_38b6a17864'], // Consent & Audit
   'current.trial.leave': ['panel_8ad747d05c'], // API Configuration
+  'current.listen': ['panel_listen_to'],
+  'current.listen.starter': ['panel_listen_starter'],
+  'current.listen.me': ['panel_listen_me'],
+  'current.listen.delete': ['panel_your_voice'],
+  'current.listen.fails': ['panel_listen_starter', 'panel_listen_me'],
+  'current.listen.filter': ['panel_listen_starter', 'panel_listen_me'],
+  'current.listen.chrome': ['panel_listen_me'],
 };
 const appSteps = {
   'android.stop': ['shell_tab_settings', 'settings_privacy_data', 'settings_usage_reports'],
@@ -369,6 +429,12 @@ const appSteps = {
   'android.updates': ['updates_title'],
   'android.injection': ['settings_bypass'], // Bypass permissions
   'android.consent': ['settings_bypass'],
+  // The lines for both products name the app's labels too, which have to be the Control Panel's.
+  'current.listen': ['settings_listen_to'],
+  'current.listen.starter': ['settings_listen_starter'],
+  'current.listen.me': ['settings_listen_me'],
+  'current.listen.delete': ['settings_your_voice'],
+  'android.listen': ['settings_listen_me', 'settings_listen_starter'],
 };
 function assertSteps(messages, steps, labels) {
   for (const [id, keys] of Object.entries(steps)) {

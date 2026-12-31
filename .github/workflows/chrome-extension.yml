@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'extension/**'
+      - 'esbuild.config.js'
       - 'scripts/package-extension.mjs'
       - 'scripts/sync-product-version.mjs'
       - 'scripts/validate-extension.mjs'
       - 'scripts/verify-failure-diagnostics-release.mjs'
+      - 'scripts/voice-engine.cjs'
       - 'tests/**'
       - 'package.json'
       - 'package-lock.json'

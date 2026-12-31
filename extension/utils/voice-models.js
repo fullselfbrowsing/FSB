@@ -232,6 +232,17 @@
     return order.filter(Boolean).concat(without.includes('browser') ? [] : { engine: 'browser', model: '' });
   }
 
+  /**
+   * The engines that hand FSB the sound, best first, so that it can tell whose
+   * voice it is ("Only me", utils/voice-lock.js). The browser's own recognition
+   * keeps the sound to itself. Where the user picked it there is none: their key
+   * or the trial is not used in its place without their word.
+   * @param {Object} options - as for route(), without `without`
+   */
+  function routeForLock(options) {
+    return normalizeProvider(options.provider) === 'browser' ? [] : route(Object.assign({}, options, { without: ['browser'] }));
+  }
+
   // What keeps the user's OpenRouter key from running continuous mode, or ''.
   function keyLacks({ keys, state, now }) {
     if (!keyOf(keys, LOOP_PROVIDER)) return 'no_key';
@@ -264,7 +275,7 @@
   const api = Object.freeze({
     STORAGE_KEY, SPEECH_MODEL, LOOP_MODEL, LOOP_PROVIDER, TRIAL, OPENAI_SPEECH, PROVIDERS, DEFAULT_PROVIDER, NATIVE_WITHOUT, KEY_FIELDS, SERVICES,
     LISTS, CHECK_EVERY_MS, RETRY_CHECK_MS, REFUSED_MS,
-    normalizeProvider, normalizeState, keyMark, due, check, refused, clearRefusals, route, continuous
+    normalizeProvider, normalizeState, keyMark, due, check, refused, clearRefusals, route, routeForLock, continuous
   });
 
   root.FsbVoiceModels = api;

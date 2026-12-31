@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "Escuchar a"
+  },
+  "panel_listen_everyone": {
+    "message": "Todos"
+  },
+  "panel_listen_starter": {
+    "message": "Quien empieza"
+  },
+  "panel_listen_me": {
+    "message": "Solo a mí"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB aprende la voz de quien empieza, solo en este ordenador y solo hasta que se desactive la voz. Cuando ya la conoce, ignora las demás si puede distinguirlas. Con el reconocimiento de voz del navegador no puede distinguir las voces. Cualquiera puede seguir deteniendo una tarea con una palabra corta."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB escucha solo la voz que guardaste. Ignora a los demás, y de vez en cuando a ti: repítelo y listo. Es un filtro, no un candado: de vez en cuando puede pasar otra persona, también una grabación de tu voz, y quien use este ordenador puede desactivarlo aquí. Cualquiera puede seguir deteniendo una tarea con una palabra corta."
+  },
+  "panel_listen_me_no_model": {
+    "message": "Esta versión de FSB no puede distinguir las voces, así que no escucha a nadie. Elige «Todos» para usar la voz."
+  },
+  "panel_your_voice": {
+    "message": "Tu voz"
+  },
+  "panel_voice_saved": {
+    "message": "Guardada"
+  },
+  "panel_voice_not_saved": {
+    "message": "Sin guardar"
+  },
+  "panel_voice_what": {
+    "message": "Lee unas frases en voz alta para que FSB aprenda tu voz. Solo guarda lo que distingue tu voz de las demás, cifrado en este ordenador, y nunca la grabación. Nada de lo que leas se envía ni se ejecuta."
+  },
+  "panel_voice_how": {
+    "message": "Hazlo a solas, en un lugar tranquilo, y siéntate ante el ordenador como siempre."
+  },
+  "panel_voice_record": {
+    "message": "Grabar mi voz"
+  },
+  "panel_voice_record_again": {
+    "message": "Volver a grabar"
+  },
+  "panel_voice_delete": {
+    "message": "Eliminar mi voz"
+  },
+  "panel_voice_starting": {
+    "message": "Activando el micrófono…"
+  },
+  "panel_voice_read": {
+    "message": "Lee esto en voz alta"
+  },
+  "panel_voice_say_1": {
+    "message": "Abre el reloj y pon un temporizador de veinte minutos."
+  },
+  "panel_voice_say_2": {
+    "message": "Busca un café tranquilo cerca de la estación para el jueves por la noche."
+  },
+  "panel_voice_say_3": {
+    "message": "Léeme el último mensaje de mi hermano."
+  },
+  "panel_voice_say_4": {
+    "message": "¿Cuánto se tarda ahora mismo en llegar al aeropuerto?"
+  },
+  "panel_voice_say_5": {
+    "message": "Pon la siguiente canción y baja un poco el volumen."
+  },
+  "panel_voice_say_6": {
+    "message": "Escribe una nota corta: comprar leche, pan y siete naranjas."
+  },
+  "panel_voice_say_7": {
+    "message": "¿Qué tiempo hará mañana por la mañana?"
+  },
+  "panel_voice_say_8": {
+    "message": "Vuelve a la primera página y busca uno más barato."
+  },
+  "panel_voice_read_more": {
+    "message": "Habla a tu ritmo habitual. Si la barra no está llena al final, empieza otra vez desde arriba."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ listo",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB ya conoce tu voz y solo te escucha a ti."
+  },
+  "panel_voice_deleted": {
+    "message": "Tu voz se ha eliminado. FSB escucha ahora a todos."
+  },
+  "panel_voice_failed": {
+    "message": "No ha funcionado. Inténtalo de nuevo, a solas y en un lugar más tranquilo."
+  },
+  "panel_voice_not_kept": {
+    "message": "Este navegador no ha podido guardar tu voz. Inténtalo de nuevo."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB no puede leer tu voz guardada. Vuelve a grabarla."
+  },
+  "panel_voice_needs_mic": {
+    "message": "FSB necesita tu micrófono para esto. Permítelo en la pestaña que ha abierto FSB y luego graba tu voz."
+  },
+  "panel_voice_mic_lost": {
+    "message": "El micrófono se ha desconectado. Conéctalo e inténtalo de nuevo."
+  },
+  "panel_voice_broken": {
+    "message": "FSB no ha podido empezar a distinguir las voces. Inténtalo de nuevo o reinicia el navegador."
+  },
+  "panel_voice_held": {
+    "message": "El modo de empresa está activado, así que FSB no puede grabar tu voz."
+  },
+  "lang_voice_unlocked": {
+    "message": "No puedo distinguir las voces"
+  },
+  "lang_voice_everyone": {
+    "message": "Escuchar a todos"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "Con «Solo a mí», FSB necesita tu propia clave o los créditos de cortesía para oírte. El reconocimiento de voz del navegador no puede distinguir las voces."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB no puede comprobar tu voz, así que no escucha a nadie. Graba tu voz."
+  },
   "panel_1a5481a21d": {
     "message": "Tu propia clave (OpenRouter u OpenAI)"
   },

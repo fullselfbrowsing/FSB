@@ -138,6 +138,8 @@ importScripts('utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/
 // document (offscreen/voice-host.js). The free trial (self.FsbTrial) is one of
 // its engines, and the provider of an install without a key (ai/loop-provider.js).
 importScripts('utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
+// Whom voice input listens to, and the user's saved voice (self.FsbVoicePrints).
+importScripts('utils/voice-print-store.js');
 // Safari has no such document: FSB's Mac app hears the microphone, and what
 // finds the sentences in the sound runs in this worker (decision 0063). A
 // failure here costs the mic, never the worker.
@@ -1877,6 +1879,14 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name === 'fsb-mic-test') {
     const page = globalThis.FsbVaultService?.pageOfSender?.(port.sender, chrome.runtime.id);
     if (globalThis.fsbNativeMic && page === 'vault_page') globalThis.fsbNativeMic.servePort(port);
+    else port.disconnect();
+    return;
+  }
+  // The user reads aloud in the Control Panel, and their voice is learnt for
+  // voice input to listen to it alone (utils/voice-session.js, setup). Neither
+  // sound nor the voice travels here, and no other page may start it.
+  if (port.name === 'fsb-voice-setup') {
+    if (globalThis.FsbVaultService?.pageOfSender?.(port.sender, chrome.runtime.id) === 'vault_page') globalThis.fsbVoice.setup(port);
     else port.disconnect();
     return;
   }
@@ -5780,6 +5790,8 @@ const fsbVoice = FsbVoice.createVoice({
   trial: FsbTrial,
   openKey: FsbProviderKeys.open,
   openHost: ensureLatticeOffscreen,
+  // Only the offscreen document can tell voices apart (offscreen/voice-lock.js).
+  prints: fsbVoiceHere ? null : FsbVoicePrints,
   ...(fsbVoiceHere ? {
     connectHost: () => {
       const [mine, theirs] = FsbPortPair.create(FsbVoice.PORT);
@@ -5997,7 +6009,7 @@ async function ensureLatticeOffscreen() {
     await chrome.offscreen.createDocument({
       url: 'offscreen/lattice-host.html',
       reasons: ['WORKERS', 'BLOBS', 'USER_MEDIA'],
-      justification: 'Makes the autopilot\'s model calls, signs session replays, creates local poster image blobs from saved recording frames, and listens to the microphone while the user has voice input on.'
+      justification: 'Makes the autopilot\'s model calls, signs session replays, creates local poster image blobs from saved recording frames, and listens to the microphone while the user has voice input on or teaches FSB their voice.'
     });
   })().catch(err => {
     console.error('[FSB Lattice] offscreen createDocument failed:', err.message);

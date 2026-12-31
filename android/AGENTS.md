@@ -22,7 +22,7 @@ FSB for Android is the phone side of Full Self Browsing. An agent that already s
 
 Run these from `android/`. The build needs JDK 17, SDK platform 36, build-tools 36.0.0 and `node` on the `PATH`.
 
-- `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp`, `../extension/ai/tool-definitions.js` and the free trial's contract in `../showcase/server/src/trial/`, so a change there can fail them.
+- `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp`, `../extension/ai/tool-definitions.js` and the free trial's contract in `../showcase/server/src/trial/`, so a change there can fail them. The voice lock exists twice, here and in `../extension/offscreen/voice-lock.js`: `../tests/fixtures/voice-lock-parity.txt` holds the two to the same verdicts, and `VoiceLockParityTest.kt` says how to write it anew.
 - `./gradlew :app:assembleRelease` builds the unsigned release APK.
 - `node scripts/generate-autopilot-tools.mjs` writes the voice autopilot's tool table from FSB's registry. Run it when a tool changes; `AutopilotToolsTest` fails until then.
 - `node scripts/check-readme.mjs` checks the 15 READMEs against each other. Change all 15 together.

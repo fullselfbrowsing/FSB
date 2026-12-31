@@ -1293,6 +1293,249 @@ textarea.form-input {
   }
 }
 
+/* Whom voice input listens to, a row of the Voice Input card, and the way to
+   the page Your voice under it (your-voice.js). */
+.voice-who [hidden] {
+  display: none;
+}
+
+.voice-who .fsb-select__btn,
+.voice-who .fsb-select__opt {
+  min-height: 44px;
+}
+
+.voice-who .setting-hint.is-wrong {
+  color: var(--fsb-danger);
+}
+
+.your-voice-open {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: var(--fsb-space-3);
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--fsb-space-2);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--fsb-radius-sm);
+  color: var(--fsb-text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.your-voice-open__name {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+
+.your-voice-open__state,
+.your-voice-open i {
+  color: var(--fsb-text-secondary);
+}
+
+.your-voice-open:hover .your-voice-open__name {
+  color: var(--fsb-primary);
+}
+
+/* The page. Its controls are at least 44px high, like the row above. */
+.your-voice {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.your-voice [hidden] {
+  display: none;
+}
+
+.your-voice .section-header {
+  margin-bottom: var(--fsb-space-6);
+}
+
+.your-voice-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fsb-space-2);
+  min-height: 44px;
+  padding: 0 var(--fsb-space-2);
+  background: none;
+  border: 0;
+  border-radius: var(--fsb-radius-sm);
+  color: var(--fsb-text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.your-voice-back:hover {
+  color: var(--fsb-text-primary);
+}
+
+.your-voice p,
+.your-voice h3 {
+  margin: 0 0 var(--fsb-space-4);
+}
+
+.your-voice p {
+  color: var(--fsb-text-secondary);
+  line-height: 1.6;
+}
+
+.your-voice h3 {
+  color: var(--fsb-text-primary);
+  font-size: var(--dashboard-heading-lg);
+  line-height: 1.35;
+}
+
+/* Empty, they take no room. A box that is not there could not be read out when
+   its text comes. */
+.your-voice p.your-voice-told:empty,
+.your-voice p.your-voice-standing:empty {
+  margin: 0;
+}
+
+.your-voice p.your-voice-told {
+  color: var(--fsb-danger);
+  font-weight: 600;
+}
+
+.your-voice p.your-voice-told[data-state="good"] {
+  color: var(--fsb-success);
+}
+
+.your-voice p.your-voice-standing {
+  color: var(--fsb-danger);
+}
+
+.your-voice p.your-voice-state {
+  display: flex;
+  align-items: center;
+  gap: var(--fsb-space-2);
+  color: var(--fsb-text-primary);
+  font-weight: 600;
+}
+
+.your-voice-state::before {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--fsb-text-muted);
+  content: '';
+}
+
+.your-voice-state[data-state="ready"]::before {
+  background: var(--fsb-success);
+}
+
+.your-voice-state[data-state="unreadable"]::before {
+  background: var(--fsb-danger);
+}
+
+.your-voice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fsb-space-3);
+  margin-top: var(--fsb-space-6);
+}
+
+.your-voice .save-btn {
+  font-family: inherit;
+  min-height: 44px;
+}
+
+.your-voice .save-btn.your-voice-delete {
+  background: transparent;
+  border-color: var(--fsb-danger);
+  color: var(--fsb-danger);
+}
+
+.your-voice .save-btn.your-voice-delete:hover {
+  background: color-mix(in srgb, var(--fsb-danger) 10%, transparent);
+}
+
+.your-voice-sentences {
+  display: grid;
+  gap: var(--fsb-space-3);
+  margin: 0 0 var(--fsb-space-6);
+  padding: 0;
+  color: var(--fsb-text-primary);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  list-style: none;
+}
+
+/* A card that clips would keep the progress below from staying in view. */
+.your-voice .settings-card {
+  overflow: visible;
+}
+
+/* Until the microphone is on, nobody hears them. */
+.your-voice-sentences.is-waiting {
+  opacity: 0.55;
+}
+
+/* The Save bar would lie over Cancel. It is back when the recording is over. */
+body:has(#yourVoiceReading:not([hidden])) .save-bar {
+  visibility: hidden;
+}
+
+/* In view while the last sentences are read, on a small screen too. */
+.your-voice-progress {
+  position: sticky;
+  bottom: calc(-1 * var(--space-lg)); /* the pane's own padding, where the text would show below */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fsb-space-2) var(--fsb-space-4);
+  padding: var(--fsb-space-3) 0;
+  background: var(--bg-primary);
+}
+
+.your-voice-meter {
+  flex: 1 0 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--fsb-radius-pill);
+  background: var(--fsb-border-strong);
+}
+
+.your-voice-level {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fsb-primary);
+  transition: width 250ms ease;
+}
+
+.your-voice-share {
+  flex: 1 1 auto;
+  color: var(--fsb-text-secondary);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.your-voice h2:focus,
+.your-voice h3:focus {
+  outline: none;
+}
+
+:is(.voice-who, .your-voice) button:focus-visible {
+  outline: 2px solid var(--fsb-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .your-voice-level,
+  .your-voice .save-btn {
+    transition: none;
+  }
+}
+
 /* Modern Slider */
 .modern-slider {
   width: 100%;
@@ -1781,6 +2024,12 @@ textarea.form-input {
   margin-top: var(--fsb-space-4);
   padding-top: var(--fsb-space-4);
   border-top: 1px solid var(--border-color);
+}
+
+/* The rows that stay in use below a greyed-out Voice Input card
+   (your-voice.js) go on in its second column. */
+.adv-group > .voice-who-outside > .settings-card-content {
+  grid-column: -2;
 }
 
 /* A control with no label of its own (theme, language, default for new
@@ -6394,6 +6643,16 @@ a.help-row:hover {
 .fsb-select__opt.is-selected::after {
   content: "\2713";
   font-size: 0.78rem;
+}
+
+/* The option the arrow keys are on. The list has the focus. */
+.fsb-select__menu:focus {
+  outline: none;
+}
+
+.fsb-select__opt.is-active {
+  background: var(--primary-light);
+  outline: 1px solid var(--fsb-border-accent);
 }
 
 .fsb-select__opt.is-disabled {

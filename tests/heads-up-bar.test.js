@@ -218,6 +218,10 @@ test('steering keeps the status above the box and adds Stop', async () => {
   const tall = w.pill.container.style.height;
   (await w.load('field')).say({ type: 'size', height: 80 });
   assert.strictEqual(parseInt(w.pill.container.style.height, 10), parseInt(tall, 10) + 36, 'the bar grows with a longer message');
+  // The box gets the room the pill has beside its other lines, so while the pill grows it covers none of them.
+  const css = w.root.querySelectorAll('style').map((one) => one.textContent).join('');
+  const rest = Number((/\.pl-field\.box \{ min-height: 44px; max-height: calc\(100% - (\d+)px\); \}/.exec(css) || [])[1]);
+  assert.strictEqual(rest, parseInt(w.pill.container.style.height, 10) - 80);
 });
 
 test("another agent's run gets Stop and no text box", async () => {
@@ -717,6 +721,143 @@ test('what FSB took from a sentence is read out, and only in voice mode', async 
   typed.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it' } });
   typed.after(3000);
   assert.deepStrictEqual([typed.line(), typed.pill.container.querySelector('.pl-live').textContent], ['Got it', '']);
+});
+
+// What the status line shows: PILL_CSS hides the other two.
+const shows = (w) => w.pill.container.querySelector(w.has('said') ? '.pl-said' : w.has('unlocked') ? '.pl-unlocked' : '.pl-in').textContent;
+const APART = "Can't tell voices apart";
+
+test('that FSB could not tell who spoke stands in the place of Listening, and is read out once', async () => {
+  const w = makePage();
+  await w.apply(TALK);
+  const live = w.pill.container.querySelector('.pl-live');
+  const read = [];
+  let kind = live;
+  while (!Object.prototype.hasOwnProperty.call(kind, 'textContent')) kind = Object.getPrototypeOf(kind);
+  const text = Object.getOwnPropertyDescriptor(kind, 'textContent');
+  Object.defineProperty(live, 'textContent', { get() { return text.get.call(this); }, set(value) { read.push(value); text.set.call(this, value); } });
+  await w.apply(Object.assign({ unlocked: true }, TALK));
+  assert.deepStrictEqual([shows(w), live.textContent, w.has('voice'), w.pill.container.querySelector('.pl-time').textContent], [APART, APART, true, '']);
+  await w.apply(Object.assign({ unlocked: true }, TALK, { voice: 'hearing' }));
+  await w.apply(Object.assign({ unlocked: true }, TALK));
+  assert.deepStrictEqual(read, [APART], 'more of the same is no news');
+  await w.apply(TALK);
+  assert.deepStrictEqual([shows(w), live.textContent, read.filter(Boolean)], ['Listening', '', [APART]]);
+  await w.apply(Object.assign({ unlocked: true }, TALK));
+  assert.deepStrictEqual(read.filter(Boolean), [APART, APART], 'the next time is');
+  const css = w.root.querySelectorAll('style').map((one) => one.textContent).join('');
+  assert.match(css, /\.pl-host:not\(\.unlocked\) \.pl-unlocked, \.pl-host\.said \.pl-unlocked, \.pl-host\.unlocked \.pl-in, \.pl-host\.unlocked \.pl-out \{ display: none; \}/);
+  assert.match(css.slice(css.indexOf('prefers-reduced-motion')), /\.pl-unlocked \{ animation: none; \}/);
+});
+
+test('beside a task it has the status line, which goes on under it, until FSB says what it took', async () => {
+  const w = makePage();
+  const now = Object.assign({ voice: 'listening', unlocked: true }, RUNNING);
+  await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' }, progress: { mode: 'determinate', percent: 40, label: '2/5' } });
+  w.after(20000);
+  assert.ok(w.has('head'), 'read long ago');
+  const folded = parseFloat(w.pill.container.style.height);
+  await w.apply(now);
+  const text = w.pill.container.querySelector('.pl-text');
+  assert.deepStrictEqual([shows(w), w.has('head'), text.classList.contains('split')], [APART, false, false], 'it opens a folded line, and has all of it');
+  assert.ok(parseFloat(w.pill.container.style.height) > folded);
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Clicking' } });
+  w.after(1500);
+  assert.deepStrictEqual([shows(w), w.line()], [APART, 'Clicking']);
+  w.pill.setSaid('only stovetop kettles');
+  assert.strictEqual(shows(w), '“only stovetop kettles”', 'the user\'s own words come first');
+  w.pill.setSaid('');
+  assert.strictEqual(shows(w), APART);
+  for (const said of ['Got it', 'Got it. Only stovetop kettles', 'Queued for when this task ends']) {
+    await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+    await w.apply(now);
+    assert.strictEqual(shows(w), APART, said);
+    w.pill.update({ lifecycle: 'running', phase: 'planning', display: { detail: said } });
+    w.after(1500);
+    await w.apply(now);
+    assert.strictEqual(shows(w), said, 'what became of the words matters more');
+    if (said.startsWith('Got it')) assert.strictEqual(w.pill.container.querySelector('.pl-live').textContent, said);
+    w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } });
+    w.after(1500);
+    assert.strictEqual(shows(w), 'Reading', 'and it does not come back');
+  }
+});
+
+test('it covers how a task ended for a moment, and nothing of it is left on the next pill', async () => {
+  const w = makePage();
+  await w.apply(done('done', { voice: 'listening' }));
+  await w.apply(done('done', { voice: 'listening', unlocked: true }));
+  assert.ok(shows(w) === APART && w.has('done'));
+  await w.apply(done('done', { voice: 'listening' }));
+  assert.strictEqual(shows(w), 'Done');
+  await w.apply(done('done', { voice: 'listening', unlocked: true }));
+  w.pill.destroy();
+  await w.apply(TALK);
+  assert.ok(shows(w) === 'Listening' && !w.has('unlocked'));
+});
+
+test('it is said in the language of the page, also when that changes meanwhile', async () => {
+  const w = makePage();
+  const de = JSON.parse(read('extension/_locales/de/messages.json'));
+  w.locale.setCatalog('de', Object.fromEntries(Object.entries(de).map(([key, value]) => [key, value.message])));
+  await w.apply(Object.assign({ unlocked: true }, TALK));
+  w.locale.setOverride('de');
+  w.locale.refresh();
+  assert.strictEqual(shows(w), de.lang_voice_unlocked.message);
+});
+
+test('dictation has it read out too, though its box covers the line', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({ unlocked: true }, ASK));
+  assert.ok(w.has('ask') && w.pill.container.querySelector('.pl-live').textContent === APART);
+});
+
+// The worker sends a state whenever somebody speaks. For a voice it ignores it is the one before.
+const everything = (w) => {
+  const c = w.pill.container;
+  return JSON.stringify([c.className, c.getAttribute('style'), JSON.stringify(c.style), c.textContent, w.out(), ['open', 'show'].map((one) => !!w.root.querySelector('.' + one))]);
+};
+
+test('a voice that is ignored leaves the pill as if nobody had spoken', async () => {
+  for (const [name, state] of [['Listening', TALK], ['a task', Object.assign({ voice: 'listening' }, RUNNING)], ['the open box', Object.assign({ voice: 'listening' }, ASK)],
+    ['Done', done('done', { voice: 'listening' })], ['a question', { canAsk: true, card: true, waits: true, voice: 'listening' }]]) {
+    const w = makePage();
+    await w.apply(state);
+    w.after(5000);
+    const before = everything(w);
+    for (let i = 0; i < 4; i += 1) {
+      await w.apply(state);
+      assert.strictEqual(everything(w), before, name);
+      w.after(700);
+      assert.strictEqual(everything(w), before, name + ', a moment later');
+    }
+    await w.apply(Object.assign({}, state, { voice: 'hearing' }));
+    assert.notStrictEqual(everything(w), before, name + ': one that is heard shows');
+  }
+});
+
+test('somebody who speaks does not cut "Task stopped" short, whoever it is', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+  await w.apply({ canAsk: true, voice: 'listening', result: { id: 'r2', tone: 'stopped', ms: 4000 } });
+  for (const wait of [1000, 1000, 900]) {
+    w.after(wait);
+    await w.apply(TALK);   // the worker names the stop once
+    assert.ok(w.line() === 'Task stopped' && w.has('stopped'), w.line());
+  }
+  w.after(200);
+  assert.strictEqual(w.line(), 'Listening');
+  // What has more to say does not wait for it.
+  await w.apply({ canAsk: true, voice: 'listening', result: { id: 'r3', tone: 'stopped', ms: 4000 } });
+  await w.apply({ canAsk: true, voice: 'closed' });
+  w.after(100);
+  assert.strictEqual(w.line(), 'The mic is off after 5 minutes of quiet');
+  await w.apply({ canAsk: true, voice: 'listening', result: { id: 'r4', tone: 'stopped', ms: 4000 } });
+  await w.apply(done('done', { voice: 'listening' }));
+  w.after(5000);
+  assert.strictEqual(w.line(), 'Done');
 });
 
 test('voice mode after a run: Done stays, Task stopped makes room for Listening', async () => {

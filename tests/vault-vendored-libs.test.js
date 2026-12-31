@@ -112,10 +112,12 @@ function checkProvenance() {
     const text = fs.existsSync(abs) ? fs.readFileSync(abs) : null;
     check(text !== null && sha256(text) === expectedSha, `${file} matches its recorded sha256`);
   }
+  // Its folder voice/ holds the voice lock's texts: tests/voice-engine-build.test.js.
   const licenseDir = path.join(LIB_DIR, 'licenses');
-  const onDisk = fs.existsSync(licenseDir) ? fs.readdirSync(licenseDir).map((name) => `licenses/${name}`).sort() : [];
+  const onDisk = fs.existsSync(licenseDir)
+    ? fs.readdirSync(licenseDir).filter((name) => name !== 'voice').map((name) => `licenses/${name}`).sort() : [];
   check(JSON.stringify(onDisk) === JSON.stringify([...licenseShas.keys()].sort()),
-    'extension/lib/licenses holds exactly the recorded licence texts');
+    'extension/lib/licenses holds exactly the recorded licence texts, and those of the voice lock');
   for (const file of ['licenses/kdbxweb.txt', 'licenses/fflate.txt', 'licenses/hash-wasm.txt', 'licenses/xmldom.txt']) {
     const abs = path.join(LIB_DIR, file);
     const text = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : '';
