@@ -47,7 +47,7 @@ import {
   StatsViewId,
 } from '../../core/stats/github-stats.types';
 import { ChartRange, DAY, point, tokenChartPoints } from '../../core/stats/chart-range';
-import { ChartExplorerComponent, chartNotePlugin, chartResizePlugin } from './chart-explorer.component';
+import { ChartExplorerComponent, chartNotePlugin, chartResizePlugin, spreadDates } from './chart-explorer.component';
 import { FSBTelemetryService } from '../../core/stats/fsb-telemetry.service';
 import {
   DatasetState as FSBDatasetState,
@@ -67,7 +67,7 @@ import {
   StatsViewDataState,
   updateStatsSourceState,
 } from '../../core/stats/stats-view.model';
-import { regionDisplayName, regionPosition, regionSpread } from '../../core/stats/region-geo';
+import { regionDisplayName, regionPlaceName, regionPosition, regionSpread } from '../../core/stats/region-geo';
 import { GlobeVisualizationService } from '../../core/globe/globe-visualization.service';
 import { GlobeRegion } from '../../core/globe/globe-visualization.types';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
@@ -474,9 +474,10 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   private chartInstance: any = null;
   private chartRenderErrorView: AnyViewId | null = null;
   private chartRenderErrorMessage = '';
-  // Cleanup for the "Active now" globe, set while it's running (see
-  // GlobeVisualizationService.setupGlobe's return value).
-  private stopGlobe?: () => void;
+  @ViewChild('globeTooltip') private globeTooltip?: ElementRef<HTMLElement>;
+  @ViewChild('globeGrip') private globeGrip?: ElementRef<HTMLElement>;
+  // A refresh replaces the probes, not the motion controller attached to this canvas.
+  private stopGlobe: ReturnType<GlobeVisualizationService['setupGlobe']>;
   // JSON snapshot of the popular_regions list backing the running globe --
   // lets redrawChart() keep the globe spinning across redraws that don't
   // change the region data. Meaningful only while stopGlobe is set.
@@ -785,26 +786,26 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       const key = JSON.stringify({
         regions: this.globeRegionList,
         reducedMotion: this.prefersReducedMotion,
-        theme: typeof document === 'undefined'
-          ? ''
-          : document.documentElement.getAttribute('data-theme'),
+        theme: this.doc.documentElement.getAttribute('data-theme'),
       });
       if (this.stopGlobe && key === this.lastGlobeKey) return;
-      this.stopGlobe?.();
-      this.stopGlobe = undefined;
+      this.lastGlobeKey = key;
+      if (this.stopGlobe) {
+        this.zone.runOutsideAngular(() => this.stopGlobe?.update(this.buildGlobeRegions()));
+        return;
+      }
       if (this.chartInstance) {
         try { this.chartInstance.destroy(); } catch { /* swallow */ }
         this.chartInstance = null;
       }
       const globeCanvas = this.globeCanvasRef?.nativeElement;
       if (globeCanvas) {
-        this.lastGlobeKey = key;
         this.stopGlobe = this.zone.runOutsideAngular(() =>
           this.globeService.setupGlobe(
-            globeCanvas,
-            this.buildGlobeRegions(),
+            globeCanvas, this.buildGlobeRegions(),
             undefined,
-            !this.prefersReducedMotion
+            !this.prefersReducedMotion,
+            { interactive: true, grip: this.globeGrip?.nativeElement, tooltip: this.globeTooltip?.nativeElement }
           )
         );
       }
@@ -880,6 +881,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   // for a state or country.
   private buildGlobeRegions(): GlobeRegion[] {
     const list = this.globeRegionList;
+    const countries = new Intl.DisplayNames(this.localeId, { type: 'region' });
     const regions: GlobeRegion[] = [];
     for (const region of list) {
       const position = regionPosition(region);
@@ -888,6 +890,10 @@ export class StatsPageComponent implements OnInit, OnDestroy {
         lon: position.lon,
         lat: position.lat,
         spread: regionSpread(region.label),
+        tooltip: {
+          place: regionPlaceName(region.label, countries),
+          users: $localize`:@@stats.globe.approxUsers:Users (approx.): ${this.fmtNum(region.uniq)}:count:`,
+        },
         count: Math.min(16, Math.max(2, Math.round(region.uniq / 5))),
       });
     }
@@ -908,6 +914,9 @@ export class StatsPageComponent implements OnInit, OnDestroy {
     };
     const animation = this.prefersReducedMotion ? false : { duration: 400 };
     const range = this.lineRange;
+    const isTokens = this.selectedView === 'fsb-tokens';
+    // Three digits, so that neighbouring values on a zoomed axis stay different.
+    const shortTokens = new Intl.NumberFormat(this.localeId, { notation: 'compact', maximumFractionDigits: 3 });
     const lineOpts = {
       responsive: true,
       maintainAspectRatio: false,
@@ -934,15 +943,21 @@ export class StatsPageComponent implements OnInit, OnDestroy {
           type: 'linear',
           min: range?.extent ? range.start : undefined,
           max: range?.extent ? range.end : undefined,
+          afterBuildTicks: range?.extent ? spreadDates(formatDate) : undefined,
           ticks: {
             color: tokens.muted,
-            maxTicksLimit: range?.extent ? Math.min(8, 1 + range.span / DAY) : 8,
+            autoSkip: !range?.extent,
+            maxTicksLimit: 8,
+            maxRotation: 0,
             callback: (value: unknown) => formatDate(value),
           },
           grid: { color: tokens.border },
         },
         y: {
-          ticks: { color: tokens.muted },
+          ticks: {
+            color: tokens.muted,
+            ...(isTokens && { callback: (value: unknown) => shortTokens.format(Number(value)) }),
+          },
           grid: { color: tokens.border },
           beginAtZero: true,
         },
@@ -958,7 +973,6 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       },
     };
     if (range) {
-      const isTokens = this.selectedView === 'fsb-tokens';
       const label = this.selectedView === 'stars-cumulative'
         ? $localize`:@@stats.chart.cumulativeStars.legend:Cumulative stars`
         : this.selectedView === 'commits-cumulative'

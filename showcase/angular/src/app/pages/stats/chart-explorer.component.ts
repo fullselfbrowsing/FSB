@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, HostListener, Input, LOCALE_ID, OnChanges, inject } from '@angular/core';
-import type { Chart, Plugin } from 'chart.js';
+import type { Chart, Plugin, Scale } from 'chart.js';
 import { ChartRange, DAY, type DateWindow } from '../../core/stats/chart-range';
 
 type Edge = 'start' | 'end';
@@ -56,6 +56,8 @@ export class ChartExplorerComponent implements OnChanges {
   readonly resetLabel = $localize`:@@stats.explore.reset:Reset chart`;
   readonly minusLabel = $localize`:@@stats.explore.out:Zoom out`;
   readonly plusLabel = $localize`:@@stats.explore.in:Zoom in`;
+  /** Show 4.13B instead of 4,126,000,000. */
+  @Input() compact = false;
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly locale = inject(LOCALE_ID);
@@ -63,6 +65,7 @@ export class ChartExplorerComponent implements OnChanges {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   });
   private readonly numberFormat = new Intl.NumberFormat(this.locale);
+  private readonly compactFormat = new Intl.NumberFormat(this.locale, { notation: 'compact', maximumFractionDigits: 2 });
   private readonly days = new Intl.NumberFormat(this.locale, { style: 'unit', unit: 'day', unitDisplay: 'narrow' });
   private readonly years = new Intl.NumberFormat(this.locale, { style: 'unit', unit: 'year', unitDisplay: 'narrow' });
   private chart?: Chart<'line'>;
@@ -120,14 +123,16 @@ export class ChartExplorerComponent implements OnChanges {
       x: pixel - left,
       offset: `${-100 * pixel / chart.width}%`,
       y: chart.scales['y'].getPixelForValue(point.y) - top,
-      date: this.date(point.x), value: this.numberFormat.format(point.y),
+      date: this.date(point.x),
+      value: (this.compact ? this.compactFormat : this.numberFormat).format(point.y),
+      exact: this.numberFormat.format(point.y),
       note: point.note,
     };
   }
 
   get valueText() {
     const m = this.marker;
-    return m ? [m.date, m.value, m.note].filter(Boolean).join(' · ') : this.dates;
+    return m ? [m.date, m.exact, m.note].filter(Boolean).join(' · ') : this.dates;
   }
 
   // Only changes to the selected dates require a chart update.
@@ -142,7 +147,6 @@ export class ChartExplorerComponent implements OnChanges {
     const bounded = range.extent > 0;
     x.min = bounded ? range.start : undefined;
     x.max = bounded ? range.end : undefined;
-    x.ticks!.maxTicksLimit = bounded ? Math.min(8, 1 + range.span / DAY) : 8;
     // Resolve small changes in a zoomed window without changing the resting scale.
     const zoomed = !range.initial && range.span < range.extent && range.drawn.length > 1;
     const y = chart.options.scales['y']!;
@@ -334,5 +338,26 @@ export function chartResizePlugin(done: () => void): Plugin<'line'> {
     afterUpdate(_chart, { mode }) {
       if (mode === 'resize') done();
     },
+  };
+}
+
+// Whole days at even distances, the first and last included, and only as many as fit side
+// by side. Chart.js would pick round numbers of milliseconds, which are uneven dates.
+export function spreadDates(label: (value: number) => string) {
+  return (scale: Scale) => {
+    const { min, max, ctx, chart } = scale;
+    const days = Math.round((max - min) / DAY);
+    if (days < 1) return;
+    const { size, family } = chart.options.font!;
+    ctx.save();
+    ctx.font = `${size}px ${family}`;
+    const widest = Math.max(ctx.measureText(label(min)).width, ctx.measureText(label(max)).width);
+    ctx.restore();
+    // The labels at both ends stick out by half. The scale's own width does not know yet.
+    const plot = chart.width - widest / 2 - Math.max(widest / 2, chart.scales['y']?.width ?? 0);
+    let gaps = Math.min(7, days);
+    // Whole days make some steps shorter than others, so the shortest has to fit.
+    while (gaps > 1 && Math.floor(days / gaps) / days * plot < widest + 12) gaps--;
+    scale.ticks = Array.from({ length: gaps + 1 }, (_, i) => ({ value: min + Math.round(i * days / gaps) * DAY }));
   };
 }

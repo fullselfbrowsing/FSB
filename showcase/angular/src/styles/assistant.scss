@@ -29,3 +29,20 @@
 body:has(#fsb-support-concierge) .fsb-depth-layer[data-depth-over] {
   padding-bottom: 200px;
 }
+
+/* The view picker on Stats opens its list over the place where the bar stands. Until it
+   closes, the bar goes behind the page and blurs with the chart (.chart-card.picker-open). */
+body:has(.stats-tab-wrap) app-assistant-bar {
+  transition: filter var(--transition-slow), opacity var(--transition-slow);
+}
+
+body:has(.stats-tab-wrap.is-open) app-assistant-bar {
+  filter: blur(6px);
+  opacity: .3;
+  z-index: 0;
+}
+
+/* The bar is black here too, and at .3 it is too dark to read the list on. */
+[data-theme='light'] body:has(.stats-tab-wrap.is-open) app-assistant-bar {
+  opacity: .15;
+}
