@@ -658,7 +658,8 @@
           + (NAVIGATION[name] ? 'Read the page before going on.' : 'If the page stays silent, work in another tab, or end with partial_task and say so.'));
       }
     } else if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);
-    if (!facts.pending && facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {
+    // FSB's own pages are refused, and then no site sent the page anywhere.
+    if (!facts.pending && facts.asked && facts.urlAfter && r.errorCode !== 'restricted_active_tab' && !sameAddress(facts.asked, facts.urlAfter)) {
       lines.push('This is not the address asked for (' + Context.clip(String(facts.asked), 300) + '): the site sent the page elsewhere. Read the page before going on.');
     }
     if (lines.length === 0 && outcome.kind === 'ok') {

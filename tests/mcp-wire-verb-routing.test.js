@@ -18,7 +18,12 @@ const directStart = background.indexOf('async function executeCDPToolDirectUnloc
 assert(directStart >= 0);
 const directEnd = background.indexOf('\n}', directStart) + 2;
 assert(directEnd > directStart);
-const directHandler = background.slice(directStart, directEnd);
+// Beside the refusal of extension pages, which stands apart from the handler
+// because file uploads use it too.
+const pageCheckStart = background.indexOf('function extensionPageInTab(');
+assert(pageCheckStart >= 0);
+const directHandler = background.slice(pageCheckStart, background.indexOf('\n}', pageCheckStart) + 2)
+  + '\n' + background.slice(directStart, directEnd);
 const { FsbPlatform } = require('../extension/utils/platform-adapter.js');
 const executorSource = fs.readFileSync(path.join(__dirname, '../extension/ai/tool-executor.js'), 'utf8');
 const emptyStart = executorSource.indexOf('function emptyPageAnswer(');

@@ -238,7 +238,7 @@ const FAULTS = [
   { id: 'pi-answer-never-kept', file: CORE, find: "    } else Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');", replace: '    }' },
   { id: 'pi-cut-off-not-told', file: CORE, find: "Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');", replace: 'Context.keepAnswer(run, text, calls.length, false);' },
   { id: 'address-only-on-change', file: TOOLS, find: "if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);", replace: "if (facts.urlAfter && facts.urlAfter !== facts.urlBefore) lines.push('address: ' + facts.urlAfter);" },
-  { id: 'bounce-unsaid', file: TOOLS, find: 'if (!facts.pending && facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {', replace: 'if (false) {' },
+  { id: 'bounce-unsaid', file: TOOLS, find: 'if (!facts.pending && facts.asked && facts.urlAfter && r.errorCode !== \'restricted_active_tab\' && !sameAddress(facts.asked, facts.urlAfter)) {', replace: 'if (false) {' },
   { id: 'asked-not-recorded', file: TOOLS, find: "&& call.args && typeof call.args.url === 'string') facts.asked = call.args.url;", replace: "&& call.args && typeof call.args.url === 'string') facts.asked = '';" },
   { id: 'same-address-strict', file: TOOLS, find: 'return host(a) === host(b) && path(a) === path(b);', replace: 'return a.href === b.href;' },
   { id: 'no-option-hint-kept', file: TOOLS, find: "if (typeof s === 'string' && !(noOption && /may have been removed/i.test(s))) lines.push(", replace: "if (typeof s === 'string') lines.push(" },

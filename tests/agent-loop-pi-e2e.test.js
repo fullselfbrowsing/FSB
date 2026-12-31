@@ -1602,6 +1602,17 @@ scenario('a navigation names where it landed, and says when that is not the addr
   t.ok(/^ok[^\n]*\naddress: https:\/\/shop\.test\/cart\?from=nav$/.test(answers(world, 3)[0]), 'a reload names the address it is on (' + JSON.stringify(answers(world, 3)[0]) + ')');
 });
 
+scenario('a refused page is not blamed on the site', {}, async (t, world) => {
+  world.addTab({ url: 'https://shop.test/' });
+  // As in ws/mcp-tool-dispatcher.js, which this world does not load.
+  world.setGlobal('isMcpExtensionPageTarget', (url) => /control_panel/.test(url));
+  world.setGlobal('refuseMcpExtensionPage', (tool, url) => ({ error: 'Extension pages cannot be opened.', errorCode: 'restricted_active_tab', currentUrl: url, pageType: 'Chrome extension page' }));
+  world.model.push(turn('', [call('navigate', { url: 'ui/control_panel.html' })]), done());
+  world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0], 'error: Extension pages cannot be opened.\naddress: https://shop.test/', 'the refusal, and where the page still is');
+});
+
 // Found live: a size the list did not offer came back with "the element may have been
 // removed", and the model went looking for a select that was there all along.
 scenario('a missing option is not reported as a removed element', {}, async (t, world) => {
