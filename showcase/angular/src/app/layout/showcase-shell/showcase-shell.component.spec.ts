@@ -448,6 +448,9 @@ describe('Showcase shell assistant', () => {
   });
 
   it('goes behind the open view picker on Stats, in the blur of the chart', async () => {
+    // Dark first. Another test may have left a light computer's theme on the page.
+    const root = document.documentElement;
+    root.removeAttribute('data-theme');
     const { el, loaded, go } = await open('/support', 'en');
     expect(await loaded()).toBeTrue();
     await go('/stats');
@@ -467,12 +470,9 @@ describe('Showcase shell assistant', () => {
     // main.stats-main is at 1.
     expect(look()).toEqual({ zIndex: '0', filter: 'blur(6px)', opacity: '0.3' });
     // Fainter on white, where a black bar would swallow the words of the list.
-    const root = document.documentElement;
-    const theme = root.getAttribute('data-theme');
     root.setAttribute('data-theme', 'light');
     expect(look().opacity).toBe('0.15');
-    if (theme === null) root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', theme);
+    root.removeAttribute('data-theme');
     picker.classList.remove('is-open');
     expect(look()).toEqual(atRest);
   });

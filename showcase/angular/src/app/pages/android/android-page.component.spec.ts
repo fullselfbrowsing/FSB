@@ -401,6 +401,8 @@ describe('AndroidPageComponent, the second hand of the clock', () => {
 });
 
 describe('AndroidPageComponent, the language of the phones', () => {
+  // The dark clips are expected below. Another test may have left a light computer's theme on the page.
+  beforeEach(() => document.documentElement.removeAttribute('data-theme'));
   afterEach(() => document.documentElement.removeAttribute('dir'));
 
   const part = (selector: string): HTMLElement => fixture.nativeElement.querySelector(selector);
