@@ -9,6 +9,7 @@ export interface GlobeRegion {
   readonly lat: number;
   readonly spread: number;
   readonly count: number;
+  readonly tooltip?: { place: string; users: string };
 }
 
 export interface LandPoint {
@@ -17,6 +18,7 @@ export interface LandPoint {
 }
 
 export interface ProbeNode {
+  readonly region: GlobeRegion;
   readonly theta: number;
   readonly phi: number;
   readonly len: number;

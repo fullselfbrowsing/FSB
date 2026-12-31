@@ -139,3 +139,12 @@ export function regionDisplayName(label: string): string {
   const slash = label.indexOf('/');
   return slash === -1 ? label : `${label.slice(slash + 1)}, ${label.slice(0, slash)}`;
 }
+
+export function regionPlaceName(label: string, countries: Intl.DisplayNames): string {
+  const [area, city] = label.split('/');
+  const [code, ...subdivision] = area.split('-');
+  if (!/^[A-Z]{2}$/.test(code)) return regionDisplayName(label);
+  const country = countries.of(code) ?? code;
+  const state = !city || code === 'US' ? subdivision.join(' ') : '';
+  return [city === country ? '' : city, state, country].filter(Boolean).join(', ');
+}
