@@ -138,7 +138,7 @@ extension Commander {
         case .private_text:
             return try typePrivately(text, isSecret: field == .secure)
         case .paste:
-            return paste(text, into: element(of: field))
+            return try paste(text, into: element(of: field))
         case .key_taps:
             return Delivery(trouble: try await tapKeys(for: text))
         }
@@ -169,13 +169,14 @@ extension Commander {
 
     /// Gives the text to this phone's pasteboard only, and not to the owner's other devices. The menu of a paste comes up
     /// only over a field that has the focus.
-    private func paste(_ text: String, into field: XCUIElement) -> Delivery {
+    private func paste(_ text: String, into field: XCUIElement) throws -> Delivery {
         let board = UIPasteboard.general
         let before = board.changeCount
         board.setItems([[UTType.utf8PlainText.identifier: text]], options: [.localOnly: true])
         guard board.changeCount != before else { return Delivery(trouble: "pasteboard_not_set", hasPrompt: false) }
         let item = fixture.menuItems["Paste"]
         for _ in 0..<3 where !item.exists {
+            try checkNoAlert()
             field.press(forDuration: 1)
             _ = item.waitForExistence(timeout: 5)
         }
@@ -192,9 +193,16 @@ extension Commander {
         return true
     }
 
+    /// Ends a cell when an alert takes its presses. Somebody may answer the alert before the cell is over, and then nothing
+    /// would show why a part of the text is missing.
+    private func checkNoAlert() throws {
+        if isAlertOpen { throw Answer.failed("interrupted") }
+    }
+
     /// Taps the key of each character. Gives what went wrong, or nil.
     private func tapKeys(for text: String) async throws -> String? {
         for character in text {
+            try checkNoAlert()
             let name = character == " " ? "space" : String(character)
             guard await turnKeyboard(to: name) else { return "key_not_on_keyboard" }
             fixture.keyboards.keys[name].tap()
