@@ -24,6 +24,17 @@ The app finds its release by the tag, the APK's name and the version code, and t
 
 The run stops before it builds anything if the tag and `appVersion` differ, or if the tagged commit is not on `main`.
 
+## The voice model
+
+**Listen to** in the app ([what it does](phone-capabilities.md#listen-to)) needs a model file that is not in this repository: nobody has said yet whether the licence of its code covers its weights ([the question to its authors](https://github.com/PalabraAI/redimnet2/issues/6)). GitHub builds the release from the repository, so a release has no such setting for now, and nothing else about it differs.
+
+Before the first release with the model:
+
+- The licence is settled, and the notice in the app (`assets/licenses/mit-redimnet.txt`) says what it asks for.
+- The workflow gets the file, checks its SHA-256 and fails without it. Otherwise a run without the file publishes an app that lost the setting: whoever chose **Only me** is then told that this version can't tell voices apart, and voice hears nobody until they choose again.
+- The owner has decided what a saved voice needs where the law treats it as biometric data.
+- The [privacy policy](https://full-selfbrowsing.com/privacy#listen-to) that is live is the one with "Listening to one voice".
+
 ## Set up signing, once
 
 Run this in your own terminal and choose a password. It needs `gh`, signed in as an admin of the repository, and a JDK.

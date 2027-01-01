@@ -25,13 +25,21 @@ body { overflow: hidden; color: var(--text); font: 500 13px/1 system-ui, -apple-
 [hidden] { display: none !important; }
 
 /* ---- the text box: 44px for one line, then a line at a time to six ---- */
-#field { display: flex; align-items: flex-end; }
+/* It keeps to the frame's lower edge, where the pill's round buttons are, while the pill grows. */
+#field { position: absolute; inset: auto 0 0; }
+#line { display: flex; align-items: flex-end; }
 #box {
   display: block; flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; padding: 13px 0; box-sizing: border-box; resize: none; border: 0; outline: 0;
   background: transparent; color: inherit; font: inherit; line-height: 18px; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
 }
 #box::placeholder { color: var(--muted); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #box.steer { padding-left: 12px; padding-right: 12px; }
+/* Over the box: "Listen to everyone", and that FSB could not tell who spoke while the box holds text. */
+#everyone { display: block; width: 100%; min-height: 44px; margin: 0; padding: 6px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--focus); font: inherit; line-height: 16px; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+#field:has(.steer) #everyone, #everyone:focus-visible { padding-inline: 12px; }
+#everyone:hover { color: var(--text); }
+#everyone:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 12px 12px 0 0; }
+#unlocked { margin: 0; padding: 8px 0 0; color: var(--muted); line-height: 18px; overflow-wrap: anywhere; }
 /* The mic at the end of the box: drawn at 36px, 44px to press. While it
    listens it is a stop square, with the level before it. */
 #mic { flex: none; position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }

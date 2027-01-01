@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "Nghe ai"
+  },
+  "panel_listen_everyone": {
+    "message": "Mọi người"
+  },
+  "panel_listen_starter": {
+    "message": "Người bắt đầu"
+  },
+  "panel_listen_me": {
+    "message": "Chỉ mình tôi"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB ghi nhớ giọng của người bắt đầu, chỉ trên máy tính này và chỉ đến khi giọng nói tắt. Khi đã nhớ, FSB bỏ qua giọng khác nếu phân biệt được. Với tính năng nhận dạng giọng nói của trình duyệt, FSB không phân biệt được các giọng. Ai cũng vẫn có thể dừng tác vụ bằng một từ ngắn."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB chỉ nghe giọng bạn đã lưu. FSB bỏ qua những người khác, và đôi khi cả bạn: chỉ cần nói lại. Đây là bộ lọc, không phải ổ khoá: đôi khi người khác vẫn lọt qua, bản ghi âm giọng bạn cũng vậy, và ai dùng máy tính này cũng có thể tắt tính năng này tại đây. Ai cũng vẫn có thể dừng tác vụ bằng một từ ngắn."
+  },
+  "panel_listen_me_no_model": {
+    "message": "Phiên bản FSB này không phân biệt được giọng nói nên không nghe ai cả. Hãy chọn “Mọi người” để dùng giọng nói."
+  },
+  "panel_your_voice": {
+    "message": "Giọng của bạn"
+  },
+  "panel_voice_saved": {
+    "message": "Đã lưu"
+  },
+  "panel_voice_not_saved": {
+    "message": "Chưa lưu"
+  },
+  "panel_voice_what": {
+    "message": "Hãy đọc to vài câu để FSB ghi nhớ giọng của bạn. FSB chỉ giữ những gì phân biệt giọng bạn với giọng khác, được mã hoá trên máy tính này, và không bao giờ giữ bản ghi âm. Những gì bạn đọc không được gửi đi và cũng không được thực hiện."
+  },
+  "panel_voice_how": {
+    "message": "Hãy ở một mình trong phòng yên tĩnh và ngồi trước máy tính như bình thường."
+  },
+  "panel_voice_record": {
+    "message": "Ghi giọng của tôi"
+  },
+  "panel_voice_record_again": {
+    "message": "Ghi lại"
+  },
+  "panel_voice_delete": {
+    "message": "Xoá giọng của tôi"
+  },
+  "panel_voice_starting": {
+    "message": "Đang bật micrô…"
+  },
+  "panel_voice_read": {
+    "message": "Hãy đọc to những câu này"
+  },
+  "panel_voice_say_1": {
+    "message": "Mở đồng hồ và đặt hẹn giờ hai mươi phút."
+  },
+  "panel_voice_say_2": {
+    "message": "Tìm một quán cà phê yên tĩnh gần nhà ga cho tối thứ Năm."
+  },
+  "panel_voice_say_3": {
+    "message": "Đọc cho tôi tin nhắn gần nhất của anh trai tôi."
+  },
+  "panel_voice_say_4": {
+    "message": "Bây giờ đi đến sân bay mất bao lâu?"
+  },
+  "panel_voice_say_5": {
+    "message": "Phát bài tiếp theo và giảm âm lượng một chút."
+  },
+  "panel_voice_say_6": {
+    "message": "Viết một ghi chú ngắn: mua sữa, bánh mì và bảy quả cam."
+  },
+  "panel_voice_say_7": {
+    "message": "Thời tiết sáng mai sẽ thế nào?"
+  },
+  "panel_voice_say_8": {
+    "message": "Quay lại trang đầu tiên và tìm cái nào rẻ hơn."
+  },
+  "panel_voice_read_more": {
+    "message": "Hãy nói với tốc độ bình thường. Nếu đọc hết mà thanh chưa đầy, hãy đọc lại từ đầu."
+  },
+  "panel_voice_learned": {
+    "message": "Đã xong $SHARE$",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB đã nhớ giọng của bạn và giờ chỉ nghe bạn."
+  },
+  "panel_voice_deleted": {
+    "message": "Đã xoá giọng của bạn. Giờ FSB nghe mọi người."
+  },
+  "panel_voice_failed": {
+    "message": "Chưa được. Hãy thử lại, một mình và trong phòng yên tĩnh hơn."
+  },
+  "panel_voice_not_kept": {
+    "message": "Trình duyệt này không lưu được giọng của bạn. Hãy thử lại."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB không đọc được giọng đã lưu của bạn. Hãy ghi lại."
+  },
+  "panel_voice_needs_mic": {
+    "message": "FSB cần micrô của bạn để làm việc này. Hãy cho phép trong thẻ mà FSB vừa mở, rồi ghi giọng của bạn."
+  },
+  "panel_voice_mic_lost": {
+    "message": "Micrô đã bị ngắt kết nối. Hãy kết nối lại rồi thử lại."
+  },
+  "panel_voice_broken": {
+    "message": "FSB không khởi động được tính năng phân biệt giọng nói. Hãy thử lại hoặc khởi động lại trình duyệt."
+  },
+  "panel_voice_held": {
+    "message": "Chế độ doanh nghiệp đang bật nên FSB không ghi được giọng của bạn."
+  },
+  "lang_voice_unlocked": {
+    "message": "Không phân biệt được giọng nói"
+  },
+  "lang_voice_everyone": {
+    "message": "Nghe mọi người"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "Với “Chỉ mình tôi”, FSB cần khoá của bạn hoặc tín dụng miễn phí để nghe được bạn. Tính năng nhận dạng giọng nói của trình duyệt không phân biệt được các giọng."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB không kiểm tra được giọng của bạn nên không nghe ai cả. Hãy ghi lại giọng của bạn."
+  },
   "panel_1a5481a21d": {
     "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
   },

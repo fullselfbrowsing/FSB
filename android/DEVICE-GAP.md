@@ -1332,3 +1332,25 @@ OpenRouter's public lists have both default models, and its endpoints answer an 
 - A touch on the screen pauses a spoken task only where Android reports the touch, which it does with touch exploration on (C8 above). Speaking, the pill's Stop and Kill work everywhere.
 - Without the notification permission there is no waveform, and voice cannot be started.
 - The browser sign-in needs FSB's process alive while the browser is in front, which FSB turned on in Accessibility sees to. With FSB off Android may freeze it, and an API key works then.
+
+## Phase 15: the voice lock
+
+**The lock was tried on one phone, by the owner, a Galaxy S24 Ultra with Android 17, on 2026-12-30.** Both modes work there: seven sentences were ignored, the pill was still in all of them, and the model always answered in time. What that test did not hold is listed at the end of 15-HUMAN-UAT.md. The version before it ignored nobody, because short commands never taught it a voice (15-CONTEXT.md, D-17). On the computer: the model file gives the same signatures as the original on 100 real clips with LiteRT 1.2.0 and 1.3.0, the app's own picture of a sound matches the reference code's, and the app's own lock was replayed over 28 recorded meetings, this time with first commands of about a second. The app's own ear was also played nine computer voices in pairs, in both modes. LiteRT 1.4.2, which the app uses, has no working build for a Mac.
+
+**Found on a phone, Galaxy S24 Ultra with Android 17, 2026-12-30:** after "No computer? Talk to FSB" there was no notification, and so no waveform. The service had posted it before notifications were allowed, which Android drops in silence, and voice was ready before that too, so nothing posted it again. It is posted now each time the app comes to the front (`ConsentActivity.onResume`). Not specific to the lock, and as old as Phase 14.
+
+**To check by hand on a phone:** the eight blocks in [`15-HUMAN-UAT.md`](.planning/phases/15-voice-lock/15-HUMAN-UAT.md), with the test app. First of all that the model loads and answers: the log then says `lock=learning`, and not `lock=failed`, for the first sentence.
+
+**Known and left as it is:**
+
+- Whoever speaks first owns the talk, a television too. The way out is "Listen to everyone" on the open pill, or Stop and a new tap.
+- In Whoever starts everybody is heard while the phone plays sound, and for a few seconds after it. The note under the setting names the sound, and not the seconds after it.
+- Until the voice is learnt, a television keeps the microphone open past the five minutes, as it does without a lock.
+- A command of the user's of less than about 0.8 s, said into a television or right after it without a pause, may count as part of what the television says. With made-up voices, 30 of 76 such commands of 0.5 s were lost, 13 of 0.6 s and 1 of 0.7 s.
+- Of a sentence that ends up ignored, a part may have been sent already, because it passed for the known voice while it was being spoken: about 2 in 100 in the recordings. The privacy text has to say so.
+- In Whoever starts about 1 in 4 sentences of other people still pass, as one short command says little of a voice. Two voices that are alike are told apart worse. Only me lets 2 to 5 in 100 pass.
+- In Only me, when somebody talks straight on after the owner or just before them, up to about 0.8 s of theirs goes with the owner's words, and in 6 to 8 of 100 such sentences more than a second. The owner loses a part of 1 to 2 in 100 of their own.
+- With a screen reader on, what it says while a voice is being recorded is left out by what Android tells of its sound. Not tried with TalkBack.
+- A user whose sentence is only loosely like what is known of their voice sees their words when it is over, and not while they speak.
+- When somebody else talks on after the user, up to about a second of their words can stand on the pill until the sentence ends.
+- With a television nearly as loud as the user, some of their own sentences are ignored.

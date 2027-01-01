@@ -90,3 +90,7 @@ graphify-out/.graphify_analysis.json
 
 # local secrets directory
 .secrets/
+
+# The voice lock's model, whose licence is still open. The phone's copy is ignored
+# in android/.gitignore. This is the extension's.
+extension/**/*.tflite

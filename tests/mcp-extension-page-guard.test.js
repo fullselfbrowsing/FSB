@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * MCP agents automate web pages, never an extension's own pages. With FSB's
- * Control Panel open in an agent tab, a click_at used to toggle its controls,
- * which would change settings (or grant capability consent) around the rules
- * of the settings tool. This suite pins the two guards:
+ * MCP agents and FSB's own autopilot automate web pages, never an extension's
+ * own pages. With FSB's Control Panel open in an agent tab, a click_at used to
+ * toggle its controls, which would change settings (or grant capability
+ * consent) around the rules of the settings tool. This suite pins the guards:
  *
  * 1. extension/ws/mcp-tool-dispatcher.js: navigate and open_tab refuse a URL
  *    that resolves to an extension page (relative URLs resolve against the
@@ -17,10 +17,17 @@
  *    credential sheet is an extension frame inside a web tab, not an
  *    extension tab, so the sheet guard protects that tab and the
  *    extension-page guard still refuses extension pages while a sheet asks.
+ * 4. extension/ai/tool-executor.js: the autopilot's navigate, open_tab and
+ *    switch_tab refuse the same addresses by the same check and in the same
+ *    words, and its go_back and go_forward say where they led. A task whose
+ *    tab shows such a page can leave it.
+ * 5. extension/background/cdp-tools.js executeUploadFile: no file goes into an
+ *    extension page's file input, whoever asks, in Chrome and in Safari.
  *
  * Node 20-safe: fake chrome only; no ports, no global WebSocket.
  */
 
+const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { readWorkerSource } = require('./helpers/worker-source.js');
@@ -77,6 +84,185 @@ global.fsbAgentRegistryInstance = {
 
 const dispatcher = require(path.join(__dirname, '..', 'extension', 'ws', 'mcp-tool-dispatcher.js'));
 const isTarget = dispatcher.isMcpExtensionPageTarget;
+
+// The dispatcher, the autopilot's executor and the upload helper in one scope,
+// in the order the worker loads them: that is how the executor reaches the
+// dispatcher's check. The browser under them is a fake with these tabs, each
+// { url, pendingUrl, history, at }.
+const PANEL = `${BASE}ui/control_panel.html`;
+const WEB = 'https://example.com/';
+function worker(shown, globals = {}) {
+  const read = (rel) => fs.readFileSync(path.join(__dirname, '..', 'extension', rel), 'utf8');
+  const open = new Map(Object.entries(shown).map(([id, tab]) => [Number(id), { id: Number(id), index: 0, windowId: 1, ...tab }]));
+  const did = { update: [], create: [], focus: [], attach: 0, cdp: [], sent: [], audit: [] };
+  const step = (by) => async (tabId) => {
+    const tab = open.get(tabId);
+    if (!tab.history || !tab.history[tab.at + by]) throw new Error('Cannot find a next page in history.');
+    tab.at += by;
+    tab.url = tab.history[tab.at];
+  };
+  const context = {
+    console, URL,
+    setTimeout: (fn) => setTimeout(fn, 0),
+    clearTimeout,
+    automationLogger: { debug() {}, info() {}, warn() {}, error() {}, logActionExecution() {} },
+    keyboardEmulator: null,
+    FsbAuditLog: { append: (record) => { did.audit.push(record); } },
+    chrome: {
+      runtime: { id: EXTENSION_ID, getURL: (rel) => BASE + String(rel || ''), onMessage: { addListener() {} } },
+      storage: { local: { async get() { return {}; } }, onChanged: { addListener() {} } },
+      windows: { async update(id) { did.focus.push(id); } },
+      tabs: {
+        async get(tabId) {
+          if (!open.has(tabId)) throw new Error('No tab with id: ' + tabId);
+          return { ...open.get(tabId) };
+        },
+        async update(tabId, props) { did.update.push({ tabId, ...props }); Object.assign(open.get(tabId), props); return { ...open.get(tabId) }; },
+        async create(props) { did.create.push({ ...props }); return { id: 900, ...props }; },
+        async query() { return []; },
+        async sendMessage(tabId, message) { did.sent.push({ tabId, message }); return { success: true }; },
+        goBack: step(-1),
+        goForward: step(1)
+      },
+      scripting: { async executeScript() { return [{ result: null }]; } },
+      debugger: {
+        async attach() { did.attach += 1; },
+        async detach() {},
+        async sendCommand(_target, method) {
+          did.cdp.push(method);
+          if (method === 'DOM.getDocument') return { root: { nodeId: 1 } };
+          if (method === 'DOM.querySelector') return { nodeId: 2 };
+          if (method === 'DOM.describeNode') return { node: { nodeName: 'INPUT', attributes: ['type', 'file'] } };
+          return {};
+        }
+      }
+    },
+    ...globals
+  };
+  context.globalThis = context;
+  context.self = context;
+  vm.createContext(context);
+  const source = readWorkerSource();
+  const cut = (from, to) => {
+    const at = source.indexOf(from);
+    const until = source.indexOf(to, at);
+    if (at < 0 || until <= at) throw new Error('not found in background.js: ' + from);
+    return source.slice(at, until);
+  };
+  for (const rel of ['ai/tool-definitions.js', 'ws/mcp-tool-dispatcher.js', 'ai/tool-executor.js', 'utils/upload-path-denylist.js']) {
+    vm.runInContext(read(rel), context, { filename: 'extension/' + rel });
+  }
+  vm.runInContext(cut('function isCdpDebuggerContention(', 'async function runLegacyCdpMessageWithLease(')
+    + cut('async function executeUploadFile(', '/**\n * Direct CDP tool dispatcher'), context, { filename: 'cdp-tools-slice.js' });
+  // Results of the other realm, as plain objects of this one.
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  return {
+    did,
+    tab: (tabId) => open.get(tabId),
+    autopilot: async (tool, params, tabId) => plain(await context.executeTool(tool, params, tabId)),
+    mcp: async (tool, params) => plain(await context.dispatchMcpToolRoute({ tool, params: { agentId: 'legacy:popup', ...params }, payload: {} }))
+  };
+}
+
+async function autopilotTabs() {
+  console.log('\n--- the autopilot goes to no extension page either ---');
+  const { error: words } = await dispatcher.dispatchMcpToolRoute({ tool: 'navigate', params: { url: PANEL, agentId: 'agent_guard', tabId: 7 }, payload: {} });
+  const refused = (result) => result.success === false && result.hadEffect === false && result.error === words
+    && result.result && result.result.errorCode === 'restricted_active_tab';
+  for (const url of [PANEL, `${PANEL}#advanced`, 'ui/control_panel.html', '/ui/onboarding.html', 'example.com',
+    'CHROME-EXTENSION://' + EXTENSION_ID + '/ui/control_panel.html', 'chrome-extension://otherextensionidotherextensionid/popup.html',
+    'safari-web-extension://installation-uuid/ui/control_panel.html', '\u00a0https://x/../../../ui/control_panel.html']) {
+    const { did, autopilot } = worker({ 1: { url: WEB } });
+    const nav = await autopilot('navigate', { url }, 1);
+    check(refused(nav) && did.update.length === 0, `the autopilot's navigate(${JSON.stringify(url)}) is refused in MCP's words, and the tab stays`);
+    const opened = await autopilot('open_tab', { url, active: true }, 1);
+    check(refused(opened) && did.create.length === 0, `the autopilot's open_tab(${JSON.stringify(url)}) is refused in MCP's words, and no tab opens`);
+  }
+  const web = worker({ 1: { url: WEB } });
+  for (const url of ['https://example.org/a', 'http://localhost:3000/', 'file:///tmp/a.html', 'about:blank']) {
+    web.did.update.length = 0; web.did.create.length = 0;
+    const nav = await web.autopilot('navigate', { url }, 1);
+    check(nav.success === true && web.did.update.length === 1 && web.did.update[0].url === url, `its navigate still opens ${url}`);
+    const opened = await web.autopilot('open_tab', { url }, 1);
+    check(opened.success === true && web.did.create.length === 1 && web.did.create[0].url === url, `and its open_tab opens ${url}`);
+  }
+  web.did.create.length = 0;
+  const blank = await web.autopilot('open_tab', {}, 1);
+  check(blank.success === true && web.did.create.length === 1 && web.did.create[0].url === 'about:blank', 'its open_tab without an address still opens about:blank');
+
+  for (const [name, tab] of [['shows the Control Panel', { url: PANEL }], ['is on its way there', { url: WEB, pendingUrl: PANEL }], ['starts with it', { url: '', pendingUrl: PANEL }]]) {
+    const { did, autopilot } = worker({ 1: { url: WEB }, 2: tab });
+    const sw = await autopilot('switch_tab', { tabId: 2, active: true }, 1);
+    check(refused(sw) && did.update.length === 0 && did.focus.length === 0, `its switch_tab to a tab that ${name} is refused, and nothing comes forward`);
+  }
+  const other = worker({ 1: { url: WEB }, 2: { url: 'https://example.org/' } });
+  const sw = await other.autopilot('switch_tab', { tabId: 2, active: true }, 1);
+  check(sw.success === true && sw.result.tabId === 2 && other.did.update.length === 1, 'its switch_tab to a web page still works');
+
+  // The user had the Control Panel in this tab before or after the page.
+  for (const [tool, history, at] of [['go_back', [PANEL, WEB], 1], ['go_forward', [WEB, PANEL], 0]]) {
+    const { tab, autopilot } = worker({ 1: { url: WEB, history, at } });
+    const step = await autopilot(tool, {}, 1);
+    check(step.success === false && step.error === words && step.result.errorCode === 'restricted_active_tab' && step.hadEffect === true && tab(1).url === PANEL,
+      `its ${tool} onto the Control Panel is no success, and says that the tab moved`);
+  }
+  const past = worker({ 1: { url: WEB, history: ['https://example.org/', WEB], at: 1 } });
+  const back = await past.autopilot('go_back', {}, 1);
+  check(back.success === true && back.result.direction === 'back' && past.tab(1).url === 'https://example.org/', 'its go_back between web pages still works');
+
+  console.log('\n--- a task that begins on the Control Panel can leave it ---');
+  const begin = () => worker({ 1: { url: PANEL, history: [WEB, PANEL, WEB], at: 1 }, 2: { url: WEB } });
+  for (const [tool, params, left] of [
+    ['navigate', { url: WEB }, (did) => did.update.length === 1 && did.update[0].tabId === 1 && did.update[0].url === WEB],
+    ['open_tab', { url: WEB }, (did) => did.create.length === 1 && did.create[0].url === WEB],
+    ['switch_tab', { tabId: 2, active: true }, (did) => did.update.length === 1 && did.update[0].tabId === 2],
+    ['go_back', {}, (_did, tab) => tab(1).url === WEB],
+    ['go_forward', {}, (_did, tab) => tab(1).url === WEB]
+  ]) {
+    const { did, tab, autopilot } = begin();
+    const result = await autopilot(tool, params, 1);
+    check(result.success === true && left(did, tab), `${tool} leaves it (got ${result.error})`);
+  }
+}
+
+async function uploads() {
+  console.log('\n--- no file goes into an extension page ---');
+  const FILE = { selector: 'input[type=file]', file_path: '/tmp/report.pdf' };
+  const untouched = (did) => did.attach === 0 && did.cdp.length === 0 && did.sent.length === 0;
+  const tabs = { 1: { url: PANEL }, 2: { url: WEB, pendingUrl: PANEL }, 3: { url: WEB } };
+  for (const [tabId, where] of [[1, 'on the Control Panel'], [2, 'in a tab on its way there']]) {
+    const own = worker(tabs);
+    const autopilot = await own.autopilot('upload_file', FILE, tabId);
+    check(autopilot.success === false && autopilot.result && autopilot.result.errorCode === 'restricted_active_tab' && /settings tool/.test(autopilot.error) && untouched(own.did),
+      `the autopilot's upload_file ${where} is refused before the debugger attaches (got ${autopilot.error})`);
+    // The Control Panel lists the audited origins as sites.
+    check(own.did.audit.length === 0, 'and FSB does not turn up in its own list of sites');
+    const agent = worker(tabs);
+    const mcp = await agent.mcp('upload_file', { ...FILE, tabId });
+    check(mcp.success === false && mcp.errorCode === 'restricted_active_tab' && untouched(agent.did),
+      `MCP's upload_file ${where} is refused with the same code (got ${mcp.errorCode})`);
+  }
+  for (const [who, call] of [['the autopilot', (w) => w.autopilot('upload_file', FILE, 3)], ['MCP', (w) => w.mcp('upload_file', { ...FILE, tabId: 3 })]]) {
+    const w = worker(tabs);
+    const result = await call(w);
+    check(result.success === true && w.did.cdp.includes('DOM.setFileInputFiles') && w.did.audit.length === 1, `${who}'s upload_file on a web page still sets the file`);
+  }
+
+  // Safari has no debugger: the app reads the file and a content script sets it.
+  let reads = 0;
+  const safari = () => worker({ 1: { url: 'safari-web-extension://installation-uuid/ui/control_panel.html' }, 3: { url: WEB } }, {
+    FsbPlatform: { id: 'safari', caps: { cdp: false, trustedInput: false } },
+    FsbNativeFileReader: { async readFile() { reads += 1; return { ok: true, name: 'report.pdf', mime: 'application/pdf', size: 1, dataB64: 'QQ==' }; } },
+    ensureContentScriptInjected: async () => true
+  });
+  const panel = safari();
+  const refused = await panel.autopilot('upload_file', FILE, 1);
+  check(refused.success === false && refused.result && refused.result.pageType === 'Safari extension page' && reads === 0 && untouched(panel.did),
+    'in Safari the file is not even read for an extension page');
+  const page = safari();
+  const set = await page.autopilot('upload_file', FILE, 3);
+  check(set.success === true && reads === 1 && page.did.sent.length === 1, 'and still reaches a web page');
+}
 
 async function run() {
   console.log('\n--- which targets count as extension pages ---');
@@ -166,7 +352,11 @@ async function run() {
       debugger: { detach: async () => {}, sendCommand: async () => {} }
     }
   };
-  const execute = vm.runInNewContext(`${background.slice(start, end)}\nexecuteCDPToolDirectUnlocked`, context);
+  // The check stands apart from the handler: file uploads use it too.
+  const pageCheck = background.indexOf('function extensionPageInTab(');
+  check(pageCheck !== -1, 'extensionPageInTab is found in background.js');
+  const execute = vm.runInNewContext(`${background.slice(pageCheck, background.indexOf('\n}', pageCheck) + 2)}\n`
+    + `${background.slice(start, end)}\nexecuteCDPToolDirectUnlocked`, context);
   for (const [verb, params] of [['cdpClickAt', { x: 10, y: 10 }], ['cdpInsertText', { text: 'x' }], ['cdpScrollAt', { x: 1, y: 1, deltaY: 100 }]]) {
     attached = 0;
     const refused = await execute({ tool: verb, params }, 21);
@@ -218,6 +408,9 @@ async function run() {
   delete global.fsbVaultFill;
   delete global.FsbScreenshotCapture;
   delete global.resolveAgentTabOrError;
+
+  await autopilotTabs();
+  await uploads();
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(failed > 0 ? 1 : 0);

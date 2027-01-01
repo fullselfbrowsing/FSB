@@ -22,7 +22,7 @@ FSB for Android is the phone side of Full Self Browsing. An agent that already s
 
 Run these from `android/`. The build needs JDK 17, SDK platform 36, build-tools 36.0.0 and `node` on the `PATH`.
 
-- `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp`, `../extension/ai/tool-definitions.js` and the free trial's contract in `../showcase/server/src/trial/`, so a change there can fail them.
+- `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp`, `../extension/ai/tool-definitions.js` and the free trial's contract in `../showcase/server/src/trial/`, so a change there can fail them. The voice lock exists twice, here and in `../extension/offscreen/voice-lock.js`: `../tests/fixtures/voice-lock-parity.txt` holds the two to the same verdicts, and `VoiceLockParityTest.kt` says how to write it anew.
 - `./gradlew :app:assembleRelease` builds the unsigned release APK.
 - `node scripts/generate-autopilot-tools.mjs` writes the voice autopilot's tool table from FSB's registry. Run it when a tool changes; `AutopilotToolsTest` fails until then.
 - `node scripts/check-readme.mjs` checks the 15 READMEs against each other. Change all 15 together.
@@ -70,6 +70,7 @@ The pins are deliberate. Change one only as its own change, with a reason.
 | AndroidX biometric | 1.1.0 | |
 | AndroidX core-ktx | 1.19.1 | |
 | kotpass | 0.13.0 | Reads and writes the vault's KDBX file |
+| LiteRT | 1.4.2 | Runs the voice lock's model (owner, 2026-12-30, #250). 2.5.0 is built with Kotlin 2.4, which the app's Kotlin cannot read |
 | JUnit | 4.13.2 | |
 
 Ask the owner before adding a library. The reasons behind each pin, and what was turned down, are in [`.planning/research/STACK.md`](.planning/research/STACK.md).

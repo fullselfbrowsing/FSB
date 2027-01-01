@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "Wem FSB zuhört"
+  },
+  "panel_listen_everyone": {
+    "message": "Allen"
+  },
+  "panel_listen_starter": {
+    "message": "Der Person, die anfängt"
+  },
+  "panel_listen_me": {
+    "message": "Nur mir"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB merkt sich die Stimme der Person, die anfängt, nur auf diesem Computer und nur, bis die Sprachsteuerung endet. Sobald es sie kennt, ignoriert es andere Stimmen, soweit es sie unterscheiden kann. Mit der Spracherkennung des Browsers kann es Stimmen nicht unterscheiden. Mit einem kurzen Wort kann weiterhin jeder eine Aufgabe stoppen."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB hört nur auf die Stimme, die du gespeichert hast. Alle anderen ignoriert es, und ab und zu auch dich: Sag es dann einfach noch einmal. Das ist ein Filter und kein Schloss: Ab und zu kommt jemand anderes durch, auch eine Aufnahme deiner Stimme kann durchkommen, und wer diesen Computer benutzt, kann es hier ausschalten. Mit einem kurzen Wort kann weiterhin jeder eine Aufgabe stoppen."
+  },
+  "panel_listen_me_no_model": {
+    "message": "Diese Version von FSB kann Stimmen nicht unterscheiden und hört deshalb niemandem zu. Wähle „Allen“, um per Sprache zu steuern."
+  },
+  "panel_your_voice": {
+    "message": "Deine Stimme"
+  },
+  "panel_voice_saved": {
+    "message": "Gespeichert"
+  },
+  "panel_voice_not_saved": {
+    "message": "Nicht gespeichert"
+  },
+  "panel_voice_what": {
+    "message": "Lies ein paar Sätze laut vor, damit FSB deine Stimme lernt. Es behält nur, was deine Stimme von anderen unterscheidet, verschlüsselt auf diesem Computer, und nie die Aufnahme. Nichts, was du vorliest, wird gesendet oder ausgeführt."
+  },
+  "panel_voice_how": {
+    "message": "Sei allein in einem ruhigen Raum und sitz am Computer wie sonst auch."
+  },
+  "panel_voice_record": {
+    "message": "Meine Stimme aufnehmen"
+  },
+  "panel_voice_record_again": {
+    "message": "Noch einmal aufnehmen"
+  },
+  "panel_voice_delete": {
+    "message": "Meine Stimme löschen"
+  },
+  "panel_voice_starting": {
+    "message": "Mikrofon wird eingeschaltet…"
+  },
+  "panel_voice_read": {
+    "message": "Lies das laut vor"
+  },
+  "panel_voice_say_1": {
+    "message": "Öffne die Uhr und stelle einen Timer auf zwanzig Minuten."
+  },
+  "panel_voice_say_2": {
+    "message": "Such ein ruhiges Café am Bahnhof für Donnerstagabend."
+  },
+  "panel_voice_say_3": {
+    "message": "Lies mir die letzte Nachricht von meinem Bruder vor."
+  },
+  "panel_voice_say_4": {
+    "message": "Wie lange dauert die Fahrt zum Flughafen gerade?"
+  },
+  "panel_voice_say_5": {
+    "message": "Spiel das nächste Lied und mach es ein bisschen leiser."
+  },
+  "panel_voice_say_6": {
+    "message": "Schreib eine kurze Notiz: Milch, Brot und sieben Orangen kaufen."
+  },
+  "panel_voice_say_7": {
+    "message": "Wie wird das Wetter morgen früh?"
+  },
+  "panel_voice_say_8": {
+    "message": "Geh zurück zur ersten Seite und such etwas Günstigeres."
+  },
+  "panel_voice_read_more": {
+    "message": "Sprich in deinem üblichen Tempo. Ist der Balken am Ende nicht voll, fang oben wieder an."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ fertig",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB kennt jetzt deine Stimme und hört nur noch auf dich."
+  },
+  "panel_voice_deleted": {
+    "message": "Deine Stimme ist gelöscht. FSB hört jetzt allen zu."
+  },
+  "panel_voice_failed": {
+    "message": "Das hat nicht geklappt. Versuch es noch einmal, allein und in einem ruhigeren Raum."
+  },
+  "panel_voice_not_kept": {
+    "message": "Dieser Browser konnte deine Stimme nicht speichern. Versuch es noch einmal."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB kann deine gespeicherte Stimme nicht lesen. Nimm sie noch einmal auf."
+  },
+  "panel_voice_needs_mic": {
+    "message": "Dafür braucht FSB dein Mikrofon. Erlaube es in dem Tab, den FSB geöffnet hat, und nimm dann deine Stimme auf."
+  },
+  "panel_voice_mic_lost": {
+    "message": "Das Mikrofon wurde getrennt. Schließ es wieder an und versuch es noch einmal."
+  },
+  "panel_voice_broken": {
+    "message": "FSB konnte nicht damit beginnen, Stimmen zu unterscheiden. Versuch es noch einmal oder starte den Browser neu."
+  },
+  "panel_voice_held": {
+    "message": "Der Unternehmensmodus ist an, deshalb kann FSB deine Stimme nicht aufnehmen."
+  },
+  "lang_voice_unlocked": {
+    "message": "Kann Stimmen nicht unterscheiden"
+  },
+  "lang_voice_everyone": {
+    "message": "Allen zuhören"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "Mit „Nur mir“ braucht FSB deinen eigenen Schlüssel oder Gratis-Guthaben, um dich zu hören. Die Spracherkennung des Browsers kann Stimmen nicht unterscheiden."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB kann deine Stimme nicht prüfen und hört deshalb niemandem zu. Nimm deine Stimme auf."
+  },
   "panel_1a5481a21d": {
     "message": "Dein eigener Schlüssel (OpenRouter oder OpenAI)"
   },

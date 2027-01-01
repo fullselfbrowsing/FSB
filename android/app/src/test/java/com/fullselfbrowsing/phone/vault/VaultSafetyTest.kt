@@ -845,9 +845,8 @@ class VaultSafetyTest {
     fun theServiceTreatsTheVaultTabAndAnOpenPickerAsAPrivateSurface() {
         val service = mainSource("PhoneAccessibilityService.kt")
         // The touch on a biometric prompt over a vault screen does not count as the owner taking over.
-        assertTrue(service.contains("VaultSurface.visible && app == \"com.android.systemui\""))
-        // The tab's own prompts too, and only systemui while one is open over a visible vault screen.
-        assertTrue(service.contains("val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == \"com.android.systemui\""))
+        // The tab's own prompts, and the one over FSB's page about the owner's voice: only systemui while one is open.
+        assertTrue(service.contains("val tabPrompt = VaultSurface.prompting && (VaultSurface.visible || ConsentActivity.showing) && app == \"com.android.systemui\""))
         assertTrue(service.contains("if (!tabPrompt && !localApproval && !onPill) {"))
         // A fill opens no prompt, so a touch in FSB's own app during a fill counts as the owner taking over.
         assertFalse(service.contains("vaultApproval"))

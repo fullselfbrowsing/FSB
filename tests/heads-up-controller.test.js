@@ -15,6 +15,10 @@ if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const Log = require('../extension/utils/conversation-log.js');
 const TabStore = require('../extension/utils/tab-conversations.js');
 const { createHeadsUp, PORT, PAGE, KEY, SEARCH_KEY, TYPING_IDLE_MS } = require('../extension/utils/heads-up-controller.js');
+const FsbVoice = require('../extension/utils/voice-session.js');
+const VoiceModels = require('../extension/utils/voice-models.js');
+const VoiceTranscribe = require('../extension/utils/voice-transcribe.js');
+const Trial = require('../extension/utils/fsb-trial.js');
 const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ID = 'extensionid';
@@ -1537,7 +1541,10 @@ function fakeVoice(state = 'idle') {
     closed: (tabId) => { v.calls.push(['closed', tabId]); },
     stopped: (tabId) => { v.calls.push(['stopped', tabId]); },
     moved: (from, to) => { v.calls.push(['moved', from, to]); },
-    live: () => v.live_ || null
+    live: () => v.live_ || null,
+    unlocked: () => v.unlocked_ === true,
+    opens: () => v.opens_ === true,
+    everyone: async (tabId) => { v.calls.push(['everyone', tabId]); }
   });
 }
 
@@ -1563,6 +1570,25 @@ test('the text box has a mic, except while an agent holds the tab or voice input
   w.owner = null;
   await w.hu.openBar(TAB);
   assert.strictEqual(field.last('state').mic, null);
+});
+
+test('a press of the mic takes away what the last one came to', async () => {
+  const voice = fakeVoice();
+  const w = harness({ deps: { voice: () => voice } });
+  const field = await w.frame('field');
+  const card = await w.frame('card');
+  await w.hu.openBar(TAB);
+  await w.hu.voiceCard(TAB, { why: 'no_voice' });
+  assert.strictEqual(card.last('card').why, 'no_voice');
+  await field.say({ type: 'mic' });
+  assert.strictEqual(w.hu.at(TAB).card, null);
+  voice.press = (tabId) => w.hu.voiceCard(tabId, { why: 'no_engine_me' });
+  await field.say({ type: 'mic' });
+  assert.strictEqual(w.hu.at(TAB).card.why, 'no_engine_me', 'and this one says what is wrong now');
+  w.hu.at(TAB).card = { view: 'list' };
+  voice.press = async () => {};
+  await field.say({ type: 'mic' });
+  assert.deepStrictEqual(w.hu.at(TAB).card, { view: 'list' }, 'another card stays');
 });
 
 test('typing, sending and closing reach the voice session', async () => {
@@ -2013,6 +2039,107 @@ test('voice mode shows on the pill, survives a new page, and hears of Stop and o
   assert.deepStrictEqual(voice.calls.filter((c) => c[0] === 'stopped'), [['stopped', TAB]]);
   w.hu.follow(9, 'session_1');
   assert.deepStrictEqual(voice.calls.filter((c) => c[0] === 'moved'), [['moved', TAB, 9]]);
+});
+
+test('"Listen to everyone" reaches the voice session only from the open box, and only where it is offered', async () => {
+  const voice = fakeVoice('on');
+  const w = harness({ deps: { voice: () => voice } });
+  const asked = () => voice.calls.filter((c) => c[0] === 'everyone').length;
+  const field = await w.frame('field');
+  await w.hu.openBar(TAB);
+  assert.strictEqual(field.last('state').opens, false);
+  await field.say({ type: 'everyone' });
+  assert.strictEqual(asked(), 0, 'with "Only me" there is no such button, and a press of one does nothing');
+  voice.opens_ = true;
+  await w.hu.push(TAB);
+  assert.strictEqual(field.last('state').opens, true);
+  assert.ok(!('opens' in w.shown()), 'the page is not told');
+  assert.deepStrictEqual(await w.hu.onPage({ action: 'headsUp', do: 'everyone' }, pageSender()), { ok: false }, 'and cannot ask for it');
+  const card = await w.frame('card');
+  await card.say({ type: 'everyone' });
+  assert.strictEqual(asked(), 0);
+  await field.say({ type: 'everyone' });
+  assert.deepStrictEqual(voice.calls.filter((c) => c[0] === 'everyone'), [['everyone', TAB]]);
+  await w.hu.closeBar(TAB);
+  await field.say({ type: 'everyone' });
+  w.owner = { agentId: 'agent_1', label: 'Claude Code' };
+  await w.hu.openBar(TAB);
+  assert.strictEqual(field.last('state').opens, false, 'not in a tab another agent uses');
+  await field.say({ type: 'everyone' });
+  assert.strictEqual(asked(), 1);
+});
+
+test('that voices could not be told apart is said to the page and to the box', async () => {
+  const voice = fakeVoice('on');
+  const w = harness({ deps: { voice: () => voice } });
+  const field = await w.frame('field');
+  await w.hu.openBar(TAB);
+  assert.deepStrictEqual([w.shown().unlocked, field.last('state').unlocked], [false, false]);
+  voice.unlocked_ = true;
+  await w.hu.push(TAB);
+  assert.deepStrictEqual([w.shown().unlocked, field.last('state').unlocked], [true, true]);
+  assert.strictEqual(harness().state().unlocked, false, 'without voice input there is nothing to say');
+});
+
+test('a push that brings nothing new leaves the card alone, and any news draws it', async () => {
+  const voice = fakeVoice();
+  voice.live_ = 'listening';
+  const w = harness({ deps: { voice: () => voice } });
+  const card = await w.frame('card');
+  const sends = async (act) => { const before = card.sent.length; await act(); for (let i = 0; i < 6; i += 1) await tick(); return card.sent.length - before; };
+  await w.hu.start(TAB, 'find the price');
+  await w.end();
+  for (let i = 0; i < 6; i += 1) await tick();
+  assert.strictEqual(card.last('card').view, 'result');
+  assert.strictEqual(await sends(() => w.hu.push(TAB)), 0, 'somebody spoke');
+  assert.strictEqual(await sends(async () => { voice.live_ = 'hearing'; await w.hu.push(TAB); }), 0);
+  assert.strictEqual(await sends(async () => { w.hu.at(TAB).returned = 'queued'; await w.hu.push(TAB); }), 1, 'the card says more now');
+  assert.strictEqual(await sends(() => w.hu.voiceCard(TAB, { why: 'mic_lost' }, { always: true })), 1);
+  assert.strictEqual(await sends(() => w.hu.voiceCard(TAB, { why: 'mic_lost' }, { always: true })), 1, 'the same thing happened again');
+  assert.strictEqual(await sends(() => w.hu.push(TAB)), 0);
+  // A conversation hides with the box, and the page waits for it to be drawn when it comes back.
+  await w.hu.openBar(TAB);
+  await card.say({ type: 'list' });
+  await card.say({ type: 'open', id: 'c1' });
+  for (let i = 0; i < 6; i += 1) await tick();
+  assert.strictEqual(card.last('card').view, 'conversation');
+  assert.strictEqual(await sends(() => w.hu.push(TAB)), 0);
+  assert.strictEqual(await sends(async () => { await w.hu.closeBar(TAB); await w.hu.openBar(TAB); }) > 0, true);
+  // A frame of a new page has nothing yet.
+  const next = await w.frame('card');
+  assert.strictEqual(next.last('card').view, 'conversation');
+});
+
+test('a voice that is ignored tells the page, the box and the card nothing', async () => {
+  const session = area(); const local = area({ voiceInputEnabled: true, voiceContinuous: true, openrouterApiKey: 'k', fsbVoiceNotices: { continuous: true } });
+  const host = Object.assign(makePort(), { name: 'voice' });
+  let voice = null;
+  const w = harness({ deps: { voice: () => voice } });
+  voice = FsbVoice.createVoice({
+    chrome: { runtime: { id: ID, getURL: (path) => path }, storage: { local: { ...local, remove: async () => {} }, session: { ...session, remove: async () => {} } } },
+    bar: w.hu, models: Object.assign({}, VoiceModels, { continuous: () => ({ service: 'openrouter' }), check: async ({ state }) => state || {} }),
+    speech: VoiceTranscribe, trial: Trial, openHost: async () => {}, connectHost: () => host, ask: async () => ({ ok: false }),
+    warn: (message, error) => { throw error || new Error(message); }, setTimer: () => 0, clearTimer() {}
+  });
+  const settle = async () => { for (let i = 0; i < 12; i += 1) await tick(); };
+  const hears = async (type, detail) => { await host.onMessage.fire({ type, id: voice.current().id, ...detail }); await settle(); };
+  await w.hu.openBar(TAB);
+  const frames = { field: await w.frame('field'), card: await w.frame('card') };
+  await w.hu.voiceCard(TAB, { why: 'no_mic' });
+  await voice.press(TAB);
+  await hears('open');
+  const page = () => JSON.stringify(w.pushes[w.pushes.length - 1].message);
+  const before = [page(), JSON.stringify(frames.field.last('state')), frames.card.sent.length];
+  assert.match(before[0], /"voice":"listening"/);
+  const from = w.pushes.length;
+  await hears('speech', { on: true, n: 1, unknown: true });
+  assert.deepStrictEqual([page(), JSON.stringify(frames.field.last('state')), frames.card.sent.length], before, 'while they speak');
+  await hears('speech', { on: false });
+  await hears('final', { n: 1, text: '' });
+  assert.deepStrictEqual([JSON.stringify(frames.field.last('state')), frames.card.sent.length], before.slice(1), 'and after it');
+  for (const { message } of w.pushes.slice(from)) assert.ok(JSON.stringify(message) === before[0] || message.said === '', JSON.stringify(message));
+  await hears('speech', { on: true, n: 2 });
+  assert.notStrictEqual(page(), before[0], 'one that is heard shows');
 });
 
 // A tab in voice mode where a task has just ended.

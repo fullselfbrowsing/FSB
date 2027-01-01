@@ -3,6 +3,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,9 +35,22 @@ if (!/^(\d+\.){2,3}\d+$/.test(manifest.version || '')) {
   fail(`extension/manifest.json version "${manifest.version}" is not a Chrome extension version`);
 }
 
+// The voice lock's engine and its model go into the package together or not at all.
+// The model's licence is open, so a package with it is for trying out and is named
+// so: nobody uploads it by mistake, and the release workflow finds no package. That
+// name goes once the licence is settled and the model is in git (decision 0088).
+let trial = '';
+try {
+  const whole = createRequire(import.meta.url)('./voice-engine.cjs').check();
+  if (whole) trial = '-voice-lock-trial';
+  console.log(`package-extension: voice lock ${whole ? 'included: NOT for the store, its model has no licence yet' : 'left out: this tree has no model for it'}`);
+} catch (error) {
+  fail(error.message);
+}
+
 mkdirSync(DIST_DIR, { recursive: true });
 
-const zipName = `fsb-extension-v${manifest.version}.zip`;
+const zipName = `fsb-extension-v${manifest.version}${trial}.zip`;
 const zipPath = join(DIST_DIR, zipName);
 rmSync(zipPath, { force: true });
 

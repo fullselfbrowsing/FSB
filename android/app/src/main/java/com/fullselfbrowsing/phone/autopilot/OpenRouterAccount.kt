@@ -138,7 +138,7 @@ internal class OpenRouterAccount(private val prefs: SharedPreferences, private v
 
         fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-        fun of(context: Context) = OpenRouterAccount(prefs(context), KeystoreSeal(context.applicationContext))
+        fun of(context: Context) = OpenRouterAccount(prefs(context), KeystoreSeal(context.applicationContext, "fsb.phone.openrouter.key", "fsb.phone.openrouter\nv1"))
     }
 }
 
@@ -146,13 +146,17 @@ internal class OpenRouterAccount(private val prefs: SharedPreferences, private v
  * The seal over the key: AES-GCM with a Keystore key of its own, which never leaves this phone and works only while the
  * phone is unlocked, as the vault's does ([VaultKeyWrap]). On a phone with no screen lock that condition cannot be had,
  * and the key is made without it, until the phone has one ([stale]).
+ *
+ * Each thing that is kept has an [alias] of its own, as [forget] lets go of the key, and is [boundTo] a name of its own.
  */
-internal class KeystoreSeal(private val context: Context) : Seal {
+internal class KeystoreSeal(private val context: Context, private val alias: String, boundTo: String) : Seal {
+    private val boundTo = boundTo.encodeToByteArray()
+
     override fun close(text: String): String? = runCatching {
         forget() // one text at a time, and the condition follows the phone's lock as it is now
         val locks = VaultKeyWrap.secure(context)
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, made(locks)) }
-        cipher.updateAAD(BOUND_TO)
+        cipher.updateAAD(boundTo)
         val data = cipher.doFinal(text.encodeToByteArray())
         val encoder = Base64.getEncoder()
         JSONObject().put("v", 1).put("locks", locks).put("iv", encoder.encodeToString(cipher.iv)).put("data", encoder.encodeToString(data)).toString()
@@ -167,7 +171,7 @@ internal class KeystoreSeal(private val context: Context) : Seal {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.DECRYPT_MODE, stored()!!, GCMParameterSpec(TAG_BITS, decoder.decode(json.getString("iv"))))
         }
-        cipher.updateAAD(BOUND_TO)
+        cipher.updateAAD(boundTo)
         cipher.doFinal(decoder.decode(json.getString("data"))).decodeToString()
     }.getOrNull()
 
@@ -175,12 +179,12 @@ internal class KeystoreSeal(private val context: Context) : Seal {
     override fun lost(): Boolean = runCatching { stored() == null }.getOrDefault(false)
 
     override fun forget() {
-        runCatching { store().deleteEntry(ALIAS) }
+        runCatching { store().deleteEntry(alias) }
     }
 
     private fun made(locks: Boolean): SecretKey = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE).run {
         init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
@@ -190,15 +194,13 @@ internal class KeystoreSeal(private val context: Context) : Seal {
         generateKey()
     }
 
-    private fun stored(): SecretKey? = store().getKey(ALIAS, null) as? SecretKey
+    private fun stored(): SecretKey? = store().getKey(alias, null) as? SecretKey
 
     private fun store(): KeyStore = KeyStore.getInstance(STORE).apply { load(null) }
 
     private companion object {
-        const val ALIAS = "fsb.phone.openrouter.key"
         const val STORE = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val TAG_BITS = 128
-        val BOUND_TO = "fsb.phone.openrouter\nv1".encodeToByteArray()
     }
 }

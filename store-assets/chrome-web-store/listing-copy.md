@@ -69,12 +69,19 @@ Complimentary Credits:
 
 A new install can run tasks and voice input without an API key, on FSB's account at OpenRouter, for a limited amount of use. With Complimentary Credits, your instructions, the page content a task needs, the model's answers and what you say to the mic pass through FSB's server to OpenRouter, which runs the models. FSB's server stores and logs none of it. It keeps a hash of a random credits ID (`fsbTrialId`, made in your browser and separate from the telemetry ID), when the credits started, how much is used and how many requests were made, for 400 days. To limit new credits per network it keeps a count next to a hash of the request IP with a daily-rotating salt, for two days, never next to a credits ID. OpenRouter receives the content without your credits ID or IP address. With an API key of your own, none of this reaches FSB's servers: your browser talks to your provider directly.
 
+<!-- For the publisher: leave this section, and the line "Your voice, if you save it for Only me" under "What FSB does NOT collect", out until the package carries the voice lock's model. No released version has the setting yet (CHANGELOG.md, #250). -->
+
+Listening to one voice:
+
+A version of FSB with the "Listen to" setting can listen to one voice and ignore others where it can tell them apart. It hears everyone until you choose. It compares voices on your computer. If you choose "Only me", you first read a few sentences aloud, and FSB keeps 192 numbers that tell your voice from others, encrypted in your browser, and neither the sound nor the words. Those numbers are never sent anywhere, no agent can read them, and you delete them in the Control Panel. This is a filter, not proof of who speaks: somebody else can get through, and so can a recording of your voice.
+
 What FSB does NOT collect:
 
 - Page URLs, hostnames, or browsing history.
 - Prompts, instructions, task descriptions, or any natural-language text sent to the model provider. With Complimentary Credits they pass through FSB's server and are not kept.
 - Page DOM, screenshots, page content, or AI responses. With Complimentary Credits the page content a task needs and the answers pass through FSB's server and are not kept.
 - Audio from the mic or its transcript. With Complimentary Credits they pass through FSB's server and are not kept.
+- Your voice, if you save it for "Only me". What FSB keeps of it stays encrypted on your device.
 - Plaintext IP addresses (the server hashes the request IP with a daily-rotating salt for rate limiting and discards it).
 - Names, usernames, account handles, or any free-form identity fields.
 - Email addresses, phone numbers, or contact information.

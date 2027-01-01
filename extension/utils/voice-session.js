@@ -25,6 +25,14 @@
  * What the microphone took for speech, and what became of it, is in the log as
  * numbers and verdicts. The words never are.
  *
+ * The user can have it listen to one voice (setting voiceListenTo): whoever starts
+ * the talk, or the user's own. The offscreen document tells the voices apart, and
+ * this side hands it the setting and the saved voice, and says what became of each
+ * sentence. It shows nothing of a voice that is not known to be the one. A sentence
+ * too short to tell whose it is can stop the task at work, since anybody may, and
+ * does nothing else. The user's voice is learnt over there too, while the Control
+ * Panel shows how far it is (setup).
+ *
  * One session at a time, tied to its tab. It lives in memory and in
  * chrome.storage.session, because the worker sleeps while nobody speaks and
  * the next word wakes it. The key goes to the offscreen document with the start
@@ -50,6 +58,8 @@
  *                 built-in autopilot, or Enterprise mode is on;
  *   languages()   what the user may speak: FSB's language and the browser's;
  *   log(message, data)        an entry in the log;
+ *   prints        whom to listen to, and the user's saved voice (FsbVoicePrints),
+ *                 where the host can tell voices apart;
  *   warn(message, error), now, setTimer, clearTimer.
  *
  * One global: FsbVoice (also module.exports for tests).
@@ -74,6 +84,7 @@
   const SORT_TOKENS = 40;
   const CHECK_MS = 2500;                     // a press waits this long for the lists nobody has read yet
   const OVER_MS = 3000;                      // the pill says this long that the microphone was closed
+  const UNLOCKED_MS = 4000;                  // and this long that voices could not be told apart
 
   // What a sentence can be. The first list is for one said while a task works.
   const SORTS = {
@@ -93,7 +104,7 @@
   };
 
   // What the log may hold of a sound: numbers and names, never a word of it.
-  const LOGGED = ['count', 'ms', 'loudMs', 'pitchedMs', 'peak', 'rough', 'room', 'noSpeech', 'logprob', 'language', 'dropped'];
+  const LOGGED = ['count', 'ms', 'loudMs', 'pitchedMs', 'peak', 'rough', 'room', 'noSpeech', 'logprob', 'language', 'dropped', 'lock'];
   const numbers = (sound) => Object.fromEntries(LOGGED.filter((key) => sound && sound[key] !== undefined).map((key) => [key, sound[key]]));
 
   const sortRules = (working) => [
@@ -119,9 +130,11 @@
     const clearTimer = deps.clearTimer || ((id) => clearTimeout(id));
     const canAsk = () => (typeof deps.canAsk === 'function' ? deps.canAsk() !== false : deps.canAsk !== false);
     const without = Array.isArray(deps.without) ? deps.without : [];
+    const prints = deps.prints || null;
+    const LOCK = prints ? [prints.KEYS.listenTo, prints.KEYS.print] : [];
 
     const SETTINGS = ['sttProvider', 'voiceInputEnabled', TOGGLE, 'openrouterApiKey', 'openaiApiKey',
-      trial.KEYS.id, trial.KEYS.state, models.STORAGE_KEY, NOTICES_KEY];
+      trial.KEYS.id, trial.KEYS.state, models.STORAGE_KEY, NOTICES_KEY].concat(LOCK);
 
     let data = {};             // the stored settings, kept up to date by onSettings
     let session = null;
@@ -129,14 +142,18 @@
     let loading = null;
     let queue = Promise.resolve();
     let timer = null;
+    let to = 'everyone';       // whom the user wants heard
+    let lesson = null;         // the user reads aloud in the Control Panel: { id, port }
 
     // Of continuous mode, and only in memory: a worker that slept had nothing to
     // do. Words are kept nowhere else.
     let speaking = null;       // the sentence being spoken: { n, text, count }
+    let waiting = null;        // the last one that waits to be sorted: { n, text }. It shows until it is, whatever is heard meanwhile
     let early = null;          // the task that began on its first words: { n, text, given, on, tail }
     let sorting = Promise.resolve();   // the finished sentences, in order
     let unsorted = 0;
     let closedIn = null;       // the tab whose pill says that the microphone was closed
+    let unlockedIn = null;     // the tab whose pill says that voices could not be told apart, as { tabId }
 
     const warn = (message, error) => { if (deps.warn) deps.warn(message, error); };
 
@@ -151,6 +168,7 @@
     // offscreen document, the model, or nobody in time (default).
     function record(s, { n, sound, failed }, became, by) {
       if (deps.log) deps.log('Voice sentence', { session: s.id, mode: s.mode, n, ...numbers(sound), ...(failed ? { failed } : {}), became, by });
+      if (s.mode === 'continuous' && session === s && locks(s)) tell({ type: 'sorted', id: s.id, n, ignored: became === 'ignore' });
     }
 
     // Presses and the host's messages take their turn.
@@ -177,6 +195,7 @@
       if (!loading) {
         loading = (async () => {
           try { data = (await chromeApi.storage.local.get(SETTINGS)) || {}; } catch (_error) { data = {}; }
+          await heed();
           let kept = null;
           try { kept = (await chromeApi.storage.session.get(KEY))[KEY]; } catch (_error) { /* no session */ }
           if (kept && typeof kept.id === 'string' && !session) {
@@ -202,7 +221,138 @@
         cancel();
         bar.push(tabId);
       }
+      if (LOCK.some((key) => changes[key])) await inTurn(relock);
       return before !== allowed();
+    }
+
+    // ---- listening to one voice ---------------------------------------------------
+
+    /** Reads whom the user wants heard. A build that cannot tell voices apart does nothing for whoever starts. */
+    async function heed() {
+      const chosen = prints ? prints.listenTo(data) : 'everyone';
+      to = chosen === 'starter' && !(await prints.tells()) ? 'everyone' : chosen;
+    }
+
+    // The browser's own recognition gives FSB no sound to compare.
+    const locks = (s) => to !== 'everyone' && s.engine.engine !== 'browser';
+
+    /** What the host needs to know of it. The voice is opened for this message and kept nowhere here. */
+    async function lock() {
+      const print = to === 'me' ? await prints.open() : null;
+      return { to, print: print && Array.from(print) };
+    }
+
+    // The user chose somebody else meanwhile, and it counts from the next sentence on.
+    async function relock() {
+      await heed();
+      const s = session;
+      if (!s) return;
+      // The browser's recognition hears everybody.
+      if (to === 'me' && s.engine.engine === 'browser') cancel();
+      else {
+        const now = await lock();
+        if (session !== s) return;
+        tell(Object.assign({ type: 'lock', id: s.id }, now));
+      }
+      bar.push(s.tabId);
+    }
+
+    /** Whether "Listen to everyone" would let more people be heard in this tab. */
+    function opens(tabId) {
+      const s = session;
+      return !!s && s.tabId === tabId && s.phase === 'on' && to === 'starter' && locks(s) && !s.opened;
+    }
+
+    /** "Listen to everyone": until this session ends. The setting stays as it is. */
+    function everyone(tabId) {
+      return inTurn(async () => {
+        await ready();
+        if (!opens(tabId)) return;
+        session.opened = true;
+        save();
+        tell({ type: 'everyone', id: session.id });
+        bar.push(tabId);
+      });
+    }
+
+    /** For a moment after voices could not be told apart in this tab, for the pill. */
+    const unlocked = (tabId) => !!unlockedIn && unlockedIn.tabId === tabId;
+
+    function onUnlocked(s, off) {
+      if (off) s.opened = true;
+      save();
+      if (deps.log) deps.log('Voice lock failed', { session: s.id, off });
+      const mine = unlockedIn = { tabId: s.tabId };
+      setTimer(() => {
+        if (unlockedIn !== mine) return;
+        unlockedIn = null;
+        bar.push(mine.tabId);
+      }, UNLOCKED_MS);
+      bar.push(s.tabId);
+    }
+
+    // ---- learning the user's voice --------------------------------------------------
+
+    const UNLEARNT = { ended: 'busy', failed: 'no_mic', unsupported: 'no_mic' };
+
+    /**
+     * The Control Panel has the user read aloud, over a port of its own:
+     *   from it: start, cancel. Closing the port cancels too.
+     *   to it:   reading { ms, of }, then one of saved, or failed { why }: 'denied', 'no_mic',
+     *            'busy', 'mic_lost', 'mixed' (no one voice came of it), 'broken' (voices cannot be
+     *            told apart here), 'not_kept' (it could not be saved), 'off' (Enterprise mode).
+     */
+    function setup(next) {
+      next.onMessage.addListener((message) => {
+        if (message && message.type === 'start') inTurn(() => teach(next));
+        else if (message && message.type === 'cancel') inTurn(() => leave(next));
+      });
+      next.onDisconnect.addListener(() => { void chromeApi.runtime.lastError; inTurn(() => leave(next)); });
+    }
+
+    function report(to, message) {
+      try { to.postMessage(message); } catch (_error) { /* the page has gone */ }
+    }
+
+    async function teach(next) {
+      await ready();
+      if (!prints || !(await prints.tells())) { report(next, { type: 'failed', why: 'broken' }); return; }
+      if (!canAsk()) { report(next, { type: 'failed', why: 'off' }); return; }
+      unteach('busy');
+      if (session) {
+        const { tabId } = session;
+        cancel();
+        bar.push(tabId);
+      }
+      const mine = lesson = { id: 'lesson_' + now() + '_' + Math.random().toString(36).slice(2, 8), port: next };
+      await deps.openHost();
+      if (lesson !== mine) return;
+      wait(OPEN_MS, () => { if (lesson === mine) unteach('no_mic'); });
+      tell({ type: 'learn', id: mine.id });
+    }
+
+    /** Ends the lesson from here, and says why where the page still wants to know. */
+    function unteach(why) {
+      const l = lesson;
+      if (!l) return;
+      lesson = null;
+      wait(0);
+      tell({ type: 'cancel', id: l.id });
+      if (why) report(l.port, { type: 'failed', why });
+    }
+
+    function leave(from) {
+      if (lesson && lesson.port === from) unteach('');
+    }
+
+    async function onLesson(message) {
+      const l = lesson;
+      wait(0);
+      if (message.type === 'learning') { report(l.port, { type: 'reading', ms: message.ms, of: message.of }); return; }
+      if (message.type !== 'learnt' && message.type !== 'unlearnt') return;
+      lesson = null;
+      const why = message.type === 'unlearnt' ? UNLEARNT[message.why] || message.why : await prints.save(message.print) ? '' : 'not_kept';
+      report(l.port, why ? { type: 'failed', why } : { type: 'saved' });
     }
 
     let checking = null;
@@ -229,9 +379,10 @@
     // Whether the next call may go to the trial, as far as anyone here knows.
     const trialOn = () => trial.usable(data[trial.KEYS.state], now());
 
-    const engines = () => models.route({
-      provider: data.sttProvider, keys: keys(), state: data[models.STORAGE_KEY], now: now(), without, trial: trialOn()
-    });
+    const engines = () => {
+      const has = { provider: data.sttProvider, keys: keys(), state: data[models.STORAGE_KEY], now: now(), trial: trialOn() };
+      return to === 'me' ? models.routeForLock(has) : models.route(Object.assign(has, { without }));
+    };
 
     const talk = () => models.continuous({ voiceOn: allowed(), keys: keys(), state: data[models.STORAGE_KEY], now: now(), trial: trialOn() });
     const hasKey = () => !!String(keys()[models.LOOP_PROVIDER] || '').trim();
@@ -322,6 +473,7 @@
     /** Enterprise mode has turned the autopilot off: the microphone closes at once. */
     async function autopilotOff() {
       await ready();
+      unteach('off');
       if (!session) return;
       const { tabId } = session;
       cancel();
@@ -388,10 +540,16 @@
       const mode = service ? 'continuous' : 'dictate';
       if (!allowed()) return;              // switched off meanwhile
       checkModels().catch(() => {});       // for the next press
+      await heed();
+      if (to === 'me' && (!(await prints.tells()) || await prints.state() !== 'ready')) {
+        bar.voiceCard(tabId, { why: 'no_voice' });
+        return;
+      }
       const engine = service ? { engine: service, model: models.SPEECH_MODEL } : engines()[0];
-      // Only where the browser itself recognises no speech (without): neither a key that works nor the trial is left.
+      // Only where the browser itself recognises no speech (without) or may not, since it hears
+      // everybody: neither a key that works nor the trial is left, or the user picked the browser.
       if (!engine) {
-        bar.voiceCard(tabId, { why: 'no_engine' });
+        bar.voiceCard(tabId, to !== 'me' ? { why: 'no_engine' } : { why: 'no_engine_me', picked: models.normalizeProvider(data.sttProvider) === 'browser' });
         return;
       }
       const notice = !service ? engine.engine : service === models.TRIAL ? TALK_TRIAL : TALK;
@@ -404,26 +562,30 @@
         bar.voiceCard(tabId, { why: 'refused', service: models.TRIAL, reason: 'unavailable', next: 'none' });
         return;
       }
+      if (!allowed()) return;              // or since then: the saved voice takes a moment to read
       session = Object.assign({
         id: 'voice_' + now() + '_' + Math.random().toString(36).slice(2, 8), tabId, mode,
         engine, phase: 'opening', hearing: false, permissionTab: null
       }, mode === 'continuous' ? { n: 0, cut: 0 } : { base: bar.draft(tabId), parts: [] });
       closedIn = null;
+      unlockedIn = null;
       await open();
     }
 
     async function open() {
       const s = session;
+      unteach('busy');
       s.phase = 'opening';
       save();
       bar.push(s.tabId);
       const engine = Object.assign({}, s.engine);
       if (engine.engine === models.TRIAL) engine.key = await trialId();
       else if (engine.engine !== 'browser') engine.key = await openKey(engine.engine);
+      const heard = to === 'everyone' ? {} : { lock: await lock() };
       await deps.openHost();
       if (session !== s) return;
       wait(OPEN_MS, () => { if (session === s && s.phase === 'opening') { cancel(); bar.voiceCard(s.tabId, { why: FAILED.failed }); } });
-      tell({ type: 'start', id: s.id, mode: s.mode, engine, languages: deps.languages ? deps.languages() : [] });
+      tell({ type: 'start', id: s.id, mode: s.mode, engine, languages: deps.languages ? deps.languages() : [], ...heard });
     }
 
     // The words that are left still come; then the host says closed.
@@ -578,6 +740,7 @@
       const mine = early;
       early = null;
       speaking = null;
+      waiting = null;
       if (mine) mine.tail.then(() => (mine.on ? bar.heard(s.tabId, { final: mine.text }) : null)).catch(() => { /* it goes on with what it has */ });
     }
 
@@ -590,15 +753,17 @@
       const mine = early && early.n === n ? early : null;
       if (mine) early = null;
       const words = String(text || (failed ? last : '')).trim();
-      bar.said(s.tabId, words);
+      if (words && !message.stopOnly) waiting = { n, text: words };
+      bar.said(s.tabId, (waiting || speaking || { text: '' }).text);
       if (!words && !mine) { record(s, message, 'ignore', 'rule'); return; }   // a noise
       unsorted += 1;
       sorting = sorting.then(() => settle(s, message, words, mine))
         .catch((error) => warn('A spoken sentence was not sorted', error))
         .then(() => {
           unsorted -= 1;
+          if (waiting && waiting.n === n) waiting = null;
           if (session !== s) return;
-          bar.said(s.tabId, speaking ? speaking.text : '');
+          bar.said(s.tabId, (speaking || waiting || { text: '' }).text);
           beginEarly(s);                   // the next one may have begun meanwhile
         });
     }
@@ -607,7 +772,7 @@
       if (mine) await mine.tail;
       const on = !!mine && mine.on;        // the task began on the first words
       const working = !on && busy(s);
-      const { what, note, by } = await sort(s, words, working);
+      const { what, note, by } = message.stopOnly ? await stopOr(s, words, working) : await sort(s, words, working);
       const cut = message.n <= s.cut;      // the user pressed Stop meanwhile
       record(s, message, cut ? 'cut' : what, cut ? 'rule' : by);
       if (cut) return;
@@ -623,6 +788,14 @@
       }
       if (on && await bar.heard(s.tabId, { final: words })) return;
       await bar.say(s.tabId, words, { later: what === 'next', note });
+    }
+
+    // Of a sentence that may be anybody's, only "stop" counts.
+    async function stopOr(s, words, working) {
+      const none = (by) => ({ what: 'ignore', note: '', by });
+      if (!working) return none('rule');
+      const sorted = await sort(s, words, working);
+      return sorted.what === 'stop' ? sorted : none(sorted.by);
     }
 
     // What a finished sentence is, and who decided: { what, note, by }.
@@ -656,6 +829,7 @@
       s.cut = s.n;
       early = null;
       speaking = null;
+      waiting = null;
       save();
       bar.said(tabId, '');
     }
@@ -695,10 +869,23 @@
     // every other reason, and for a microphone that never answered.
     const FAILED = Object.assign({ no_mic: 'no_mic', busy: 'mic_busy', unsupported: 'unsupported', denied: 'mic_refused', failed: 'mic_failed' }, deps.micCards);
 
+    // The bar does not hear of a voice that is not known to be the one.
+    function hears(s, on) {
+      if (s.hearing === on) return;
+      s.hearing = on;
+      bar.push(s.tabId);
+    }
+
     async function onHost(message) {
       await ready();
       const s = session;
-      if (!message || !s || message.id !== s.id) return;
+      if (!message) return;
+      if (lesson && message.id === lesson.id) { await onLesson(message); return; }
+      if (!s || message.id !== s.id) {
+        // This worker slept or was updated while the user read, and the page that wanted it lost its port.
+        if (message.type === 'learning') tell({ type: 'cancel', id: message.id });
+        return;
+      }
       const { used } = message;
       if (used) count(used.service, used.model, { input: used.input, output: used.output, cost: { total: used.usd } });
       // The host is there. While the microphone's owner asks the user, there is no hurry either.
@@ -716,14 +903,19 @@
           fail(FAILED[message.why] || FAILED.failed);
           return;
         case 'speech':
-          s.hearing = message.on === true;
-          if (s.hearing && message.n && s.mode === 'continuous') s.n = message.n;
+          if (message.on === true && message.n && s.mode === 'continuous') {
+            s.n = message.n;
+            if (locks(s)) tell({ type: 'working', id: s.id, on: busy(s) });
+          }
+          hears(s, message.on === true && message.unknown !== true);
           save();
-          bar.push(s.tabId);
           return;
         case 'words':
           if (s.mode === 'continuous') onWords(s, message);
           else hear(message.n, String(message.text || ''));
+          return;
+        case 'unlocked':
+          onUnlocked(s, message.off === true);
           return;
         case 'idle':
           if (s.mode === 'continuous') onIdle(s);
@@ -776,7 +968,7 @@
     }
 
     return {
-      ready, press, accept, edited, closed, stopped, moved, mic, live, runsOn, servePort, onGranted, onTabRemoved, onSettings, checkModels, autopilotOff,
+      ready, press, accept, edited, closed, stopped, moved, mic, live, unlocked, opens, everyone, runsOn, servePort, setup, onGranted, onTabRemoved, onSettings, checkModels, autopilotOff,
       /** The tab whose microphone is on or opening, or null. */
       tab: () => (session ? session.tabId : null),
       // For tests.
@@ -784,7 +976,7 @@
     };
   }
 
-  const exported = { createVoice, readSort, PORT, KEY, NOTICES_KEY, TOGGLE, GRANTED, PERMISSION_PAGE, EARLY_WORDS, SORT_MS, OVER_MS };
+  const exported = { createVoice, readSort, PORT, KEY, NOTICES_KEY, TOGGLE, GRANTED, PERMISSION_PAGE, EARLY_WORDS, SORT_MS, OVER_MS, UNLOCKED_MS };
   root.FsbVoice = exported;
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

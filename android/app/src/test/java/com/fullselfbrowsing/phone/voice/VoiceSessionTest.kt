@@ -20,6 +20,7 @@ class VoiceSessionTest {
         val waiting = mutableListOf<(String?) -> Unit>()
         val timers = mutableListOf<Pair<Long, () -> Unit>>()
         val logs = mutableListOf<String>()
+        val settled = mutableListOf<Pair<Int, Boolean>>()
         var ended: Pair<String, String?>? = null
         var working: String? = null
         var last = ""
@@ -52,14 +53,15 @@ class VoiceSessionTest {
             playing = { loud },
             clock = { at },
             log = { logs += it },
+            settled = { sentence, ignored -> settled += sentence.n to ignored },
             ended = { why, reason -> ended = why to reason },
         )
 
         fun begin(n: Int, text: String = "") { session.heard(Heard.Speech(true, n)); if (text.isNotEmpty()) words(n, text) }
         fun words(n: Int, text: String) = session.heard(Heard.Words(n, text, SpeechText.words(text).size))
-        fun end(n: Int, text: String, failed: String? = null, sound: Sound = SOUND) {
+        fun end(n: Int, text: String, failed: String? = null, sound: Sound = SOUND, stopOnly: Boolean = false) {
             session.heard(Heard.Speech(false, n))
-            session.heard(Heard.Final(n, text, failed, sound))
+            session.heard(Heard.Final(n, text, failed, sound, stopOnly))
         }
         fun end(n: Int, text: String, answer: String?) { answers += answer; end(n, text) }
         fun ring() = timers.toList().forEach { timers -= it; it.second() }
@@ -351,5 +353,163 @@ class VoiceSessionTest {
 
     private companion object {
         val SOUND = Sound(900, 400, 300, 30, -60, 0.01, -0.2, "english")
+    }
+
+    // ---- the voice lock (issue 250) ----
+
+    @Test
+    fun `a sentence that may be somebody else's can stop the task and do nothing else`() {
+        val answers = listOf("stop", "steer: Only red ones", "task", "next", "bye", "ignore", "", "I think it is a task", null)
+        for (answer in answers) {
+            val w = Rig()
+            w.working = "Find a kettle"
+            w.begin(1)
+            w.answers += answer
+            w.end(1, "Stop.", stopOnly = true)
+            assertEquals(answer, if (answer == "stop") listOf("stop") else emptyList(), w.did)
+            assertNull("$answer: it does not end the talk either", w.ended)
+            assertEquals("its words are not shown", listOf(""), w.said.distinct())
+            assertTrue(w.logs.single(), w.logs.single().contains(if (answer == "stop") "became=stop" else "became=ignore"))
+        }
+    }
+
+    @Test
+    fun `no answer in time is no stop`() {
+        val w = Rig()
+        w.working = "Find a kettle"
+        w.begin(1)
+        w.end(1, "Kettles.", stopOnly = true)
+        w.ring()
+        assertEquals(emptyList<String>(), w.did)
+        w.begin(2)
+        w.end(2, "Red ones.")
+        w.ring()
+        assertEquals("the user's own still counts", listOf("say Red ones."), w.did)
+    }
+
+    @Test
+    fun `with no task at work nobody is asked what it was`() {
+        val w = Rig()
+        w.begin(1)
+        w.end(1, "Kettles.", stopOnly = true)
+        assertEquals(0 to emptyList<String>(), w.asks.size to w.did)
+        assertTrue(w.logs.single(), w.logs.single().endsWith("became=ignore by=rule"))
+    }
+
+    @Test
+    fun `such a word can stop the task that the sentence before it is only becoming`() {
+        val w = Rig()
+        w.begin(1)
+        assertFalse(w.session.sortingNow)
+        w.end(1, "Open YouTube.")
+        assertTrue("so the lock lets a short word through", w.session.sortingNow)
+        w.answers += "stop"
+        w.begin(2)
+        w.end(2, "Stop.", stopOnly = true)
+        w.waiting.single()("task")
+        assertEquals(listOf("say Open YouTube.", "stop"), w.did)
+        assertFalse(w.session.sortingNow)
+        w.begin(3)
+        w.end(3, "What a day.")
+        w.begin(4)
+        w.end(4, "Stop.", stopOnly = true)
+        w.waiting.single()("ignore")
+        assertEquals("with no task after all it is ignored", 2, w.did.size)
+    }
+
+    @Test
+    fun `a task that began on the first words of such a sentence is dropped`() {
+        val w = Rig()
+        w.begin(1, "open the shop")
+        w.end(1, "Open the shop.", stopOnly = true)
+        assertEquals(listOf("begin open the shop", "drop"), w.did)
+    }
+
+    @Test
+    fun `an ignored sentence leaves nothing behind but a line in the log`() {
+        val w = Rig()
+        w.begin(1)
+        w.end(1, "", sound = SOUND.copy(dropped = VoiceHost.OTHER_VOICE, verdict = Verdict(Heed.OTHER, 0.1234, emptyList())))
+        assertEquals(emptyList<String>() to 0, w.did to w.asks.size)
+        assertTrue(w.logs.single(), " dropped=other_voice lock=other score=0.12 kept=0 failed=null " in w.logs.single())
+        w.begin(2)
+        w.end(2, "Kettles.", sound = SOUND.copy(verdict = Verdict(Heed.LEARNING, null, null)))
+        w.ring()
+        assertTrue(w.logs[1], " dropped=null lock=learning score=null failed=null " in w.logs[1])
+        w.begin(3)
+        w.end(3, "Okay.", sound = SOUND.copy(verdict = Verdict(Heed.HEARD, 0.5, listOf(0..15_999), 1_100)))
+        assertTrue(w.logs[2], " lock=heard score=0.5 known=1100 kept=1000 failed=null " in w.logs[2])
+    }
+
+    /** The television goes on while the user's command is being sorted. */
+    @Test
+    fun `an ignored sentence does not take the user's words from the pill`() {
+        val w = Rig()
+        w.end(1, "Open the camera.")
+        w.begin(2)
+        w.end(2, "")
+        assertEquals("Open the camera.", w.said.last())
+        w.end(3, "Kettles.", stopOnly = true)
+        assertEquals("nor does a word that may be a stranger's", "Open the camera.", w.said.last())
+        w.end(4, "And take a picture.")
+        w.waiting.first()("task")
+        assertEquals("the next one is still being sorted", "And take a picture.", w.said.last())
+        w.begin(5, "no wait")
+        w.end(6, "")
+        assertEquals("and what is being said shows once those are", "And take a picture.", w.said.last())
+        repeat(2) { w.ring() } // for the third, and then for the fourth
+        assertEquals("no wait", w.said.last())
+        w.end(7, "")
+        assertEquals("no wait", w.said.last())
+        w.end(5, "No wait.", "ignore")
+        assertEquals("", w.said.last())
+    }
+
+    @Test
+    fun `words that came to nothing go from the pill`() {
+        val w = Rig()
+        w.begin(1, "kettles")
+        w.end(1, "")
+        assertEquals("", w.said.last())
+        w.begin(2, "stop it")
+        w.end(2, "Stop it.", stopOnly = true)
+        assertEquals("", w.said.last())
+    }
+
+    /** The lock takes back what an ignored sentence taught it. */
+    @Test
+    fun `the lock hears which sentences came to nothing`() {
+        val w = Rig()
+        var n = 0
+        for ((answer, ignored) in listOf("task" to false, "ignore" to true, "stop" to false, "bye" to false)) {
+            n += 1
+            w.working = null
+            w.begin(n)
+            w.end(n, "Kettles.", answer)
+            assertEquals(answer, n to ignored, w.settled.last())
+        }
+        val busy = Rig()
+        for ((answer, ignored) in listOf("steer: red" to false, "next" to false, "ignore" to true, "stop" to false)) {
+            n += 1
+            busy.working = "Find a kettle"
+            busy.begin(n)
+            busy.end(n, "Kettles.", answer)
+            assertEquals(answer, n to ignored, busy.settled.last())
+        }
+        // On a slow line nobody says what it was. That is no reason to forget who spoke.
+        busy.begin(98)
+        busy.end(98, "Kettles.")
+        busy.ring()
+        assertEquals(98 to false, busy.settled.last())
+        busy.begin(99)
+        busy.end(99, "Okay.")
+        assertEquals(99 to true, busy.settled.last())
+        // A noise that passed for a voice until nobody found a word in it.
+        busy.begin(100)
+        busy.end(100, "")
+        assertEquals(100 to true, busy.settled.last())
+        busy.begin(101)
+        busy.end(101, "", failed = "network")
+        assertEquals("nor could anybody say that it was one", 101 to true, busy.settled.last())
     }
 }

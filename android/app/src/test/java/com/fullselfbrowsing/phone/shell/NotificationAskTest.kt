@@ -80,6 +80,13 @@ class NotificationAskTest {
         assertFalse("a clock earlier than the opening, as after a reboot", NotificationAsk.open(opened, opened - 1))
     }
 
+    /** Back from the question or from Android's settings, whichever allowed it: what was posted before is lost. */
+    @Test
+    fun theNotificationComesOnceItMayShow() {
+        val resumed = repoFile("$shell/ConsentActivity.kt").substringAfter("override fun onResume() {", "").substringBefore("\n    }\n")
+        assertTrue(resumed.contains("PhoneAccessibilityService.active?.refreshNotification()"))
+    }
+
     @Test
     fun theAskClosesOnEveryOutcomeAndTheServiceHonoursItOnlyWhileOpen() {
         val consent = repoFile("$shell/ConsentActivity.kt")

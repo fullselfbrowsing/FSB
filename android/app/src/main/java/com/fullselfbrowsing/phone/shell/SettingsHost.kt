@@ -101,6 +101,7 @@ internal fun SettingsHost(
             SettingsRoute.OpenRouter -> OpenRouterPage(status, scroll, back)
             SettingsRoute.ChatModel -> RouterModelPage(status, scroll, voices = false, back = back)
             SettingsRoute.VoiceModel -> RouterModelPage(status, scroll, voices = true, back = back)
+            SettingsRoute.YourVoice -> YourVoicePage(status, scroll, back)
             SettingsRoute.PriceAs -> PriceAsPage(status, scroll, back)
             SettingsRoute.Replay -> ReplayPage(status, scroll, back)
             SettingsRoute.Privacy -> PrivacyPage(status, scroll, back)

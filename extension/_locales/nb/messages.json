@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "Lytt til"
+  },
+  "panel_listen_everyone": {
+    "message": "Alle"
+  },
+  "panel_listen_starter": {
+    "message": "Den som begynner"
+  },
+  "panel_listen_me": {
+    "message": "Bare meg"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB lærer stemmen til den som begynner, bare på denne datamaskinen og bare til tale slås av. Når FSB kjenner stemmen, ignoreres andre så langt FSB klarer å skille dem fra hverandre. Med talegjenkjenningen i nettleseren kan FSB ikke skille mellom stemmer. Alle kan fortsatt stoppe en oppgave med et kort ord."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB lytter bare til stemmen du har lagret. Alle andre ignoreres, og av og til du også: Da sier du det bare en gang til. Dette er et filter, ikke en lås: Av og til slipper noen andre gjennom, et opptak av stemmen din kan bli godtatt, og alle som bruker denne datamaskinen, kan slå det av her. Alle kan fortsatt stoppe en oppgave med et kort ord."
+  },
+  "panel_listen_me_no_model": {
+    "message": "Denne versjonen av FSB kan ikke skille mellom stemmer og hører derfor ingen. Velg Alle for å bruke tale."
+  },
+  "panel_your_voice": {
+    "message": "Stemmen din"
+  },
+  "panel_voice_saved": {
+    "message": "Lagret"
+  },
+  "panel_voice_not_saved": {
+    "message": "Ikke lagret"
+  },
+  "panel_voice_what": {
+    "message": "Les noen setninger høyt, så FSB lærer stemmen din. FSB beholder bare det som skiller stemmen din fra andre, kryptert på denne datamaskinen, og aldri opptaket. Ingenting av det du leser, sendes eller utføres."
+  },
+  "panel_voice_how": {
+    "message": "Vær alene i et stille rom, og sitt ved datamaskinen slik du pleier."
+  },
+  "panel_voice_record": {
+    "message": "Ta opp stemmen min"
+  },
+  "panel_voice_record_again": {
+    "message": "Ta opp på nytt"
+  },
+  "panel_voice_delete": {
+    "message": "Slett stemmen min"
+  },
+  "panel_voice_starting": {
+    "message": "Slår på mikrofonen …"
+  },
+  "panel_voice_read": {
+    "message": "Les dette høyt"
+  },
+  "panel_voice_say_1": {
+    "message": "Åpne klokken og still inn en nedtelling på tjue minutter."
+  },
+  "panel_voice_say_2": {
+    "message": "Finn en rolig kafé i nærheten av stasjonen til torsdag kveld."
+  },
+  "panel_voice_say_3": {
+    "message": "Les den siste meldingen fra broren min for meg."
+  },
+  "panel_voice_say_4": {
+    "message": "Hvor lang tid tar det å kjøre til flyplassen akkurat nå?"
+  },
+  "panel_voice_say_5": {
+    "message": "Spill neste sang, og skru ned lyden litt."
+  },
+  "panel_voice_say_6": {
+    "message": "Skriv et kort notat: Kjøp melk, brød og sju appelsiner."
+  },
+  "panel_voice_say_7": {
+    "message": "Hvordan blir været i morgen tidlig?"
+  },
+  "panel_voice_say_8": {
+    "message": "Gå tilbake til den første siden, og se etter en som er billigere."
+  },
+  "panel_voice_read_more": {
+    "message": "Snakk i ditt vanlige tempo. Hvis fremdriftslinjen ikke er full når du er ferdig, begynner du øverst igjen."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ ferdig",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB kjenner stemmen din nå og lytter bare til deg."
+  },
+  "panel_voice_deleted": {
+    "message": "Stemmen din er slettet. FSB lytter til alle nå."
+  },
+  "panel_voice_failed": {
+    "message": "Det fungerte ikke. Prøv igjen, alene og i et roligere rom."
+  },
+  "panel_voice_not_kept": {
+    "message": "Denne nettleseren kunne ikke lagre stemmen din. Prøv igjen."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB kan ikke lese den lagrede stemmen din. Ta den opp på nytt."
+  },
+  "panel_voice_needs_mic": {
+    "message": "FSB trenger mikrofonen til dette. Gi tilgang i fanen FSB åpnet, og ta deretter opp stemmen din."
+  },
+  "panel_voice_mic_lost": {
+    "message": "Mikrofonen ble koblet fra. Koble den til, og prøv igjen."
+  },
+  "panel_voice_broken": {
+    "message": "FSB kom ikke i gang med å skille mellom stemmer. Prøv igjen, eller start nettleseren på nytt."
+  },
+  "panel_voice_held": {
+    "message": "Bedriftsmodus er på, så FSB kan ikke ta opp stemmen din."
+  },
+  "lang_voice_unlocked": {
+    "message": "Kan ikke skille mellom stemmer"
+  },
+  "lang_voice_everyone": {
+    "message": "Lytt til alle"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "Med «Bare meg» trenger FSB din egen nøkkel eller Gratiskreditt for å høre deg. Talegjenkjenningen i nettleseren kan ikke skille mellom stemmer."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB kan ikke kontrollere stemmen din og hører derfor ingen. Ta opp stemmen din."
+  },
   "panel_1a5481a21d": {
     "message": "Din egen nøkkel (OpenRouter eller OpenAI)"
   },

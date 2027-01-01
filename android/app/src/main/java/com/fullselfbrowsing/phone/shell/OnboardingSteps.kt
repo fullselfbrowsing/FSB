@@ -82,6 +82,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.act.AppNames
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.CssMotion
@@ -239,7 +240,9 @@ private fun SettingsList(item: ObItem, on: Boolean, open: () -> Unit) {
     val card = RoundedCornerShape(16.dp)
     val pill = RoundedCornerShape(999.dp)
     val row = RoundedCornerShape(11.dp)
-    val name = OnboardingCopy.FULL_NAME
+    // As Android's own list has it, where a test build beside the real app has another name.
+    val context = LocalContext.current
+    val name = remember(context) { AppNames.of(context.packageManager, context.packageName) }
     val label = OnboardingCopy.OPEN_SETTINGS
     Column(
         Modifier

@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "Listen to"
+  },
+  "panel_listen_everyone": {
+    "message": "Everyone"
+  },
+  "panel_listen_starter": {
+    "message": "Whoever starts"
+  },
+  "panel_listen_me": {
+    "message": "Only me"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB learns the voice that starts, on this computer and only until voice ends. Once it knows that voice, it ignores others where it can tell them apart. With browser speech recognition it can't tell voices apart. Anyone can still stop a task with a short word."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB listens only to the voice you saved. It ignores everyone else, and now and then you: just say it again. It's a filter, not a lock: now and then somebody else gets through, a recording of your voice can pass, and anyone who uses this computer can turn it off here. Anyone can still stop a task with a short word."
+  },
+  "panel_listen_me_no_model": {
+    "message": "This version of FSB can't tell voices apart, so it hears nobody. Choose Everyone to use voice."
+  },
+  "panel_your_voice": {
+    "message": "Your voice"
+  },
+  "panel_voice_saved": {
+    "message": "Saved"
+  },
+  "panel_voice_not_saved": {
+    "message": "Not saved"
+  },
+  "panel_voice_what": {
+    "message": "Read a few sentences aloud so FSB learns your voice. It keeps only what tells your voice from others, encrypted on this computer, and never the recording. Nothing you read is sent or done."
+  },
+  "panel_voice_how": {
+    "message": "Be alone in a quiet room, and sit at the computer as you usually do."
+  },
+  "panel_voice_record": {
+    "message": "Record my voice"
+  },
+  "panel_voice_record_again": {
+    "message": "Record again"
+  },
+  "panel_voice_delete": {
+    "message": "Delete my voice"
+  },
+  "panel_voice_starting": {
+    "message": "Turning on the microphone…"
+  },
+  "panel_voice_read": {
+    "message": "Read this aloud"
+  },
+  "panel_voice_say_1": {
+    "message": "Open the clock and set a timer for twenty minutes."
+  },
+  "panel_voice_say_2": {
+    "message": "Find a quiet café near the station for Thursday evening."
+  },
+  "panel_voice_say_3": {
+    "message": "Read me the last message from my brother."
+  },
+  "panel_voice_say_4": {
+    "message": "How long does the drive to the airport take right now?"
+  },
+  "panel_voice_say_5": {
+    "message": "Play the next song and turn the volume down a little."
+  },
+  "panel_voice_say_6": {
+    "message": "Write a short note: buy milk, bread and seven oranges."
+  },
+  "panel_voice_say_7": {
+    "message": "What will the weather be like tomorrow morning?"
+  },
+  "panel_voice_say_8": {
+    "message": "Go back to the first page and look for a cheaper one."
+  },
+  "panel_voice_read_more": {
+    "message": "Speak at your usual pace. If the bar isn't full at the end, start again from the top."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ done",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB knows your voice now and listens only to you."
+  },
+  "panel_voice_deleted": {
+    "message": "Your voice is deleted. FSB listens to everyone now."
+  },
+  "panel_voice_failed": {
+    "message": "That didn't work. Try again, alone and in a quieter room."
+  },
+  "panel_voice_not_kept": {
+    "message": "This browser couldn't save your voice. Try again."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB can't read your saved voice. Record it again."
+  },
+  "panel_voice_needs_mic": {
+    "message": "FSB needs your microphone for this. Allow it in the tab FSB opened, then record your voice."
+  },
+  "panel_voice_mic_lost": {
+    "message": "The microphone was disconnected. Connect it and try again."
+  },
+  "panel_voice_broken": {
+    "message": "FSB couldn't start telling voices apart. Try again, or restart your browser."
+  },
+  "panel_voice_held": {
+    "message": "Enterprise mode is on, so FSB can't record your voice."
+  },
+  "lang_voice_unlocked": {
+    "message": "Can't tell voices apart"
+  },
+  "lang_voice_everyone": {
+    "message": "Listen to everyone"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "With Only me, FSB needs your own key or Complimentary Credits to hear you. Browser speech recognition can't tell voices apart."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB can't check your voice, so it hears nobody. Record your voice."
+  },
   "panel_1a5481a21d": {
     "message": "Your own key (OpenRouter or OpenAI)"
   },

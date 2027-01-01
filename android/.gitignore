@@ -9,3 +9,6 @@ captures/
 *.apk
 *.ap_
 *.aab
+
+# The voice lock's model, whose licence is still open (scripts/voice-lock/convert.py)
+app/src/main/assets/*.tflite

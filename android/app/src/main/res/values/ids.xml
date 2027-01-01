@@ -2,4 +2,5 @@
 <resources>
     <!-- The voice pill's own action for a screen reader. -->
     <item name="voice_pill_fold" type="id" />
+    <item name="voice_pill_everyone" type="id" />
 </resources>

@@ -218,6 +218,7 @@ function worker(settings, platform = 'safari') {
   evaluate('ai/loop-provider.js');   // costOf, with which background.js counts
   // The worker's own line, then the one that only Safari follows.
   ctx.importScripts('utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
+  ctx.importScripts('utils/voice-print-store.js');
   vm.runInContext(LOAD, ctx, { filename: 'background.js (the host)' });
   vm.runInContext(WATCH, ctx, { filename: 'background.js (the watch)' });
   vm.runInContext(VOICE_LINES, ctx, { filename: 'background.js (voice input)' });
@@ -246,7 +247,7 @@ function worker(settings, platform = 'safari') {
 
 test('Safari\'s worker loads the host after the words, and nothing in it answers a runtime port', () => {
   const w = worker();
-  assert.deepEqual(w.loaded.slice(-5), ['utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js', 'offscreen/voice-host.js']);
+  assert.deepEqual(w.loaded.slice(-6), ['utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js', 'utils/voice-print-store.js', 'offscreen/voice-host.js']);
   assert.equal(typeof w.ctx.FsbVoiceHost.inWorker, 'function');
   assert.equal(w.listeners, 0, 'the offscreen document\'s listener is not for a worker');
   assert.deepEqual([w.ctx.FsbPlatform.caps.micHost, w.ctx.FsbPlatform.caps.voiceInput, w.ctx.FsbPlatform.caps.offscreen], ['native', true, false]);

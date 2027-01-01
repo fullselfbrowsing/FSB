@@ -15,7 +15,8 @@
 //                    import this file before kdbxweb.min.js.
 //   vault-libs.json  name, version, npm integrity, sha256 and licence of each
 //                    file above, plus the sha256 of each licence text.
-//   licenses/        the licence texts of everything those files contain.
+//   licenses/        the licence texts of everything those files contain. Its
+//                    folder voice/ is the voice lock's and not written here.
 //
 // Versions come from the exact pins in the root package.json; integrity comes
 // from package-lock.json. tests/vault-vendored-libs.test.js checks the
@@ -287,6 +288,7 @@ export async function checkVaultLibs(root = ROOT) {
   const licenseDir = join(libDir, 'licenses');
   if (existsSync(licenseDir)) {
     for (const name of readdirSync(licenseDir)) {
+      if (name === 'voice') continue;
       if (!outputs.has(`licenses/${name}`)) problems.push(`${LIB_DIR}/licenses/${name} is not written by this script`);
     }
   }

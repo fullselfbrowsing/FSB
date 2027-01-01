@@ -30,6 +30,23 @@ function cdpFailureResult(error, extra) {
   }, extra || {});
 }
 
+// Native input, typing, capture and file uploads act on web pages only. A click
+// in an extension page, such as FSB's own Control Panel, would change settings
+// around the settings tool's rules; read routes refuse these pages too. The
+// refusal for a tab that shows one, or is on its way to one, or null.
+function extensionPageInTab(tab) {
+  const shown = tab ? [tab.url, tab.pendingUrl] : [];
+  const extensionPage = shown.find((url) => typeof url === 'string' && /^(?:chrome-extension|moz-extension|safari-web-extension):\/\//i.test(url));
+  if (!extensionPage) return null;
+  return {
+    success: false,
+    errorCode: 'restricted_active_tab',
+    error: 'Extension pages cannot be automated. Change FSB settings with the settings tool.',
+    currentUrl: extensionPage,
+    pageType: extensionPage.startsWith('safari-web-extension:') ? 'Safari extension page' : 'Chrome extension page'
+  };
+}
+
 async function attachFsbDebugger(tabId, operation) {
   if (globalThis.FsbDebuggerSessions) {
     try {
@@ -1035,10 +1052,20 @@ async function executeUploadFileUnlocked(tabId, selector, filePath, options = {}
 
   // Best-effort target origin for the audit (never throws).
   let origin = '';
+  let tab = null;
   try {
-    const tab = await chrome.tabs.get(tabId);
+    tab = await chrome.tabs.get(tabId);
     if (tab && tab.url) { try { origin = new URL(tab.url).origin; } catch (_e) { origin = ''; } }
   } catch (_e) { /* tab gone */ }
+
+  // FSB's Control Panel has file inputs of its own. There is no audit record for
+  // this: the Control Panel lists the audited origins as sites to give or refuse
+  // consent. MCP's route reads the code from `code` (createMcpUploadFailure).
+  const extensionPage = extensionPageInTab(tab);
+  if (extensionPage) {
+    automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: false, tabId, blocked: true, reason: 'extension-page' });
+    return { ...extensionPage, code: extensionPage.errorCode };
+  }
 
   async function audit(outcome, decision, errName) {
     if (!auditLog || typeof auditLog.append !== 'function') return;
@@ -1372,22 +1399,9 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
     return { success: false, error: 'No tab ID available' };
   }
 
-  // Native input, typing and capture act on web pages only. A click in an
-  // extension page, such as FSB's own Control Panel, would change settings
-  // around the MCP settings tool's rules; read routes refuse these pages too.
   if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.get === 'function') {
-    const targetTab = await chrome.tabs.get(tabId).catch(() => null);
-    const shown = targetTab ? [targetTab.url, targetTab.pendingUrl] : [];
-    const extensionPage = shown.find((url) => typeof url === 'string' && /^(?:chrome-extension|moz-extension|safari-web-extension):\/\//i.test(url));
-    if (extensionPage) {
-      return {
-        success: false,
-        errorCode: 'restricted_active_tab',
-        error: 'Extension pages cannot be automated. Change FSB settings with the settings tool.',
-        currentUrl: extensionPage,
-        pageType: extensionPage.startsWith('safari-web-extension:') ? 'Safari extension page' : 'Chrome extension page'
-      };
-    }
+    const refusal = extensionPageInTab(await chrome.tabs.get(tabId).catch(() => null));
+    if (refusal) return refusal;
   }
 
   // MCP calls this handler directly, bypassing ai/tool-executor.js. Keep the

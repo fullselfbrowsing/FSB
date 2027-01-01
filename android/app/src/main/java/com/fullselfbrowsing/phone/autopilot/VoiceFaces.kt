@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.autopilot
 
+import kotlin.math.max
+
 /** What the voice pill shows at one instant. */
 internal data class VoiceFace(
     val look: Look,
@@ -12,6 +14,8 @@ internal data class VoiceFace(
     val tookMs: Long? = null,
     /** The microphone is open. */
     val mic: Boolean = true,
+    /** Voice listens to one person, so there is a way to let everybody in. */
+    val locked: Boolean = false,
 ) {
     enum class Look {
         LISTENING, THINKING, ACTING, PAUSED, DONE, PARTIAL, FAILED, STOPPED;
@@ -22,6 +26,8 @@ internal data class VoiceFace(
 
     sealed interface Line {
         data object Listening : Line
+        /** The voice lock could not tell who spoke, so everybody was heard. */
+        data object Unlocked : Line
         /** Another app has the microphone, such as a phone call. */
         data object Silenced : Line
         data class Said(val text: String) : Line
@@ -46,8 +52,8 @@ internal data class VoiceFace(
 
 /**
  * What the pill shows of voice and its tasks, in this order: what the user says, what FSB just heard, what the task at
- * work does, how the last one ended for as long as it takes to read, and that FSB listens. Kept free of Android, so that
- * the pill only draws. One thread.
+ * work does, what the voice lock has to say, how the last task ended for as long as it takes to read, and that FSB
+ * listens. Kept free of Android, so that the pill only draws. One thread.
  */
 internal class VoiceFaces(private val clock: () -> Long) : TaskShow {
     private class Held(val face: VoiceFace, val until: Long)
@@ -63,6 +69,11 @@ internal class VoiceFaces(private val clock: () -> Long) : TaskShow {
     private var paused = false
     private var silenced = false
     private var held: Held? = null
+    private var locked = false
+    /** Whoever speaks is not known to be the one voice listens to: nothing on the pill moves for them. */
+    private var unknown = false
+    /** Until then it stands there that the voice lock could not tell who spoke. */
+    private var unlockedUntil = 0L
     /** The microphone is closed: once nothing is left to show, the pill goes. */
     private var closed = false
 
@@ -71,11 +82,25 @@ internal class VoiceFaces(private val clock: () -> Long) : TaskShow {
     fun silenced(on: Boolean) { silenced = on }
     fun paused(on: Boolean) { paused = on }
 
+    // ---- its lock ----
+    fun locked(on: Boolean) { locked = on }
+    fun unknown(on: Boolean) { unknown = on }
+
+    /** The voice lock gave no answer, so a sentence was heard without it. That covers an answer too, which then stands that much longer. */
+    fun unlocked() {
+        if (since != null) return note(VoiceFace.Line.Unlocked)
+        val now = clock()
+        val covered = max(0L, unlockedUntil - now)
+        held?.takeIf { now < it.until }?.let { held = Held(it.face, it.until + UNLOCKED_MS - covered) }
+        unlockedUntil = now + UNLOCKED_MS
+    }
+
     /** The microphone is closed: [reason] says why, or null when there is no more to say than that. */
     fun closed(reason: String?) {
         closed = true
         said = ""
         hearing = false
+        unlockedUntil = 0
         if (since == null) hold(VoiceFace.Look.STOPPED, if (reason == null) VoiceFace.Line.Off else VoiceFace.Line.Why(reason), reason?.let { WHY_MS } ?: STOPPED_MS)
     }
 
@@ -88,6 +113,9 @@ internal class VoiceFaces(private val clock: () -> Long) : TaskShow {
         does = VoiceFace.Line.Thinking
         acting = false
         note = null
+        // The sentence that began it is the one the lock could not tell about, so that is said here.
+        if (clock() < unlockedUntil) note(VoiceFace.Line.Unlocked)
+        unlockedUntil = 0
     }
 
     override fun step(step: Step) {
@@ -124,6 +152,8 @@ internal class VoiceFaces(private val clock: () -> Long) : TaskShow {
     }
 
     override fun dropped() {
+        // The sentence that began it is gone because the lock could not tell who spoke, and that is still to be read.
+        if (note == VoiceFace.Line.Unlocked) unlockedUntil = notedAt + UNLOCKED_MS
         since = null
         note = null
     }
@@ -141,7 +171,9 @@ internal class VoiceFaces(private val clock: () -> Long) : TaskShow {
     fun read() { held = null }
 
     /** What shows now, or null once nothing does, and when that changes by itself. */
-    fun view(): Pair<VoiceFace?, Long?> = shown().let { (face, until) -> face?.copy(mic = !closed) to until }
+    fun view(): Pair<VoiceFace?, Long?> = shown().let { (face, until) ->
+        face?.copy(mic = !closed, heard = face.heard && !unknown, locked = locked && !closed) to until
+    }
 
     private fun shown(): Pair<VoiceFace?, Long?> {
         val now = clock()
@@ -162,6 +194,7 @@ internal class VoiceFaces(private val clock: () -> Long) : TaskShow {
             val change = if (told != null && actedAt > notedAt) notedAt + NOTE_MS else null
             return VoiceFace(look, told ?: does, hearing, working) to change
         }
+        if (now < unlockedUntil) return VoiceFace(look, VoiceFace.Line.Unlocked, hearing) to unlockedUntil
         if (done != null) return done.face.copy(heard = hearing) to done.until
         if (closed) return null to null
         return VoiceFace(look, if (silenced) VoiceFace.Line.Silenced else VoiceFace.Line.Listening, hearing) to null
@@ -173,6 +206,7 @@ internal class VoiceFaces(private val clock: () -> Long) : TaskShow {
         const val STOPPED_MS = 1_700L
         const val NOTE_MS = 1_500L
         const val WHY_MS = 6_000L
+        const val UNLOCKED_MS = 4_000L
         const val READ_MS = 4_000L
         const val READ_CHAR_MS = 60L
         const val READ_MAX_MS = 20_000L

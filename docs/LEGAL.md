@@ -307,6 +307,53 @@ anything. To show a page as it looked, it loads that page's public images and
 stylesheets from their original sites; private-network hosts are always blocked.
 A switch in the player shows or hides FSB's overlays.
 
+## A Saved Voice
+
+A copy of FSB that carries the speaker model can listen to one voice and ignore
+others where it can tell them apart. The setting **Listen to** starts at
+Everyone. The model compares voices on the user's own device, in the Chrome
+extension and in the Android app. Safari and the assistant on FSB's website do
+not have it.
+
+### What is kept
+
+- **Whoever starts** learns the voice of the first sentence. It is held in
+  memory and gone when the talk ends.
+- **Only me** keeps 192 numbers that tell the user's voice from others, made
+  while the user reads aloud until 20 seconds of their voice are heard. The sound
+  is dropped once it is compared, and what was read is neither sent nor written
+  down.
+
+### Where it is kept
+
+In Chrome the numbers are in the extension's local storage, encrypted with
+AES-256-GCM under a key that cannot be exported and that sits in the same browser
+profile. That protects a copied settings file, not a computer someone else
+controls. On Android the key is in the Android Keystore, and the file is left out
+of cloud backups and of transfers to another phone. The user deletes the voice
+under **Your voice**, in the Control Panel or in the app's Settings. That also
+works while Enterprise mode is on, which allows no new recording.
+
+### What leaves the device
+
+Not the numbers, and not how alike two voices are: neither goes to FSB's servers,
+to a provider, into usage reports or to an agent. Agents can neither read nor
+change the setting. The sound the setting lets through goes to the transcription
+service as it does without it. That includes everything heard before a voice is
+known, another voice taken for the known one, and sounds of under a second while
+a task runs or may be about to start, so that anyone can stop it.
+
+### What it is not
+
+It is a filter, not proof of who speaks, and FSB authorizes nothing by it: the
+vault, card approvals and consent settings work as they do without it. A
+recording of the voice can pass. In Chrome anyone who uses the computer can turn
+it off. Android asks for the owner's fingerprint or screen lock to turn **Only
+me** off, and to save, replace or delete the voice.
+
+Some places have rules of their own for data that identifies a person by their
+voice. This document does not say whether a saved voice falls under them.
+
 ## Contact
 
 For questions about this posture or FSB's data handling, open an issue on the

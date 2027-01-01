@@ -664,6 +664,34 @@ async function executeCdpTool(tool, params, tabId, cdpHandler) {
 }
 
 /**
+ * The refusal when one of these addresses is an extension's own page, or null.
+ *
+ * The autopilot works on web pages. In FSB's Control Panel it could change
+ * settings past the rules of its settings tool. The check and its words are the
+ * ones MCP's navigate, open_tab and switch_tab use (ws/mcp-tool-dispatcher.js,
+ * which the worker loads before this file). Only where a call leads is judged,
+ * so a task whose tab shows such a page can always leave it.
+ *
+ * If that file did not load, the address goes through: an extension page takes
+ * no click, typing or file either way (background/cdp-tools.js).
+ */
+function extensionPageRefusal(name, ...urls) {
+  if (typeof isMcpExtensionPageTarget !== 'function' || typeof refuseMcpExtensionPage !== 'function') return null;
+  const url = urls.find((candidate) => isMcpExtensionPageTarget(candidate));
+  if (url === undefined) return null;
+  const { error, errorCode, currentUrl, pageType } = refuseMcpExtensionPage(name, url);
+  return makeResult({ success: false, error, result: { errorCode, currentUrl, pageType } });
+}
+
+// The same for the page a tab shows, or is on its way to. Null for a tab that
+// is gone.
+async function extensionTabRefusal(name, tabId) {
+  let tab = null;
+  try { tab = await chrome.tabs.get(tabId); } catch (_) { /* the tab is gone */ }
+  return tab ? extensionPageRefusal(name, tab.url, tab.pendingUrl) : null;
+}
+
+/**
  * Dispatch a background-route tool using chrome.tabs APIs or dataHandler.
  *
  * Navigation tools (navigate, go_back, go_forward, refresh, open_tab, switch_tab, list_tabs)
@@ -683,6 +711,8 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         if (!url) {
           return makeResult({ success: false, error: 'navigate requires url parameter' });
         }
+        const refusal = extensionPageRefusal('navigate', url);
+        if (refusal) return refusal;
         let fromUrl = null;
         try {
           const tab = await chrome.tabs.get(tabId);
@@ -735,6 +765,10 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
             error: `There is no ${back ? 'earlier' : 'later'} page in this tab's history. Use navigate with the URL of the page you want.`
           });
         }
+        // The user may have had the Control Panel in this tab before. Chrome
+        // names the page of a step only once the tab is there.
+        const refusal = await extensionTabRefusal(tool.name, tabId);
+        if (refusal) return Object.assign(refusal, { hadEffect: true, navigationTriggered: true });
         return makeResult({
           success: true,
           hadEffect: true,
@@ -763,6 +797,8 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
 
       case 'open_tab': {
         const url = params?.url || 'about:blank';
+        const refusal = extensionPageRefusal('open_tab', url);
+        if (refusal) return refusal;
         const active = params?.active === true;
         // The autopilot's loop says where: beside the tab its run works in,
         // and behind it until the run has it (ai/loop-tools.js dispatch).
@@ -782,6 +818,9 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         if (!targetTabId) {
           return makeResult({ success: false, error: 'switch_tab requires tabId parameter' });
         }
+        // The user may have opened the Control Panel in a tab of this task.
+        const refusal = await extensionTabRefusal('switch_tab', targetTabId);
+        if (refusal) return refusal;
         // Phase 243 BG-02: gate the foreground transition behind the per-tool
         // _forceForeground flag from tool-definitions.js. switch_tab is the
         // only tool with the flag set to true (D-01); every other tool runs
@@ -800,10 +839,6 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
               await chrome.windows.update(tabWindow.windowId, { focused: true });
             }
           } catch (_) { /* window focus is best-effort */ }
-        } else {
-          // Background-safe path: still resolve the target tab to confirm it
-          // exists, but do not steal focus.
-          try { await chrome.tabs.get(targetTabId); } catch (_) { /* best-effort */ }
         }
         return makeResult({
           success: true,
@@ -890,7 +925,12 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         if (r && r.success) {
           return makeResult({ success: true, hadEffect: true, result: r });
         }
-        return makeResult({ success: false, error: (r && r.error) || 'upload_file failed' });
+        return makeResult({
+          success: false,
+          error: (r && r.error) || 'upload_file failed',
+          // The refusal of an extension page names itself, for the failure log.
+          result: r && r.errorCode ? { errorCode: r.errorCode, currentUrl: r.currentUrl, pageType: r.pageType } : null
+        });
       }
 
       case 'trigger':

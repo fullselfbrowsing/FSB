@@ -122,4 +122,106 @@ class VoiceWiringTest {
         val mine = File(root, "android/app/src/main/assets/${AutopilotTools.ASSET}").readText()
         for (tool in listOf("run_task", "stop_task", "get_task_status")) assertEquals(tool, false, mine.contains("\"$tool\""))
     }
+
+    // ---- the voice lock (issue 250) ----
+
+    @Test
+    fun aVoiceIsForgottenWithItsTalk() {
+        val talk = source("autopilot/VoiceAutopilot.kt")
+        val deaf = talk.of("private fun deaf(why: String?) {", "\n        }")
+        // The host wipes the lock, and the model is let go of after the piece at hand.
+        assertTrue(deaf.contains("host.close()\n            speaker.close()"))
+        assertTrue(source("voice/VoiceHost.kt").of("fun close() {", "\n    }").contains("locked?.close()"))
+        // Only the choice is kept, in a file the settings an agent can read know nothing of.
+        val kept = File(root, "android/app/src/main/java/com/fullselfbrowsing/phone").walk().filter { it.extension == "kt" && it.readText().contains("VoiceLockStore") }.map { it.name }.sorted().toList()
+        assertEquals(listOf("LockedEar.kt", "OpenRouterPages.kt", "VoiceAutopilot.kt", "VoiceLockStore.kt", "YourVoicePage.kt"), kept)
+        for (file in listOf("VoiceLock.kt", "LockedEar.kt", "SpeakerModel.kt", "LogMel.kt", "VoiceLearner.kt", "VoiceRecording.kt"))
+            assertFalse(file, Regex("SharedPreferences|openFileOutput|writeBytes|okhttp|java\\.net").containsMatchIn(source("voice/$file")))
+    }
+
+    /** Without one of these the choice in Settings and the words on the pill stand, and nothing is locked. */
+    @Test
+    fun theLockIsWiredToTheTalkAndToThePill() {
+        val talk = source("autopilot/VoiceAutopilot.kt")
+        for (line in listOf(
+            "whom = { choice.listenTo.takeIf { it == ListenTo.ME || tells } ?: ListenTo.EVERYONE },",
+            "saved = ::saved,",
+            "private val choice = VoiceLockStore.of(phone.context)",
+            "private fun saved(): Known? = voice ?: choice.voice()?.also { voice = it }", // one that could not be read is asked for again
+            "private val tells by lazy { SpeakerModel.isIn(phone.context) }",
+            "settled = { sentence, ignored -> locked.sorted(sentence.n, ignored) },",
+            "working = { tasks.now().running || session.sortingNow },",
+            "locked = locked,\n            tell = session::heard,",
+            "override fun unknown(on: Boolean) { faces.unknown(on); draw() }",
+            "override fun failed() { faces.unlocked(); draw() }",
+            "faces.locked(listening && locked.opens)",
+            "fun everyone() = post { talk?.everyone() }",
+            "SpeakerThread(open = { SpeakerModel.open(phone.context) }, post = { again(it) })",
+            "if (locked.on) speaker.warm()",
+        )) assertTrue(line, talk.contains(line))
+        assertTrue(source("PhoneAccessibilityService.kt").contains("override fun everyone() = voice.everyone()"))
+        assertTrue(talk.of("fun everyone() {", "\n        }").contains("host.open()"))
+        assertTrue(source("voice/LockedEar.kt").of("fun close() {", "\n    }").contains("lock.wipe()"))
+        assertTrue("a signature has length one", source("voice/SpeakerModel.kt").contains("return unit(told[0])"))
+        val pill = source("indicator/VoicePill.kt")
+        assertTrue(pill.contains("VoicePillPainter.Tap.EVERYONE -> touches.everyone()"))
+        assertTrue("for a screen reader too", pill.of("R.id.voice_pill_everyone -> {", "}").contains("touches.everyone()"))
+        assertTrue(pill.contains("if (face?.locked == true) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.voice_pill_everyone"))
+    }
+
+    /** What the owner reads to save their voice is no command, and no agent takes the page from under them. */
+    @Test
+    fun whileTheOwnersVoiceIsRecordedNothingElseListensAndNoAgentLeaves() {
+        assertTrue(source("autopilot/VoiceAutopilot.kt").contains("!hears || VoiceRecording.on -> NO_MICROPHONE"))
+        assertTrue(service.of("private fun ownScreen(sent: Boolean = false): OwnScreen {", "\n    }\n").contains("protectedSession.ownScreenShowing || VoiceRecording.on\n"))
+        // The phone's own page for its PIN covers FSB's, which then does not show any more.
+        assertTrue(service.of("private fun deviceUiVisible(): Boolean =", "\n\n").contains("VaultSurface.prompting || VoiceRecording.on"))
+        val recording = source("voice/VoiceRecording.kt")
+        assertTrue("from the first moment", recording.of("fun start() {", "handler.post").contains("now = this"))
+        assertTrue(recording.contains("val on: Boolean get() = now != null"))
+        assertTrue(recording.of("private fun end(last: State?) {", "\n    }").contains("microphone.close()\n        learner.close()\n        speaker.close()"))
+        assertTrue("one that ends late does not count out the next", recording.contains("if (now === this) now = null"))
+        assertTrue("both ways the phone hears are learnt", recording.contains("playing = { learner.second },"))
+        // Another app may have the microphone, and the page says so.
+        assertTrue(recording.contains("onSilenced = { away -> handler.post { silenced = away; tell() } },"))
+        assertTrue(recording.of("private fun tell() {", "\n    }").contains("shown.value = State.Reading(learnt, silenced)"))
+        assertTrue("one without the model is told apart from a noisy room", recording.contains("override fun broken() = end(State.Broken)"))
+        assertTrue("and so is one whose microphone another app kept", recording.contains("if (print != null) State.Learnt(print) else if (silenced) State.Deaf else State.Failed"))
+    }
+
+    /** Whoever cannot see the sentences has them read out, and that voice is not to be saved for theirs. */
+    @Test
+    fun aScreenReaderIsNotTakenForTheOwner() {
+        val recording = source("voice/VoiceRecording.kt")
+        assertTrue(recording.contains("if (!readOut && SystemClock.uptimeMillis() >= againAt) learner.frame(frame)"))
+        val heed = recording.of("private fun heed(", "\n    }")
+        assertTrue(heed.contains("it.audioAttributes.usage == AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY"))
+        assertTrue(heed.contains("if (speaks) learner.gap() else againAt = SystemClock.uptimeMillis() + ECHO_MS"))
+        assertTrue("one that speaks already too", recording.contains("audio?.activePlaybackConfigurations?.let(::heed)"))
+        assertTrue(recording.contains("audio?.registerAudioPlaybackCallback(players, handler)") && recording.contains("audio?.unregisterAudioPlaybackCallback(players)"))
+    }
+
+    /** A key is deleted with what it sealed. Under one name the voice would take OpenRouter's key with it. */
+    @Test
+    fun theVoiceAndTheOpenRouterKeyAreSealedWithKeysOfTheirOwn() {
+        assertTrue(source("voice/VoiceLockStore.kt").contains("""KeystoreSeal(it, "fsb.phone.voice.key", "fsb.phone.voice\nv1")"""))
+        val account = source("autopilot/OpenRouterAccount.kt")
+        assertTrue("whoever is connected stays connected", account.contains("\"fsb.phone.openrouter.key\"") && account.contains("""fsb.phone.openrouter\nv1"""))
+    }
+
+    /** What the test build says over USB is read by whoever holds the cable. */
+    @Test
+    fun theLogOverUsbIsTheTestBuildsAndHasNoWords() {
+        val service = source("PhoneAccessibilityService.kt")
+        assertEquals(listOf("if (BuildConfig.VOICE_TEST) Log.i(\"fsb-voice\", line)"),
+            service.lines().map(String::trim).filter { Regex("""\bLog\.[a-z]+\(""").containsMatchIn(it) })
+        assertTrue(service.contains("val now = \"pill \" + (face?.run { \"look=\$look line=\${line.javaClass.simpleName} moves=\$heard locked=\$locked\" } ?: \"gone\")"))
+    }
+
+    @Test
+    fun whileThePhonePlaysSoundOrListensAsForACallNobodyIsIgnored() {
+        val talk = source("autopilot/VoiceAutopilot.kt")
+        assertTrue(talk.contains("aside = { onCall || sounds() },"))
+        assertTrue(talk.of("onOpen = { call, canceller ->", "},").contains("again { onCall = call }"))
+    }
 }

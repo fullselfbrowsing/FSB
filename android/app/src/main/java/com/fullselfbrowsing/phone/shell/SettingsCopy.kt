@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.fullselfbrowsing.phone.indicator.PillPosition
+import com.fullselfbrowsing.phone.voice.ListenTo
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -207,6 +208,37 @@ internal object SettingsCopy {
     val VOICE_WHERE: String get() = words(R.string.settings_voice_where)
     val VOICE_WHERE_TRIAL: String get() = words(R.string.settings_voice_where_trial)
     val VOICE_NO_MICROPHONE: String get() = words(R.string.settings_voice_no_microphone)
+    val LISTEN_TO: String get() = words(R.string.settings_listen_to)
+    val LISTEN_STARTER_NOTE: String get() = words(R.string.settings_listen_starter_note)
+    val LISTEN_ME_NOTE: String get() = words(R.string.settings_listen_me_note)
+    val LISTEN_ME_NONE: String get() = words(R.string.settings_listen_me_none)
+    val LISTEN_ME_NO_MODEL: String get() = words(R.string.settings_listen_me_no_model)
+    fun listenTo(choice: ListenTo): String = words(when (choice) {
+        ListenTo.ME -> R.string.settings_listen_me
+        ListenTo.STARTER -> R.string.settings_listen_starter
+        ListenTo.EVERYONE -> R.string.settings_listen_everyone
+    })
+    val YOUR_VOICE: String get() = words(R.string.settings_your_voice)
+    val VOICE_SAVED: String get() = words(R.string.settings_voice_saved)
+    val VOICE_NOT_SAVED: String get() = words(R.string.settings_voice_not_saved)
+    val VOICE_WHAT: String get() = words(R.string.settings_voice_what)
+    val VOICE_HOW: String get() = words(R.string.settings_voice_how)
+    val VOICE_NEEDS_LOCK: String get() = words(R.string.settings_voice_needs_lock)
+    val VOICE_RECORD: String get() = words(R.string.settings_voice_record)
+    val VOICE_RECORD_AGAIN: String get() = words(R.string.settings_voice_record_again)
+    val VOICE_DELETE: String get() = words(R.string.settings_voice_delete)
+    val VOICE_READ: String get() = words(R.string.settings_voice_read)
+    /** What the owner reads aloud, a sentence on each line. */
+    val VOICE_SENTENCES: String get() = words(R.string.settings_voice_sentences)
+    val VOICE_READ_MORE: String get() = words(R.string.settings_voice_read_more)
+    fun voiceLearned(percent: String): String = words(R.string.settings_voice_learned, percent)
+    val VOICE_DONE: String get() = words(R.string.settings_voice_done)
+    val VOICE_FAILED: String get() = words(R.string.settings_voice_failed)
+    val VOICE_NOT_KEPT: String get() = words(R.string.settings_voice_not_kept)
+    val VOICE_UNREADABLE: String get() = words(R.string.settings_voice_unreadable)
+    val VOICE_DELETED: String get() = words(R.string.settings_voice_deleted)
+    val VOICE_CONFIRM: String get() = words(R.string.settings_voice_confirm)
+    val VOICE_CONFIRM_DETAIL: String get() = words(R.string.settings_voice_confirm_detail)
     val SIGN_IN: String get() = words(R.string.settings_sign_in)
     val SIGN_IN_WAITS: String get() = words(R.string.settings_sign_in_waits)
     val SIGN_IN_FAILED: String get() = words(R.string.settings_sign_in_failed)

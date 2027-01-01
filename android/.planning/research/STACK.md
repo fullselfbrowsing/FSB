@@ -30,6 +30,7 @@ Locked decisions are not relitigated below. Minimum SDK 30, never `isAccessibili
 | AndroidX biometric | 1.1.0 | Vault unlock | Latest stable. 1.4.0-rc01 exists and is not a release. Vault work is later, but the library choice should not drift. | HIGH |
 | AndroidX core-ktx | 1.19.1 | Android KTX | Latest stable. 1.20.0 is alpha01. | HIGH |
 | kotpass | 0.13.0 | Phone vault KDBX read and write | `app.keemobile:kotpass`, MIT. Owner-approved on 2026-12-16 outside the pinned stack. Verified against FSB's engine both ways: it opens FSB's own export, and FSB's engine opens a file it wrote. | HIGH |
+| LiteRT | 1.4.2 | Runs the voice lock's speaker model | `com.google.ai.edge.litert:litert`, Apache 2.0. Owner-approved on 2026-12-30 (issue 250). 2.5.0 is built with Kotlin 2.4, which the app's Kotlin 2.2.10 cannot read. The model gives the same signatures as PyTorch on LiteRT 1.2.0 and 1.3.0 on a Mac; 1.4.2 has no working Mac wheel. It ran on the owner's Galaxy S24 Ultra on 2026-12-30 and answered in time in every check (`15-HUMAN-UAT.md`). | MEDIUM |
 | JUnit | 4.13.2 | Unit tests beside the code | Still the release on Maven Central. AGP's default unit-test runner. No TDD gate; tests live in `src/test` next to the code that lands. | HIGH |
 
 The accessibility service itself is platform API, not a library: `AccessibilityService.getWindows()`, `dispatchGesture`, `takeScreenshot`, `GLOBAL_ACTION_*`, and `FLAG_INPUT_METHOD_EDITOR` on API 33+. Do not wrap it in Appium, UI Automator, Shizuku, or a Kotlin MCP SDK.
@@ -200,6 +201,7 @@ Android, from the app module. Versions belong in the version catalog, not as flo
 # implementation("androidx.core:core-ktx:1.19.1")
 # implementation("androidx.biometric:biometric:1.1.0")   # vault phase
 # implementation("app.keemobile:kotpass:0.13.0")   # vault file
+# implementation("com.google.ai.edge.litert:litert:1.4.2")   # voice lock
 
 # testImplementation("junit:junit:4.13.2")
 ```

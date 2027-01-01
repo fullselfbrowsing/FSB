@@ -214,6 +214,131 @@
       }
     }
   },
+  "panel_listen_to": {
+    "message": "Dengarkan"
+  },
+  "panel_listen_everyone": {
+    "message": "Semua orang"
+  },
+  "panel_listen_starter": {
+    "message": "Yang memulai"
+  },
+  "panel_listen_me": {
+    "message": "Hanya saya"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB mempelajari suara orang yang memulai, hanya di komputer ini dan hanya sampai suara dinonaktifkan. Setelah mengenalnya, FSB mengabaikan suara lain jika dapat membedakannya. Dengan pengenalan ucapan browser, FSB tidak dapat membedakan suara. Siapa pun tetap bisa menghentikan tugas dengan satu kata pendek."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB hanya mendengarkan suara yang Anda simpan. FSB mengabaikan orang lain, dan sesekali Anda juga: ulangi saja. Ini penyaring, bukan kunci: sesekali orang lain bisa lolos, begitu juga rekaman suara Anda, dan siapa pun yang memakai komputer ini bisa mematikannya di sini. Siapa pun tetap bisa menghentikan tugas dengan satu kata pendek."
+  },
+  "panel_listen_me_no_model": {
+    "message": "Versi FSB ini tidak dapat membedakan suara, jadi tidak mendengarkan siapa pun. Pilih “Semua orang” untuk memakai suara."
+  },
+  "panel_your_voice": {
+    "message": "Suara Anda"
+  },
+  "panel_voice_saved": {
+    "message": "Tersimpan"
+  },
+  "panel_voice_not_saved": {
+    "message": "Belum disimpan"
+  },
+  "panel_voice_what": {
+    "message": "Bacalah beberapa kalimat dengan lantang agar FSB mempelajari suara Anda. Yang disimpan hanya ciri yang membedakan suara Anda dari suara lain, terenkripsi di komputer ini, dan tidak pernah rekamannya. Apa pun yang Anda baca tidak akan dikirim atau dijalankan."
+  },
+  "panel_voice_how": {
+    "message": "Lakukan sendirian di ruangan yang tenang, dan duduklah di depan komputer seperti biasa."
+  },
+  "panel_voice_record": {
+    "message": "Rekam suara saya"
+  },
+  "panel_voice_record_again": {
+    "message": "Rekam ulang"
+  },
+  "panel_voice_delete": {
+    "message": "Hapus suara saya"
+  },
+  "panel_voice_starting": {
+    "message": "Menyalakan mikrofon…"
+  },
+  "panel_voice_read": {
+    "message": "Baca ini dengan lantang"
+  },
+  "panel_voice_say_1": {
+    "message": "Buka jam dan setel timer dua puluh menit."
+  },
+  "panel_voice_say_2": {
+    "message": "Cari kafe yang tenang di dekat stasiun untuk Kamis malam."
+  },
+  "panel_voice_say_3": {
+    "message": "Bacakan pesan terakhir dari kakak saya."
+  },
+  "panel_voice_say_4": {
+    "message": "Berapa lama perjalanan ke bandara saat ini?"
+  },
+  "panel_voice_say_5": {
+    "message": "Putar lagu berikutnya dan kecilkan volumenya sedikit."
+  },
+  "panel_voice_say_6": {
+    "message": "Tulis catatan singkat: beli susu, roti, dan tujuh jeruk."
+  },
+  "panel_voice_say_7": {
+    "message": "Bagaimana cuaca besok pagi?"
+  },
+  "panel_voice_say_8": {
+    "message": "Kembali ke halaman pertama dan cari yang lebih murah."
+  },
+  "panel_voice_read_more": {
+    "message": "Bicaralah dengan kecepatan biasa. Jika bilahnya belum penuh di akhir, mulai lagi dari atas."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ selesai",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB kini mengenal suara Anda dan hanya mendengarkan Anda."
+  },
+  "panel_voice_deleted": {
+    "message": "Suara Anda sudah dihapus. FSB kini mendengarkan semua orang."
+  },
+  "panel_voice_failed": {
+    "message": "Tidak berhasil. Coba lagi, sendirian dan di ruangan yang lebih tenang."
+  },
+  "panel_voice_not_kept": {
+    "message": "Browser ini tidak dapat menyimpan suara Anda. Coba lagi."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB tidak dapat membaca suara Anda yang tersimpan. Rekam ulang suara Anda."
+  },
+  "panel_voice_needs_mic": {
+    "message": "FSB memerlukan mikrofon Anda untuk ini. Izinkan di tab yang dibuka FSB, lalu rekam suara Anda."
+  },
+  "panel_voice_mic_lost": {
+    "message": "Mikrofon terputus. Sambungkan kembali, lalu coba lagi."
+  },
+  "panel_voice_broken": {
+    "message": "FSB tidak dapat mulai membedakan suara. Coba lagi, atau mulai ulang browser Anda."
+  },
+  "panel_voice_held": {
+    "message": "Mode perusahaan aktif, jadi FSB tidak dapat merekam suara Anda."
+  },
+  "lang_voice_unlocked": {
+    "message": "Tidak dapat membedakan suara"
+  },
+  "lang_voice_everyone": {
+    "message": "Dengarkan semua orang"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "Dengan “Hanya saya”, FSB memerlukan kunci Anda sendiri atau kredit gratis untuk mendengar Anda. Pengenalan ucapan browser tidak dapat membedakan suara."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB tidak dapat memeriksa suara Anda, jadi tidak mendengarkan siapa pun. Rekam suara Anda."
+  },
   "panel_1a5481a21d": {
     "message": "Kunci Anda sendiri (OpenRouter atau OpenAI)"
   },
