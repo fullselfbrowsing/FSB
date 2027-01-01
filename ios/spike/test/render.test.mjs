@@ -350,6 +350,11 @@ test('S1 has a cell for each of the six starts, and only the start from the icon
       assert.ok(detailOf(own, 'S1', name).includes(`${own[0].evidence.launched_by}, `), 'it shows its labels');
     }
   }
+  // The first script taps the icon with the cable in. That is none of the six, and no start without a cable.
+  const attached = [start({ cable: 'attached' }, '00000008')];
+  for (const name of Object.keys(kinds)) assert.equal(detailOf(attached, 'S1', name), 'Not checked', `${name} from the icon with the cable in`);
+  assert.equal(table(render(attached)).S1.answer, 'Not checked');
+  assert.match(table(render(attached)).S1.otherWay, /^icon, devicectl-install, cable attached, default build, .*: start: said hello$/);
   // Once the embedded build is the counted one, it is the other way round.
   const turned = render(all, { countedVariant: 'embedded' });
   assert.match(detailsOf(turned, 'S1'), /- start by icon, embedded build: said hello \(iPhone18,1/);
