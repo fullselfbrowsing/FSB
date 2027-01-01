@@ -461,8 +461,8 @@ enum LockState: String, Sendable {
 }
 
 /// What tells the runner that the phone is locked, in the order in which it looks. The first two are states that SpringBoard
-/// gives to everybody, and the last is the window over which the lock screen lies. Only the third is published, and it
-/// follows about ten seconds after the lock. An open Notification Center reads as locked by the first and the last.
+/// gives to everybody, and the last is the window over which the lock screen lies. Only the third is published, and it is
+/// said to follow about ten seconds after the lock. An open Notification Center reads as locked by the first and the last.
 enum LockSignal: String, CaseIterable, Sendable {
     case lock_state, blanked_screen, protected_data, cover_sheet
 }
