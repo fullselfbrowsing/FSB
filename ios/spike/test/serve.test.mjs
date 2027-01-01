@@ -462,6 +462,23 @@ test('collect brings the lines of a run that the results file lacks, and no line
   });
 });
 
+test('collect gives each of several runs in one file what it lacks, under the labels of its own start, and nothing of a run that began in another file', () => {
+  const [RESIGNED, EMBEDDED] = ['33333333', '44444444'];
+  const runOf = (run) => [kept(run, 0, 'hello'), ...[1, 2, 3].map((rseq) => kept(run, rseq, 'evidence', { id: 20 + rseq }))];
+  return withJournal([EARLIER, RESIGNED, EMBEDDED].flatMap(runOf), ({ put, bring, lines }) => {
+    const labels = { [RESIGNED]: { ...COUNTING_LABELS, build_variant: 'resigned', sitting: 'second' }, [EMBEDDED]: { ...COUNTING_LABELS, cable: 'attached', build_variant: 'embedded', sitting: 'second' } };
+    put(runOf(EARLIER)[0], { name: 'first-b' });
+    // The second of the two holds the numbers that the first one lacks, and the other way round.
+    for (const [run, there] of [[RESIGNED, [0, 3]], [EMBEDDED, [0, 1, 2]]]) for (const rseq of there) put(runOf(run)[rseq], { labels: labels[run] });
+    assert.equal(bring(), 0);
+    const now = lines();
+    assert.deepEqual(now.slice(5).map(({ run, rseq, source }) => [run, rseq, source]), [[RESIGNED, 1, 'journal'], [RESIGNED, 2, 'journal'], [EMBEDDED, 3, 'journal']]);
+    for (const line of now) assert.deepEqual(labelsOf(line), labels[line.run], `${line.run} ${line.rseq}`);
+    assert.equal(bring(), 0);
+    assert.deepEqual(lines(), now);
+  });
+});
+
 test('collect leaves out what a file beside this one holds', () => {
   const night = [kept(NIGHT_RUN, 0, 'hello'), kept(NIGHT_RUN, 1, 'alive_sample', { value: LONG }), kept(NIGHT_RUN, 2, 'hello'), kept(NIGHT_RUN, 3, 'evidence', { id: 9 }), kept(NIGHT_RUN, 4, 'alive_sample', { value: LONG })];
   return withJournal(night, ({ put, bring, lines, deviceRoot }) => {
