@@ -76,9 +76,9 @@ Each task maps to the checks that cover it. The exact command stands in the task
 | 04-1 | 04 | 4 | DT-S07 | T-01-18 to T-01-22 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
 | 04-2 | 04 | 4 | DT-S07 | T-01-18 to T-01-22 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
 | 04-3 | 04 | 4 | DT-S08 | T-01-18 to T-01-22 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
-| 05-1 | 05 | 5 | DT-S11 | T-01-23 to T-01-27 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
-| 05-2 | 05 | 5 | DT-S17 | T-01-23 to T-01-27 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
-| 05-3 | 05 | 5 | DT-S03, DT-S10 | T-01-23 to T-01-27 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
+| 05-1 | 05 | 5 | DT-S11 | T-01-23 to T-01-27 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
+| 05-2 | 05 | 5 | DT-S17 | T-01-23 to T-01-27 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
+| 05-3 | 05 | 5 | DT-S03, DT-S10 | T-01-23 to T-01-27 | automated | M2, M3 to M6, M7 rehearsal, M9 | green |
 | 06-1 | 06 | 6 | DT-S01, DT-S02, DT-S13, DT-S14 | T-01-28 to T-01-32 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
 | 06-2 | 06 | 6 | DT-S12, DT-S01 | T-01-28 to T-01-32 | automated | M2, M3 to M6, M7 rehearsal, M9 | pending |
 | 07-1 | 07 | 7 | RD-SPIKE, DT-S01, DT-S08 and more | T-01-33 to T-01-71 | automated | M1, M2 | pending |
