@@ -107,10 +107,13 @@ final class Notes {
         count += 1
         // With the run, because a notification of an earlier process can still be on the phone.
         let name = "\(Run.this.id)-\(id)-\(count)"
-        posted[id] = (name, time)
         try await center.add(UNNotificationRequest(identifier: name, content: content, trigger: trigger))
+        posted[id] = (name, time)
         return time
     }
+
+    /// Forgets the notification of a number that is to be posted again. Gives whether there was one.
+    func forget(_ id: Int) -> Bool { posted.removeValue(forKey: id) != nil }
 
     /// Posts one for a command that has no number for it.
     func postOwn() async throws -> (id: Int, due: ContinuousClock.Instant) {
@@ -190,8 +193,10 @@ extension Commander {
 
     /// Posts a notification while the fixture is in front.
     func notifyPost(_ id: Int, after delay: Int) async throws -> Answer {
+        // First of all, so that nobody waits for the answer to the earlier one when this one cannot be posted.
+        let isAgain = notes.forget(id)
         guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
-        if notes.dueTime(of: id) != nil {
+        if isAgain {
             // The banner of the earlier one with this number says the same, and would be held in place of the new one.
             notes.removeAll()
             _ = notifications(id).firstMatch.waitForNonExistence(timeout: 10)
