@@ -79,6 +79,45 @@ test('a private call that this runtime has fails M7 when the runner does not fin
   }
 });
 
+const note = (cmd, value, status = 'value') => ({ cmd, status, value });
+
+test('a notification that was pressed and answered by nothing, or by another action, fails M7', () => {
+  const answered = { on_main_thread: true, arrived_during_xcuitest_call: true };
+  for (const [press, action] of [['allow', 'ALLOW'], ['decline', 'DECLINE']]) {
+    for (const [cmd, more] of [['notify_wait', {}], ['notify_timed', { condition: 'in_hand' }]]) {
+      assert.equal(shortfallOf(note(cmd, { ...more, press, action, ...answered })), null, `${cmd} ${press}`);
+      for (const other of ['ALLOW', 'DECLINE', 'opened', 'dismissed', 'none'].filter((word) => word !== action)) {
+        assert.match(shortfallOf(note(cmd, { ...more, press, action: other, ...answered })), /the action that was pressed/, `${cmd} ${press} ${other}`);
+      }
+      assert.match(shortfallOf(note(cmd, { ...more, press, action, on_main_thread: null })), /the action that was pressed/, 'no thread');
+    }
+  }
+  assert.match(shortfallOf(note('notify_stale', { action: 'none' })), /from Notification Center/);
+  assert.equal(shortfallOf(note('notify_stale', { action: 'ALLOW', ...answered })), null);
+  assert.match(shortfallOf(note('notify_authorize', { authorization: 'denied' })), /authorized/);
+  assert.match(shortfallOf(note('notify_own_tree', { node_count: 0 })), /in the tree/);
+});
+
+test('each command answers M7 with what the simulator can say, and with nothing else', () => {
+  const lineOf = (cmd, status, value = {}) => [hello({ evidence: SIMULATOR_EVIDENCE }), answer({ cmd, status, value, evidence: SIMULATOR_EVIDENCE })]
+    .map((message, index) => ({ seq: index + 1, at: '2026-12-30T10:00:00.000Z', ...buildLine(message, { labels: SIMULATOR_LABELS }) }));
+  const check = (...args) => () => {
+    const lines = lineOf(...args);
+    checkLines(lines, lines, { start_method: 'xcodebuild', config_source: 'environment' });
+  };
+  assert.doesNotThrow(check('evidence', 'value'));
+  assert.throws(check('evidence', 'not_possible_on_simulator'), /evidence.* is not_possible_on_simulator/);
+  assert.doesNotThrow(check('app_list_probe', 'no_call_found'));
+  assert.doesNotThrow(check('launch_app', 'probe_missing'), 'a private call may be missing');
+  assert.doesNotThrow(check('lock_probe', 'not_possible_on_simulator'));
+  for (const status of ['value', 'probe_missing']) assert.throws(check('lock_probe', status), /lock_probe/, status);
+  for (const condition of ['locked', 'face_down']) {
+    assert.doesNotThrow(check('notify_timed', 'not_possible_on_simulator', { condition }));
+    assert.throws(check('notify_timed', 'value', { condition }), /cannot be made here/, condition);
+  }
+  assert.throws(check('notify_timed', 'not_possible_on_simulator', { condition: 'in_hand' }), /the action that was pressed/);
+});
+
 const scriptOf = (name) => JSON.parse(readFileSync(new URL(`../harness/scripts/${name}.json`, import.meta.url), 'utf8'));
 
 test('a script for the Mac gives the start of the runner five minutes, because Xcode takes long beside other work', () => {
@@ -98,7 +137,7 @@ test('a rehearsal step for a row with named parts names the row and one of them,
     assert.ok(partsOf(home).includes(step.part), JSON.stringify(step));
     reached.add(`${step.row} ${step.part}`);
   }
-  const wanted = ['S5', 'S6', 'S7', 'S9', 'S16'].flatMap((id) => partsOf(id).map((part) => `${id} ${part}`));
+  const wanted = ['S5', 'S6', 'S7', 'S9', 'S11', 'S16'].flatMap((id) => partsOf(id).map((part) => `${id} ${part}`));
   for (const place of [...wanted, 'S4 eager', 'S4 settings', 'S8 early']) assert.ok(reached.has(place), `no step for ${place}`);
 });
 

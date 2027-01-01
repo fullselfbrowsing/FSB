@@ -13,6 +13,9 @@ import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const renderFile = fileURLToPath(new URL('../harness/render.mjs', import.meta.url));
+/** The number of the next line. Two lines of one run with one number are one line. */
+let lastRseq = 100;
+const nextRseq = () => (lastRseq += 1);
 const counting = buildLine(answer(), { labels: COUNTING_LABELS });
 const labelled = (labels) => buildLine(answer(), { labels: { ...COUNTING_LABELS, ...labels } });
 
@@ -430,6 +433,65 @@ test('S16 shows both launch calls, both ways to ask, and the list of apps', () =
   assert.match(table(render([none])).S16.answer, /app_list: no call found, see_devicectl_device_info_apps/);
 });
 
+/** One line for S11, as the runner answers it. */
+const s11 = (cmd, part, value, more = {}) => buildLine(answer({ cmd, value, rseq: nextRseq(), ...more }), { labels: COUNTING_LABELS, row: 'S11', part });
+const ANSWERED = { action: 'ALLOW', on_main_thread: true, arrived_during_xcuitest_call: true, seconds_post_to_answer: 4.23, reported_key: 'fixture' };
+const UNANSWERED = { ...ANSWERED, action: 'none', on_main_thread: null, arrived_during_xcuitest_call: null, seconds_post_to_answer: null };
+const round = (value = {}, more) => s11('notify_wait', 'answer', { id: 1, press: 'allow', ...ANSWERED, ...value }, more);
+const timed = (condition, value = {}, more) => s11('notify_timed', condition, { condition, press: 'none', delay_s: 31, ...ANSWERED, seconds_post_to_answer: 12.04, ...value }, more);
+
+test('S11 shows the action, the thread, whether it came during an XCUITest call, and which app was in front', () => {
+  const posted = s11('notify_post', 'answer', { id: 1, delay_s: 0 });
+  const { answer: given } = table(render([posted, round(), round({ id: 2, press: 'decline', action: 'DECLINE', on_main_thread: false, arrived_during_xcuitest_call: false, reported_key: 'settings' })])).S11;
+  assert.match(given, /answer: posted with two actions; /);
+  assert.match(given, /answer: ALLOW after 4\.23 s on the main thread, during an XCUITest call, fixture in front; /);
+  assert.match(given, /answer: DECLINE after 4\.23 s on another thread, outside an XCUITest call, settings in front/);
+  assert.match(given, /Not checked: authorize, own_tree, stale, in_hand, other_app, locked, face_down/);
+});
+
+test('a notification that was posted and never waited for is no answer to S11', () => {
+  const lines = [s11('notify_post', 'answer', { id: 1, delay_s: 0 })];
+  assert.match(table(render(lines)).S11.answer, /Not checked: authorize, answer, own_tree/);
+  assert.match(detailsOf(render(lines), 'S11'), /- answer: posted with two actions.*\n- answer: Not checked/);
+});
+
+test('S11 shows what iOS allows, the own notification in the tree, and what a stale one did', () => {
+  const lines = [
+    s11('notify_authorize', 'authorize', { press: false, authorization: 'authorized', alerts: true, banners: true, lock_screen: false, in_list: true }),
+    s11('notify_own_tree', 'own_tree', { element_type: 83, identifier: 'NotificationShortLookView', child_count: 1, node_count: 18, button_count: 0 }),
+    s11('notify_stale', 'stale', ANSWERED),
+  ];
+  const { answer: given } = table(render(lines)).S11;
+  assert.match(given, /authorize: notifications authorized, alerts on, banners on, lock screen off, list on/);
+  assert.match(given, /own_tree: element type 83, identifier NotificationShortLookView, 1 child, 18 nodes, 0 buttons/);
+  assert.match(given, /stale: answered from Notification Center after the delegate was set again: ALLOW on the main thread/);
+  const silent = table(render([s11('notify_stale', 'stale', UNANSWERED)])).S11.answer;
+  assert.match(silent, /stale: answered from Notification Center after the delegate was set again: none/);
+});
+
+test('each of the four timed conditions shows its seconds from a counting line, or Not checked', () => {
+  const lines = [timed('in_hand'), timed('other_app', { action: 'DECLINE', seconds_post_to_answer: 31, reported_key: 'other' })];
+  const { answer: given } = table(render(lines)).S11;
+  assert.match(given, /in_hand: ALLOW after 12\.04 s, fixture in front; other_app: DECLINE after 31 s, other in front/);
+  assert.match(given, /Not checked: authorize, answer, own_tree, stale, locked, face_down/);
+  const details = detailsOf(render(lines), 'S11');
+  assert.match(details, /- in_hand: ALLOW after 12\.04 s/);
+  for (const part of ['locked', 'face_down']) assert.match(details, new RegExp(`- ${part}: Not checked`));
+  const sim = buildLine(answer({ cmd: 'notify_timed', value: { condition: 'in_hand', press: 'allow', ...ANSWERED }, evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS, row: 'S11', part: 'in_hand' });
+  assert.equal(table(render([sim])).S11.answer, 'Not checked');
+});
+
+test('a round that ended without one of the two actions shows its word and no time', () => {
+  for (const action of ['opened', 'dismissed', 'none']) {
+    const value = { action, seconds_post_to_answer: action === 'none' ? null : 7.5 };
+    const waited = table(render([round(value)])).S11.answer;
+    const timely = table(render([timed('locked', value)])).S11.answer;
+    assert.match(waited, new RegExp(`^answer: ${action};`), action);
+    assert.match(timely, new RegExp(`^locked: ${action};`), action);
+    for (const given of [waited, timely]) assert.doesNotMatch(given, /\d s\b|7\.5/, action);
+  }
+});
+
 test('what the owner saw or the Mac read stands under every row in plain values, also in the rows with words of their own', () => {
   const lines = [{ ...buildLine(hello(), { labels: COUNTING_LABELS }), row: 'meta' }];
   for (const { id } of ROWS) {
@@ -455,9 +517,6 @@ test('a command that a script files under the row of another is shown in plain v
   assert.match(table(render([read(eager), shots({}, { rseq: 5 }), after])).S9.answer, /png screenshot median 95 ms, public full read median 3100 ms/);
 });
 
-/** The number of the next line. Two lines of one run with one number are one line. */
-let lastRseq = 100;
-const nextRseq = () => (lastRseq += 1);
 /** The line for one series of twenty, which counts. */
 const series = (gesture, target, route = 'public', landed = 20, more = {}, labels = COUNTING_LABELS) => buildLine(answer({
   rseq: nextRseq(), value: { gesture, target, route, times: 20, landed, mean_ms: 351.2, max_ms: 402.8, max_proof_ms: 96.4 }, ...more,

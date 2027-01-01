@@ -328,6 +328,30 @@ test('the closing line of a typing run holds its methods, the number of cells an
   rejected(changed(countingLine(), 'value', { ...value, ms_per_method: { dictation: 1 } }), 'a time for a method outside the list');
 });
 
+test('a notification round holds the action, the thread and times, and the words of the closed lists', () => {
+  const round = {
+    id: 1, press: 'allow', timeout_s: 60, action: 'ALLOW', on_main_thread: true, arrived_during_xcuitest_call: true, seconds_post_to_answer: 4.2, reported_key: 'fixture',
+  };
+  accepted(changed(countingLine(), 'value', round), 'a round');
+  accepted(changed(countingLine(), 'value', { ...round, press: 'none', action: 'none', on_main_thread: null, arrived_during_xcuitest_call: null, seconds_post_to_answer: null }), 'a round that nobody answered');
+  accepted(changed(countingLine(), 'value', { condition: 'face_down', press: 'none', delay_s: 41, action: 'opened' }), 'a timed round');
+  accepted(changed(countingLine(), 'value', { press: false, authorization: 'authorized', alerts: true, banners: true, lock_screen: true, in_list: true }), 'the permission');
+  accepted(changed(countingLine(), 'value', { element_type: 83, identifier: 'NotificationShortLookView', child_count: 1, node_count: 18, button_count: 0 }), 'the own notification');
+  const lists = {
+    action: ['ALLOW', 'DECLINE', 'opened', 'dismissed', 'none'],
+    press: ['none', 'allow', 'decline'],
+    condition: ['in_hand', 'other_app', 'locked', 'face_down'],
+    authorization: ['authorized', 'denied', 'not_determined', 'provisional', 'ephemeral', 'unknown'],
+  };
+  for (const [key, words] of Object.entries(lists)) {
+    for (const word of words) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+    for (const word of ['Approve step', 'approve', 'Allow step', '', `${words[0]}s`]) rejected(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+  }
+  for (const word of ['other', 'none', 'NotificationLongLookView']) accepted(changed(countingLine(), 'value', { identifier: word }), word);
+  for (const word of ['NotificationFromMom2', 'Notification Mom', 'com.apple.MobileSMS', 'row-1', '']) rejected(changed(countingLine(), 'value', { identifier: word }), word);
+  for (const key of ['title', 'body', 'label']) rejected(changed(countingLine(), 'value', { ...round, [key]: 'none' }), key);
+});
+
 test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {
   for (const number of [NaN, Infinity, -Infinity]) {
     rejected(changed(countingLine(), 'value.landed', number), `landed ${number}`);
