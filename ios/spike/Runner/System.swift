@@ -41,6 +41,8 @@ extension Commander {
                 tree = next
                 if before == TreeSize(next).nodes { break }
             }
+            // A surface that lies over the fixture and is in no tree is an answer. One that went with its app is none.
+            if tree == nil, fixture.state == .notRunning || isOtherAlertOpen { throw Answer.failed("interrupted") }
             return Answer(value: [
                 "present": .flag(tree != nil),
                 "node_count": Value(tree.map { TreeSize($0).nodes } ?? 0),
@@ -55,9 +57,9 @@ extension Commander {
         try await withSurface(surface, asking: .microphone) { raised in
             var detail: String?
             let touch = try await self.touch(raised, detail: &detail)
-            // Something else took the press. That is no surface which a touch does not change.
-            let isLost = raised.owner == "fixture" && !isInFront(fixture, fixtureID)
-            if touch == .unchanged, isLost || isOtherAlertOpen { throw Answer.failed("interrupted") }
+            // Something else took the press, or the surface went with its app. That is no surface which a touch does not change.
+            let isLost = fixture.state == .notRunning || raised.owner == "fixture" && !isInFront(fixture, fixtureID)
+            if touch != .changed, isLost || isOtherAlertOpen { throw Answer.failed("interrupted") }
             return Answer(value: ["changed": .flag(touch == .changed)], detail: touch == .absent ? "control_absent" : detail)
         }
     }
@@ -118,7 +120,10 @@ extension Commander {
             let allow = raised.element.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow'")).firstMatch
             guard allow.exists else { return .absent }
             allow.tap()
-            return await until(seconds: 5) { !raised.element.exists && result(of: .microphone) == "granted" } ? .changed : .unchanged
+            if await until(seconds: 5, { !raised.element.exists && result(of: .microphone) == "granted" }) { return .changed }
+            // One that is gone without a yes was answered by somebody else, or went with the fixture.
+            guard raised.element.exists else { throw Answer.failed("interrupted") }
+            return .unchanged
         case .notification_banner:
             if try holds(raised.element) != nil { return .changed }
             // The banner of another app can take the hold, so one that brought up nothing is made again on a new notification.
