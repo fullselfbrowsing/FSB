@@ -373,6 +373,38 @@ test('a system surface is told by counts and flags, and the two alerts by the bu
   }
 });
 
+test('the session and the lock are told by outcomes, counts and flags, and by the words of the closed lists', () => {
+  accepted(changed(countingLine(), 'value', {
+    shared_session: 'returned', invalidation_handler: 'returned', background_assertion: 'no_reply', automation_mode: 'denied', device_automation_mode: 'missing',
+  }), 'the probe of the session');
+  accepted(changed(countingLine(), 'value', { times: 10, survived: 10, reads_after: 9 }), 'the cycles');
+  accepted(changed(countingLine(), 'value', { seconds: 120, fired: true, seconds_to_fire: 14.2, can_read_after: false }), 'the watch');
+  const signals = { lock_state: 'locked', blanked_screen: 'unlocked', protected_data: 'unknown', cover_sheet: 'locked' };
+  accepted(changed(countingLine(), 'value', { lock_signal: 'locked', signals, user_presence: 'supported' }), 'the lock signals');
+  accepted(changed(countingLine(), 'value', {
+    until: 'locked', timeout_s: 120, reached: true, seconds: 2.1, first_signal: 'lock_state', protected_data_notified: true, lock_signal: 'locked', signals,
+  }), 'a wait for the lock');
+  accepted(changed(countingLine(), 'value', { lock_signal: 'locked', signals, springboard_nodes: 272, app_nodes: null }), 'a reading of the locked phone');
+  accepted(changed(countingLine(), 'value', { lock_signal: 'locked', signals, nodes_before: 272, nodes_after: 168, user_present: 'returned', woke_by: 'home' }), 'a wake');
+  accepted(changed(countingLine(), 'value', { seen: true }), 'what the owner saw');
+  const calls = ['missing', 'raised', 'nothing', 'returned', 'denied', 'no_reply'];
+  const states = ['locked', 'unlocked', 'unknown'];
+  const lists = {
+    progress: ['cycle_1', 'cycle_10', 'armed', 'fired', 'read_after'],
+    shared_session: calls, invalidation_handler: calls, background_assertion: calls, automation_mode: calls, device_automation_mode: calls,
+    lock_signal: states, lock_state: states, blanked_screen: states, protected_data: states, cover_sheet: states,
+    until: ['locked', 'unlocked'],
+    first_signal: ['lock_state', 'blanked_screen', 'protected_data', 'cover_sheet'],
+    user_presence: ['missing', 'raised', 'nothing', 'supported', 'not_supported'],
+    user_present: ['missing', 'raised', 'returned'],
+    woke_by: ['user_present', 'home', 'none', 'unknown'],
+  };
+  for (const [key, words] of Object.entries(lists)) {
+    for (const word of words) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+    for (const word of ['Unlock to see it', 'cycle_', 'cycle_1000', 'step', '', `${words[0]}s`]) rejected(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+  }
+});
+
 test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {
   for (const number of [NaN, Infinity, -Infinity]) {
     rejected(changed(countingLine(), 'value.landed', number), `landed ${number}`);

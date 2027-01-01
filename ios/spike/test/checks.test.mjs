@@ -124,6 +124,21 @@ test('M7 fails when the button of the tap screen lies where the banner of a mess
   for (const top of [139, 0, null, undefined]) assert.match(shortfallOf(note('fixture_state', { tap_count: 1, button_top: top })), /below the top 140 points/, `${top}`);
 });
 
+test('a call of the session that this runtime has fails M7 when the runner does not find it, and so do cycles that lose the session', () => {
+  const probed = { shared_session: 'returned', invalidation_handler: 'returned', background_assertion: 'returned', automation_mode: 'returned', device_automation_mode: 'returned' };
+  assert.equal(shortfallOf(note('session_probe', probed)), null);
+  for (const name of Object.keys(probed)) {
+    for (const word of ['missing', 'raised', 'nothing', undefined]) assert.match(shortfallOf(note('session_probe', { ...probed, [name]: word })), /all five calls/, `${name} ${word}`);
+  }
+  assert.match(shortfallOf({ ...note('session_probe', { shared_session: 'missing' }), status: 'no_call_found' }), /all five calls/);
+  const cycled = (value) => note('session_cycle', { times: 10, ...value });
+  assert.equal(shortfallOf(cycled({ survived: 10, reads_after: 10 })), null);
+  for (const value of [{ survived: 9, reads_after: 9 }, { survived: 10, reads_after: 9 }, {}]) assert.match(shortfallOf(cycled(value)), /after every cycle/, JSON.stringify(value));
+  const none = (detail) => ({ ...cycled({}), status: 'no_call_found', detail });
+  assert.equal(shortfallOf(none('raised:NSInternalInconsistencyException')), null);
+  assert.match(shortfallOf(none(null)), /tried/, 'an answer without a try');
+});
+
 test('the rehearsal asks for the permission to notify before it reads the surfaces of a notification', () => {
   const steps = scriptOf('rehearsal');
   const first = steps.findIndex(({ cmd }) => cmd === 'surface_read');
@@ -169,7 +184,8 @@ test('a rehearsal step for a row with named parts names the row and one of them,
     assert.ok(partsOf(home).includes(step.part), JSON.stringify(step));
     reached.add(`${step.row} ${step.part}`);
   }
-  const wanted = ['S5', 'S6', 'S7', 'S9', 'S11', 'S16', 'S17'].flatMap((id) => partsOf(id).map((part) => `${id} ${part}`));
+  const ofRunner = (id) => ROWS.find((row) => row.id === id).parts.filter(({ by }) => by === 'runner').map(({ part }) => part);
+  const wanted = ['S3', 'S5', 'S6', 'S7', 'S9', 'S10', 'S11', 'S16', 'S17'].flatMap((id) => ofRunner(id).map((part) => `${id} ${part}`));
   for (const place of [...wanted, 'S4 eager', 'S4 settings', 'S8 early']) assert.ok(reached.has(place), `no step for ${place}`);
 });
 

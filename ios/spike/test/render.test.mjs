@@ -540,6 +540,111 @@ test('S17 names the button that XCTest pressed by itself on each of the two aler
   assert.match(table(render([half])).S17.otherWay, /no_calendar_prompt.*signin_pressed continue/);
 });
 
+/** One line for S3, as the runner answers it. The answer of a command has the id of its steps. */
+const s3 = (cmd, part, value, more = {}) => buildLine(answer({ cmd, value, rseq: nextRseq(), ...more }), { labels: COUNTING_LABELS, row: 'S3', part });
+const step = (progress, more) => s3('evidence', progress.startsWith('cycle_') ? 'cycle' : 'volume_buttons', { progress }, { id: 9, ...more });
+const cycles = (value, more) => s3('session_cycle', 'cycle', { times: 10, survived: 10, reads_after: 10, ...value }, { id: 9, ...more });
+const lifetime = (lines) => /^- Session lifetime \(S3\): (.*)$/m.exec(render(lines))[1];
+
+test('the session is opened and closed for each task when it came back ten times out of ten, with a read after each', () => {
+  const lines = [step('cycle_1'), step('cycle_10'), cycles()];
+  assert.match(lifetime(lines), /^open and close per task/);
+  assert.match(table(render(lines)).S3.answer, /^cycle: closed and opened again 10 times, survived 10, read after 10;/);
+  assert.doesNotMatch(render(lines), /cycle_1/, 'the steps of a command that came to its end');
+  assert.match(lifetime([cycles({ times: 12, survived: 12, reads_after: 12 })]), /^open and close per task/);
+});
+
+test('the session stays open while FSB is on when no call closes and reopens it', () => {
+  const none = cycles({ survived: undefined, reads_after: undefined }, { status: 'no_call_found', detail: 'raised:NSInternalInconsistencyException' });
+  assert.match(lifetime([none]), /^Always open while FSB is on/);
+  assert.match(table(render([none])).S3.answer, /cycle: no call found, raised:NSInternalInconsistencyException/);
+});
+
+test('the session stays open while FSB is on when it came back fewer times than it was closed, or could not read afterwards', () => {
+  for (const value of [{ survived: 9 }, { reads_after: 9 }, { survived: 0, reads_after: 0 }]) assert.match(lifetime([cycles(value)]), /^Always open while FSB is on/, JSON.stringify(value));
+});
+
+test('the session stays open while FSB is on when the runner ended in a cycle, and the table names the step', () => {
+  const lines = ['cycle_1', 'cycle_2', 'cycle_3'].map((progress) => step(progress));
+  assert.match(lifetime(lines), /^Always open while FSB is on/);
+  const { answer: given } = table(render(lines)).S3;
+  assert.match(given, /^cycle: the runner ended in the step cycle_3;/);
+  assert.doesNotMatch(given, /cycle_1|cycle_2/);
+  // The harness writes that no answer came. That is no answer of the runner's.
+  const given3 = buildMacLine({ id: 9, run: lines[0].run, cmd: 'session_cycle', source: 'mac', status: 'error', detail: 'no_answer', row: 'S3', part: 'cycle' }, { lines: [buildLine(hello(), { labels: COUNTING_LABELS })] });
+  assert.match(lifetime([...lines, given3]), /^Always open while FSB is on/);
+});
+
+test('the session lifetime is Not checked from no line, from a simulator, from a run that counts for nothing, and from one that was broken off', () => {
+  assert.equal(lifetime([]), 'Not checked');
+  const simulator = (value, status) => buildLine(answer({ cmd: 'session_cycle', value, status, rseq: nextRseq(), evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS, row: 'S3', part: 'cycle' });
+  assert.equal(lifetime([simulator({ times: 10, survived: 10, reads_after: 10 }, 'value')]), 'Not checked');
+  assert.equal(lifetime([simulator({ times: 10 }, 'no_call_found')]), 'Not checked');
+  const withCable = (line) => ({ ...line, evidence: { ...line.evidence, cable: 'attached' } });
+  assert.equal(lifetime([withCable(cycles())]), 'Not checked');
+  assert.equal(lifetime([withCable(step('cycle_4'))]), 'Not checked');
+  assert.equal(lifetime([step('cycle_1'), cycles({}, { status: 'error', detail: 'stopped' })]), 'Not checked', 'the harness asked for the end');
+  assert.equal(lifetime([cycles({ times: 5, survived: 5, reads_after: 5 })]), 'Not checked', 'five of five are too few to tell');
+  assert.equal(lifetime([step('armed'), step('fired')]), 'Not checked', 'the steps of another command');
+});
+
+test('of two tries the later one names the session lifetime', () => {
+  const again = { run: '1b2c3d4e', id: 12 };
+  assert.match(lifetime([step('cycle_4'), step('cycle_1', again), cycles({}, again)]), /^open and close per task/);
+  assert.match(lifetime([cycles(), step('cycle_4', again)]), /^Always open while FSB is on/);
+});
+
+test('S3 shows the calls of the session and what the volume buttons did to it, and asks the owner for two parts', () => {
+  const probed = s3('session_probe', 'probe', { shared_session: 'returned', invalidation_handler: 'returned', background_assertion: 'denied', automation_mode: 'returned', device_automation_mode: 'missing' });
+  const watched = (value) => s3('invalidation_watch', 'volume_buttons', { seconds: 120, ...value }, { id: 11 });
+  const given = (...lines) => table(render(lines)).S3.answer;
+  assert.match(given(probed), /probe: shared session returned, invalidation handler returned, background assertion denied, automation mode returned, device automation mode missing/);
+  assert.match(given(step('armed', { id: 11 }), watched({ fired: true, seconds_to_fire: 14.21, can_read_after: false })), /^volume_buttons: the session ended after 14\.21 s, and no read worked afterwards;/);
+  assert.match(given(watched({ fired: false, can_read_after: true })), /volume_buttons: the session did not end within 120 s, and a read worked afterwards/);
+  assert.match(given(step('armed', { id: 11 }), step('fired', { id: 11 })), /^volume_buttons: the runner ended in the step fired;/);
+  const text = render([probed]);
+  assert.match(table(text).S3.answer, /Not checked: cycle, volume_buttons$/);
+  assert.match(detailsOf(text, 'S3'), /- banner: Not checked\n- by_hand: Not checked/);
+  const seen = (part, value) => buildMacLine({ cmd: 'observe', source: 'owner', status: 'value', row: 'S3', part, value }, { lines: [probed] });
+  assert.match(detailsOf(render([probed, seen('banner', { seen: true }), seen('by_hand', { seen: false })]), 'S3'), /- banner: the owner saw, yes\n- by_hand: the owner saw, no/);
+});
+
+/** One line for S10, as the runner answers it. */
+const s10 = (cmd, part, value, more = {}) => buildLine(answer({ cmd, value, rseq: nextRseq(), ...more }), { labels: COUNTING_LABELS, row: 'S10', part });
+const LOCKED = { lock_signal: 'locked', signals: { lock_state: 'locked', blanked_screen: 'locked', protected_data: 'unlocked', cover_sheet: 'unknown' } };
+const OPEN = { lock_signal: 'unlocked', signals: { lock_state: 'unlocked', blanked_screen: 'unlocked', protected_data: 'unlocked', cover_sheet: 'unlocked' } };
+const pressedLock = (value = {}, more) => s10('lock_now', 'lock', { ...LOCKED, reached: true, seconds: 1.52, first_signal: 'lock_state', protected_data_notified: false, ...value }, more);
+
+test('S10 shows which lock signal was seen beside each reading', () => {
+  const lines = [
+    s10('lock_probe', 'signal', { ...OPEN, timeout_s: 120, user_presence: 'supported' }),
+    pressedLock(),
+    s10('lock_probe', 'signal', { ...LOCKED, until: 'locked', timeout_s: 120, reached: true, seconds: 3.3, first_signal: 'blanked_screen', protected_data_notified: true }),
+    s10('read_while_locked', 'read_locked', { ...LOCKED, springboard_nodes: 272, app_nodes: null }),
+    s10('wake', 'wake', { ...LOCKED, nodes_before: 272, nodes_after: 168, user_present: 'returned', woke_by: 'home' }),
+  ];
+  const { answer: given } = table(render(lines)).S10;
+  const told = 'lock_state locked, blanked_screen locked, protected_data unlocked, cover_sheet unknown';
+  assert.match(given, /^signal: unlocked: lock_state unlocked, blanked_screen unlocked, protected_data unlocked, cover_sheet unlocked, user presence supported; /);
+  assert.ok(given.includes(`; lock: locked after 1.52 s, first by lock_state: ${told}; `), given);
+  assert.ok(given.includes(`; signal: locked after 3.3 s, first by blanked_screen: ${told}, and iOS said so of protected data; `), given);
+  assert.ok(given.includes('; read_locked: SpringBoard 272 nodes, the app not readable, locked by lock_state and blanked_screen; '), given);
+  assert.ok(given.endsWith('; wake: woken by home, SpringBoard 272 nodes before and 168 nodes after, simulateUserPresent returned, locked by lock_state and blanked_screen'), given);
+  assert.match(detailsOf(render(lines), 'S10'), /- display_woke: Not checked/);
+});
+
+test('a phone that gives no lock signal is read all the same, and the table says so', () => {
+  const silent = { lock_signal: 'unknown', signals: OPEN.signals };
+  const given = (...lines) => table(render(lines)).S10.answer;
+  assert.match(given(s10('read_while_locked', 'read_locked', { ...silent, springboard_nodes: 120, app_nodes: 28 })), /read_locked: SpringBoard 120 nodes, the app 28 nodes, no lock signal/);
+  assert.match(given(s10('wake', 'wake', { ...silent, nodes_before: null, nodes_after: 168, user_present: 'missing', woke_by: 'unknown' })), /wake: not told whether it woke, SpringBoard not readable before and 168 nodes after, simulateUserPresent missing, no lock signal/);
+  assert.match(given(s10('lock_probe', 'signal', { ...silent, until: 'locked', timeout_s: 600, reached: false, seconds: null, first_signal: null })), /signal: not locked within 600 s: lock_state unlocked/);
+  assert.match(given(pressedLock({ ...silent, reached: false, seconds: null, first_signal: null })), /lock: no lock signal came after the press: lock_state unlocked/);
+  const refused = s10('read_while_locked', 'read_locked', OPEN, { status: 'error', detail: 'not_locked' });
+  assert.match(given(refused), /^Not checked$/);
+  assert.match(table(render([refused])).S10.otherWay, /read_locked: error, not_locked/);
+});
+
 test('what the owner saw or the Mac read stands under every row in plain values, also in the rows with words of their own', () => {
   const lines = [{ ...buildLine(hello(), { labels: COUNTING_LABELS }), row: 'meta' }];
   for (const { id } of ROWS) {
@@ -679,11 +784,11 @@ test('a key with no call for it is named, and is not taken for one that misses',
 });
 
 test("the cell of the lock key is filled from plan 05's lock_now, and from nothing else", () => {
-  const locked = (labels) => buildLine(answer({ rseq: nextRseq(), cmd: 'lock_now', value: {} }), { labels, row: 'S10', part: 'lock' });
+  const locked = (labels) => ({ ...pressedLock(), evidence: { ...pressedLock().evidence, ...labels } });
   const lines = [locked(COUNTING_LABELS)];
-  assert.match(partOf(lines, 'lock'), /^answered \(iPhone18,1/);
+  assert.match(partOf(lines, 'lock'), /^locked after 1\.52 s, first by lock_state: .* \(iPhone18,1/);
   const { answer: given, evidence } = table(render(lines)).S7;
-  assert.match(given, /lock: answered/);
+  assert.match(given, /lock: locked after 1\.52 s/);
   assert.match(evidence, /cable detached/);
   assert.equal(partOf([locked({ ...COUNTING_LABELS, cable: 'attached' })], 'lock'), 'Not checked');
   assert.equal(partOf([press('home', { landed: 1, proof: 'springboard_front' })], 'lock'), 'Not checked');
