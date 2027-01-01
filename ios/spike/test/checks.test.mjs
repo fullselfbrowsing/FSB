@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkLines, checkTyping, checkWhole, shortfallOf } from '../harness/checks.mjs';
 import { buildLine } from '../harness/results.mjs';
-import { COMMANDS, FIELDS, GESTURES, KEYS, METHODS, ROWS } from '../harness/rows.mjs';
+import { COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, METHODS, ROWS, SURFACES } from '../harness/rows.mjs';
 import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
 import { SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
@@ -211,6 +211,29 @@ test('the rehearsal presses every key, and goes Home after the two that open som
   for (const key of ['action', 'camera']) assert.equal(keyOf(steps[steps.findIndex((step) => keyOf(step) === key) + 1]), 'home', key);
   for (const step of steps.filter(keyOf)) assert.equal(step.part, keyOf(step) === 'lock' ? 'lock' : `key_${keyOf(step)}`);
   assert.equal(steps.at(-1).cmd, 'stop');
+});
+
+test('the rehearsal reads and touches each of the six surfaces', () => {
+  const steps = scriptOf('rehearsal');
+  for (const cmd of ['surface_read', 'surface_touch']) {
+    const asked = steps.filter((step) => step.cmd === cmd);
+    assert.deepEqual(asked.map(({ args }) => args.surface), SURFACES, cmd);
+    for (const { args, part } of asked) assert.equal(part, args.surface, cmd);
+  }
+});
+
+test('the rehearsal answers a notification with each of the two actions, and makes a round for each condition', () => {
+  const steps = scriptOf('rehearsal');
+  const pressed = steps.filter(({ cmd }) => cmd === 'notify_wait').map(({ args }) => args.press);
+  for (const press of ['allow', 'decline']) assert.ok(pressed.includes(press), press);
+  const rounds = steps.filter(({ cmd }) => cmd === 'notify_timed');
+  assert.deepEqual(rounds.map(({ args }) => args.condition), CONDITIONS);
+  for (const { args, part, timeout_s: seconds } of rounds) {
+    assert.equal(part, args.condition);
+    assert.equal(seconds, 400, 'a minute until it comes and five for the answer');
+    // The simulator can be in two of the four places, and nobody is there to answer.
+    assert.equal(['allow', 'decline'].includes(args.press), ['in_hand', 'other_app'].includes(args.condition), args.condition);
+  }
 });
 
 test('the rehearsal types every cell of S8 in one run, by all methods and with a marker', () => {
