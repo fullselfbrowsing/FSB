@@ -569,7 +569,10 @@ const inLife = (value, { cmd }) => LIVED[cmd]?.(value);
 
 const endedBy = ({ ended_by: by }) => `ended by ${by === 'stop' ? 'a stop' : 'its schedule'}`;
 
-/** How many of the samples of one part were answered in the last run that counts, and the longest time between two of them. */
+/**
+ * How many of the samples of one part were answered, and the longest time between two of them, in the last run that counts.
+ * An earlier one in the same part stands behind it: a runner that the part ended is not made up for by the next one.
+ */
 function samplesOf(part, { lines, counting }) {
   const runs = new Set(counting.map(({ run }) => run));
   // A command that never went out names no run. It was meant for the runner that had said hello last.
@@ -579,19 +582,27 @@ function samplesOf(part, { lines, counting }) {
     const isSample = line.row === 'S2' && line.part === part && line.cmd === 'alive_sample' && runs.has(line.run ?? latest);
     return isSample ? [{ ...line, run: line.run ?? latest, isAnswer: counting.includes(line) }] : [];
   });
-  if (asked.length === 0) return null;
-  const those = ofLastRun(asked, lines);
-  const answered = byAge(those.filter((line) => line.isAnswer));
-  const sent = new Set(those.filter(({ detail }) => detail !== 'not_sent').map(({ id }) => id)).size;
-  const unsent = those.filter(({ detail }) => detail === 'not_sent').length;
-  const gap = longestGap(answered);
+  const rounds = [];
+  for (let left = asked; left.length > 0;) {
+    const those = ofLastRun(left, lines);
+    rounds.push(those);
+    left = left.filter((line) => !those.includes(line));
+  }
+  if (rounds.length === 0) return null;
+  const answeredOf = (those) => byAge(those.filter((line) => line.isAnswer));
   return {
-    line: answered.at(-1) ?? counting.findLast(({ run }) => run === those[0].run),
-    text: [
-      `${answered.length} of ${sent} samples answered`,
-      ...(gap === null ? [] : [`longest gap ${span(gap)}`]),
-      ...(unsent > 0 ? [`and ${unsent} more not sent, because no runner was there`] : []),
-    ].join(', '),
+    line: answeredOf(rounds[0]).at(-1) ?? counting.findLast(({ run }) => run === rounds[0][0].run),
+    text: rounds.map((those) => {
+      const answered = answeredOf(those);
+      const sent = new Set(those.filter(({ detail }) => detail !== 'not_sent').map(({ id }) => id)).size;
+      const unsent = those.filter(({ detail }) => detail === 'not_sent').length;
+      const gap = longestGap(answered);
+      return [
+        `${answered.length} of ${sent} samples answered`,
+        ...(gap === null ? [] : [`longest gap ${span(gap)}`]),
+        ...(unsent > 0 ? [`and ${unsent} more not sent, because no runner was there`] : []),
+      ].join(', ');
+    }).join(', after an earlier runner with '),
   };
 }
 

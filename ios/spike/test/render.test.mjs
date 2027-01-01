@@ -184,13 +184,19 @@ test('samples that nobody answered are counted and never hidden, also when no si
   assert.equal(table(render(attached)).S2.answer, 'Not checked', 'of a start that does not count');
 });
 
-test('the samples of two runs make no gap between them, and the later run is shown', () => {
-  const second = { run: '55555555' };
-  const lines = [
-    ...[100, 105].map((age, index) => lifeLine('alive_sample', 'cable', age, READING, { id: 20 + index })), unheard('cable', 22),
-    ...[9000, 9005, 9010].map((age, index) => lifeLine('alive_sample', 'cable', age, READING, { id: 60 + index, ...second })),
-  ];
-  assert.match(table(render(lines)).S2.answer, /^cable: 3 of 3 samples answered, longest gap 5 s;/);
+test('the samples of two runs make no gap between them, and a runner that ended in the part stays beside the one that came after it', () => {
+  const [second, third] = [{ run: '55555555' }, { run: '66666666' }];
+  const samples = (part, id, ages, more) => ages.map((age, index) => lifeLine('alive_sample', part, age, READING, { id: id + index, ...more }));
+  const given = (...lines) => table(render(lines)).S2.answer;
+  const first = [...samples('cable', 20, [100, 105]), unheard('cable', 22)];
+  const both = [...first, ...samples('cable', 60, [9000, 9005, 9010], second)];
+  const ofBoth = 'cable: 3 of 3 samples answered, longest gap 5 s, after an earlier runner with 2 of 3 samples answered, longest gap 5 s';
+  assert.ok(given(...both).startsWith(`${ofBoth}; `), given(...both));
+  // One that ended between two samples left none unanswered. It was gone all the same.
+  assert.match(given(...first.slice(0, 2), ...both.slice(3)), /^cable: 3 of 3 samples answered, longest gap 5 s, after an earlier runner with 2 of 2 samples answered, longest gap 5 s;/);
+  assert.match(given(...both, ...samples('cable', 70, [3], third)), /^cable: 1 of 1 samples answered, after an earlier runner with 3 of 3 .*, after an earlier runner with 2 of 3 /);
+  // A part that the later runner was never asked about has no second runner in it.
+  assert.match(given(...both, ...samples('lock', 80, [9100, 9105], second)), /; lock: 2 of 2 samples answered, longest gap 5 s;/);
 });
 
 test('the hours and the gap of a long run come from the clock of the runner, never from when a line was written', () => {
