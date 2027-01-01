@@ -642,6 +642,8 @@ test('a phone that gives no lock signal is read all the same, and the table says
   // An open Notification Center reads as locked by these two.
   const unproven = { ...silent, signals: { ...OPEN.signals, lock_state: 'locked', cover_sheet: 'locked' } };
   assert.match(given(s10('read_while_locked', 'read_locked', { ...unproven, springboard_nodes: 224, app_nodes: 32 })), /the app 32 nodes, not sure to be locked, because only lock_state and cover_sheet said so/);
+  assert.match(given(s10('lock_probe', 'signal', { ...unproven, until: 'locked', timeout_s: 600, reached: false, seconds: null, first_signal: 'lock_state' })),
+    /signal: not sure to be locked, because only lock_state and cover_sheet said so within 600 s, first by lock_state: lock_state locked/);
   assert.match(given(pressedLock({ ...silent, reached: false, seconds: null, first_signal: null })), /lock: no lock signal came after the press: lock_state unlocked/);
   const refused = s10('read_while_locked', 'read_locked', OPEN, { status: 'error', detail: 'not_locked' });
   assert.match(given(refused), /^Not checked$/);

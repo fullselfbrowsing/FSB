@@ -197,12 +197,15 @@ const byCall = (gesture, route) => `${gesture} by the ${route} call`;
 const isSeries = (line) => line.cmd === 'act_series' && isOfItsRow(line);
 
 const signalsOf = ({ signals }) => LOCK_SIGNALS.map((signal) => `${signal} ${signals[signal]}`).join(', ');
+const sayLocked = ({ signals }) => LOCK_SIGNALS.filter((signal) => signals[signal] === 'locked');
 /** Which signals said that the phone was locked while a reading was taken. */
 const lockedBy = ({ lock_signal: state, signals }) => {
-  const names = LOCK_SIGNALS.filter((signal) => signals[signal] === 'locked').join(' and ');
+  const names = sayLocked({ signals }).join(' and ');
   if (names === '') return 'no lock signal';
   return state === 'locked' ? `locked by ${names}` : `not sure to be locked, because only ${names} said so`;
 };
+/** What a wait ended with that did not reach its state. The signals can say locked without a proof of it. */
+const notReached = (value) => (value.until === 'locked' && sayLocked(value).length > 0 ? lockedBy(value) : `not ${value.until}`);
 const treeSize = (nodes) => (nodes === null ? 'not readable' : counted(nodes, 'node'));
 
 /** How long a wait for the lock signal took, and what each signal said at its end. `unseen` stands for one that never came. */
@@ -215,7 +218,7 @@ function waited(value, wanted, unseen) {
 /** What each S10 command found out, by its name. */
 const LOCKED = {
   lock_probe: (value) => (value.until
-    ? waited(value, value.until, `not ${value.until} within ${value.timeout_s} s`)
+    ? waited(value, value.until, `${notReached(value)} within ${value.timeout_s} s`)
     : `${value.lock_signal}: ${signalsOf(value)}, user presence ${value.user_presence.replace(/_/g, ' ')}`),
   lock_now: (value) => waited(value, 'locked', 'no lock signal came after the press'),
   read_while_locked: (value) => `SpringBoard ${treeSize(value.springboard_nodes)}, the app ${treeSize(value.app_nodes)}, ${lockedBy(value)}`,
