@@ -66,7 +66,7 @@ enum Rule: Sendable {
 }
 
 /// The screens of the fixture.
-private let screens = ["tap", "eager", "recycled", "web", "gestures", "fields", "nav"]
+private let screens = ["tap", "eager", "recycled", "web", "gestures", "fields", "nav", "share"]
 /// The apps that a command may name (D-31). No command holds a bundle id, except `set_apps`.
 private let appKeys = [
     "settings", "messages", "mail", "maps", "appstore", "photos", "safari", "owner_swiftui", "owner_crossplatform", "owner_game",
@@ -142,6 +142,17 @@ enum NotePress: String, CaseIterable, Sendable {
 /// Where the phone is when a notification comes (D-23).
 enum Condition: String, CaseIterable, Sendable {
     case in_hand, other_app, locked, face_down
+}
+
+/// Which of the two apps writes and which one reads (S12).
+enum Direction: String, CaseIterable, Sendable {
+    case runner_to_app, app_to_runner
+}
+
+/// The ways in which a token from the app can reach the runner (D-28). A link is the third, and the host has no scheme for
+/// one (D-44).
+enum PairingRoute: String, CaseIterable, Sendable {
+    case shared, loopback
 }
 
 /// What the system puts on the screen (S17).
@@ -226,6 +237,11 @@ extension CommandName {
         .local_network_alert: [:],
         .battery_sample: [:],
         .loop_ten_minutes: ["seconds": .optional(.whole(5...3600), .number(600))],
+        .share_probe: [:],
+        .share_file: ["direction": .word(of: Direction.self)],
+        .share_key: ["direction": .word(of: Direction.self)],
+        .loopback_test: [:],
+        .pairing_route: ["route": .word(of: PairingRoute.self)],
         .fail_on_purpose: [:],
         .sleep: ["seconds": .whole(1...600)],
         .stop: [:],

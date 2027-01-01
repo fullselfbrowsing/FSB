@@ -21,6 +21,7 @@ struct FixtureApp: App {
                 case "gestures": GestureScreen()
                 case "fields": FieldsScreen()
                 case "nav": BackScreen()
+                case "share": ShareScreen()
                 default: TapScreen()
                 }
             }
@@ -67,8 +68,29 @@ struct TapScreen: View {
             }
             .frame(height: 120)
             ForEach(Permission.allCases, id: \.self) { PermissionRow(permission: $0) }
+            OpenRunnerRow()
         }
         .padding(.top, bannerHeight)
+    }
+}
+
+/// Opens the runner by a link, as the app will if that way is chosen (D-28). Only the owner presses it. The address is always
+/// the same and carries nothing.
+private struct OpenRunnerRow: View {
+    @State private var result = "idle"
+
+    var body: some View {
+        HStack {
+            Button {
+                Task { result = await UIApplication.shared.open(URL(string: "fsbspikerunner://start")!) ? "opened" : "failed" }
+            } label: {
+                Text("Open runner")
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("openRunner")
+            Text(result)
+                .accessibilityIdentifier("openRunnerResult")
+        }
     }
 }
 

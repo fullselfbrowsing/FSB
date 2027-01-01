@@ -21,9 +21,22 @@
 		F5B000000000000000000F02 /* FSBSpikeRunner.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FSBSpikeRunner.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		F5B000000000000000000D11 /* Exceptions for "App" folder in "FSBSpikeRunner" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				SharedStore.swift,
+			);
+			target = F5B000000000000000000A02 /* FSBSpikeRunner */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		F5B000000000000000000D01 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F5B000000000000000000D11 /* Exceptions for "App" folder in "FSBSpikeRunner" target */,
+			);
 			path = App;
 			sourceTree = "<group>";
 		};

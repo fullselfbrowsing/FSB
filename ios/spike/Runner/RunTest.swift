@@ -154,6 +154,11 @@ final class Commander {
         case .local_network_alert: try await onPhone { try self.localNetworkAlert() }
         case .battery_sample: Sample.battery(PhoneState.read())
         case .loop_ten_minutes: try await loopTenMinutes(seconds: args.whole("seconds"), sampler)
+        case .share_probe: await onPhone { self.shareProbe() }
+        case .share_file: try await onPhone { try await self.share(.file, try args.word("direction")) }
+        case .share_key: try await onPhone { try await self.share(.key, try args.word("direction")) }
+        case .loopback_test: try await loopbackTest()
+        case .pairing_route: try await pairingRoute(try args.word("route"))
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
         default: .refused("not_implemented")
@@ -231,9 +236,9 @@ final class Commander {
         try await start(screen)
     }
 
-    /// Starts the fixture anew with a screen. Whatever it held is lost.
-    func start(_ screen: String) async throws {
-        fixture.launchEnvironment = ["SPIKE_SCREEN": screen]
+    /// Starts the fixture anew with a screen, and with what else it has to know. Whatever it held is lost.
+    func start(_ screen: String, with more: [String: String] = [:]) async throws {
+        fixture.launchEnvironment = more.merging(["SPIKE_SCREEN": screen]) { _, screen in screen }
         fixture.launch()
         guard await isFixtureInFront() else { throw Answer.failed("not_in_front") }
     }
