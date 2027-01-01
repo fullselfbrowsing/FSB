@@ -98,6 +98,38 @@ test('a notification that was pressed and answered by nothing, or by another act
   assert.match(shortfallOf(note('notify_own_tree', { node_count: 0 })), /in the tree/);
 });
 
+test('a surface that the simulator shows and lets be touched every time fails M7 when it did not, and so does one left open', () => {
+  const surfaces = ['permission_alert', 'notification_banner', 'notification_center', 'share_sheet', 'control_center', 'keyboard'];
+  for (const surface of surfaces) {
+    const seen = { surface, present: true, node_count: 41, button_count: 4, owned_by: 'springboard', closed: true };
+    assert.equal(shortfallOf(note('surface_read', seen)), null, surface);
+    assert.match(shortfallOf(note('surface_read', { ...seen, closed: false })), /closed behind it/, surface);
+    assert.match(shortfallOf(note('surface_read', { ...seen, present: false, node_count: 0 })), /in the tree/, surface);
+    assert.match(shortfallOf(note('surface_touch', { surface, changed: surface !== 'control_center', closed: false })), /closed behind it/, surface);
+    // The simulator's Control Center has no flashlight.
+    assert.equal(shortfallOf(note('surface_touch', { surface, changed: surface !== 'control_center', closed: true })), null, surface);
+    if (surface !== 'control_center') assert.match(shortfallOf(note('surface_touch', { surface, changed: false, closed: true })), /by the touch/, surface);
+  }
+  const pressed = { signin_pressed: 'continue', calendar_pressed: 'deny', alert_dismissed_unasked: true, closed: true };
+  assert.equal(shortfallOf(note('interruption_auto_press', pressed)), null);
+  assert.equal(shortfallOf(note('interruption_auto_press', { ...pressed, signin_pressed: 'none', calendar_pressed: 'none', alert_dismissed_unasked: false })), null, 'none is an answer');
+  for (const gone of ['signin_pressed', 'calendar_pressed', 'alert_dismissed_unasked']) {
+    assert.match(shortfallOf(note('interruption_auto_press', { ...pressed, [gone]: undefined })), /both alerts/, gone);
+  }
+  assert.match(shortfallOf(note('interruption_auto_press', { ...pressed, closed: false })), /closed behind it/);
+});
+
+test('M7 fails when the button of the tap screen lies where the banner of a message takes the presses', () => {
+  assert.equal(shortfallOf(note('fixture_state', { tap_count: 1, button_top: 241 })), null);
+  for (const top of [139, 0, null, undefined]) assert.match(shortfallOf(note('fixture_state', { tap_count: 1, button_top: top })), /below the top 140 points/, `${top}`);
+});
+
+test('the rehearsal asks for the permission to notify before it reads the surfaces of a notification', () => {
+  const steps = scriptOf('rehearsal');
+  const first = steps.findIndex(({ cmd }) => cmd === 'surface_read');
+  assert.ok(steps.findIndex(({ cmd }) => cmd === 'notify_authorize') < first);
+});
+
 test('each command answers M7 with what the simulator can say, and with nothing else', () => {
   const lineOf = (cmd, status, value = {}) => [hello({ evidence: SIMULATOR_EVIDENCE }), answer({ cmd, status, value, evidence: SIMULATOR_EVIDENCE })]
     .map((message, index) => ({ seq: index + 1, at: '2026-12-30T10:00:00.000Z', ...buildLine(message, { labels: SIMULATOR_LABELS }) }));
@@ -137,7 +169,7 @@ test('a rehearsal step for a row with named parts names the row and one of them,
     assert.ok(partsOf(home).includes(step.part), JSON.stringify(step));
     reached.add(`${step.row} ${step.part}`);
   }
-  const wanted = ['S5', 'S6', 'S7', 'S9', 'S11', 'S16'].flatMap((id) => partsOf(id).map((part) => `${id} ${part}`));
+  const wanted = ['S5', 'S6', 'S7', 'S9', 'S11', 'S16', 'S17'].flatMap((id) => partsOf(id).map((part) => `${id} ${part}`));
   for (const place of [...wanted, 'S4 eager', 'S4 settings', 'S8 early']) assert.ok(reached.has(place), `no step for ${place}`);
 });
 

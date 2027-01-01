@@ -352,6 +352,27 @@ test('a notification round holds the action, the thread and times, and the words
   for (const key of ['title', 'body', 'label']) rejected(changed(countingLine(), 'value', { ...round, [key]: 'none' }), key);
 });
 
+test('a system surface is told by counts and flags, and the two alerts by the button that was pressed', () => {
+  accepted(changed(countingLine(), 'value', { surface: 'permission_alert', present: true, node_count: 41, button_count: 4, owned_by: 'springboard', closed: true }), 'a surface that was read');
+  accepted(changed(countingLine(), 'value', { surface: 'control_center', changed: false, closed: true }), 'a surface that was touched');
+  accepted(changed(countingLine(), 'value', {
+    signin_pressed: 'continue', calendar_pressed: 'deny', alert_dismissed_unasked: true, default_handler: 'returned', handler_switch: 'returned', closed: true,
+  }), 'what the handler pressed');
+  accepted(changed(countingLine(), 'value', { tap_count: 1, button_top: 241 }), 'where the button lies');
+  const lists = {
+    surface: ['permission_alert', 'notification_banner', 'notification_center', 'share_sheet', 'control_center', 'keyboard'],
+    owned_by: ['springboard', 'fixture', 'other'],
+    signin_pressed: ['continue', 'cancel', 'none'],
+    calendar_pressed: ['allow', 'deny', 'none'],
+    default_handler: ['missing', 'raised', 'nothing', 'returned'],
+    handler_switch: ['missing', 'raised', 'returned'],
+  };
+  for (const [key, words] of Object.entries(lists)) {
+    for (const word of words) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+    for (const word of ['Allow', 'home_screen', 'Do not allow', '', `${words[0]}s`]) rejected(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
+  }
+});
+
 test('validateLine rejects a number that JSON writes as null, and a gap in a list', () => {
   for (const number of [NaN, Infinity, -Infinity]) {
     rejected(changed(countingLine(), 'value.landed', number), `landed ${number}`);

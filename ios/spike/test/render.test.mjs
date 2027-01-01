@@ -492,6 +492,54 @@ test('a round that ended without one of the two actions shows its word and no ti
   }
 });
 
+/** One line for S17, as the runner answers it. */
+const s17 = (cmd, part, value, more = {}) => buildLine(answer({ cmd, value, rseq: nextRseq(), ...more }), { labels: COUNTING_LABELS, row: 'S17', part });
+const surfaceRead = (surface, value = {}, more) => s17('surface_read', surface, { surface, present: true, node_count: 41, button_count: 4, owned_by: 'springboard', closed: true, ...value }, more);
+const surfaceTouch = (surface, value = {}, more) => s17('surface_touch', surface, { surface, changed: true, closed: true, ...value }, more);
+const SURFACES = ['permission_alert', 'notification_banner', 'notification_center', 'share_sheet', 'control_center', 'keyboard'];
+const PRESSED = { signin_pressed: 'continue', calendar_pressed: 'deny', alert_dismissed_unasked: true, default_handler: 'returned', handler_switch: 'returned', closed: true };
+
+test('S17 shows for each surface whether it was there, its counts, and whether the touch changed it', () => {
+  const lines = [...SURFACES.flatMap((surface) => [surfaceRead(surface), surfaceTouch(surface)]), s17('interruption_auto_press', 'auto_press', PRESSED)];
+  const { answer: given } = table(render(lines)).S17;
+  for (const surface of SURFACES) {
+    assert.match(given, new RegExp(`${surface}: present, 41 nodes, 4 buttons, in the tree of springboard, the touch changed it(?:;|$)`), surface);
+  }
+  assert.doesNotMatch(given, /Not checked/);
+  const other = table(render([surfaceRead('share_sheet', { present: false, node_count: 0, button_count: 0, owned_by: 'other' }), surfaceTouch('share_sheet', { changed: false })])).S17.answer;
+  assert.match(other, /share_sheet: not in any tree, the touch did not change it/);
+  const sim = buildLine(answer({ cmd: 'surface_read', value: { surface: 'keyboard', present: true }, evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS, row: 'S17', part: 'keyboard' });
+  assert.equal(table(render([sim])).S17.answer, 'Not checked');
+});
+
+test('a control that is not there is named as absent, and is no touch that did nothing', () => {
+  const absent = surfaceTouch('control_center', { changed: false }, { detail: 'control_absent' });
+  const { answer: given } = table(render([surfaceRead('control_center'), absent])).S17;
+  assert.match(given, /control_center: present, 41 nodes, 4 buttons, in the tree of springboard, nothing to touch, control_absent/);
+  assert.doesNotMatch(given, /did not change|control_center:[^;]*\bno\b/);
+});
+
+test('a surface that was only read, or only touched, says what is missing', () => {
+  const { answer: given } = table(render([surfaceRead('keyboard', { owned_by: 'fixture' }), surfaceTouch('share_sheet')])).S17;
+  assert.match(given, /keyboard: present, 41 nodes, 4 buttons, in the tree of fixture, touch Not checked/);
+  assert.match(given, /share_sheet: reading Not checked, the touch changed it/);
+  assert.match(given, /Not checked: permission_alert, notification_banner, notification_center, control_center, auto_press/);
+});
+
+test('a surface that stayed open says so', () => {
+  const { answer: given } = table(render([surfaceRead('notification_center', { closed: false })])).S17;
+  assert.match(given, /notification_center: present, 41 nodes, 4 buttons, in the tree of springboard, stayed open/);
+});
+
+test('S17 names the button that XCTest pressed by itself on each of the two alerts, or none', () => {
+  const given = (value, more) => table(render([s17('interruption_auto_press', 'auto_press', { ...PRESSED, ...value }, more)])).S17.answer;
+  assert.match(given({}), /auto_press: with its handler on XCTest pressed continue on the sign-in alert and deny on the calendar prompt/);
+  assert.match(given({ signin_pressed: 'none', calendar_pressed: 'none', alert_dismissed_unasked: false }), /pressed none on the sign-in alert and none on the calendar prompt/);
+  const half = s17('interruption_auto_press', 'auto_press', { ...PRESSED, calendar_pressed: undefined }, { status: 'error', detail: 'no_calendar_prompt' });
+  assert.equal(table(render([half])).S17.answer, 'Not checked');
+  assert.match(table(render([half])).S17.otherWay, /no_calendar_prompt.*signin_pressed continue/);
+});
+
 test('what the owner saw or the Mac read stands under every row in plain values, also in the rows with words of their own', () => {
   const lines = [{ ...buildLine(hello(), { labels: COUNTING_LABELS }), row: 'meta' }];
   for (const { id } of ROWS) {
