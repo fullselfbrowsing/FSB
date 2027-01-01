@@ -247,11 +247,12 @@ extension Commander {
         other.app.activate()
     }
 
-    /// Whether the phone is as the script asked for. An answer from another place than it says would be a wrong time.
+    /// Whether the phone is as the script asked for. An answer from another place than it says would be a wrong time. So a
+    /// phone counts as locked until it is open for sure, and as open only while no signal says locked.
     private func isMet(_ condition: Condition) -> Bool {
         switch condition {
-        case .other_app: !["fixture", "springboard", "none"].contains(frontKey) && lockState != .locked
-        case .in_hand: lockState != .locked
+        case .other_app: !["fixture", "springboard", "none"].contains(frontKey) && !isSaidLocked
+        case .in_hand: !isSaidLocked
         case .locked: lockState != .unlocked
         case .face_down: true
         }

@@ -554,6 +554,9 @@ extension Commander {
     /// What the phone says of its lock now, in one word. For the lines of S11.
     var lockState: LockState { readLock().state }
 
+    /// Whether a signal says that the phone is locked, be it proven or not.
+    var isSaidLocked: Bool { readLock().signals.values.contains(.locked) }
+
     /// One signal is enough, because each of them comes late or stays silent somewhere. But the first to say so has to be one
     /// that an open Notification Center does not set, or one that `before`, which was read before the runner pressed the side
     /// button with the fixture in front, did not have.
