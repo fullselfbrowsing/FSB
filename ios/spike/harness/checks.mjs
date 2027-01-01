@@ -444,9 +444,22 @@ async function tryFaults(id, port) {
     const cells = heard.filter((message) => message.id === typing.id).length - 1;
     expect(closing.detail === 'other_alert_open' && cells === 0, `a prompt lay over the fixture, and the typing run says ${closing.status} ${closing.detail ?? ''} after ${cells} cells`);
 
+    // A long run goes on beside the other commands, and through a connection that dies.
+    const night = send('long_run', { hours: 1, ping_s: 5, sample_s: 5 });
+    const ofNight = (cmd) => heard.filter((message) => message.id === night.id && message.cmd === cmd);
+    await until(() => ofNight('alive_sample').length > 0, 'the first sample of a long run');
+    await answerTo(send('evidence'));
+    door.kill();
+    const events = () => ofNight('wire_report').map((line) => line.detail);
+    await until(() => events().includes('reconnected'), 'a long run that says that its connection is back');
+    expect(events().includes('dropped:no_pong'), `the connection of a long run died without a word, and the runner says ${events().join(', ')}`);
+
     // The last answer goes into a dead connection too. The runner ends only when it has arrived.
     door.kill();
-    await answerTo(send('stop'));
+    const stopped = await answerTo(send('stop'));
+    const [end, ...more] = ofNight('long_run');
+    expect(end?.value.ended_by === 'stop' && more.length === 0 && end.rseq < stopped.rseq, `stop came in a long run, which says ${JSON.stringify([end, ...more].map((line) => line?.value))}`);
+    expect(end.value.reconnects >= 1 && end.value.sent > end.value.answered, `a long run lost its connection, and says ${JSON.stringify(end.value)}`);
   } finally {
     door.close();
     await server.stop();
