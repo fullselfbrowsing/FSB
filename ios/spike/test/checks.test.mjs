@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkLines, checkLongRun, checkTyping, checkWhole, shortfallOf } from '../harness/checks.mjs';
+import { checkLines, checkLongRun, checkSamples, checkTyping, checkWhole, shortfallOf } from '../harness/checks.mjs';
 import { buildLine } from '../harness/results.mjs';
 import { COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, METHODS, ROWS, SURFACES } from '../harness/rows.mjs';
 import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
@@ -181,7 +181,7 @@ test('a runner that only says it is alive fails M7 when its own numbers say some
   };
   const bad = {
     alive_sample: [{ footprint_bytes: 0 }, { thermal_state: undefined }],
-    background_survival: [{ alive_at_end: false }, { samples: 1 }, { background_for_s: null }],
+    background_survival: [{ alive_at_end: false }, { samples: 1 }, { max_gap_ms: 15_000 }, { max_gap_ms: undefined }, { background_for_s: null }],
     storage_sample: [{ free_statfs_bytes: 0 }, { documents_bytes: 0 }],
     call_closed_app: [{ snapshot_error: 'none' }, { issues: 0 }, { runner_alive: undefined }],
     ping_hold: [{ answered: 13 }, { sent: 0, answered: 0 }],
@@ -214,6 +214,27 @@ test('M7 holds a long run to its samples, each with the pings so far, and to its
     delete lines[3].value[name];
     assert.throws(() => checkLongRun(lines), new RegExp(name), name);
   }
+});
+
+test('M7 holds background_survival and the loop to the samples that they send on their way', () => {
+  const line = (id, cmd, value = {}) => ({ id, cmd, status: cmd === 'battery_sample' ? 'not_possible_on_simulator' : 'value', value });
+  const cost = [line(5, 'battery_sample'), line(5, 'storage_sample')];
+  // The lines of other commands have other ids, and stand for none of these.
+  const others = [line(3, 'alive_sample'), line(3, 'battery_sample'), line(3, 'storage_sample')];
+  const whole = [
+    ...others, ...[1, 2, 3, 4].map(() => line(4, 'alive_sample', { seconds: 20 })), line(4, 'background_survival', { seconds: 20, samples: 4 }),
+    ...cost, ...cost, line(5, 'loop_ten_minutes', { seconds: 20 }),
+  ];
+  const without = (drop) => whole.filter((one, index) => !drop(one, index));
+  assert.doesNotThrow(() => checkSamples(whole));
+  assert.throws(() => checkSamples(without((_, index) => index === 3)), /took 4 samples, and sent 3/);
+  assert.throws(() => checkSamples(without(({ id, cmd }) => id === 4 && cmd === 'alive_sample')), /took 4 samples, and sent 0/);
+  assert.throws(() => checkSamples([...whole, line(4, 'alive_sample')]), /took 4 samples, and sent 5/);
+  for (const cmd of ['battery_sample', 'storage_sample']) {
+    assert.throws(() => checkSamples(without((one) => one.id === 5 && one.cmd === cmd)), new RegExp(`sent 0 ${cmd}`), cmd);
+    assert.throws(() => checkSamples(without((one, index) => index === whole.length - (cmd === 'battery_sample' ? 3 : 2))), new RegExp(`sent 1 ${cmd}`), cmd);
+  }
+  for (const cmd of ['background_survival', 'loop_ten_minutes']) assert.throws(() => checkSamples(without((one) => one.cmd === cmd)), /came to its end/, cmd);
 });
 
 const scriptOf = (name) => JSON.parse(readFileSync(new URL(`../harness/scripts/${name}.json`, import.meta.url), 'utf8'));

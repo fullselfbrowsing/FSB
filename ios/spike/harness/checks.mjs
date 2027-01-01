@@ -104,8 +104,9 @@ const MINIMUMS = [
   { cmd: 'session_cycle', match: {}, holds: ({ times, survived, reads_after: reads }) => survived === times && reads === times, wants: 'a read after every cycle' },
   { cmd: 'alive_sample', match: {}, holds: (value) => value.wall_ms > 0 && value.uptime_s > 0 && value.footprint_bytes > 0 && Boolean(value.thermal_state), wants: 'told its clocks, its memory and the heat' },
   {
-    cmd: 'background_survival', match: {}, wants: 'a sample every five seconds in the background and a read at the end',
-    holds: ({ seconds, samples, alive_at_end: isAlive, background_for_s: since }) => isAlive === true && samples >= seconds / 10 && since > 0,
+    // Twice the five seconds, because other work loads this Mac.
+    cmd: 'background_survival', match: {}, wants: 'a sample at least every ten seconds in the background and a read at the end',
+    holds: ({ seconds, samples, max_gap_ms: gap, alive_at_end: isAlive, background_for_s: since }) => isAlive === true && samples >= seconds / 10 && gap <= 10_000 && since > 0,
   },
   {
     cmd: 'storage_sample', match: {}, wants: 'found the free space and its own files',
@@ -537,6 +538,19 @@ export function checkLongRun(lines, log) {
   }
 }
 
+/** What must hold for the two other commands that send lines on their way: each line that the answer rests on is there, under the id of the command. */
+export function checkSamples(lines, log) {
+  const answerOf = (cmd) => lines.findLast((line) => line.cmd === cmd && line.status === 'value');
+  const samples = (answer, cmd) => lines.filter((line) => line.cmd === cmd && line.id === answer.id).length;
+  const [survival, loop] = ['background_survival', 'loop_ten_minutes'].map(answerOf);
+  expect(survival && loop, 'no background_survival or no loop_ten_minutes came to its end', log);
+  const alive = samples(survival, 'alive_sample');
+  expect(alive === survival.value.samples, `background_survival says that it took ${survival.value.samples} samples, and sent ${alive}`, log);
+  for (const cmd of ['battery_sample', 'storage_sample']) {
+    expect(samples(loop, cmd) === 2, `loop_ten_minutes sent ${samples(loop, cmd)} ${cmd}, and not one before and one after`, log);
+  }
+}
+
 /** What must hold for the lines of a rehearsal (M7 and M8). `start` is the evidence of how the runner was started. */
 export function checkLines(lines, journal, start, log) {
   for (const line of lines) {
@@ -627,6 +641,7 @@ const CHECKS = {
       if (script === 'rehearsal') {
         checkWhole(lines, harness.log);
         checkLongRun(lines, harness.log);
+        checkSamples(lines, harness.log);
       }
     });
     return results;
