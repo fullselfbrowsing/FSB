@@ -372,6 +372,14 @@ async function endedSeries(id, send, heard) {
   }
 }
 
+/** The answer to a survival behind the fixture when this happens in the middle of it. */
+async function survivalWith(happens, send, heard) {
+  const survival = send('background_survival', { seconds: 30 });
+  await until(() => heard.some((message) => message.id === survival.id), 'the first sample behind the fixture');
+  happens();
+  return until(() => heard.find((message) => message.id === survival.id && message.cmd === survival.cmd), 'the end of a survival behind the fixture');
+}
+
 /** Brings a message in, whose banner then hangs over the app in front for some seconds. */
 function pushMessage(id) {
   const message = join(scratch, 'spike-message.json');
@@ -391,8 +399,9 @@ async function seriesUnderBanners(id, send, heard) {
 
 /**
  * What no script can ask for: a connection that dies without a word, also under the answer to `stop`, a harness that
- * closes it, a port where nobody listens, a fixture that is ended in the middle of a series, the banner of a message and
- * the prompt of another app over the fixture, and a line of the runner's own file that was cut short.
+ * closes it, a port where nobody listens, a fixture that is ended in the middle of a series or of a survival behind it,
+ * another app, the banner of a message and the prompt of another app over the fixture, and a line of the runner's own file
+ * that was cut short.
  */
 async function tryFaults(id, port) {
   const heard = [];
@@ -438,6 +447,12 @@ async function tryFaults(id, port) {
 
     const { status, detail, value } = await endedSeries(id, send, heard);
     expect(detail === 'interrupted', `the fixture was ended in the middle of a series, which says ${status} ${detail ?? ''} ${JSON.stringify(value)}`);
+
+    const disturbed = { 'the fixture was ended': () => simctl('terminate', id, APP_ID), 'Settings was opened over the fixture': () => simctl('launch', id, APPLE_APPS.settings) };
+    for (const [what, happens] of Object.entries(disturbed)) {
+      const end = await survivalWith(happens, send, heard);
+      expect(end.detail === 'interrupted', `${what}, and background_survival says ${end.status} ${end.detail ?? ''} ${JSON.stringify(end.value)}`);
+    }
 
     const held = await seriesUnderBanners(id, send, heard);
     expect(!shortfallOf(held), `messages came in during a series of long presses, which ${shortfallOf(held)}`);

@@ -304,18 +304,21 @@ extension Commander {
     func backgroundSurvival(seconds: Int, _ sampler: Sampler) async throws -> Answer {
         try await show("tap")
         let isBehind = { UIApplication.shared.applicationState == .background }
+        // With the fixture ended or another app over it, the runner lives behind something else than it says.
+        let isBehindFixture = { isBehind() && self.fixture.state == .runningForeground }
         guard await until(seconds: 5, { isBehind() && Background.seconds != nil }) else { throw Answer.failed("not_in_background") }
         let began = ContinuousClock.now
         let end = began + .seconds(seconds)
         var (samples, last, gap) = (0, began, Duration.zero)
         while ContinuousClock.now < end {
             try await checkStop()
-            guard isBehind() else { throw Answer.failed("interrupted") }
+            guard isBehindFixture() else { throw Answer.failed("interrupted") }
             await sampler.send(.alive_sample, aliveSample())
             samples += 1
             (last, gap) = (.now, max(gap, .now - last))
             try await Task.sleep(until: min(end, last + .seconds(5)), clock: .continuous)
         }
+        guard isBehindFixture() else { throw Answer.failed("interrupted") }
         let found: [String: Value] = [
             "samples": Value(samples), "max_gap_ms": Value(milliseconds(max(gap, .now - last))), "background_for_s": Value(Background.seconds),
         ]
