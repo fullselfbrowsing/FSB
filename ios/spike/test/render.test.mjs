@@ -584,7 +584,7 @@ test('the session lifetime is Not checked from no line, from a simulator, from a
   assert.equal(lifetime([withCable(cycles())]), 'Not checked');
   assert.equal(lifetime([withCable(step('cycle_4'))]), 'Not checked');
   assert.equal(lifetime([step('cycle_1'), cycles({}, { status: 'error', detail: 'stopped' })]), 'Not checked', 'the harness asked for the end');
-  assert.equal(lifetime([cycles({ times: 5, survived: 5, reads_after: 5 })]), 'Not checked', 'five of five are too few to tell');
+  for (const times of [5, 9]) assert.equal(lifetime([cycles({ times, survived: times, reads_after: times })]), 'Not checked', `${times} of ${times} are too few to tell`);
   assert.equal(lifetime([step('armed'), step('fired')]), 'Not checked', 'the steps of another command');
 });
 

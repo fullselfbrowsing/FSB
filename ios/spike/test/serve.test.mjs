@@ -977,6 +977,13 @@ test('the runner has the closed lists of S10, S11 and S17 as rows.mjs has them',
   }
 });
 
+test('the runner says opened when a notification itself was tapped, and dismissed when it was cleared', () => {
+  // No rehearsal comes here, because it answers each notification by one of its two actions.
+  const source = readFileSync(join(spike, 'Runner', 'Notes.swift'), 'utf8');
+  assert.match(source, /\n +case UNNotificationDefaultActionIdentifier: self = \.opened\n/);
+  assert.match(source, /\n +case UNNotificationDismissActionIdentifier: self = \.dismissed\n/);
+});
+
 test('the runner takes the counts and the row of the plan when a command names none', () => {
   const source = readFileSync(join(spike, 'Runner', 'Commands.swift'), 'utf8');
   const [, table] = source.split('static let arguments: [CommandName: [String: Rule]] = [');
