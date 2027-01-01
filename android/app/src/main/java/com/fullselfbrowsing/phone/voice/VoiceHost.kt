@@ -78,6 +78,12 @@ internal class VoiceHost(
     private val locked: LockedEar?,
     private val tell: (Heard) -> Unit,
 ) {
+    /** The end of a sentence, all that the next one has to know of it. */
+    private class End {
+        /** The sentence was written down to its very end. */
+        var written = false
+    }
+
     private class Sentence(
         val n: Int, var frames: MutableList<FloatArray>, onset: Int,
         /** How long nobody whom the user wants heard had spoken as it began. */
@@ -94,6 +100,10 @@ internal class VoiceHost(
          * what is left could say something else, without a "but don't send it" at its end.
          */
         var unsure = false
+        val end = End()
+        /** Of the sentence before, where this one begins with the last [shared] samples of it ([finishUnder]). */
+        var follows: End? = null
+        var shared = 0
         /** What the lock made of it: of the last part that was heard, or of the first where none was. */
         var verdict: Verdict? = null
         val pieces = mutableListOf<String>()
@@ -132,6 +142,9 @@ internal class VoiceHost(
     private val before = ArrayDeque<FloatArray>()
     /** How many frames [before] may still hold beyond [VoiceLimits.PREROLL_MS], since somebody else was speaking. */
     private var spare = 0
+    /** How many of the first of [before] are also in the sentence before, whose end is [under]. */
+    private var shared = 0
+    private var under: End? = null
     private val tail = Turns()
     private var onset = 0
     private var count = 0
@@ -180,7 +193,10 @@ internal class VoiceHost(
 
     private fun waiting(frame: FloatArray, heard: FrameHeard) {
         before += frame
-        while (before.size > VoiceLimits.PREROLL_MS / FRAME_MS + spare) before.removeFirst()
+        while (before.size > VoiceLimits.PREROLL_MS / FRAME_MS + spare) {
+            before.removeFirst()
+            shared = max(0, shared - 1)
+        }
         spare = max(0, spare - 1)
         onset = if (heard.pitched) onset + FRAME_MS else max(0, onset - FRAME_MS)
         quietMs += FRAME_MS
@@ -199,9 +215,14 @@ internal class VoiceHost(
         count += 1
         // After a sentence that somebody else talked over, more is held than what comes before a voice, and that is voice too.
         val leadMs = min(before.size * FRAME_MS, VoiceLimits.PREROLL_MS)
-        sentence = Sentence(count, before.toMutableList(), onset, quietMs).also { it.ear = locked?.begin(count, it.frames, leadMs) }
+        sentence = Sentence(count, before.toMutableList(), onset, quietMs).also {
+            it.ear = locked?.begin(count, it.frames, leadMs)
+            it.follows = under.takeIf { shared > 0 }
+            it.shared = shared * FRAME_SAMPLES
+        }
         before.clear()
         spare = 0
+        shared = 0
         onset = 0
         tell(Heard.Speech(true, count))
     }
@@ -350,9 +371,10 @@ internal class VoiceHost(
         sentence.heard = ""
         sentence.agreement = Agreement()
         val closed = sentence.ear?.run { if (last) last(clip.size) else next(clip.size, sentence.frames) }
-        fun settled(settled: Settled, stopOnly: Boolean = false) {
+        fun settled(settled: Settled, stopOnly: Boolean = false, toEnd: Boolean = false) {
             sentence.pieces[place] = settled.text
             if (!last) return
+            sentence.end.written = toEnd && settled.text.isNotEmpty() && settled.failed == null
             val reply = settled.reply
             tell(Heard.Final(sentence.n, sentence.soFar(), settled.failed,
                 sound.copy(noSpeech = reply?.noSpeech, logprob = reply?.logprob, language = reply?.language, dropped = settled.dropped,
@@ -361,12 +383,16 @@ internal class VoiceHost(
             if (failures >= VoiceLimits.FAILURES) end("failing", settled.failed)
         }
         fun write(verdict: Verdict?, done: () -> Unit) {
-            val mine = clip.only(verdict?.keep)
+            val keep = verdict?.keep
+            // If the one before was heard to its end after all, what both of them hold is not written down twice.
+            val twice = place == 0 && sentence.follows?.written == true
+            val mine = clip.only(if (twice) (keep ?: listOf(clip.indices)).past(sentence.shared) else keep)
             val part = if (mine.size == clip.size) voice else voice.copy(seconds = voice.seconds * mine.size / clip.size)
-            settle(heard, mine, part, again = true) {
-                settled(it, stopOnly = verdict?.heed == Heed.SHORT)
+            fun written(words: Settled) {
+                settled(words, stopOnly = verdict?.heed == Heed.SHORT, toEnd = keep == null || keep.last().last == clip.lastIndex)
                 done()
             }
+            if (mine.isEmpty()) written(Settled("")) else settle(heard, mine, part, again = true, ::written)
         }
         tail.add { done ->
             if (over) return@add done()
@@ -428,14 +454,18 @@ internal class VoiceHost(
     /**
      * Ends a sentence that somebody else talks over, [judged] samples into the piece at hand: up to there it is known who
      * spoke. The user may just have begun the next one, so the last of the sound is kept for it, and what is not judged
-     * yet is that one's alone.
+     * yet is that one's alone. The rest of what is kept is in both, and is cut out of this one, unless the voice it is
+     * compared with is taken back.
      */
     private fun finishUnder(done: Sentence, judged: Int) {
         val frames = done.frames.takeLast(LockLimits.PIECE / FRAME_SAMPLES)
+        val unjudged = done.frames.size - judged / FRAME_SAMPLES
         done.frames.subList(judged / FRAME_SAMPLES, done.frames.size).clear()
         done.silentMs = 0
         finish(done)
         before += frames
+        shared = max(0, frames.size - unjudged)
+        under = done.end
         spare = max(0, before.size - VoiceLimits.PREROLL_MS / FRAME_MS)
     }
 
@@ -462,6 +492,9 @@ internal class VoiceHost(
             }
             return some
         }
+
+        /** What of these ranges comes after the first [from] samples. */
+        private fun List<IntRange>.past(from: Int) = mapNotNull { (max(it.first, from)..it.last).takeUnless(IntRange::isEmpty) }
 
         private fun joined(frames: List<FloatArray>): FloatArray {
             val all = FloatArray(frames.sumOf { it.size })

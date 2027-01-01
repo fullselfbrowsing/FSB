@@ -177,6 +177,8 @@
     return join(ranges.map(([from, to]) => samples.subarray(from, to)));
   }
   const lengthOf = (ranges) => (ranges || []).reduce((sum, [from, to]) => sum + to - from, 0);
+  // What of `ranges`, or of all `length` samples without any, comes after the first `from` samples.
+  const past = (ranges, from, length) => (ranges || [[0, length]]).map(([a, b]) => [Math.max(a, from), b]).filter(([a, b]) => b > a);
 
   const hundredths = (value) => Math.round(value * 100) / 100;
   const PASSING = ['timeout', 'network', 'unavailable'];
@@ -325,11 +327,15 @@
         // was heard; whether of a part of it nobody can say whose it was, which drops all of it: what is left could say
         // something else, without a "but don't send it" at its end; and what the lock made of it, for the log.
         ear, sent: 0, known: false, unsure: false, heed: '', quietMs: s.quietMs,
+        // Whether it was written down to its very end; and the same of the sentence before, where this one begins with the
+        // last `shared` samples of that (see endUnder).
+        end: { written: false }, follows: s.shared ? s.under : null, shared: s.shared * frames[0].length,
         ms: s.onset, loudMs: s.onset, loudSinceMs: 0, pitchedMs: s.onset, voicedMs: s.onset,
         sinceMs: 0, peak: 0, agreement: T.createAgreement(), call: null
       };
       s.before = [];
       s.spare = 0;
+      s.shared = 0;
       s.onset = 0;
       tellSpeech(s);
     }
@@ -437,12 +443,16 @@
         if (s !== session) return;
         let done = { text: '', scores: { dropped: 'other_voice' } };
         if (told) {
-          const mine = only(samples, told.keep);
-          done = await settle(s, heard, mine, mine.length === samples.length ? clip : Object.assign({}, clip, { seconds: clip.seconds * mine.length / samples.length }));
+          // If the one before was heard to its end after all, what both of them hold is not written down twice.
+          const twice = place === 0 && sentence.follows && sentence.follows.written;
+          const mine = only(samples, twice ? past(told.keep, sentence.shared, samples.length) : told.keep);
+          const voice = mine.length === samples.length ? clip : Object.assign({}, clip, { seconds: clip.seconds * mine.length / samples.length });
+          done = mine.length ? await settle(s, heard, mine, voice) : { text: '', scores: {} };
           if (!done) return;
         } else if (sentence.known && !sentence.unsure) done.scores = {};   // somebody else only talked on
         sentence.pieces[place] = done.text;
         if (!last) return;
+        sentence.end.written = !!told && !!done.text && !done.failed && (!told.keep || told.keep[told.keep.length - 1][1] === samples.length);
         sayFinal(s, Object.assign({ n: sentence.n, text: soFar(sentence), sound: Object.assign(sound, done.scores, heedOf(sentence)) },
           done.failed ? { failed: done.failed } : {}, told && told.heed === 'short' ? { stopOnly: true } : {}));
         if (s.failures >= LIMITS.failures) close(s, 'failing', done.failed);
@@ -502,16 +512,21 @@
      * Ends a sentence that somebody else talks over, `judged` samples into the
      * piece at hand: up to there it is known who spoke. The user may just have
      * begun the next one, so the last of the sound is kept for it, and what is not
-     * judged yet is that one's alone.
+     * judged yet is that one's alone. The rest of what is kept is in both, and is
+     * cut out of this one, unless the voice it is compared with is taken back.
      */
     function endUnder(s, judged) {
-      const { frames } = s.sentence;
+      const done = s.sentence;
+      const { frames } = done;
       const length = frames[0].length;
       const kept = frames.slice(-deps.lock.piece / length);
-      frames.length = Math.floor(judged / length);
-      s.sentence.silentMs = 0;
+      const unjudged = frames.length - Math.floor(judged / length);
+      frames.length -= unjudged;
+      done.silentMs = 0;
       end(s);
       s.before = s.before.concat(kept);
+      s.shared = Math.max(0, kept.length - unjudged);
+      s.under = done.end;
       s.spare = Math.max(0, s.before.length - LIMITS.prerollMs / FRAME_MS);
     }
 
@@ -526,7 +541,10 @@
       const sentence = s.sentence;
       if (!sentence) {
         s.before.push(frame);
-        while (s.before.length > LIMITS.prerollMs / FRAME_MS + s.spare) s.before.shift();
+        while (s.before.length > LIMITS.prerollMs / FRAME_MS + s.spare) {
+          s.before.shift();
+          s.shared = Math.max(0, s.shared - 1);
+        }
         s.spare = Math.max(0, s.spare - 1);
         s.onset = pitched ? s.onset + FRAME_MS : Math.max(0, s.onset - FRAME_MS);
         s.quietMs += FRAME_MS;
@@ -640,7 +658,10 @@
         detector: createDetector(), mic: null, recognition: null, stop: new AbortController(), timer: null, closing: false, why: '',
         before: [], onset: 0, count: 0, sentence: null, tail: Promise.resolve(), failures: 0, openMs: 0, quietMs: 0,
         room: 0, sound: silence(), noise: silence(), gapMs: 0, used: nothingUsed(),
-        ear: null, speaker: null, to: 'everyone', saved: null, working: false, unsorted: new Map(), unknown: false, spare: 0
+        ear: null, speaker: null, to: 'everyone', saved: null, working: false, unsorted: new Map(), unknown: false,
+        // Of `before`: how many frames it may hold beyond the usual, and how many of its first are also in the sentence
+        // before, whose end is `under`.
+        spare: 0, shared: 0, under: null
       };
       try {
         // Before anything is waited for, so that a newer choice, which may come any moment, is not undone. The speaker

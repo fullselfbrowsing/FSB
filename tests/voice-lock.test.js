@@ -434,6 +434,95 @@ test('nor whoever has spoken by then', async () => {
   }
 });
 
+/** Of what was written down at the end of a sentence, how much is the user's, in ms. What is in two sentences counts twice. */
+const written = (w) => w.done.reduce((sum, clip) => sum + msOf(clip, 0), 0);
+/** A video has said something, which is sorted `ms` later and ignored. It talks on for `video` ms, and the user after it. */
+async function into(ms, video, user, delay = 0) {
+  const w = await talking();
+  w.sorts = (n) => { if (n === 1) w.clock.set(() => w.tell('sorted', { n, ignored: true }), ms); };
+  await w.say(STRANGER, 1500);
+  w.done.length = 0;
+  w.delay = delay;
+  await w.play(STRANGER, video);
+  await w.play(VOICE, user);
+  return w;
+}
+
+test("what was cut out of a video's sentence is heard once that voice is taken back", async () => {
+  for (const ms of [500, 2500, 3500, 4500, 6000]) {
+    const w = await into(ms, 1500, 1500);
+    await w.play(ROOM, 7000);
+    equal([w.finals().length, heed(w.finals().at(-1)), written(w)], [2, 'learning', 1500], `sorted after ${ms} ms`);
+  }
+});
+
+test('a command that ended such a sentence is in both of them, and is written down once', async () => {
+  for (const delay of [0, 400]) {
+    for (const video of [1500, 2000]) {
+      for (const user of [3100, 4000, 6000]) {
+        const w = await into(6000, video, user, delay);
+        await w.play(ROOM, 9000);
+        equal([w.finals().map(heed), written(w)], [['learning', 'learning', 'learning'], user], `${delay} ${video} ${user}`);
+      }
+    }
+  }
+});
+
+test('nor is anything missing when the command goes on past the cut', async () => {
+  const w = await into(6000, 1500, 4000);
+  await w.talk(VOICE, CUT_MS + 4000);
+  await w.play(ROOM, 900);
+  equal([w.finals().length, parts(w.finals().at(-1)), written(w)], [3, 2, 4000 + (CUT_MS + 4000) * 4 / 5]);
+});
+
+test('whoever stops as it ends loses nothing that was judged', async () => {
+  for (const delay of [0, 400]) {
+    const w = await into(6000, 2000, 2260, delay);
+    await w.play(ROOM, 9000);
+    equal(w.finals().filter((final) => final.text).map(heed), ['learning', 'learning'], 'no words came after it');
+    within(written(w), 2200, 2260, `${delay}: of 2260 ms`);
+  }
+});
+
+test('what is said after a pause is not taken for the end of the sentence before', async () => {
+  for (const delay of [0, 400]) {
+    for (const pause of [300, 700, 1000, 3000]) {
+      const w = await into(7500, 2000, 2260, delay);
+      await w.play(ROOM, pause);
+      await w.play(VOICE, 2000);
+      await w.play(ROOM, 9000);
+      equal(w.finals().filter((final) => final.text).map(heed), ['learning', 'learning', 'learning'], `${delay} ${pause}`);
+      within(written(w), 4200, 4260, `${delay}: after ${pause} ms, of 4260 ms`);
+    }
+  }
+});
+
+test('what nobody could write down the first time is in the next sentence', async () => {
+  for (const reply of ['', { ok: false, reason: 'bad_reply' }]) {
+    const w = await into(6000, 1500, 4000);
+    const { says } = w;
+    w.says = (clip) => (w.done.length === 1 ? reply : says(clip));
+    await w.play(ROOM, 9000);
+    equal(w.finals().length, 3);
+    assert.ok(msOf(w.done[0], 0) + msOf(w.done.at(-1), 0) >= 4000 + 1000, `${w.done.map((clip) => msOf(clip, 0))}`);
+  }
+});
+
+test('a sentence with a cut waits for the one before it too, and keeps the cut if that one counted', async () => {
+  for (const sorted of [true, false]) {
+    const w = await talking();
+    w.sorts = () => {};
+    await w.say(VOICE, 1000);
+    await w.talk(VOICE, 3000);
+    await w.talk(STRANGER, 4000);
+    assert.strictEqual(w.finals().length, 1, 'nobody says yet whose voice it knows');
+    if (sorted) { await w.sorted(1, false); await w.play(ROOM, 40); } else await w.play(ROOM, 5000);
+    const user = w.finals()[1];
+    equal([user.n, heed(user)], [2, 'heard'], `${sorted}`);
+    assert.ok(msOf(w.done[1], 0) >= 2300 && msOf(w.done[1], 1) <= 1100, `the user's alone: ${[0, 1].map((one) => msOf(w.done[1], one))}`);
+  }
+});
+
 test('somebody else is ignored as soon as the first command is sorted, and a later one at once', async () => {
   const w = await talking();
   w.sorts = () => {};
@@ -649,6 +738,21 @@ test("who begins before the video's sentence is over is heard from the first wor
   assert.ok(msOf(w.calls.at(-1), 0) >= 2240, `${msOf(w.calls.at(-1), 0)}`);
 });
 
+test('so is who begins just before it is, and is cut out of it', async () => {
+  const first = await learnt();
+  await first.talk(VOICE, 3000);
+  let ends = 0;
+  while (!first.finals().length) { await first.play(STRANGER, 20); ends += 20; }
+  const w = await learnt();
+  await w.talk(VOICE, 3000);
+  await w.play(STRANGER, ends - 200);
+  await w.play(VOICE, 200);
+  equal(w.finals().map(heed), ['heard'], 'it ends where it did');
+  await w.play(VOICE, 1800);
+  await w.play(ROOM, 900);
+  assert.strictEqual(msOf(w.done.at(-1), 0), 2000);
+});
+
 test('words that showed for a moment are not what an ignored sentence says', async () => {
   const w = await learnt();
   w.likes((piece) => (piece === 0 ? 0.36 : 0.22));
@@ -769,6 +873,33 @@ test("a long sentence of the user's stays one", async () => {
   assert.strictEqual(w.finals().length, 1);
   assert.strictEqual(parts(final), 2, 'both parts');
   assert.strictEqual(heed(final), 'heard');
+});
+
+/** The user has said one short command, and is half alike to it from then on. */
+async function halfAlike() {
+  const w = await talking();
+  await w.say(VOICE, 1500);
+  for (const list of [w.sent, w.calls, w.done]) list.length = 0;
+  w.likes(() => 0.28);
+  return w;
+}
+
+test('nor is one cut in two whose voice is little known and only half alike', async () => {
+  // At its end it is heard, so at the cut it is not nobody's.
+  const w = await halfAlike();
+  const final = await w.say(VOICE, CUT_MS + 14000);
+  equal([w.finals().length, heed(final), parts(final)], [1, 'heard', 2]);
+  assert.strictEqual(written(w), (CUT_MS + 14000) * 4 / 5, 'each word once');
+});
+
+test('a video after that does not hold it back', async () => {
+  const w = await halfAlike();
+  await w.talk(VOICE, CUT_MS + 1000);
+  w.likes(() => 0.05);
+  let waited = 0;
+  while (!w.finals().length && waited < 10000) { await w.talk(STRANGER, 500); waited += 500; }
+  assert.ok(waited <= 4000, `${waited}`);
+  equal(w.finals().map(heed), ['heard']);
 });
 
 test('a video after a long sentence does not hold it back', async () => {

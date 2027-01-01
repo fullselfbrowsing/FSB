@@ -415,11 +415,13 @@
           return short && working() ? { heed: 'short', score, keep: null } : { heed: 'other', score, keep: [] };
         }
 
+        // The voice was heard from beginning to end, with nobody else cut out.
+        const whole = ({ heed, keep }) => heed === 'heard' && keep.length === 1 && keep[0][0] === 0 && keep[0][1] === samples;
+
         function decide(told, then) {
           if (told.heed === 'unsure') unsure = true;
           // Where somebody else was cut out, the pieces beside that hold both voices, and would teach both.
-          const whole = told.keep && told.keep.length === 1 && told.keep[0][0] === 0 && told.keep[0][1] === samples;
-          if (told.heed === 'learning' || (told.heed === 'heard' && whole)) {
+          if (told.heed === 'learning' || whole(told)) {
             taught.push(...done.prints());
             taughtMs += samples / PER_MS;
           }
@@ -434,8 +436,9 @@
           done.settled(at, () => {
             const told = judgement();
             if (closed) { then(told); return; }
-            const against = !mine && samples > 0 && (told.heed === 'other' || told.heed === 'short');
-            // All it was compared with may be a video's, which is taken back in a moment, and this the user's command.
+            const against = !mine && samples > 0 && (told.heed === 'other' || told.heed === 'short' || (told.heed === 'heard' && !whole(told)));
+            // All it was compared with may be a video's, which is taken back in a moment, and this the user's command,
+            // or what was cut out of it.
             if (against && lock.unsure()) park(() => decide(off || !done.voice() ? judgement() : told, then));
             else decide(told, then);
           });
@@ -505,6 +508,8 @@
             // Its first pieces tell less than all of it will. With a lower bar the words of many another would show for a moment.
             const now = judge(against.print, ready, lead.length, self.judgedTo, Math.max(LIMITS.clear, bar(against, false)), against.saved);
             self.judged = now;
+            // At its end it has that bar all the same, so somebody who is heard then is not nobody now.
+            self.heard = now.keep.length > 0 || judge(against.print, ready, lead.length, self.judgedTo, bar(against, false), against.saved).keep.length > 0;
             self.passed = self.quiet() ? now.keep.map(([from, to]) => [from, Math.min(to, now.clearTo)]).filter(([from, to]) => to > from) : now.keep;
             if (self === part) judged();
           }
@@ -515,6 +520,7 @@
           frames, lead, voice, failed,
           judged: null,        // what the answers so far make of it
           judgedTo: 0,
+          heard: false,        // something of it would be heard if it ended there
           passed: [],          // what of it shows while it is being spoken: not somebody half alike who talks on
           // Whom the lock knows has not spoken for a piece of it.
           quiet: () => !!self.judged && self.judgedTo - self.judged.clearTo >= LIMITS.piece,
@@ -577,7 +583,7 @@
         /** How far the part at hand is judged, in samples. */
         judgedTo: () => (blind() ? part.frames.length * FRAME : part.judgedTo),
         /** Nobody the lock knows has spoken in the part at hand. */
-        nobody: () => acts() && (blind() || (!!part.judged && !part.judged.keep.length)),
+        nobody: () => acts() && (blind() || (!!part.judged && !part.heard)),
         /** The user has spoken, and somebody else talks on. */
         over: () => acts() && !!part.judged && part.judged.strangeEnd && (known || part.judged.keep.length > 0),
 
@@ -591,7 +597,7 @@
         next(samples, frames) {
           const done = part;
           const over = close(done, samples, false);
-          known = known || !acts() || done.passed.length > 0;
+          known = known || !acts() || done.heard;
           part = createPart(frames, done.end(samples));
           return over;
         },

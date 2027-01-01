@@ -167,7 +167,7 @@ internal class LockedEar(
         val judgedTo: Int get() = if (blind) part.frames.size * FRAME_SAMPLES else part.judgedTo
 
         /** Nobody the lock knows has spoken in the part at hand. */
-        val nobody: Boolean get() = acts && (blind || part.judged?.keep?.isEmpty() == true)
+        val nobody: Boolean get() = acts && (blind || part.judged != null && !part.heard)
 
         /** Only the saved voice is to be heard, and whether it spoke is not known of any part so far: all of it is dropped. */
         private val blind: Boolean get() = mine && !known && (owner == null || part.failed) && part.judged?.keep.isNullOrEmpty()
@@ -209,7 +209,7 @@ internal class LockedEar(
         /** The part at hand is over after [samples], and [frames] will hold the next. The verdict on it is asked for in its turn. */
         fun next(samples: Int, frames: List<FloatArray>): Closed {
             val done = Closed(part, samples, last = false)
-            known = known || !acts || passed.isNotEmpty()
+            known = known || !acts || part.heard
             part = Part(frames, part.end(samples))
             return done
         }
@@ -238,16 +238,20 @@ internal class LockedEar(
             fun verdict(done: (Verdict) -> Unit) = part.settled(at) {
                 val told = judge()
                 if (closed) return@settled done(told)
-                val against = !mine && samples > 0 && (told.heed == Heed.OTHER || told.heed == Heed.SHORT)
-                // All it was compared with may be a television's, which is taken back in a moment, and this the user's command.
+                val against = !mine && samples > 0 && (told.heed == Heed.OTHER || told.heed == Heed.SHORT || told.heed == Heed.HEARD && !whole(told))
+                // All it was compared with may be a television's, which is taken back in a moment, and this the user's command,
+                // or what was cut out of it.
                 if (against && lock.unsure) parked = { decide(if (off || part.voice == null) judge() else told, done) }
                 else decide(told, done)
             }
 
+            /** The voice was heard from beginning to end, with nobody else cut out. */
+            private fun whole(told: Verdict) = told.heed == Heed.HEARD && told.keep == listOf(0 until samples)
+
             private fun decide(told: Verdict, done: (Verdict) -> Unit) {
                 if (told.heed == Heed.UNSURE) unsure = true
                 // Where somebody else was cut out, the pieces beside that hold both voices, and would teach both.
-                if (told.heed == Heed.LEARNING || told.heed == Heed.HEARD && told.keep == listOf(0 until samples)) {
+                if (told.heed == Heed.LEARNING || whole(told)) {
                     taught += part.prints()
                     taughtMs += samples / (SAMPLE_RATE / 1000)
                 }
@@ -303,6 +307,9 @@ internal class LockedEar(
             var judged: Judged? = null
                 private set
             var judgedTo = 0
+                private set
+            /** Something of it would be heard if it ended there. */
+            var heard = false
                 private set
             /** What of it shows while it is being spoken: not somebody half alike who talks on. */
             var passed: List<IntRange> = emptyList()
@@ -363,8 +370,11 @@ internal class LockedEar(
                 if (voice != null && ready.isNotEmpty() && ready.last().to > 0) {
                     judgedTo = ready.last().to
                     // Its first pieces tell less than all of it will. With a lower bar the words of many another would show for a moment.
-                    val told = VoiceLock.judge(voice.print, ready.map(Asked::piece), lead.size, judgedTo, maxOf(LockLimits.CLEAR, voice.bar(false)), voice.saved)
+                    fun judge(bar: Double) = VoiceLock.judge(voice.print, ready.map(Asked::piece), lead.size, judgedTo, bar, voice.saved)
+                    val told = judge(maxOf(LockLimits.CLEAR, voice.bar(false)))
                     judged = told
+                    // At its end it has that bar all the same, so somebody who is heard then is not nobody now.
+                    heard = told.keep.isNotEmpty() || judge(voice.bar(false)).keep.isNotEmpty()
                     passed = if (quiet) told.keep.mapNotNull { (it.first..minOf(it.last, told.clearTo - 1)).takeUnless(IntRange::isEmpty) } else told.keep
                     if (this === part) judged()
                 }

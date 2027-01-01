@@ -30,7 +30,7 @@ class LockedEarTest {
 
     private class Asked(val clip: FloatArray, private val answer: (Transcript) -> Unit) : Pending {
         override fun cancel() = Unit
-        fun say(text: String) = answer(Transcript.Said(text))
+        fun say(said: Transcript) = answer(said)
     }
 
     private class Rig {
@@ -66,6 +66,8 @@ class LockedEarTest {
         var aside = false
         /** What is said is not meant for FSB. */
         var ignored = false
+        /** What is written down of a clip. */
+        var says: (FloatArray) -> Transcript = { Transcript.Said(if (it.isEmpty()) "" else "Words of ${it.size / FRAME_SAMPLES} frames") }
         /** Gets the sentences in place of the lock, to sort them later. */
         var sorts: ((Int) -> Unit)? = null
         var at = 0L
@@ -92,7 +94,7 @@ class LockedEarTest {
                 override fun failed() { failed += 1 }
             })
 
-        val host = VoiceHost(emptyList(), { clip, ms, answer -> Asked(clip, answer).also { calls += it; if (ms == Transcription.FINAL_TIMEOUT_MS) done += clip; it.say(if (clip.isEmpty()) "" else "Words of ${clip.size / FRAME_SAMPLES} frames") } }, { at }, ear) {
+        val host = VoiceHost(emptyList(), { clip, ms, answer -> Asked(clip, answer).also { calls += it; if (ms == Transcription.FINAL_TIMEOUT_MS) done += clip; it.say(says(clip)) } }, { at }, ear) {
             told += it
             if (it is Heard.Final) sorts?.invoke(it.n) ?: ear.sorted(it.n, ignored)
         }
@@ -108,6 +110,23 @@ class LockedEarTest {
         fun say(person: FloatArray, ms: Int): Heard.Final { talk(person, ms); play(ROOM, 900); return finals().last() }
         fun answer(right: Boolean = true) = open.toList().also { open.clear() }.forEach { (piece, done) -> done(if (right) print(piece) else null) }
         fun finals() = told.filterIsInstance<Heard.Final>()
+        /** Of what was written down at the end of a sentence, how much is the user's, in ms. What is in two sentences counts twice. */
+        fun written() = done.sumOf { it.ms(0) }
+        /** A television has said something, which is sorted [ms] later and ignored. It talks on for [tv] ms, and the user after it. */
+        fun into(ms: Long, tv: Int, user: Int, delay: Long = 0) = apply {
+            sorts = { n -> if (n == 1) timers += at + ms to { ear.sorted(n, true) } }
+            say(STRANGER, 1_500)
+            done.clear()
+            this.delay = delay
+            play(STRANGER, tv)
+            play(VOICE, user)
+        }
+        /** The user has said one short command, and is half alike to it from then on. */
+        fun halfAlike() = apply {
+            say(VOICE, 1_500)
+            told.clear(); calls.clear(); done.clear()
+            like = { 0.28 }
+        }
         /** The voice is learnt, and nothing of that counts any more. */
         fun learnt() = apply {
             say(VOICE, 4_000)
@@ -250,6 +269,82 @@ class LockedEarTest {
             assertEquals("$ms $working", Triple(2, Heed.LEARNING, false), Triple(said.n, said.heed, said.stopOnly))
             assertTrue(said.text.isNotEmpty())
         }
+    }
+
+    @Test
+    fun `what was cut out of a television's sentence is heard once that voice is taken back`() {
+        for (ms in listOf(500L, 2_500L, 3_500L, 4_500L, 6_000L)) {
+            val w = Rig().into(ms, 1_500, 1_500)
+            w.play(ROOM, 7_000)
+            assertEquals("sorted after $ms ms", Triple(2, Heed.LEARNING, 1_500), Triple(w.finals().size, w.finals().last().heed, w.written()))
+        }
+    }
+
+    @Test
+    fun `a command that ended such a sentence is in both of them, and is written down once`() {
+        for (delay in listOf(0L, 400L)) for (tv in listOf(1_500, 2_000)) for (user in listOf(3_100, 4_000, 6_000)) {
+            val w = Rig().into(6_000, tv, user, delay)
+            w.play(ROOM, 9_000)
+            assertEquals("$delay $tv $user", List(3) { Heed.LEARNING } to user, w.finals().map { it.heed } to w.written())
+        }
+    }
+
+    @Test
+    fun `nor is anything missing when the command goes on past the cut`() {
+        val w = Rig().into(6_000, 1_500, 4_000)
+        w.talk(VOICE, VoiceLimits.CUT_MS + 4_000)
+        w.play(ROOM, 900)
+        assertEquals(Triple(3, 2, 4_000 + (VoiceLimits.CUT_MS + 4_000) * 4 / 5), Triple(w.finals().size, w.finals().last().parts, w.written()))
+    }
+
+    @Test
+    fun `whoever stops as it ends loses nothing that was judged`() {
+        for (delay in listOf(0L, 400L)) {
+            val w = Rig().into(6_000, 2_000, 2_260, delay)
+            w.play(ROOM, 9_000)
+            assertEquals("no words came after it", List(2) { Heed.LEARNING }, w.finals().filter { it.text.isNotEmpty() }.map { it.heed })
+            assertTrue("$delay: ${w.written()} of 2260 ms", w.written() in 2_200..2_260)
+        }
+    }
+
+    @Test
+    fun `what is said after a pause is not taken for the end of the sentence before`() {
+        for (delay in listOf(0L, 400L)) for (pause in listOf(300, 700, 1_000, 3_000)) {
+            val w = Rig().into(7_500, 2_000, 2_260, delay)
+            w.play(ROOM, pause)
+            w.play(VOICE, 2_000)
+            w.play(ROOM, 9_000)
+            assertEquals("$delay $pause", List(3) { Heed.LEARNING }, w.finals().filter { it.text.isNotEmpty() }.map { it.heed })
+            assertTrue("$delay: after $pause ms, ${w.written()} of 4260 ms", w.written() in 4_200..4_260)
+        }
+    }
+
+    @Test
+    fun `what nobody could write down the first time is in the next sentence`() {
+        for (reply in listOf(Transcript.Said(""), Transcript.Failed("bad_reply"))) {
+            val w = Rig().into(6_000, 1_500, 4_000)
+            val says = w.says
+            w.says = { if (w.done.size == 1) reply else says(it) }
+            w.play(ROOM, 9_000)
+            assertEquals(3, w.finals().size)
+            assertTrue("${w.done.map { it.ms(0) }}", w.done.first().ms(0) + w.done.last().ms(0) >= 4_000 + 1_000)
+        }
+    }
+
+    @Test
+    fun `a sentence with a cut waits for the one before it too, and keeps the cut if that one counted`() {
+        val w = Rig()
+        w.sorts = {}
+        w.say(VOICE, 1_000)
+        w.talk(VOICE, 3_000)
+        w.talk(STRANGER, 4_000)
+        assertEquals("nobody says yet whose voice it knows", 1, w.finals().size)
+        w.ear.sorted(1, false)
+        w.play(ROOM, 40)
+        val user = w.finals()[1]
+        assertEquals(2 to Heed.HEARD, user.n to user.heed)
+        val (mine, theirs) = w.done[1].run { ms(0) to ms(1) }
+        assertTrue("the user's alone: $mine $theirs", mine >= 2_300 && theirs <= 1_100)
     }
 
     @Test
@@ -484,6 +579,22 @@ class LockedEarTest {
     }
 
     @Test
+    fun `so is who begins just before it is, and is cut out of it`() {
+        val first = Rig().learnt()
+        first.talk(VOICE, 3_000)
+        var ends = 0
+        while (first.finals().isEmpty()) { first.play(STRANGER, 20); ends += 20 }
+        val w = Rig().learnt()
+        w.talk(VOICE, 3_000)
+        w.play(STRANGER, ends - 200)
+        w.play(VOICE, 200)
+        assertEquals("it ends where it did", Heed.HEARD, w.finals().single().heed)
+        w.play(VOICE, 1_800)
+        w.play(ROOM, 900)
+        assertEquals(2_000, w.done.last().ms(0))
+    }
+
+    @Test
     fun `words that showed for a moment are not what an ignored sentence says`() {
         val w = Rig().learnt()
         w.like = { if (it == 0) 0.36 else 0.22 }
@@ -617,6 +728,26 @@ class LockedEarTest {
         assertEquals(1, w.finals().size)
         assertEquals("both parts", 2, said.parts)
         assertEquals(Heed.HEARD, said.heed)
+    }
+
+    /** At its end it is heard, so at the cut it is not nobody's. */
+    @Test
+    fun `nor is one cut in two whose voice is little known and only half alike`() {
+        val w = Rig().halfAlike()
+        val said = w.say(VOICE, VoiceLimits.CUT_MS + 14_000)
+        assertEquals(Triple(1, Heed.HEARD, 2), Triple(w.finals().size, said.heed, said.parts))
+        assertEquals("each word once", (VoiceLimits.CUT_MS + 14_000) * 4 / 5, w.written())
+    }
+
+    @Test
+    fun `a television after that does not hold it back`() {
+        val w = Rig().halfAlike()
+        w.talk(VOICE, VoiceLimits.CUT_MS + 1_000)
+        w.like = { 0.05 }
+        var waited = 0
+        while (w.finals().isEmpty() && waited < 10_000) { w.talk(STRANGER, 500); waited += 500 }
+        assertTrue("$waited", waited <= 4_000)
+        assertEquals(Heed.HEARD, w.finals().single().heed)
     }
 
     @Test

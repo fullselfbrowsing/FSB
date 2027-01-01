@@ -1,7 +1,7 @@
 # Phase 15: Voice lock - Context
 
 **Gathered:** 2026-12-30
-**Status:** Both modes built. The first phone test failed (D-17); the next one is open
+**Status:** Both modes built. The first phone test failed (D-17). In the second, on 2026-12-30, both worked on the owner's Galaxy S24 Ultra (`15-HUMAN-UAT.md`). What it did not hold is in `DEVICE-GAP.md`
 **Source:** [issue 250](https://github.com/fullselfbrowsing/FSB/issues/250), the owner's two ideas and three answers of 2026-12-30, and the plan they approved that day. `docs/primary-speaker.md` (PR 251) is the contributor's earlier plan; it is rewritten in stage 2
 
 ## Boundary
@@ -30,7 +30,7 @@ Not in this phase: proof against recordings, a wake word, the browser extension'
 - **D-11 The setting has a prefs file of its own,** written only when somebody chooses. An agent can neither read nor change it, and a later default reaches everyone who never chose.
 - **D-12 What is left after a cut has to reach 0.35.** The approved plan had 0.30 there. Replayed over the 28 meetings with cutting on, 0.30 stopped 77% and 75% of other people's sentences (close and table microphone) and 0.35 stops 79% and 78%, for 2 to 4 more in 100 of the user's talked-over sentences lost.
 - **D-13 A sentence with a cut teaches nothing.** The pieces beside a cut hold both voices. In a test with made-up voices, twelve commands spoken into a television were enough for the lock to take the television for the user. In the 28 meetings the rule changes no number by more than 1 in 100.
-- **D-14 A sentence that is cut off ends where the judging ended.** What came after that belongs to the next sentence alone. With the last 1.5 s in both, a command begun just then was heard twice, first as half a command.
+- **D-14 A sentence that is cut off ends where the judging ended.** What came after that belongs to the next sentence alone. With the last 1.5 s in both, a command begun just then was heard twice, first as half a command. If the voice it was compared with is taken back and all of it is heard after all (D-18), the next sentence leaves out what both hold. It is never the first one that is shortened: whoever stops just then begins no next sentence. What was not judged yet is lost in that case, with a slow model up to 0.9 s.
 - **D-15 Each part of a sentence is judged for itself.** A television's sentence can last for minutes. Whether the phone plays sound, and which voice is known, is asked anew for each part of at most 26 s, and only parts that teach count as learnt.
 
 ### After the first phone test (2026-12-30)
@@ -39,7 +39,7 @@ It did not work: other voices still showed on the pill and were written down. Th
 
 - **D-16 For a voice FSB does not know the pill looks as if nobody spoke** (owner). No words, no notice, no bars, and nothing is written down. The price: once a voice is known, its own bars and words wait until its first 1.5 s are judged too. In a very short command the bars never move, and its words show once it is over. The grey bars and "Didn't recognize that voice" are gone.
 - **D-17 One command is enough.** A sentence with 0.6 s of voice teaches. Until 3 s are learnt the bar is 0.20, as so little of a voice says little. Replayed with first commands of 0.6 to 1.3 s (close / table microphone), the user's sentences are ignored in 4 / 7% and other people's stopped in 74 / 69%; the old rule stopped 62 / 59% there.
-- **D-18 It teaches when it ends, not when it is sorted,** because whoever speaks next must be told from the first one. It is taken back if the sentence comes to nothing: a television's first words, or a noise. Until then a verdict against somebody waits, for they may be the user and the voice the television's. No answer from the model is no reason to take it back.
+- **D-18 It teaches when it ends, not when it is sorted,** because whoever speaks next must be told from the first one. It is taken back if the sentence comes to nothing: a television's first words, or a noise. Until then a verdict against somebody waits, for they may be the user and the voice the television's. So does one that cuts a part out of a sentence: with a slow connection the television's words were heard and the user's, in the same sentence, were cut out. No answer from the model is no reason to take it back.
 - **D-19 A part that began before a voice was known takes it up** once it is, and one whose voice was taken back ignores nobody. Until then it stays the same for the whole part. This replaces the second half of D-15.
 - **D-20 What shows while somebody still speaks has to reach 0.35.** With the final bars 21 in 100 of other people's longer sentences flashed up for a moment and were then ignored; so it is 2 in 100.
 
@@ -51,3 +51,7 @@ It did not work: other voices still showed on the pill and were written down. Th
 - **D-24 Agents are held off FSB's page only while it records** and while the prompt is open. Whoever has just saved their voice tries it from that page, and a spoken task must be able to leave it.
 - **D-25 In Only me each stretch of a sentence has to be alike,** not only the whole of it: two pieces in a row or more, each below 0.40 and together below 0.35, are cut out. Whoever talks straight on after the owner was carried by the owner's score before. Of what others say in the owner's sentences 6 to 7 in 100 seconds are sent with that, and 18 to 19 without. The owner loses a part of 1 more in 100 sentences. Cutting everything below 0.40 would save 1 more second in 100 and cost the owner twice as many holes.
 - **D-26 Choosing Only me ends the sentence that is being heard,** within half a second, and nothing comes of it. What was heard until then does not count as time without the user, or the choice could end voice. A verdict that still waits stands: whoever was ignored a moment before is not let in by it. Every other change of the choice counts from the next sentence on. A television's sentence may have no end, and Settings already says that nobody else is heard.
+
+### After the review of the pull request (2026-12-31)
+
+- **D-27 At the 26 s cut nobody is whoever would not be heard at the end.** That was asked with the bar for what shows (D-20), so a voice between 0.20 and 0.35 was ended there as nobody's and heard all the same: one sentence became two commands, with about a second in both. It is one sentence now, whoever speaks. The price: a television that is half alike and never pauses is one sentence until it pauses, as it is with Everyone.
