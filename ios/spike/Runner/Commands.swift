@@ -123,6 +123,34 @@ enum TypingMethod: String, CaseIterable, Sendable {
     case xctest_text, private_text, paste, key_taps
 }
 
+/// What the runner presses on its own notification.
+enum NotePress: String, CaseIterable, Sendable {
+    case none, allow, decline
+
+    var action: NoteAction? {
+        switch self {
+        case .none: nil
+        case .allow: .allow
+        case .decline: .decline
+        }
+    }
+}
+
+/// Where the phone is when a notification comes (D-23).
+enum Condition: String, CaseIterable, Sendable {
+    case in_hand, other_app, locked, face_down
+}
+
+/// What the system puts on the screen (S17).
+enum Surface: String, CaseIterable, Sendable {
+    case permission_alert, notification_banner, notification_center, share_sheet, control_center, keyboard
+}
+
+/// What the phone says of its lock, and with the first two what `lock_probe` can wait for.
+enum LockState: String, Sendable {
+    case locked, unlocked, unknown
+}
+
 /// The trees that may be read.
 private let readTargets = screens.map { "fixture:\($0)" } + appKeys.map { "app:\($0)" }
 

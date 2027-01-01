@@ -69,24 +69,6 @@ nonisolated final class NoteDelegate: NSObject, UNUserNotificationCenterDelegate
 /// The detail of an answer for which a hold in Notification Center was not enough.
 let viewButton = "by_view_button"
 
-/// What the runner presses on its own notification.
-enum NotePress: String, CaseIterable, Sendable {
-    case none, allow, decline
-
-    var action: NoteAction? {
-        switch self {
-        case .none: nil
-        case .allow: .allow
-        case .decline: .decline
-        }
-    }
-}
-
-/// Where the phone is when a notification comes (D-23).
-enum Condition: String, CaseIterable, Sendable {
-    case in_hand, other_app, locked, face_down
-}
-
 /// The notifications of this process. Their text is fixed, because anybody can read it on a locked phone.
 @MainActor
 final class Notes {

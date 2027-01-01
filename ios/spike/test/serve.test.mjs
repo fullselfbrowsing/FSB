@@ -997,7 +997,8 @@ test('the runner knows the ten apps of rows.mjs by their keys', () => {
 });
 
 test('the runner has the closed lists of S10, S11 and S17 as rows.mjs has them', () => {
-  const lists = [['System.swift', 'Surface', SURFACES], ['System.swift', 'LockSignal', LOCK_SIGNALS], ['Notes.swift', 'Condition', CONDITIONS], ['Notes.swift', 'NotePress', PRESSES]];
+  // Every list of arguments is in Commands.swift, where the test of the sitting scripts reads it. The signals are no argument.
+  const lists = [['Commands.swift', 'Surface', SURFACES], ['Commands.swift', 'Condition', CONDITIONS], ['Commands.swift', 'NotePress', PRESSES], ['System.swift', 'LockSignal', LOCK_SIGNALS]];
   for (const [file, name, wanted] of lists) {
     const source = readFileSync(join(spike, 'Runner', file), 'utf8');
     const [, cases] = new RegExp(`enum ${name}: String, CaseIterable, Sendable \\{\\n    case ([a-z_, ]+)\\n`).exec(source);

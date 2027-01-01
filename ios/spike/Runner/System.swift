@@ -1,11 +1,6 @@
 import XCTest
 import notify
 
-/// What the system puts on the screen (S17).
-enum Surface: String, CaseIterable, Sendable {
-    case permission_alert, notification_banner, notification_center, share_sheet, control_center, keyboard
-}
-
 /// What the fixture can ask iOS for. iOS asks once per install, so each command has a kind of its own.
 private enum Permission: String {
     case camera, microphone, calendar
@@ -456,19 +451,18 @@ extension Commander {
 
 // MARK: - S10
 
-enum LockState: String, Sendable {
-    case locked, unlocked, unknown
-}
-
 /// What tells the runner that the phone is locked, in the order in which it looks. The first two are states that SpringBoard
 /// gives to everybody, and the last is the window over which the lock screen lies. Only the third is published, and it is
-/// said to follow about ten seconds after the lock. An open Notification Center reads as locked by the first and the last.
+/// said to follow about ten seconds after the lock. An open Notification Center reads as locked by the first and the last, so
+/// these two are no proof of a lock.
 enum LockSignal: String, CaseIterable, Sendable {
     case lock_state, blanked_screen, protected_data, cover_sheet
 }
 
 /// What the runner has learned of the signals, which can be there and say nothing.
 struct LockHistory {
+    /// The phone was locked for sure, and since then at least one signal has said so at every reading.
+    var isLocked = false
     /// Those that have said once that the phone was locked.
     var proven: Set<LockSignal> = []
     /// The owner was asked to lock the phone, and no signal said that he had. From then on "unlocked" is not believed.
