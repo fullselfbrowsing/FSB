@@ -127,14 +127,22 @@ export function createFilm(video: HTMLVideoElement, options: FilmOptions): Film 
     if (at) video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
   }
 
-  /* Whether the clip can run to its end without a stop, at the pace it has arrived so far. The browser's own word for
-     that, canplaythrough, comes too early: it takes every second of a clip to weigh the same, and these weigh most
-     where a screen changes. */
+  /* Whether the clip can run from here to its end without a stop, at the pace it has arrived so far. The browser's own
+     word for that, canplaythrough, comes too early: it takes every second of a clip to weigh the same, and these weigh
+     most where a screen changes.
+     A step picked while the clip loads moves it ahead, and from there it arrives as a second piece. The pace is that of
+     all pieces; what is still to come is counted from the end of the piece the clip stands in. */
   function enough(): boolean {
-    const { buffered, duration, playbackRate } = video;
-    const part = buffered.length ? buffered.end(0) / duration : 0;
-    const rest = (win.performance.now() - since) * (1 / part - 1);
-    return rest <= (SHARE * duration * 1000) / playbackRate;
+    const { buffered, currentTime, duration, playbackRate } = video;
+    let arrived = 0;
+    let reach = currentTime;
+    for (let i = 0; i < buffered.length; i += 1) {
+      const [from, to] = [buffered.start(i), buffered.end(i)];
+      arrived += to - from;
+      if (from <= currentTime && currentTime < to) reach = to;
+    }
+    const rest = ((duration - reach) * (win.performance.now() - since)) / arrived;
+    return rest <= (SHARE * (duration - currentTime) * 1000) / playbackRate;
   }
 
   /* A clip that starts on its first few frames stops again and again on a slow connection. It is held only now,

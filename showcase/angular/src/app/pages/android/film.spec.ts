@@ -19,8 +19,11 @@ describe('createFilm', () => {
   const media = (values: { buffered?: unknown; duration?: number; error?: unknown }): void => {
     for (const [name, value] of Object.entries(values)) Object.defineProperty(video, name, { configurable: true, value });
   };
-  /* This share of the clip has arrived. The whole of it runs for ten seconds. */
-  const arrived = (share: number): void => media({ buffered: { length: share ? 1 : 0, end: () => share * 10 } });
+  /* These pieces of the clip have arrived, from and to a second of it. The whole of it runs for ten. */
+  const pieces = (...list: [number, number][]): void =>
+    media({ buffered: { length: list.length, start: (i: number) => list[i][0], end: (i: number) => list[i][1] } });
+  /* This share of the clip has arrived, from its start. */
+  const arrived = (share: number): void => pieces(...(share ? [[0, share * 10] as [number, number]] : []));
 
   function open(options: Partial<FilmOptions> = {}): void {
     film = createFilm(video, { source: () => source, inView: () => inView, waits: () => waits, onPausedChange: paused, onLit: lit, playing: true, ...options });
@@ -121,6 +124,32 @@ describe('createFilm', () => {
       expect([film.started, video.paused]).toEqual([starts, !starts]);
     });
   }
+
+  // A step picked during the wait: the clip stands at its sixth second and arrives from there on. It runs for four more.
+  it('counts from the moment the clip stands at, when that was moved ahead during the wait', async () => {
+    open();
+    await settle();
+    now = 2000;
+    arrived(0.1);
+    says('progress');
+    video.currentTime = 6;
+    film.sync();
+    now = 6000;
+    pieces([0, 1], [6, 7]);
+    says('progress');
+    await settle();
+    expect(film.started).withContext('two seconds of it in six: three more take nine').toBeFalse();
+    now = 9000;
+    pieces([0, 1], [6, 8.5]);
+    says('progress');
+    await settle();
+    expect(film.started).withContext('three and a half in nine: what is left takes longer than the clip runs').toBeFalse();
+    now = 10000;
+    pieces([0, 1], [6, 9]);
+    says('progress');
+    await settle();
+    expect([film.started, video.paused]).withContext('four in ten: the last second takes two and a half').toEqual([true, false]);
+  });
 
   it('shows the still when the clip takes too long, and starts the clip on it later', async () => {
     open();
