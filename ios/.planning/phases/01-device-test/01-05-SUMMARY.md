@@ -58,7 +58,8 @@ key-decisions:
   - "While a banner is on the screen the app under it is the front app. The private call names SpringBoard beside it, and SpringBoard counts only when it is named alone"
   - "session_cycle tries the one call that opens the session while the session is open, and closes nothing when that call raises"
   - "The session lifetime comes from the last try that counts, as every other cell does"
-  - "One lock signal that says locked is enough, all four stand in the line, and unlocked is not believed after the signals missed a lock that the owner was asked for"
+  - "One lock signal that says locked is enough once the lock is proven, by a signal that an open Notification Center does not set or by the press of lock_now. All four stand in the line, and unlocked is not believed after the signals missed a lock that the owner was asked for"
+  - "Under the prompt of another app the runner leaves its own notification as it is, because that prompt can have a button named Decline too"
   - "A timed approval round on a phone that is not as its condition says is an error and no time"
 
 requirements-completed: []
@@ -75,21 +76,21 @@ No phone was contacted, nothing was signed with a team, nothing was installed wi
 
 ## Performance
 
-- **Duration:** about 175 min, from the first scratch file to the last check
+- **Duration:** about 175 min for the three tasks. The fixes after the review came on top (see "What the review found")
 - **Tasks:** 3 of 3
 - **Files:** 2 created, 20 changed, all under `ios/`
 
 ## Checks on this Mac
 
-M7 ran on `7b64d0cc4` and M8 on `7752a81d5`. Between the two only the check of M7 changed, and after them only text and one comment. The others ran on the last commit before this summary.
+All of them ran on `8d305a1f1`, the last change to the code. After it only text changed.
 
 | Check | Result | Time |
 |---|---|---|
 | M1 `node spike/check.mjs` | exit 0 | under 1 s |
-| M2 `node --test spike/test/*.test.mjs` | 299 passed, 0 failed, on this Mac's Node and on Node 20.20.2 | about 85 s |
-| M3, M4, M5, M6 | ok | 5 s together, on top of an earlier build |
-| M7 `checks.mjs m7 --script rehearsal` | ok, 173 lines: 161 `value`, 10 `not_possible_on_simulator`, 2 `no_call_found` | 1,366 s |
-| M8 `checks.mjs m8` | ok | 215 s |
+| M2 `node --test spike/test/*.test.mjs` | 306 passed, 0 failed, on this Mac's Node and on Node 20.20.2 | about 85 s |
+| M3, M4, M5, M6 | ok | 7 s together, on top of an earlier build |
+| M7 `checks.mjs m7 --script rehearsal` | ok, 173 lines: 161 `value`, 10 `not_possible_on_simulator`, 2 `no_call_found` | 1,388 s |
+| M8 `checks.mjs m8` | ok | 218 s |
 | M9 `render.mjs --check` | exit 0 | under 1 s |
 
 A first full rehearsal went through all its steps in 1,379 s and then ended with exit 1, for a fault of the check and not of the runner (see "Auto-fixed issues"). The 19 series of plan 04 landed 20 of 20 again, and `switch_series` was right 50 of 50.
@@ -103,11 +104,11 @@ From the one full rehearsal that passed on the final code. **None of it is evide
 | Command | Answer |
 |---|---|
 | `notify_authorize` | `authorized`, with alerts, banners, the lock screen and the list on |
-| `notify_wait`, Allow | `ALLOW` after 5.6 s, on the main thread, during the XCUITest call |
-| `notify_wait`, Decline | `DECLINE` after 5.3 s, the same |
+| `notify_wait`, Allow | `ALLOW` after 5.5 s, on the main thread, during the XCUITest call |
+| `notify_wait`, Decline | `DECLINE` after 5.4 s, the same, under the same number as the round before |
 | `notify_own_tree` | element type 83, `NotificationShortLookView`, 1 child, 18 nodes, 1 button |
-| `notify_stale` | `ALLOW` after 25.6 s from Notification Center, with the delegate set again before the answer |
-| `notify_timed` `in_hand`, `other_app` | `ALLOW` and `DECLINE` after 5.3 s each, with the fixture and with Settings in front |
+| `notify_stale` | `ALLOW` after 25.4 s from Notification Center, with the delegate set again before the answer |
+| `notify_timed` `in_hand`, `other_app` | `ALLOW` after 5.4 s and `DECLINE` after 5.3 s, with the fixture and with Settings in front |
 | `notify_timed` `locked`, `face_down` | `not_possible_on_simulator` |
 
 **S17**
@@ -116,7 +117,7 @@ From the one full rehearsal that passed on the final code. **None of it is evide
 |---|---|---|---|---|
 | permission_alert | 43 | 4 | SpringBoard | changed it |
 | notification_banner | 18 | 1 | SpringBoard | changed it |
-| notification_center | 283 | 8 | SpringBoard | changed it, by the View button |
+| notification_center | 260 | 7 | SpringBoard | changed it, by the View button |
 | share_sheet | 54 | 0 | the fixture | changed it |
 | control_center | 45 | 3 | SpringBoard | `control_absent` |
 | keyboard | 40 | 2 | the fixture | changed it |
@@ -134,7 +135,7 @@ All thirteen lines have `closed` true.
 3. **A banner made the front app look like two.** The private call names the app and SpringBoard while any banner is on the screen. Before this plan `front_app` gave `several` then, and a switch during a banner could have counted as wrong. S16 is a stop rule. Fixed, with a step of its own in M8.
 4. **The answer to a notification arrives on the main thread, and during the tap that gives it.** The runner was in the background each time.
 5. **In Notification Center a hold brings up nothing on the simulator.** A swipe to the left and its View button do. The line says so with `by_view_button`.
-6. **An open Notification Center looks like a locked phone** to two of the four lock signals.
+6. **An open Notification Center looks like a locked phone** to two of the four lock signals, `lock_state` and `cover_sheet`. So neither of them alone is believed any more.
 7. **The display did not wake by `simulateUserPresent` on the simulator.** One Home press woke it. With planted code, a locked screen could be read: SpringBoard gave 272 nodes, and the fixture behind it 34.
 
 ## Shown by planted code in scratch copies
@@ -147,7 +148,15 @@ The simulator never runs the code of S10 and the end of a session by itself. In 
 | `lock_now` on a locked phone | `error`, `already_locked` |
 | `read_while_locked` and `wake` on an open phone | `error`, `not_locked` |
 | `lock_probe` until `unlocked`, and the phone opened from outside after 4 s | reached after 5.1 s |
+| `lock_now`, and the phone opened from outside after 4 s | locked after 0.46 s, with the three signals of that lock |
 | `lock_probe` until `locked` with nobody locking it, then `read_while_locked` on the Home Screen | `reached` false, then `lock_signal` `unknown` and the reading taken |
+| The same command with Notification Center open at first, closed after 3 s, and the phone locked after 9 s | reached after 10.5 s, and not before |
+| `lock_probe`, `read_while_locked` and `wake` under an open Notification Center | `lock_signal` `unknown`; the same, with the reading taken; `error`, `display_on` |
+| `lock_now` under an open Notification Center | locked after 0.46 s |
+| The sign-in alert over a notification that `surface_read` holds | `error`, `other_alert_open`, and nothing pressed |
+| The fixture ended while its permission prompt is open and `surface_touch` is about to press | `error`, `interrupted` |
+| The first, the second, or every later tap on the flashlight lost | the light as it was; the same; `light_not_as_it_was` |
+| The notification of `notify_stale` gone from Notification Center | `error`, `not_in_list`, with the fixture in front and `lock_signal` `unlocked` |
 | `notify_timed` `in_hand` on a locked phone, and `locked` on an open one | `error`, `condition_not_met`, both times |
 | The session ended 3 s and 45 s into `invalidation_watch` | `fired` true after 3.05 s and 45.07 s, `can_read_after` false, `read_hangs`, and the process ended |
 | `session_cycle` with a call in place of the missing one | three `progress` lines, 3 of 3 |
@@ -169,6 +178,28 @@ M8 on a copy without the fix of finding 3 failed at its new step: `front_app` ga
    - `7752a81d5` (feat): the seven commands, their cells and the session lifetime
    - `7b64d0cc4` (fix): M7 and the camera key
 4. **Docs:** `9c7af903e`, SKELETON.md and AGENTS.md, and `d89f03519`, one comment
+5. **After the review:** the eleven commits under "What the review found"
+
+## What the review found
+
+A review after the plan was complete gave thirteen findings. All of them held. Each was reproduced first, and those of the runner on the simulator with planted code.
+
+| Finding | Commit |
+|---|---|
+| The runner pressed Decline on the prompt of another app that came over its notification, and called the surface closed | `5d92d9098` |
+| An open Notification Center counted as a locked phone in `lock_now`, `read_while_locked`, `wake` and `lock_probe` | `8d305a1f1` |
+| `lock_probe` until `locked` could say reached and unlocked in one line, and so could `lock_now` when the phone was opened again | `8d305a1f1` |
+| A notification posted again under its number got the answer of the earlier one, with a time below zero | `82459a921` |
+| `notify_stale` left Notification Center open after an error | `7b8f2a0fc` |
+| A permission prompt that went with its app was `changed` false | `489238546` |
+| A lost tap left the flashlight on, and nothing said so | `8f3a4f868` |
+| A late answer stood beside "Not checked" for the same part | `dc4e1f9ca` |
+| M7 passed with XCTest's own alert handler never switched on | `a96cefecd` |
+| A rehearsal without one of the surfaces or rounds failed no test | `78dab5cbf` |
+| Two rules that no test held: nine cycles of nine, and a tapped notification | `cadb9ecf7` |
+| Four closed lists stood outside `Commands.swift`, against `rows.mjs` | `0670c8ed6` |
+
+The third row stands for two findings with one cause.
 
 ## Deviations from Plan
 
@@ -179,6 +210,10 @@ M8 on a copy without the fix of finding 3 failed at its new step: `front_app` ga
 3. **The session and the lock.** The `progress` lines, `read_hangs`, the four signals and when `lock_signal` is `unknown`. This touches plans 07, 09 and 12.
 4. **Timeouts.** `wake` needs 120 seconds and `session_cycle` 300. The rule "five times the rehearsal, never under 60" would give both 60, because the rehearsal measures neither. This touches plan 07.
 5. **The minimum counts, M8 and the time of the rehearsal.** They name what this plan added. This touches plans 06 and 07.
+
+6. **The lock after the review.** The sentence "`lock_signal` is `locked` when one of them says so" was wrong, because Notification Center sets two of them. Now the lock has to be proven first. This touches plans 07, 09 and 12.
+7. **S11 and S17 after the review.** `other_alert_open` for a round, a number that is posted again, Notification Center after `notify_stale`, `interrupted` for a surface that went with its app, and `light_not_as_it_was`. This touches plans 07, 09 and 12.
+8. **No time below zero.** A line with one is refused by `results.mjs`. This touches every plan that writes a time.
 
 ### Auto-fixed issues
 
@@ -191,7 +226,7 @@ M8 on a copy without the fix of finding 3 failed at its new step: `front_app` ga
 ### Differences from the text of the plan
 
 - `lock_now` looks for the signal for 20 seconds and not ten. Protected data is said to go about ten seconds after the lock, so ten could have missed the only published signal by a moment.
-- `notify_timed` reads the lock state when the notification is due and holds it as `lock_signal`.
+- `notify_timed` reads the lock state when the notification is due and holds it as `lock_signal`. A round `locked` with `unknown` counts.
 - `fixture_state` also gives `button_top`, and M7 fails when `tapButton` lies above 140 points. It lies at 287.
 - M7 takes back the fixture's permissions before it starts, because iOS asks for each once per install. On the phone a second `surface_read` of `permission_alert` is `refused`, `already_asked`.
 - `surface_touch` on `control_center` is `control_absent` on the simulator, which has no flashlight there.
@@ -202,7 +237,7 @@ M8 on a copy without the fix of finding 3 failed at its new step: `front_app` ga
 ## What was not shown
 
 - **Everything that only a phone has:** the four signals on a real lock with a passcode, the volume buttons, the owner's four timings, the flashlight, a notification on a locked screen.
-- **The two darwin states on a phone.** iOS may keep them from an app. Then they read `unlocked` for ever, and the other two signals have to do.
+- **The two darwin states on a phone.** iOS may keep them from an app. Then they read `unlocked` for ever, and the other two signals have to do. `lock_probe` until `locked` then waits for `protected_data`, about ten seconds, because `cover_sheet` alone is no proof. `lock_now` does not wait for it.
 - **A cycle that really closes and reopens the session.** No call for it was found, so the loop ran only with a stand-in.
 
 ## What the next plans need to know
@@ -214,6 +249,9 @@ M8 on a copy without the fix of finding 3 failed at its new step: `front_app` ga
 - Give `wake` 120 and `session_cycle` 300 seconds.
 - The parts of S3 are `probe`, `cycle` and `volume_buttons`, and the owner's `banner` and `by_hand`. Those of S10 are `signal`, `lock`, `read_locked` and `wake`, and the owner's `display_woke`.
 - `surface_read` comes before `surface_touch`, and each `permission_alert` command works once per install.
+- All closed lists of arguments stand in `Commands.swift`, also those of this plan.
+- A command of S3, S7, S10, S11 or S17 that fills one part only names it in `COMMANDS`, so a line that came without its step finds its cell.
+- A step may post a notification under a number that was used before.
 - After `invalidation_watch` the runner may have ended itself. `evidence` and `stop` behind it are then `not_sent`, as the contract has it.
 - S16's verdict reads `switch_series` as before. Banners no longer change it.
 
@@ -222,6 +260,9 @@ M8 on a copy without the fix of finding 3 failed at its new step: `front_app` ga
 - A Focus must be off, or no banner comes and the rounds are `no_banner`. The checklist of plan 08 says so already.
 - `lock_probe` until `locked` with `reached` false means that the signals are silent or the phone was not locked. The Mac's `lock-state` line beside it tells which.
 - For `locked` the owner locks the phone and leaves it. When it is opened before the notification is due, the line is `condition_not_met`, and the round can be made again.
+- `lock_signal` `unknown` with `lock_state` and `cover_sheet` `locked` means that Notification Center was open, or that the lock was not proven yet. Close it and take the step again.
+- `light_not_as_it_was` beside `control_center` means that the flashlight is on. The owner turns it off. It can go on and off more than once.
+- `other_alert_open` on a surface line means that a prompt of another app is still open. Nobody but the owner answers it.
 - When the volume buttons end the session, the line comes within about 15 seconds, and the runner is gone. That is an answer.
 
 **Plan 12 and Phase 3**: read finding 1 beside the session lifetime, also if the phone should survive ten cycles.
@@ -232,4 +273,4 @@ None.
 
 ## Self-Check: PASSED
 
-The two created files are there, the nine commits before this summary are in the log, and the figures above are from the results file and the logs of the runs they name.
+The two created files are there, the nine commits of the plan and the eleven after the review are in the log, and the figures above are from the results file and the logs of the runs they name.
