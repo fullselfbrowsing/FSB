@@ -157,7 +157,7 @@ When the icon start fails twice, plan 08 builds and installs the `embedded` vari
 4. `set_apps` again, for a run taken up here. Every S16 command. Every S17 command. `session_probe`.
 5. `show_status` and tell `use_by_hand`, `sleep` 60.
 6. `lock_probe`, `lock_now`, tell `lock_the_phone`, `lock_probe` until `locked`, mac `lock-state`, `read_while_locked`, `wake`, tell `unlock_the_phone`, `lock_probe` until `unlocked`.
-7. The S11 commands, then the four `notify_timed`, each after a `show_status` and a tell of its condition; after `locked` and `face_down` a tell `unlock_the_phone` and `lock_probe` until `unlocked`.
+7. The S11 commands, then the four `notify_timed`, each after a `show_status` and a tell of its condition; after `locked` and `face_down` a tell `unlock_the_phone` and `lock_probe` until `unlocked`, which has the row `meta` here: it only waits for the owner, and under S10 it would take the place of the reading of step 6.
 8. `press_key` `action`, `home`, `camera`, `home`, each unless left out. mac `fetch`.
 9. `session_cycle`, `stop`, tell `tap_icon`, wait (`icon`, `detached`, 600 s, `record`).
 10. `show_status` and tell `hold_volume_buttons`, `invalidation_watch`, `evidence`, `stop`, tell `tap_icon`, wait (`icon`, `detached`, 600 s, `record`), `evidence`, `stop`.
@@ -172,7 +172,7 @@ When the icon start fails twice, plan 08 builds and installs the `embedded` vari
 
 **`second-a.json`** (plan 11; the harness starts only after the owner has typed "ready")
 
-1. wait (`icon`, `detached`, 120 s, `allow_running`, `else_goto` `late`; when the night's runner is gone no line is written, because nobody was asked to tap); tell `unlock_the_phone`; `lock_probe` until `unlocked`; `type_run` part `after_eight_hours`; `stop`; then label `late`: tell `tap_icon`; wait (`icon`, `detached`, 600 s, `record`).
+1. wait (`icon`, `detached`, 120 s, `allow_running`, `else_goto` `late`; when the night's runner is gone no line is written, because nobody was asked to tap); tell `unlock_the_phone`; `lock_probe` until `unlocked`, with the row `meta` as in `first-b.json`; `type_run` part `after_eight_hours`; `stop`; then label `late`: tell `tap_icon`; wait (`icon`, `detached`, 600 s, `record`).
 2. `type_run` part `late`, `loop_ten_minutes`, `storage_sample`.
 3. tell `restart_cable_out`; mac `ddi` (`after_unreachable`, `repeat_s` 5, 600 s, row S15, part `remount_no_cable`, `else_goto` `cable_needed`); tell `tap_icon`; wait (`icon`, `detached`, 300 s, `record`, `else_goto` `cable_needed`); goto `back`.
 4. label `cable_needed`: tell `connect_cable`; mac `ddi` (`repeat_s` 2, 600 s); tell `pull_cable_tap_icon`; wait (`icon`, `detached`, 600 s, `record`).
