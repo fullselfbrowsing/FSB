@@ -28,7 +28,7 @@ A coding agent completes a real cross-app task on the user's own Android phone o
 
 ### Out of Scope
 
-- iOS, in any form — no public API lets one app read or drive another; a tethered lab phone is not this release
+- iOS, in any form — no public API lets one app read or drive another; a tethered lab phone is not this release. Superseded on 2026-12-28: an on-phone XCUITest runner is planned in `ios/` (`ios/.planning/sources/architecture.md`).
 - Google Play listing for the autonomous agent — Play policy prohibits an app that autonomously plans and executes via Accessibility
 - Declaring `isAccessibilityTool` — a named enforcement trigger, and this app is not an accessibility tool
 - A new Fly app — there is no relay at all (see the remote phone below)

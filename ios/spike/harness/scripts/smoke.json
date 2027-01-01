@@ -1,0 +1,14 @@
+[
+  { "wait": "hello", "launched_by": "xcodebuild-test", "install_method": "xcodebuild", "cable": "not_applicable", "timeout_s": 300 },
+  { "cmd": "evidence" },
+  { "cmd": "start_report" },
+  { "cmd": "wire_report" },
+  { "cmd": "wrong_pin_check" },
+  { "cmd": "open_fixture", "args": { "screen": "tap" } },
+  { "cmd": "read_tree", "args": { "target": "fixture:tap", "mode": "public" } },
+  { "cmd": "act_series", "args": { "gesture": "tap_element", "target": "uikit_button", "times": 1, "route": "public" } },
+  { "cmd": "fixture_state" },
+  { "cmd": "fail_on_purpose" },
+  { "cmd": "sleep", "args": { "seconds": 1 } },
+  { "cmd": "stop" }
+]

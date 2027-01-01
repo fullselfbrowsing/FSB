@@ -235,7 +235,7 @@ None. Parity and distribution stay in this milestone. The remote phone and the t
 
 | Feature | Reason |
 |---------|--------|
-| iOS, including a tethered lab phone | No public API lets one app read or drive another. |
+| iOS, including a tethered lab phone | No public API lets one app read or drive another. Superseded on 2026-12-28: an on-phone XCUITest runner is planned in `ios/` (`ios/.planning/sources/architecture.md`). |
 | Google Play listing of the autonomous agent | Play prohibits autonomous plan-and-execute Accessibility use. |
 | isAccessibilityTool | Named enforcement trigger. This app is not an accessibility tool. |
 | A new Fly app | There is no relay. The remote phone was dropped on 2026-12-15. |
