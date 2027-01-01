@@ -4,7 +4,7 @@ import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, 
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from './key.mjs';
-import { APP_KEYS, COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, LOCK_SIGNALS, METHODS, PRESSES, ROWS, SURFACES, THERMAL_STATES } from './rows.mjs';
+import { APP_KEYS, COMMANDS, CONDITIONS, DIRECTIONS, FIELDS, GESTURES, KEYS, LOCK_SIGNALS, METHODS, PRESSES, ROWS, SURFACES, THERMAL_STATES } from './rows.mjs';
 import { SCRIPTS, textFits } from './typing.mjs';
 
 const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -79,6 +79,7 @@ const TEXT_RULES = {
   condition: wordOf(...CONDITIONS),
   default_handler: OUTCOME,
   device_automation_mode: SESSION_CALL,
+  direction: wordOf(...DIRECTIONS),
   encoded_call: OUTCOME,
   ended_by: wordOf('schedule', 'stop'),
   encoding: wordOf('png', 'jpeg'),
@@ -105,7 +106,8 @@ const TEXT_RULES = {
   progress: /^(?:cycle_\d{1,3}|armed|fired|read_after)$/,
   proof: wordOf('field_length', 'previous_screen', 'springboard_front', 'front_app_changed', 'none'),
   reported_key: wordOf(...APP_KEYS, 'fixture', 'springboard', 'other', 'several', 'none'),
-  route: wordOf('public', 'private', 'public_scan'),
+  /** The call that was made, or for `pairing_route` the way that the token took. */
+  route: wordOf('public', 'private', 'public_scan', 'shared', 'loopback'),
   screen: NAME,
   script: wordOf(...Object.keys(SCRIPTS), 'marker'),
   shared_session: SESSION_CALL,
@@ -138,17 +140,19 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'alert_dismissed_unasked', 'alerts', 'alive_at_end', 'answered', 'app_nodes', 'arrived_during_xcuitest_call', 'autocorrect_changed', 'background_for_s', 'banners',
-  'battery_level', 'button_count', 'button_top', 'by_public_scan', 'bytes', 'caches_bytes', 'can_read_after', 'cases', 'cells', 'changed', 'charging', 'child_count',
-  'closed', 'connect_ms', 'connected', 'count', 'delay_s', 'dials', 'documents_bytes', 'duration_s', 'durations_ms', 'element_type', 'encoded_ms', 'exact',
-  'expected_link_found', 'fired', 'footprint_bytes', 'free_bytes', 'free_important_bytes', 'free_opportunistic_bytes', 'free_statfs_bytes', 'got_length', 'got_scalars',
-  'hours', 'id', 'ids', 'in_list', 'interruption_handler_off', 'interval_s', 'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'library_bytes',
-  'links', 'listed', 'lock_screen', 'looks', 'made_before', 'make_ms', 'matches', 'max_depth', 'max_depth_seen', 'max_gap_ms', 'max_late_ms', 'max_ms', 'max_proof_ms',
-  'mean_ms', 'ms', 'ms_per_method', 'ms_to_first_correct', 'names_local_network', 'node_count', 'nodes_after', 'nodes_before', 'on_main_thread', 'open_ms', 'opened',
-  'paste_prompt', 'ping_s', 'points', 'polls', 'present', 'projected_tokens_estimate', 'protected_data_notified', 'reached', 'reads_after', 'reconnects', 'refused',
-  'report_results_to_ide', 'right', 'rounds', 'row', 'runner_alive', 'same_key', 'sample_s', 'samples', 'scan_ms', 'seconds', 'seconds_post_to_answer',
-  'seconds_to_fire', 'seconds_visible', 'seen', 'sent', 'session_identifier_present', 'session_open', 'signals', 'springboard_nodes', 'static_texts', 'survived',
-  'system_data_gb', 'tap_count', 'text_fields', 'timeout_s', 'times', 'tmp_bytes', 'uptime_s', 'wall_ms', 'web_content_present', 'web_views', 'zonesVisited',
+  'alert_dismissed_unasked', 'alerts', 'alive_at_end', 'answered', 'app_nodes', 'arrived_during_xcuitest_call', 'autocorrect_changed', 'background_for_s',
+  'banners', 'battery_level', 'button_count', 'button_top', 'by_public_scan', 'bytes', 'caches_bytes', 'can_read_after', 'cases', 'cells', 'changed',
+  'charging', 'child_count', 'closed', 'connect_ms', 'connected', 'container_there', 'count', 'default_add_status', 'delay_s', 'dials', 'documents_bytes',
+  'duration_s', 'durations_ms', 'element_type', 'encoded_ms', 'exact', 'expected_link_found', 'fired', 'footprint_bytes', 'free_bytes', 'free_important_bytes',
+  'free_opportunistic_bytes', 'free_statfs_bytes', 'got_length', 'got_scalars', 'hours', 'id', 'ids', 'in_list', 'interruption_handler_off', 'interval_s',
+  'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'library_bytes', 'links', 'listed', 'lock_screen', 'looks', 'made_before', 'make_ms',
+  'matched', 'matches', 'max_depth', 'max_depth_seen', 'max_gap_ms', 'max_late_ms', 'max_ms', 'max_proof_ms', 'mean_ms', 'ms', 'ms_per_method',
+  'ms_to_first_correct', 'names_local_network', 'node_count', 'nodes_after', 'nodes_before', 'on_main_thread', 'open_ms', 'opened', 'paste_prompt', 'ping_s',
+  'points', 'polls', 'present', 'projected_tokens_estimate', 'protected_data_notified', 'reached', 'reads_after', 'reconnects', 'refused',
+  'report_results_to_ide', 'right', 'rounds', 'row', 'runner_alive', 'runner_in_background', 'same_key', 'sample_s', 'samples', 'scan_ms', 'seconds',
+  'seconds_post_to_answer', 'seconds_to_fire', 'seconds_visible', 'seen', 'sent', 'session_identifier_present', 'session_open', 'shared_add_status', 'signals',
+  'springboard_nodes', 'static_texts', 'survived', 'system_data_gb', 'tap_count', 'text_fields', 'timeout_s', 'times', 'tmp_bytes', 'uptime_s', 'wall_ms',
+  'web_content_present', 'web_views', 'zonesVisited',
   // The times of a typing run, which stand under `ms_per_method`.
   ...METHODS,
   // The eight cases of `switch_series`, which stand under `cases`.

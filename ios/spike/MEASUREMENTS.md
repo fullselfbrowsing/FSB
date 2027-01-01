@@ -51,6 +51,7 @@ The answers of the device test (Phase 1), one row for each question S1 to S17. T
 - start from the Mac over Wi-Fi: Not checked
 - start by link: Not checked
 - background: Not checked
+- pairing_route: Not checked
 - image_mount: Not checked
 - journal: Not checked
 
@@ -183,7 +184,13 @@ after_eight_hours: Not checked
 
 ### S12 (DT-S12)
 
-- Not checked
+- signing: Not checked
+- probe: Not checked
+- file: Not checked
+- key: Not checked
+- loopback: Not checked
+- resigned: Not checked
+- resigned_free: Not checked
 
 ### S13 (DT-S13)
 

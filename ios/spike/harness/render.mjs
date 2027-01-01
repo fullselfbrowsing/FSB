@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { brokenIn, commandOf, counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
-import { COMMANDS, FIELDS, GESTURES, LOCK_SIGNALS, METHODS, ROWS, S7_BAR, THERMAL_STATES } from './rows.mjs';
+import { COMMANDS, DIRECTIONS, FIELDS, GESTURES, LOCK_SIGNALS, METHODS, ROWS, S7_BAR, THERMAL_STATES } from './rows.mjs';
 import { SCRIPTS, windowOf } from './typing.mjs';
 
 const spike = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -258,10 +258,32 @@ function sessionLifetime(counting) {
   return times >= 10 ? `open and close per task, because the runner survived ${survived} of ${times} times and could read after each` : NOT_CHECKED;
 }
 
-/** What Phase 3 builds on, each with its row, and with what names it from the counting lines once a plan has entered that. */
+/** What the app and the runner can share (D-28): a group that both are signed with, else a socket on the phone itself, else nothing. */
+function sharingDesign(counting) {
+  const transfers = ['share_file', 'share_key'].flatMap((cmd) => DIRECTIONS.map((direction) => (
+    counting.findLast((line) => line.cmd === cmd && line.status === 'value' && line.value.direction === direction))));
+  if (transfers.includes(undefined)) return NOT_CHECKED;
+  const failed = transfers.filter(({ value }) => !value.matched).length;
+  if (failed === 0) return 'shared group, because a file and a key matched in both directions';
+  const loopback = counting.findLast((line) => line.cmd === 'loopback_test' && line.status === 'value');
+  if (!loopback) return NOT_CHECKED;
+  const why = `because ${failed} of 4 transfers did not match`;
+  return loopback.value.reached ? `Loopback, ${why} and the app reached the runner that way` : `None, ${why} and the app did not reach the runner over loopback`;
+}
+
+/** The ways of the pairing code to the runner, the best first (D-28). No command tries `link`, because the host has no link scheme (D-44). */
+const ROUTES = ['shared', 'link', 'loopback'];
+
+function pairingRoute(counting) {
+  const hasArrived = (route) => counting.some(({ cmd, status, value }) => cmd === 'pairing_route' && status === 'value' && value.route === route && value.matched);
+  const route = ROUTES.find(hasArrived);
+  return route ? `${route}, because a token arrived by it` : NOT_CHECKED;
+}
+
+/** What Phase 3 builds on, each with its row, and with what names it from the counting lines. */
 const CHOICES = [
-  ['Sharing design', 'S12'],
-  ['Pairing-code route', 'S1'],
+  ['Sharing design', 'S12', sharingDesign],
+  ['Pairing-code route', 'S1', pairingRoute],
   ['Session lifetime', 'S3', sessionLifetime],
 ];
 
@@ -536,6 +558,7 @@ const LIVED = {
   local_network_alert: alertRecord,
   long_run: (value) => `${endedBy(value)}, ${pings(value)}`,
   loop_ten_minutes: ({ rounds, landed }) => `${landed} of ${counted(rounds, 'tap')} landed`,
+  pairing_route: ({ route, matched }) => `a token ${matched ? 'arrived' : 'did not arrive'} by ${route}`,
   ping_hold: pings,
   storage_sample: (value) => `free ${gigabytes(value.free_bytes)}, container ${container(value)}`,
   wire_report: ({ connect_ms: after, dials, reconnects, last_close_code: code }) => [
@@ -717,6 +740,45 @@ function startsDetails(context) {
   return [...starts, ...detailsOf({ ...context, parts: parts.filter(({ part }) => part !== 'start'), last: last.filter(({ cmd }) => cmd !== 'hello') })];
 }
 
+// S12: what the two apps can share.
+
+const WAYS = { runner_to_app: 'from the runner to the app', app_to_runner: 'from the app to the runner' };
+const transfer = ({ direction, matched }) => `${WAYS[direction]} ${matched ? 'matched' : 'did not match'}`;
+const added = (status) => (status === 0 ? 'works' : status === null ? 'was not tried' : `fails with ${status}`);
+
+/** What each S12 command found out, by its name. */
+const SHARED = {
+  share_probe: ({ container_there: isThere, default_add_status: own, shared_add_status: shared }) => (
+    `the App Group is ${isThere ? '' : 'not '}there, a Keychain add ${added(own)} in the default group and ${added(shared)} in the shared one`),
+  share_file: transfer,
+  share_key: transfer,
+  loopback_test: ({ reached, ms: after, runner_in_background: isBehind }) => (reached
+    ? `the app reached the runner over loopback after ${ms(after)}, with the runner in the ${isBehind ? 'background' : 'foreground'}`
+    : 'the app did not reach the runner over loopback'),
+};
+const inSharing = (value, { cmd }) => SHARED[cmd]?.(value);
+
+/** What the last of these lines say, an entry for each command. A file and a key have to go both ways. */
+function sharingOf(lines) {
+  return Object.keys(SHARED).flatMap((cmd) => {
+    const ways = SHARED[cmd] === transfer ? DIRECTIONS : [undefined];
+    const found = ways.map((way) => lines.findLast((line) => line.cmd === cmd && line.value.direction === way));
+    if (found.every((line) => line === undefined)) return [];
+    return `${COMMANDS[cmd].part}: ${found.map((line, index) => (line ? said(line, inSharing) : `${WAYS[ways[index]]} ${NOT_CHECKED}`)).join(', ')}`;
+  });
+}
+
+/** S12's lines. The build that was signed again and the one of a free Apple ID never count, so their cells say how they were taken. */
+function sharingDetails(context) {
+  const { parts, lines } = context;
+  const isConditional = ({ by }) => by === 'conditional';
+  const signedAgain = parts.filter(isConditional).map(({ part }) => {
+    const those = lines.filter((line) => line.row === 'S12' && isOfItsRow(line) && isAnswer(line) && line.evidence.environment === 'device' && line.evidence.build_variant === part);
+    return `- ${part}: ${those.length > 0 ? `${cell(sharingOf(those).join('; '))} (${taken(those.at(-1))})` : NOT_CHECKED}`;
+  });
+  return [...detailsOf({ ...context, parts: parts.filter((part) => !isConditional(part)) }), ...signedAgain];
+}
+
 /**
  * The rows whose cells need more than the last line of each part.
  * `asks`: what tells two lines of one part apart, so that both are shown. `words`: the value of an answer in words.
@@ -725,7 +787,7 @@ function startsDetails(context) {
  */
 const CELLS = {
   S1: {
-    asks: (_, { cmd }) => cmd,
+    asks: ({ route }, { cmd }) => [cmd, route],
     words: (value, line) => (line.cmd === 'alive_sample' ? `no closing line, and its last sample came ${span(ageOf(line))} after the start of the runner` : inLife(value, line)),
     details: startsDetails,
   },
@@ -754,6 +816,12 @@ const CELLS = {
   },
   S10: { asks: ({ until }, { cmd }) => [cmd, until], words: (value, { cmd }) => LOCKED[cmd](value) },
   S11: { asks: ({ press }, { cmd }) => [cmd, press], words: (value, { cmd }) => APPROVED[cmd](value), fills: ({ cmd }) => cmd !== 'notify_post' },
+  S12: {
+    asks: ({ direction }, { cmd }) => [cmd, direction],
+    words: inSharing,
+    answer: (context) => withMissing(sharingOf(context.last), context),
+    details: sharingDetails,
+  },
   S13: { asks: (_, { cmd }) => cmd, words: inLife, answer: roundsAnswer, details: socketDetails },
   S14: { asks: (_, { cmd }) => cmd, words: inLife, answer: roundsAnswer, details: roundsDetails },
   S16: { asks: ({ route, expect: wanted, app, ids }) => [route, wanted, app, ids], words: (value, { cmd }) => FRONT_APP[cmd](value) },
@@ -822,7 +890,7 @@ export function render(lines, { notes = {}, countedVariant = 'default', broken =
     '',
     '## Choices Phase 3 builds on',
     '',
-    ...CHOICES.map(([choice, row, rule = () => NOT_CHECKED]) => `- ${choice} (${row}): ${rule(counting)}`),
+    ...CHOICES.map(([choice, row, rule]) => `- ${choice} (${row}): ${rule(counting)}`),
     '',
     '## Details',
     ...rows.flatMap((row) => ['', `### ${row.id} (${row.requirement})`, '', ...(row.details.length > 0 ? row.details : [`- ${NOT_CHECKED}`])]),

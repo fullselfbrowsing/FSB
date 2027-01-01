@@ -1223,8 +1223,8 @@ test('S12 shows each direction by itself, and says which one nobody tried', () =
   assert.match(given(...sharedBothWays('share_key app_to_runner')), /key: from the runner to the app matched, from the app to the runner did not match/);
   const why = shared('share_file', 'runner_to_app', false, { detail: 'runner:no_container' });
   assert.match(given(why), /from the runner to the app did not match, runner:no_container/);
-  assert.match(given(loopback(true)), /^loopback: the app reached the runner at 127\.0\.0\.1 after 413 ms, with the runner in the background;/);
-  assert.match(given(loopback(false, { detail: 'refused' })), /^loopback: the app did not reach the runner at 127\.0\.0\.1, refused;/);
+  assert.match(given(loopback(true)), /^loopback: the app reached the runner over loopback after 413 ms, with the runner in the background;/);
+  assert.match(given(loopback(false, { detail: 'refused' })), /^loopback: the app did not reach the runner over loopback, refused;/);
   assert.match(table(render([routed('shared', false), routed('loopback', true)])).S1.answer, /^pairing_route: a token did not arrive by shared; pairing_route: a token arrived by loopback; Not checked: start, background$/);
 });
 

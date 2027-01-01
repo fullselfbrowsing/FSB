@@ -52,12 +52,16 @@ export const SURFACES = ['permission_alert', 'notification_banner', 'notificatio
 /** What tells the runner that the phone is locked (S10), in the order in which it looks. System.swift holds the same list. */
 export const LOCK_SIGNALS = ['lock_state', 'blanked_screen', 'protected_data', 'cover_sheet'];
 
+/** The ways in which a file or a key goes between the two apps (S12). Sharing.swift holds the same list. */
+export const DIRECTIONS = ['runner_to_app', 'app_to_runner'];
+
 /** What iOS says of the phone's heat, the coolest first. Survival.swift holds the same list. */
 export const THERMAL_STATES = ['nominal', 'fair', 'serious', 'critical'];
 
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 const owner = (...parts) => parts.map((part) => ({ part, by: 'owner' }));
+const conditional = (...parts) => parts.map((part) => ({ part, by: 'conditional' }));
 
 /**
  * The rows of the table, in the words of REQUIREMENTS.md, section "Device test".
@@ -70,7 +74,7 @@ export const ROWS = [
     id: 'S1',
     requirement: 'DT-S01',
     question: 'Whether a development-signed runner starts from its icon with no cable, and whether it starts from the Mac over Wi-Fi.',
-    parts: [...runner('start', 'background'), ...mac('image_mount', 'journal')],
+    parts: [...runner('start', 'background', 'pairing_route'), ...mac('image_mount', 'journal')],
   },
   {
     id: 'S2',
@@ -140,7 +144,7 @@ export const ROWS = [
     id: 'S12',
     requirement: 'DT-S12',
     question: 'Whether the runner can be signed with an App Group and a shared Keychain group and share a file and a key with the app, on the paid team and on a free Apple ID, and whether loopback between the two works if not.',
-    parts: [],
+    parts: [...mac('signing'), ...runner('probe', 'file', 'key', 'loopback'), ...conditional('resigned', 'resigned_free')],
   },
   {
     id: 'S13',
@@ -197,7 +201,7 @@ export const COMMANDS = {
 
   start_report: command('S1', VALUE, { part: 'start' }),
   background_survival: command('S1', VALUE, { part: 'background' }),
-  pairing_route: command('S1', PARTLY),
+  pairing_route: command('S1', PARTLY, { part: 'pairing_route' }),
 
   alive_sample: command('S2', VALUE),
   storage_sample: command('S2', VALUE, { part: 'storage' }),
@@ -233,10 +237,10 @@ export const COMMANDS = {
   notify_stale: command('S11', VALUE, { part: 'stale' }),
   notify_timed: command('S11', PARTLY),
 
-  share_probe: command('S12', NOT_HERE),
-  share_file: command('S12', NOT_HERE),
-  share_key: command('S12', NOT_HERE),
-  loopback_test: command('S12', VALUE),
+  share_probe: command('S12', NOT_HERE, { part: 'probe' }),
+  share_file: command('S12', NOT_HERE, { part: 'file' }),
+  share_key: command('S12', NOT_HERE, { part: 'key' }),
+  loopback_test: command('S12', VALUE, { part: 'loopback' }),
 
   wire_report: command('S13', VALUE, { part: 'connect' }),
   ping_hold: command('S13', VALUE, { part: 'hold', rehearsal_only: true }),

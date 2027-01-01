@@ -21,6 +21,7 @@ const logs = join(scratch, 'spike-logs');
 const PROJECT = 'spike/FSBSpike.xcodeproj';
 const PROJECT_FILE = `${PROJECT}/project.pbxproj`;
 const SCHEME = 'FSBSpikeRunner';
+const TARGETS = ['FSBSpike', SCHEME];
 
 const SIMULATOR = { destination: 'generic/platform=iOS Simulator', derivedData: join(scratch, 'spike-dd-sim'), products: 'Debug-iphonesimulator' };
 /** The one simulator that a check may make, boot or shut down. Every other belongs to somebody else. */
@@ -114,6 +115,12 @@ const MINIMUMS = [
   { cmd: 'ping_hold', match: {}, holds: ({ sent, answered }) => sent > 0 && answered === sent, wants: 'an answer to every ping' },
   { cmd: 'long_run', match: {}, holds: ({ ended_by: by, sent, answered }) => by === 'schedule' && sent > 0 && answered >= sent * 0.9, wants: 'come to its end with its pings answered' },
   { cmd: 'loop_ten_minutes', match: {}, holds: ({ rounds, landed }) => rounds > 0 && landed >= rounds * 0.9, wants: 'landed nine taps of ten' },
+  {
+    cmd: 'loopback_test', match: {}, wants: 'been reached on 127.0.0.1 while it was in the background',
+    holds: ({ reached, runner_in_background: isBehind, ms }) => reached === true && isBehind === true && ms > 0,
+  },
+  { cmd: 'pairing_route', match: { route: 'loopback' }, isThere: true, holds: ({ matched }) => matched === true, wants: 'the token that went over loopback' },
+  { cmd: 'pairing_route', match: { route: 'shared' }, holds: () => false, wants: 'said that it cannot be made here' },
 ];
 
 /** What a line lacks of its minimum, or null. */
@@ -155,6 +162,21 @@ function logged(name, command, args) {
 function build(name, { destination, derivedData }, ...settings) {
   logged(name, 'xcodebuild', ['build-for-testing', '-project', PROJECT, '-scheme', SCHEME,
     '-destination', destination, '-derivedDataPath', derivedData, ...settings]);
+}
+
+/** A target names a file with an App Group and a Keychain group. Whether a team grants them, only a signed build can tell (D-47). */
+function checkEntitlements(target) {
+  const { output, log } = logged(`m5-settings-${target}`, 'xcodebuild', ['-showBuildSettings', '-json', '-project', PROJECT, '-target', target, '-sdk', 'iphoneos']);
+  const named = JSON.parse(output.slice(output.indexOf('['))).find((one) => one.target === target)?.buildSettings.CODE_SIGN_ENTITLEMENTS;
+  expect(named, `${target} names no entitlements file`, log);
+  const file = join(ios, dirname(PROJECT), named);
+  expect(existsSync(file), `${target} names ${named}, which is not there`, log);
+  const { status, stdout } = spawnSync('plutil', ['-lint', file], { encoding: 'utf8' });
+  expect(status === 0, `plutil -lint: ${stdout.trim()}`);
+  const held = infoPlist(file);
+  for (const group of ['com.apple.security.application-groups', 'keychain-access-groups']) {
+    expect(held[group]?.length === 1, `${named} does not name one group under ${group}`);
+  }
 }
 
 /** An Info.plist of a built product. */
@@ -547,7 +569,7 @@ const CHECKS = {
     logged('m3-lint', 'plutil', ['-lint', PROJECT_FILE]);
     const { output, log } = logged('m3-list', 'xcodebuild', ['-list', '-project', PROJECT]);
     const targets = listed(output, 'Targets');
-    expect(targets.length === 2 && targets.includes('FSBSpike') && targets.includes(SCHEME), 'the project does not have the two targets', log);
+    expect(targets.length === TARGETS.length && TARGETS.every((target) => targets.includes(target)), 'the project does not have the two targets', log);
     expect(listed(output, 'Schemes').includes(SCHEME), `there is no shared scheme ${SCHEME}`, log);
     expect(!/DEVELOPMENT_TEAM|DevelopmentTeam/.test(readFileSync(join(ios, PROJECT_FILE), 'utf8')), 'the project file names a team');
   },
@@ -556,7 +578,10 @@ const CHECKS = {
   m4: () => build('m4', SIMULATOR),
 
   /** It builds for a device with signing off (D-32). */
-  m5: () => build('m5', DEVICE, 'CODE_SIGNING_ALLOWED=NO'),
+  m5() {
+    build('m5', DEVICE, 'CODE_SIGNING_ALLOWED=NO');
+    for (const target of TARGETS) checkEntitlements(target);
+  },
 
   /** The products have the shape that the phone half expects. */
   m6() {
