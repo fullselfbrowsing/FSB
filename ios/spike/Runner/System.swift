@@ -475,11 +475,11 @@ enum LockSignal: String, CaseIterable, Sendable {
 
 /// What the runner has learned of the signals, which can be there and say nothing.
 struct LockHistory {
-    /// The phone was locked for sure, and since then at least one signal has said so at every reading.
-    var isLocked = false
+    /// The signals that have said so since the phone was locked for sure. None when it is not, or is open again.
+    var standing: Set<LockSignal> = []
     /// Those that have said once that the phone was locked.
     var proven: Set<LockSignal> = []
-    /// The owner was asked to lock the phone, and no signal said that he had. From then on "unlocked" is not believed.
+    /// The owner was asked to lock the phone, and nothing proved that he had. From then on "unlocked" is not believed.
     var isSilent = false
 }
 
@@ -571,8 +571,11 @@ extension Commander {
         let isSure = locked.contains { signal in
             signal == .blanked_screen || signal == .protected_data || before.map { $0[signal] != .locked } ?? false
         }
-        lock.isLocked = isSure || lock.isLocked && !locked.isEmpty
-        if lock.isLocked {
+        // These two take it back only when the phone is opened. A display goes on under a lock too, and the cover sheet that is
+        // left can be Notification Center.
+        if [.lock_state, .protected_data].contains(where: { lock.standing.contains($0) && signals[$0] == .unlocked }) { lock.standing = [] }
+        lock.standing = isSure || !lock.standing.isEmpty && !locked.isEmpty ? lock.standing.union(locked) : []
+        if !lock.standing.isEmpty {
             lock.proven.formUnion(locked)
             lock.isSilent = false
             return LockReading(signals: signals, state: .locked)
