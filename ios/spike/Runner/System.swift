@@ -170,10 +170,11 @@ extension Commander {
         case .permission_alert:
             try await decline(raised.element)
         case .notification_banner, .notification_center:
+            // An alert came over it meanwhile. It is not ours to answer, and Home could answer it too.
+            guard !isAlertOpen else { throw Answer.failed("other_alert_open") }
             let inList = raised.surface == .notification_center
             let note = inList ? notifications(raised.note ?? 0).firstMatch : raised.element
-            let areOpen = springboard.buttons[NoteAction.decline.label].firstMatch.exists
-            if try areOpen || (note.exists && holds(note, inList: inList) != nil) { _ = try tap(.decline) }
+            if try areActionsOpen || (note.exists && holds(note, inList: inList) != nil) { _ = try tap(.decline) }
             notes.removeAll()
             if inList { XCUIDevice.shared.press(.home) }
         case .share_sheet:
@@ -190,8 +191,7 @@ extension Commander {
     /// button alone does not tell, because it reads as free under an open Notification Center too. What stayed open goes with
     /// the fixture's next start.
     private func isClosed() async throws -> Bool {
-        let held = springboard.buttons[NoteAction.decline.label].firstMatch
-        let isFree = { [self] in !isAlertOpen && !held.exists && isInFront(fixture, fixtureID) && fixture.buttons["tapButton"].isHittable }
+        let isFree = { [self] in !isAlertOpen && !areActionsOpen && isInFront(fixture, fixtureID) && fixture.buttons["tapButton"].isHittable }
         if await until(seconds: 5, { isFree() }) { return true }
         if isOtherAlertOpen { throw Answer.failed("other_alert_open") }
         try await start("tap")

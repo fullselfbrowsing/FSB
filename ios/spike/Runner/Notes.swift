@@ -298,9 +298,8 @@ extension Commander {
         return look.exists ? look : notifications(id).firstMatch
     }
 
-    /// Holds a notification for a second until its two actions are there. An alert can have a button of the same name as one of
-    /// them, but not both. Gives whether the hold was enough: on the simulator one in Notification Center brings up nothing,
-    /// and there the way is the View button beside the row.
+    /// Holds a notification for a second until its two actions are there. Gives whether the hold was enough: on the simulator
+    /// one in Notification Center brings up nothing, and there the way is the View button beside the row.
     func openActions(of note: XCUIElement, inList: Bool = false) throws -> Bool {
         guard !isAlertOpen else { throw Answer.failed("other_alert_open") }
         let (allow, decline) = (button(for: .allow), button(for: .decline))
@@ -314,6 +313,7 @@ extension Commander {
             _ = decline.waitForExistence(timeout: 5)
         }
         guard decline.exists, allow.exists else {
+            guard !isAlertOpen else { throw Answer.failed("other_alert_open") }
             // What opened instead can be the notification of another app that came over this one. Home closes it.
             XCUIDevice.shared.press(.home)
             throw Answer.failed("no_actions")
@@ -321,8 +321,14 @@ extension Commander {
         return false
     }
 
-    /// Taps one of the two actions that are open. Gives the time of that tap.
+    /// Whether our two actions are open. Another alert, or the banner of a call, can have a button of the same name as one of
+    /// them, but not both.
+    var areActionsOpen: Bool { button(for: .allow).exists && button(for: .decline).exists }
+
+    /// Taps one of the two actions that are open. Gives the time of that tap. An alert that came since takes it, and can have a
+    /// button of the same name, so under one nothing is pressed.
     func tap(_ action: NoteAction) throws -> ClosedRange<ContinuousClock.Instant> {
+        guard !isAlertOpen else { throw Answer.failed("other_alert_open") }
         let button = button(for: action)
         let began = ContinuousClock.now
         button.tap()
