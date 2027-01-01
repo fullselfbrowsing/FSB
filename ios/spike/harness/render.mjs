@@ -382,6 +382,34 @@ const APPROVED = {
     action === 'none' ? '' : ` on ${isMain ? 'the main' : 'another'} thread`}`,
 };
 
+const stayedOpen = ({ closed: isClosed }) => (isClosed ? [] : ['stayed open']);
+/** What each S17 command found out, by its name. */
+const TOUCHED = {
+  surface_read: (value) => [
+    ...(value.present ? ['present', counted(value.node_count, 'node'), counted(value.button_count, 'button'), `in the tree of ${value.owned_by}`] : ['not in any tree']),
+    ...stayedOpen(value)].join(', '),
+  surface_touch: (value, { detail }) => [
+    value.changed ? 'the touch changed it' : detail === 'control_absent' ? 'nothing to touch' : 'the touch did not change it', ...stayedOpen(value)].join(', '),
+  interruption_auto_press: (value) => [
+    `with its handler on XCTest pressed ${value.signin_pressed} on the sign-in alert and ${value.calendar_pressed} on the calendar prompt`, ...stayedOpen(value)].join(', '),
+};
+
+const HALVES = { surface_read: 'reading', surface_touch: 'touch' };
+
+/** One entry for each surface, with what the reading and the touch of it came to. */
+function surfacesAnswer(context) {
+  const { parts, last, words } = context;
+  const filled = parts.flatMap(({ part }) => {
+    const lines = last.filter((line) => line.part === part);
+    if (!lines.some(({ cmd }) => Object.hasOwn(HALVES, cmd))) return lines.map((line) => `${part}: ${said(line, words)}`);
+    return `${part}: ${Object.entries(HALVES).map(([cmd, half]) => {
+      const line = lines.find((one) => one.cmd === cmd);
+      return line ? said(line, words) : `${half} ${NOT_CHECKED}`;
+    }).join(', ')}`;
+  });
+  return withMissing(filled, context);
+}
+
 /**
  * The rows whose cells need more than the last line of each part.
  * `asks`: what tells two lines of one part apart, so that both are shown. `words`: the value of an answer in words.
@@ -412,6 +440,7 @@ const CELLS = {
   },
   S11: { asks: ({ press }, { cmd }) => [cmd, press], words: (value, { cmd }) => APPROVED[cmd](value), fills: ({ cmd }) => cmd !== 'notify_post' },
   S16: { asks: ({ route, expect: wanted, app, ids }) => [route, wanted, app, ids], words: (value, { cmd }) => FRONT_APP[cmd](value) },
+  S17: { asks: (_, { cmd }) => cmd, words: (value, line) => TOUCHED[line.cmd](value, line), answer: surfacesAnswer },
 };
 
 /** The five cells of one row, and what stands below the table. */

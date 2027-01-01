@@ -66,6 +66,9 @@ nonisolated final class NoteDelegate: NSObject, UNUserNotificationCenterDelegate
     }
 }
 
+/// The detail of an answer for which a hold in Notification Center was not enough.
+let viewButton = "by_view_button"
+
 /// What the runner presses on its own notification.
 enum NotePress: String, CaseIterable, Sendable {
     case none, allow, decline
@@ -112,8 +115,7 @@ final class Notes {
             throw Answer.failed("not_authorized")
         }
         listen()
-        center.removeAllPendingNotificationRequests()
-        center.removeAllDeliveredNotifications()
+        removeAll()
         let content = UNMutableNotificationContent()
         content.title = "Approve step"
         content.body = "Spike approval \(id)"
@@ -134,10 +136,10 @@ final class Notes {
 
     func reply(to id: Int) async -> Reply? { await replies.reply(to: name(id)) }
 
-    /// Takes a notification away whose round is over.
-    func remove(_ id: Int) {
-        center.removePendingNotificationRequests(withIdentifiers: [name(id)])
-        center.removeDeliveredNotifications(withIdentifiers: [name(id)])
+    /// Takes the runner's own notifications away, also those of an earlier process.
+    func removeAll() {
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
     }
 
     /// Takes the answers from now on. Clearing the delegate first is what a runner does that has just come back.
@@ -212,7 +214,8 @@ extension Commander {
         var tap: ClosedRange<ContinuousClock.Instant>?
         if let action = press.action {
             try await Task.sleep(until: due)
-            tap = try self.tap(action, on: try shownBanner(id))
+            _ = try openActions(of: try shownBanner(id))
+            tap = try self.tap(action)
         }
         return try await outcome(of: id, since: due, tap: tap, pressed: press.action, seconds: seconds, more: ["reported_key": .text(front)])
     }
@@ -228,7 +231,10 @@ extension Commander {
         let front = frontKey
         let (id, due) = try await notes.postOwn()
         var tap: ClosedRange<ContinuousClock.Instant>?
-        if let action = press.action { tap = try self.tap(action, on: try shownBanner(id)) }
+        if let action = press.action {
+            _ = try openActions(of: try shownBanner(id))
+            tap = try self.tap(action)
+        }
         let more: [String: Value] = ["reported_key": .text(front), "delay_s": Value(delay)]
         return try await outcome(of: id, since: due, tap: tap, pressed: press.action, seconds: 300, more: more)
     }
@@ -255,10 +261,8 @@ extension Commander {
     /// The runner's own notification as the tree of SpringBoard has it, with its banner on the screen.
     func notifyOwnTree() async throws -> Answer {
         guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
-        let (id, _) = try await notes.postOwn()
-        let banner = try shownBanner(id)
-        let tree = try banner.snapshot()
-        notes.remove(id)
+        let tree = try shownBanner(try await notes.postOwn().id).snapshot()
+        notes.removeAll()
         let isOfApple = tree.identifier.wholeMatch(of: /Notification[A-Za-z]{1,40}/) != nil
         return Answer(value: [
             "element_type": Value(Int(tree.elementType.rawValue)),
@@ -272,16 +276,14 @@ extension Commander {
     /// Answers a notification from Notification Center whose banner is long gone, with a delegate that was set again meanwhile.
     func notifyStale() async throws -> Answer {
         guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
-        let (id, due) = try await notes.postOwn()
-        let banner = try shownBanner(id)
-        // A banner that stays until somebody takes it away is a setting of iOS.
-        if !banner.waitForNonExistence(timeout: 15) { banner.swipeUp() }
+        let (id, due) = try await openNotificationCenterWithNote()
         notes.listen(anew: true)
-        try await openNotificationCenter()
         let note = notifications(id).firstMatch
         guard note.waitForExistence(timeout: 5) else { throw Answer.failed("not_in_list") }
-        let tap = try tap(.allow, on: note, inList: true)
-        let answer = try await outcome(of: id, since: due, tap: tap, pressed: .allow, seconds: 10)
+        let isHeld = try openActions(of: note, inList: true)
+        let tap = try tap(.allow)
+        var answer = try await outcome(of: id, since: due, tap: tap, pressed: .allow, seconds: 10)
+        if !isHeld { answer.detail = viewButton }
         XCUIDevice.shared.press(.home)
         guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
         return answer
@@ -302,24 +304,14 @@ extension Commander {
         return look.exists ? look : notifications(id).firstMatch
     }
 
-    /// Holds a notification for a second until its two actions are there, and taps one. Gives the time of that tap.
-    func tap(_ action: NoteAction, on note: XCUIElement, inList: Bool = false) throws -> ClosedRange<ContinuousClock.Instant> {
-        try openActions(of: note, inList: inList)
-        let button = springboard.buttons[action.label].firstMatch
-        let began = ContinuousClock.now
-        button.tap()
-        let ended = ContinuousClock.now
-        guard button.waitForNonExistence(timeout: 5) else { throw Answer.failed("interrupted") }
-        return began...ended
-    }
-
-    /// Brings up the two actions of a notification. An alert can have a button of the same name as one of them, but not both.
-    private func openActions(of note: XCUIElement, inList: Bool) throws {
+    /// Holds a notification for a second until its two actions are there. An alert can have a button of the same name as one of
+    /// them, but not both. Gives whether the hold was enough: on the simulator one in Notification Center brings up nothing,
+    /// and there the way is the View button beside the row.
+    func openActions(of note: XCUIElement, inList: Bool = false) throws -> Bool {
         guard !isAlertOpen else { throw Answer.failed("other_alert_open") }
-        let (allow, decline) = (springboard.buttons[NoteAction.allow.label].firstMatch, springboard.buttons[NoteAction.decline.label].firstMatch)
+        let (allow, decline) = (button(for: .allow), button(for: .decline))
         note.press(forDuration: 1)
-        if decline.waitForExistence(timeout: 5), allow.exists { return }
-        // On the simulator a hold in Notification Center brings up nothing. There the way is the View button beside the row.
+        if decline.waitForExistence(timeout: 5), allow.exists { return true }
         let view = springboard.buttons["View"].firstMatch
         for _ in 0..<3 where inList && !decline.exists {
             note.swipeLeft(velocity: .slow)
@@ -332,14 +324,39 @@ extension Commander {
             XCUIDevice.shared.press(.home)
             throw Answer.failed("no_actions")
         }
+        return false
     }
 
-    /// Drags down from the top left until the list lies over the fixture. A banner that is just leaving takes the first drag.
-    func openNotificationCenter() async throws {
-        let top = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.005))
-        let bottom = fixture.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.7))
+    /// Taps one of the two actions that are open. Gives the time of that tap.
+    func tap(_ action: NoteAction) throws -> ClosedRange<ContinuousClock.Instant> {
+        let button = button(for: action)
+        let began = ContinuousClock.now
+        button.tap()
+        let ended = ContinuousClock.now
+        guard button.waitForNonExistence(timeout: 5) else { throw Answer.failed("interrupted") }
+        return began...ended
+    }
+
+    private func button(for action: NoteAction) -> XCUIElement { springboard.buttons[action.label].firstMatch }
+
+    /// Posts a notification of a command's own, and opens Notification Center when its banner has gone.
+    func openNotificationCenterWithNote() async throws -> (id: Int, due: ContinuousClock.Instant) {
+        let posted = try await notes.postOwn()
+        let banner = try shownBanner(posted.id)
+        // A banner that stays until somebody takes it away is a setting of iOS.
+        if !banner.waitForNonExistence(timeout: 15) { banner.swipeUp() }
+        try await pullDown(at: 0.1)
+        return posted
+    }
+
+    /// Drags down from the top edge until what comes from there lies over the fixture: Notification Center on the left, Control
+    /// Center on the right. A banner that is just leaving takes the first drag.
+    func pullDown(at x: CGFloat) async throws {
+        guard !isAlertOpen else { throw Answer.failed("other_alert_open") }
+        let top = fixture.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.005))
+        let below = fixture.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.7))
         for _ in 0..<3 {
-            top.press(forDuration: 0.05, thenDragTo: bottom)
+            top.press(forDuration: 0.05, thenDragTo: below)
             if await until(seconds: 3, { !isInFront(fixture, fixtureID) }) { return }
         }
         throw Answer.failed("not_opened")
@@ -357,7 +374,7 @@ extension Commander {
             try await Task.sleep(for: .milliseconds(200))
             reply = await notes.reply(to: id)
         }
-        notes.remove(id)
+        notes.removeAll()
         if let pressed, let reply, reply.action != pressed { throw Answer.failed("interrupted") }
         if reply?.action == .opened { _ = await bringFixtureForward() }
         let value: [String: Value] = [
@@ -369,7 +386,7 @@ extension Commander {
         return Answer(value: value.merging(more) { _, new in new })
     }
 
-    private func buttons(in tree: any XCUIElementSnapshot) -> Int {
+    func buttons(in tree: any XCUIElementSnapshot) -> Int {
         tree.children.reduce(tree.elementType == .button ? 1 : 0) { $0 + buttons(in: $1) }
     }
 }

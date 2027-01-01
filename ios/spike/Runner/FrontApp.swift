@@ -161,7 +161,7 @@ extension Commander {
         let madeBefore = appsMade
         let madeUp = (0..<count).map { "com.example.fsbspike.none\(madeBefore + $0)" }
         let began = ContinuousClock.now
-        let list = (known + madeUp).prefix(count).map(makeApp)
+        let list = (known + madeUp).prefix(count).map { makeApp($0) }
         let made = ContinuousClock.now
         _ = list.filter { $0.state == .runningForeground }
         let scanned = ContinuousClock.now
@@ -174,8 +174,8 @@ extension Commander {
 
     // MARK: The share sheet
 
-    private var shareButton: XCUIElement { fixture.buttons["shareButton"] }
-    private var shareSheet: XCUIElement { fixture.otherElements["ActivityListView"] }
+    var shareButton: XCUIElement { fixture.buttons["shareButton"] }
+    var shareSheet: XCUIElement { fixture.otherElements["ActivityListView"] }
 
     /// The sheet has no button to close it. It is dragged from its middle to the bottom of the screen.
     func closeShareSheet() throws {
@@ -264,7 +264,8 @@ extension Commander {
             }
             var ids: [String] = []
             for app in front { ids.append(try read("bundleID", of: app).get() as? String ?? "") }
-            return ids
+            // While a banner hangs over an app the call names both. What lies over the whole app is named alone.
+            return ids.count > 1 ? ids.filter { $0 != springboardID } : ids
         case .public_scan:
             // SpringBoard says at any time that it is in the foreground, so it is the answer only when no other known app
             // is. An app that nobody named looks the same.
@@ -350,7 +351,7 @@ extension Commander {
     }
 
     /// The question of iOS whether the fixture may sign in with example.com. Only this one is ever answered.
-    private var signInAlert: XCUIElement {
+    var signInAlert: XCUIElement {
         springboard.alerts.matching(NSPredicate(format: "label CONTAINS %@", "example.com")).firstMatch
     }
 

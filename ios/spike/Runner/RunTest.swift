@@ -126,6 +126,9 @@ final class Commander {
         case .notify_own_tree: try await notifyOwnTree()
         case .notify_stale: try await notifyStale()
         case .notify_timed: try await notifyTimed(args.word("condition"), press: args.word("press"))
+        case .surface_read: try await surfaceRead(args.word("surface"))
+        case .surface_touch: try await surfaceTouch(args.word("surface"))
+        case .interruption_auto_press: try await autoPress()
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
         default: .refused("not_implemented")
@@ -244,7 +247,9 @@ final class Commander {
     private func fixtureState() async -> Answer {
         var taps: Int?
         _ = await until(seconds: 2) { taps = count("tapCount"); return taps != nil }
-        return taps.map { Answer(value: ["tap_count": Value($0)]) } ?? .failed("no_counter")
+        guard let taps else { return .failed("no_counter") }
+        let button = fixture.buttons["tapButton"]
+        return Answer(value: ["tap_count": Value(taps), "button_top": Value(button.exists ? Double(button.frame.minY) : nil)])
     }
 
     /// A missing element and a failed assertion, both of which must leave the runner alive.

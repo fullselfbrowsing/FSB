@@ -31,8 +31,19 @@ enum Outcome<Result> {
     }
 }
 
+extension Outcome {
+    /// The outcome in one word, for a line that has another answer beside it.
+    var word: String {
+        switch self {
+        case .missing: "missing"
+        case .raised: "raised"
+        case .returned: "returned"
+        }
+    }
+}
+
 extension Outcome where Result == AnyObject? {
-    /// The outcome in one word, for a line that has another answer beside it. A call that returns can still give nothing.
+    /// The same for a call that returns an object, and can still give nothing.
     var word: String {
         switch self {
         case .missing: "missing"
@@ -78,13 +89,18 @@ func allocated(_ className: String) -> AnyObject? {
 @MainActor private(set) var appsMade = 0
 
 /// The one place that makes an app object. XCTest answers a system alert by itself while the runner acts, which would press
-/// a button nobody asked for (D-26), so its handler is off.
+/// a button nobody asked for (D-26), so its handler is off. Only `interruption_auto_press` leaves it on, to see what it does.
 @MainActor
-func makeApp(_ bundleID: String) -> XCUIApplication {
+func makeApp(_ bundleID: String, answersAlerts: Bool = false) -> XCUIApplication {
     appsMade += 1
     let app = XCUIApplication(bundleIdentifier: bundleID)
-    handlerSwitch = probe("XCUIApplication", "setDoesNotHandleUIInterruptions:") { selector, method in
+    if !answersAlerts { handlerSwitch = turnHandlerOff(of: app) }
+    return app
+}
+
+@MainActor
+func turnHandlerOff(of app: XCUIApplication) -> Outcome<Void> {
+    probe("XCUIApplication", "setDoesNotHandleUIInterruptions:") { selector, method in
         unsafeBitCast(method, to: WriteFlag.self)(app, selector, true)
     }
-    return app
 }

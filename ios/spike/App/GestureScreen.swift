@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The banner of a message lies over this much of the top for some seconds, and takes what is pressed there.
-private let bannerHeight: CGFloat = 100
+let bannerHeight: CGFloat = 100
 
 /// What a hold, a swipe, a drag and a path of several points act on, each with a count of those that arrived (S7).
 struct GestureScreen: View {

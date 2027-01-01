@@ -1,5 +1,8 @@
 // The screens the runner acts on. Ugly on purpose: this is no design surface (D-06).
+import AVFAudio
+import AVFoundation
 import AuthenticationServices
+import EventKit
 import SwiftUI
 import UIKit
 
@@ -28,11 +31,12 @@ struct FixtureApp: App {
     }
 }
 
-/// A UIKit button and a row of a SwiftUI list, each with how often it was pressed, and two buttons that bring something of
+/// A UIKit button and a row of a SwiftUI list, each with how often it was pressed, and the buttons that bring something of
 /// the system forward.
 struct TapScreen: View {
     @State private var taps = 0
     @State private var rowTaps = 0
+    @State private var isAsked = false
     @Environment(\.webAuthenticationSession) private var signIn
 
     var body: some View {
@@ -41,11 +45,16 @@ struct TapScreen: View {
                 .accessibilityIdentifier("tapCount")
             TapButton { taps += 1 }
                 .frame(width: 200, height: 60)
-            // iOS asks before it opens the page, at every press. The runner always answers Cancel.
+            // iOS asks before it opens the page, at every press. The value tells for how long the question or the page is open.
             Button("Ask") {
-                Task { _ = try? await signIn.authenticate(using: URL(string: "https://example.com/")!, callbackURLScheme: "fsbspike") }
+                isAsked = true
+                Task {
+                    _ = try? await signIn.authenticate(using: URL(string: "https://example.com/")!, callbackURLScheme: "fsbspike")
+                    isAsked = false
+                }
             }
             .accessibilityIdentifier("askSystemAlert")
+            .accessibilityValue(isAsked ? "asked" : "idle")
             ShareLink("Share", item: "Spike share")
                 .accessibilityIdentifier("shareButton")
             Text("\(rowTaps)")
@@ -55,7 +64,61 @@ struct TapScreen: View {
                     .accessibilityIdentifier("swiftuiRow")
             }
             .frame(height: 120)
+            ForEach(Permission.allCases, id: \.self) { PermissionRow(permission: $0) }
         }
+        .padding(.top, bannerHeight)
+    }
+}
+
+/// What iOS asks for once per install (S17). The fixture uses nothing of it.
+enum Permission: String, CaseIterable {
+    case camera, microphone, calendar
+
+    /// What the answer was, or nil when iOS has not asked yet.
+    var isGranted: Bool? {
+        switch self {
+        case .camera:
+            let status = AVCaptureDevice.authorizationStatus(for: .video)
+            return status == .notDetermined ? nil : status == .authorized
+        case .microphone:
+            let permission = AVAudioApplication.shared.recordPermission
+            return permission == .undetermined ? nil : permission == .granted
+        case .calendar:
+            let status = EKEventStore.authorizationStatus(for: .event)
+            return status == .notDetermined ? nil : status == .fullAccess
+        }
+    }
+
+    func ask() async {
+        switch self {
+        case .camera: _ = await AVCaptureDevice.requestAccess(for: .video)
+        case .microphone: _ = await AVAudioApplication.requestRecordPermission()
+        case .calendar: _ = try? await EKEventStore().requestFullAccessToEvents()
+        }
+    }
+}
+
+private struct PermissionRow: View {
+    let permission: Permission
+    @State private var result = ""
+
+    var body: some View {
+        HStack {
+            Button(permission.rawValue) {
+                Task {
+                    await permission.ask()
+                    read()
+                }
+            }
+            .accessibilityIdentifier("askPermission-\(permission.rawValue)")
+            Text(result)
+                .accessibilityIdentifier("permissionResult-\(permission.rawValue)")
+        }
+        .onAppear(perform: read)
+    }
+
+    private func read() {
+        result = permission.isGranted.map { $0 ? "granted" : "denied" } ?? "not_asked"
     }
 }
 

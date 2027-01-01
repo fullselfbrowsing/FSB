@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinOf } from './cert.mjs';
 import { readResults, validateLine } from './results.mjs';
-import { APPLE_APPS, COMMANDS, FIELDS } from './rows.mjs';
+import { APPLE_APPS, COMMANDS, FIELDS, SURFACES } from './rows.mjs';
 import { GENERATED_FILE, prepare } from './run.mjs';
 import { SCRIPTS as TYPED, markerText, textFits } from './typing.mjs';
 import { startServer } from './wss.mjs';
@@ -81,6 +81,18 @@ const MINIMUMS = [
   ...['locked', 'face_down'].map((condition) => ({ cmd: 'notify_timed', match: { condition }, holds: () => false, wants: 'said that it cannot be made here' })),
   { cmd: 'notify_own_tree', match: {}, isThere: true, holds: ({ node_count: nodes }) => nodes > 0, wants: 'the notification in the tree' },
   { cmd: 'notify_stale', match: {}, isThere: true, holds: cameBack('ALLOW'), wants: 'the answer from Notification Center' },
+  // The banner of a message takes what is pressed in the top 100 points or so.
+  { cmd: 'fixture_state', match: {}, holds: ({ button_top: top }) => top >= 140, wants: 'its button below the top 140 points' },
+  ...['surface_read', 'surface_touch', 'interruption_auto_press'].map((cmd) => (
+    { cmd, match: {}, isThere: true, holds: ({ closed: isClosed }) => isClosed === true, wants: 'closed behind it what it opened' })),
+  { cmd: 'surface_read', match: {}, holds: ({ present, node_count: nodes }) => present && nodes > 0, wants: 'the surface in the tree' },
+  // Its Control Center has no flashlight.
+  ...SURFACES.filter((surface) => surface !== 'control_center').map((surface) => (
+    { cmd: 'surface_touch', match: { surface }, holds: ({ changed: hasChanged }) => hasChanged === true, wants: 'been changed by the touch' })),
+  {
+    cmd: 'interruption_auto_press', match: {}, wants: 'told what became of both alerts',
+    holds: ({ signin_pressed: signin, calendar_pressed: calendar, alert_dismissed_unasked: isGone }) => Boolean(signin && calendar) && typeof isGone === 'boolean',
+  },
 ];
 
 /** What a line lacks of its minimum, or null. */
@@ -314,14 +326,19 @@ async function endedSeries(id, send, heard) {
   }
 }
 
-/** The answer to a series of long presses while a message comes in every few seconds. Its banner takes what is pressed under it. */
-async function seriesUnderBanners(id, send, heard) {
+/** Brings a message in, whose banner then hangs over the app in front for some seconds. */
+function pushMessage(id) {
   const message = join(scratch, 'spike-message.json');
   writeFileSync(message, JSON.stringify({ aps: { alert: { title: 'Someone', body: 'A message that is too long for one line of a banner, so that iOS shows it on two' } } }));
+  simctl('push', id, 'com.apple.MobileSMS', message);
+}
+
+/** The answer to a series of long presses while a message comes in every few seconds. Its banner takes what is pressed under it. */
+async function seriesUnderBanners(id, send, heard) {
   const series = send('act_series', { gesture: 'long_press', target: 'long_press_target', times: 10, route: 'private' });
   return until(() => {
     const found = heard.find((answer) => answer.id === series.id);
-    if (!found) simctl('push', id, 'com.apple.MobileSMS', message);
+    if (!found) pushMessage(id);
     return found;
   }, 'the answer to a series under banners', 2500);
 }
@@ -378,6 +395,14 @@ async function tryFaults(id, port) {
 
     const held = await seriesUnderBanners(id, send, heard);
     expect(!shortfallOf(held), `messages came in during a series of long presses, which ${shortfallOf(held)}`);
+
+    // iOS names SpringBoard beside the app while a banner is on the screen. The app is in front all the same.
+    for (let times = 0; times < 3; times += 1) {
+      pushMessage(id);
+      await wait(1500);
+      const { value: front } = await answerTo(send('front_app', { route: 'private', expect: 'fixture' }));
+      expect(front?.matches && front.polls === 1, `a banner hung over the fixture, and front_app says ${JSON.stringify(front)}`);
+    }
 
     // Nobody answers the location prompt of Maps, so it takes every press that is meant for the fixture.
     const { maps } = APPLE_APPS;
@@ -507,6 +532,8 @@ const CHECKS = {
     const read = (name) => readFileSync(join(IDENTITY.state, name), 'utf8');
 
     await onSimulator(async (id) => {
+      // iOS asks for the camera, the microphone and the calendar once. What an earlier rehearsal answered is forgotten here.
+      simctl('privacy', id, 'reset', 'all', APP_ID);
       const harness = await startHarness(`m7-${script}-serve`, { script: join('spike', 'harness', 'scripts', `${script}.json`), results });
       const test = start(`m7-${script}-xcodebuild`, 'xcodebuild', ['test-without-building', '-xctestrun', testRunFile(),
         '-destination', `platform=iOS Simulator,id=${id}`, '-resultBundlePath', join(scratch, 'spike-xcresult', stamp), '-collect-test-diagnostics', 'never'], {

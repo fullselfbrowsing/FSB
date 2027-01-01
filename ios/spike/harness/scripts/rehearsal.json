@@ -86,5 +86,18 @@
   { "cmd": "notify_timed", "args": { "condition": "other_app", "press": "decline" }, "row": "S11", "part": "other_app", "timeout_s": 400 },
   { "cmd": "notify_timed", "args": { "condition": "locked" }, "row": "S11", "part": "locked", "timeout_s": 400 },
   { "cmd": "notify_timed", "args": { "condition": "face_down" }, "row": "S11", "part": "face_down", "timeout_s": 400 },
+  { "cmd": "surface_read", "args": { "surface": "permission_alert" }, "row": "S17", "part": "permission_alert", "timeout_s": 120 },
+  { "cmd": "surface_touch", "args": { "surface": "permission_alert" }, "row": "S17", "part": "permission_alert", "timeout_s": 120 },
+  { "cmd": "surface_read", "args": { "surface": "notification_banner" }, "row": "S17", "part": "notification_banner", "timeout_s": 120 },
+  { "cmd": "surface_touch", "args": { "surface": "notification_banner" }, "row": "S17", "part": "notification_banner", "timeout_s": 120 },
+  { "cmd": "surface_read", "args": { "surface": "notification_center" }, "row": "S17", "part": "notification_center", "timeout_s": 120 },
+  { "cmd": "surface_touch", "args": { "surface": "notification_center" }, "row": "S17", "part": "notification_center", "timeout_s": 120 },
+  { "cmd": "surface_read", "args": { "surface": "share_sheet" }, "row": "S17", "part": "share_sheet", "timeout_s": 120 },
+  { "cmd": "surface_touch", "args": { "surface": "share_sheet" }, "row": "S17", "part": "share_sheet", "timeout_s": 120 },
+  { "cmd": "surface_read", "args": { "surface": "control_center" }, "row": "S17", "part": "control_center", "timeout_s": 120 },
+  { "cmd": "surface_touch", "args": { "surface": "control_center" }, "row": "S17", "part": "control_center", "timeout_s": 120 },
+  { "cmd": "surface_read", "args": { "surface": "keyboard" }, "row": "S17", "part": "keyboard", "timeout_s": 120 },
+  { "cmd": "surface_touch", "args": { "surface": "keyboard" }, "row": "S17", "part": "keyboard", "timeout_s": 120 },
+  { "cmd": "interruption_auto_press", "row": "S17", "part": "auto_press", "timeout_s": 120 },
   { "cmd": "stop" }
 ]

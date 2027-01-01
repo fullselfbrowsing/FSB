@@ -190,4 +190,10 @@ after_eight_hours: Not checked
 
 ### S17 (DT-S17)
 
-- Not checked
+- permission_alert: Not checked
+- notification_banner: Not checked
+- notification_center: Not checked
+- share_sheet: Not checked
+- control_center: Not checked
+- keyboard: Not checked
+- auto_press: Not checked

@@ -46,6 +46,9 @@ export const METHODS = ['xctest_text', 'private_text', 'paste', 'key_taps'];
 export const PRESSES = ['none', 'allow', 'decline'];
 export const CONDITIONS = ['in_hand', 'other_app', 'locked', 'face_down'];
 
+/** The system surfaces of S17 (D-26). Commands.swift holds the same list, as it does the two above. */
+export const SURFACES = ['permission_alert', 'notification_banner', 'notification_center', 'share_sheet', 'control_center', 'keyboard'];
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 
@@ -160,7 +163,7 @@ export const ROWS = [
     id: 'S17',
     requirement: 'DT-S17',
     question: "Which system surfaces can be read and touched: the system's own alerts, permission prompts, the share sheet, Control Center, Notification Center and the keyboard.",
-    parts: [],
+    parts: runner(...SURFACES, 'auto_press'),
   },
 ];
 
