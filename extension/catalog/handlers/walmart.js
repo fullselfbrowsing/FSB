@@ -214,6 +214,23 @@
     return id ? '/ip/item/' + encodeURIComponent(id) : '';
   }
 
+  // An amount of priceInfo.priceDetails, where Walmart now keeps what it used to put in priceInfo
+  // itself: PRICE is what a buyer pays and WAS_PRICE what it cost before, each as '19.97'.
+  function pricePart(priceInfo, key) {
+    var lines = list(nested(priceInfo, ['priceDetails', 'priceLines']));
+    for (var i = 0; i < lines.length; i++) {
+      var values = list(lines[i] && lines[i].values);
+      for (var j = 0; j < values.length; j++) {
+        if (isObject(values[j]) && values[j].key === key && num(values[j].value) > 0) { return num(values[j].value); }
+      }
+    }
+    return 0;
+  }
+
+  function dollars(amount) {
+    return amount > 0 ? '$' + amount.toFixed(2) : '';
+  }
+
   function mapSearchItem(raw) {
     if (!isObject(raw)) { return null; }
     var id = firstString([raw.usItemId, raw.us_item_id]);
@@ -221,15 +238,16 @@
     if (!id || !name) { return null; }
     var priceInfo = raw.priceInfo || {};
     var currentPrice = priceInfo.currentPrice || {};
+    var amount = num(currentPrice.price) || pricePart(priceInfo, 'PRICE') || num(raw.price);
     var availability = raw.availabilityStatusV2 || {};
     var badges = list(raw.fulfillmentBadges);
     return {
       us_item_id: id,
       name: name,
       brand: firstString([raw.brand, nested(raw, ['brandInfo', 'name'])]),
-      price: firstString([priceInfo.linePriceDisplay, priceInfo.linePrice, currentPrice.priceString]),
-      price_value: num(currentPrice.price),
-      was_price: str(priceInfo.wasPrice),
+      price: firstString([priceInfo.linePriceDisplay, priceInfo.linePrice, currentPrice.priceString, dollars(amount)]),
+      price_value: amount,
+      was_price: firstString([priceInfo.wasPrice, dollars(pricePart(priceInfo, 'WAS_PRICE'))]),
       average_rating: num(raw.averageRating),
       num_reviews: num(raw.numberOfReviews),
       image_url: firstString([nested(raw, ['imageInfo', 'thumbnailUrl']), raw.image]),

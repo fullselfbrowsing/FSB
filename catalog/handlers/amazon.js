@@ -311,16 +311,19 @@
   }
 
   function reviewCount(block) {
+    // The label has the whole number, as '1,214 ratings'. The text a reader sees may be short: '(1.2K)'.
     var value = firstMatch(block, [
-      /<a\b[^>]*href=["'][^"']*customerReviews[^"']*["'][\s\S]*?<span\b[^>]*>([\s\S]*?)<\/span>/i,
-      /aria-label=["']([0-9][0-9,]*)["']/i
+      /aria-label=["']([0-9][0-9,]*)(?:\s+ratings?)?["']/i,
+      /<a\b[^>]*href=["'][^"']*customerReviews[^"']*["'][\s\S]*?<span\b[^>]*>([\s\S]*?)<\/span>/i
     ]);
     return num(textOnly(value));
   }
 
   function mapSearchBlock(block) {
     var asin = cleanAsin(attrValue(block, 'data-asin'));
+    // A result can open with a heading that holds only the brand. The one in the product link is the title.
     var title = textOnly(firstMatch(block, [
+      /<a\b[^<>]*>\s*<h2\b[^<>]*>([\s\S]*?)<\/h2>/i,
       /<h2\b[\s\S]*?<span\b[^>]*>([\s\S]*?)<\/span>[\s\S]*?<\/h2>/i,
       /<span\b[^>]*class=["'][^"']*a-size-(?:medium|base-plus)[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
     ]));

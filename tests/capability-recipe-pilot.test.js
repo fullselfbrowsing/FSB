@@ -4244,6 +4244,15 @@ test('reviewed New Relic POST is classified as a read and retains request and re
     const invalidResponse = await invoke(recipe.id, {}, { origin: recipe.origin, tabId: 1 });
     assert.equal(invalidResponse.code, 'RECIPE_RESPONSE_SHAPE_INVALID');
     assert.equal(requests, 1);
+    // The body of an HTTP error misses the projection too. Its status is the cause.
+    for (const [status, code, retryAfterMs] of [[401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN'],
+      [429, 'RECIPE_RATE_LIMITED', 30000], [500, 'RECIPE_HTTP_5XX', 30000]]) {
+      globalThis.FsbCapabilityFetch = { executeBoundSpec: async () => ({
+        success: true, status, data: { error: 'fixture' }, projectionMiss: true, headers: { 'retry-after': '30' }
+      }) };
+      const refused = await invoke(recipe.id, {}, { origin: recipe.origin, tabId: 1 });
+      assert.deepEqual([refused.code, refused.status, refused.retryAfterMs], [code, status, retryAfterMs]);
+    }
     globalThis.FsbCapabilityCatalog = {
       ...catalog,
       resolve: () => ({ ...entry, recipe: altered })
@@ -5534,6 +5543,17 @@ test('Amazon product detail replays the legacy GET and projection through the pa
     const defaults = await replaySearch({ query: 'tea', category: '', sort: 'relevance' });
     assert.equal(defaults.request.url, origin + '/s?k=tea');
     assert.equal(defaults.migrated.data.total_results, 2);
+    // As Amazon writes a result whose brand has a line of its own, with the count in the label of its link.
+    const branded = (asin, title, label, shown) => '<div data-component-type="s-search-result" data-asin="' + asin + '">'
+      + '<h2 class="a-size-mini s-line-clamp-1"><span class="a-size-medium a-color-base">Amazon</span></h2>'
+      + '<a class="a-link-normal s-line-clamp-2" href="/Fixture/dp/' + asin + '/ref=sr_1_1">'
+      + '<h2 aria-label="Sponsored Ad - ' + title + '" class="a-size-medium a-text-normal"><span>' + title + '</span></h2></a>'
+      + '<a aria-label="4.4 out of 5 stars, rating details" href="javascript:void(0)"><span class="a-icon-alt">4.4 out of 5 stars</span></a>'
+      + '<a aria-label="' + label + '" href="/Fixture/dp/' + asin + '#customerReviews"><span aria-hidden="true">' + shown + '</span></a></div>';
+    const brandedResults = await replaySearch({ query: 'tea' }, branded('B0FIXTURE3', 'Fixture reader', '1,214 ratings', '(1.2K)')
+      + branded('B0FIXTURE4', 'Fixture case', '1 rating', '(1)') + '<h2>More results</h2>');
+    assert.deepEqual(brandedResults.migrated.data.products.map(item => [item.title, item.rating, item.review_count]),
+      [['Fixture reader', 4.4, 1214], ['Fixture case', 4.4, 1]]);
     assert.deepEqual((await replaySearch(searchArgs, signInMentions + results)).migrated.data, projected.migrated.data);
     for (const page of signInPages) {
       assert.equal((await replaySearch(searchArgs, page + results)).migrated.reason, 'amazon-auth-required', page);
@@ -5842,6 +5862,22 @@ test('Walmart search replays both pages on the selected storefront and retains r
     });
     assert.equal(first.migrated.text, undefined);
 
+    // Walmart's page since December 2026: the old price fields are there and empty.
+    const priced = (price, ...lines) => ({ usItemId: '1', name: 'Fixture tea', price, priceInfo: {
+      itemPrice: '', linePrice: '', linePriceDisplay: '', wasPrice: '', minPrice: 0, priceDetails: { currency: 'USD',
+        priceLines: lines.map(([lineType, key, value]) => ({ lineType, values: [{ key, value }] })) } } });
+    const moved = '<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({
+      props: { pageProps: { initialData: { searchResult: { itemStacks: [{ items: [
+        priced(19.97, ['CURRENT_PRICE', 'PRICE', '19.97']),
+        priced(328, ['DISCOUNTED_PRICE', 'PRICE', '328.00'], ['COMPARISON', 'WAS_PRICE', '349.99'], ['OPTIONS', 'LOW_PRICE', '289.00']),
+        priced(5.9), priced(undefined)
+      ] }] } } } }
+    }) + '</script>';
+    const current = await replayPair(recipe, legacyHandler.handler, query, null, origin,
+      { invoke, tabPath, body: moved, headers: { 'Content-Type': 'text/html' } });
+    assert.deepEqual(current.migrated.data.items.map(item => [item.price, item.price_value, item.was_price]),
+      [['$19.97', 19.97, ''], ['$328.00', 328, '$349.99'], ['$5.90', 5.9, ''], ['', 0, '']]);
+
     const nextArgs = { ...query, page: first.migrated.data.current_page + 1 };
     const next = await replayPair(recipe, legacyHandler.handler, nextArgs, null, origin,
       { invoke, tabPath, body: secondPage, headers: { 'Content-Type': 'text/html' } });
@@ -6077,7 +6113,7 @@ test('Facebook Marketplace replays the pinned Relay listing document', async () 
   }
 });
 
-test('packaged Bitbucket file reads resolve slash refs and require a bounded attachment in both tiers', async () => {
+test('packaged Bitbucket file reads resolve slash refs and tell a file from a folder in both tiers', async () => {
   await compiler;
   const slug = 'bitbucket.get_file_content';
   const origin = 'https://bitbucket.org';
@@ -6088,7 +6124,9 @@ test('packaged Bitbucket file reads resolve slash refs and require a bounded att
   const branch = repo + '/refs/branches/release%2Fstable';
   const tag = repo + '/refs/tags/release%2Fstable';
   const file = ref => repo + '/src/' + ref + sourcePath;
-  const attachment = { 'Content-Disposition': 'attachment; filename="fixture.json"' };
+  // As bitbucket.org answers: a JSON file as plain text, an SVG file as an attachment, a folder as JSON.
+  const plain = { 'Content-Type': 'text/plain' };
+  const attachment = { 'Content-Disposition': 'attachment' };
   const catalog = require('../extension/utils/capability-catalog.js');
   const { invoke } = require('../extension/utils/capability-router.js');
   const bundle = require('../extension/catalog/recipe-index.generated.js');
@@ -6135,7 +6173,7 @@ test('packaged Bitbucket file reads resolve slash refs and require a bounded att
       cohort.enabled = enabled;
       const tier = enabled ? 'T1b' : 'T1a';
       const rawJson = '{ "type": "error", "description": "literal file data" }';
-      const base = await run(args, new Map([[file('HEAD'), { body: rawJson, headers: attachment }]]));
+      const base = await run(args, new Map([[file('HEAD'), { body: rawJson, headers: plain }]]));
       assert.deepEqual(base.requests, [{ url: file('HEAD'), accept: 'text/plain,*/*' }]);
       assert.equal(base.result.tier, tier);
       assert.equal(base.result.text, rawJson);
@@ -6143,7 +6181,7 @@ test('packaged Bitbucket file reads resolve slash refs and require a bounded att
 
       const refArgs = { ...args, ref: 'release/stable' };
       const resolved = { body: JSON.stringify({ name: 'release/stable', target: { hash } }) };
-      const emptyFile = { body: '', headers: attachment };
+      const emptyFile = { body: '', headers: plain };
       for (const refType of ['branch', 'tag']) {
         const replies = new Map([
           [branch, refType === 'branch' ? resolved : { status: 404, body: '' }],
@@ -6176,10 +6214,13 @@ test('packaged Bitbucket file reads resolve slash refs and require a bounded att
         assert.equal(blocked.result.data, undefined);
         assert.equal(blocked.requests.length, 1);
       }
-      const html = await run(args, new Map([[file('HEAD'), {
-        body: '<html>Repository source</html>', headers: { ...attachment, 'Content-Type': 'text/html' }
-      }]]));
-      assert.equal(html.result.text, '<html>Repository source</html>');
+      const folder = await run(args, new Map([[file('HEAD'),
+        { body: '{"values":[]}', headers: { 'Content-Type': 'application/json; charset=utf-8' } }]]));
+      assert.equal(folder.result.reason, 'bitbucket-path-not-a-file');
+      for (const headers of [plain, { ...attachment, 'Content-Type': 'text/html' }, { ...attachment, 'Content-Type': 'image/svg+xml' }]) {
+        const html = await run(args, new Map([[file('HEAD'), { body: '<html>Repository source</html>', headers }]]));
+        assert.equal(html.result.text, '<html>Repository source</html>');
+      }
       const invalid = await run({ ...args, path: 'src/' }, new Map());
       assert.equal(invalid.result.success, false);
       assert.deepEqual(invalid.requests, []);

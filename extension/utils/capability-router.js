@@ -697,13 +697,13 @@
         })
         : await primitive.executeBoundSpec(interpreted.spec, ctx && ctx.tabId);
     }
-    if (reviewedPostRead && out && out.projectionMiss) {
-      return _err('RECIPE_RESPONSE_SHAPE_INVALID', { slug: slug });
-    }
-
     if (detector && typeof detector.classifyRecipeBroken === 'function') {
       var verdict = detector.classifyRecipeBroken(out, recipe);
       if (verdict && verdict.code) { return _reportFailure(slug, verdict, tierLabel, ctx, true); }
+    }
+    // After the verdict: the body of an HTTP error misses the projection as well, and its status says more.
+    if (reviewedPostRead && out && out.projectionMiss) {
+      return _err('RECIPE_RESPONSE_SHAPE_INVALID', { slug: slug });
     }
 
     if (out && out.success === true) {

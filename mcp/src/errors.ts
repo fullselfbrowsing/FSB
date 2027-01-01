@@ -92,6 +92,13 @@ const CAPABILITY_ERROR_GUIDANCE = new Map<string, readonly [string, string]>([
   ['RECIPE_RESPONSE_SHAPE_INVALID', ['The app returned an unexpected response structure.', 'Try another verified capability or check the app page.']],
 ]);
 
+// RECIPE_LOGGED_OUT with the reason 'redirected'. An app redirects a signed-out tab to its sign-in page, but
+// also a request for something that was renamed or moved, and the browser does not say where a redirect leads.
+const REDIRECTED_READ_GUIDANCE: readonly [string, string] = [
+  'The app answered with a redirect. The tab may be signed out, or the resource may have been renamed or moved.',
+  'Read the page. If it asks for a sign-in, that comes first. If not, open the resource there and use its current name or ID.',
+];
+
 // The Next action for a RECIPE_* refusal that carries no hint of its own:
 // whatever a capability, or the Sheets tools that share these codes, cannot
 // do, the DOM tools can still try.
@@ -948,7 +955,9 @@ export function mapFSBError(
   // A phone that is away gets words of its own, never the browser's: it has no extension to open or to check.
   const phoneText = errorKey === 'BROWSER_NOT_CONNECTED' ? phoneNotConnectedText(fsbResult) : null;
   if (phoneText !== null) return { isError: true, content: [{ type: 'text', text: phoneText }] };
-  const capabilityGuidance = CAPABILITY_ERROR_GUIDANCE.get(errorKey);
+  const capabilityGuidance = errorKey === 'RECIPE_LOGGED_OUT' && fsbResult?.reason === 'redirected'
+    ? REDIRECTED_READ_GUIDANCE
+    : CAPABILITY_ERROR_GUIDANCE.get(errorKey);
   if (capabilityGuidance) {
     const [why, nextAction] = capabilityGuidance;
     const diagnostic: { errorCode: string; status?: number; retryAfterMs?: number } = { errorCode: errorKey };

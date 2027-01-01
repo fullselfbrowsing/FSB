@@ -367,7 +367,7 @@ const GITHUB_RECIPE = {
   };
   installCatalog({ 'github.notifications': { tier: 'T1b', recipe: GITHUB_RECIPE } });
   const loggedOut = await ROUTER.invoke('github.notifications', {}, { origin: 'https://github.com', tabId: 11 });
-  check(loggedOut && loggedOut.success === false && loggedOut.code === 'RECIPE_LOGGED_OUT',
+  check(loggedOut && loggedOut.success === false && loggedOut.code === 'RECIPE_LOGGED_OUT' && loggedOut.reason === 'redirected',
     'HEAL-04: a logged-out (redirected:true) outcome does NOT route to RECIPE_DOM_FALLBACK_PENDING (surfaced, not healed)');
   check(noMaskQuarantineCalls.length === 0,
     'HEAL-04: NEITHER the legitimate-no-results NOR the logged-out outcome fired a quarantine (only a real rot demotes a recipe)');
@@ -851,6 +851,14 @@ async function checkTypedReasonsPassthrough() {
   check(rateLimited.isError && diagnostic.errorCode === 'RECIPE_RATE_LIMITED' &&
     diagnostic.status === 429 && diagnostic.retryAfterMs === 5000 && !text.includes('private'),
     'RUN-03: MCP exposes the normalized retry delay and excludes raw diagnostics and headers');
+
+  // An app answers a renamed project with a redirect too, so the code alone must not send a signed-in user to sign in.
+  const loggedOutText = reason => mapFSBError({ success: false, code: 'RECIPE_LOGGED_OUT', reason }).content[0].text;
+  check(/may be signed out, or the resource may have been renamed or moved/.test(loggedOutText('redirected')) &&
+    !/requires a signed-in tab/.test(loggedOutText('redirected')) && JSON.parse(loggedOutText('redirected').split('\n').pop()).errorCode === 'RECIPE_LOGGED_OUT',
+    'an MCP client reads that a redirect can mean a renamed resource');
+  check(/requires a signed-in tab/.test(loggedOutText('unauthenticated')) && !/renamed/.test(loggedOutText('unauthenticated')),
+    'an MCP client is still told to sign in when the app refused the session');
 
   // The client has to read why Slack refused a message, and must not repeat one that may be posted.
   // tests/bound-reads/slack.test.js covers the results themselves. It runs before the MCP server is built.

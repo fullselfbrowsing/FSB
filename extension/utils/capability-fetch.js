@@ -272,9 +272,12 @@
           var response = await get(url, 'text/plain,*/*');
           var failed = responseFailure(response, url);
           if (failed) { return failed; }
-          if (!/^attachment(?:\s*;|\s*$)/i.test(response.headers.get('content-disposition') || '')) {
+          // A folder answers at this address too, with its entries as JSON. Files come as plain text, JSON and
+          // HTML files included, or as an attachment, so these two types without one are no file.
+          if (!/^attachment(?:\s*;|\s*$)/i.test(response.headers.get('content-disposition') || '')
+              && /^(?:application\/json|text\/html)(?:\s*;|\s*$)/i.test(response.headers.get('content-type') || '')) {
             if (response.body) { response.body.cancel().catch(function() {}); }
-            return failure('bitbucket-file-attachment-missing');
+            return failure('bitbucket-path-not-a-file');
           }
           var body = await readBody(response, maxBytes);
           if (body.exceeded) { return failure('bitbucket-file-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
