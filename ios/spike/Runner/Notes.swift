@@ -270,6 +270,17 @@ extension Commander {
     /// Answers a notification from Notification Center whose banner is long gone, with a delegate that was set again meanwhile.
     func notifyStale() async throws -> Answer {
         guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
+        do {
+            let answer = try await answerStale()
+            try await leaveNotificationCenter()
+            return answer
+        } catch {
+            try? await leaveNotificationCenter()
+            throw error
+        }
+    }
+
+    private func answerStale() async throws -> Answer {
         let (id, due) = try await openNotificationCenterWithNote()
         notes.listen(anew: true)
         let note = notifications(id).firstMatch
@@ -278,9 +289,15 @@ extension Commander {
         let tap = try tap(.allow)
         var answer = try await outcome(of: id, since: due, tap: tap, pressed: .allow, seconds: 10)
         if !isHeld { answer.detail = viewButton }
+        return answer
+    }
+
+    /// Left open it would lie over what the next command presses, and read as a locked phone.
+    private func leaveNotificationCenter() async throws {
+        notes.removeAll()
+        guard !isAlertOpen else { throw Answer.failed("other_alert_open") }
         XCUIDevice.shared.press(.home)
         guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
-        return answer
     }
 
     // MARK: One notification
