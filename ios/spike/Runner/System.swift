@@ -59,7 +59,9 @@ extension Commander {
             let touch = try await self.touch(raised, detail: &detail)
             // Something else took the press, or the surface went with its app. That is no surface which a touch does not change.
             let isLost = fixture.state == .notRunning || raised.owner == "fixture" && !isInFront(fixture, fixtureID)
-            if touch != .changed, isLost || isOtherAlertOpen { throw Answer.failed("interrupted") }
+            // Nor is one that somebody closed before the press, and whose control is gone with it.
+            let isGone = touch == .absent && raised.owner == "springboard" && isFixtureFree
+            if touch != .changed, isLost || isGone || isOtherAlertOpen { throw Answer.failed("interrupted") }
             return Answer(value: ["changed": .flag(touch == .changed)], detail: touch == .absent ? "control_absent" : detail)
         }
     }
@@ -109,9 +111,12 @@ extension Commander {
 
     /// Waits for a surface. One that lies over the fixture and is in no tree is an answer. One that never came is none.
     private func shown(_ raised: Raised) throws -> Raised {
-        if !raised.element.waitForExistence(timeout: 10), isInFront(fixture, fixtureID), shareButton.isHittable { throw Answer.failed("not_raised") }
+        if !raised.element.waitForExistence(timeout: 10), isFixtureFree { throw Answer.failed("not_raised") }
         return raised
     }
+
+    /// Whether nothing lies over the screen `tap`.
+    private var isFixtureFree: Bool { isInFront(fixture, fixtureID) && shareButton.isHittable }
 
     private func touch(_ raised: Raised, detail: inout String?) async throws -> Touch {
         switch raised.surface {
