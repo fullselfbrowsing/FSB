@@ -180,6 +180,7 @@ test('samples that nobody answered are counted and never hidden, also when no si
   const row = table(render(silent)).S2;
   assert.match(row.answer, /^lock: 0 of 2 samples answered, and 1 more not sent, because no runner was there; Not checked: cable,/);
   assert.match(row.evidence, /iPhone18,1/);
+  assert.match(table(render([start, silent[3]])).S2.answer, /^lock: 0 of 0 samples answered, and 1 more not sent, because no runner was there;/, 'none went out');
   const attached = [buildLine(hello(), { labels: { ...COUNTING_LABELS, cable: 'attached' } }), unheard('lock', 40)];
   assert.equal(table(render(attached)).S2.answer, 'Not checked', 'of a start that does not count');
 });
@@ -269,6 +270,9 @@ test('the storage before and after the night stays when a later runner takes ano
   assert.equal(cell([...before, later]), `${nightly}, and in a later start free 38.7 GB, container 65 MB`);
   const loop = lifeLine('loop_ten_minutes', 'loop', 2390, { seconds: 600, rounds: 212, landed: 211, max_thermal_state: 'fair' }, { row: 'S14', id: 39, ...second });
   assert.equal(cell([...before, loop, later]), `${nightly}, and after the ten-minute loop free 38.7 GB, container 65 MB`);
+  assert.equal(cell([...before, { ...loop, ...first }, later]), `${nightly}, and in a later start free 38.7 GB, container 65 MB`, 'the loop was of another runner');
+  const restarted = store(38.7e9, 62e6, 'storage', 2400, { id: 40, ...second, evidence: { minutes_since_restart: 90 } });
+  assert.match(detailOf([...before, restarted], 'S2', 'storage'), / 12 min since restart\)$/, 'the evidence is that of the night');
   // Without a long run there is no night, and the latest runner is the one to show.
   assert.equal(cell([before[0], later]), 'free 38.7 GB, container 65 MB, and no second sample');
   // A night whose storage lines were lost leaves what there is.
@@ -394,6 +398,7 @@ test('a simulator line of any of these commands fills no cell', () => {
   const simulated = (cmd, row, part, value) => buildLine(answer({ cmd, value, rseq: nextRseq(), evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS, row, part });
   const lines = [
     buildLine(hello({ evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS }), simulated('alive_sample', 'S2', 'cable', READING),
+    buildLine(hello({ evidence: SIMULATOR_EVIDENCE, rseq: nextRseq() }), { labels: COUNTING_LABELS }),
     simulated('alive_sample', 'S2', 'long_run', { ...LONG, ...READING, ...PINGS }), simulated('long_run', 'S2', 'long_run', { ...LONG, ...PINGS, ended_by: 'schedule' }),
     simulated('battery_sample', 'S2', 'long_run', { ...LONG, ...battery(0.9) }), simulated('battery_sample', 'S2', 'long_run', { ...LONG, ...battery(0.8) }),
     simulated('storage_sample', 'S2', 'storage', { free_bytes: 1 }), simulated('wire_report', 'S13', 'connect', { connect_ms: 1, dials: 1, reconnects: 0 }),
@@ -1238,6 +1243,7 @@ test('the sharing design is the shared group when a file and a key went both way
   for (let without = 0; without < 4; without += 1) {
     assert.equal(design(...sharedBothWays().toSpliced(without, 1), loopback(true)), 'Not checked', 'one of the four was not tried');
   }
+  assert.match(design(...sharedBothWays('share_key app_to_runner'), shared('share_key', 'app_to_runner', true)), /^shared group\b/, 'the later of two tries');
   const failed = shareLine('share_key', { direction: 'app_to_runner' }, { status: 'error', detail: 'interrupted' });
   assert.equal(design(...sharedBothWays().slice(0, 3), failed, loopback(true)), 'Not checked', 'one that was interrupted says nothing');
   assert.equal(design(...sharedBothWays(null, ON_SIMULATOR), loopback(true, ON_SIMULATOR)), 'Not checked');

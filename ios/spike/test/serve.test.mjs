@@ -123,7 +123,7 @@ test('the time of a step counts from its last line', async (t) => {
 
 test('the rehearsal ends at the first silent, refused or failed step and names it', async (t) => {
   const cases = [
-    [null, 'read_tree error no_answer', /read_tree.*no answer/, { timeout_s: 1 }],
+    [null, 'read_tree error no_answer', /^read_tree: no answer$/, { timeout_s: 1 }],
     [{ status: 'refused', detail: 'unknown_command' }, 'read_tree refused unknown_command', /read_tree.*refused/],
     [{ status: 'error', detail: 'xct_issue:1' }, 'read_tree error xct_issue:1', /read_tree.*error/],
   ];
