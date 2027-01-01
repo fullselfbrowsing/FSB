@@ -413,6 +413,7 @@ extension Commander {
     private func sendStep(_ step: String, of id: Int) async {
         let request = Request(id: id, cmd: CommandName.evidence.rawValue, args: nil)
         await wire.send(Line.answer(Answer(value: ["progress": .text(step)]), to: request, args: [:], durationMs: 0))
+        await wire.handOver()
     }
 
     private func wait(for told: Told, seconds: Int) async throws -> (isYes: Bool, at: ContinuousClock.Instant)? {

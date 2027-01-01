@@ -38,6 +38,8 @@ const SCRIPTS = ['smoke', 'rehearsal'];
 
 /** The runner of M8 dials for this long before anybody listens, as it will behind the Local Network alert. */
 const HARNESS_COMES_LATER_MS = 20_000;
+/** Answers that are too much for a connection that nobody reads: each has some 600 bytes, and it holds about 800 KB. */
+const WAITING_LINES = 4000;
 /** What M8 asks a runner that was started without Xcode. The process is older than the harness, hence `allow_running`. */
 const BARE_SCRIPT = [
   { wait: 'hello', launched_by: 'simctl-launch', install_method: 'simctl-install', cable: 'not_applicable', timeout_s: 300, allow_running: true },
@@ -351,6 +353,8 @@ async function openDoor(port, target) {
     shut: () => server.close(),
     /** Nothing that the runner sends on its connection arrives any more, and nobody tells it. */
     kill: () => links.forEach((link) => Object.assign(link, { isDead: true })),
+    /** Nobody takes what the runner sends on its connection any more, so that soon it can send nothing. What the harness sends still comes. */
+    stall: () => links.forEach(({ runner }) => runner.pause()),
     close() {
       server.close();
       for (const { runner, harness } of links) [runner, harness].forEach((socket) => socket.destroy());
@@ -408,7 +412,8 @@ async function tryFaults(id, port) {
   const from = (cmd) => heard.filter((message) => message.cmd === cmd);
   const [key, cert, token] = ['key.pem', 'cert.pem', 'token'].map((name) => readFileSync(join(IDENTITY.state, name), 'utf8').trim());
   const hear = (message) => heard.push(message);
-  const server = await startServer({ host: '127.0.0.1', port: 0, key, cert, token, onHello: hear, onMessage: hear, onClose() {} });
+  let onHello = hear;
+  const server = await startServer({ host: '127.0.0.1', port: 0, key, cert, token, onHello: (hello) => onHello(hello), onMessage: hear, onClose() {} });
   const door = await openDoor(port, server.port);
   try {
     mkdirSync(dirname(journalFile(id)), { recursive: true });
@@ -491,6 +496,21 @@ async function tryFaults(id, port) {
     const events = () => ofNight('wire_report').map((line) => line.detail);
     await until(() => events().includes('reconnected'), 'a long run that says that its connection is back');
     expect(events().includes('dropped:no_pong'), `the connection of a long run died without a word, and the runner says ${events().join(', ')}`);
+
+    // More waits for the next connection than it can hold, and that one takes the hello and then nothing more. The pings end
+    // it all the same, and the samples have gone on meanwhile.
+    const hellos = from('hello').length;
+    onHello = (hello) => {
+      hear(hello);
+      if (from('hello').length === hellos + 1) door.stall();
+    };
+    door.stall();
+    const asked = Array.from({ length: WAITING_LINES }, () => send('evidence'));
+    await until(() => from('hello').length === hellos + 2, 'the hello after a connection that took nothing');
+    await answerTo(asked.at(-1));
+    const ages = ofNight('alive_sample').map((line) => line.evidence.process_age_s).sort((a, b) => a - b);
+    const longest = Math.max(...ages.slice(1).map((age, index) => age - ages[index]));
+    expect(longest < 20, `a connection took nothing, and a long run with a sample every five seconds took none for ${longest} s`);
 
     // The last answer goes into a dead connection too. The runner ends only when it has arrived.
     door.kill();

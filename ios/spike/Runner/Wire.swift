@@ -59,6 +59,8 @@ actor Wire {
     /// Lines that a connection has taken. Each stays here until a pong shows that the harness has it, because a dead
     /// connection takes lines for half a minute before anybody notices.
     private var unconfirmed: [Data] = []
+    /// The connection that is being given the lines now. One task does that at a time, so that they keep their order.
+    private var taker: NWConnection?
     /// The ids of the commands that came. The harness sends one again when its connection may have lost it.
     private var taken: Set<Int> = []
     /// The number of the ping that is due or on its way. Each later one takes the place of the one before it, so that a ping
@@ -127,6 +129,7 @@ actor Wire {
                     report.connectMs = milliseconds(ContinuousClock.now - began)
                     guard await sayHello(on: link, first: firstHello) else { return "broken" }
                     link.receive()
+                    // Beside the lines that waited for this connection: one that takes none of them is found out by its pings.
                     ping(on: link, after: isEnding || count != nil ? 0 : Self.pingEvery)
                 case .waiting, .failed, .cancelled:
                     // A wrong pin ends in `waiting`, and so does a harness that is not there. Nothing has been sent.
@@ -249,26 +252,42 @@ actor Wire {
         unsent = unconfirmed + unsent
         unconfirmed = []
         self.link = link
-        await sendWaiting()
         if isBack { await tell("reconnected") }
+        sendWaiting()
         return true
     }
 
-    /// Writes a line down and hands it to the network. One that may not have arrived goes out again after the next hello.
+    /// Writes a line down and leaves it to the network. Nobody waits for that: a connection can stop taking lines without a
+    /// word, and the samples of a long run go on meanwhile. One that may not have arrived goes out again after the next hello.
     func send(_ line: Line) async {
         unsent.append(await journal.keep(line).json)
-        await sendWaiting()
+        sendWaiting()
     }
 
-    private func sendWaiting() async {
-        while let link, !unsent.isEmpty {
-            let next = unsent.removeFirst()
-            guard await link.send(next) else {
-                unsent.insert(next, at: 0)
-                return
-            }
+    /// Comes back when the network has every line, or after five seconds. For a command whose next step may end the process.
+    func handOver() async {
+        await wait(seconds: 5) { link == nil || unsent.isEmpty }
+    }
+
+    private func sendWaiting() {
+        guard let link, taker !== link.connection, !unsent.isEmpty else { return }
+        taker = link.connection
+        Task { await give(to: link) }
+    }
+
+    /// Gives the lines that wait to one connection, one after the other. Each stays with them until it is taken.
+    private func give(to link: Link) async {
+        while let next = unsent.first {
+            let isTaken = await link.send(next)
+            // All that a connection had goes out again on the next one, so an earlier one has no say any more.
+            guard self.link?.connection === link.connection else { return }
+            guard isTaken else { break }
+            unsent.removeFirst()
             unconfirmed.append(next)
         }
+        taker = nil
+        // The last ping may have gone out before the last line, and the runner ends only once that is confirmed.
+        if isEnding { ping(on: link, after: 0) }
     }
 
     /// Sends the last line and ends the socket for good, once a pong has confirmed it or the harness has closed. The time
@@ -276,7 +295,6 @@ actor Wire {
     func finish(with last: Line) async {
         isEnding = true
         await send(last)
-        if let link { ping(on: link, after: 0) }
         await wait(seconds: 30) { self.isFinished }
         isFinished = true
         link?.close()
