@@ -142,10 +142,14 @@ extension Commander {
             guard flashlight.waitForExistence(timeout: 3) else { return .absent }
             let look = { [flashlight.value as? String ?? "", "\(flashlight.isSelected)", flashlight.label] }
             let before = look()
-            flashlight.tap()
-            let hasChanged = await until(seconds: 3) { look() != before }
-            // Always a second time, so that the light is as it was.
-            flashlight.tap()
+            var hasChanged = false
+            // Always a second time, so that the light is as it was. A tap can be lost, and then it takes a third.
+            for tap in 1...3 where tap < 3 || look() != before {
+                flashlight.tap()
+                try await Task.sleep(for: .seconds(2))
+                hasChanged = hasChanged || look() != before
+            }
+            if look() != before { detail = "light_not_as_it_was" }
             return hasChanged ? .changed : .unchanged
         case .keyboard:
             let letter = fixture.keyboards.keys.matching(NSPredicate(format: "label ==[c] 'a'")).firstMatch
