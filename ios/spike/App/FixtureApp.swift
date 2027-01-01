@@ -62,6 +62,8 @@ struct TapScreen: View {
             List {
                 Button("Row") { rowTaps += 1 }
                     .accessibilityIdentifier("swiftuiRow")
+                // Something to scroll through.
+                ForEach(1..<40, id: \.self) { Text("Line \($0)") }
             }
             .frame(height: 120)
             ForEach(Permission.allCases, id: \.self) { PermissionRow(permission: $0) }

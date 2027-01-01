@@ -23,12 +23,12 @@ final class RunTest: XCTestCase {
         guard let config = BuildConfig.load() else { fatalError("no build config") }
         Evidence.setConfigSource(config.source)
         Evidence.readRecording()
+        Background.watch()
 
         let wire = Wire(config, journal: Journal())
-        Task.detached { await wire.stayConnected() }
-        while await !wire.hasSaidHello { try await Task.sleep(for: .seconds(1)) }
-
         let commander = Commander(wire: wire, config: config, fixtureID: Self.fixtureBundleID())
+        Task.detached { await wire.stayConnected() }
+        try await commander.watchForAlert()
         for await nextCommand in wire.commands {
             let isLast = await commander.answer(nextCommand)
             if isLast { break }
@@ -69,6 +69,8 @@ final class Commander {
     var apps: [String: NamedApp] = [:]
     let notes = Notes()
     var lock = LockHistory()
+    var alertRecord = AlertRecord()
+    var longRun: LongRun?
 
     init(wire: Wire, config: BuildConfig, fixtureID: String) {
         self.wire = wire
@@ -77,7 +79,8 @@ final class Commander {
         fixture = makeApp(fixtureID)
     }
 
-    /// Executes one command and sends its answer. The answer to `stop` ends the socket. Gives whether it was the last.
+    /// Executes one command and sends its answer. The answer to `stop` ends the socket. Gives whether it was the last. A long
+    /// run goes on beside the commands after it, and sends its own answer at its end.
     func answer(_ request: Request) async -> Bool {
         let began = ContinuousClock.now
         var args: [String: Value] = [:]
@@ -85,7 +88,12 @@ final class Commander {
         do {
             let command = try request.checked()
             args = command.args
-            answer = try await perform(command.name, args, id: request.id)
+            if command.name == .long_run {
+                try await startLongRun(Sampler(wire: wire, id: request.id, args: args))
+                return false
+            }
+            if command.name == .stop { await longRun?.stop() }
+            answer = try await perform(command.name, args, Sampler(wire: wire, id: request.id, args: args))
         } catch {
             answer = Answer(error)
         }
@@ -97,11 +105,12 @@ final class Commander {
         return isLast
     }
 
-    private func perform(_ command: CommandName, _ args: [String: Value], id: Int) async throws -> Answer {
-        switch command {
+    private func perform(_ command: CommandName, _ args: [String: Value], _ sampler: Sampler) async throws -> Answer {
+        let id = sampler.id
+        return switch command {
         case .evidence, .stop: Answer()
         case .start_report: startReport()
-        case .wire_report: wireReport(await wire.report)
+        case .wire_report: Answer(value: wireReport(await wire.report))
         case .wrong_pin_check: await wrongPinCheck()
         case .set_apps: setApps(args.object("apps"))
         case .open_fixture: try await unlessIssue { try await show(args.text("screen")) }
@@ -137,6 +146,14 @@ final class Commander {
         case .lock_now: try await onPhone { try await self.lockNow() }
         case .read_while_locked: try await onPhone { try await self.readWhileLocked() }
         case .wake: try await onPhone { try await self.wake() }
+        case .alive_sample: aliveSample()
+        case .background_survival: try await backgroundSurvival(seconds: args.whole("seconds"), sampler)
+        case .storage_sample: Sample.storage()
+        case .call_closed_app: try await callClosedApp()
+        case .ping_hold: try await pingHold(every: args.whole("interval_s"), for: args.whole("duration_s"))
+        case .local_network_alert: try await onPhone { try self.localNetworkAlert() }
+        case .battery_sample: Sample.battery(PhoneState.read())
+        case .loop_ten_minutes: try await loopTenMinutes(seconds: args.whole("seconds"), sampler)
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
         default: .refused("not_implemented")
@@ -191,15 +208,6 @@ final class Commander {
             ],
             detail: [handlerSwitch?.trouble, configuration.trouble, session?.trouble, reports?.trouble].compactMap(\.self).first
         )
-    }
-
-    private func wireReport(_ report: Wire.Report) -> Answer {
-        Answer(value: [
-            "connect_ms": Value(report.connectMs),
-            "dials": Value(report.dials),
-            "reconnects": Value(report.reconnects),
-            "last_close_code": Value(report.lastCloseCode),
-        ])
     }
 
     private func wrongPinCheck() async -> Answer {
@@ -285,6 +293,10 @@ extension [String: Value] {
 
     func whole(_ name: String) -> Int {
         if case let .number(number)? = self[name] { Int(exactly: number) ?? 0 } else { 0 }
+    }
+
+    func decimal(_ name: String) -> Double {
+        if case let .number(number)? = self[name] { number } else { 0 }
     }
 
     func flag(_ name: String) -> Bool {

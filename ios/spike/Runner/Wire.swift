@@ -14,6 +14,29 @@ actor Wire {
         var lastCloseCode: Int?
     }
 
+    /// What became of the pings while a command had them counted (S13).
+    struct Tally: Sendable {
+        var sent = 0
+        var answered = 0
+        var reconnects = 0
+        /// The longest time without an answer, the one that is still open included.
+        var longestGap = Duration.zero
+        /// How late the timer for a ping came at most. It comes late in a process that stands still, and in time in one that
+        /// only lost its connection.
+        var longestDelay = Duration.zero
+        var isConnected = false
+    }
+
+    /// The pings of one command that has them counted.
+    private struct Count {
+        let every: Double
+        /// Makes a line for each drop and each reconnect, out of the report and one word.
+        let line: (@Sendable (Report, String) -> Line)?
+        let reconnectsBefore: Int
+        var lastAnswer = ContinuousClock.now
+        var tally = Tally()
+    }
+
     private static let dialDeadline = 10.0
     private static let pingEvery = 25.0
     private static let pongDeadline = 5.0
@@ -38,11 +61,19 @@ actor Wire {
     private var unconfirmed: [Data] = []
     /// The ids of the commands that came. The harness sends one again when its connection may have lost it.
     private var taken: Set<Int> = []
+    /// The number of the ping that is due or on its way. Each later one takes the place of the one before it, so that a ping
+    /// can be asked for at any time and there is never more than one.
+    private var turn = 0
+    private var due = ContinuousClock.now
+    private var isPingOut = false
+    private var count: Count?
     /// Whether the last line is on its way. Then a harness that closes the connection has all that it wants.
     private var isEnding = false
     private var isFinished = false
 
     private(set) var report = Report()
+    /// What the connection in hand is doing, in Network's own words.
+    private(set) var state = "setup"
     /// Whether the first hello has gone out. Before that no command can come.
     private(set) var hasSaidHello = false
     /// Whether the harness has asked for the end. A command that takes long looks at this.
@@ -63,20 +94,24 @@ actor Wire {
         while !isFinished {
             report.dials += 1
             let link = Link(config, pin: config.pin, queue: queue)
-            if await hold(link, firstHello: first) { tries = 0 }
+            let end = await hold(link, firstHello: first)
             self.link = nil
             link.connection.cancel()
+            if isPingOut { pingEnded(isAnswered: false) }
             if isFinished { return }
+            if let end {
+                tries = 0
+                await tell("dropped:\(end)")
+            }
             try? await Task.sleep(for: Self.pauses[min(tries, Self.pauses.count - 1)])
             tries += 1
         }
     }
 
-    /// One connection from its dial to its end. Gives whether it came up.
-    private func hold(_ link: Link, firstHello: Int) async -> Bool {
+    /// One connection from its dial to its end. Gives in one word how it ended, or nil when it never came up.
+    private func hold(_ link: Link, firstHello: Int) async -> String? {
         let began = ContinuousClock.now
         var isUp = false
-        var pings = 0
         var unanswered = 0
         /// How many of the unconfirmed lines went out before the last ping.
         var beforePing = 0
@@ -84,49 +119,112 @@ actor Wire {
         link.tell(.dialTooLong, after: Self.dialDeadline)
         for await event in link.events {
             switch event {
-            case .state(.ready):
-                isUp = true
-                report.connectMs = milliseconds(ContinuousClock.now - began)
-                guard await sayHello(on: link, first: firstHello) else { return true }
-                link.receive()
-                link.tell(.pingDue, after: isEnding ? 0 : Self.pingEvery)
-            case .state(.waiting), .state(.failed), .state(.cancelled), .broken:
-                // A wrong pin ends in `waiting`, and so does a harness that is not there. Nothing has been sent.
-                return isUp
+            case let .state(new):
+                state = new.word
+                switch new {
+                case .ready:
+                    isUp = true
+                    report.connectMs = milliseconds(ContinuousClock.now - began)
+                    guard await sayHello(on: link, first: firstHello) else { return "broken" }
+                    link.receive()
+                    ping(on: link, after: isEnding || count != nil ? 0 : Self.pingEvery)
+                case .waiting, .failed, .cancelled:
+                    // A wrong pin ends in `waiting`, and so does a harness that is not there. Nothing has been sent.
+                    return isUp ? "broken" : nil
+                default:
+                    continue
+                }
+            case .broken:
+                return isUp ? "broken" : nil
             case .dialTooLong:
-                if !isUp { return false }
+                if !isUp { return nil }
             case let .text(data):
                 take(data)
                 link.receive()
             case let .closed(code):
                 report.lastCloseCode = code
                 if isEnding { isFinished = true }
-                return true
+                return "closed"
             case .control:
                 link.receive()
-            case .pingDue:
-                pings += 1
+            case let .pingDue(number):
+                guard number == turn else { continue }
+                if let delay = count?.tally.longestDelay { count?.tally.longestDelay = max(delay, .now - due) }
                 beforePing = unconfirmed.count
-                link.ping(pings, deadline: Self.pongDeadline)
+                isPingOut = true
+                link.ping(turn, deadline: Self.pongDeadline)
             case let .pong(number):
-                if number == pings {
-                    unanswered = 0
-                    unconfirmed.removeFirst(beforePing)
-                    if isEnding, unsent.isEmpty, unconfirmed.isEmpty { isFinished = true }
-                    link.tell(.pingDue, after: Self.pingEvery)
-                    pings += 1 // Its deadline is still to come and means nothing now.
-                }
+                guard number == turn, isPingOut else { continue }
+                pingEnded(isAnswered: true)
+                unanswered = 0
+                unconfirmed.removeFirst(beforePing)
+                if isEnding, unsent.isEmpty, unconfirmed.isEmpty { isFinished = true }
+                ping(on: link, after: count?.every ?? Self.pingEvery)
             case let .pongTooLong(number):
-                guard number == pings else { continue }
+                guard number == turn, isPingOut else { continue }
+                pingEnded(isAnswered: false)
                 // One more try, because a phone that wakes up can be slow. Then the connection is dead.
                 unanswered += 1
-                if unanswered == 2 { return true }
-                link.tell(.pingDue, after: 0)
-            case .state, .wrongPin:
+                if unanswered == 2 { return "no_pong" }
+                ping(on: link, after: 0)
+            case .wrongPin:
                 continue
             }
         }
-        return isUp
+        return isUp ? "broken" : nil
+    }
+
+    /// Plans the next ping, in the place of one that is planned or on its way.
+    private func ping(on link: Link, after seconds: Double) {
+        turn += 1
+        isPingOut = false
+        due = .now + .seconds(seconds)
+        link.tell(.pingDue(turn), after: seconds)
+    }
+
+    // MARK: Counting the pings
+
+    /// Has the pings counted from now on and sent at this interval. False while another command has them counted.
+    func startCounting(every seconds: Int, line: (@Sendable (Report, String) -> Line)? = nil) -> Bool {
+        guard count == nil else { return false }
+        count = Count(every: Double(seconds), line: line, reconnectsBefore: report.reconnects)
+        if let link { ping(on: link, after: 0) }
+        return true
+    }
+
+    /// What became of the pings so far, or nil when nobody has them counted.
+    var tally: Tally? {
+        guard let count else { return nil }
+        var tally = count.tally
+        tally.longestGap = max(tally.longestGap, .now - count.lastAnswer)
+        tally.reconnects = report.reconnects - count.reconnectsBefore
+        tally.isConnected = link != nil
+        return tally
+    }
+
+    /// Ends the count, once it is known what became of the ping that is on its way.
+    func stopCounting() async -> Tally? {
+        await wait(seconds: Self.pongDeadline + 1) { !isPingOut }
+        defer { count = nil }
+        return tally
+    }
+
+    /// A ping is counted when its fate is known: an answer within five seconds, none, or a connection that went with it.
+    private func pingEnded(isAnswered: Bool) {
+        isPingOut = false
+        guard var count else { return }
+        count.tally.sent += 1
+        if isAnswered {
+            count.tally.answered += 1
+            count.tally.longestGap = max(count.tally.longestGap, .now - count.lastAnswer)
+            count.lastAnswer = .now
+        }
+        self.count = count
+    }
+
+    /// Writes down what happened to the connection, for a command that wants to know.
+    private func tell(_ what: String) async {
+        if let line = count?.line { await send(line(report, what)) }
     }
 
     private func take(_ data: Data) {
@@ -138,7 +236,8 @@ actor Wire {
     /// The hello comes first on every connection. The first one keeps its number until it has gone out.
     private func sayHello(on link: Link, first: Int) async -> Bool {
         var rseq = first
-        if hasSaidHello {
+        let isBack = hasSaidHello
+        if isBack {
             report.reconnects += 1
             rseq = await journal.keep(.hello()).rseq
         }
@@ -151,6 +250,7 @@ actor Wire {
         unconfirmed = []
         self.link = link
         await sendWaiting()
+        if isBack { await tell("reconnected") }
         return true
     }
 
@@ -176,7 +276,7 @@ actor Wire {
     func finish(with last: Line) async {
         isEnding = true
         await send(last)
-        link?.tell(.pingDue, after: 0)
+        if let link { ping(on: link, after: 0) }
         await wait(seconds: 30) { self.isFinished }
         isFinished = true
         link?.close()
@@ -211,6 +311,21 @@ actor Wire {
     }
 }
 
+private extension NWConnection.State {
+    /// The state without its error.
+    var word: String {
+        switch self {
+        case .setup: "setup"
+        case .waiting: "waiting"
+        case .preparing: "preparing"
+        case .ready: "ready"
+        case .failed: "failed"
+        case .cancelled: "cancelled"
+        @unknown default: "setup"
+        }
+    }
+}
+
 /// One connection, and everything that happens to it as a stream of events.
 private struct Link: Sendable {
     enum Event: Sendable {
@@ -223,7 +338,7 @@ private struct Link: Sendable {
         case control
         case broken
         case dialTooLong
-        case pingDue
+        case pingDue(Int)
         case pong(Int)
         case pongTooLong(Int)
     }

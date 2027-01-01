@@ -30,6 +30,8 @@ enum Rule: Sendable {
     case digits
     case whole(ClosedRange<Int>)
     case number([Int])
+    /// A number with a fraction.
+    case decimal(ClosedRange<Double>)
     /// True or false.
     case flag
     /// A map from keys of the closed list to bundle ids.
@@ -48,6 +50,7 @@ enum Rule: Sendable {
         case let (.digits, .text(digits)): digits.wholeMatch(of: /[0-9a-f]{8}/) != nil
         case let (.whole(range), .number(number)): Int(exactly: number).map(range.contains) ?? false
         case let (.number(list), .number(number)): Int(exactly: number).map(list.contains) ?? false
+        case let (.decimal(range), .number(number)): range.contains(number)
         case (.flag, .flag): true
         case let (.apps, .object(ids)): ids.allSatisfy { appKeys.contains($0) && Self.isBundleID($1) }
         case let (.optional(rule, _), value): rule.allows(value)
@@ -214,6 +217,15 @@ extension CommandName {
         .lock_now: [:],
         .read_while_locked: [:],
         .wake: [:],
+        .background_survival: ["seconds": .optional(.whole(5...600), .number(60))],
+        .alive_sample: [:],
+        .storage_sample: [:],
+        .call_closed_app: [:],
+        .long_run: ["hours": .decimal(0.01...24), "ping_s": .optional(.whole(5...300), .number(25)), "sample_s": .optional(.whole(5...3600), .number(300))],
+        .ping_hold: ["interval_s": .whole(1...300), "duration_s": .whole(5...3600)],
+        .local_network_alert: [:],
+        .battery_sample: [:],
+        .loop_ten_minutes: ["seconds": .optional(.whole(5...3600), .number(600))],
         .fail_on_purpose: [:],
         .sleep: ["seconds": .whole(1...600)],
         .stop: [:],
@@ -309,7 +321,7 @@ struct Line: Sendable {
     }
 
     /// One word, or one of Apple's error domains and a number. Whatever else a detail holds stays here.
-    private static func detail(_ text: String) -> String {
+    static func detail(_ text: String) -> String {
         let isWord = text.wholeMatch(of: /[A-Za-z0-9_:+\-]+/) != nil
         let isAppleError = text.wholeMatch(of: /com\.apple\.[A-Za-z0-9._\-]+:-?[0-9]+/) != nil
         return (isWord || isAppleError) && text.count <= 80 ? text : "unnamed_error"

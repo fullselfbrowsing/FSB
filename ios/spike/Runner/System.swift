@@ -320,7 +320,7 @@ private typealias SwitchOn = @convention(c) (AnyObject, Selector, UnsafeMutableP
 private typealias OpenSession = @convention(c) (AnyObject, Selector, @escaping @Sendable @convention(block) (AnyObject?, NSError?) -> Void) -> Void
 
 /// What a block of the system's said first, and when. XCUITest blocks the main actor while it works, so it is kept here.
-private actor Told {
+actor Told {
     private(set) var first: (isYes: Bool, at: ContinuousClock.Instant)?
 
     func tell(_ isYes: Bool, at: ContinuousClock.Instant) {
@@ -346,7 +346,7 @@ extension Commander {
         let reply = assertion.returned == nil ? nil : try await wait(for: granted, seconds: 10)
         return Answer(value: [
             "shared_session": .text(shared.word),
-            "invalidation_handler": .text(watch(session, telling: Told()).word),
+            "invalidation_handler": .text(watch(session) {}.word),
             "background_assertion": .text(assertion.returned == nil ? assertion.word : reply.map { $0.isYes ? "returned" : "denied" } ?? "no_reply"),
             "automation_mode": .text(switchOn(session, daemonSession, "enableAutomationModeWithError:")),
             "device_automation_mode": .text(switchOn(XCUIDevice.shared, "XCUIDevice", "enableAutomationMode:")),
@@ -379,7 +379,7 @@ extension Commander {
     func invalidationWatch(seconds: Int, id: Int) async throws -> Answer {
         guard let session = try sharedSession().get() else { throw Answer(status: .probe_missing, detail: "sharedSession") }
         let ended = Told()
-        try watch(session, telling: ended).get()
+        try watch(session) { ended.hear() }.get()
         let began = ContinuousClock.now
         await sendStep("armed", of: id)
         if try await wait(for: ended, seconds: seconds) != nil { await sendStep("fired", of: id) }
@@ -395,7 +395,7 @@ extension Commander {
 
     /// Whether a tree can be read. Without a session a read can hang for good, and the main actor with it. Then the command is
     /// answered from another thread and the process ends, so that a tap on the icon starts a new runner.
-    private func canRead(
+    func canRead(
         orEndWith value: @escaping @Sendable () async -> [String: Value], to command: CommandName, _ args: [String: Value], id: Int, since began: ContinuousClock.Instant
     ) async -> Bool {
         let end = Task.detached { [wire] in
@@ -427,12 +427,12 @@ extension Commander {
     /// The session is also what keeps the runner going behind another app. At its end iOS stops the process where it stands,
     /// before it can say so. So the handler asks for the half minute that iOS grants to every app. Nobody gives it back: a
     /// runner without its session is of no more use, and iOS ends it then.
-    private func watch(_ session: AnyObject, telling ended: Told) -> Outcome<Void> {
+    func watch(_ session: AnyObject, then tell: @escaping @Sendable () -> Void) -> Outcome<Void> {
         let app = UIApplication.shared
         return probe(daemonSession, "registerInvalidationHandler:") { selector, method in
             _ = unsafeBitCast(method, to: WatchEnd.self)(session, selector) {
                 app.beginBackgroundTask(expirationHandler: nil)
-                ended.hear()
+                tell()
             }
         }
     }
