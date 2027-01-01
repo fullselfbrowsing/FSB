@@ -255,9 +255,9 @@ class Connection {
  * Listens on one address and serves one runner at a time.
  *
  * `onHello(hello)` gets the first frame without its token, `onMessage(message)` every later one, and
- * `onClose({ run, replaced })` tells once that the runner is gone, also when it only fell silent for `silentAfterMs`.
- * A newer runner with the right token takes the place of the older one, which is reported with `replaced` true before
- * the new hello.
+ * `onClose({ run, how })` tells once that the runner is gone: `closed` when its connection ended, which iOS sees to when a
+ * process ends, and `silent` when nothing came for `silentAfterMs`. A newer runner with the right token takes the place of
+ * the older one, which is reported as `replaced` before the new hello.
  *
  * A handler must catch its own errors. One that throws ends the process like any uncaught error. Where that is caught,
  * the message counts as delivered, and what came behind it is read when more bytes come.
@@ -271,14 +271,15 @@ export async function startServer({ host, port, key, cert, token, onHello, onMes
   /** The connection that gave the token, and its run. */
   let runner = null;
 
-  const drop = (replaced) => {
+  const drop = (how) => {
     const { run } = runner;
     runner = null;
-    onClose({ run, replaced });
+    onClose({ run, how });
   };
 
   const options = { key, cert, minVersion: 'TLSv1.2', handshakeTimeout: HELLO_DEADLINE_MS };
   const server = tls.createServer(options, (socket) => {
+    let isSilent = false;
     let deadline = setTimeout(() => socket.destroy(), HELLO_DEADLINE_MS);
     const connection = new Connection(
       socket,
@@ -295,16 +296,19 @@ export async function startServer({ host, port, key, cert, token, onHello, onMes
         clearTimeout(deadline);
         if (runner) {
           runner.connection.close(REPLACED, 'replaced');
-          drop(true);
+          drop('replaced');
         }
         connection.known = true;
-        deadline = setTimeout(() => socket.destroy(), silentAfterMs);
+        deadline = setTimeout(() => {
+          isSilent = true;
+          socket.destroy();
+        }, silentAfterMs);
         runner = { connection, run: hello.run };
         onHello(hello);
       },
       () => {
         clearTimeout(deadline);
-        if (runner?.connection === connection) drop(false);
+        if (runner?.connection === connection) drop(isSilent ? 'silent' : 'closed');
       },
     );
     socket.on('data', () => {

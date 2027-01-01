@@ -52,6 +52,9 @@ export const SURFACES = ['permission_alert', 'notification_banner', 'notificatio
 /** What tells the runner that the phone is locked (S10), in the order in which it looks. System.swift holds the same list. */
 export const LOCK_SIGNALS = ['lock_state', 'blanked_screen', 'protected_data', 'cover_sheet'];
 
+/** What iOS says of the phone's heat, the coolest first. Survival.swift holds the same list. */
+export const THERMAL_STATES = ['nominal', 'fair', 'serious', 'critical'];
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 const owner = (...parts) => parts.map((part) => ({ part, by: 'owner' }));
@@ -67,13 +70,13 @@ export const ROWS = [
     id: 'S1',
     requirement: 'DT-S01',
     question: 'Whether a development-signed runner starts from its icon with no cable, and whether it starts from the Mac over Wi-Fi.',
-    parts: [...runner('start'), ...mac('image_mount', 'journal')],
+    parts: [...runner('start', 'background'), ...mac('image_mount', 'journal')],
   },
   {
     id: 'S2',
     requirement: 'DT-S02',
     question: 'Whether the runner stays alive and answers through cable removal, app switches, lock and unlock, Low Power Mode and eight hours idle, and how much storage grew.',
-    parts: runner('cable', 'app_switch', 'lock', 'low_power'),
+    parts: [...runner('cable', 'app_switch', 'lock', 'low_power', 'long_run', 'storage', 'closed_app'), ...owner('storage_screen')],
   },
   {
     id: 'S3',
@@ -143,13 +146,14 @@ export const ROWS = [
     id: 'S13',
     requirement: 'DT-S13',
     question: 'Whether the Local Network alert appears for the runner, and whether a socket to the Mac holds for hours with a ping every 25 s after the runner leaves the foreground.',
-    parts: [],
+    // The socket of the long run is the one that is held for hours.
+    parts: [...runner('connect', 'wrong_pin'), { part: 'hold', by: 'runner', from: { row: 'S2', part: 'long_run' } }, ...owner('alert')],
   },
   {
     id: 'S14',
     requirement: 'DT-S14',
     question: 'Battery per hour idle and under a ten-minute scripted loop, and heat.',
-    parts: [],
+    parts: [...runner('idle', 'loop'), ...owner('heat')],
   },
   {
     id: 'S15',
@@ -191,14 +195,14 @@ export const COMMANDS = {
   sleep: command('meta', VALUE),
   stop: command('meta', VALUE),
 
-  start_report: command('S1', VALUE),
-  background_survival: command('S1', VALUE),
+  start_report: command('S1', VALUE, { part: 'start' }),
+  background_survival: command('S1', VALUE, { part: 'background' }),
   pairing_route: command('S1', PARTLY),
 
   alive_sample: command('S2', VALUE),
-  storage_sample: command('S2', VALUE),
-  call_closed_app: command('S2', VALUE),
-  long_run: command('S2', VALUE),
+  storage_sample: command('S2', VALUE, { part: 'storage' }),
+  call_closed_app: command('S2', VALUE, { part: 'closed_app' }),
+  long_run: command('S2', VALUE, { part: 'long_run' }),
 
   session_probe: command('S3', PERHAPS, { part: 'probe' }),
   session_cycle: command('S3', PERHAPS, { part: 'cycle' }),
@@ -234,13 +238,13 @@ export const COMMANDS = {
   share_key: command('S12', NOT_HERE),
   loopback_test: command('S12', VALUE),
 
-  wire_report: command('S13', VALUE),
-  ping_hold: command('S13', VALUE, rehearsalOnly),
-  wrong_pin_check: command('S13', VALUE),
-  local_network_alert: command('S13', NOT_HERE),
+  wire_report: command('S13', VALUE, { part: 'connect' }),
+  ping_hold: command('S13', VALUE, { part: 'hold', rehearsal_only: true }),
+  wrong_pin_check: command('S13', VALUE, { part: 'wrong_pin' }),
+  local_network_alert: command('S13', NOT_HERE, { part: 'alert' }),
 
-  battery_sample: command('S14', NOT_HERE),
-  loop_ten_minutes: command('S14', VALUE),
+  battery_sample: command('S14', NOT_HERE, { part: 'idle' }),
+  loop_ten_minutes: command('S14', VALUE, { part: 'loop' }),
 
   front_app: command('S16', PERHAPS, { part: 'front_app' }),
   switch_series: command('S16', PERHAPS, { part: 'switch_series' }),

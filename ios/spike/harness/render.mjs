@@ -5,8 +5,8 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { brokenIn, counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
-import { COMMANDS, FIELDS, GESTURES, LOCK_SIGNALS, METHODS, ROWS, S7_BAR } from './rows.mjs';
+import { brokenIn, commandOf, counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
+import { COMMANDS, FIELDS, GESTURES, LOCK_SIGNALS, METHODS, ROWS, S7_BAR, THERMAL_STATES } from './rows.mjs';
 import { SCRIPTS, windowOf } from './typing.mjs';
 
 const spike = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,10 +29,10 @@ function shown(value) {
 const ms = (number) => `${number < 10 ? round(number) : Math.round(number)} ms`;
 
 const isOfRunner = ({ source }) => source === 'socket' || source === 'journal';
-/** A line that a command sends before each step of its own that may end the runner. */
-const isStep = (line) => isOfRunner(line) && line.cmd === 'evidence' && line.value.progress !== undefined;
+/** A line that a command sends on its way. It tells how far the command came, and nothing more once its answer is there. */
+const isStep = (line) => isOfRunner(line) && (line.cmd === 'evidence' ? line.value.progress !== undefined : line.cmd === 'alive_sample' && commandOf(line) === 'background_survival');
 /** Whether a runner answered a command of the row. What the owner saw, what the Mac read and any other command hold other values. */
-const isOfItsRow = (line) => isStep(line) || (isOfRunner(line) && COMMANDS[line.cmd]?.row === line.row);
+const isOfItsRow = (line) => isOfRunner(line) && COMMANDS[commandOf(line)]?.row === line.row;
 
 /** What a line says, without how it was taken. `words` puts the value of an answer into the words of its row, if it has some. */
 function said(line, words) {
@@ -181,11 +181,12 @@ function screenshotAnswer({ last, counting }) {
 const counted = (number, one, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
 
 /** Only our own two pages have a link that must be there. */
-function webContent({ web_content_present: isThere, expected_link_found: isFound, links, text_fields: fields, static_texts: texts }) {
+function webContent({ web_content_present: isThere, expected_link_found: isFound, links, text_fields: fields, static_texts: texts }, { detail, source }) {
   return [
     isThere ? 'web content in the tree' : 'no web content in the tree',
     ...(isFound === undefined ? [] : [`the known link ${isFound ? 'found' : 'not found'}`]),
     counted(links, 'link'), counted(fields, 'text field'), counted(texts, 'text'),
+    ...(detail === 'no_heading' && source === 'journal' ? ['collected later, so nobody knows whether Safari fetched the page'] : []),
   ].join(', ');
 }
 
@@ -246,10 +247,10 @@ function withoutSteps(lines) {
 
 /** Whether FSB may close the session after each task, from the last counting line of `session_cycle` or of a cycle that ended the runner. */
 function sessionLifetime(counting) {
-  const line = counting.findLast((one) => one.cmd === 'session_cycle' || (isStep(one) && one.value.progress.startsWith('cycle_')));
+  const line = counting.findLast((one) => commandOf(one) === 'session_cycle');
   if (!line) return NOT_CHECKED;
   const open = (why) => `Always open while FSB is on, because ${why}`;
-  if (isStep(line)) return open(SESSION.evidence(line.value));
+  if (line.cmd === 'evidence') return open(SESSION.evidence(line.value));
   if (line.status === 'no_call_found') return open('no call closes the session and opens it again');
   if (line.status !== 'value') return NOT_CHECKED;
   const { times, survived, reads_after: reads } = line.value;
@@ -478,6 +479,244 @@ function surfacesAnswer(context) {
   return withMissing(filled, context);
 }
 
+// S1, S2, S13 and S14: how long a runner lives, its socket, and what that costs the phone.
+
+const ageOf = ({ evidence }) => evidence.process_age_s;
+const byAge = (lines) => [...lines].sort((a, b) => ageOf(a) - ageOf(b));
+/** From the first of these lines to the last, in hours, by the clock of the runner. `at` says only when a line was written. */
+const hoursOf = (lines) => (ageOf(lines.at(-1)) - ageOf(lines[0])) / 3600;
+/** The longest time between two neighbours of these lines in seconds, or null when there are no two. */
+const longestGap = (lines) => (lines.length < 2 ? null : Math.max(...lines.slice(1).map((line, index) => ageOf(line) - ageOf(lines[index]))));
+const span = (seconds) => (seconds >= 3600 ? `${round(seconds / 3600)} h` : `${round(seconds)} s`);
+const amount = (bytes, unit, one) => (bytes === null || bytes === undefined ? 'not told' : `${round(bytes / one)} ${unit}`);
+const gigabytes = (bytes) => amount(bytes, 'GB', 1e9);
+const megabytes = (bytes) => amount(bytes, 'MB', 1e6);
+const percent = (level) => (level === null || level === undefined ? 'not told' : `${round(level * 100)} %`);
+/** What the runner's container holds. `Library` has the caches in it. */
+const container = ({ tmp_bytes: tmp, library_bytes: library, documents_bytes: documents }) => megabytes(tmp + library + documents);
+/** The highest heat that these lines tell of. */
+const highestHeat = (lines) => {
+  const told = lines.flatMap(({ value }) => [value.thermal_state, value.max_thermal_state]).map((state) => THERMAL_STATES.indexOf(state));
+  return THERMAL_STATES[Math.max(...told)] ?? 'not told';
+};
+
+/** Those of these lines whose run began last. What `collect` brought stands at the end of its file, whatever its run. */
+function ofLastRun(those, lines) {
+  const began = new Map();
+  lines.forEach(({ run }, place) => began.has(run) || began.set(run, place));
+  const last = Math.max(...those.map(({ run }) => began.get(run)));
+  return those.filter(({ run }) => began.get(run) === last);
+}
+
+/** The lines of the last round of a command that takes samples, in the order of the runner's clock: what counts of it. */
+function lastRound({ lines, counting }, command) {
+  const { row, part } = COMMANDS[command];
+  const those = counting.filter((line) => line.row === row && line.part === part && commandOf(line) === command);
+  const last = ofLastRun(those, lines).at(-1);
+  return byAge(those.filter(({ run, id }) => run === last.run && id === last.id));
+}
+
+const pings = ({ sent, answered, max_gap_ms: gap, reconnects }) => (
+  `${answered} of ${sent} pings answered, longest time without an answer ${span(gap / 1000)}, ${counted(reconnects, 'reconnect')}`);
+
+/** What the runner noticed of an alert before its first hello. */
+function alertRecord({ seen: isSeen, seconds_visible: seconds, wire_state: state, looks, names_local_network: isNamed }) {
+  if (!isSeen) return `no alert in ${counted(looks, 'look')}`;
+  const names = { true: ' that names the local network', false: ' that does not name the local network in English' }[isNamed] ?? '';
+  return `an alert${names}, on the screen for ${round(seconds)} s while the socket was ${state}`;
+}
+
+/** What each of their commands found out, by its name. */
+const LIVED = {
+  alive_sample: (value) => `alive, ${megabytes(value.footprint_bytes)} of memory, heat ${value.thermal_state}${value.sent === undefined ? '' : `, ${pings(value)}`}`,
+  background_survival: ({ seconds, samples, max_gap_ms: gap, alive_at_end: isAlive, background_for_s: since }) => (
+    `${isAlive ? 'alive' : 'no read worked any more'} after ${seconds} s behind the fixture, ${counted(samples, 'sample')}, longest gap ${round(gap / 1000)} s, ${Math.round(since)} s since it left the front`),
+  battery_sample: ({ battery_level: level, battery_state: state, thermal_state: heat }) => `battery ${percent(level)}, ${state}, heat ${heat}`,
+  call_closed_app: ({ snapshot_error: error, issues }) => `survived a call into a closed app, which gave ${error === 'none' ? 'no error' : error} and ${counted(issues, 'issue')}`,
+  local_network_alert: alertRecord,
+  long_run: (value) => `${endedBy(value)}, ${pings(value)}`,
+  loop_ten_minutes: ({ rounds, landed }) => `${landed} of ${counted(rounds, 'tap')} landed`,
+  ping_hold: pings,
+  storage_sample: (value) => `free ${gigabytes(value.free_bytes)}, container ${container(value)}`,
+  wire_report: ({ connect_ms: after, dials, reconnects, last_close_code: code }) => [
+    `connected after ${ms(after)}`, counted(dials, 'dial'), counted(reconnects, 'reconnect'), ...(code === null ? [] : [`last close code ${code}`])].join(', '),
+  wrong_pin_check: ({ refused: isRefused }) => `a certificate with another pin was ${isRefused ? 'refused' : 'TAKEN'}`,
+};
+const inLife = (value, { cmd }) => LIVED[cmd]?.(value);
+
+const endedBy = ({ ended_by: by }) => `ended by ${by === 'stop' ? 'a stop' : 'its schedule'}`;
+
+/** How many of the samples of one part were answered in the last run that counts, and the longest time between two of them. */
+function samplesOf(part, { lines, counting }) {
+  const runs = new Set(counting.map(({ run }) => run));
+  // A command that never went out names no run. It was meant for the runner that had said hello last.
+  let latest = null;
+  const asked = lines.flatMap((line) => {
+    if (line.cmd === 'hello' && isOfRunner(line)) latest = line.run;
+    const isSample = line.row === 'S2' && line.part === part && line.cmd === 'alive_sample' && runs.has(line.run ?? latest);
+    return isSample ? [{ ...line, run: line.run ?? latest, isAnswer: counting.includes(line) }] : [];
+  });
+  if (asked.length === 0) return null;
+  const those = ofLastRun(asked, lines);
+  const answered = byAge(those.filter((line) => line.isAnswer));
+  const sent = new Set(those.filter(({ detail }) => detail !== 'not_sent').map(({ id }) => id)).size;
+  const unsent = those.filter(({ detail }) => detail === 'not_sent').length;
+  const gap = longestGap(answered);
+  return {
+    line: answered.at(-1) ?? counting.findLast(({ run }) => run === those[0].run),
+    text: [
+      `${answered.length} of ${sent} samples answered`,
+      ...(gap === null ? [] : [`longest gap ${span(gap)}`]),
+      ...(unsent > 0 ? [`and ${unsent} more not sent, because no runner was there`] : []),
+    ].join(', '),
+  };
+}
+
+/** A timer of the runner that came this late says that its process stood still, or the whole phone. */
+const STOOD_STILL_MS = 10_000;
+
+/** What is known of the end of a long run. Without a closing line the last sample and the Mac tell what they can. */
+function endOfRun(night, { lines }) {
+  const closing = night.find(({ cmd }) => cmd === 'long_run');
+  if (closing) return endedBy(closing.value);
+  const last = night.findLast(({ cmd }) => cmd === 'alive_sample');
+  const { run, id } = last;
+  const end = lines.findLast((line) => line.cmd === 'mac:connection' && line.run === run && line.id === id);
+  const isLast = end && !lines.some((line) => line.run === run && line.source === 'socket' && line.at > end.at);
+  const why = last.value.session_open === false ? 'the automation session had ended' : isLast && {
+    closed: 'its connection was closed last, as by a process that ended',
+    silent: 'its connection fell silent last, as with a runner that stands still or a phone out of reach',
+  }[end.detail];
+  return `no closing line${why ? `, and ${why}` : ''}`;
+}
+
+function longRunCell(context) {
+  const night = lastRound(context, 'long_run');
+  const samples = night.filter(({ cmd }) => cmd === 'alive_sample');
+  if (samples.length === 0) return null;
+  const late = Math.max(...night.map(({ value }) => value.max_late_ms ?? 0));
+  const [first, last] = [samples[0], samples.at(-1)].map(({ value }) => value);
+  const asleep = (last.wall_ms - first.wall_ms) / 1000 - (last.uptime_s - first.uptime_s);
+  return {
+    line: night.at(-1),
+    text: [
+      ...(samples.length === 1 ? ['one sample only'] : [`${round(hoursOf(samples))} h from the first sample to the last`, `longest gap ${span(longestGap(samples))}`]),
+      ...(asleep >= 60 ? [`the phone asleep for ${span(asleep)} of it`] : []),
+      `${endOfRun(night, context)}${late >= STOOD_STILL_MS ? `, and the runner stood still for ${span(late / 1000)}` : ''}`,
+    ].join(', '),
+  };
+}
+
+function storageCell({ lines, counting }) {
+  const those = counting.filter((line) => line.row === 'S2' && line.cmd === 'storage_sample');
+  if (those.length === 0) return null;
+  const samples = byAge(ofLastRun(those, lines));
+  const [first, last] = [samples[0], samples.at(-1)];
+  const text = samples.length === 1
+    ? `${LIVED.storage_sample(first.value)}, and no second sample`
+    : `free ${gigabytes(first.value.free_bytes)} before and ${gigabytes(last.value.free_bytes)} after, container ${container(first.value)} before and ${container(last.value)} after, ${span(ageOf(last) - ageOf(first))} apart`;
+  return { line: last, text };
+}
+
+/** The battery over a round of samples, and the highest heat in it. Two samples make a rate, unless the phone was on power. */
+function costOf(those) {
+  const samples = those.filter(({ cmd, value }) => cmd === 'battery_sample' && typeof value.battery_level === 'number');
+  if (samples.length < 2) return null;
+  const levels = [samples[0], samples.at(-1)].map(({ value }) => value.battery_level);
+  const onPower = samples.filter(({ value }) => value.battery_state !== 'unplugged').length;
+  const hours = hoursOf(samples);
+  const rate = onPower > 0 ? `no rate, because the phone was on power in ${onPower} of ${samples.length} samples`
+    : `${round(((levels[0] - levels[1]) * 100) / hours)} % per hour, from ${percent(levels[0])} to ${percent(levels[1])} in ${round(hours)} h`;
+  return { line: samples.at(-1), text: `${rate}, heat at most ${highestHeat(those)}` };
+}
+
+function loopCell(context) {
+  const those = lastRound(context, 'loop_ten_minutes');
+  const closing = those.find(({ cmd }) => cmd === 'loop_ten_minutes');
+  if (!closing) return null;
+  const cost = costOf(those)?.text ?? `no rate, because the phone did not tell its battery, heat at most ${highestHeat(those)}`;
+  return { line: closing, text: `${cost}, ${LIVED.loop_ten_minutes(closing.value)}` };
+}
+
+/** The cell of the part that a command fills by itself, from its last counting line. */
+function lastCell({ counting }, cmd) {
+  const { row, part } = COMMANDS[cmd];
+  const line = counting.findLast((one) => one.row === row && one.part === part && one.cmd === cmd);
+  return line ? { line, text: said(line, inLife) } : null;
+}
+
+function holdCell(context) {
+  const night = lastRound(context, 'long_run');
+  const line = night.findLast(({ value }) => value.sent !== undefined);
+  return line ? { line, text: `${pings(line.value).replace(', ', `, every ${line.value.ping_s} s, `)}, over ${round(hoursOf([night[0], line]))} h` } : null;
+}
+
+/** The cells of the rows that take several lines for one of them, by part. One without its lines is null. */
+const ROUNDS = {
+  S2: (context) => ({
+    ...Object.fromEntries(['cable', 'app_switch', 'lock', 'low_power'].map((part) => [part, samplesOf(part, context)])),
+    long_run: longRunCell(context),
+    storage: storageCell(context),
+    closed_app: lastCell(context, 'call_closed_app'),
+  }),
+  S13: (context) => ({
+    connect: lastCell(context, 'wire_report'),
+    wrong_pin: lastCell(context, 'wrong_pin_check'),
+    hold: holdCell(context),
+  }),
+  S14: (context) => ({ idle: costOf(lastRound(context, 'long_run')), loop: loopCell(context) }),
+};
+
+function roundsAnswer({ cells }) {
+  const filled = Object.entries(cells).filter(([, own]) => own !== null).map(([part, { text }]) => `${part}: ${text}`);
+  const missing = Object.keys(cells).filter((part) => cells[part] === null);
+  if (filled.length === 0) return NOT_CHECKED;
+  return [...filled, ...(missing.length > 0 ? [`${NOT_CHECKED}: ${missing.join(', ')}`] : [])].join('; ');
+}
+
+function roundsDetails({ parts, cells, others, words }) {
+  return parts.flatMap(({ part, by }) => {
+    if (by !== 'runner') return detailsOf({ parts: [{ part, by }], last: [], others, words });
+    const own = cells[part];
+    return `- ${part}: ${own ? `${cell(own.text)} (${evidenceOf(own.line)})` : NOT_CHECKED}`;
+  });
+}
+
+/** S13's lines. Beside what the owner saw of the alert stands what each start noticed by itself, and how it was made. */
+function socketDetails(context) {
+  const records = context.lines.filter((line) => isOfRunner(line) && line.cmd === 'local_network_alert' && line.status === 'value' && line.evidence.environment === 'device');
+  const own = lastBy(records, taken).map((line) => `${alertRecord(line.value)} (${taken(line)})`).join(', ');
+  return roundsDetails(context).map((line) => (line.startsWith('- alert: ') && own !== '' ? `${line}; the runner's own record: ${cell(own)}` : line));
+}
+
+/** The six starts of S1, each by the labels that tell it from the others. */
+const byIcon = (variant) => (start) => start.launched_by === 'icon' && start.install_method === 'devicectl-install' && start.cable === 'detached' && start.build_variant === variant;
+const STARTS = [
+  ['start by icon, default build', byIcon('default')],
+  ['start by icon, embedded build', byIcon('embedded')],
+  ['start by icon, installed by Xcode', ({ launched_by: by }) => by === 'icon-xcode-installed'],
+  ['start from the Mac, cable in', ({ launched_by: by, cable }) => by === 'devicectl-launch' && cable === 'attached'],
+  ['start from the Mac over Wi-Fi', ({ launched_by: by, cable }) => by === 'devicectl-launch' && cable === 'detached'],
+  ['start by link', ({ launched_by: by }) => by === 'link'],
+];
+
+function startsDetails(context) {
+  const { lines, counting, parts, last } = context;
+  const starts = STARTS.map(([name, isSuch]) => {
+    const those = lines.filter(({ cmd, part, evidence }) => cmd === 'hello' && part === 'start' && evidence.environment === 'device' && isSuch(evidence));
+    const came = those.filter(isOfRunner);
+    const missed = those.filter(({ detail }) => detail === 'no_hello').length;
+    const times = new Set(came.map(({ run }) => run)).size;
+    const line = came.at(-1);
+    return [
+      `- ${name}: ${line ? 'said hello' : NOT_CHECKED}`,
+      ...(times > 1 ? [`${times} times`] : []),
+      ...(missed > 0 ? [`and no hello came in ${counted(missed, 'wait')}`] : []),
+    ].join(', ') + (line ? ` (${counting.includes(line) ? evidenceOf(line) : taken(line)})` : '');
+  });
+  return [...starts, ...detailsOf({ ...context, parts: parts.filter(({ part }) => part !== 'start'), last: last.filter(({ cmd }) => cmd !== 'hello') })];
+}
+
 /**
  * The rows whose cells need more than the last line of each part.
  * `asks`: what tells two lines of one part apart, so that both are shown. `words`: the value of an answer in words.
@@ -485,6 +724,12 @@ function surfacesAnswer(context) {
  * `answer` and `details`: the cell in the table and the lines below it, in place of `answerOf` and `detailsOf`.
  */
 const CELLS = {
+  S1: {
+    asks: (_, { cmd }) => cmd,
+    words: (value, line) => (line.cmd === 'alive_sample' ? `no closing line, and its last sample came ${span(ageOf(line))} after the start of the runner` : inLife(value, line)),
+    details: startsDetails,
+  },
+  S2: { asks: (_, { cmd }) => cmd, words: inLife, answer: roundsAnswer, details: roundsDetails },
   S3: { asks: (_, { cmd }) => cmd, words: (value, { cmd }) => SESSION[cmd](value) },
   S4: { asks: ({ mode, max_depth: depth }) => [mode, depth], answer: readsAnswer, details: readsTable },
   S5: { words: webContent },
@@ -509,6 +754,8 @@ const CELLS = {
   },
   S10: { asks: ({ until }, { cmd }) => [cmd, until], words: (value, { cmd }) => LOCKED[cmd](value) },
   S11: { asks: ({ press }, { cmd }) => [cmd, press], words: (value, { cmd }) => APPROVED[cmd](value), fills: ({ cmd }) => cmd !== 'notify_post' },
+  S13: { asks: (_, { cmd }) => cmd, words: inLife, answer: roundsAnswer, details: socketDetails },
+  S14: { asks: (_, { cmd }) => cmd, words: inLife, answer: roundsAnswer, details: roundsDetails },
   S16: { asks: ({ route, expect: wanted, app, ids }) => [route, wanted, app, ids], words: (value, { cmd }) => FRONT_APP[cmd](value) },
   S17: { asks: (_, { cmd }) => cmd, words: (value, line) => TOUCHED[line.cmd](value, line), answer: surfacesAnswer },
 };
@@ -522,11 +769,13 @@ function rowOf({ id, parts }, lines, countedVariant) {
   const partFor = ({ row, part }) => (row === id ? part : parts.find(({ from }) => from?.row === row && from.part === part)?.part);
   const answers = counting.filter((line) => partFor(line) !== undefined).map((line) => ({ ...line, part: partFor(line) }));
   const others = lines.filter((line) => line.row === id && !counting.includes(line));
-  const context = { parts, last: lastBy(answers, keyOf), others, counting, words, fills };
+  const context = { parts, last: lastBy(answers, keyOf), others, counting, lines, words, fills };
+  context.cells = ROUNDS[id]?.(context) ?? {};
   const given = answer(context);
+  const newest = Object.values(context.cells).findLast((own) => own !== null)?.line ?? answers.at(-1);
   return {
     answer: given,
-    evidence: given === NOT_CHECKED ? '' : evidenceOf(answers.at(-1)),
+    evidence: given === NOT_CHECKED ? '' : evidenceOf(newest),
     otherWay: lastBy(others, (line) => `${howTaken(line)} ${keyOf(line)}`).map((line) => `${howTaken(line)}: ${partOf(line)}: ${said(line, words)}`).join('; '),
     details: details(context),
   };

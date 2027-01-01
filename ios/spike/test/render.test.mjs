@@ -335,9 +335,21 @@ test('S1 shows that the runner lived on in the background, and where it ended wh
   const s1 = (cmd, age, value, more) => lifeLine(cmd, 'background', age, value, { row: 'S1', id: 44, ...more });
   const samples = [100, 105, 110].map((age) => s1('alive_sample', age, { ...READING, seconds: 60 }));
   const given = (...lines) => table(render(lines)).S1.answer;
-  assert.match(given(...samples, s1('background_survival', 160, survived)), /^background: alive after 60 s behind the fixture, 12 samples, longest gap 5 s, 834 s since it left the front; Not checked: start/);
+  assert.match(given(...samples, s1('background_survival', 160, survived)), /^background: alive after 60 s behind the fixture, 12 samples, longest gap 5\.01 s, 834 s since it left the front; Not checked: start/);
   assert.match(given(...samples), /^background: no closing line, and its last sample came 110 s after the start of the runner;/);
   assert.match(given(...samples, s1('background_survival', 160, { ...survived, alive_at_end: false }, { detail: 'read_hangs' })), /^background: no read worked any more after 60 s behind the fixture, .*, read_hangs;/);
+});
+
+test('the time that the whole phone slept in a long run is told, because nothing ran in it', () => {
+  const at = (age, uptime) => nightSample(age, { wall_ms: 1_767_225_600_000 + age * 1000, uptime_s: uptime });
+  assert.match(table(render([at(1000, 500), at(30_700, 8600)])).S2.answer, /longest gap 8\.25 h, the phone asleep for 6 h of it, no closing line/);
+  assert.doesNotMatch(table(render([at(1000, 500), at(30_700, 30_199)])).S2.answer, /asleep/);
+});
+
+test('of a page that Safari did not show, a line that came by collect says that nobody knows whether it was fetched', () => {
+  const page = (source) => buildLine(answer({ cmd: 'web_content', value: { target: 'safari', web_content_present: false, links: 0, text_fields: 0, static_texts: 0 }, detail: 'no_heading', rseq: nextRseq() }), { labels: COUNTING_LABELS, row: 'S5', part: 'safari', source });
+  assert.match(table(render([page('journal')])).S5.answer, /nobody knows whether Safari fetched the page/);
+  assert.doesNotMatch(table(render([page('socket')])).S5.answer, /nobody knows/);
 });
 
 test('a simulator line of any of these commands fills no cell', () => {

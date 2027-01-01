@@ -4,7 +4,7 @@ import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, 
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from './key.mjs';
-import { APP_KEYS, COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, LOCK_SIGNALS, METHODS, PRESSES, ROWS, SURFACES } from './rows.mjs';
+import { APP_KEYS, COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, LOCK_SIGNALS, METHODS, PRESSES, ROWS, SURFACES, THERMAL_STATES } from './rows.mjs';
 import { SCRIPTS, textFits } from './typing.mjs';
 
 const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -74,11 +74,13 @@ const TEXT_RULES = {
   authorization: wordOf('authorized', 'denied', 'not_determined', 'provisional', 'ephemeral', 'unknown'),
   automation_mode: SESSION_CALL,
   background_assertion: SESSION_CALL,
+  battery_state: wordOf('unplugged', 'charging', 'full', 'unknown'),
   calendar_pressed: wordOf('allow', 'deny', 'none'),
   condition: wordOf(...CONDITIONS),
   default_handler: OUTCOME,
   device_automation_mode: SESSION_CALL,
   encoded_call: OUTCOME,
+  ended_by: wordOf('schedule', 'stop'),
   encoding: wordOf('png', 'jpeg'),
   expect: wordOf(...APP_KEYS, 'fixture', 'springboard'),
   expected_checksum: KEY,
@@ -93,6 +95,7 @@ const TEXT_RULES = {
   key: wordOf(...KEYS),
   lock_signal: LOCK_STATE,
   marker: MARKER,
+  max_thermal_state: wordOf(...THERMAL_STATES),
   method: wordOf(...METHODS),
   methods: wordOf(...METHODS),
   mode: NAME,
@@ -107,11 +110,16 @@ const TEXT_RULES = {
   script: wordOf(...Object.keys(SCRIPTS), 'marker'),
   shared_session: SESSION_CALL,
   signin_pressed: wordOf('continue', 'cancel', 'none'),
+  /** The domain and the code of an error, the name of an exception, or that there was neither. */
+  snapshot_error: /^(?:none|unnamed_error|raised:[A-Za-z]{1,80}|(?:com\.apple\.[A-Za-z0-9._-]{1,80}|[A-Za-z0-9_-]{1,80}):-?\d{1,10})$/,
   surface: wordOf(...SURFACES),
   target: NAME,
+  thermal_state: wordOf(...THERMAL_STATES),
   until: wordOf('locked', 'unlocked'),
   user_presence: wordOf('missing', 'raised', 'nothing', 'supported', 'not_supported'),
   user_present: OUTCOME,
+  /** What the socket was doing while an alert lay over the screen. */
+  wire_state: wordOf('setup', 'waiting', 'preparing', 'ready', 'failed', 'cancelled'),
   woke_by: wordOf('user_present', 'home', 'none', 'unknown'),
   host_min_os: VERSION,
   inputs_before: KEY_INPUTS,
@@ -130,15 +138,17 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'alert_dismissed_unasked', 'alerts', 'app_nodes', 'arrived_during_xcuitest_call', 'autocorrect_changed', 'banners', 'button_count', 'button_top', 'by_public_scan',
-  'bytes', 'can_read_after', 'cases', 'cells', 'changed', 'child_count', 'closed', 'connect_ms', 'count', 'delay_s', 'dials', 'durations_ms', 'element_type',
-  'encoded_ms', 'exact', 'expected_link_found', 'fired', 'got_length', 'got_scalars', 'id', 'ids', 'in_list', 'interruption_handler_off', 'issues', 'known_listed',
-  'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'lock_screen', 'made_before', 'make_ms', 'matches', 'max_depth', 'max_depth_seen', 'max_ms',
-  'max_proof_ms', 'mean_ms', 'ms', 'ms_per_method', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before', 'on_main_thread', 'open_ms', 'opened',
-  'paste_prompt', 'points', 'polls', 'present', 'projected_tokens_estimate', 'protected_data_notified', 'reached', 'reads_after', 'reconnects', 'refused',
-  'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'seconds_post_to_answer', 'seconds_to_fire', 'seen',
-  'session_identifier_present', 'signals', 'springboard_nodes', 'static_texts', 'survived', 'tap_count', 'text_fields', 'timeout_s', 'times', 'web_content_present',
-  'web_views', 'zonesVisited',
+  'alert_dismissed_unasked', 'alerts', 'alive_at_end', 'answered', 'app_nodes', 'arrived_during_xcuitest_call', 'autocorrect_changed', 'background_for_s', 'banners',
+  'battery_level', 'button_count', 'button_top', 'by_public_scan', 'bytes', 'caches_bytes', 'can_read_after', 'cases', 'cells', 'changed', 'charging', 'child_count',
+  'closed', 'connect_ms', 'connected', 'count', 'delay_s', 'dials', 'documents_bytes', 'duration_s', 'durations_ms', 'element_type', 'encoded_ms', 'exact',
+  'expected_link_found', 'fired', 'footprint_bytes', 'free_bytes', 'free_important_bytes', 'free_opportunistic_bytes', 'free_statfs_bytes', 'got_length', 'got_scalars',
+  'hours', 'id', 'ids', 'in_list', 'interruption_handler_off', 'interval_s', 'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'library_bytes',
+  'links', 'listed', 'lock_screen', 'looks', 'made_before', 'make_ms', 'matches', 'max_depth', 'max_depth_seen', 'max_gap_ms', 'max_late_ms', 'max_ms', 'max_proof_ms',
+  'mean_ms', 'ms', 'ms_per_method', 'ms_to_first_correct', 'names_local_network', 'node_count', 'nodes_after', 'nodes_before', 'on_main_thread', 'open_ms', 'opened',
+  'paste_prompt', 'ping_s', 'points', 'polls', 'present', 'projected_tokens_estimate', 'protected_data_notified', 'reached', 'reads_after', 'reconnects', 'refused',
+  'report_results_to_ide', 'right', 'rounds', 'row', 'runner_alive', 'same_key', 'sample_s', 'samples', 'scan_ms', 'seconds', 'seconds_post_to_answer',
+  'seconds_to_fire', 'seconds_visible', 'seen', 'sent', 'session_identifier_present', 'session_open', 'signals', 'springboard_nodes', 'static_texts', 'survived',
+  'system_data_gb', 'tap_count', 'text_fields', 'timeout_s', 'times', 'tmp_bytes', 'uptime_s', 'wall_ms', 'web_content_present', 'web_views', 'zonesVisited',
   // The times of a typing run, which stand under `ms_per_method`.
   ...METHODS,
   // The eight cases of `switch_series`, which stand under `cases`.
@@ -200,10 +210,16 @@ const COUNTED_AGAIN = {
   type_cell: { holds: textFits, detail: 'checksum_mismatch' },
 };
 
-/** The command that a line came from. One with `progress` is a step of the two that may end the runner. */
-function commandOf({ cmd, value }) {
-  if (cmd !== 'evidence' || typeof value?.progress !== 'string') return cmd;
-  return value.progress.startsWith('cycle_') ? 'session_cycle' : 'invalidation_watch';
+/**
+ * The command that a line came from. A longer command sends lines of its own kind and of others: the steps of the two that
+ * may end the runner have `progress`, and a sample repeats the arguments of the command that took it.
+ */
+export function commandOf({ cmd, value }) {
+  if (cmd === 'evidence' && typeof value?.progress === 'string') return value.progress.startsWith('cycle_') ? 'session_cycle' : 'invalidation_watch';
+  if (!['alive_sample', 'battery_sample', 'storage_sample', 'wire_report'].includes(cmd)) return cmd;
+  if (value?.sample_s !== undefined) return 'long_run';
+  if (value?.seconds !== undefined) return cmd === 'alive_sample' ? 'background_survival' : 'loop_ten_minutes';
+  return cmd;
 }
 
 /**

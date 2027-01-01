@@ -4,6 +4,7 @@
 //   node spike/harness/run.mjs serve --script <file> --results <file> --sitting <name> [--install-method <name>]
 //     [--build-variant default] [--bind 127.0.0.1] [--port 18443] [--pages-port <that of prepare>] [--state <folder>]
 //   node spike/harness/run.mjs stop
+//   node spike/harness/run.mjs collect --journal <the runner's own file> --results <file>
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { createPrivateKey, randomBytes, X509Certificate } from 'node:crypto';
@@ -219,6 +220,10 @@ class Ended extends Error {}
 
 /** The whole lines of a file or a folder that keep the rules. Any other is none that a sitting can go by. */
 const soundLines = (path) => readResults(path, { skipBroken: true }).filter((line) => validateLine(line).length === 0);
+
+/** What stands in the place of a line that breaks the rules. */
+const REJECTED = { status: 'error', detail: 'line_rejected' };
+const bareOf = (line) => ({ ...line, ...REJECTED, value: {} });
 
 /** What a step sends. Every `set_apps` brings the ids of Apple's apps, so that no script holds one (T-01-14). */
 function argsOf({ cmd, args = {} }) {
@@ -489,10 +494,15 @@ class Sitting {
     this.wake();
   }
 
-  onClose({ run }) {
+  onClose({ run, how }) {
     if (this.connected === run) this.connected = null;
     const runner = this.runners.get(run);
     if (runner) runner.goneSince ??= Date.now();
+    // Over a night nobody is there to see it, and a runner that is gone for good cannot say how it went.
+    if (how && this.step?.home.cmd === 'long_run' && this.step.runner?.run === run) {
+      const { id, home: { row, part } } = this.step;
+      this.writeMac({ cmd: 'mac:connection', status: 'value', id, run, row, part, detail: how }, runner.labels);
+    }
     this.wake();
   }
 
@@ -646,13 +656,12 @@ class Sitting {
       return line;
     }
     this.print(`${home?.cmd ?? 'an answer'}: not written as it came: ${reasons.join('; ')}`);
-    const rejected = { status: 'error', detail: 'line_rejected' };
-    const bare = { ...line, ...rejected, value: {} };
+    const bare = bareOf(line);
     const known = { ...bare, evidence: { ...evidence, ...labels } };
     const sound = home?.cmd === 'hello' ? undefined : [bare, known].find((candidate) => validateLine(candidate).length === 0);
     if (sound) this.append(sound);
-    else if (home) this.writeMac({ id: message.id, run: message.run, ...home, ...rejected }, labels);
-    return rejected;
+    else if (home) this.writeMac({ id: message.id, run: message.run, ...home, ...REJECTED }, labels);
+    return REJECTED;
   }
 
   /** A line with no runner behind it. It never counts. */
@@ -806,6 +815,54 @@ export async function serve({
   }
 }
 
+/**
+ * Brings the lines of the runner's own file that no file in the folder of `results` holds, and gives the exit code. Only a
+ * run whose hello is in `results` is taken, and its start was labelled there. A line goes where the other lines of its
+ * command went, and else where its command belongs. What breaks the rules is written as an error, like any answer, so that
+ * a second call finds nothing missing.
+ */
+export function collect({ journal, results, deviceRoot, print = (text) => process.stdout.write(`${text}\n`) }) {
+  if (!journal || !results) throw new UsageError('collect needs --journal and --results');
+  for (const file of [journal, results]) if (!existsSync(file)) throw new UsageError(`${file} is not there`);
+  const starts = new Map();
+  for (const { cmd, run, evidence } of soundLines(results)) if (cmd === 'hello' && run !== null && !starts.has(run)) starts.set(run, evidence);
+  const homes = new Map();
+  const held = new Set();
+  for (const { run, rseq, id, row, part } of soundLines(dirname(results))) {
+    if (rseq !== null) held.add(`${run} ${rseq}`);
+    if (id !== null && !homes.has(`${run} ${id}`)) homes.set(`${run} ${id}`, { row, part });
+  }
+  const strangers = new Set();
+  let brought = 0;
+  let lost = 0;
+  for (const message of readResults(journal, { skipBroken: true })) {
+    if (!isObject(message)) continue;
+    const { cmd, run, rseq, id } = message;
+    if (held.has(`${run} ${rseq}`)) continue;
+    if (!starts.has(run)) {
+      strangers.add(run);
+      continue;
+    }
+    held.add(`${run} ${rseq}`);
+    // The start is in `results`, so any other hello of the run is that of a reconnect.
+    const home = cmd === 'hello' ? { row: 'meta', part: 'reconnect' } : homes.get(`${run} ${id}`);
+    const line = buildLine(message, { labels: starts.get(run), ...home, source: 'journal' });
+    const reasons = validateLine(line);
+    if (reasons.length > 0) print(`${run} ${rseq}: not written as it stands there: ${reasons.join('; ')}`);
+    try {
+      appendResult(results, reasons.length > 0 ? bareOf(line) : line, { deviceRoot });
+      brought += 1;
+    } catch (error) {
+      if (error.code) throw error; // The disk. A second call brings the rest.
+      lost += 1;
+      print(`${run} ${rseq}: ${error.message}`);
+    }
+  }
+  print(`${brought} ${brought === 1 ? 'line' : 'lines'} brought into ${basename(results)}`);
+  if (strangers.size > 0) print(`${strangers.size} ${strangers.size === 1 ? 'run' : 'runs'} of the runner's own file left out, with no hello in ${basename(results)}`);
+  return lost > 0 ? 1 : 0;
+}
+
 /** Whether a process is a harness. Nothing else is ever signalled, because a process id is given again after its end. */
 function isHarness(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -845,6 +902,7 @@ const VERBS = {
       serve({ ...flags, installMethod, buildVariant, port: Number(port), pagesPort: pages && Number(pages) })
     ),
   },
+  collect: { options: { journal: text, results: text }, run: collect },
   stop: {
     options: {},
     async run() {

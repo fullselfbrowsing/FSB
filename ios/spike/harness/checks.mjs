@@ -101,6 +101,19 @@ const MINIMUMS = [
     holds: (value) => ['shared_session', 'invalidation_handler', 'background_assertion', 'automation_mode', 'device_automation_mode'].every((name) => value[name] === 'returned'),
   },
   { cmd: 'session_cycle', match: {}, holds: ({ times, survived, reads_after: reads }) => survived === times && reads === times, wants: 'a read after every cycle' },
+  { cmd: 'alive_sample', match: {}, holds: (value) => value.wall_ms > 0 && value.uptime_s > 0 && value.footprint_bytes > 0 && Boolean(value.thermal_state), wants: 'told its clocks, its memory and the heat' },
+  {
+    cmd: 'background_survival', match: {}, wants: 'a sample every five seconds in the background and a read at the end',
+    holds: ({ seconds, samples, alive_at_end: isAlive, background_for_s: since }) => isAlive === true && samples >= seconds / 10 && since > 0,
+  },
+  {
+    cmd: 'storage_sample', match: {}, wants: 'found the free space and its own files',
+    holds: (value) => ['free_bytes', 'free_important_bytes', 'free_opportunistic_bytes', 'free_statfs_bytes', 'library_bytes', 'documents_bytes'].every((name) => value[name] > 0),
+  },
+  { cmd: 'call_closed_app', match: {}, holds: ({ snapshot_error: error, issues, runner_alive: isAlive }) => error !== 'none' && issues > 0 && isAlive === true, wants: 'outlived a call that failed' },
+  { cmd: 'ping_hold', match: {}, holds: ({ sent, answered }) => sent > 0 && answered === sent, wants: 'an answer to every ping' },
+  { cmd: 'long_run', match: {}, holds: ({ ended_by: by, sent, answered }) => by === 'schedule' && sent > 0 && answered >= sent * 0.9, wants: 'come to its end with its pings answered' },
+  { cmd: 'loop_ten_minutes', match: {}, holds: ({ rounds, landed }) => rounds > 0 && landed >= rounds * 0.9, wants: 'landed nine taps of ten' },
 ];
 
 /** What a line lacks of its minimum, or null. */
@@ -475,6 +488,20 @@ export function checkWhole(lines, log) {
   expect(missing.length === 0, `no exact ascii by xctest_text in ${missing.join(', ')}`, log);
 }
 
+/** What must hold for the long run of the rehearsal: storage at both ends, and the phone and the pings so far at each interval. */
+export function checkLongRun(lines, log) {
+  const closing = lines.find(({ cmd, status }) => cmd === 'long_run' && status === 'value');
+  expect(closing, 'no long_run came to its end', log);
+  const samples = (cmd) => lines.filter((line) => line.cmd === cmd && line.id === closing.id);
+  for (const [cmd, least] of [['storage_sample', 2], ['alive_sample', 3], ['battery_sample', 3]]) {
+    expect(samples(cmd).length >= least, `the long run took ${samples(cmd).length} ${cmd}, and not ${least} or more`, log);
+  }
+  for (const { value } of [...samples('alive_sample'), closing]) {
+    const missing = ['sent', 'answered', 'max_gap_ms', 'reconnects'].filter((name) => typeof value[name] !== 'number');
+    expect(missing.length === 0, `a line of the long run does not tell ${missing.join(', ')}`, log);
+  }
+}
+
 /** What must hold for the lines of a rehearsal (M7 and M8). `start` is the evidence of how the runner was started. */
 export function checkLines(lines, journal, start, log) {
   for (const line of lines) {
@@ -559,7 +586,10 @@ const CHECKS = {
       const lines = linesOf(harness, results, test.log);
       expect(await endsWithin(test, 120), 'the test goes on after stop', test.log);
       checkLines(lines, journalOf(id), { start_method: 'xcodebuild', config_source: 'environment' }, harness.log);
-      if (script === 'rehearsal') checkWhole(lines, harness.log);
+      if (script === 'rehearsal') {
+        checkWhole(lines, harness.log);
+        checkLongRun(lines, harness.log);
+      }
     });
     return results;
   },

@@ -44,7 +44,13 @@ The answers of the device test (Phase 1), one row for each question S1 to S17. T
 
 ### S1 (DT-S01)
 
-- start: Not checked
+- start by icon, default build: Not checked
+- start by icon, embedded build: Not checked
+- start by icon, installed by Xcode: Not checked
+- start from the Mac, cable in: Not checked
+- start from the Mac over Wi-Fi: Not checked
+- start by link: Not checked
+- background: Not checked
 - image_mount: Not checked
 - journal: Not checked
 
@@ -54,6 +60,10 @@ The answers of the device test (Phase 1), one row for each question S1 to S17. T
 - app_switch: Not checked
 - lock: Not checked
 - low_power: Not checked
+- long_run: Not checked
+- storage: Not checked
+- closed_app: Not checked
+- storage_screen: Not checked
 
 ### S3 (DT-S03)
 
@@ -177,11 +187,16 @@ after_eight_hours: Not checked
 
 ### S13 (DT-S13)
 
-- Not checked
+- connect: Not checked
+- wrong_pin: Not checked
+- hold: Not checked
+- alert: Not checked
 
 ### S14 (DT-S14)
 
-- Not checked
+- idle: Not checked
+- loop: Not checked
+- heat: Not checked
 
 ### S15 (DT-S15)
 

@@ -30,6 +30,8 @@ const missed = (more = {}) => ({ ...ICON, timeout_s: 1, ...more });
 const told = (lines) => lines.map((line) => [line.cmd, line.status, line.detail].filter(Boolean).join(' '));
 const labelsOf = (line) => Object.fromEntries(Object.keys(COUNTING_LABELS).map((field) => [field, line.evidence[field]]));
 const withCmd = (lines, cmd) => lines.filter((line) => line.cmd === cmd);
+/** The lines without the Mac's own word for how a connection of a long run ended. */
+const ofRunner = (lines) => lines.filter((line) => line.cmd !== 'mac:connection');
 
 /** A cell of S8 that arrived as it was typed. */
 const CELL = { field: 'plain', script: 'ascii', method: 'paste', exact: true, got_length: 40, got_scalars: 40, got_checksum: checksum(SCRIPTS.ascii), expected_checksum: checksum(SCRIPTS.ascii) };
@@ -326,7 +328,7 @@ test('a long run outlives a drop and ends with its own line', async (t) => {
   runner.send({ id, cmd: 'alive_sample' });
   runner.send({ id, cmd: 'long_run' });
   assert.equal(await sitting.code, 0);
-  assert.deepEqual(told(sitting.lines()), ['hello value', 'alive_sample value', 'hello value', 'alive_sample value', 'long_run value']);
+  assert.deepEqual(told(ofRunner(sitting.lines())), ['hello value', 'alive_sample value', 'hello value', 'alive_sample value', 'long_run value']);
 });
 
 test('a command that was lost with its connection is sent again under its id', async (t) => {
@@ -348,7 +350,7 @@ test('a command that was lost with its connection is sent again under its id', a
       }).dial();
       assert.equal(await sitting.code, 0);
       assert.equal(ids[0], ids[1]);
-      assert.deepEqual(told(sitting.lines()), ['hello value', 'hello value', `${cmd} value`]);
+      assert.deepEqual(told(ofRunner(sitting.lines())), ['hello value', 'hello value', `${cmd} value`]);
       assert.deepEqual(runner.names(), [cmd]);
     });
   }
@@ -562,6 +564,7 @@ test('the Mac writes down how each connection of a long run ended, and of no oth
   assert.equal(await sitting.code, 0);
   const ends = withCmd(sitting.lines(), 'mac:connection');
   assert.deepEqual(ends.map((line) => [line.source, line.status, line.detail, line.id, line.run, line.row, line.part]), [['mac', 'value', 'closed', id, runner.run, 'S2', 'long_run']]);
+  assert.deepEqual(validateLine(ends[0]), []);
 });
 
 test('a start of another kind does not end a wait', async (t) => {
