@@ -516,7 +516,7 @@ extension Commander {
     func lockNow() async throws -> Answer {
         guard readLock().state != .locked else { throw Answer.failed("already_locked") }
         try await ready("tap")
-        return Answer(value: try await waitForLock(.locked, seconds: 20) { try pressLock() })
+        return Answer(value: try await waitForLock(.locked, seconds: 20, pressing: true))
     }
 
     func readWhileLocked() async throws -> Answer {
@@ -554,15 +554,22 @@ extension Commander {
     /// What the phone says of its lock now, in one word. For the lines of S11.
     var lockState: LockState { readLock().state }
 
-    /// One signal that says so is enough, because each of them comes late or stays silent somewhere.
-    private func readLock() -> LockReading {
+    /// One signal is enough, because each of them comes late or stays silent somewhere. But the first to say so has to be one
+    /// that an open Notification Center does not set, or one that `before`, which was read before the runner pressed the side
+    /// button with the fixture in front, did not have.
+    private func readLock(before: [LockSignal: LockState]? = nil) -> LockReading {
         let signals = Dictionary(uniqueKeysWithValues: LockSignal.allCases.map { ($0, state(by: $0)) })
         let locked = signals.filter { $0.value == .locked }.map(\.key)
-        if !locked.isEmpty {
+        let isSure = locked.contains { signal in
+            signal == .blanked_screen || signal == .protected_data || before.map { $0[signal] != .locked } ?? false
+        }
+        lock.isLocked = isSure || lock.isLocked && !locked.isEmpty
+        if lock.isLocked {
             lock.proven.formUnion(locked)
             lock.isSilent = false
             return LockReading(signals: signals, state: .locked)
         }
+        guard locked.isEmpty else { return LockReading(signals: signals, state: .unknown) }
         // An app in front is proof of an open phone without any signal.
         let isOpen = lock.isSilent ? !["springboard", "none"].contains(frontKey) : signals.values.contains(.unlocked)
         return LockReading(signals: signals, state: isOpen ? .unlocked : .unknown)
@@ -592,7 +599,9 @@ extension Commander {
     }
 
     /// Polls the signals until they say what is wanted, and then up to twenty seconds more for those that come late.
-    private func waitForLock(_ wanted: LockState, seconds: Int, after act: () throws -> Void = {}) async throws -> [String: Value] {
+    /// A phone that leaves that state again in those seconds was not in it to stay, so the wait goes on. With `pressing` the
+    /// runner locks it itself, and then the wait ends there. What is reported is the reading in which most signals said it.
+    private func waitForLock(_ wanted: LockState, seconds: Int, pressing: Bool = false) async throws -> [String: Value] {
         let notified = Told()
         let name = wanted == .locked ? UIApplication.protectedDataWillBecomeUnavailableNotification : UIApplication.protectedDataDidBecomeAvailableNotification
         let observer = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in notified.hear() }
@@ -600,21 +609,29 @@ extension Commander {
         var lock = readLock()
         let before = lock.signals
         let began = ContinuousClock.now
-        try act()
+        if pressing { try pressLock() }
+        // The first signal to say what is wanted is one that did not say it at the start, or took it back since.
         var first: LockSignal?
+        var said = Set(before.filter { $0.value == wanted }.keys)
         var reachedAt = lock.state == wanted ? began : nil
-        var end = began + .seconds(reachedAt == nil ? seconds : 20)
-        while lock.signals.values.contains(where: { $0 != wanted && $0 != .unknown }) || reachedAt == nil, ContinuousClock.now < end {
+        var isSilent = reachedAt == nil
+        while lock.signals.values.contains(where: { $0 != wanted && $0 != .unknown }) || reachedAt == nil,
+              ContinuousClock.now < reachedAt.map({ $0 + .seconds(20) }) ?? began + .seconds(seconds) {
             try await checkStop()
             try await Task.sleep(for: .milliseconds(200))
-            lock = readLock()
-            first = first ?? LockSignal.allCases.first { lock.signals[$0] != before[$0] }
-            if reachedAt == nil, lock.state == wanted {
-                reachedAt = .now
-                end = .now + .seconds(20)
+            let next = readLock(before: pressing ? before : nil)
+            if reachedAt != nil, next.state != wanted {
+                if pressing { break }
+                reachedAt = nil
             }
+            let saying = Set(next.signals.filter { $0.value == wanted }.keys)
+            // While a phone is opened again its signals take the lock back one by one.
+            if reachedAt == nil || saying.count >= lock.signals.values.count(where: { $0 == wanted }) { lock = next }
+            first = saying.isEmpty ? nil : first ?? LockSignal.allCases.first { saying.contains($0) && !said.contains($0) }
+            said.formIntersection(saying)
+            if reachedAt == nil, next.state == wanted { (reachedAt, isSilent) = (.now, false) }
         }
-        if wanted == .locked, reachedAt == nil { self.lock.isSilent = true }
+        if wanted == .locked, isSilent { self.lock.isSilent = true }
         return lock.value.merging([
             "reached": .flag(reachedAt != nil),
             "seconds": Value(reachedAt.map { milliseconds($0 - began) / 1000 }),

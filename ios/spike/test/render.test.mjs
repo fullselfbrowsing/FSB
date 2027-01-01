@@ -639,6 +639,9 @@ test('a phone that gives no lock signal is read all the same, and the table says
   assert.match(given(s10('read_while_locked', 'read_locked', { ...silent, springboard_nodes: 120, app_nodes: 28 })), /read_locked: SpringBoard 120 nodes, the app 28 nodes, no lock signal/);
   assert.match(given(s10('wake', 'wake', { ...silent, nodes_before: null, nodes_after: 168, user_present: 'missing', woke_by: 'unknown' })), /wake: not told whether it woke, SpringBoard not readable before and 168 nodes after, simulateUserPresent missing, no lock signal/);
   assert.match(given(s10('lock_probe', 'signal', { ...silent, until: 'locked', timeout_s: 600, reached: false, seconds: null, first_signal: null })), /signal: not locked within 600 s: lock_state unlocked/);
+  // An open Notification Center reads as locked by these two.
+  const unproven = { ...silent, signals: { ...OPEN.signals, lock_state: 'locked', cover_sheet: 'locked' } };
+  assert.match(given(s10('read_while_locked', 'read_locked', { ...unproven, springboard_nodes: 224, app_nodes: 32 })), /the app 32 nodes, not sure to be locked, because only lock_state and cover_sheet said so/);
   assert.match(given(pressedLock({ ...silent, reached: false, seconds: null, first_signal: null })), /lock: no lock signal came after the press: lock_state unlocked/);
   const refused = s10('read_while_locked', 'read_locked', OPEN, { status: 'error', detail: 'not_locked' });
   assert.match(given(refused), /^Not checked$/);

@@ -198,8 +198,11 @@ const isSeries = (line) => line.cmd === 'act_series' && isOfItsRow(line);
 
 const signalsOf = ({ signals }) => LOCK_SIGNALS.map((signal) => `${signal} ${signals[signal]}`).join(', ');
 /** Which signals said that the phone was locked while a reading was taken. */
-const lockedBy = ({ lock_signal: state, signals }) => (
-  state === 'locked' ? `locked by ${LOCK_SIGNALS.filter((signal) => signals[signal] === 'locked').join(' and ')}` : 'no lock signal');
+const lockedBy = ({ lock_signal: state, signals }) => {
+  const names = LOCK_SIGNALS.filter((signal) => signals[signal] === 'locked').join(' and ');
+  if (names === '') return 'no lock signal';
+  return state === 'locked' ? `locked by ${names}` : `not sure to be locked, because only ${names} said so`;
+};
 const treeSize = (nodes) => (nodes === null ? 'not readable' : counted(nodes, 'node'));
 
 /** How long a wait for the lock signal took, and what each signal said at its end. `unseen` stands for one that never came. */
