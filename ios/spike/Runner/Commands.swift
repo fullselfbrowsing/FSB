@@ -30,6 +30,8 @@ enum Rule: Sendable {
     case digits
     case whole(ClosedRange<Int>)
     case number([Int])
+    /// True or false.
+    case flag
     /// A map from keys of the closed list to bundle ids.
     case apps
     /// One that may be missing. The value takes its place, if there is one.
@@ -46,6 +48,7 @@ enum Rule: Sendable {
         case let (.digits, .text(digits)): digits.wholeMatch(of: /[0-9a-f]{8}/) != nil
         case let (.whole(range), .number(number)): Int(exactly: number).map(range.contains) ?? false
         case let (.number(list), .number(number)): Int(exactly: number).map(list.contains) ?? false
+        case (.flag, .flag): true
         case let (.apps, .object(ids)): ids.allSatisfy { appKeys.contains($0) && Self.isBundleID($1) }
         case let (.optional(rule, _), value): rule.allows(value)
         default: false
@@ -167,6 +170,12 @@ extension CommandName {
             "methods": .optional(.some(TypingMethod.allCases.map(\.rawValue)), .list(TypingMethod.allCases.map { .text($0.rawValue) })),
             "marker": .digits,
         ],
+        .notify_authorize: ["press": .optional(.flag, false)],
+        .notify_post: ["id": .whole(1...99), "delay_s": .optional(.whole(0...60), .number(0))],
+        .notify_wait: ["id": .whole(1...99), "timeout_s": .optional(.whole(1...300), .number(60)), "press": .optional(.word(of: NotePress.self), "none")],
+        .notify_own_tree: [:],
+        .notify_stale: [:],
+        .notify_timed: ["condition": .word(of: Condition.self), "press": .optional(.word(of: NotePress.self), "none")],
         .fail_on_purpose: [:],
         .sleep: ["seconds": .whole(1...600)],
         .stop: [:],

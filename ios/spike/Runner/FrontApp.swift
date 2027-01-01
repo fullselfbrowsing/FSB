@@ -278,6 +278,11 @@ extension Commander {
         ([NamedApp(id: fixtureID, app: fixture)] + apps.values).filter { $0.app.state == .runningForeground }.map(\.id)
     }
 
+    /// The key of the app in front, by the private call, or by the state of the known ones where that fails.
+    var frontKey: String {
+        key(of: (try? frontApps(by: .private)) ?? (try? frontApps(by: .public_scan)) ?? [])
+    }
+
     /// What a line may say of the apps in front.
     private func key(of ids: [String]) -> String {
         guard let id = ids.first else { return "none" }

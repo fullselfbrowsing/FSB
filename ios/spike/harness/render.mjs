@@ -90,8 +90,8 @@ function lastBy(lines, keyOf) {
   return [...last.values()];
 }
 
-/** Which of a row's own parts no line answers. */
-const missingOf = ({ parts, last }) => parts.filter(({ part, by }) => by === 'runner' && !last.some((line) => line.part === part)).map(({ part }) => part);
+/** Which of a row's own parts no line answers. A line that only leads up to an answer stands under its part and does not fill it. */
+const missingOf = ({ parts, last, fills }) => parts.filter(({ part, by }) => by === 'runner' && !last.some((line) => line.part === part && fills(line))).map(({ part }) => part);
 
 /** What the answers of a row say in its one cell, and which of its parts nobody took. */
 function answerOf(context) {
@@ -106,7 +106,7 @@ function withMissing(filled, context) {
 }
 
 /** The lines for each part a row needs, and for each answer that belongs to no named part. */
-function detailsOf({ parts, last, others, words }) {
+function detailsOf({ parts, last, others, words, fills = () => true }) {
   const shownBy = (line) => `- ${partOf(line)}: ${cell(said(line, words))} (${evidenceOf(line)})`;
   const named = parts.flatMap(({ part, by }) => {
     if (by === 'mac' || by === 'owner') {
@@ -114,7 +114,7 @@ function detailsOf({ parts, last, others, words }) {
       return `- ${part}: ${line ? `${by === 'mac' ? 'read on the Mac' : 'the owner saw'}, ${cell(said(line, words))}` : NOT_CHECKED}`;
     }
     const lines = last.filter((line) => line.part === part);
-    return lines.length > 0 ? lines.map(shownBy) : `- ${part}: ${NOT_CHECKED}`;
+    return [...lines.map(shownBy), ...(lines.some(fills) ? [] : [`- ${part}: ${NOT_CHECKED}`])];
   });
   return [...named, ...last.filter((line) => !parts.some(({ part }) => part === line.part)).map(shownBy)];
 }
@@ -360,9 +360,32 @@ const FRONT_APP = {
   probe_cost: ({ ids, make_ms: making, scan_ms: scanning, made_before: before }) => `${ids} ids: ${ms(making)} to make them after ${before} others, ${ms(scanning)} to scan`,
 };
 
+/** An answer that came back on a notification, and the word alone when it was neither of the two actions. */
+function replied({ action, on_main_thread: isMain, arrived_during_xcuitest_call: isDuring, seconds_post_to_answer: after }) {
+  if (action !== 'ALLOW' && action !== 'DECLINE') return [action];
+  return [`${action} after ${round(after)} s on ${isMain ? 'the main' : 'another'} thread`, `${isDuring ? 'during' : 'outside'} an XCUITest call`];
+}
+const inFront = ({ reported_key: key }) => (key === undefined ? [] : [`${key} in front`]);
+const onOrOff = (names) => Object.entries(names).map(([name, isOn]) => `${name} ${isOn ? 'on' : 'off'}`);
+
+/** What each S11 command found out, by its name. */
+const APPROVED = {
+  notify_authorize: ({ authorization, alerts, banners, lock_screen: lockScreen, in_list: list }) => [
+    `notifications ${authorization.replace(/_/g, ' ')}`, ...onOrOff({ alerts, banners, 'lock screen': lockScreen, list })].join(', '),
+  notify_post: () => 'posted with two actions',
+  notify_wait: (value) => [...replied(value), ...(value.action === 'ALLOW' || value.action === 'DECLINE' ? inFront(value) : [])].join(', '),
+  notify_timed: (value) => (value.action === 'ALLOW' || value.action === 'DECLINE'
+    ? [`${value.action} after ${round(value.seconds_post_to_answer)} s`, ...inFront(value)].join(', ') : value.action),
+  notify_own_tree: ({ element_type: type, identifier, child_count: children, node_count: nodes, button_count: buttons }) => [
+    `element type ${type}`, `identifier ${identifier}`, counted(children, 'child', 'children'), counted(nodes, 'node'), counted(buttons, 'button')].join(', '),
+  notify_stale: ({ action, on_main_thread: isMain }) => `answered from Notification Center after the delegate was set again: ${action}${
+    action === 'none' ? '' : ` on ${isMain ? 'the main' : 'another'} thread`}`,
+};
+
 /**
  * The rows whose cells need more than the last line of each part.
  * `asks`: what tells two lines of one part apart, so that both are shown. `words`: the value of an answer in words.
+ * `fills`: whether a line answers its part, where some lines only lead up to an answer.
  * `answer` and `details`: the cell in the table and the lines below it, in place of `answerOf` and `detailsOf`.
  */
 const CELLS = {
@@ -387,19 +410,20 @@ const CELLS = {
       value.encoded_call === 'returned' ? ` after ${ms(value.encoded_ms)}` : ''}`,
     answer: screenshotAnswer,
   },
+  S11: { asks: ({ press }, { cmd }) => [cmd, press], words: (value, { cmd }) => APPROVED[cmd](value), fills: ({ cmd }) => cmd !== 'notify_post' },
   S16: { asks: ({ route, expect: wanted, app, ids }) => [route, wanted, app, ids], words: (value, { cmd }) => FRONT_APP[cmd](value) },
 };
 
 /** The five cells of one row, and what stands below the table. */
 function rowOf({ id, parts }, lines, countedVariant) {
-  const { asks = () => null, words, answer = answerOf, details = detailsOf } = CELLS[id] ?? {};
+  const { asks = () => null, words, fills = () => true, answer = answerOf, details = detailsOf } = CELLS[id] ?? {};
   const keyOf = (line) => JSON.stringify([partOf(line), asks(line.value, line)]);
   const counting = lines.filter((line) => counts(line, { countedVariant }) && isAnswer(line));
   /** The part of this row that a line answers, which can stand under another row. */
   const partFor = ({ row, part }) => (row === id ? part : parts.find(({ from }) => from?.row === row && from.part === part)?.part);
   const answers = counting.filter((line) => partFor(line) !== undefined).map((line) => ({ ...line, part: partFor(line) }));
   const others = lines.filter((line) => line.row === id && !counting.includes(line));
-  const context = { parts, last: lastBy(answers, keyOf), others, counting, words };
+  const context = { parts, last: lastBy(answers, keyOf), others, counting, words, fills };
   const given = answer(context);
   return {
     answer: given,

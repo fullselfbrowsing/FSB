@@ -42,6 +42,10 @@ export const KEYS = [
 export const FIELDS = ['plain', 'multi', 'secure', 'web'];
 export const METHODS = ['xctest_text', 'private_text', 'paste', 'key_taps'];
 
+/** What `notify_wait` and `notify_timed` may press on the runner's own notification, and the four places where the phone is while one comes (D-23). */
+export const PRESSES = ['none', 'allow', 'decline'];
+export const CONDITIONS = ['in_hand', 'other_app', 'locked', 'face_down'];
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
 
@@ -120,7 +124,7 @@ export const ROWS = [
     id: 'S11',
     requirement: 'DT-S11',
     question: "Whether the runner can post a notification with Allow and Decline and receive the answer while another app is in front, which thread the answer arrives on, whether it arrives during an XCUITest call, and how FSB's own notification appears in the tree.",
-    parts: [],
+    parts: runner('authorize', 'answer', 'own_tree', 'stale', ...CONDITIONS),
   },
   {
     id: 'S12',

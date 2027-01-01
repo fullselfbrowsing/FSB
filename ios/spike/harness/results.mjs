@@ -4,7 +4,7 @@ import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, 
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from './key.mjs';
-import { APP_KEYS, COMMANDS, FIELDS, GESTURES, KEYS, METHODS, ROWS } from './rows.mjs';
+import { APP_KEYS, COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, METHODS, PRESSES, ROWS } from './rows.mjs';
 import { SCRIPTS, textFits } from './typing.mjs';
 
 const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -64,7 +64,10 @@ const MARKER = /^[0-9a-f]{8}$/;
 const wordOf = (...words) => new RegExp(`^(?:${words.join('|')})$`);
 /** What text may stand under a key of `value`. A plan that adds such a key gives it the narrowest rule that fits. */
 const TEXT_RULES = {
+  action: wordOf('ALLOW', 'DECLINE', 'opened', 'dismissed', 'none'),
   app: wordOf(...APP_KEYS),
+  authorization: wordOf('authorized', 'denied', 'not_determined', 'provisional', 'ephemeral', 'unknown'),
+  condition: wordOf(...CONDITIONS),
   encoded_call: wordOf('missing', 'raised', 'nothing', 'returned'),
   encoding: wordOf('png', 'jpeg'),
   expect: wordOf(...APP_KEYS, 'fixture', 'springboard'),
@@ -72,11 +75,14 @@ const TEXT_RULES = {
   field: wordOf(...FIELDS),
   gesture: wordOf(...Object.keys(GESTURES)),
   got_checksum: KEY,
+  /** The name that iOS gives its own view of a notification. Any other is `other`. */
+  identifier: /^(?:Notification[A-Za-z]{1,40}|other|none)$/,
   key: wordOf(...KEYS),
   marker: MARKER,
   method: wordOf(...METHODS),
   methods: wordOf(...METHODS),
   mode: NAME,
+  press: wordOf(...PRESSES),
   proof: wordOf('field_length', 'previous_screen', 'springboard_front', 'front_app_changed', 'none'),
   reported_key: wordOf(...APP_KEYS, 'fixture', 'springboard', 'other', 'several', 'none'),
   route: wordOf('public', 'private', 'public_scan'),
@@ -96,13 +102,14 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'autocorrect_changed', 'by_public_scan', 'bytes', 'cases', 'cells', 'connect_ms', 'count', 'dials', 'durations_ms', 'encoded_ms', 'exact', 'expected_link_found',
-  'got_length', 'got_scalars', 'ids', 'interruption_handler_off',
-  'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'made_before', 'make_ms', 'matches', 'max_depth', 'max_depth_seen',
-  'max_ms', 'max_proof_ms', 'mean_ms', 'ms', 'ms_per_method', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before', 'open_ms', 'opened',
+  'alerts', 'arrived_during_xcuitest_call', 'autocorrect_changed', 'banners', 'button_count', 'by_public_scan', 'bytes', 'cases', 'cells', 'child_count', 'connect_ms',
+  'count', 'delay_s', 'dials', 'durations_ms', 'element_type', 'encoded_ms', 'exact', 'expected_link_found', 'got_length', 'got_scalars', 'id', 'ids', 'in_list',
+  'interruption_handler_off', 'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'lock_screen', 'made_before', 'make_ms', 'matches',
+  'max_depth', 'max_depth_seen', 'max_ms', 'max_proof_ms', 'mean_ms', 'ms', 'ms_per_method', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before',
+  'on_main_thread', 'open_ms', 'opened',
   'paste_prompt', 'points', 'polls', 'projected_tokens_estimate',
-  'reconnects', 'refused', 'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'session_identifier_present',
-  'static_texts', 'tap_count', 'text_fields', 'times', 'web_content_present', 'web_views', 'zonesVisited',
+  'reconnects', 'refused', 'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'seconds_post_to_answer', 'session_identifier_present',
+  'static_texts', 'tap_count', 'text_fields', 'timeout_s', 'times', 'web_content_present', 'web_views', 'zonesVisited',
   // The times of a typing run, which stand under `ms_per_method`.
   ...METHODS,
   // The eight cases of `switch_series`, which stand under `cases`.

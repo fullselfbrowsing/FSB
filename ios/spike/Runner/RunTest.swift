@@ -67,6 +67,7 @@ final class Commander {
     lazy var safari = makeApp(safariID)
     /// The apps that `set_apps` named, by their keys.
     var apps: [String: NamedApp] = [:]
+    let notes = Notes()
 
     init(wire: Wire, config: BuildConfig, fixtureID: String) {
         self.wire = wire
@@ -119,6 +120,12 @@ final class Commander {
         case .press_key: try await pressKey(args.word("key"))
         case .type_cell: try await typeCell(args.word("script"), into: args.word("field"), by: args.word("method"), marker: args.text("marker"))
         case .type_run: try await typeRun(by: args.words("methods"), marker: args.text("marker"), id: id)
+        case .notify_authorize: try await notifyAuthorize(press: args.flag("press"))
+        case .notify_post: try await notifyPost(args.whole("id"), after: args.whole("delay_s"))
+        case .notify_wait: try await notifyWait(for: args.whole("id"), press: args.word("press"), seconds: args.whole("timeout_s"))
+        case .notify_own_tree: try await notifyOwnTree()
+        case .notify_stale: try await notifyStale()
+        case .notify_timed: try await notifyTimed(args.word("condition"), press: args.word("press"))
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
         default: .refused("not_implemented")
@@ -126,7 +133,7 @@ final class Commander {
     }
 
     /// Waits without blocking the main actor. False when the harness asked for the end meanwhile.
-    private func rest(seconds: Int) async -> Bool {
+    func rest(seconds: Int) async -> Bool {
         let end = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < end {
             if await wire.isStopWaiting { return false }
@@ -265,6 +272,10 @@ extension [String: Value] {
 
     func whole(_ name: String) -> Int {
         if case let .number(number)? = self[name] { Int(exactly: number) ?? 0 } else { 0 }
+    }
+
+    func flag(_ name: String) -> Bool {
+        if case let .flag(flag)? = self[name] { flag } else { false }
     }
 
     func object(_ name: String) -> [String: Value] {

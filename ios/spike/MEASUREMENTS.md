@@ -154,7 +154,14 @@ after_eight_hours: Not checked
 
 ### S11 (DT-S11)
 
-- Not checked
+- authorize: Not checked
+- answer: Not checked
+- own_tree: Not checked
+- stale: Not checked
+- in_hand: Not checked
+- other_app: Not checked
+- locked: Not checked
+- face_down: Not checked
 
 ### S12 (DT-S12)
 

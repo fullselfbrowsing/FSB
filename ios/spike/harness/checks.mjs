@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinOf } from './cert.mjs';
 import { readResults, validateLine } from './results.mjs';
-import { APPLE_APPS, FIELDS } from './rows.mjs';
+import { APPLE_APPS, COMMANDS, FIELDS } from './rows.mjs';
 import { GENERATED_FILE, prepare } from './run.mjs';
 import { SCRIPTS as TYPED, markerText, textFits } from './typing.mjs';
 import { startServer } from './wss.mjs';
@@ -46,12 +46,18 @@ const BARE_SCRIPT = [
   { cmd: 'stop' },
 ];
 
-/** What the simulator may answer (D-43). Any other status is a fault of the spike. */
-const MAY_ANSWER = ['value', 'not_possible_on_simulator', 'no_call_found', 'probe_missing', 'probe_raised'];
+/** What the simulator may answer to a command (D-43). Any other status is a fault of the spike. Where it can answer at all, a private call may be missing. */
+const mayAnswer = (cmd) => {
+  const statuses = COMMANDS[cmd]?.sim ?? ['value'];
+  return statuses.includes('value') ? [...statuses, 'probe_missing', 'probe_raised'] : statuses;
+};
 /** The keys whose effect the simulator shows. It has no volume keys, lock key or camera button, and nothing happens at the action button. */
 const SEEN_KEYS = ['home', 'app_switcher', 'return', 'delete', 'space', 'tab', 'text_a', 'text_1', 'back_edge_swipe', 'back_button'];
 // 18 of 20, and so 1 of 1.
 const hasLanded = ({ landed, times }) => Number.isInteger(landed) && landed * 10 >= times * 9;
+/** What the runner pressed on its own notification came back, and the runner saw on which thread and when. */
+const cameBack = (wanted) => ({ action, on_main_thread: isMain, arrived_during_xcuitest_call: isDuring }) => (
+  action === wanted && typeof isMain === 'boolean' && typeof isDuring === 'boolean');
 /**
  * Minimum counts: a line of `cmd` whose value holds what `match` says must pass `holds`. They look for faults in the
  * spike and are no evidence. A later plan enters its own together with its commands. With `isThere` our simulator has the
@@ -67,6 +73,14 @@ const MINIMUMS = [
   { cmd: 'type_cell', match: {}, holds: textFits, wants: 'the checksum of typing.mjs and an exact that agrees with its own checksums' },
   ...[{ script: 'ascii' }, { method: 'paste' }].map((match) => ({ cmd: 'type_cell', match, holds: ({ exact }) => exact, wants: 'the exact text' })),
   { cmd: 'switch_series', match: { times: 50 }, holds: ({ right, left_clean: isClean }) => right >= 45 && isClean, wants: '45 of 50 right and a clean screen' },
+  { cmd: 'notify_authorize', match: {}, isThere: true, holds: ({ authorization }) => authorization === 'authorized', wants: 'been authorized' },
+  ...['notify_wait', 'notify_timed'].flatMap((cmd) => [['allow', 'ALLOW'], ['decline', 'DECLINE']].map(([press, action]) => (
+    { cmd, match: { press }, isThere: cmd === 'notify_wait', holds: cameBack(action), wants: 'the action that was pressed' }))),
+  ...['in_hand', 'other_app'].map((condition) => (
+    { cmd: 'notify_timed', match: { condition }, isThere: true, holds: ({ action }) => ['ALLOW', 'DECLINE'].includes(action), wants: 'the action that was pressed' })),
+  ...['locked', 'face_down'].map((condition) => ({ cmd: 'notify_timed', match: { condition }, holds: () => false, wants: 'said that it cannot be made here' })),
+  { cmd: 'notify_own_tree', match: {}, isThere: true, holds: ({ node_count: nodes }) => nodes > 0, wants: 'the notification in the tree' },
+  { cmd: 'notify_stale', match: {}, isThere: true, holds: cameBack('ALLOW'), wants: 'the answer from Notification Center' },
 ];
 
 /** What a line lacks of its minimum, or null. */
@@ -436,7 +450,7 @@ export function checkLines(lines, journal, start, log) {
       expect(line.evidence[field] === value, `${place} has ${field} ${line.evidence[field]}, not ${value}`, log);
     }
     expect(line.evidence.screen_recording_active !== true, `${place} was sent while XCTest recorded the screen`, log);
-    expect(MAY_ANSWER.includes(line.status), `${place} is ${line.status} ${line.detail ?? ''}`, log);
+    expect(mayAnswer(line.cmd).includes(line.status), `${place} is ${line.status} ${line.detail ?? ''}`, log);
     const shortfall = shortfallOf(line);
     expect(!shortfall, `${place} ${shortfall}`, log);
   }
