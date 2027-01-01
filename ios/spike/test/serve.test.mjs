@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
-import { APPLE_APPS, APP_KEYS, COMMANDS } from '../harness/rows.mjs';
+import { APPLE_APPS, APP_KEYS, COMMANDS, CONDITIONS, LOCK_SIGNALS, PRESSES, SURFACES } from '../harness/rows.mjs';
 import { DEFAULTS, pidFileOf, prepare, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
@@ -968,6 +968,15 @@ test('the runner knows the ten apps of rows.mjs by their keys', () => {
   assert.deepEqual([...body.matchAll(/"([^"]+)"/g)].map(([, key]) => key), APP_KEYS);
 });
 
+test('the runner has the closed lists of S10, S11 and S17 as rows.mjs has them', () => {
+  const lists = [['System.swift', 'Surface', SURFACES], ['System.swift', 'LockSignal', LOCK_SIGNALS], ['Notes.swift', 'Condition', CONDITIONS], ['Notes.swift', 'NotePress', PRESSES]];
+  for (const [file, name, wanted] of lists) {
+    const source = readFileSync(join(spike, 'Runner', file), 'utf8');
+    const [, cases] = new RegExp(`enum ${name}: String, CaseIterable, Sendable \\{\\n    case ([a-z_, ]+)\\n`).exec(source);
+    assert.deepEqual(cases.split(', '), wanted, name);
+  }
+});
+
 test('the runner takes the counts and the row of the plan when a command names none', () => {
   const source = readFileSync(join(spike, 'Runner', 'Commands.swift'), 'utf8');
   const [, table] = source.split('static let arguments: [CommandName: [String: Rule]] = [');
@@ -975,7 +984,7 @@ test('the runner takes the counts and the row of the plan when a command names n
     const rules = table.split(`\n        .${cmd}: [`)[1].split(/\n        \./)[0];
     return Number(new RegExp(`"${argument}": \\.optional\\(\\.whole\\([^)]*\\), \\.number\\((\\d+)\\)\\)`).exec(rules)?.[1]);
   };
-  const defaults = [['read_series', 'times', 20], ['screenshot_cost', 'times', 10], ['switch_series', 'times', 50], ['stable_key', 'row', 250]];
+  const defaults = [['read_series', 'times', 20], ['screenshot_cost', 'times', 10], ['switch_series', 'times', 50], ['stable_key', 'row', 250], ['session_cycle', 'times', 10], ['lock_probe', 'timeout_s', 120]];
   for (const [cmd, argument, wanted] of defaults) assert.equal(defaultOf(cmd, argument), wanted, `${cmd} ${argument}`);
 });
 

@@ -53,6 +53,7 @@ extension Outcome where Result == AnyObject? {
     }
 }
 
+typealias PlainCall = @convention(c) (AnyObject, Selector) -> Void
 typealias ReadFlag = @convention(c) (AnyObject, Selector) -> Bool
 typealias ReadObject = @convention(c) (AnyObject, Selector) -> Unmanaged<AnyObject>?
 typealias WriteFlag = @convention(c) (AnyObject, Selector, Bool) -> Void
@@ -80,6 +81,16 @@ func find(_ className: String, _ selectorName: String) throws(Answer) -> (select
 /// An object of a private class for one of its `init` methods, which takes it over.
 func allocated(_ className: String) -> AnyObject? {
     (NSClassFromString(className) as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue()
+}
+
+/// The class of XCTest's session with the test daemon, through which every one of its calls goes.
+let daemonSession = "XCTRunnerDaemonSession"
+
+@MainActor
+func sharedSession() -> Outcome<AnyObject?> {
+    probe(daemonSession, "sharedSession", classMethod: true) { selector, method in
+        NSClassFromString(daemonSession).flatMap { unsafeBitCast(method, to: ReadObject.self)($0, selector)?.takeUnretainedValue() }
+    }
 }
 
 /// What came of turning off XCTest's own alert handler, for `start_report`. Nil before the first app object.

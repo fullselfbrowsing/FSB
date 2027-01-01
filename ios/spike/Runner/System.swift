@@ -1,4 +1,5 @@
 import XCTest
+import notify
 
 /// What the system puts on the screen (S17).
 enum Surface: String, CaseIterable, Sendable {
@@ -298,5 +299,333 @@ extension Commander {
         }
         guard await until(seconds: 5, { ["granted", "denied"].contains(result(of: .calendar)) }) else { throw Answer.failed("calendar_not_told") }
         return result(of: .calendar) == "granted" ? "allow" : "deny"
+    }
+}
+
+// MARK: - S3
+
+// The calls of the session, none of which Apple has published.
+private typealias WatchEnd = @convention(c) (AnyObject, Selector, @escaping @Sendable @convention(block) () -> Void) -> Unmanaged<AnyObject>?
+private typealias AskAssertion = @convention(c) (AnyObject, Selector, Int32, @escaping @Sendable @convention(block) (Bool) -> Void) -> Void
+private typealias SwitchOn = @convention(c) (AnyObject, Selector, UnsafeMutablePointer<Unmanaged<NSError>?>?) -> Bool
+private typealias OpenSession = @convention(c) (AnyObject, Selector, @escaping @Sendable @convention(block) (AnyObject?, NSError?) -> Void) -> Void
+
+/// What a block of the system's said first, and when. XCUITest blocks the main actor while it works, so it is kept here.
+private actor Told {
+    private(set) var first: (isYes: Bool, at: ContinuousClock.Instant)?
+
+    func tell(_ isYes: Bool, at: ContinuousClock.Instant) {
+        if first == nil { first = (isYes, at) }
+    }
+
+    /// For the block itself, which can run on any thread.
+    nonisolated func hear(_ isYes: Bool = true) {
+        let at = ContinuousClock.now
+        Task.detached { await self.tell(isYes, at: at) }
+    }
+}
+
+extension Commander {
+    /// What became of five calls of the session. A call that came back and said no is `denied`.
+    func sessionProbe() async throws -> Answer {
+        let shared = sharedSession()
+        guard case let .returned(session?) = shared else { return Answer(status: .no_call_found, value: ["shared_session": .text(shared.word)]) }
+        let granted = Told()
+        let assertion = probe(daemonSession, "requestBackgroundAssertionForPID:reply:") { selector, method in
+            unsafeBitCast(method, to: AskAssertion.self)(session, selector, getpid()) { granted.hear($0) }
+        }
+        let reply = assertion.returned == nil ? nil : try await wait(for: granted, seconds: 10)
+        return Answer(value: [
+            "shared_session": .text(shared.word),
+            "invalidation_handler": .text(watch(session, telling: Told()).word),
+            "background_assertion": .text(assertion.returned == nil ? assertion.word : reply.map { $0.isYes ? "returned" : "denied" } ?? "no_reply"),
+            "automation_mode": .text(switchOn(session, daemonSession, "enableAutomationModeWithError:")),
+            "device_automation_mode": .text(switchOn(XCUIDevice.shared, "XCUIDevice", "enableAutomationMode:")),
+        ])
+    }
+
+    /// Closes the session and opens it again, so many times, if there is a call for it. XCTest has one that opens the session of
+    /// its own calls. It raises where there is one already, and it did so too after that one had been closed, which then stayed
+    /// closed for good. So it is tried while the session is open, and nothing is closed when it cannot be opened again.
+    func sessionCycle(times: Int, id: Int) async throws -> Answer {
+        let opening = openSession(telling: Told())
+        guard opening.returned != nil else { return Answer(status: .no_call_found, detail: opening.trouble) }
+        let began = ContinuousClock.now
+        var (survived, reads) = (0, 0)
+        for cycle in 1...times {
+            try await checkStop()
+            await sendStep("cycle_\(cycle)", of: id)
+            let time = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
+            defer { UIApplication.shared.endBackgroundTask(time) }
+            let opened = Told()
+            guard closeSession(), openSession(telling: opened).returned != nil, try await wait(for: opened, seconds: 30)?.isYes == true else { continue }
+            survived += 1
+            let sofar: [String: Value] = ["survived": Value(survived), "reads_after": Value(reads)]
+            if await canRead(orEndWith: { sofar }, to: .session_cycle, ["times": Value(times)], id: id, since: began) { reads += 1 }
+        }
+        return Answer(value: ["survived": Value(survived), "reads_after": Value(reads)])
+    }
+
+    /// Waits for the end of the session, which both volume buttons are said to bring about, and reads afterwards.
+    func invalidationWatch(seconds: Int, id: Int) async throws -> Answer {
+        guard let session = try sharedSession().get() else { throw Answer(status: .probe_missing, detail: "sharedSession") }
+        let ended = Told()
+        try watch(session, telling: ended).get()
+        let began = ContinuousClock.now
+        await sendStep("armed", of: id)
+        if try await wait(for: ended, seconds: seconds) != nil { await sendStep("fired", of: id) }
+        await sendStep("read_after", of: id)
+        // The session can end in the reading too, so this is asked last.
+        let found = { @Sendable (canRead: Bool) async -> [String: Value] in
+            let end = await ended.first
+            return ["fired": .flag(end != nil), "seconds_to_fire": Value(end.map { milliseconds($0.at - began) / 1000 }), "can_read_after": .flag(canRead)]
+        }
+        let canRead = await canRead(orEndWith: { await found(false) }, to: .invalidation_watch, ["seconds": Value(seconds)], id: id, since: began)
+        return Answer(value: await found(canRead))
+    }
+
+    /// Whether a tree can be read. Without a session a read can hang for good, and the main actor with it. Then the command is
+    /// answered from another thread and the process ends, so that a tap on the icon starts a new runner.
+    private func canRead(
+        orEndWith value: @escaping @Sendable () async -> [String: Value], to command: CommandName, _ args: [String: Value], id: Int, since began: ContinuousClock.Instant
+    ) async -> Bool {
+        let end = Task.detached { [wire] in
+            try await Task.sleep(for: .seconds(15))
+            let answer = Answer(value: await value(), detail: "read_hangs")
+            let request = Request(id: id, cmd: command.rawValue, args: nil)
+            await wire.finish(with: Line.answer(answer, to: request, args: args, durationMs: milliseconds(.now - began)))
+            exit(0)
+        }
+        defer { end.cancel() }
+        return (try? springboard.snapshot()) != nil
+    }
+
+    /// A line before each step that may end the runner. When no line of the command comes after it, the runner ended there.
+    private func sendStep(_ step: String, of id: Int) async {
+        let request = Request(id: id, cmd: CommandName.evidence.rawValue, args: nil)
+        await wire.send(Line.answer(Answer(value: ["progress": .text(step)]), to: request, args: [:], durationMs: 0))
+    }
+
+    private func wait(for told: Told, seconds: Int) async throws -> (isYes: Bool, at: ContinuousClock.Instant)? {
+        let end = ContinuousClock.now + .seconds(seconds)
+        while await told.first == nil, ContinuousClock.now < end {
+            try await checkStop()
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return await told.first
+    }
+
+    /// The session is also what keeps the runner going behind another app. At its end iOS stops the process where it stands,
+    /// before it can say so. So the handler asks for the half minute that iOS grants to every app. Nobody gives it back: a
+    /// runner without its session is of no more use, and iOS ends it then.
+    private func watch(_ session: AnyObject, telling ended: Told) -> Outcome<Void> {
+        let app = UIApplication.shared
+        return probe(daemonSession, "registerInvalidationHandler:") { selector, method in
+            _ = unsafeBitCast(method, to: WatchEnd.self)(session, selector) {
+                app.beginBackgroundTask(expirationHandler: nil)
+                ended.hear()
+            }
+        }
+    }
+
+    private func switchOn(_ owner: AnyObject, _ className: String, _ selectorName: String) -> String {
+        let call = probe(className, selectorName) { selector, method in unsafeBitCast(method, to: SwitchOn.self)(owner, selector, nil) }
+        return call.returned == false ? "denied" : call.word
+    }
+
+    private func openSession(telling opened: Told) -> Outcome<Void> {
+        probe(daemonSession, "initiateSharedSessionWithCompletion:", classMethod: true) { selector, method in
+            guard let owner = NSClassFromString(daemonSession) else { return }
+            unsafeBitCast(method, to: OpenSession.self)(owner, selector) { session, _ in opened.hear(session != nil) }
+        }
+    }
+
+    /// The session has no call of its own to close it. Its connection to the test daemon has.
+    private func closeSession() -> Bool {
+        let connection = sharedSession().returned.flatMap(\.self).flatMap { session in
+            probe(daemonSession, "connection") { selector, method in
+                unsafeBitCast(method, to: ReadObject.self)(session, selector)?.takeUnretainedValue()
+            }.returned.flatMap(\.self)
+        }
+        guard let connection else { return false }
+        return probe(NSStringFromClass(type(of: connection)), "invalidate") { selector, method in
+            unsafeBitCast(method, to: PlainCall.self)(connection, selector)
+        }.returned != nil
+    }
+}
+
+// MARK: - S10
+
+enum LockState: String, Sendable {
+    case locked, unlocked, unknown
+}
+
+/// What tells the runner that the phone is locked, in the order in which it looks. The first two are states that SpringBoard
+/// gives to everybody, and the last is the window over which the lock screen lies. Only the third is published, and it
+/// follows about ten seconds after the lock. An open Notification Center reads as locked by the first and the last.
+enum LockSignal: String, CaseIterable, Sendable {
+    case lock_state, blanked_screen, protected_data, cover_sheet
+}
+
+/// What the runner has learned of the signals, which can be there and say nothing.
+struct LockHistory {
+    /// Those that have said once that the phone was locked.
+    var proven: Set<LockSignal> = []
+    /// The owner was asked to lock the phone, and no signal said that he had. From then on "unlocked" is not believed.
+    var isSilent = false
+}
+
+/// What all signals say at one time.
+private struct LockReading {
+    let signals: [LockSignal: LockState]
+    let state: LockState
+
+    /// What stands beside every reading that is taken on a locked phone.
+    var value: [String: Value] {
+        let words = signals.map { ($0.key.rawValue, Value.text($0.value.rawValue)) }
+        return ["lock_signal": .text(state.rawValue), "signals": .object(Dictionary(uniqueKeysWithValues: words))]
+    }
+}
+
+/// Runs what only a phone can answer. The simulator compiles it all the same.
+@MainActor
+func onPhone(_ body: () async throws -> Answer) async rethrows -> Answer {
+    #if targetEnvironment(simulator)
+    Answer(status: .not_possible_on_simulator)
+    #else
+    try await body()
+    #endif
+}
+
+extension Commander {
+    /// What the signals say, or with `wanted` how long it takes until they say that.
+    func lockProbe(until wanted: LockState?, seconds: Int) async throws -> Answer {
+        if let wanted { return Answer(value: try await waitForLock(wanted, seconds: seconds)) }
+        var presence = "nothing"
+        if case let .returned(session?) = sharedSession() {
+            let supports = probe(daemonSession, "supportsUserPresence") { selector, method in unsafeBitCast(method, to: ReadFlag.self)(session, selector) }
+            presence = supports.returned.map { $0 ? "supported" : "not_supported" } ?? supports.word
+        }
+        return Answer(value: readLock().value.merging(["user_presence": .text(presence)]) { _, new in new })
+    }
+
+    /// Locks the phone with the fixture in front, which is then the last app. Only the owner's passcode opens it again.
+    func lockNow() async throws -> Answer {
+        guard readLock().state != .locked else { throw Answer.failed("already_locked") }
+        try await ready("tap")
+        return Answer(value: try await waitForLock(.locked, seconds: 20) { try pressLock() })
+    }
+
+    func readWhileLocked() async throws -> Answer {
+        let lock = try lockedOrUnknown()
+        let (system, app) = (size(of: springboard), size(of: fixture))
+        // Somebody who opens the phone meanwhile makes this a reading of an open phone.
+        if lock.state == .locked, readLock().state != .locked { throw Answer.failed("interrupted") }
+        return Answer(value: lock.value.merging(["springboard_nodes": Value(system.nodes), "app_nodes": Value(app.nodes)]) { _, new in new }, detail: system.trouble ?? app.trouble)
+    }
+
+    /// Wakes the display, by the call that says somebody is there, and by a Home press when that did nothing.
+    func wake() async throws -> Answer {
+        let lock = try lockedOrUnknown()
+        let canTell = self.lock.proven.contains(.blanked_screen)
+        let isOn = { [self] in readLock().signals[.blanked_screen] == .unlocked }
+        // A display that is still on cannot be woken.
+        if canTell, !(await until(seconds: 60) { !isOn() }) { throw Answer.failed("display_on") }
+        let before = size(of: springboard)
+        var wokeBy = canTell ? "none" : "unknown"
+        let present = probe("XCUIDevice", "simulateUserPresent") { selector, method in unsafeBitCast(method, to: PlainCall.self)(XCUIDevice.shared, selector) }
+        if await until(seconds: 5, { canTell && isOn() }) {
+            wokeBy = "user_present"
+        } else {
+            XCUIDevice.shared.press(.home)
+            if await until(seconds: 5, { canTell && isOn() }) { wokeBy = "home" }
+        }
+        let after = size(of: springboard)
+        return Answer(value: lock.value.merging([
+            "nodes_before": Value(before.nodes), "nodes_after": Value(after.nodes), "user_present": .text(present.word), "woke_by": .text(wokeBy),
+        ]) { _, new in new }, detail: before.trouble ?? after.trouble)
+    }
+
+    // MARK: The signals
+
+    /// What the phone says of its lock now, in one word. For the lines of S11.
+    var lockState: LockState { readLock().state }
+
+    /// One signal that says so is enough, because each of them comes late or stays silent somewhere.
+    private func readLock() -> LockReading {
+        let signals = Dictionary(uniqueKeysWithValues: LockSignal.allCases.map { ($0, state(by: $0)) })
+        let locked = signals.filter { $0.value == .locked }.map(\.key)
+        if !locked.isEmpty {
+            lock.proven.formUnion(locked)
+            lock.isSilent = false
+            return LockReading(signals: signals, state: .locked)
+        }
+        // An app in front is proof of an open phone without any signal.
+        let isOpen = lock.isSilent ? !["springboard", "none"].contains(frontKey) : signals.values.contains(.unlocked)
+        return LockReading(signals: signals, state: isOpen ? .unlocked : .unknown)
+    }
+
+    private func state(by signal: LockSignal) -> LockState {
+        switch signal {
+        case .lock_state: systemState("com.apple.springboard.lockstate")
+        case .blanked_screen: systemState("com.apple.springboard.hasBlankedScreen")
+        case .protected_data: UIApplication.shared.isProtectedDataAvailable ? .unlocked : .locked
+        case .cover_sheet: !springboard.exists ? .unknown : springboard.windows["SBCoverSheetWindow"].exists ? .locked : .unlocked
+        }
+    }
+
+    private func systemState(_ name: String) -> LockState {
+        var (token, state) = (Int32(0), UInt64(0))
+        guard notify_register_check(name, &token) == NOTIFY_STATUS_OK else { return .unknown }
+        defer { notify_cancel(token) }
+        guard notify_get_state(token, &state) == NOTIFY_STATUS_OK else { return .unknown }
+        return state == 0 ? .unlocked : .locked
+    }
+
+    private func lockedOrUnknown() throws -> LockReading {
+        let lock = readLock()
+        guard lock.state != .unlocked else { throw Answer(status: .error, value: lock.value, detail: "not_locked") }
+        return lock
+    }
+
+    /// Polls the signals until they say what is wanted, and then up to twenty seconds more for those that come late.
+    private func waitForLock(_ wanted: LockState, seconds: Int, after act: () throws -> Void = {}) async throws -> [String: Value] {
+        let notified = Told()
+        let name = wanted == .locked ? UIApplication.protectedDataWillBecomeUnavailableNotification : UIApplication.protectedDataDidBecomeAvailableNotification
+        let observer = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in notified.hear() }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        var lock = readLock()
+        let before = lock.signals
+        let began = ContinuousClock.now
+        try act()
+        var first: LockSignal?
+        var reachedAt = lock.state == wanted ? began : nil
+        var end = began + .seconds(reachedAt == nil ? seconds : 20)
+        while lock.signals.values.contains(where: { $0 != wanted && $0 != .unknown }) || reachedAt == nil, ContinuousClock.now < end {
+            try await checkStop()
+            try await Task.sleep(for: .milliseconds(200))
+            lock = readLock()
+            first = first ?? LockSignal.allCases.first { lock.signals[$0] != before[$0] }
+            if reachedAt == nil, lock.state == wanted {
+                reachedAt = .now
+                end = .now + .seconds(20)
+            }
+        }
+        if wanted == .locked, reachedAt == nil { self.lock.isSilent = true }
+        return lock.value.merging([
+            "reached": .flag(reachedAt != nil),
+            "seconds": Value(reachedAt.map { milliseconds($0 - began) / 1000 }),
+            "first_signal": Value(first?.rawValue),
+            "protected_data_notified": .flag(await notified.first != nil),
+        ]) { _, new in new }
+    }
+
+    /// How many nodes a tree has, or why it cannot be read.
+    private func size(of app: XCUIApplication) -> (nodes: Int?, trouble: String?) {
+        do {
+            return (TreeSize(try app.snapshot()).nodes, nil)
+        } catch {
+            return (nil, Line.detail(of: error))
+        }
     }
 }

@@ -93,10 +93,17 @@ const MINIMUMS = [
     cmd: 'interruption_auto_press', match: {}, wants: 'told what became of both alerts',
     holds: ({ signin_pressed: signin, calendar_pressed: calendar, alert_dismissed_unasked: isGone }) => Boolean(signin && calendar) && typeof isGone === 'boolean',
   },
+  {
+    cmd: 'session_probe', match: {}, isThere: true, wants: 'found all five calls of the session',
+    holds: (value) => ['shared_session', 'invalidation_handler', 'background_assertion', 'automation_mode', 'device_automation_mode'].every((name) => value[name] === 'returned'),
+  },
+  { cmd: 'session_cycle', match: {}, holds: ({ times, survived, reads_after: reads }) => survived === times && reads === times, wants: 'a read after every cycle' },
 ];
 
 /** What a line lacks of its minimum, or null. */
 export function shortfallOf(line) {
+  // That no call was found is an answer only from a runner that says what became of the one that it tried.
+  if (line.cmd === 'session_cycle' && line.status === 'no_call_found' && !line.detail) return 'has not tried a call that opens the session again';
   const missed = MINIMUMS.find(({ cmd, match, isThere = false, holds }) => (
     line.cmd === cmd && Object.entries(match).every(([key, value]) => line.value[key] === value) && (line.status === 'value' ? !holds(line.value) : isThere)));
   if (!missed) return null;

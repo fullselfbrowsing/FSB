@@ -382,12 +382,9 @@ extension Commander {
 
     /// Starts an app through XCTest's session with the test daemon. Gives what went wrong, or nil.
     private func daemonLaunch(_ id: String) async throws -> String? {
-        let shared = probe("XCTRunnerDaemonSession", "sharedSession", classMethod: true) { selector, method in
-            NSClassFromString("XCTRunnerDaemonSession").flatMap { unsafeBitCast(method, to: ReadObject.self)($0, selector)?.takeUnretainedValue() }
-        }
-        guard let session = try shared.get() else { throw Answer(status: .probe_missing, detail: "sharedSession") }
+        guard let session = try sharedSession().get() else { throw Answer(status: .probe_missing, detail: "sharedSession") }
         let (ends, ended) = AsyncStream<String?>.makeStream()
-        let call = probe("XCTRunnerDaemonSession", "launchApplicationWithPath:bundleID:arguments:environment:completion:") { selector, method in
+        let call = probe(daemonSession, "launchApplicationWithPath:bundleID:arguments:environment:completion:") { selector, method in
             unsafeBitCast(method, to: LaunchApp.self)(session, selector, nil, id as NSString, [], [:]) { isLaunched, error in
                 ended.yield(isLaunched ? nil : error.map(Line.detail) ?? "not_launched")
             }

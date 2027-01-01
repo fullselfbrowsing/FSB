@@ -4,7 +4,7 @@ import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, 
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from './key.mjs';
-import { APP_KEYS, COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, METHODS, PRESSES, ROWS, SURFACES } from './rows.mjs';
+import { APP_KEYS, COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, LOCK_SIGNALS, METHODS, PRESSES, ROWS, SURFACES } from './rows.mjs';
 import { SCRIPTS, textFits } from './typing.mjs';
 
 const TRACKED_RESULTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -64,44 +64,62 @@ const MARKER = /^[0-9a-f]{8}$/;
 const wordOf = (...words) => new RegExp(`^(?:${words.join('|')})$`);
 /** What became of a private call. */
 const OUTCOME = wordOf('missing', 'raised', 'nothing', 'returned');
+/** The same for a call of the session, which can also say no, or say nothing for a while. */
+const SESSION_CALL = wordOf('missing', 'raised', 'nothing', 'returned', 'denied', 'no_reply');
+const LOCK_STATE = wordOf('locked', 'unlocked', 'unknown');
 /** What text may stand under a key of `value`. A plan that adds such a key gives it the narrowest rule that fits. */
 const TEXT_RULES = {
   action: wordOf('ALLOW', 'DECLINE', 'opened', 'dismissed', 'none'),
   app: wordOf(...APP_KEYS),
   authorization: wordOf('authorized', 'denied', 'not_determined', 'provisional', 'ephemeral', 'unknown'),
+  automation_mode: SESSION_CALL,
+  background_assertion: SESSION_CALL,
   calendar_pressed: wordOf('allow', 'deny', 'none'),
   condition: wordOf(...CONDITIONS),
   default_handler: OUTCOME,
+  device_automation_mode: SESSION_CALL,
   encoded_call: OUTCOME,
   encoding: wordOf('png', 'jpeg'),
   expect: wordOf(...APP_KEYS, 'fixture', 'springboard'),
   expected_checksum: KEY,
   field: wordOf(...FIELDS),
+  first_signal: wordOf(...LOCK_SIGNALS),
   gesture: wordOf(...Object.keys(GESTURES)),
   got_checksum: KEY,
   handler_switch: OUTCOME,
   /** The name that iOS gives its own view of a notification. Any other is `other`. */
   identifier: /^(?:Notification[A-Za-z]{1,40}|other|none)$/,
+  invalidation_handler: SESSION_CALL,
   key: wordOf(...KEYS),
+  lock_signal: LOCK_STATE,
   marker: MARKER,
   method: wordOf(...METHODS),
   methods: wordOf(...METHODS),
   mode: NAME,
   owned_by: wordOf('springboard', 'fixture', 'other'),
   press: wordOf(...PRESSES),
+  /** The step that a command begins which may end the runner. */
+  progress: /^(?:cycle_\d{1,3}|armed|fired|read_after)$/,
   proof: wordOf('field_length', 'previous_screen', 'springboard_front', 'front_app_changed', 'none'),
   reported_key: wordOf(...APP_KEYS, 'fixture', 'springboard', 'other', 'several', 'none'),
   route: wordOf('public', 'private', 'public_scan'),
   screen: NAME,
   script: wordOf(...Object.keys(SCRIPTS), 'marker'),
+  shared_session: SESSION_CALL,
   signin_pressed: wordOf('continue', 'cancel', 'none'),
   surface: wordOf(...SURFACES),
   target: NAME,
+  until: wordOf('locked', 'unlocked'),
+  user_presence: wordOf('missing', 'raised', 'nothing', 'supported', 'not_supported'),
+  user_present: OUTCOME,
+  woke_by: wordOf('user_present', 'home', 'none', 'unknown'),
   host_min_os: VERSION,
   inputs_before: KEY_INPUTS,
   inputs_after: KEY_INPUTS,
   key_before: KEY,
   key_after: KEY,
+  // What each signal says, which stands under `signals`.
+  ...Object.fromEntries(LOCK_SIGNALS.map((signal) => [signal, LOCK_STATE])),
 };
 const MAX_STRING = 120;
 
@@ -110,14 +128,15 @@ export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
 /** The keys `value` may hold, at any depth. A plan that adds a key adds it here in the same change. */
 export const ALLOWED_FIELDS = [
   ...VALUE_STRING_KEYS,
-  'alert_dismissed_unasked', 'alerts', 'arrived_during_xcuitest_call', 'autocorrect_changed', 'banners', 'button_count', 'button_top', 'by_public_scan', 'bytes', 'cases', 'cells', 'changed', 'child_count',
-  'closed', 'connect_ms', 'count', 'delay_s', 'dials', 'durations_ms', 'element_type', 'encoded_ms', 'exact', 'expected_link_found', 'got_length', 'got_scalars', 'id', 'ids', 'in_list',
-  'interruption_handler_off', 'issues', 'known_listed', 'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'lock_screen', 'made_before', 'make_ms', 'matches',
-  'max_depth', 'max_depth_seen', 'max_ms', 'max_proof_ms', 'mean_ms', 'ms', 'ms_per_method', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before',
-  'on_main_thread', 'open_ms', 'opened',
-  'paste_prompt', 'points', 'polls', 'present', 'projected_tokens_estimate',
-  'reconnects', 'refused', 'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'seconds_post_to_answer', 'session_identifier_present',
-  'static_texts', 'tap_count', 'text_fields', 'timeout_s', 'times', 'web_content_present', 'web_views', 'zonesVisited',
+  'alert_dismissed_unasked', 'alerts', 'app_nodes', 'arrived_during_xcuitest_call', 'autocorrect_changed', 'banners', 'button_count', 'button_top', 'by_public_scan',
+  'bytes', 'can_read_after', 'cases', 'cells', 'changed', 'child_count', 'closed', 'connect_ms', 'count', 'delay_s', 'dials', 'durations_ms', 'element_type',
+  'encoded_ms', 'exact', 'expected_link_found', 'fired', 'got_length', 'got_scalars', 'id', 'ids', 'in_list', 'interruption_handler_off', 'issues', 'known_listed',
+  'landed', 'last_close_code', 'left_clean', 'links', 'listed', 'lock_screen', 'made_before', 'make_ms', 'matches', 'max_depth', 'max_depth_seen', 'max_ms',
+  'max_proof_ms', 'mean_ms', 'ms', 'ms_per_method', 'ms_to_first_correct', 'node_count', 'nodes_after', 'nodes_before', 'on_main_thread', 'open_ms', 'opened',
+  'paste_prompt', 'points', 'polls', 'present', 'projected_tokens_estimate', 'protected_data_notified', 'reached', 'reads_after', 'reconnects', 'refused',
+  'report_results_to_ide', 'right', 'row', 'runner_alive', 'same_key', 'scan_ms', 'seconds', 'seconds_post_to_answer', 'seconds_to_fire', 'seen',
+  'session_identifier_present', 'signals', 'springboard_nodes', 'static_texts', 'survived', 'tap_count', 'text_fields', 'timeout_s', 'times', 'web_content_present',
+  'web_views', 'zonesVisited',
   // The times of a typing run, which stand under `ms_per_method`.
   ...METHODS,
   // The eight cases of `switch_series`, which stand under `cases`.

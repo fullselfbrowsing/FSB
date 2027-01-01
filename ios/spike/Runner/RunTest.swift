@@ -68,6 +68,7 @@ final class Commander {
     /// The apps that `set_apps` named, by their keys.
     var apps: [String: NamedApp] = [:]
     let notes = Notes()
+    var lock = LockHistory()
 
     init(wire: Wire, config: BuildConfig, fixtureID: String) {
         self.wire = wire
@@ -129,6 +130,13 @@ final class Commander {
         case .surface_read: try await surfaceRead(args.word("surface"))
         case .surface_touch: try await surfaceTouch(args.word("surface"))
         case .interruption_auto_press: try await autoPress()
+        case .session_probe: try await sessionProbe()
+        case .session_cycle: try await sessionCycle(times: args.whole("times"), id: id)
+        case .invalidation_watch: try await onPhone { try await self.invalidationWatch(seconds: args.whole("seconds"), id: id) }
+        case .lock_probe: try await onPhone { try await self.lockProbe(until: LockState(rawValue: args.text("until")), seconds: args.whole("timeout_s")) }
+        case .lock_now: try await onPhone { try await self.lockNow() }
+        case .read_while_locked: try await onPhone { try await self.readWhileLocked() }
+        case .wake: try await onPhone { try await self.wake() }
         case .fail_on_purpose: failOnPurpose()
         case .sleep: await rest(seconds: args.whole("seconds")) ? Answer() : .failed("stopped")
         default: .refused("not_implemented")

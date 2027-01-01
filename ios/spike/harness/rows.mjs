@@ -49,8 +49,12 @@ export const CONDITIONS = ['in_hand', 'other_app', 'locked', 'face_down'];
 /** The system surfaces of S17 (D-26). Commands.swift holds the same list, as it does the two above. */
 export const SURFACES = ['permission_alert', 'notification_banner', 'notification_center', 'share_sheet', 'control_center', 'keyboard'];
 
+/** What tells the runner that the phone is locked (S10), in the order in which it looks. System.swift holds the same list. */
+export const LOCK_SIGNALS = ['lock_state', 'blanked_screen', 'protected_data', 'cover_sheet'];
+
 const runner = (...parts) => parts.map((part) => ({ part, by: 'runner' }));
 const mac = (...parts) => parts.map((part) => ({ part, by: 'mac' }));
+const owner = (...parts) => parts.map((part) => ({ part, by: 'owner' }));
 
 /**
  * The rows of the table, in the words of REQUIREMENTS.md, section "Device test".
@@ -75,7 +79,7 @@ export const ROWS = [
     id: 'S3',
     requirement: 'DT-S03',
     question: "When iOS's banner is on screen, whether the phone is usable by hand under it, whether the runner can close and reopen the automation session without dying, and what holding both volume buttons does.",
-    parts: [],
+    parts: [...runner('probe', 'cycle', 'volume_buttons'), ...owner('banner', 'by_hand')],
   },
   {
     id: 'S4',
@@ -121,7 +125,7 @@ export const ROWS = [
     id: 'S10',
     requirement: 'DT-S10',
     question: 'What can be read with the screen locked, whether the display can be woken, and how the runner can tell that the phone is locked.',
-    parts: [],
+    parts: [...runner('signal', 'lock', 'read_locked', 'wake'), ...owner('display_woke')],
   },
   {
     id: 'S11',

@@ -57,7 +57,11 @@ The answers of the device test (Phase 1), one row for each question S1 to S17. T
 
 ### S3 (DT-S03)
 
-- Not checked
+- probe: Not checked
+- cycle: Not checked
+- volume_buttons: Not checked
+- banner: Not checked
+- by_hand: Not checked
 
 ### S4 (DT-S04)
 
@@ -150,7 +154,11 @@ after_eight_hours: Not checked
 
 ### S10 (DT-S10)
 
-- Not checked
+- signal: Not checked
+- lock: Not checked
+- read_locked: Not checked
+- wake: Not checked
+- display_woke: Not checked
 
 ### S11 (DT-S11)
 

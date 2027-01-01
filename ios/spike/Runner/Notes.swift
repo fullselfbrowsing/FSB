@@ -228,14 +228,14 @@ extension Commander {
         let delay = Int.random(in: 20...60)
         guard await rest(seconds: delay) else { throw Answer.failed("stopped") }
         guard await until(seconds: 20, { isMet(condition) }) else { throw Answer.failed("condition_not_met") }
-        let front = frontKey
+        let (front, lock) = (frontKey, lockState)
         let (id, due) = try await notes.postOwn()
         var tap: ClosedRange<ContinuousClock.Instant>?
         if let action = press.action {
             _ = try openActions(of: try shownBanner(id))
             tap = try self.tap(action)
         }
-        let more: [String: Value] = ["reported_key": .text(front), "delay_s": Value(delay)]
+        let more: [String: Value] = ["reported_key": .text(front), "delay_s": Value(delay), "lock_signal": .text(lock.rawValue)]
         return try await outcome(of: id, since: due, tap: tap, pressed: press.action, seconds: 300, more: more)
     }
 
@@ -253,8 +253,10 @@ extension Commander {
     /// Whether the phone is as the script asked for. An answer from another place than it says would be a wrong time.
     private func isMet(_ condition: Condition) -> Bool {
         switch condition {
-        case .other_app: !["fixture", "springboard", "none"].contains(frontKey)
-        case .in_hand, .locked, .face_down: true
+        case .other_app: !["fixture", "springboard", "none"].contains(frontKey) && lockState != .locked
+        case .in_hand: lockState != .locked
+        case .locked: lockState != .unlocked
+        case .face_down: true
         }
     }
 

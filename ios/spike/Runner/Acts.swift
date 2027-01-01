@@ -6,7 +6,6 @@ private typealias LiftTouch = @convention(c) (AnyObject, Selector, Double) -> Vo
 private typealias MakeRecord = @convention(c) (AnyObject, Selector, NSString, Int) -> Unmanaged<AnyObject>?
 private typealias AddPath = @convention(c) (AnyObject, Selector, AnyObject) -> Void
 private typealias Synthesize = @convention(c) (AnyObject, Selector, UnsafeMutablePointer<Unmanaged<NSError>?>?) -> Bool
-private typealias Press = @convention(c) (AnyObject, Selector) -> Void
 
 /// One gesture: when it can be made, how, and how the runner sees that it arrived. That a call came back proves nothing.
 @MainActor private struct Act {
@@ -244,7 +243,7 @@ extension Commander {
     /// Locks the phone as its side button does. No public call does that, and only the owner's passcode opens it again.
     func pressLock() throws(Answer) {
         try probe("XCUIDevice", "pressLockButton") { selector, method in
-            unsafeBitCast(method, to: Press.self)(XCUIDevice.shared, selector)
+            unsafeBitCast(method, to: PlainCall.self)(XCUIDevice.shared, selector)
         }.get()
     }
 

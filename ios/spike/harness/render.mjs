@@ -6,17 +6,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { brokenIn, counts, faultsIn, inOrder, median, percentile90, readResults } from './results.mjs';
-import { COMMANDS, FIELDS, GESTURES, METHODS, ROWS, S7_BAR } from './rows.mjs';
+import { COMMANDS, FIELDS, GESTURES, LOCK_SIGNALS, METHODS, ROWS, S7_BAR } from './rows.mjs';
 import { SCRIPTS, windowOf } from './typing.mjs';
 
 const spike = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NOT_CHECKED = 'Not checked';
-
-const CHOICES = [
-  ['Sharing design', 'S12'],
-  ['Pairing-code route', 'S1'],
-  ['Session lifetime', 'S3'],
-];
 
 /** Text that stays inside one cell. */
 const cell = (text) => String(text).replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim();
@@ -34,8 +28,11 @@ function shown(value) {
 
 const ms = (number) => `${number < 10 ? round(number) : Math.round(number)} ms`;
 
+const isOfRunner = ({ source }) => source === 'socket' || source === 'journal';
+/** A line that a command sends before each step of its own that may end the runner. */
+const isStep = (line) => isOfRunner(line) && line.cmd === 'evidence' && line.value.progress !== undefined;
 /** Whether a runner answered a command of the row. What the owner saw, what the Mac read and any other command hold other values. */
-const isOfItsRow = ({ source, cmd, row }) => (source === 'socket' || source === 'journal') && COMMANDS[cmd]?.row === row;
+const isOfItsRow = (line) => isStep(line) || (isOfRunner(line) && COMMANDS[line.cmd]?.row === line.row);
 
 /** What a line says, without how it was taken. `words` puts the value of an answer into the words of its row, if it has some. */
 function said(line, words) {
@@ -43,6 +40,7 @@ function said(line, words) {
   const values = Object.entries(line.value).filter(([key]) => key !== 'marker').map(([key, value]) => `${key} ${shown(value)}`);
   if (line.status !== 'value') return [line.status.replace(/_/g, ' '), line.detail, ...values].filter(Boolean).join(', ');
   if (line.cmd === 'hello') return 'said hello';
+  if (line.source === 'owner' && typeof line.value.seen === 'boolean') return line.value.seen ? 'yes' : 'no';
   const inWords = words && isOfItsRow(line) ? words(line.value, line) : undefined;
   return [...(inWords === undefined ? values : [inWords]), line.detail].filter(Boolean).join(', ') || 'answered';
 }
@@ -198,8 +196,72 @@ function stableKey({ row, same_key: isSame, key_before: before, key_after: after
 const byCall = (gesture, route) => `${gesture} by the ${route} call`;
 const isSeries = (line) => line.cmd === 'act_series' && isOfItsRow(line);
 
+const signalsOf = ({ signals }) => LOCK_SIGNALS.map((signal) => `${signal} ${signals[signal]}`).join(', ');
+/** Which signals said that the phone was locked while a reading was taken. */
+const lockedBy = ({ lock_signal: state, signals }) => (
+  state === 'locked' ? `locked by ${LOCK_SIGNALS.filter((signal) => signals[signal] === 'locked').join(' and ')}` : 'no lock signal');
+const treeSize = (nodes) => (nodes === null ? 'not readable' : counted(nodes, 'node'));
+
+/** How long a wait for the lock signal took, and what each signal said at its end. `unseen` stands for one that never came. */
+function waited(value, wanted, unseen) {
+  const { reached: isReached, seconds, first_signal: first, protected_data_notified: isNotified } = value;
+  return `${isReached ? `${wanted} after ${round(seconds)} s` : unseen}${first ? `, first by ${first}` : ''}: ${signalsOf(value)}${
+    isNotified ? ', and iOS said so of protected data' : ''}`;
+}
+
+/** What each S10 command found out, by its name. */
+const LOCKED = {
+  lock_probe: (value) => (value.until
+    ? waited(value, value.until, `not ${value.until} within ${value.timeout_s} s`)
+    : `${value.lock_signal}: ${signalsOf(value)}, user presence ${value.user_presence.replace(/_/g, ' ')}`),
+  lock_now: (value) => waited(value, 'locked', 'no lock signal came after the press'),
+  read_while_locked: (value) => `SpringBoard ${treeSize(value.springboard_nodes)}, the app ${treeSize(value.app_nodes)}, ${lockedBy(value)}`,
+  wake: (value) => [
+    { none: 'not woken', unknown: 'not told whether it woke' }[value.woke_by] ?? `woken by ${value.woke_by}`,
+    `SpringBoard ${treeSize(value.nodes_before)} before and ${treeSize(value.nodes_after)} after`,
+    `simulateUserPresent ${value.user_present}`, lockedBy(value)].join(', '),
+};
+
+/** What each S3 command found out, by its name. A step stands here only when its command never came to its end. */
+const SESSION = {
+  session_probe: (value) => ['shared_session', 'invalidation_handler', 'background_assertion', 'automation_mode', 'device_automation_mode']
+    .map((name) => `${name.replace(/_/g, ' ')} ${value[name]}`).join(', '),
+  session_cycle: ({ times, survived, reads_after: reads }) => `closed and opened again ${times} times, survived ${survived}, read after ${reads}`,
+  invalidation_watch: ({ seconds, fired: hasFired, seconds_to_fire: after, can_read_after: canRead }) => (
+    `the session ${hasFired ? `ended after ${round(after)} s` : `did not end within ${seconds} s`}, and ${canRead ? 'a' : 'no'} read worked afterwards`),
+  evidence: ({ progress }) => `the runner ended in the step ${progress}`,
+};
+
+/** Leaves out the steps of a command after which the same command said more. What is left is where a runner ended. */
+function withoutSteps(lines) {
+  const attempt = ({ run, id }) => `${run} ${id}`;
+  return lines.filter((line, place) => !isStep(line) || !lines.slice(place + 1).some((later) => isOfRunner(later) && attempt(later) === attempt(line)));
+}
+
+/** Whether FSB may close the session after each task, from the last counting line of `session_cycle` or of a cycle that ended the runner. */
+function sessionLifetime(counting) {
+  const line = counting.findLast((one) => one.cmd === 'session_cycle' || (isStep(one) && one.value.progress.startsWith('cycle_')));
+  if (!line) return NOT_CHECKED;
+  const open = (why) => `Always open while FSB is on, because ${why}`;
+  if (isStep(line)) return open(SESSION.evidence(line.value));
+  if (line.status === 'no_call_found') return open('no call closes the session and opens it again');
+  if (line.status !== 'value') return NOT_CHECKED;
+  const { times, survived, reads_after: reads } = line.value;
+  if (survived < times || reads < times) return open(`of ${times} times the runner survived ${survived} and could read after ${reads}`);
+  return times >= 10 ? `open and close per task, because the runner survived ${survived} of ${times} times and could read after each` : NOT_CHECKED;
+}
+
+/** What Phase 3 builds on, each with its row, and with what names it from the counting lines once a plan has entered that. */
+const CHOICES = [
+  ['Sharing design', 'S12'],
+  ['Pairing-code route', 'S1'],
+  ['Session lifetime', 'S3', sessionLifetime],
+];
+
 /** What each S7 command found out, by its name. */
 const ACTED = {
+  // The line of S10 that fills the cell of the lock key.
+  lock_now: LOCKED.lock_now,
   act_series: ({ gesture, target, route, landed, times }) => `${gesture} on ${target} by the ${route} call: landed ${landed} of ${times}`,
   multi_point_path: ({ points, zonesVisited }) => `went through ${zonesVisited} of ${counted(points, 'zone')}`,
   press_key: ({ landed, proof }) => {
@@ -375,7 +437,7 @@ const APPROVED = {
   notify_post: () => 'posted with two actions',
   notify_wait: (value) => [...replied(value), ...(value.action === 'ALLOW' || value.action === 'DECLINE' ? inFront(value) : [])].join(', '),
   notify_timed: (value) => (value.action === 'ALLOW' || value.action === 'DECLINE'
-    ? [`${value.action} after ${round(value.seconds_post_to_answer)} s`, ...inFront(value)].join(', ') : value.action),
+    ? [`${value.action} after ${round(value.seconds_post_to_answer)} s`, ...inFront(value), ...(value.lock_signal ? [`lock signal ${value.lock_signal}`] : [])].join(', ') : value.action),
   notify_own_tree: ({ element_type: type, identifier, child_count: children, node_count: nodes, button_count: buttons }) => [
     `element type ${type}`, `identifier ${identifier}`, counted(children, 'child', 'children'), counted(nodes, 'node'), counted(buttons, 'button')].join(', '),
   notify_stale: ({ action, on_main_thread: isMain }) => `answered from Notification Center after the delegate was set again: ${action}${
@@ -417,6 +479,7 @@ function surfacesAnswer(context) {
  * `answer` and `details`: the cell in the table and the lines below it, in place of `answerOf` and `detailsOf`.
  */
 const CELLS = {
+  S3: { asks: (_, { cmd }) => cmd, words: (value, { cmd }) => SESSION[cmd](value) },
   S4: { asks: ({ mode, max_depth: depth }) => [mode, depth], answer: readsAnswer, details: readsTable },
   S5: { words: webContent },
   S6: { words: stableKey },
@@ -438,6 +501,7 @@ const CELLS = {
       value.encoded_call === 'returned' ? ` after ${ms(value.encoded_ms)}` : ''}`,
     answer: screenshotAnswer,
   },
+  S10: { asks: ({ until }, { cmd }) => [cmd, until], words: (value, { cmd }) => LOCKED[cmd](value) },
   S11: { asks: ({ press }, { cmd }) => [cmd, press], words: (value, { cmd }) => APPROVED[cmd](value), fills: ({ cmd }) => cmd !== 'notify_post' },
   S16: { asks: ({ route, expect: wanted, app, ids }) => [route, wanted, app, ids], words: (value, { cmd }) => FRONT_APP[cmd](value) },
   S17: { asks: (_, { cmd }) => cmd, words: (value, line) => TOUCHED[line.cmd](value, line), answer: surfacesAnswer },
@@ -472,7 +536,8 @@ function leftOut(broken) {
 
 /** The whole file as text. The same lines and notes always give the same text. `broken` is what `brokenIn` gives. */
 export function render(lines, { notes = {}, countedVariant = 'default', broken = {} } = {}) {
-  const ordered = inOrder(lines);
+  const ordered = withoutSteps(inOrder(lines));
+  const counting = ordered.filter((line) => counts(line, { countedVariant }) && isAnswer(line));
   const rows = ROWS.map((row) => ({ ...row, ...rowOf(row, ordered, countedVariant) }));
   const table = rows.map((row) => {
     const cells = [row.id, row.question, row.answer, row.evidence, row.otherWay, notesOf(notes[row.id])];
@@ -502,7 +567,7 @@ export function render(lines, { notes = {}, countedVariant = 'default', broken =
     '',
     '## Choices Phase 3 builds on',
     '',
-    ...CHOICES.map(([choice, row]) => `- ${choice} (${row}): ${NOT_CHECKED}`),
+    ...CHOICES.map(([choice, row, rule = () => NOT_CHECKED]) => `- ${choice} (${row}): ${rule(counting)}`),
     '',
     '## Details',
     ...rows.flatMap((row) => ['', `### ${row.id} (${row.requirement})`, '', ...(row.details.length > 0 ? row.details : [`- ${NOT_CHECKED}`])]),

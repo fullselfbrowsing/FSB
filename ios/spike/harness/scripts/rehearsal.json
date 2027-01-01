@@ -99,5 +99,12 @@
   { "cmd": "surface_read", "args": { "surface": "keyboard" }, "row": "S17", "part": "keyboard", "timeout_s": 120 },
   { "cmd": "surface_touch", "args": { "surface": "keyboard" }, "row": "S17", "part": "keyboard", "timeout_s": 120 },
   { "cmd": "interruption_auto_press", "row": "S17", "part": "auto_press", "timeout_s": 120 },
+  { "cmd": "session_probe", "row": "S3", "part": "probe" },
+  { "cmd": "lock_probe", "row": "S10", "part": "signal" },
+  { "cmd": "lock_now", "row": "S10", "part": "lock" },
+  { "cmd": "read_while_locked", "row": "S10", "part": "read_locked" },
+  { "cmd": "wake", "row": "S10", "part": "wake" },
+  { "cmd": "session_cycle", "row": "S3", "part": "cycle", "timeout_s": 300 },
+  { "cmd": "invalidation_watch", "args": { "seconds": 30 }, "row": "S3", "part": "volume_buttons", "timeout_s": 120 },
   { "cmd": "stop" }
 ]
