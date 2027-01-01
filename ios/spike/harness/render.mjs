@@ -630,14 +630,23 @@ function longRunCell(context) {
   };
 }
 
-function storageCell({ lines, counting }) {
+/** The storage before and after the night, in the runner that lived through it. What a later runner found stands beside it (D-20). */
+function storageCell(context) {
+  const { lines, counting } = context;
   const those = counting.filter((line) => line.row === 'S2' && line.cmd === 'storage_sample');
   if (those.length === 0) return null;
-  const samples = byAge(ofLastRun(those, lines));
-  const [first, last] = [samples[0], samples.at(-1)];
-  const text = samples.length === 1
-    ? `${LIVED.storage_sample(first.value)}, and no second sample`
-    : `free ${gigabytes(first.value.free_bytes)} before and ${gigabytes(last.value.free_bytes)} after, container ${container(first.value)} before and ${container(last.value)} after, ${span(ageOf(last) - ageOf(first))} apart`;
+  const [night] = lastRound(context, 'long_run');
+  const ofNight = those.filter(({ run }) => run === night?.run);
+  const latest = byAge(ofLastRun(those, lines));
+  const samples = ofNight.length > 0 ? byAge(ofNight) : latest;
+  const [first, last, later] = [samples[0], samples.at(-1), latest.at(-1)];
+  const isAfterLoop = counting.some((line) => line.cmd === 'loop_ten_minutes' && line.run === later.run && ageOf(line) <= ageOf(later));
+  const text = [
+    samples.length === 1
+      ? `${LIVED.storage_sample(first.value)}, and no second sample`
+      : `free ${gigabytes(first.value.free_bytes)} before and ${gigabytes(last.value.free_bytes)} after, container ${container(first.value)} before and ${container(last.value)} after, ${span(ageOf(last) - ageOf(first))} apart`,
+    ...(later.run === first.run ? [] : [`and ${isAfterLoop ? 'after the ten-minute loop' : 'in a later start'} ${LIVED.storage_sample(later.value)}`]),
+  ].join(', ');
   return { line: last, text };
 }
 

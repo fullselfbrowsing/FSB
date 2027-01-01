@@ -224,11 +224,13 @@ test('a long run tells how it ended, and where it did not the last that is known
   assert.match(given(ofNight('long_run', 1400, { ...PINGS, max_late_ms: 95_000, ended_by: 'schedule' })), /ended by its schedule, and the runner stood still for 95 s;/);
 });
 
+/** A reading of the storage, with so much free and so much in the runner's own folder. */
+const store = (free, documents, part, age, more) => lifeLine('storage_sample', part, age, {
+  ...(part === 'long_run' ? LONG : {}),
+  free_bytes: free, free_important_bytes: free, free_opportunistic_bytes: free, free_statfs_bytes: free, tmp_bytes: 1e6, library_bytes: 2e6, caches_bytes: 1e6, documents_bytes: documents,
+}, more);
+
 test('S2 shows the storage before and after, and a call into a closed app', () => {
-  const store = (free, documents, part, age, more) => lifeLine('storage_sample', part, age, {
-    ...(part === 'long_run' ? LONG : {}),
-    free_bytes: free, free_important_bytes: free, free_opportunistic_bytes: free, free_statfs_bytes: free, tmp_bytes: 1e6, library_bytes: 2e6, caches_bytes: 1e6, documents_bytes: documents,
-  }, more);
   const before = store(41.2e9, 1e6, 'storage', 100, { id: 3 });
   const lines = [
     before, store(41.1e9, 2e6, 'long_run', 1000, { id: 50 }), store(40.9e9, 7e6, 'long_run', 30_000, { id: 50 }), store(40.8e9, 9e6, 'storage', 30_100, { id: 4 }),
@@ -240,6 +242,27 @@ test('S2 shows the storage before and after, and a call into a closed app', () =
   assert.match(table(render([before])).S2.answer, /storage: free 41\.2 GB, container 4 MB, and no second sample;/);
   const owner = buildMacLine({ cmd: 'observe', source: 'owner', status: 'value', row: 'S2', part: 'storage_screen', value: { system_data_gb: 12.34 } }, { lines });
   assert.equal(detailOf([...lines, owner], 'S2', 'storage_screen'), 'the owner saw, system_data_gb 12.34');
+});
+
+test('the storage before and after the night stays when a later runner takes another sample, and that one stands beside it', () => {
+  const [first, night, second] = ['11111111', '22222222', '33333333'].map((run) => ({ run }));
+  // As the scripts take them: first-a, step 4. unattended, steps 1 and 3. second-a, step 2, in a new process.
+  const before = [
+    store(41.5e9, 1e6, 'storage', 300, { id: 10, ...first }),
+    store(41.2e9, 1e6, 'storage', 5, { id: 20, ...night }), store(41.1e9, 2e6, 'long_run', 400, { id: 30, ...night }), nightSample(400, {}, { id: 30, ...night }),
+    store(38.9e9, 60e6, 'long_run', 30_100, { id: 30, ...night }), store(38.8e9, 61e6, 'storage', 30_110, { id: 31, ...night }),
+  ];
+  const nightly = 'free 41.2 GB before and 38.8 GB after, container 4 MB before and 64 MB after, 8.36 h apart';
+  const cell = (lines) => detailOf(lines, 'S2', 'storage').replace(/ \(iPhone.*/, '');
+  assert.equal(cell(before), nightly);
+  const later = store(38.7e9, 62e6, 'storage', 2400, { id: 40, ...second });
+  assert.equal(cell([...before, later]), `${nightly}, and in a later start free 38.7 GB, container 65 MB`);
+  const loop = lifeLine('loop_ten_minutes', 'loop', 2390, { seconds: 600, rounds: 212, landed: 211, max_thermal_state: 'fair' }, { row: 'S14', id: 39, ...second });
+  assert.equal(cell([...before, loop, later]), `${nightly}, and after the ten-minute loop free 38.7 GB, container 65 MB`);
+  // Without a long run there is no night, and the latest runner is the one to show.
+  assert.equal(cell([before[0], later]), 'free 38.7 GB, container 65 MB, and no second sample');
+  // A night whose storage lines were lost leaves what there is.
+  assert.equal(cell([nightSample(400, {}, { id: 30, ...night }), later]), 'free 38.7 GB, container 65 MB, and no second sample');
 });
 
 test('S13 shows the connection, the refused pin and the pings of the long run from its last counting line', () => {
