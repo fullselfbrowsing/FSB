@@ -5,14 +5,14 @@ milestone_name: FSB for iPhone
 current_phase: 1
 current_phase_name: Device test
 status: executing
-stopped_at: Plan 01-03 done
-last_updated: "2026-12-30T12:57:54.000Z"
-last_activity: "2026-12-30 -- Plan 01-03 done: reads by both routes, web content, stable keys, the front app in fifty switches"
+stopped_at: Plan 01-04 done
+last_updated: "2027-01-01T10:51:14.000Z"
+last_activity: "2027-01-01 -- Plan 01-04 done: gestures by both routes, a path of five points, fifteen keys, typing in four fields by four methods"
 progress:
   total_phases: 14
   completed_phases: 0
   total_plans: 12
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-28)
 ## Current Position
 
 Phase: 1 of 14 (Device test)
-Plan: 3 of 12 in current phase
+Plan: 4 of 12 in current phase
 Status: Executing (Mac half)
-Last activity: 2026-12-30 -- Plan 01-03 done: reads by both routes, web content, stable keys, the front app in fifty switches
+Last activity: 2027-01-01 -- Plan 01-04 done: gestures by both routes, a path of five points, fifteen keys, typing in four fields by four methods
 
 Progress: [░░░░░░░░░░] 0%
 

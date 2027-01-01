@@ -68,7 +68,7 @@ Rules that hold in every phase:
 - [x] 01-01-PLAN.md - Harness, renderer, import ban and the hand-written project
 - [x] 01-02-PLAN.md - The script engine and the first command and tap, end to end on the simulator
 - [x] 01-03-PLAN.md - Reads, web content, stable keys and the front app
-- [ ] 01-04-PLAN.md - Gestures, keys and typing
+- [x] 01-04-PLAN.md - Gestures, keys and typing
 - [ ] 01-05-PLAN.md - Approvals, system surfaces, the session and the locked phone
 - [ ] 01-06-PLAN.md - Survival, sharing, the socket hold and battery
 - [ ] 01-07-PLAN.md - Device verbs, sitting scripts, stop rules, the runbook, and M1 to M9 in one pass: the Mac half ends here
