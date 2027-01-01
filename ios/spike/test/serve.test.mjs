@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
 import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
+import { render } from '../harness/render.mjs';
 import { APPLE_APPS, APP_KEYS, COMMANDS, CONDITIONS, LOCK_SIGNALS, PRESSES, SURFACES } from '../harness/rows.mjs';
 import { DEFAULTS, pidFileOf, prepare, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
@@ -659,6 +660,33 @@ test('a harness that takes over from one that was killed gives no id that may be
   writeFileSync(before.options.results, readFileSync(before.options.results, 'utf8').split('\n').slice(0, 1).join('\n'));
   const after = await givenTo(before.options);
   assert.ok(after.id > before.id, `${before.id} was given, and then ${after.id}`);
+});
+
+test('the late answer to a step that no file knows fills its cell, and so do the steps before it', async (t) => {
+  // What a harness that was killed had in hand. The runner sends it all to the next one.
+  const inHand = 7;
+  const sitting = await startSitting(t, { script: [{ ...ICON, allow_running: true }, { cmd: 'evidence' }, { cmd: 'sleep' }] });
+  let whole;
+  await sitting.runner({
+    answers: {
+      evidence: (_command, own) => {
+        for (const progress of ['cycle_1', 'cycle_2']) own.send({ id: inHand, cmd: 'evidence', value: { progress } });
+        return {};
+      },
+      sleep: async (_command, own) => {
+        await until(() => withCmd(sitting.lines(), 'evidence').length === 3, 'the two steps');
+        whole = sitting.lines();
+        own.send({ id: inHand, cmd: 'session_cycle', value: { times: 10, survived: 10, reads_after: 10 } });
+        return {};
+      },
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  const late = sitting.lines().filter(({ id }) => id === inHand);
+  assert.deepEqual(late.map(({ cmd, row, part }) => [cmd, row, part]), [['evidence', 'S3', 'cycle'], ['evidence', 'S3', 'cycle'], ['session_cycle', 'S3', 'cycle']]);
+  const cell = (lines) => /^\| S3 \| [^|]* \| ([^|]*) \|/m.exec(render(lines))[1];
+  assert.match(cell(whole), /^cycle: the runner ended in the step cycle_2; Not checked: probe, volume_buttons$/);
+  assert.match(cell(sitting.lines()), /^cycle: closed and opened again 10 times, survived 10, read after 10; Not checked: probe, volume_buttons$/);
 });
 
 test('a line that the runner sends twice is written once', async (t) => {

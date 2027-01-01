@@ -190,6 +190,14 @@ test('a rehearsal step for a row with named parts names the row and one of them,
   for (const place of [...wanted, 'S4 eager', 'S4 settings', 'S8 early']) assert.ok(reached.has(place), `no step for ${place}`);
 });
 
+test('a command that fills one part only names it, because a late answer has no step to tell its part', () => {
+  // Each of these fills several parts, in the rehearsal or in the sittings.
+  const ofSeveral = ['read_tree', 'read_series', 'web_content', 'act_series', 'press_key', 'type_cell', 'type_run', 'notify_timed', 'surface_read', 'surface_touch'];
+  const steps = scriptOf('rehearsal').filter(({ cmd, part }) => cmd && part);
+  for (const { cmd, part } of steps) assert.equal(COMMANDS[cmd].part, ofSeveral.includes(cmd) ? null : part, cmd);
+  for (const cmd of ofSeveral) assert.ok(steps.some((step) => step.cmd === cmd), cmd);
+});
+
 test('the rehearsal makes every gesture twenty times on each of its targets by each of its routes', () => {
   const steps = scriptOf('rehearsal').filter(({ cmd, args }) => cmd === 'act_series' && args.times === 20);
   for (const [gesture, { targets, routes }] of Object.entries(GESTURES)) {

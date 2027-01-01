@@ -176,7 +176,7 @@ const NOT_HERE = ['not_possible_on_simulator'];
 const PARTLY = [...VALUE, ...NOT_HERE];
 const PERHAPS = ['value', 'no_call_found'];
 
-/** `part` stays null unless the command fills one part only. */
+/** `part` stays null unless the command fills one part only. A late answer, whose step this harness never sent, has no other way to its cell. */
 const command = (row, sim, { part = null, rehearsal_only = false } = {}) => ({ row, part, sim, rehearsal_only });
 const rehearsalOnly = { rehearsal_only: true };
 
@@ -200,9 +200,9 @@ export const COMMANDS = {
   call_closed_app: command('S2', VALUE),
   long_run: command('S2', VALUE),
 
-  session_probe: command('S3', PERHAPS),
-  session_cycle: command('S3', PERHAPS),
-  invalidation_watch: command('S3', NOT_HERE),
+  session_probe: command('S3', PERHAPS, { part: 'probe' }),
+  session_cycle: command('S3', PERHAPS, { part: 'cycle' }),
+  invalidation_watch: command('S3', NOT_HERE, { part: 'volume_buttons' }),
 
   read_tree: command('S4', VALUE, rehearsalOnly),
   read_series: command('S4', VALUE),
@@ -210,23 +210,23 @@ export const COMMANDS = {
   stable_key: command('S6', VALUE, { part: 'same_key' }),
 
   act_series: command('S7', VALUE),
-  multi_point_path: command('S7', VALUE),
+  multi_point_path: command('S7', VALUE, { part: 'multi_point_path' }),
   press_key: command('S7', PARTLY),
 
   type_cell: command('S8', VALUE, rehearsalOnly),
   type_run: command('S8', VALUE),
   screenshot_cost: command('S9', VALUE, { part: 'cost' }),
 
-  lock_probe: command('S10', NOT_HERE),
-  lock_now: command('S10', NOT_HERE),
-  read_while_locked: command('S10', NOT_HERE),
-  wake: command('S10', NOT_HERE),
+  lock_probe: command('S10', NOT_HERE, { part: 'signal' }),
+  lock_now: command('S10', NOT_HERE, { part: 'lock' }),
+  read_while_locked: command('S10', NOT_HERE, { part: 'read_locked' }),
+  wake: command('S10', NOT_HERE, { part: 'wake' }),
 
-  notify_authorize: command('S11', VALUE),
-  notify_post: command('S11', VALUE),
-  notify_wait: command('S11', VALUE),
-  notify_own_tree: command('S11', VALUE),
-  notify_stale: command('S11', VALUE),
+  notify_authorize: command('S11', VALUE, { part: 'authorize' }),
+  notify_post: command('S11', VALUE, { part: 'answer' }),
+  notify_wait: command('S11', VALUE, { part: 'answer' }),
+  notify_own_tree: command('S11', VALUE, { part: 'own_tree' }),
+  notify_stale: command('S11', VALUE, { part: 'stale' }),
   notify_timed: command('S11', PARTLY),
 
   share_probe: command('S12', NOT_HERE),
@@ -250,7 +250,7 @@ export const COMMANDS = {
 
   surface_read: command('S17', VALUE),
   surface_touch: command('S17', VALUE),
-  interruption_auto_press: command('S17', VALUE),
+  interruption_auto_press: command('S17', VALUE, { part: 'auto_press' }),
 };
 
 /** The checks that only the owner's iPhone can pass. DEVICE-GAP.md holds their state. */

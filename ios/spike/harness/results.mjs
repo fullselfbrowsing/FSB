@@ -198,13 +198,20 @@ const COUNTED_AGAIN = {
   type_cell: { holds: textFits, detail: 'checksum_mismatch' },
 };
 
+/** The command that a line came from. One with `progress` is a step of the two that may end the runner. */
+function commandOf({ cmd, value }) {
+  if (cmd !== 'evidence' || typeof value?.progress !== 'string') return cmd;
+  return value.progress.startsWith('cycle_') ? 'session_cycle' : 'invalidation_watch';
+}
+
 /**
  * Line for a runner's hello or answer. `row` and `part` come from the command when the script names none.
  * `labels` holds the five fields of the harness. What the runner says about them is dropped.
  */
 export function buildLine(message, { labels, row, part, source = 'socket' }) {
   const isHello = message.cmd === 'hello';
-  const home = isHello ? { row: 'S1', part: 'start' } : Object.hasOwn(COMMANDS, message.cmd) ? COMMANDS[message.cmd] : null;
+  const command = commandOf(message);
+  const home = isHello ? { row: 'S1', part: 'start' } : Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : null;
   const again = message.status === 'value' && Object.hasOwn(COUNTED_AGAIN, message.cmd) ? COUNTED_AGAIN[message.cmd] : null;
   const { status, detail } = again && !again.holds(message.value ?? {}) ? { status: 'error', detail: again.detail } : message;
   return {

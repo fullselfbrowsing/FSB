@@ -82,6 +82,16 @@ test('buildLine gives a line for an answer with run, rseq and every evidence fie
   assert.equal(buildLine(answer(), { labels: COUNTING_LABELS, row: 'S8', part: 'early', source: 'journal' }).part, 'early');
 });
 
+test('a step with progress stands under the command that it is a step of', () => {
+  const placeOf = (value) => {
+    const { row, part } = buildLine(answer({ cmd: 'evidence', value }), { labels: COUNTING_LABELS });
+    return [row, part];
+  };
+  for (const progress of ['cycle_1', 'cycle_10']) assert.deepEqual(placeOf({ progress }), ['S3', 'cycle'], progress);
+  for (const progress of ['armed', 'fired', 'read_after']) assert.deepEqual(placeOf({ progress }), ['S3', 'volume_buttons'], progress);
+  assert.deepEqual(placeOf({}), ['meta', null]);
+});
+
 test('buildLine gives a hello line under S1, part start, without the token', () => {
   const line = buildLine(hello({ token: 'ab'.repeat(32) }), { labels: COUNTING_LABELS });
   assert.equal(line.cmd, 'hello');
