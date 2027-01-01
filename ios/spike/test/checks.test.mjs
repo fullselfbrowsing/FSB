@@ -112,9 +112,8 @@ test('a surface that the simulator shows and lets be touched every time fails M7
   }
   const pressed = { signin_pressed: 'continue', calendar_pressed: 'deny', alert_dismissed_unasked: true, closed: true };
   assert.equal(shortfallOf(note('interruption_auto_press', pressed)), null);
-  assert.equal(shortfallOf(note('interruption_auto_press', { ...pressed, signin_pressed: 'none', calendar_pressed: 'none', alert_dismissed_unasked: false })), null, 'none is an answer');
-  for (const gone of ['signin_pressed', 'calendar_pressed', 'alert_dismissed_unasked']) {
-    assert.match(shortfallOf(note('interruption_auto_press', { ...pressed, [gone]: undefined })), /both alerts/, gone);
+  for (const [key, others] of [['signin_pressed', ['none', 'cancel']], ['calendar_pressed', ['none', 'allow']], ['alert_dismissed_unasked', [false]]]) {
+    for (const other of [...others, undefined]) assert.match(shortfallOf(note('interruption_auto_press', { ...pressed, [key]: other })), /a handler that is on/, `${key} ${other}`);
   }
   assert.match(shortfallOf(note('interruption_auto_press', { ...pressed, closed: false })), /closed behind it/);
 });

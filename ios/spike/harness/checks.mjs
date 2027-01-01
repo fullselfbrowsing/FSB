@@ -91,9 +91,10 @@ const MINIMUMS = [
   // Its Control Center has no flashlight.
   ...SURFACES.filter((surface) => surface !== 'control_center').map((surface) => (
     { cmd: 'surface_touch', match: { surface }, holds: ({ changed: hasChanged }) => hasChanged === true, wants: 'been changed by the touch' })),
+  // With "none" for both the handler was never on, and a phone would be said to press nothing by itself.
   {
-    cmd: 'interruption_auto_press', match: {}, wants: 'told what became of both alerts',
-    holds: ({ signin_pressed: signin, calendar_pressed: calendar, alert_dismissed_unasked: isGone }) => Boolean(signin && calendar) && typeof isGone === 'boolean',
+    cmd: 'interruption_auto_press', match: {}, wants: 'met a handler that is on, which presses Continue and Don\'t Allow',
+    holds: ({ signin_pressed: signin, calendar_pressed: calendar, alert_dismissed_unasked: isGone }) => signin === 'continue' && calendar === 'deny' && isGone === true,
   },
   {
     cmd: 'session_probe', match: {}, isThere: true, wants: 'found all five calls of the session',
