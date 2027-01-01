@@ -1022,6 +1022,7 @@ test('a typing cell whose word is not that of its checksums is written as an err
     'exact, and the text is not the one of the script': [{ got_checksum: checksum('x'), expected_checksum: checksum('x') }, mismatch],
     'the marker with the digits of another': [{ script: 'marker', marker: '00000000', got_checksum: marker, expected_checksum: marker }, mismatch],
     'no word on whether it was exact': [{ exact: undefined }, mismatch],
+    'no checksum of what arrived': [{ exact: false, got_checksum: undefined }, mismatch],
     'no script': [{ script: undefined }, mismatch],
     'a cell that was not typed': [null, 'type_cell error no_keyboard'],
   };
