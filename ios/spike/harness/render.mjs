@@ -585,7 +585,8 @@ function samplesOf(part, { lines, counting }) {
   const rounds = [];
   for (let left = asked; left.length > 0;) {
     const those = ofLastRun(left, lines);
-    rounds.push(those);
+    // Behind the last one only a runner that was asked: where nothing was sent, none of them ended.
+    if (rounds.length === 0 || those.some(({ detail }) => detail !== 'not_sent')) rounds.push(those);
     left = left.filter((line) => !those.includes(line));
   }
   if (rounds.length === 0) return null;

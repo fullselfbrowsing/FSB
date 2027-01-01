@@ -197,6 +197,10 @@ test('the samples of two runs make no gap between them, and a runner that ended 
   assert.match(given(...both, ...samples('cable', 70, [3], third)), /^cable: 1 of 1 samples answered, after an earlier runner with 3 of 3 .*, after an earlier runner with 2 of 3 /);
   // A part that the later runner was never asked about has no second runner in it.
   assert.match(given(...both, ...samples('lock', 80, [9100, 9105], second)), /; lock: 2 of 2 samples answered, longest gap 5 s;/);
+  // Nobody came to a wait, so nothing was sent in its sitting. The runner that had said hello before it never was in the part.
+  const start = (more) => buildLine(hello(more), { labels: COUNTING_LABELS });
+  const unsent = [start(), unheard('cable', 30, { run: null, detail: 'not_sent' }), unheard('cable', 31, { run: null, detail: 'not_sent' })];
+  assert.match(given(...unsent, start(second), ...samples('cable', 60, [9000, 9005], second)), /^cable: 2 of 2 samples answered, longest gap 5 s;/);
 });
 
 test('the hours and the gap of a long run come from the clock of the runner, never from when a line was written', () => {
