@@ -1174,3 +1174,70 @@ test('S8 says what counts only, how long each method took, and in its one cell h
   assert.match(detailsOf(render(lines), 'S8'), /- late: 65 cells, xctest_text 53 s, paste 93 s/);
   assert.match(table(render(lines)).S8.answer, /^late: 1 of 16 exact, not exact web\/ascii, 14 Not checked; Not checked: early, after_eight_hours$/);
 });
+
+/** A line of S12 or of the pairing-code route, in the shape that counts unless `labels` or `evidence` says otherwise. */
+const shareLine = (cmd, value, { labels, ...more } = {}) => buildLine(answer({ cmd, value, rseq: nextRseq(), ...more }), {
+  labels: { ...COUNTING_LABELS, ...labels },
+  ...(cmd === 'pairing_route' ? { row: 'S1', part: 'pairing_route' } : { row: 'S12', part: { share_probe: 'probe', share_file: 'file', share_key: 'key', loopback_test: 'loopback' }[cmd] }),
+});
+const shared = (cmd, direction, matched, more) => shareLine(cmd, { direction, matched }, more);
+/** A file and a key in both directions. `broken` names one that did not match. */
+const sharedBothWays = (broken, more) => ['share_file', 'share_key'].flatMap((cmd) => ['runner_to_app', 'app_to_runner'].map((direction) => shared(cmd, direction, `${cmd} ${direction}` !== broken, more)));
+const loopback = (reached, more) => shareLine('loopback_test', { reached, runner_in_background: true, ms: reached ? 412.6 : null }, more);
+const routed = (route, matched, more) => shareLine('pairing_route', { route, matched }, more);
+const ON_SIMULATOR = { labels: SIMULATOR_LABELS, evidence: SIMULATOR_EVIDENCE };
+const choiceOf = (name, lines) => new RegExp(`^- ${name} \\(S\\d+\\): (.*)$`, 'm').exec(render(lines))[1];
+
+test('the sharing design is the shared group when a file and a key went both ways, and loopback or nothing when they did not', () => {
+  const design = (...lines) => choiceOf('Sharing design', lines);
+  assert.match(design(...sharedBothWays()), /^shared group\b/);
+  assert.match(design(...sharedBothWays(), loopback(false)), /^shared group\b/, 'whatever the loopback says');
+  for (const broken of ['share_file runner_to_app', 'share_file app_to_runner', 'share_key runner_to_app', 'share_key app_to_runner']) {
+    assert.match(design(...sharedBothWays(broken), loopback(true)), /^Loopback\b/, broken);
+    assert.match(design(...sharedBothWays(broken), loopback(false)), /^None\b/, broken);
+    assert.equal(design(...sharedBothWays(broken)), 'Not checked', `${broken}, and no loopback line`);
+  }
+  for (let without = 0; without < 4; without += 1) {
+    assert.equal(design(...sharedBothWays().toSpliced(without, 1), loopback(true)), 'Not checked', 'one of the four was not tried');
+  }
+  const failed = shareLine('share_key', { direction: 'app_to_runner' }, { status: 'error', detail: 'interrupted' });
+  assert.equal(design(...sharedBothWays().slice(0, 3), failed, loopback(true)), 'Not checked', 'one that was interrupted says nothing');
+  assert.equal(design(...sharedBothWays(null, ON_SIMULATOR), loopback(true, ON_SIMULATOR)), 'Not checked');
+  assert.equal(design(...sharedBothWays(null, { labels: { build_variant: 'resigned' } })), 'Not checked', 'another build');
+});
+
+test('the pairing-code route is the first of shared, link and loopback that matched', () => {
+  const route = (...lines) => choiceOf('Pairing-code route', lines);
+  assert.match(route(routed('loopback', true), routed('shared', true)), /^shared\b/);
+  assert.match(route(routed('shared', false), routed('loopback', true)), /^loopback\b/);
+  assert.equal(route(), 'Not checked');
+  assert.equal(route(routed('shared', false), routed('loopback', false)), 'Not checked');
+  assert.equal(route(routed('loopback', true, ON_SIMULATOR)), 'Not checked');
+});
+
+test('S12 shows each direction by itself, and says which one nobody tried', () => {
+  const given = (...lines) => table(render(lines)).S12.answer;
+  const probed = shareLine('share_probe', { container_there: true, default_add_status: 0, shared_add_status: -34018 });
+  assert.match(given(probed), /^probe: the App Group is there, a Keychain add works in the default group and fails with -34018 in the shared one; Not checked: file, key, loopback$/);
+  assert.match(given(shared('share_file', 'runner_to_app', true)), /^file: from the runner to the app matched, from the app to the runner Not checked; Not checked: probe, key, loopback$/);
+  assert.match(given(...sharedBothWays('share_key app_to_runner')), /key: from the runner to the app matched, from the app to the runner did not match/);
+  const why = shared('share_file', 'runner_to_app', false, { detail: 'runner:no_container' });
+  assert.match(given(why), /from the runner to the app did not match, runner:no_container/);
+  assert.match(given(loopback(true)), /^loopback: the app reached the runner at 127\.0\.0\.1 after 413 ms, with the runner in the background;/);
+  assert.match(given(loopback(false, { detail: 'refused' })), /^loopback: the app did not reach the runner at 127\.0\.0\.1, refused;/);
+  assert.match(table(render([routed('shared', false), routed('loopback', true)])).S1.answer, /^pairing_route: a token did not arrive by shared; pairing_route: a token arrived by loopback; Not checked: start, background$/);
+});
+
+test('S12 has a cell for the build that was signed again and one for the free Apple ID, each with its label', () => {
+  assert.deepEqual(detailLines(render([]), 'S12'), ['signing', 'probe', 'file', 'key', 'loopback', 'resigned', 'resigned_free'].map((part) => `- ${part}: Not checked`));
+  const again = sharedBothWays(null, { labels: { build_variant: 'resigned' } });
+  const free = [shared('share_file', 'runner_to_app', false, { labels: { build_variant: 'resigned_free', cable: 'attached' }, detail: 'runner:no_container' })];
+  const lines = [...again, ...free];
+  assert.match(detailOf(lines, 'S12', 'resigned'), /^file: from the runner to the app matched, from the app to the runner matched; key: .* matched, .* matched \(icon, devicectl-install, cable detached, resigned build,/);
+  assert.match(detailOf(lines, 'S12', 'resigned_free'), /^file: from the runner to the app did not match, runner:no_container, from the app to the runner Not checked \(icon, devicectl-install, cable attached, resigned_free build,/);
+  assert.equal(table(render(lines)).S12.answer, 'Not checked', 'neither is the build that counts');
+  const simulated = again.map((line) => ({ ...line, evidence: { ...line.evidence, environment: 'simulator' } }));
+  assert.equal(detailOf(simulated, 'S12', 'resigned'), 'Not checked');
+  const signed = buildMacLine({ cmd: 'mac:entitlements', source: 'mac', status: 'value', row: 'S12', part: 'signing' }, { lines: [buildLine(hello(), { labels: COUNTING_LABELS })], labels: COUNTING_LABELS });
+  assert.match(detailOf([signed], 'S12', 'signing'), /^read on the Mac/);
+});

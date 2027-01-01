@@ -350,7 +350,7 @@ test('a series of presses holds counts and times, and the words of the closed li
   accepted(changed(countingLine(), 'value', value), 'a series');
   accepted(changed(countingLine(), 'value', { ...value, landed: 0, max_proof_ms: null }), 'a series in which nothing landed');
   for (const key of ['mean_ms', 'max_ms', 'max_proof_ms']) rejected(changed(countingLine(), 'value', { ...value, [key]: 'long' }), key);
-  for (const [key, words] of Object.entries({ gesture: Object.keys(GESTURES), route: ['public', 'private', 'public_scan'] })) {
+  for (const [key, words] of Object.entries({ gesture: Object.keys(GESTURES), route: ['public', 'private', 'public_scan', 'shared', 'loopback'], direction: ['runner_to_app', 'app_to_runner'] })) {
     for (const word of words) accepted(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
     for (const word of ['pinch', 'general', 'Tap', '', `${words[0]}s`]) rejected(changed(countingLine(), 'value', { [key]: word }), `${key}: ${word}`);
   }
@@ -755,4 +755,18 @@ test('ROWS holds S1 to S17, and P_CHECKS holds P0 to P18 as DEVICE-GAP.md lists 
   assert.deepEqual(P_CHECKS.map((check) => check.id), Array.from({ length: 19 }, (_, i) => `P${i}`));
   const gap = readFileSync(new URL('../../DEVICE-GAP.md', import.meta.url), 'utf8');
   for (const { id, requirement, check } of P_CHECKS) assert.ok(gap.includes(`| ${id} | ${requirement} | ${check} |`), id);
+});
+
+test('a line about sharing says what matched and which error came, and nothing of what was shared', () => {
+  const line = (cmd, value, detail = null) => buildLine(answer({ cmd, value, detail }), { labels: COUNTING_LABELS, row: 'S12', part: 'file' });
+  for (const good of [
+    line('share_file', { direction: 'runner_to_app', matched: true }),
+    line('share_key', { direction: 'app_to_runner', matched: false }, 'app:keychain:-34018'),
+    line('share_probe', { container_there: false, default_add_status: 0, shared_add_status: -34018 }),
+    line('share_probe', { container_there: false, default_add_status: -34018, shared_add_status: null }),
+    line('loopback_test', { reached: true, runner_in_background: true, ms: 412.6 }),
+  ]) assert.deepEqual(validateLine(good), []);
+  for (const bad of [{ token: 'ab12' }, { checksum: 'ab12' }, { port: 50123 }, { group: 'group.example' }, { direction: 'both' }, { matched: 'yes' }]) {
+    assert.notEqual(validateLine(line('share_file', bad)).length, 0, JSON.stringify(bad));
+  }
 });

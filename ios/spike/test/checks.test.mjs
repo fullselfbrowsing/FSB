@@ -393,3 +393,15 @@ test('M7 holds the lines of every rehearsal to this, and not only those that a t
   assert.doesNotThrow(() => check(linesWith(null)));
   assert.throws(() => check(linesWith(`x${MARKER}`)), /the digits of the marker outside marker/);
 });
+
+test('what reaches the runner over 127.0.0.1 is a minimum of the rehearsal, and what only a signed pair can share is not', () => {
+  const line = (cmd, value, status = 'value') => ({ cmd, status, value });
+  const reached = { reached: true, runner_in_background: true, ms: 412 };
+  assert.equal(shortfallOf(line('loopback_test', reached)), null);
+  for (const less of [{ reached: false }, { runner_in_background: false }, { ms: null }]) assert.match(shortfallOf(line('loopback_test', { ...reached, ...less })), /a bug check and not evidence/);
+  assert.equal(shortfallOf(line('pairing_route', { route: 'loopback', matched: true })), null);
+  assert.match(shortfallOf(line('pairing_route', { route: 'loopback', matched: false })), /a bug check/);
+  assert.match(shortfallOf(line('pairing_route', { route: 'loopback' }, 'not_possible_on_simulator')), /a bug check/);
+  assert.equal(shortfallOf(line('pairing_route', { route: 'shared' }, 'not_possible_on_simulator')), null);
+  assert.match(shortfallOf(line('pairing_route', { route: 'shared', matched: true })), /a bug check/, 'the simulator cannot know that');
+});
