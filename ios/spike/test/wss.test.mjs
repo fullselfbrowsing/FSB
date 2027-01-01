@@ -219,7 +219,7 @@ test('a runner that says nothing is taken for gone, one that pings is not', asyn
       await withServer(async ({ seen, filled, openRunner }) => {
         await openRunner('00000002');
         await filled(seen.closes, 1);
-        assert.deepEqual(seen.closes, [{ run: '00000002', replaced: false }]);
+        assert.deepEqual(seen.closes, [{ run: '00000002', how: 'silent' }]);
       }, more);
     } finally {
       clearInterval(pings);
@@ -287,7 +287,7 @@ test('a close with 1013 and busy reaches the client as those bytes', async () =>
     assert.deepEqual([...frame.payload], [1013 >> 8, 1013 & 0xff, ...Buffer.from('busy')]);
     await client.ended();
     await filled(seen.closes, 1);
-    assert.deepEqual(seen.closes, [{ run: '0a1b2c3d', replaced: false }]);
+    assert.deepEqual(seen.closes, [{ run: '0a1b2c3d', how: 'closed' }]);
   });
 });
 
@@ -326,7 +326,7 @@ test('a second runner with the right token takes the place of the first', async 
     const second = await openRunner('00000002');
     assert.ok((await first.nextClose()).code >= 4000);
     await first.ended();
-    assert.deepEqual(seen.closes, [{ run: '00000001', replaced: true }]);
+    assert.deepEqual(seen.closes, [{ run: '00000001', how: 'replaced' }]);
     server.send({ cmd: 'evidence' });
     assert.deepEqual(await second.nextJson(), { cmd: 'evidence' });
   });

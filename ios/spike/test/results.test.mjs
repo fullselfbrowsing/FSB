@@ -21,7 +21,7 @@ import {
   readResults,
   validateLine,
 } from '../harness/results.mjs';
-import { COMMANDS, FIELDS, GESTURES, KEYS, METHODS, P_CHECKS, ROWS } from '../harness/rows.mjs';
+import { COMMANDS, FIELDS, GESTURES, KEYS, METHODS, P_CHECKS, ROWS, THERMAL_STATES } from '../harness/rows.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, SIMULATOR_EVIDENCE, SIMULATOR_LABELS, answer, hello } from './lines.mjs';
 
 const trackedResults = join(dirname(fileURLToPath(import.meta.url)), '..', 'results');
@@ -90,6 +90,21 @@ test('a step with progress stands under the command that it is a step of', () =>
   for (const progress of ['cycle_1', 'cycle_10']) assert.deepEqual(placeOf({ progress }), ['S3', 'cycle'], progress);
   for (const progress of ['armed', 'fired', 'read_after']) assert.deepEqual(placeOf({ progress }), ['S3', 'volume_buttons'], progress);
   assert.deepEqual(placeOf({}), ['meta', null]);
+});
+
+test('a sample that a longer command took stands under that command, whichever harness hears it', () => {
+  const placeOf = (cmd, value) => {
+    const { row, part } = buildLine(answer({ cmd, value }), { labels: COUNTING_LABELS });
+    return [row, part];
+  };
+  const night = { hours: 8.25, ping_s: 25, sample_s: 300 };
+  for (const cmd of ['alive_sample', 'battery_sample', 'storage_sample', 'wire_report', 'long_run']) assert.deepEqual(placeOf(cmd, night), ['S2', 'long_run'], cmd);
+  assert.deepEqual(placeOf('alive_sample', { seconds: 60 }), ['S1', 'background']);
+  for (const cmd of ['battery_sample', 'storage_sample']) assert.deepEqual(placeOf(cmd, { seconds: 600 }), ['S14', 'loop'], cmd);
+  assert.deepEqual(placeOf('alive_sample', {}), ['S2', null], 'four steps of the night send it, and only the step tells which');
+  assert.deepEqual([placeOf('storage_sample', {}), placeOf('battery_sample', {}), placeOf('wire_report', {})], [['S2', 'storage'], ['S14', 'idle'], ['S13', 'connect']]);
+  const asked = buildLine(answer({ cmd: 'alive_sample', value: night }), { labels: COUNTING_LABELS, row: 'S2', part: 'lock' });
+  assert.equal(asked.part, 'lock', 'the step goes before what the value says');
 });
 
 test('buildLine gives a hello line under S1, part start, without the token', () => {
@@ -242,6 +257,45 @@ test('no key of value takes what the screen of another app says, or its bundle i
       for (const held of [text, [text], { [key]: text }]) rejected(changed(countingLine(), 'value', { [key]: held }), `${key}: ${JSON.stringify(held)}`);
     }
   }
+});
+
+/** One answer of each command of S1, S2, S13 and S14, with the samples of a night. */
+const READING = { wall_ms: 1_767_225_600_000, uptime_s: 86_400.5, footprint_bytes: 48_234_496, thermal_state: 'nominal', charging: false, protected_data: 'unlocked' };
+const PINGS = { sent: 1188, answered: 1184, max_gap_ms: 61_000.2, reconnects: 2 };
+const NIGHT = { hours: 8.25, ping_s: 25, sample_s: 300 };
+const LIVED = {
+  alive_sample: [READING, { ...READING, charging: null, protected_data: null }, { ...NIGHT, ...READING, ...PINGS, connected: true, max_late_ms: 812, session_open: true }],
+  background_survival: [{ seconds: 60, samples: 12, max_gap_ms: 5012.1, alive_at_end: true, background_for_s: 834.2 }],
+  storage_sample: [{
+    free_bytes: 41e9, free_important_bytes: 46e9, free_opportunistic_bytes: 39e9, free_statfs_bytes: 41e9, tmp_bytes: 0, library_bytes: 131_072, caches_bytes: 65_536, documents_bytes: 262_144,
+  }],
+  call_closed_app: ['none', 'com.apple.dt.XCTest.XCTFuture:1000', 'kXCUIErrorDomain:10004', 'raised:NSInternalInconsistencyException'].map((error) => ({ snapshot_error: error, issues: 1, runner_alive: true })),
+  long_run: [{ ...NIGHT, ...PINGS, samples: 100, connected: true, max_late_ms: 812, session_open: true, ended_by: 'schedule' }, { ...NIGHT, ...PINGS, ended_by: 'stop' }],
+  ping_hold: [{ interval_s: 5, duration_s: 30, ...PINGS }],
+  battery_sample: [{ battery_level: 0.85, battery_state: 'unplugged', thermal_state: 'fair' }],
+  loop_ten_minutes: [{ seconds: 600, rounds: 212, landed: 211, max_thermal_state: 'serious' }],
+  local_network_alert: [
+    { seen: true, seconds_visible: 8.2, wire_state: 'waiting', looks: 41, names_local_network: true }, { seen: false, seconds_visible: null, wire_state: 'ready', looks: 1, names_local_network: null }],
+};
+
+test('what the commands of a night say may be written, and nothing else in its place', () => {
+  for (const [cmd, values] of Object.entries(LIVED)) {
+    for (const value of values) accepted(countingLine({ cmd, value }), `${cmd}: ${JSON.stringify(value)}`);
+  }
+  const words = {
+    thermal_state: THERMAL_STATES, max_thermal_state: THERMAL_STATES, battery_state: ['unplugged', 'charging', 'full', 'unknown'],
+    ended_by: ['schedule', 'stop'], wire_state: ['setup', 'waiting', 'preparing', 'ready', 'failed', 'cancelled'],
+  };
+  for (const [key, list] of Object.entries(words)) {
+    for (const word of list) accepted(countingLine({ value: { [key]: word } }), `${key}: ${word}`);
+    for (const word of ['hot', 'Nominal', 'crash', '']) rejected(countingLine({ value: { [key]: word } }), `${key}: ${word}`);
+  }
+  // An error has a code. A bundle id or a sentence has none.
+  for (const text of ['com.example.bank:3', 'com.apple.Preferences', 'Application is not running', 'raised:', 'raised:no such app', 'XCTFuture']) {
+    rejected(countingLine({ value: { snapshot_error: text } }), `snapshot_error: ${text}`);
+  }
+  for (const key of ['wall_ms', 'uptime_s', 'max_gap_ms', 'max_late_ms', 'background_for_s', 'seconds_visible']) rejected(countingLine({ value: { [key]: -1 } }), `${key} below zero`);
+  for (const detail of ['dropped:no_pong', 'dropped:closed', 'dropped:broken', 'reconnected']) accepted(countingLine({ cmd: 'wire_report', value: NIGHT, detail }), detail);
 });
 
 test('text from a closed list is one of its words', () => {

@@ -134,10 +134,226 @@ test('a Mac step that failed, or was taken beside a simulator, answers no part',
 });
 
 test('a row with a part that nobody took names that part as Not checked', () => {
-  const line = buildLine(answer({ cmd: 'alive_sample', value: {} }), { labels: COUNTING_LABELS, part: 'cable' });
-  const { answer: given } = table(render([line])).S2;
+  const { answer: given } = table(render([lifeLine('alive_sample', 'cable', 100)])).S2;
   assert.match(given, /^cable: /);
   assert.match(given, /Not checked: app_switch, lock, low_power/);
+});
+
+const READING = { wall_ms: 1_767_225_600_000, uptime_s: 900, footprint_bytes: 48_234_496, thermal_state: 'nominal', charging: false, protected_data: 'unlocked' };
+/** One line for S2 as the runner answers it, `age` seconds after its start. */
+function lifeLine(cmd, part, age, value = READING, { labels, row = 'S2', evidence, source, ...more } = {}) {
+  const line = buildLine(answer({ cmd, value, rseq: nextRseq(), ...more, evidence: { ...RUNNER_EVIDENCE, process_age_s: age, ...evidence } }), { labels: { ...COUNTING_LABELS, ...labels }, row, part, source });
+  return { seq: 1, at: '2027-01-02T03:04:05.006Z', ...line };
+}
+/** A command that nobody answered, as the Mac writes it down. */
+const unheard = (part, id, { run = '0a1b2c3d', detail = 'no_answer', cmd = 'alive_sample' } = {}) => (
+  buildMacLine({ cmd, id, run, row: 'S2', part, source: 'mac', status: 'error', detail }, { lines: [buildLine(hello(), { labels: COUNTING_LABELS })] }));
+/** What stands below the table for a row, line by line, and for one part of it. */
+const detailLines = (text, row) => detailsOf(text, row).split('\n').filter((line) => line.startsWith('- '));
+const detailOf = (lines, row, part) => detailLines(render(lines), row).find((line) => line.startsWith(`- ${part}: `))?.slice(part.length + 4);
+
+const LONG = { hours: 8.25, ping_s: 25, sample_s: 300 };
+const PINGS = { sent: 1188, answered: 1184, max_gap_ms: 61_000.2, reconnects: 2, connected: true, max_late_ms: 812, session_open: true };
+/** A line of a long run. */
+const ofNight = (cmd, age, value = {}, more) => lifeLine(cmd, 'long_run', age, { ...LONG, ...value }, { id: 50, ...more });
+const nightSample = (age, value = {}, more) => ofNight('alive_sample', age, { ...READING, ...PINGS, ...value }, more);
+const battery = (level, more = {}) => ({ battery_level: level, battery_state: 'unplugged', thermal_state: 'nominal', ...more });
+
+test('S2 shows for each of the four parts how many samples were answered, and the longest gap between two of them', () => {
+  const lines = [
+    ...[100, 105, 131.5, 136].map((age, index) => lifeLine('alive_sample', 'cable', age, READING, { id: 20 + index })),
+    unheard('cable', 24),
+    ...[200, 205].map((age, index) => lifeLine('alive_sample', 'lock', age, READING, { id: 30 + index })),
+  ];
+  const { answer: given } = table(render(lines)).S2;
+  assert.match(given, /^cable: 4 of 5 samples answered, longest gap 26\.5 s; lock: 2 of 2 samples answered, longest gap 5 s; Not checked: app_switch, low_power, long_run, storage, closed_app$/);
+  assert.match(detailOf(lines, 'S2', 'cable'), /^4 of 5 samples answered, longest gap 26\.5 s \(iPhone18,1, .*cable detached/);
+  assert.equal(detailOf(lines, 'S2', 'app_switch'), 'Not checked');
+  // An answer that came after the Mac had given up is an answer, and one sample.
+  const late = [...lines, lifeLine('alive_sample', 'cable', 190, READING, { id: 24 })];
+  assert.match(table(render(late)).S2.answer, /^cable: 5 of 5 samples answered, longest gap 54 s;/);
+});
+
+test('samples that nobody answered are counted and never hidden, also when no single one was answered', () => {
+  const start = buildLine(hello(), { labels: COUNTING_LABELS });
+  const silent = [start, unheard('lock', 40), unheard('lock', 41), unheard('lock', 42, { run: null, detail: 'not_sent' })];
+  const row = table(render(silent)).S2;
+  assert.match(row.answer, /^lock: 0 of 2 samples answered, and 1 more not sent, because no runner was there; Not checked: cable,/);
+  assert.match(row.evidence, /iPhone18,1/);
+  const attached = [buildLine(hello(), { labels: { ...COUNTING_LABELS, cable: 'attached' } }), unheard('lock', 40)];
+  assert.equal(table(render(attached)).S2.answer, 'Not checked', 'of a start that does not count');
+});
+
+test('the samples of two runs make no gap between them, and the later run is shown', () => {
+  const second = { run: '55555555' };
+  const lines = [
+    ...[100, 105].map((age, index) => lifeLine('alive_sample', 'cable', age, READING, { id: 20 + index })), unheard('cable', 22),
+    ...[9000, 9005, 9010].map((age, index) => lifeLine('alive_sample', 'cable', age, READING, { id: 60 + index, ...second })),
+  ];
+  assert.match(table(render(lines)).S2.answer, /^cable: 3 of 3 samples answered, longest gap 5 s;/);
+});
+
+test('the hours and the gap of a long run come from the clock of the runner, never from when a line was written', () => {
+  const lines = [
+    nightSample(1000), nightSample(1300),
+    // Collect brought this one in the next morning, and its at says so.
+    { ...nightSample(1600, {}, { source: 'journal' }), at: '2027-01-02T09:00:00.000Z' },
+    nightSample(30_700),
+    ofNight('long_run', 30_701, { ...PINGS, samples: 4, ended_by: 'schedule' }),
+  ];
+  const wanted = /long_run: 8\.25 h from the first sample to the last, longest gap 8\.08 h, ended by its schedule/;
+  assert.match(table(render(lines)).S2.answer, wanted);
+  const shuffled = [lines[2], lines[4], lines[0], lines[3], lines[1]].map((line, index) => ({ ...line, seq: index + 1 }));
+  assert.match(table(render(shuffled)).S2.answer, wanted);
+  const near = [1000, 1300, 1600, 1905].map((age) => nightSample(age));
+  assert.match(table(render(near)).S2.answer, /long_run: 0\.25 h from the first sample to the last, longest gap 305 s, no closing line/);
+});
+
+test('a long run tells how it ended, and where it did not the last that is known of it', () => {
+  const given = (...lines) => table(render([nightSample(1000), nightSample(1300), ...lines])).S2.answer;
+  assert.match(given(ofNight('long_run', 1400, { ...PINGS, ended_by: 'stop' })), /ended by a stop;/);
+  assert.match(given(), /longest gap 300 s, no closing line;/);
+  assert.match(given(nightSample(1310, { session_open: false })), /no closing line, and the automation session had ended;/);
+  const end = (detail) => buildMacLine({ cmd: 'mac:connection', id: 50, run: '0a1b2c3d', row: 'S2', part: 'long_run', source: 'mac', status: 'value', detail }, { lines: [buildLine(hello(), { labels: COUNTING_LABELS })] });
+  assert.match(given(end('closed')), /no closing line, and its connection was closed last, as by a process that ended;/);
+  assert.match(given(end('silent')), /no closing line, and its connection fell silent last, as with a runner that stands still or a phone out of reach;/);
+  const closed = given(end('closed'), ofNight('long_run', 1400, { ...PINGS, ended_by: 'schedule' }));
+  assert.match(closed, /ended by its schedule;/);
+  assert.doesNotMatch(closed, /connection/, 'a runner that closed its run is no riddle');
+  // Its own timers came late, so the process stood still, whatever the socket did.
+  assert.match(given(ofNight('long_run', 1400, { ...PINGS, max_late_ms: 95_000, ended_by: 'schedule' })), /ended by its schedule, and the runner stood still for 95 s;/);
+});
+
+test('S2 shows the storage before and after, and a call into a closed app', () => {
+  const store = (free, documents, part, age, more) => lifeLine('storage_sample', part, age, {
+    ...(part === 'long_run' ? LONG : {}),
+    free_bytes: free, free_important_bytes: free, free_opportunistic_bytes: free, free_statfs_bytes: free, tmp_bytes: 1e6, library_bytes: 2e6, caches_bytes: 1e6, documents_bytes: documents,
+  }, more);
+  const before = store(41.2e9, 1e6, 'storage', 100, { id: 3 });
+  const lines = [
+    before, store(41.1e9, 2e6, 'long_run', 1000, { id: 50 }), store(40.9e9, 7e6, 'long_run', 30_000, { id: 50 }), store(40.8e9, 9e6, 'storage', 30_100, { id: 4 }),
+    lifeLine('call_closed_app', 'closed_app', 120, { snapshot_error: 'kXCUIErrorDomain:10004', issues: 1, runner_alive: true }),
+  ];
+  const { answer: given } = table(render(lines)).S2;
+  assert.match(given, /storage: free 41\.2 GB before and 40\.8 GB after, container 4 MB before and 12 MB after, 8\.33 h apart;/);
+  assert.match(given, /closed_app: survived a call into a closed app, which gave kXCUIErrorDomain:10004 and 1 issue;/);
+  assert.match(table(render([before])).S2.answer, /storage: free 41\.2 GB, container 4 MB, and no second sample;/);
+  const owner = buildMacLine({ cmd: 'observe', source: 'owner', status: 'value', row: 'S2', part: 'storage_screen', value: { system_data_gb: 12.34 } }, { lines });
+  assert.equal(detailOf([...lines, owner], 'S2', 'storage_screen'), 'the owner saw, system_data_gb 12.34');
+});
+
+test('S13 shows the connection, the refused pin and the pings of the long run from its last counting line', () => {
+  const s13 = (cmd, part, value) => lifeLine(cmd, part, 100, value, { row: 'S13' });
+  const lines = [
+    s13('wire_report', 'connect', { connect_ms: 231.4, dials: 2, reconnects: 0, last_close_code: null }), s13('wrong_pin_check', 'wrong_pin', { refused: true }),
+    nightSample(1000, { sent: 1, answered: 1, max_gap_ms: 25_000, reconnects: 0 }), nightSample(1300),
+    // These say nothing of the pings.
+    ofNight('battery_sample', 1300, battery(0.8)), ofNight('wire_report', 1301, { connect_ms: 88, dials: 9, reconnects: 9, last_close_code: 4001 }, { detail: 'reconnected' }),
+  ];
+  const { answer: given, evidence } = table(render(lines)).S13;
+  assert.equal(given, 'connect: connected after 231 ms, 2 dials, 0 reconnects; wrong_pin: a certificate with another pin was refused; hold: 1184 of 1188 pings answered, every 25 s, longest time without an answer 61 s, 2 reconnects, over 0.08 h');
+  assert.match(evidence, /cable detached/);
+  const closing = ofNight('long_run', 1400, { ...PINGS, sent: 1200, answered: 1196, samples: 3, ended_by: 'schedule' });
+  assert.match(table(render([...lines, closing])).S13.answer, /hold: 1196 of 1200 pings answered/);
+  assert.match(table(render([s13('wrong_pin_check', 'wrong_pin', { refused: false })])).S13.answer, /wrong_pin: a certificate with another pin was TAKEN; Not checked: connect, hold/);
+});
+
+test('the Local Network alert is what the owner saw, with the record of the runner beside it and how that was taken', () => {
+  const record = (value, more) => lifeLine('local_network_alert', 'alert', 30, { looks: 40, names_local_network: null, wire_state: 'ready', seconds_visible: null, seen: false, ...value }, { row: 'S13', ...more });
+  const first = record({ seen: true, seconds_visible: 8.2, wire_state: 'waiting', names_local_network: true }, { labels: { launched_by: 'devicectl-launch', cable: 'attached' } });
+  const second = record({ looks: 2 });
+  const saw = (isSeen) => buildMacLine({ cmd: 'observe', source: 'owner', status: 'value', row: 'S13', part: 'alert', value: { seen: isSeen } }, { lines: [first] });
+  const own = /the runner's own record: an alert that names the local network, on the screen for 8\.2 s while the socket was waiting \(devicectl-launch, devicectl-install, cable attached, .*\), no alert in 2 looks \(icon, .*cable detached/;
+  const both = detailOf([first, second, saw(true)], 'S13', 'alert');
+  assert.match(both, /^the owner saw, yes; the runner's own record/);
+  assert.match(both, own);
+  const alone = detailOf([first, second], 'S13', 'alert');
+  assert.match(alone, /^Not checked; the runner's own record/);
+  assert.match(alone, own);
+  assert.equal(detailOf([saw(false)], 'S13', 'alert'), 'the owner saw, no');
+  assert.equal(table(render([first, second, saw(true)])).S13.answer, 'Not checked', 'neither answers the row');
+  const other = record({ seen: true, seconds_visible: 3, names_local_network: false });
+  assert.match(detailOf([other], 'S13', 'alert'), /an alert that does not name the local network in English, on the screen for 3 s/);
+});
+
+test('S14 shows battery per hour idle from the long run and under the loop, with the highest heat', () => {
+  const s14 = (cmd, part, age, value, more) => lifeLine(cmd, part, age, value, { row: 'S14', ...more });
+  const idle = [
+    s14('battery_sample', 'idle', 900, battery(0.95)), ofNight('battery_sample', 1000, battery(0.9)), nightSample(1000, { thermal_state: 'fair' }), ofNight('battery_sample', 15_000, battery(0.8)),
+    ofNight('battery_sample', 30_700, battery(0.74)), s14('battery_sample', 'idle', 31_000, battery(0.7)),
+  ];
+  const loop = [
+    s14('battery_sample', 'loop', 40_000, { seconds: 600, ...battery(0.7) }, { id: 70 }), s14('storage_sample', 'loop', 40_001, { seconds: 600, free_bytes: 1 }, { id: 70 }),
+    s14('battery_sample', 'loop', 40_600, { seconds: 600, ...battery(0.65) }, { id: 70 }), s14('loop_ten_minutes', 'loop', 40_601, { seconds: 600, rounds: 212, landed: 211, max_thermal_state: 'serious' }, { id: 70 }),
+  ];
+  assert.equal(table(render([...idle, ...loop])).S14.answer,
+    'idle: 1.94 % per hour, from 90 % to 74 % in 8.25 h, heat at most fair; loop: 30 % per hour, from 70 % to 65 % in 0.17 h, heat at most serious, 211 of 212 taps landed');
+  assert.match(table(render(idle)).S14.answer, /^idle: .*; Not checked: loop$/);
+  const given = (...lines) => table(render(lines)).S14.answer;
+  assert.match(given(ofNight('battery_sample', 1000, battery(0.9)), ofNight('battery_sample', 2000, battery(0.95, { battery_state: 'charging' }))),
+    /^idle: no rate, because the phone was on power in 1 of 2 samples, heat at most nominal;/);
+  for (const few of [[idle[0], idle[5]], [idle[1]]]) assert.match(given(...few), /^Not checked$/, 'without two samples inside the long run');
+  assert.deepEqual(detailLines(render([]), 'S14'), ['- idle: Not checked', '- loop: Not checked', '- heat: Not checked']);
+});
+
+test('S1 has a cell for each of the six starts, and only the start from the icon of the counted build answers it', () => {
+  const start = (labels, run, more = {}) => buildLine(hello({ run, ...more }), { labels: { ...COUNTING_LABELS, ...labels } });
+  const xcode = { launched_by: 'icon-xcode-installed', install_method: 'xcodebuild' };
+  const kinds = {
+    'start by icon, default build': [{}, '00000001'],
+    'start by icon, embedded build': [{ build_variant: 'embedded' }, '00000002'],
+    'start by icon, installed by Xcode': [xcode, '00000003'],
+    'start from the Mac, cable in': [{ launched_by: 'devicectl-launch', cable: 'attached' }, '00000004'],
+    'start from the Mac over Wi-Fi': [{ launched_by: 'devicectl-launch' }, '00000005'],
+    'start by link': [{ launched_by: 'link', build_variant: 'link' }, '00000006'],
+  };
+  const all = Object.values(kinds).map(([labels, run]) => start(labels, run));
+  for (const name of Object.keys(kinds)) assert.equal(detailOf([], 'S1', name), 'Not checked', name);
+  for (const [name, [labels, run]] of Object.entries(kinds)) {
+    const own = [start(labels, run)];
+    assert.match(detailOf(own, 'S1', name), /^said hello \(/, name);
+    for (const other of Object.keys(kinds).filter((one) => one !== name)) assert.equal(detailOf(own, 'S1', other), 'Not checked', `${other} from ${name}`);
+    const { answer: given, otherWay } = table(render(own)).S1;
+    if (run === '00000001') assert.match(given, /^start: said hello;/);
+    else {
+      assert.equal(given, 'Not checked', name);
+      assert.ok(otherWay.includes(`${own[0].evidence.launched_by}, `), otherWay);
+      assert.ok(detailOf(own, 'S1', name).includes(`${own[0].evidence.launched_by}, `), 'it shows its labels');
+    }
+  }
+  // Once the embedded build is the counted one, it is the other way round.
+  const turned = render(all, { countedVariant: 'embedded' });
+  assert.match(detailsOf(turned, 'S1'), /- start by icon, embedded build: said hello \(iPhone18,1/);
+  assert.match(detailsOf(turned, 'S1'), /- start by icon, default build: said hello \(icon, devicectl-install/);
+  const missed = (labels) => buildMacLine({ cmd: 'hello', source: 'mac', status: 'error', detail: 'no_hello', row: 'S1', part: 'start' }, { lines: [], labels: { ...COUNTING_LABELS, ...labels } });
+  assert.equal(detailOf([missed(xcode)], 'S1', 'start by icon, installed by Xcode'), 'Not checked, and no hello came in 1 wait');
+  assert.match(detailOf([start({}, '00000001'), missed({}), start({}, '00000007'), missed({})], 'S1', 'start by icon, default build'), /^said hello, 2 times, and no hello came in 2 waits \(/);
+});
+
+test('S1 shows that the runner lived on in the background, and where it ended when it did not', () => {
+  const survived = { seconds: 60, samples: 12, max_gap_ms: 5012.1, alive_at_end: true, background_for_s: 834.2 };
+  const s1 = (cmd, age, value, more) => lifeLine(cmd, 'background', age, value, { row: 'S1', id: 44, ...more });
+  const samples = [100, 105, 110].map((age) => s1('alive_sample', age, { ...READING, seconds: 60 }));
+  const given = (...lines) => table(render(lines)).S1.answer;
+  assert.match(given(...samples, s1('background_survival', 160, survived)), /^background: alive after 60 s behind the fixture, 12 samples, longest gap 5 s, 834 s since it left the front; Not checked: start/);
+  assert.match(given(...samples), /^background: no closing line, and its last sample came 110 s after the start of the runner;/);
+  assert.match(given(...samples, s1('background_survival', 160, { ...survived, alive_at_end: false }, { detail: 'read_hangs' })), /^background: no read worked any more after 60 s behind the fixture, .*, read_hangs;/);
+});
+
+test('a simulator line of any of these commands fills no cell', () => {
+  const simulated = (cmd, row, part, value) => buildLine(answer({ cmd, value, rseq: nextRseq(), evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS, row, part });
+  const lines = [
+    buildLine(hello({ evidence: SIMULATOR_EVIDENCE }), { labels: SIMULATOR_LABELS }), simulated('alive_sample', 'S2', 'cable', READING),
+    simulated('alive_sample', 'S2', 'long_run', { ...LONG, ...READING, ...PINGS }), simulated('long_run', 'S2', 'long_run', { ...LONG, ...PINGS, ended_by: 'schedule' }),
+    simulated('battery_sample', 'S2', 'long_run', { ...LONG, ...battery(0.9) }), simulated('battery_sample', 'S2', 'long_run', { ...LONG, ...battery(0.8) }),
+    simulated('storage_sample', 'S2', 'storage', { free_bytes: 1 }), simulated('wire_report', 'S13', 'connect', { connect_ms: 1, dials: 1, reconnects: 0 }),
+    simulated('local_network_alert', 'S13', 'alert', { seen: true, seconds_visible: 1, wire_state: 'waiting' }), simulated('loop_ten_minutes', 'S14', 'loop', { rounds: 1 }),
+  ];
+  const text = render([...lines, buildMacLine({ cmd: 'alive_sample', source: 'mac', status: 'error', detail: 'no_answer', row: 'S2', part: 'cable', id: 9, run: '0a1b2c3d' }, { lines })]);
+  for (const id of ['S1', 'S2', 'S13', 'S14']) {
+    assert.equal(table(text)[id].answer, 'Not checked', id);
+    for (const line of detailLines(text, id)) assert.match(line, /: Not checked$/, `${id}: ${line}`);
+  }
 });
 
 test('of two lines for one part the later one by rseq is shown', () => {
@@ -798,8 +1014,8 @@ test("the cell of the lock key is filled from plan 05's lock_now, and from nothi
   assert.equal(partOf([locked({ ...COUNTING_LABELS, cable: 'attached' })], 'lock'), 'Not checked');
   assert.equal(partOf([press('home', { landed: 1, proof: 'springboard_front' })], 'lock'), 'Not checked');
   // S2 has a part of the same name: the runner that lives through a locked phone.
-  const lived = buildLine(answer({ rseq: nextRseq(), cmd: 'alive_sample', value: {} }), { labels: COUNTING_LABELS, row: 'S2', part: 'lock' });
-  assert.match(table(render([lived])).S2.answer, /^lock: answered/);
+  const lived = lifeLine('alive_sample', 'lock', 100);
+  assert.match(table(render([lived])).S2.answer, /^lock: 1 of 1 samples answered;/);
   assert.equal(partOf([lived], 'lock'), 'Not checked', 'the part of another row');
 });
 

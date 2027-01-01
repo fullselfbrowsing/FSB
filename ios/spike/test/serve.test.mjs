@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentKey } from '../harness/key.mjs';
-import { EVIDENCE_FIELDS, appendResult, buildLine, readResults } from '../harness/results.mjs';
+import { EVIDENCE_FIELDS, appendResult, buildLine, buildMacLine, readResults, validateLine } from '../harness/results.mjs';
 import { render } from '../harness/render.mjs';
-import { APPLE_APPS, APP_KEYS, COMMANDS, CONDITIONS, LOCK_SIGNALS, PRESSES, SURFACES } from '../harness/rows.mjs';
-import { DEFAULTS, pidFileOf, prepare, serve, stop } from '../harness/run.mjs';
+import { APPLE_APPS, APP_KEYS, COMMANDS, CONDITIONS, LOCK_SIGNALS, PRESSES, SURFACES, THERMAL_STATES } from '../harness/rows.mjs';
+import { DEFAULTS, UsageError, collect, pidFileOf, prepare, serve, stop } from '../harness/run.mjs';
 import { TELLS } from '../harness/tells.mjs';
 import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
 import { COUNTING_LABELS, RUNNER_EVIDENCE, answer, hello } from './lines.mjs';
@@ -409,6 +409,124 @@ test('a line that a file beside this one holds is not written again', async (t) 
   assert.equal(withCmd(lines, 'alive_sample')[0].part, 'long_run');
 });
 
+const [EARLIER, NIGHT_RUN] = ['11111111', '22222222'];
+/** One line as the runner's own file holds it, so many seconds after its start. */
+const kept = (run, rseq, cmd, more = {}) => ({
+  id: cmd === 'hello' ? null : 7, run, rseq, cmd, status: 'value', value: {}, detail: null, duration_ms: cmd === 'hello' ? null : 1, evidence: { ...RUNNER_EVIDENCE, process_age_s: rseq }, ...more,
+});
+const LONG = { hours: 8.25, ping_s: 25, sample_s: 300 };
+
+/** A results folder and the runner's own file beside it. `bring` is one call of `collect`. */
+function withJournal(journal, body) {
+  return withFolder((folder) => {
+    const [deviceRoot, file] = [join(folder, 'results'), join(folder, 'journal.jsonl')];
+    const results = join(deviceRoot, 'unattended.jsonl');
+    writeFileSync(file, journal.map((line) => (typeof line === 'string' ? line : JSON.stringify(line))).join('\n'));
+    const put = (line, { name = 'unattended', labels = { ...COUNTING_LABELS, sitting: 'unattended' }, ...home } = {}) => (
+      appendResult(join(deviceRoot, `${name}.jsonl`), buildLine(line, { labels, ...home }), { deviceRoot }));
+    const printed = [];
+    const bring = (into = results) => collect({ journal: file, results: into, deviceRoot, print: (text) => printed.push(text) });
+    return body({ put, bring, printed, results, deviceRoot, lines: () => readResults(results) });
+  });
+}
+
+test('collect brings the lines of a run that the results file lacks, and no line of another run with the same numbers', () => {
+  const night = [
+    kept(NIGHT_RUN, 0, 'hello'), kept(NIGHT_RUN, 1, 'storage_sample', { id: 5 }), kept(NIGHT_RUN, 2, 'alive_sample', { value: LONG }),
+    kept(NIGHT_RUN, 3, 'hello'), kept(NIGHT_RUN, 4, 'alive_sample', { value: LONG }), kept(NIGHT_RUN, 5, 'evidence', { id: 8 }),
+  ];
+  const earlier = [kept(EARLIER, 0, 'hello'), kept(EARLIER, 1, 'evidence'), kept(EARLIER, 2, 'evidence'), kept(EARLIER, 4, 'evidence')];
+  return withJournal([...earlier, ...night], ({ put, bring, lines }) => {
+    put(night[0]);
+    // The step gave this line another part than its command has.
+    put(night[2], { row: 'S2', part: 'lock' });
+    assert.equal(bring(), 0);
+    const now = lines();
+    assert.deepEqual(now.map(({ run, rseq, source }) => [run, rseq, source]), [
+      [NIGHT_RUN, 0, 'socket'], [NIGHT_RUN, 2, 'socket'], [NIGHT_RUN, 1, 'journal'], [NIGHT_RUN, 3, 'journal'], [NIGHT_RUN, 4, 'journal'], [NIGHT_RUN, 5, 'journal'],
+    ]);
+    const brought = Object.fromEntries(now.slice(2).map((line) => [line.rseq, line]));
+    assert.deepEqual([brought[4].row, brought[4].part], ['S2', 'lock'], 'from the line with the same run and id');
+    assert.deepEqual([brought[1].row, brought[1].part], ['S2', 'storage'], 'from COMMANDS');
+    assert.deepEqual([brought[3].cmd, brought[3].row, brought[3].part, brought[3].id], ['hello', 'meta', 'reconnect', null]);
+    assert.deepEqual([brought[5].row, brought[5].part], ['meta', null]);
+    for (const line of now) {
+      assert.deepEqual(validateLine(line), []);
+      assert.deepEqual(labelsOf(line), { ...COUNTING_LABELS, sitting: 'unattended' });
+    }
+    assert.equal(brought[4].evidence.process_age_s, 4, 'what the runner said of itself then');
+    assert.equal(bring(), 0);
+    assert.deepEqual(lines(), now, 'a second call changes nothing');
+  });
+});
+
+test('collect leaves out what a file beside this one holds', () => {
+  const night = [kept(NIGHT_RUN, 0, 'hello'), kept(NIGHT_RUN, 1, 'alive_sample', { value: LONG }), kept(NIGHT_RUN, 2, 'hello'), kept(NIGHT_RUN, 3, 'evidence', { id: 9 }), kept(NIGHT_RUN, 4, 'alive_sample', { value: LONG })];
+  return withJournal(night, ({ put, bring, lines, deviceRoot }) => {
+    put(night[0]);
+    // In the morning the same runner met another harness.
+    const morning = { name: 'second-a', labels: { ...COUNTING_LABELS, sitting: 'second' } };
+    put(night[2], morning);
+    put(night[3], morning);
+    assert.equal(bring(), 0);
+    assert.deepEqual(lines().map(({ rseq, part }) => [rseq, part]), [[0, 'start'], [1, 'long_run'], [4, 'long_run']]);
+    assert.equal(bring(join(deviceRoot, 'second-a.jsonl')), 0);
+    assert.equal(readResults(deviceRoot).length, 5, 'the other way round nothing is missing either');
+  });
+});
+
+test('collect takes the place of a line whose command no answer came for from the line that says so', () => {
+  const night = [kept(NIGHT_RUN, 0, 'hello'), kept(NIGHT_RUN, 1, 'alive_sample', { id: 12 })];
+  return withJournal(night, ({ put, bring, lines, results, deviceRoot }) => {
+    put(night[0]);
+    appendResult(results, buildMacLine({ cmd: 'alive_sample', id: 12, run: NIGHT_RUN, row: 'S2', part: 'low_power', source: 'mac', status: 'error', detail: 'no_answer' }, { lines: lines() }), { deviceRoot });
+    bring();
+    const late = lines().at(-1);
+    assert.deepEqual([late.source, late.part, late.status], ['journal', 'low_power', 'value']);
+  });
+});
+
+test('collect goes past a line that was cut short, writes one that breaks the rules as an error, and counts again what the Mac counts', () => {
+  const night = [
+    kept(NIGHT_RUN, 0, 'hello'), '{"id":7,"run":"22222222","rseq":1,"cmd":"alive_sam', kept(NIGHT_RUN, 2, 'alive_sample', { value: { ...LONG, words: 'of another app' } }),
+    kept(NIGHT_RUN, 3, 'type_cell', { value: { ...CELL, got_checksum: checksum('x') } }),
+    kept(NIGHT_RUN, 4, 'web_content', { value: { target: 'safari', web_content_present: false }, detail: 'no_heading' }),
+  ];
+  return withJournal(night, ({ put, bring, printed, lines }) => {
+    put(night[0]);
+    put(kept(EARLIER, 0, 'hello'));
+    assert.equal(bring(), 0);
+    assert.deepEqual(told(lines()).slice(2), ['alive_sample error line_rejected', 'type_cell error checksum_mismatch', 'web_content value no_heading']);
+    assert.deepEqual(lines()[2].value, {});
+    const once = lines();
+    bring();
+    assert.deepEqual(lines(), once);
+    assert.ok(!printed.join(' ').includes('of another app'));
+  });
+});
+
+test('collect tells when it brings nothing because no run has its hello in the results file', () => {
+  return withJournal([kept(EARLIER, 0, 'hello'), kept(EARLIER, 1, 'evidence')], ({ put, bring, printed, lines }) => {
+    put(kept(NIGHT_RUN, 0, 'hello'));
+    assert.equal(bring(), 0);
+    assert.equal(lines().length, 1);
+    assert.match(printed.join('\n'), /0 lines/);
+    assert.match(printed.join('\n'), /1 run .*no hello/);
+  });
+});
+
+test('collect needs two files that are there, and may not mix the phone with the simulator', () => withFolder((folder) => {
+  const [journal, results] = [join(folder, 'journal.jsonl'), join(folder, 'results', 'unattended.jsonl')];
+  const bring = (options) => () => collect({ journal, results, deviceRoot: join(folder, 'results'), print() {}, ...options });
+  assert.throws(bring(), UsageError, 'no journal');
+  writeFileSync(journal, '');
+  assert.throws(bring(), UsageError, 'no results file');
+  assert.throws(bring({ journal: undefined }), UsageError);
+  const run = (...flags) => spawnSync(process.execPath, [runFile, 'collect', ...flags], { encoding: 'utf8' });
+  assert.equal(run().status, 2);
+  assert.equal(run('--journal', journal, '--results', results).status, 2);
+}));
+
 test('a late start is written under the wait it belongs to, and the present wait goes on', async (t) => {
   const sitting = await startSitting(t, {
     script: [{ ...ICON, cable: 'attached', timeout_s: 6 }, ICON, { cmd: 'evidence' }],
@@ -425,6 +543,25 @@ test('a late start is written under the wait it belongs to, and the present wait
     [late.run, 'attached'], [late.run, 'attached'], [next.run, 'detached'], [next.run, 'detached'],
   ]);
   assert.deepEqual(late.names(), ['stop']);
+});
+
+test('the Mac writes down how each connection of a long run ended, and of no other command', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'sleep' }, { cmd: 'long_run', part: 'long_run', timeout_s: 60 }] });
+  const runner = await sitting.runner({ answers: { sleep: null, long_run: null } }).dial();
+  const sleeping = await runner.got('sleep');
+  runner.drop();
+  await until(() => runner.connection === null, 'the end of the connection');
+  await runner.dial();
+  runner.send({ id: sleeping.id, cmd: 'sleep' });
+  const { id } = await runner.got('long_run');
+  runner.send({ id, cmd: 'alive_sample', value: LONG });
+  runner.drop();
+  await until(() => withCmd(sitting.lines(), 'mac:connection').length === 1, 'the line of the Mac');
+  await runner.dial();
+  runner.send({ id, cmd: 'long_run', value: { ...LONG, ended_by: 'schedule' } });
+  assert.equal(await sitting.code, 0);
+  const ends = withCmd(sitting.lines(), 'mac:connection');
+  assert.deepEqual(ends.map((line) => [line.source, line.status, line.detail, line.id, line.run, line.row, line.part]), [['mac', 'value', 'closed', id, runner.run, 'S2', 'long_run']]);
 });
 
 test('a start of another kind does not end a wait', async (t) => {
@@ -996,9 +1133,12 @@ test('the runner knows the ten apps of rows.mjs by their keys', () => {
   assert.deepEqual([...body.matchAll(/"([^"]+)"/g)].map(([, key]) => key), APP_KEYS);
 });
 
-test('the runner has the closed lists of S10, S11 and S17 as rows.mjs has them', () => {
+test('the runner has the closed lists of S10, S11, S14 and S17 as rows.mjs has them', () => {
   // Every list of arguments is in Commands.swift, where the test of the sitting scripts reads it. The signals are no argument.
-  const lists = [['Commands.swift', 'Surface', SURFACES], ['Commands.swift', 'Condition', CONDITIONS], ['Commands.swift', 'NotePress', PRESSES], ['System.swift', 'LockSignal', LOCK_SIGNALS]];
+  const lists = [
+    ['Commands.swift', 'Surface', SURFACES], ['Commands.swift', 'Condition', CONDITIONS], ['Commands.swift', 'NotePress', PRESSES], ['System.swift', 'LockSignal', LOCK_SIGNALS],
+    ['Survival.swift', 'Heat', THERMAL_STATES],
+  ];
   for (const [file, name, wanted] of lists) {
     const source = readFileSync(join(spike, 'Runner', file), 'utf8');
     const [, cases] = new RegExp(`enum ${name}: String, CaseIterable, Sendable \\{\\n    case ([a-z_, ]+)\\n`).exec(source);
@@ -1020,7 +1160,10 @@ test('the runner takes the counts and the row of the plan when a command names n
     const rules = table.split(`\n        .${cmd}: [`)[1].split(/\n        \./)[0];
     return Number(new RegExp(`"${argument}": \\.optional\\(\\.whole\\([^)]*\\), \\.number\\((\\d+)\\)\\)`).exec(rules)?.[1]);
   };
-  const defaults = [['read_series', 'times', 20], ['screenshot_cost', 'times', 10], ['switch_series', 'times', 50], ['stable_key', 'row', 250], ['session_cycle', 'times', 10], ['lock_probe', 'timeout_s', 120]];
+  const defaults = [
+    ['read_series', 'times', 20], ['screenshot_cost', 'times', 10], ['switch_series', 'times', 50], ['stable_key', 'row', 250], ['session_cycle', 'times', 10], ['lock_probe', 'timeout_s', 120],
+    ['background_survival', 'seconds', 60], ['long_run', 'ping_s', 25], ['long_run', 'sample_s', 300], ['loop_ten_minutes', 'seconds', 600],
+  ];
   for (const [cmd, argument, wanted] of defaults) assert.equal(defaultOf(cmd, argument), wanted, `${cmd} ${argument}`);
 });
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkLines, checkTyping, checkWhole, shortfallOf } from '../harness/checks.mjs';
+import { checkLines, checkLongRun, checkTyping, checkWhole, shortfallOf } from '../harness/checks.mjs';
 import { buildLine } from '../harness/results.mjs';
 import { COMMANDS, CONDITIONS, FIELDS, GESTURES, KEYS, METHODS, ROWS, SURFACES } from '../harness/rows.mjs';
 import { SCRIPTS, checksum, markerText } from '../harness/typing.mjs';
@@ -166,6 +166,56 @@ test('each command answers M7 with what the simulator can say, and with nothing 
   assert.throws(check('notify_timed', 'not_possible_on_simulator', { condition: 'in_hand' }), /the action that was pressed/);
 });
 
+const NIGHT = { hours: 0.02, ping_s: 5, sample_s: 15 };
+const PINGS = { sent: 14, answered: 14, max_gap_ms: 5_200, reconnects: 0 };
+
+test('a runner that only says it is alive fails M7 when its own numbers say something else', () => {
+  const good = {
+    alive_sample: { wall_ms: 1, uptime_s: 1, footprint_bytes: 1, thermal_state: 'nominal' },
+    background_survival: { seconds: 20, samples: 4, max_gap_ms: 5_100, alive_at_end: true, background_for_s: 21 },
+    storage_sample: { free_bytes: 1, free_important_bytes: 1, free_opportunistic_bytes: 1, free_statfs_bytes: 1, tmp_bytes: 0, library_bytes: 1, caches_bytes: 0, documents_bytes: 1 },
+    call_closed_app: { snapshot_error: 'kXCUIErrorDomain:10004', issues: 1, runner_alive: true },
+    ping_hold: { interval_s: 5, duration_s: 30, ...PINGS },
+    long_run: { ...NIGHT, ...PINGS, samples: 6, ended_by: 'schedule' },
+    loop_ten_minutes: { seconds: 20, rounds: 5, landed: 5, max_thermal_state: 'nominal' },
+  };
+  const bad = {
+    alive_sample: [{ footprint_bytes: 0 }, { thermal_state: undefined }],
+    background_survival: [{ alive_at_end: false }, { samples: 1 }, { background_for_s: null }],
+    storage_sample: [{ free_statfs_bytes: 0 }, { documents_bytes: 0 }],
+    call_closed_app: [{ snapshot_error: 'none' }, { issues: 0 }, { runner_alive: undefined }],
+    ping_hold: [{ answered: 13 }, { sent: 0, answered: 0 }],
+    long_run: [{ ended_by: 'stop' }, { sent: 0, answered: 0 }, { answered: 2 }],
+    loop_ten_minutes: [{ rounds: 0, landed: 0 }, { landed: 4 }],
+  };
+  for (const [cmd, value] of Object.entries(good)) {
+    assert.equal(shortfallOf({ cmd, status: 'value', value }), null, cmd);
+    for (const change of bad[cmd]) assert.match(shortfallOf({ cmd, status: 'value', value: { ...value, ...change } }) ?? 'passed', /has not/, `${cmd} ${JSON.stringify(change)}`);
+  }
+});
+
+/** What the long run of the rehearsal leaves behind. */
+const wholeNight = () => [
+  ...['storage_sample', 'alive_sample', 'battery_sample', 'alive_sample', 'battery_sample', 'alive_sample', 'battery_sample', 'storage_sample'].map((cmd) => ({
+    id: 9, cmd, status: cmd === 'battery_sample' ? 'not_possible_on_simulator' : 'value', value: { ...NIGHT, ...(cmd === 'alive_sample' ? PINGS : {}) },
+  })),
+  { id: 9, cmd: 'long_run', status: 'value', value: { ...NIGHT, ...PINGS, samples: 3, ended_by: 'schedule' } },
+];
+
+test('M7 holds a long run to its samples, each with the pings so far, and to its closing line', () => {
+  assert.doesNotThrow(() => checkLongRun(wholeNight()));
+  const without = (drop) => wholeNight().filter((line, index) => !drop(line, index));
+  assert.throws(() => checkLongRun(without(({ cmd }) => cmd === 'long_run')), /no long_run came to its end/);
+  assert.throws(() => checkLongRun(without((_, index) => index === 7)), /1 storage_sample/);
+  assert.throws(() => checkLongRun(without((_, index) => index === 1)), /2 alive_sample/);
+  assert.throws(() => checkLongRun(without((_, index) => index === 2)), /2 battery_sample/);
+  for (const name of Object.keys(PINGS)) {
+    const lines = wholeNight();
+    delete lines[3].value[name];
+    assert.throws(() => checkLongRun(lines), new RegExp(name), name);
+  }
+});
+
 const scriptOf = (name) => JSON.parse(readFileSync(new URL(`../harness/scripts/${name}.json`, import.meta.url), 'utf8'));
 
 test('a script for the Mac gives the start of the runner five minutes, because Xcode takes long beside other work', () => {
@@ -186,13 +236,15 @@ test('a rehearsal step for a row with named parts names the row and one of them,
     reached.add(`${step.row} ${step.part}`);
   }
   const ofRunner = (id) => ROWS.find((row) => row.id === id).parts.filter(({ by }) => by === 'runner').map(({ part }) => part);
-  const wanted = ['S3', 'S5', 'S6', 'S7', 'S9', 'S10', 'S11', 'S16', 'S17'].flatMap((id) => ofRunner(id).map((part) => `${id} ${part}`));
+  const wanted = ['S1', 'S3', 'S5', 'S6', 'S7', 'S9', 'S10', 'S11', 'S13', 'S14', 'S16', 'S17'].flatMap((id) => ofRunner(id).map((part) => `${id} ${part}`));
+  // The other three parts of S2 are what the owner does with the phone.
+  wanted.push(...['cable', 'long_run', 'storage', 'closed_app'].map((part) => `S2 ${part}`));
   for (const place of [...wanted, 'S4 eager', 'S4 settings', 'S8 early']) assert.ok(reached.has(place), `no step for ${place}`);
 });
 
 test('a command that fills one part only names it, because a late answer has no step to tell its part', () => {
   // Each of these fills several parts, in the rehearsal or in the sittings.
-  const ofSeveral = ['read_tree', 'read_series', 'web_content', 'act_series', 'press_key', 'type_cell', 'type_run', 'notify_timed', 'surface_read', 'surface_touch'];
+  const ofSeveral = ['alive_sample', 'read_tree', 'read_series', 'web_content', 'act_series', 'press_key', 'type_cell', 'type_run', 'notify_timed', 'surface_read', 'surface_touch'];
   const steps = scriptOf('rehearsal').filter(({ cmd, part }) => cmd && part);
   for (const { cmd, part } of steps) assert.equal(COMMANDS[cmd].part, ofSeveral.includes(cmd) ? null : part, cmd);
   for (const cmd of ofSeveral) assert.ok(steps.some((step) => step.cmd === cmd), cmd);
