@@ -47,9 +47,11 @@ const BARE_SCRIPT = [
 ];
 
 /** What the simulator may answer to a command (D-43). Any other status is a fault of the spike. Where it can answer at all, a private call may be missing. */
-const mayAnswer = (cmd) => {
+const mayAnswer = ({ cmd, value }) => {
   const statuses = COMMANDS[cmd]?.sim ?? ['value'];
-  return statuses.includes('value') ? [...statuses, 'probe_missing', 'probe_raised'] : statuses;
+  // Our model of simulator has no camera button.
+  const noButton = cmd === 'press_key' && value.key === 'camera' ? ['no_call_found'] : [];
+  return statuses.includes('value') ? [...statuses, ...noButton, 'probe_missing', 'probe_raised'] : statuses;
 };
 /** The keys whose effect the simulator shows. It has no volume keys, lock key or camera button, and nothing happens at the action button. */
 const SEEN_KEYS = ['home', 'app_switcher', 'return', 'delete', 'space', 'tab', 'text_a', 'text_1', 'back_edge_swipe', 'back_button'];
@@ -482,7 +484,7 @@ export function checkLines(lines, journal, start, log) {
       expect(line.evidence[field] === value, `${place} has ${field} ${line.evidence[field]}, not ${value}`, log);
     }
     expect(line.evidence.screen_recording_active !== true, `${place} was sent while XCTest recorded the screen`, log);
-    expect(mayAnswer(line.cmd).includes(line.status), `${place} is ${line.status} ${line.detail ?? ''}`, log);
+    expect(mayAnswer(line).includes(line.status), `${place} is ${line.status} ${line.detail ?? ''}`, log);
     const shortfall = shortfallOf(line);
     expect(!shortfall, `${place} ${shortfall}`, log);
   }

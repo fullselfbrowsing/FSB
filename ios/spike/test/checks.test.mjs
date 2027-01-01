@@ -158,6 +158,8 @@ test('each command answers M7 with what the simulator can say, and with nothing 
   assert.doesNotThrow(check('launch_app', 'probe_missing'), 'a private call may be missing');
   assert.doesNotThrow(check('lock_probe', 'not_possible_on_simulator'));
   for (const status of ['value', 'probe_missing']) assert.throws(check('lock_probe', status), /lock_probe/, status);
+  assert.doesNotThrow(check('press_key', 'no_call_found', { key: 'camera' }), 'this model has no such button');
+  assert.throws(check('press_key', 'no_call_found', { key: 'home' }), /press_key.* is no_call_found/);
   for (const condition of ['locked', 'face_down']) {
     assert.doesNotThrow(check('notify_timed', 'not_possible_on_simulator', { condition }));
     assert.throws(check('notify_timed', 'value', { condition }), /cannot be made here/, condition);
