@@ -376,8 +376,8 @@ class Sitting {
       const isSent = await this.handOver(current);
       if (isSent) {
         const timeoutMs = (step.timeout_s ?? DEFAULTS.commandTimeoutS) * 1000;
-        // A long run goes on without its socket.
-        const lostAt = () => (step.cmd === 'long_run' ? Infinity : this.lostAt(current.runner));
+        // A long run goes on without its socket, and ends with its process. Only then another runner can have started.
+        const lostAt = () => (step.cmd !== 'long_run' ? this.lostAt(current.runner) : this.isReplaced(current) ? 0 : Infinity);
         // A stop ends the step like a silence: its line tells the next harness where a late answer belongs.
         const isOver = () => current.answer !== null || this.signal.aborted;
         await this.until(isOver, () => Math.min((current.heardAt ?? current.sentAt) + timeoutMs, lostAt()));
@@ -446,11 +446,18 @@ class Sitting {
     this.print(text);
   }
 
-  unanswered({ id, home, runner }, isSent) {
+  /** Whether another runner has taken the place of the one that has this step. */
+  isReplaced({ runner }) {
+    return this.runner !== runner;
+  }
+
+  unanswered(current, isSent) {
+    const { id, home, runner } = current;
     const detail = isSent ? 'no_answer' : 'not_sent';
     this.writeMac({ id, run: runner?.run ?? null, ...home, detail }, runner?.labels ?? this.labels);
     this.hasGap = true;
-    const text = `${home.cmd}: ${isSent ? 'no answer' : 'not sent, because no runner is there'}`;
+    const why = isSent ? `no answer${this.isReplaced(current) ? ', because another runner has taken its place' : ''}` : 'not sent, because no runner is there';
+    const text = `${home.cmd}: ${why}`;
     if (this.isRehearsal) throw new Ended(text);
     this.print(text);
   }

@@ -331,6 +331,25 @@ test('a long run outlives a drop and ends with its own line', async (t) => {
   assert.deepEqual(told(ofRunner(sitting.lines())), ['hello value', 'alive_sample value', 'hello value', 'alive_sample value', 'long_run value']);
 });
 
+test('a long run ends when another runner has taken its place, and the script goes on with that one', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'long_run', timeout_s: 600 }, { cmd: 'storage_sample' }] });
+  const night = await sitting.runner({ answers: { long_run: null } }).dial();
+  const { id } = await night.got('long_run');
+  night.send({ id, cmd: 'alive_sample' });
+  night.drop();
+  // The owner finds the runner gone and taps the icon. Only a process that has ended makes room for another one.
+  const next = await sitting.runner().dial();
+  await next.got('storage_sample');
+  assert.equal(await sitting.code, 1);
+  const lines = ofRunner(sitting.lines());
+  assert.deepEqual(lines.map(({ run, cmd, status, detail }) => [run, cmd, status, detail]), [
+    [night.run, 'hello', 'value', null], [night.run, 'alive_sample', 'value', null], [next.run, 'hello', 'value', null],
+    [night.run, 'long_run', 'error', 'no_answer'], [next.run, 'storage_sample', 'value', null],
+  ]);
+  assert.ok(sitting.printed.includes('long_run: no answer, because another runner has taken its place'), sitting.printed.join('\n'));
+  assert.deepEqual(next.names(), ['storage_sample'], 'the long run is not begun a second time');
+});
+
 test('a command that was lost with its connection is sent again under its id', async (t) => {
   for (const cmd of ['long_run', 'act_series']) {
     await t.test(cmd, async (inner) => {
