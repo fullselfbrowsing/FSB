@@ -424,6 +424,15 @@ test('validateLine rejects a number that JSON writes as null, and a gap in a lis
   accepted(changed(countingLine(), 'value.landed', null), 'a value the phone does not tell');
 });
 
+test('validateLine rejects a time below zero, which was measured from something else than it says', () => {
+  for (const key of ['seconds_post_to_answer', 'seconds', 'seconds_to_fire', 'delay_s', 'max_ms', 'ms']) {
+    for (const time of [0, 4.2]) accepted(changed(countingLine(), 'value', { [key]: time }), `${key} ${time}`);
+    rejected(changed(countingLine(), 'value', { [key]: -12.13 }), key);
+  }
+  rejected(changed(countingLine(), 'value', { durations_ms: [12, -1] }), 'one of a list');
+  accepted(changed(countingLine(), 'value', { button_top: -20 }), 'a button above the screen');
+});
+
 test('detail is one word, or an Apple error domain and a number', () => {
   for (const detail of [null, 'no_answer', 'xct_issue:1', 'setDoesNotHandleUIInterruptions:', 'NSUnknownKeyException', 'x'.repeat(80),
     'com.apple.dt.xctest.automation-support.error:13', 'com.apple.dt.XCTest.XCTFuture:-1000']) {

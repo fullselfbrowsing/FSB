@@ -76,18 +76,17 @@ final class Notes {
 
     private let replies = Replies()
     private lazy var delegate = NoteDelegate(replies)
-    /// When each notification was due.
-    private var due: [Int: ContinuousClock.Instant] = [:]
+    /// The latest notification of each number: its id for iOS, and when it was due. A number comes again when a step is
+    /// repeated, and the answer to the earlier one is none to the later. So each has an id of its own.
+    private var posted: [Int: (name: String, due: ContinuousClock.Instant)] = [:]
+    private var count = 0
     /// The numbers from 101 on are for those that a command posts for itself.
     private var lastOwn = 100
 
     private var center: UNUserNotificationCenter { .current() }
 
-    /// The id for iOS. It holds the run, because a notification of an earlier process can still be on the phone.
-    private func name(_ id: Int) -> String { "\(Run.this.id)-\(id)" }
-
     /// When a notification of this process was due, or nil when it posted none of this number.
-    func dueTime(of id: Int) -> ContinuousClock.Instant? { due[id] }
+    func dueTime(of id: Int) -> ContinuousClock.Instant? { posted[id]?.due }
 
     /// Posts a notification with the two actions. Every earlier one goes first, so that none is answered in its place.
     @discardableResult
@@ -105,8 +104,11 @@ final class Notes {
         content.categoryIdentifier = Self.category
         let trigger = delay > 0 ? UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(delay), repeats: false) : nil
         let time = ContinuousClock.now + .seconds(delay)
-        due[id] = time
-        try await center.add(UNNotificationRequest(identifier: name(id), content: content, trigger: trigger))
+        count += 1
+        // With the run, because a notification of an earlier process can still be on the phone.
+        let name = "\(Run.this.id)-\(id)-\(count)"
+        posted[id] = (name, time)
+        try await center.add(UNNotificationRequest(identifier: name, content: content, trigger: trigger))
         return time
     }
 
@@ -116,7 +118,10 @@ final class Notes {
         return (lastOwn, try await post(lastOwn))
     }
 
-    func reply(to id: Int) async -> Reply? { await replies.reply(to: name(id)) }
+    func reply(to id: Int) async -> Reply? {
+        guard let name = posted[id]?.name else { return nil }
+        return await replies.reply(to: name)
+    }
 
     /// Takes the runner's own notifications away, also those of an earlier process.
     func removeAll() {
@@ -186,6 +191,11 @@ extension Commander {
     /// Posts a notification while the fixture is in front.
     func notifyPost(_ id: Int, after delay: Int) async throws -> Answer {
         guard await bringFixtureForward() else { throw Answer.failed("not_in_front") }
+        if notes.dueTime(of: id) != nil {
+            // The banner of the earlier one with this number says the same, and would be held in place of the new one.
+            notes.removeAll()
+            _ = notifications(id).firstMatch.waitForNonExistence(timeout: 10)
+        }
         try await notes.post(id, after: delay)
         return Answer()
     }

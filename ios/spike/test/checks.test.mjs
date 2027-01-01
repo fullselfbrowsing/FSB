@@ -232,8 +232,9 @@ test('the rehearsal reads and touches each of the six surfaces', () => {
 
 test('the rehearsal answers a notification with each of the two actions, and makes a round for each condition', () => {
   const steps = scriptOf('rehearsal');
-  const pressed = steps.filter(({ cmd }) => cmd === 'notify_wait').map(({ args }) => args.press);
-  for (const press of ['allow', 'decline']) assert.ok(pressed.includes(press), press);
+  const waits = steps.filter(({ cmd }) => cmd === 'notify_wait');
+  // With one number for both, a runner that gives the answer to the first round for the second ends the rehearsal.
+  assert.deepEqual(waits.map(({ args }) => [args.id, args.press]), [[1, 'allow'], [1, 'decline']]);
   const rounds = steps.filter(({ cmd }) => cmd === 'notify_timed');
   assert.deepEqual(rounds.map(({ args }) => args.condition), CONDITIONS);
   for (const { args, part, timeout_s: seconds } of rounds) {

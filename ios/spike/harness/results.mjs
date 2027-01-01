@@ -122,6 +122,8 @@ const TEXT_RULES = {
   ...Object.fromEntries(LOCK_SIGNALS.map((signal) => [signal, LOCK_STATE])),
 };
 const MAX_STRING = 120;
+/** A time in seconds or milliseconds, such as `seconds_to_fire`, `delay_s` or `max_ms`. */
+const TIME_KEY = /(?:^|_)(?:s|ms|seconds)(?:_|$)/;
 
 /** The keys of `value` that may hold text. */
 export const VALUE_STRING_KEYS = Object.keys(TEXT_RULES);
@@ -312,6 +314,9 @@ function checkValue(value, key, reasons) {
   } else if (typeof value === 'number' && !Number.isFinite(value)) {
     // JSON has no such number and would write null.
     reasons.push(`value.${key} holds a number that is not finite`);
+  } else if (typeof value === 'number' && value < 0 && TIME_KEY.test(key)) {
+    // It was measured from something else than it says.
+    reasons.push(`value.${key} holds a time below zero`);
   }
 }
 
