@@ -244,7 +244,7 @@ The first build of this session, M4, ran without `sim.lock`. Looked at afterward
 **Plan 10**
 
 - Before the owner leaves the phone, the newest sample should have `charging` false, `connected` true and `session_open` true. `session_open` null means that the call to hear of the end is not there on this iOS.
-- If the owner starts the runner again in the night, the long run is over at that moment. The script then takes its last samples and its fetch from the new runner, and the harness can be at its end in the morning although no closing line ever came. Task 2, step 5, expects it to be still listening then. `stop` has nothing to end in that case.
+- If the owner starts the runner again in the night, the long run is over at that moment. The script then takes its last samples and its fetch from the new runner, and the harness can be at its end in the morning although no closing line ever came. Task 2, step 5, says so. `stop` has nothing to end in that case.
 - No closing line, and `session_open` false in the last sample: the automation session ended, and the runner with it. That is a `fail` of S2 with its cause. No closing line and `session_open` true: the process ended for another reason, or the phone did.
 - A hole in the samples with a large `max_late_ms`: the process stood still. The cell also says for how long the whole phone slept.
 - iOS may tell the battery in coarse steps. Over eight hours that is a small error, over the ten minutes of the loop it can be the whole number.
