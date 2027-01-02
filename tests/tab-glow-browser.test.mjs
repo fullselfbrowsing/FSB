@@ -242,6 +242,23 @@ test('tabs that are marked at different times change their icons together', { sk
   for (const { off } of all[1]) assert.ok(off >= 100, `the tab in front leaves the others time for the same redraw: ${JSON.stringify(all)}`);
 });
 
+// A tab that Chrome wakes once a minute has the same picture due each time, and gets the other one first (tick).
+test('a hidden tab whose due picture is up already changes its icon, and never shows the other one', { skip }, async () => {
+  const tab = await behind('/sized');
+  await tab.run(`Date.now = () => 1800000001100; true`);   // the time stands still, 100 ms before a beat: one comes every 100 ms
+  await tab.glow('working');
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  await tab.run(`window.writes = 0; new MutationObserver((records) => { writes += records.length; }).observe(document.querySelector('[data-fsb-overlay]'), { attributes: true, attributeFilter: ['href'] }); true`);
+  const due = await tab.run('FSB.tabGlow.frames().bright');
+  await until('the other one and back, at three beats', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      assert.equal(await tab.icon(), due);
+      await sleep(20);
+    }
+    return await tab.run('writes') >= 6;
+  });
+});
+
 test('Chrome shows the page\'s own icon again before the next page comes, for the history to keep', { skip }, async () => {
   const tab = await behind('/sized');
   await tab.front();

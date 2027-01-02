@@ -315,7 +315,13 @@
       refresh();
       return;
     }
-    put(frame());
+    const due = frame();
+    // A page that has been hidden for five minutes gets its timers once a minute,
+    // and a minute is 25 rounds of the two pictures: the same one is due each time.
+    // Chrome gives the timers back for three seconds when a page changes its icon,
+    // and an address set again is no change. So the other picture goes in first.
+    if (breathes() && wrote === due && document.visibilityState === 'hidden') put(due === frames.bright ? frames.dim : frames.bright);
+    put(due);
   }
 
   function refresh() {

@@ -34,10 +34,13 @@ const test = (name, fn) => tests.push([name, fn]);
 // `tainted` a canvas that may not be read once the icon is on it, and `pixels`
 // what the canvas hands the script to recolour. `clock` is the time of day, which
 // pages may share; it stands still until pass() moves it on. Without one a page
-// starts on a beat the orange icon has.
+// starts on a beat the orange icon has. `minute` is a page Chrome slows once `slowed`
+// is set: its timers run once a minute, this many ms after the full one, and as they
+// were set for three seconds after the page has changed its icon.
 const NOON = 1_800_000_000_000;
 const SWAP = 1200;
 const LATER = 100;
+const MINUTE = 60000;
 function makePage(head, options = {}) {
   const document = createDocument('');
   const headEl = document.createElement('head');
@@ -48,10 +51,18 @@ function makePage(head, options = {}) {
   document.readyState = 'complete';
   document.visibilityState = options.hidden === false ? 'visible' : 'hidden';
   const clock = options.clock || { now: NOON };
-  const w = { document, asked: [], told: [], alive: true, reduced: options.reduced === true, clock, due: new Map(), shadows: [], put: null };
+  const w = { document, asked: [], told: [], alive: true, reduced: options.reduced === true, clock, due: new Map(), shadows: [], put: null, icons: [], slowed: false };
   const create = document.createElement;
   document.createElement = (tag) => {
     const el = create(tag);
+    if (tag === 'link') {
+      const write = el.setAttribute;
+      el.setAttribute = (name, value) => {
+        // Chrome takes no notice of an address that is set again.
+        if (name === 'href' && el.getAttribute('href') !== value) w.icons.push({ at: clock.now, href: value });
+        write.call(el, name, value);
+      };
+    }
     if (tag === 'canvas') {
       const drawn = [];
       let sealed = false;   // the site's icon is on it, and `tainted` forbids reading it then
@@ -121,9 +132,12 @@ function makePage(head, options = {}) {
     clearInterval: (id) => { w.due.delete(id); },
     FSB: {}
   };
+  const awake = () => !w.slowed || (clock.now - options.minute) % MINUTE === 0
+    || (w.icons.length > 0 && w.icons[w.icons.length - 1].at >= w.slowed && clock.now - w.icons[w.icons.length - 1].at < 3000);
   // What is due by now runs, in its order.
   w.run = () => {
     for (;;) {
+      if (!awake()) return;
       const [next] = Array.from(w.due).filter(([, t]) => t.at <= clock.now).sort(([, a], [, b]) => a.at - b.at);
       if (!next) return;
       const [id, t] = next;
@@ -301,6 +315,49 @@ test('a beat that comes early or late shows the picture that is due, and the nex
   p.clock.now = NOON + 4 * SWAP + 700;
   p.run();
   assert.deepStrictEqual([p.ours().getAttribute('href'), Array.from(p.due.values()).map((t) => t.at)], [bright(I32), [NOON + 5 * SWAP]]);
+});
+
+// Found in review: a minute is 25 rounds of the two pictures, so a page that Chrome wakes once a minute
+// had the same one due each time, and its tab stood still for as long as the work went on.
+test('a tab that Chrome wakes once a minute goes on flashing after the first of them', async () => {
+  for (let minute = 0; minute < 2 * SWAP; minute += 100) {
+    const p = makePage(SHOP, { minute });
+    await p.set('working', '', true);
+    p.pass(2 * SWAP + 50);
+    p.slowed = p.clock.now;   // five minutes behind
+    p.pass(MINUTE);           // so it is woken once in here
+    const from = p.clock.now;
+    let changes = 0;
+    let last = p.ours().getAttribute('href');
+    while (p.clock.now < from + 10 * SWAP) {
+      p.pass(50);
+      const now = p.ours().getAttribute('href');
+      if (now !== last) changes += 1;
+      last = now;
+      assert.strictEqual(now, Math.floor(p.clock.now / SWAP) % 2 === 0 ? bright(I32) : low(I32), `the picture that is due, woken ${minute} ms after the minute`);
+    }
+    assert.strictEqual(changes, 10, `woken ${minute} ms after the minute`);
+  }
+});
+
+test('the icon changes once a beat, and a steady mark not at all', async () => {
+  const changes = async (options, kind, behind, between = () => {}) => {
+    const p = makePage(SHOP, options);
+    await p.set(kind, 'one', behind);
+    const from = p.icons.length;
+    for (let beat = 0; beat < 10; beat += 1) {
+      p.pass(SWAP + LATER / 2 - (p.clock.now % SWAP));
+      await between(p);
+      p.pass(LATER / 2);
+    }
+    return p.icons.length - from;
+  };
+  assert.strictEqual(await changes({}, 'working', true), 10);
+  assert.strictEqual(await changes({ hidden: false }, 'working', false), 10);
+  // The bar tells the page again just before the tab in front changes: it does then, and its beat finds the picture up.
+  assert.strictEqual(await changes({ hidden: false }, 'working', false, (p) => p.set('working', 'one', false)), 10, 'in front nothing goes in between');
+  assert.strictEqual(await changes({}, 'answer', true), 0);
+  assert.strictEqual(await changes({ reduced: true }, 'working', true), 0);
 });
 
 test('a page on its way out has its own icon, which the history keeps', async () => {
