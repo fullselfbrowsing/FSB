@@ -13,18 +13,10 @@
   var WALMART_SERVICE = 'walmart.com';
   var INT_LIMIT = 9007199254740991;
 
-  var SORT_MAP = {
-    best_match: 'best_match',
-    price_low: 'price_asc',
-    price_high: 'price_desc',
-    best_seller: 'best_seller',
-    new: 'new',
-    rating_high: 'rating_high'
-  };
-
   var SEARCH_PARAMS = schema({
     query: { type: 'string', minLength: 1, description: 'Search keywords' },
     page: integerSchema('Page number', 1, INT_LIMIT),
+    // Walmart's own names for its sorts.
     sort: {
       type: 'string',
       enum: ['best_match', 'price_low', 'price_high', 'best_seller', 'new', 'rating_high'],
@@ -430,7 +422,7 @@
       return htmlSpec(SEARCH_ENDPOINT, [
         ['q', query],
         ['page', searchPage(args)],
-        ['sort', SORT_MAP[args.sort] || 'best_match']
+        ['sort', args.sort || 'best_match']
       ]);
     },
     decode: function (result, args) {
@@ -438,19 +430,36 @@
     }
   };
 
+  // Walmart breaks its list up with blocks of adverts and suggestions. The parts of the list share one
+  // stackId. A product that is also advertised can stand in the list twice.
+  function searchItems(stacks) {
+    var listId = nested(stacks[0], ['meta', 'stackId']);
+    var seen = new Set();
+    return stacks.filter(function (stack, i) {
+      return i === 0 || (Number.isInteger(listId) && nested(stack, ['meta', 'stackId']) === listId);
+    }).flatMap(function (stack) {
+      return list(stack && stack.items).map(mapSearchItem);
+    }).filter(function (item) {
+      return item && !seen.has(item.us_item_id) && seen.add(item.us_item_id);
+    });
+  }
+
   function decodeSearchPage(payload, args) {
     if (!payload || payload.success === false) { return payload; }
     var searchResult = findSearchResult(pagePropsCandidates(payload));
     if (!searchResult) { return fallback(SEARCH_SLUG, 'walmart-public-html-shape-mismatch'); }
-    var stacks = list(searchResult.itemStacks);
-    var rawItems = stacks.length ? list(stacks[0] && stacks[0].items) : [];
-    var items = rawItems.map(mapSearchItem).filter(Boolean);
+    // Walmart answers a sort it does not know with its best matches. The page names the sort it used.
+    if (args.sort && nested(searchResult, ['paginationV2', 'pageProperties', 'sort']) !== args.sort) {
+      return fallback(SEARCH_SLUG, 'walmart-search-sort-mismatch');
+    }
+    var items = searchItems(list(searchResult.itemStacks));
     if (!items.length) { return fallback(SEARCH_SLUG, 'walmart-public-html-shape-mismatch'); }
     return {
       success: true,
       data: {
         items: items,
-        total_results: num(searchResult.count) || items.length,
+        // count is the number of tiles on this page, adverts included.
+        total_results: num(searchResult.aggregatedCount) || num(searchResult.count) || items.length,
         max_page: num(nested(searchResult, ['paginationV2', 'maxPage'])) || 1,
         current_page: searchPage(args)
       }

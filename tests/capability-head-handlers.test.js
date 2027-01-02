@@ -1052,7 +1052,7 @@ function walmartProductPageData() {
         initialData: {
           searchResult: {
             count: 2,
-            paginationV2: { maxPage: 4 },
+            paginationV2: { maxPage: 4, pageProperties: { sort: 'price_low' } },
             itemStacks: [{
               items: [
                 walmartSearchItem('13943258180', 'Walmart T1 Fixture Product'),
@@ -8286,7 +8286,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
     }, wmSearch.ctx);
     check(wmSearch.calls.length === 1
       && wmSearch.calls[0].spec.method === 'GET'
-      && wmSearch.calls[0].spec.url === 'https://www.walmart.com/search?q=paper%20towels&page=2&sort=price_asc'
+      && wmSearch.calls[0].spec.url === 'https://www.walmart.com/search?q=paper%20towels&page=2&sort=price_low'
       && wmSearch.calls[0].spec.origin === 'https://www.walmart.com'
       && wmSearch.calls[0].spec.authStrategy === 'same-origin-cookie'
       && wmSearch.calls[0].spec.headers.Accept === 'text/html',

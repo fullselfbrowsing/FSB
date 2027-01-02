@@ -5863,20 +5863,58 @@ test('Walmart search replays both pages on the selected storefront and retains r
     assert.equal(first.migrated.text, undefined);
 
     // Walmart's page since December 2026: the old price fields are there and empty.
-    const priced = (price, ...lines) => ({ usItemId: '1', name: 'Fixture tea', price, priceInfo: {
+    const priced = (id, price, ...lines) => ({ usItemId: id, name: 'Fixture tea', price, priceInfo: {
       itemPrice: '', linePrice: '', linePriceDisplay: '', wasPrice: '', minPrice: 0, priceDetails: { currency: 'USD',
         priceLines: lines.map(([lineType, key, value]) => ({ lineType, values: [{ key, value }] })) } } });
     const moved = '<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({
       props: { pageProps: { initialData: { searchResult: { itemStacks: [{ items: [
-        priced(19.97, ['CURRENT_PRICE', 'PRICE', '19.97']),
-        priced(328, ['DISCOUNTED_PRICE', 'PRICE', '328.00'], ['COMPARISON', 'WAS_PRICE', '349.99'], ['OPTIONS', 'LOW_PRICE', '289.00']),
-        priced(5.9), priced(undefined)
+        priced('1', 19.97, ['CURRENT_PRICE', 'PRICE', '19.97']),
+        priced('2', 328, ['DISCOUNTED_PRICE', 'PRICE', '328.00'], ['COMPARISON', 'WAS_PRICE', '349.99'], ['OPTIONS', 'LOW_PRICE', '289.00']),
+        priced('3', 5.9), priced('4', undefined)
       ] }] } } } }
     }) + '</script>';
     const current = await replayPair(recipe, legacyHandler.handler, query, null, origin,
       { invoke, tabPath, body: moved, headers: { 'Content-Type': 'text/html' } });
     assert.deepEqual(current.migrated.data.items.map(item => [item.price, item.price_value, item.was_price]),
       [['$19.97', 19.97, ''], ['$328.00', 328, '$349.99'], ['$5.90', 5.9, ''], ['', 0, '']]);
+
+    // As Walmart sends a page: one list in two parts, with an advert block between them and suggestions after
+    // them. Each part can hold placeholders, and an advertised product can stand in the list a second time.
+    const searchPage = (sort, blocks, totals = { count: 9, aggregatedCount: 272 }) =>
+      '<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({
+        props: { pageProps: { initialData: { searchResult: {
+          ...totals, paginationV2: { maxPage: 9, pageProperties: { page: 1, sort } },
+          itemStacks: blocks.map(([stackId, ...ids]) => ({ meta: stackId === undefined ? undefined : { stackId },
+            items: ids.map(id => id ? { usItemId: id, name: 'Fixture ' + id } : { __typename: 'AdPlaceholder' }) }))
+        } } } }
+      }) + '</script>';
+    const list = [[0, '11', null, '12'], [1000, '91'], [0, '12', '13', null, '14'], [1, '92', '11']];
+    const search = async (args, body) => (await replayPair(recipe, legacyHandler.handler, { ...query, ...args }, null, origin,
+      { invoke, tabPath, body, headers: { 'Content-Type': 'text/html' } })).migrated;
+    const ids = result => result.data.items.map(item => item.us_item_id);
+    const whole = await search({}, searchPage('best_match', list));
+    assert.deepEqual(ids(whole), ['11', '12', '13', '14']);
+    assert.deepEqual([whole.data.total_results, whole.data.max_page], [272, 9]);
+    // Without an ID nothing says that a later block belongs to the list.
+    assert.deepEqual(ids(await search({}, searchPage('best_match', [[undefined, '11'], [undefined, '91']]))), ['11']);
+    assert.equal((await search({}, searchPage('best_match', list, { count: 9 }))).data.total_results, 9);
+    assert.equal((await search({}, searchPage('best_match', list, {}))).data.total_results, 4);
+
+    // Walmart does not refuse a sort that it does not know. It answers with its best matches.
+    const sorts = recipe.params.properties.sort.enum;
+    assert.deepEqual(sorts, ['best_match', 'price_low', 'price_high', 'best_seller', 'new', 'rating_high']);
+    for (const sort of sorts) {
+      const sorted = await replayPair(recipe, legacyHandler.handler, { ...query, sort }, null, origin,
+        { invoke, tabPath, body: searchPage(sort, list), headers: { 'Content-Type': 'text/html' } });
+      assert.equal(new URL(sorted.request.url).searchParams.get('sort'), sort);
+      assert.deepEqual(ids(sorted.migrated), ['11', '12', '13', '14']);
+      for (const reported of [sort === 'best_match' ? 'price_low' : 'best_match', undefined]) {
+        const other = await search({ sort }, searchPage(reported, list));
+        assert.deepEqual([other.code, other.reason, other.data],
+          ['RECIPE_DOM_FALLBACK_PENDING', 'walmart-search-sort-mismatch', undefined], sort + ' ' + reported);
+      }
+    }
+    assert.deepEqual(ids(await search({}, searchPage(undefined, list))), ['11', '12', '13', '14']);
 
     const nextArgs = { ...query, page: first.migrated.data.current_page + 1 };
     const next = await replayPair(recipe, legacyHandler.handler, nextArgs, null, origin,
@@ -5897,7 +5935,8 @@ test('Walmart search replays both pages on the selected storefront and retains r
     const bound = interpretRecipe(recipe, query, opts);
     assert.equal(bound.success, true);
     assert.equal(interpretRecipe(recipe, { ...nextArgs, sort: 'price_low' }, opts).spec.url,
-      origin + '/search?q=caf%C3%A9%20%26%20tea&page=2&sort=price_asc');
+      origin + '/search?q=caf%C3%A9%20%26%20tea&page=2&sort=price_low');
+    assert.equal(interpretRecipe(recipe, { ...query, sort: 'price_asc' }, opts).success, false);
     assert.equal(interpretRecipe(recipe, { query: '  ' }, opts).success, false);
     assert.equal(interpretRecipe({ ...recipe, endpoint: '/cart' }, query, opts).success, false);
     assert.equal(interpretRecipe(recipe, { ...query, store_id: '1234' }, opts).success, false);
