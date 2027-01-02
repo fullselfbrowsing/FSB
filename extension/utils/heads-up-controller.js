@@ -229,16 +229,22 @@
           let stored = null;
           try { stored = (await chromeApi.storage.session.get(KEY))[KEY]; } catch (_error) { /* starts empty */ }
           const entries = stored && stored.v === 1 && stored.tabs && typeof stored.tabs === 'object' ? stored.tabs : {};
+          const undone = [];
           for (const id of Object.keys(entries)) {
             const tabId = Number(id);
             if (!Number.isInteger(tabId) || tabs.has(tabId)) continue;
             // A start that was cut off by a restart is over: its text comes back.
             const st = Object.assign(blank(), entries[id]);
-            if (st.starting) st.draft = joinText(undoStart(st), st.draft);
+            if (st.starting) {
+              st.draft = joinText(undoStart(st), st.draft);
+              undone.push(tabId);
+            }
             tabs.set(tabId, st);
           }
           Promise.resolve(deps.restored && deps.restored()).then(() => { restored = true; });
           if (voice()) await voice().ready();   // a text box shows its mic from the start
+          // Their pages still show a task at work, in the tab's icon too.
+          for (const tabId of undone) push(tabId).catch(() => { /* no page there */ });
         })();
       }
       return loading;
@@ -298,8 +304,8 @@
       // A task that starts takes messages too. A coding agent's run takes none,
       // but a box with unsent text stays: the next keys would go to the page.
       const takesText = steerable || !!st.starting || (!!st.run && !!st.draft.trim());
-      // The mark on the tab while the user is on another one (content/tab-glow.js):
-      // whoever works here, then the answer of a task sent from the bar. An
+      // The mark on the tab (content/tab-glow.js): whoever works here, then, while
+      // the user is on another tab, the answer of a task sent from the bar. An
       // outside agent has none to show, and a stop gets no mark.
       const answered = !!st.result && st.result.tone !== 'stopped';
       return {

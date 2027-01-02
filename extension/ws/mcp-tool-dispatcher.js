@@ -5696,9 +5696,9 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
     const beforeState = captureState(wide === true);
     const root = resolveScope(targetSelector);
     const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now(), wide: wide === true };
-    // While the user is on another tab, FSB draws its mark into this tab's
-    // icon (content/tab-glow.js): a link of its own in the head that changes
-    // every beat, with the page's icon links set aside. The page did none of it.
+    // While an agent works here, FSB draws its mark into this tab's icon
+    // (content/tab-glow.js): a link of its own in the head that changes every
+    // beat, with the page's icon links set aside. The page did none of it.
     function isTabGlow(rec) {
       const attr = (el, name) => (el && typeof el.getAttribute === 'function' ? el.getAttribute(name) : null);
       const ours = (el) => attr(el, 'data-fsb-overlay') === 'tab-glow';

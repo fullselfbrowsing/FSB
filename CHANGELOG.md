@@ -13,6 +13,7 @@ The independently published `fsb-mcp-server` npm package keeps its own semver ch
 ### Changed
 
 - **The autopilot stays off FSB's own pages.** It could open the Control Panel in its tab. It could not click or type there, but it could put a file into the page. Now it neither opens nor switches to such a page, and no agent can upload a file there. Settings are changed with the settings tool and its rules, as before.
+- **The tab you are on flashes too while FSB works in it.** A tab's icon took turns with an orange one only while you were on another tab, and each tab kept its own time. Now the tab in front does the same, and all tabs FSB works in flash together. The mark for an answer still shows only on a tab you are not on. A page a task has passed through keeps its own icon in your history.
 
 ### Fixed
 

@@ -1142,8 +1142,13 @@ test('state survives a restart of the worker; a start it cut off gives the text 
   assert.deepStrictEqual([w.state().running, w.state().open], [false, 'ask']);
   w.session.data[KEY].tabs[TAB] = Object.assign({}, w.session.data[KEY].tabs[TAB], { run: null, starting: { id: 'i', task: 'cut off' }, draft: '' });
   w.hu = w.build();
+  w.pushes.length = 0;
   await w.hu.ready();
+  await tick();
   assert.deepStrictEqual([w.hu.at(TAB).draft, w.state().running], ['cut off', false]);
+  // Found in review: the page was not told, and its tab went on flashing as if somebody worked there.
+  const told = w.pushes.filter((entry) => entry.message.state).pop();
+  assert.deepStrictEqual(told && [told.tabId, told.message.state.running, told.message.state.glow], [TAB, false, null]);
 });
 
 test('a closed tab leaves nothing behind', async () => {

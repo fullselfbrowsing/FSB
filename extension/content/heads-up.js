@@ -336,7 +336,7 @@
   function apply(next) {
     const was = state;
     state = Object.assign({}, EMPTY, next);
-    // The tab's icon says so while the user is on another tab. A state drawn
+    // The tab's icon says so as well (tab-glow.js). A state drawn
     // again leaves it: mark() may have told it more since.
     if (next !== was) mark({ glow: state.glow, behind: state.behind, id: state.result ? state.result.id : '' });
     const pill = FSB.progressOverlay;
