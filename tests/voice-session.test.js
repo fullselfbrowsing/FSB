@@ -69,7 +69,7 @@ function rig(settings, over) {
         start: async (tabId, text, spoken) => { w.bar.push(['start', text, spoken.open]); if (w.hold) await w.hold; if (w.starts) w.working = text; return w.starts; },
         heard: async (tabId, words) => { w.bar.push(['heard', words]); return w.takes; },
         drop: async () => { w.bar.push(['drop']); w.working = null; },
-        say: async (tabId, text, options) => { w.bar.push(['say', text, options]); w.working = w.working || text; return true; },
+        say: async (tabId, text, options) => { w.bar.push(['say', text, options]); if (w.hold) await w.hold; if (w.starts) w.working = w.working || text; return w.starts; },
         stop: async () => { w.bar.push(['stop']); w.working = null; return true; }
       },
       ask: async (want) => { w.asks.push(want); const answer = await w.answers.shift(); return answer === undefined ? new Promise(() => {}) : { ok: answer !== null, text: answer || '' }; },
@@ -1032,6 +1032,7 @@ test('a browser that does not filter tabs by sound still tells which one plays',
 // Listening to one voice (setting voiceListenTo, decision 0088). The offscreen
 // document tells the voices apart (tests/voice-host.test.js and voice-lock.test.js).
 const Prints = require('../extension/utils/voice-print-store.js');
+const Sounds = require('./helpers/voice-lock-rig.js');
 const VOICE = Array.from({ length: 192 }, (_, i) => Math.fround(Math.cos(i) / 10));
 // The saved voice as a stand-in for its store, which tests/voice-print-store.test.js tests.
 function printStore({ tells = true, voice = VOICE, keeps = true } = {}) {
@@ -1166,13 +1167,101 @@ test('the microphone hears whether a task works, and what each sentence came to'
   await w.host('speech', { on: true, n: 3 });
   await w.host('final', { n: 3, text: '' });
   const id = w.voice.current().id;
-  assert.deepStrictEqual(w.sent('working'), [{ type: 'working', id, on: false }, { type: 'working', id, on: true }, { type: 'working', id, on: true }]);
+  // Sentence 1 begins, becomes a task, and then 2 and 3 begin.
+  assert.deepStrictEqual(w.sent('working'), [false, true, true, true].map((on) => ({ type: 'working', id, on })));
   assert.deepStrictEqual(w.sent('sorted'), [{ type: 'sorted', id, n: 1, ignored: false }, { type: 'sorted', id, n: 2, ignored: true }, { type: 'sorted', id, n: 3, ignored: true }]);
   const open = lockRig('');
   await open.on();
   await open.host('speech', { on: true, n: 1 });
   await open.end(1, 'Open the news', 'task');
   assert.deepStrictEqual([open.sent('working'), open.sent('sorted')], [[], []], 'and nothing where everybody is heard');
+});
+
+test('a command counts as a task at work before it is no longer being sorted, so a "stop" that began meanwhile is heard', async () => {
+  for (const [answer, became] of [['task', true], [null, true], ['ignore', false], ['stop', false], ['bye', false]]) {
+    const w = lockRig('starter');
+    await w.on();
+    await w.host('speech', { on: true, n: 1 });
+    const before = w.sent().length;
+    await w.end(1, 'Open the news', answer);
+    const told = w.sent().slice(before).filter(({ type }) => type !== 'cancel').map(({ type, on }) => [type, on]);
+    assert.deepStrictEqual(told, became ? [['working', true], ['sorted', undefined]] : [['sorted', undefined]], String(answer));
+  }
+});
+
+test('nor does it stop counting while the bar takes it', async () => {
+  const w = lockRig('starter');
+  await w.on();
+  let taken;
+  w.hold = new Promise((resolve) => { taken = resolve; });
+  w.starts = false;                  // no task comes of it in the end
+  const told = () => w.sent('working').map(({ on }) => on);
+  await w.host('speech', { on: true, n: 1 });
+  await w.end(1, 'Open the news', 'task');
+  assert.deepStrictEqual([w.bar.length, w.working, told()], [1, null, [false, true]]);
+  await w.host('speech', { on: true, n: 2 });
+  assert.deepStrictEqual(told(), [false, true, true], 'the bar shows no task yet');
+  taken();
+  await flush();
+  await w.host('speech', { on: false });
+  await w.host('speech', { on: true, n: 3 });
+  assert.deepStrictEqual(told(), [false, true, true, false], 'and then nothing works');
+});
+
+// The microphone page itself (offscreen/voice-host.js) at the other end of the port, which hears voices made of numbers.
+async function joined(to) {
+  const sorts = [];
+  const w = lockRig(to, {}, {}, { ask: ({ text }) => new Promise((resolve) => { sorts.push({ text, as: async (what) => { resolve({ ok: true, text: what }); await pump(); } }); }) });
+  const h = Sounds.createRig();
+  h.sorts = () => {};                // the session does
+  h.says = (clip) => (Sounds.msOf(clip, 1) > 0 ? 'Stop.' : 'Open news');
+  let [heard, said] = [0, 0];
+  async function pump() {
+    await flush();
+    while (heard < w.sent().length || said < h.sent.length) {
+      for (const message of w.sent().slice(heard)) {
+        heard += 1;
+        if (message.type === 'start') Object.assign(h, { id: message.id, mode: message.mode, to: message.lock.to });
+        h.host.handle(message.lock && message.lock.print ? { ...message, lock: { to, print: Sounds.SAVED } } : message);
+      }
+      await flush();
+      for (const { type, id, ...detail } of h.sent.slice(said)) { said += 1; await w.host(type, detail); }
+    }
+  }
+  const play = async (sound, ms) => { for (let at = 0; at < ms; at += Sounds.FRAME_MS) { await h.play(sound, Sounds.FRAME_MS); await pump(); } };
+  const talk = async (person, ms) => { for (let at = 0; at < ms; at += 500) { await play(person, 400); await play(Sounds.ROOM, 100); } };
+  await w.press();
+  await pump();
+  return { w, h, sorts, play, talk };
+}
+
+test('anybody\'s "stop" ends the task that the command before it became while it was spoken', async () => {
+  const { VOICE: USER, STRANGER, ROOM } = Sounds;
+  for (const to of ['starter', 'me']) {
+    for (const what of ['task', 'ignore']) {
+      const { w, h, sorts, play, talk } = await joined(to);
+      await talk(USER, 3000);        // whoever starts is known from here on
+      await play(ROOM, 900);
+      await sorts.shift().as('task');
+      w.working = null;              // and that task is over
+      w.bar.length = 0;
+      await talk(USER, 1000);
+      await play(ROOM, 900);
+      const sent = h.done.length;
+      await play(STRANGER, 400);
+      assert.deepStrictEqual([h.finals().length, sorts.length, h.speech.on], [2, 1, true], 'the command is being sorted, and somebody speaks');
+      await sorts.shift().as(what);
+      await play(ROOM, 900);
+      const { sound, stopOnly } = h.finals()[2];
+      if (what === 'ignore') {
+        assert.deepStrictEqual([sound.lock, h.done.length, sorts.length, w.bar], ['other', sent, 0, []], `${to}: with nothing to stop it is not sent`);
+        continue;
+      }
+      assert.deepStrictEqual([sound.lock, stopOnly, h.done.length], ['short', true, sent + 1], to);
+      await sorts.shift().as('stop');
+      assert.deepStrictEqual([w.bar.map(([done]) => done), w.working], [['say', 'stop'], null], to);
+    }
+  }
 });
 
 test('what may be anybody\'s can stop the task, and do nothing else', async () => {

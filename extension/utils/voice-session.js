@@ -152,6 +152,7 @@
     let early = null;          // the task that began on its first words: { n, text, given, on, tail }
     let sorting = Promise.resolve();   // the finished sentences, in order
     let unsorted = 0;
+    let begins = false;        // the sentence at hand was sorted as a task, and the bar may not show it yet
     let closedIn = null;       // the tab whose pill says that the microphone was closed
     let unlockedIn = null;     // the tab whose pill says that voices could not be told apart, as { tabId }
 
@@ -689,6 +690,11 @@
 
     const busy = (s) => bar.work(s.tabId).running;
 
+    // Tells the microphone page whether there is something a short "stop" could end.
+    function tellWork(s) {
+      if (session === s && locks(s)) tell({ type: 'working', id: s.id, on: begins || busy(s) });
+    }
+
     // Speech from a video must not become a task. A browser that does not
     // filter by sound gives every tab of the window, with what it knows of each.
     async function playing(tabId) {
@@ -761,6 +767,7 @@
         .catch((error) => warn('A spoken sentence was not sorted', error))
         .then(() => {
           unsorted -= 1;
+          begins = false;
           if (waiting && waiting.n === n) waiting = null;
           if (session !== s) return;
           bar.said(s.tabId, (speaking || waiting || { text: '' }).text);
@@ -774,10 +781,16 @@
       const working = !on && busy(s);
       const { what, note, by } = message.stopOnly ? await stopOr(s, words, working) : await sort(s, words, working);
       const cut = message.n <= s.cut;      // the user pressed Stop meanwhile
+      const ends = what === 'ignore' || what === 'stop' || what === 'bye';
+      // Before the page hears that it is sorted: a "stop" that began meanwhile is judged by what it knows then.
+      if (!cut && !ends) {
+        begins = true;
+        tellWork(s);
+      }
       record(s, message, cut ? 'cut' : what, cut ? 'rule' : by);
       if (cut) return;
       const mode = session === s;          // it may have ended while this was sorted
-      if (what === 'ignore' || what === 'stop' || what === 'bye') {
+      if (ends) {
         if (on) await bar.drop(s.tabId);
         else if (what === 'stop' && working) await bar.stop(s.tabId);
         if (what === 'bye' && mode) {
@@ -905,7 +918,7 @@
         case 'speech':
           if (message.on === true && message.n && s.mode === 'continuous') {
             s.n = message.n;
-            if (locks(s)) tell({ type: 'working', id: s.id, on: busy(s) });
+            tellWork(s);
           }
           hears(s, message.on === true && message.unknown !== true);
           save();

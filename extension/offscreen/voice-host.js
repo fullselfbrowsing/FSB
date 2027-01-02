@@ -30,7 +30,7 @@
  *                    lock { id, to, print }    whom the user wants heard now
  *                    everyone { id }           everybody is heard until this session ends
  *                    sorted { id, n, ignored } what sentence n came to
- *                    working { id, on }        whether a task works
+ *                    working { id, on }        whether a task works, or is about to
  *                    learn { id }              hears the user read, to save their voice; cancel ends it
  *   to the worker, each with the session's id:
  *     asking                        the microphone's owner asks the user first (macOS, in Safari)
