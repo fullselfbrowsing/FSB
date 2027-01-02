@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "homedepot.search_products",
+  "origin": "https://www.homedepot.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "keyword": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search keyword"
+      },
+      "store_id": {
+        "type": "string",
+        "description": "Store ID for local pricing and availability"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "keyword"
+    ]
+  },
+  "pageRead": {
+    "namespace": "homedepot",
+    "action": "search_products"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "clickup.get_space",
+  "origin": "https://app.clickup.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "space_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Space ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "space_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "clickup",
+    "action": "get_space"
+  }
+}

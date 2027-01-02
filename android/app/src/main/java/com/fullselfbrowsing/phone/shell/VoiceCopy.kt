@@ -10,9 +10,11 @@ import com.fullselfbrowsing.phone.autopilot.VoiceFace.Line
 internal object VoiceCopy {
     val SHOW_STOP: String get() = words(R.string.voice_show_stop)
     val FOLD: String get() = words(R.string.voice_fold)
+    val EVERYONE: String get() = words(R.string.voice_everyone)
 
     fun of(line: Line): String = when (line) {
         Line.Listening -> words(R.string.voice_listening)
+        Line.Unlocked -> words(R.string.voice_unlocked)
         Line.Silenced -> words(R.string.voice_silenced)
         is Line.Said -> words(R.string.voice_said, line.text)
         Line.Thinking -> words(R.string.voice_thinking)
@@ -57,7 +59,6 @@ internal object VoiceCopy {
             Ending.PROVIDER, "timeout", "network", "unavailable" -> R.string.voice_why_provider
             Ending.PHONE -> R.string.voice_why_phone
             FsbTrial.SPENT -> R.string.voice_why_trial_spent
-            FsbTrial.EXPIRED -> R.string.voice_why_trial_expired
             FsbTrial.PAUSED -> R.string.voice_why_trial_paused
             FsbTrial.NEW_LIMIT -> R.string.voice_why_trial_limit
             FsbTrial.UNAVAILABLE -> R.string.voice_why_trial_unavailable

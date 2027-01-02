@@ -294,6 +294,7 @@ function initializeDashboard() {
   
   // Cache DOM elements
   cacheElements();
+  initializeYourVoice();
 
   // What the build has. Enterprise mode comes and goes: followEnterpriseMode().
   const platformCaps = globalThis.FsbPlatform?.built;
@@ -310,6 +311,9 @@ function initializeDashboard() {
   }
   // An older MCP server's card fill is approved here, whichever way tasks run.
   initializeCardApproval();
+  // With or without the autopilot: a setting this browser has no use for.
+  if (platformCaps?.cdp === false) configureWithoutBackgroundRendering();
+  if (globalThis.FsbPlatform?.id === 'safari') configureWithoutExtensionsPage();
   
   // Initialize analytics
   analytics = new FSBAnalytics();
@@ -487,6 +491,7 @@ function followEnterpriseMode() {
       if (held && document.getElementById('api-config')?.classList.contains('active')) switchSection('dashboard');
     }
     showWhoLocked(held, state.managed);
+    globalThis.fsbYourVoice?.locked();
     if (!held && heldProviderLoad) heldProviderLoad();
   });
 }
@@ -516,6 +521,21 @@ function configureWithoutAgents() {
   document.querySelector('#modelProvider optgroup')?.remove();
   const kinds = document.querySelector('[data-i18n="panel_e69daa3849"]');
   if (kinds) kinds.hidden = true;
+}
+
+// Keeping a tab drawing behind another takes the debugger
+// (utils/visibility-lease.js). Without one nothing reads the switch, so its
+// card goes. Taken out and not hidden: options.css lays the cards of a group
+// out as grids, which beats the hidden attribute.
+function configureWithoutBackgroundRendering() {
+  document.getElementById('fsbBackgroundTabsSettings')?.remove();
+}
+
+// Safari has no chrome://extensions, so the Language card's line about it goes,
+// and the list no longer names it as its description.
+function configureWithoutExtensionsPage() {
+  document.getElementById('fsbLocaleNote')?.remove();
+  document.getElementById('fsbUiLocaleSelect')?.removeAttribute('aria-describedby');
 }
 
 // Safari has no search API to ask which engine is the user's
@@ -720,6 +740,37 @@ function initializeVoiceInputSettings() {
     onError: (message) => showToast(message, 'error')
   });
   void voiceInputSettingsController.init();
+}
+
+// Whom voice input listens to, and the page Your voice (your-voice.js). In
+// Safari nothing tells voices apart, so neither is there.
+function initializeYourVoice() {
+  const { FSBYourVoice: module, FsbVoicePrints: prints, FsbPlatform: platform } = globalThis;
+  if (!module || !prints || platform?.built?.micHost === 'native') {
+    hiddenSections.add('your-voice');
+    document.getElementById('your-voice')?.remove();
+    document.getElementById('voiceWho')?.remove();
+    return;
+  }
+  const yourVoice = new module.YourVoiceController({
+    prints,
+    // A build without the autopilot has no voice input either.
+    tells: async () => platform?.built?.builtInAI !== false && await prints.tells(),
+    held: () => globalThis.FsbPlatform?.held === true,
+    connect: () => chrome.runtime.connect({ name: module.PORT }),
+    hears: fsbHearsOnlyMe,
+    hearsBy: fsbHearsOnlyMeBy(),
+    show: (section) => switchSection(section),
+    askForMicrophone: () => voiceInputSettingsController?.openPermissionPage(),
+    write: (node, key, english, subs) => { fsbUiLocale.fill(node, key, english, subs); },
+    stored: (keys) => chrome.storage.local.get(keys),
+    onStored: (listener) => { chrome.storage.onChanged.addListener(listener); },
+    document
+  });
+  globalThis.fsbYourVoice = yourVoice;
+  void yourVoice.init();
+  // How much of a voice is learnt is a number in the page's language.
+  globalThis.fsbUiLocale?.onChange?.(() => yourVoice.render());
 }
 
 function getProviderPanelHelper() {
@@ -1391,7 +1442,7 @@ function setupEventListeners() {
       } else if (area === 'local' && changes && changes.fsbTriggerCap) {
         scheduleRefreshActiveTriggerCount();
       } else if (area === 'local' && changes
-          && (changes.fsbConsentPolicies || changes.fsbAuditLog)) {
+          && (changes.fsbConsentPolicies || changes.fsbAuditLog || changes.fsbCapabilityObservation)) {
         // Phase 30 (GOV-07): re-render the Consent & Audit section when the
         // consent envelope or the audit ring changes (e.g. the gate appended an
         // outcome, or another control-panel tab edited a policy). Debounced.
@@ -1436,6 +1487,18 @@ function setupEventListeners() {
     // Per-origin elevated mutating opt-in (delegated change).
     elements.consentOriginList.addEventListener('change', (e) => {
       const input = e.target;
+      if (input?.classList.contains('consent-observation-input')) {
+        const origin = input.closest('.consent-origin-row')?.dataset.origin;
+        if (!origin) return;
+        input.disabled = true;
+        chrome.runtime.sendMessage({ action: 'setCapabilityObservation', origin, enabled: input.checked })
+          .catch(() => null)
+          .finally(() => {
+            input.disabled = false;
+            scheduleRenderConsentAudit();
+          });
+        return;
+      }
       if (!input || !input.classList || !input.classList.contains('consent-mutating-input')) return;
       const row = input.closest('.consent-origin-row');
       const origin = row && row.dataset ? row.dataset.origin : '';
@@ -1977,6 +2040,7 @@ function buildFsbSelectItem(o, pick) {
   li.setAttribute('data-value', o.value);
   if (o.disabled) li.classList.add('is-disabled');
   if (o.selected) li.classList.add('is-selected');
+  li.setAttribute('aria-selected', String(o.selected));
   li.addEventListener('click', () => { if (o.disabled) return; pick(o.value); });
   return li;
 }
@@ -1988,14 +2052,14 @@ function setFsbSelectCardOpen(wrap, open) {
 
 function closeFsbSelect(wrap) {
   const menu = wrap.querySelector('.fsb-select__menu'); if (menu) menu.hidden = true;
-  const btn = wrap.querySelector('.fsb-select__btn'); if (btn) btn.classList.remove('is-open');
+  const btn = wrap.querySelector('.fsb-select__btn'); if (btn) { btn.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false'); }
   const chev = wrap.querySelector('.fsb-select__chev');
   if (chev) { chev.classList.add('fa-chevron-down'); chev.classList.remove('fa-chevron-up'); }
   setFsbSelectCardOpen(wrap, false);
 }
 
 function initFsbSelects() {
-  document.querySelectorAll('.form-select, .chart-select').forEach((sel) => {
+  document.querySelectorAll('.form-select, .chart-select').forEach((sel, index) => {
     if (sel.getAttribute('data-enh') === '1'
         || sel.classList.contains('model-combobox__native')) return;
     sel.setAttribute('data-enh', '1');
@@ -2008,6 +2072,7 @@ function initFsbSelects() {
     btn.type = 'button';
     btn.className = 'fsb-select__btn';
     btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
     const lbl = document.createElement('span');
     lbl.className = 'fsb-select__label';
     const chev = document.createElement('i');
@@ -2017,19 +2082,54 @@ function initFsbSelects() {
     const menu = document.createElement('ul');
     menu.className = 'fsb-select__menu';
     menu.setAttribute('role', 'listbox');
+    menu.setAttribute('tabindex', '-1');
     menu.hidden = true;
+
+    // The native select is out of sight, so its label and its description go to the button.
+    const id = sel.id || 'fsbSelect' + index;
+    menu.id = id + 'Menu';
+    const label = sel.id ? document.querySelector('label[for="' + sel.id + '"]') : null;
+    if (label) {
+      label.id = label.id || id + 'Label';
+      lbl.id = id + 'Value';
+      btn.setAttribute('aria-labelledby', label.id + ' ' + lbl.id);
+      menu.setAttribute('aria-labelledby', label.id);
+    }
+    if (sel.getAttribute('aria-describedby')) btn.setAttribute('aria-describedby', sel.getAttribute('aria-describedby'));
 
     function setOpen(open) {
       menu.hidden = !open;
       btn.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
       chev.classList.toggle('fa-chevron-up', open);
       chev.classList.toggle('fa-chevron-down', !open);
       setFsbSelectCardOpen(wrap, open);
     }
+    // The option the arrow keys are on while the menu is open, and has the focus.
+    let at = 0;
+    function point(to, step) {
+      const items = Array.prototype.slice.call(menu.children);
+      while (items[to] && items[to].classList.contains('is-disabled')) to += step;
+      if (!items[to]) return;
+      at = to;
+      items.forEach((li, i) => { li.classList.toggle('is-active', i === to); });
+      menu.setAttribute('aria-activedescendant', items[to].id);
+      if (typeof items[to].scrollIntoView === 'function') items[to].scrollIntoView({ block: 'nearest' });
+    }
+    function enterMenu() {
+      point(Math.max(0, Array.prototype.findIndex.call(menu.children, (li) => li.classList.contains('is-selected'))), 1);
+      menu.focus();
+    }
+    function closeMenu() {
+      setOpen(false);
+      btn.focus();
+    }
     function sync() {
       const v = sel.value;
       Array.prototype.slice.call(menu.children).forEach((li) => {
-        li.classList.toggle('is-selected', li.getAttribute('data-value') === v);
+        const selected = li.getAttribute('data-value') === v;
+        li.classList.toggle('is-selected', selected);
+        li.setAttribute('aria-selected', String(selected));
       });
       const sl = menu.querySelector('.is-selected');
       if (sl) lbl.textContent = sl.textContent;
@@ -2041,7 +2141,7 @@ function initFsbSelects() {
     function pick(val) {
       sel.value = val;
       sync();
-      setOpen(false);
+      closeMenu();
       sel.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
@@ -2049,7 +2149,7 @@ function initFsbSelects() {
       menu.textContent = '';
       lbl.textContent = '';
       Array.prototype.slice.call(sel.options).forEach((o) => {
-        menu.appendChild(buildFsbSelectItem(o, pick));
+        menu.appendChild(buildFsbSelectItem(o, pick)).id = menu.id + menu.children.length;
         if (o.selected) lbl.textContent = o.textContent;
       });
       if (!lbl.textContent && sel.options[0]) lbl.textContent = sel.options[0].textContent;
@@ -2071,10 +2171,24 @@ function initFsbSelects() {
         if (w !== wrap) closeFsbSelect(w);
       });
       setOpen(willOpen);
+      if (willOpen) enterMenu();
     });
     btn.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); }
-      else if (e.key === 'Escape') { setOpen(false); }
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); enterMenu(); }
+      else if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); setOpen(false); }
+    });
+    menu.addEventListener('keydown', (e) => {
+      const last = menu.children.length - 1;
+      if (e.key === 'Tab') { closeMenu(); return; }   // and on from the button
+      if (e.key === 'ArrowDown') point(at + 1, 1);
+      else if (e.key === 'ArrowUp') point(at - 1, -1);
+      else if (e.key === 'Home') point(0, 1);
+      else if (e.key === 'End') point(last, -1);
+      // It closes the list and nothing else: further up it discards what is not saved.
+      else if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); }
+      else if (e.key === 'Enter' || e.key === ' ') menu.children[at]?.click();
+      else return;
+      e.preventDefault();
     });
     sel.addEventListener('change', sync);
   });
@@ -2133,9 +2247,10 @@ function normalizeSectionId(sectionId) {
 function switchSection(sectionId) {
   sectionId = normalizeSectionId(sectionId);
 
-  // Update navigation
+  // Update navigation. Your voice is a page of Advanced Settings.
+  const navSection = sectionId === 'your-voice' ? 'advanced' : sectionId;
   elements.navItems.forEach(item => {
-    item.classList.toggle('active', item.dataset.section === sectionId);
+    item.classList.toggle('active', item.dataset.section === navSection);
   });
   
   // Update content sections. Consent & Audit is merged under Advanced Settings:
@@ -2176,6 +2291,7 @@ function switchSection(sectionId) {
 
   // Update URL hash without scrolling
   history.replaceState(null, null, `#${sectionId}`);
+  globalThis.fsbYourVoice?.entered(sectionId);
 }
 
 function initializeSections() {
@@ -2184,6 +2300,11 @@ function initializeSections() {
   if (hash && document.getElementById(hash)) {
     switchSection(hash);
   }
+  // A card of the bar that names a section leads to a panel that is open already.
+  window.addEventListener('hashchange', () => {
+    const section = normalizeSectionId(window.location.hash.slice(1));
+    if (document.getElementById(section)?.classList.contains('content-section')) switchSection(section);
+  });
 }
 
 // Update model options based on provider
@@ -2288,7 +2409,7 @@ const FSB_TRIAL_ASK_EVERY_MS = 60 * 1000;
 let fsbTrialAskedAt = 0;
 let fsbTrialAsking = null;
 
-// The language the page is shown in, for percentages and dates.
+// The language the page is shown in, for percentages.
 function fsbTrialLanguage() {
   return (document.documentElement && document.documentElement.lang) || 'en';
 }
@@ -2302,37 +2423,16 @@ function fsbTrialPercent(view) {
   }
 }
 
-function fsbTrialDate(ms) {
-  const date = new Date(ms);
-  try {
-    return new Intl.DateTimeFormat(fsbTrialLanguage(), { dateStyle: 'medium' }).format(date);
-  } catch (_error) {
-    return date.toISOString().slice(0, 10);
-  }
-}
-
-// "24 days", with the word the page's language uses for that number.
-function fsbTrialDays(count) {
-  try {
-    return new Intl.NumberFormat(fsbTrialLanguage(), { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(count);
-  } catch (_error) {
-    return new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(count);
-  }
-}
-
 // The sentence for how the trial stands, as a catalog template and its values.
 function fsbTrialLine(view) {
   if (view.phase === 'over') {
-    return {
-      english: view.reason === 'trial_expired'
-        ? 'Your Complimentary Credits have expired. Choose another provider above and add your own API key to keep going.'
-        : 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.'
-    };
+    return { english: 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.' };
   }
   if (view.phase === 'paused') {
+    // What is left stays: a pause takes nothing of it. No line says when the pause ends.
     return {
-      english: 'Complimentary Credits are paused until $DATE$: FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.',
-      subs: { date: fsbTrialDate(view.until) }
+      english: '$LEFT$ left. Complimentary Credits are temporarily paused. To keep going now, choose another provider above and add your own API key.',
+      subs: { left: fsbTrialPercent(view) }
     };
   }
   if (view.phase === 'limit') {
@@ -2341,22 +2441,7 @@ function fsbTrialLine(view) {
   if (view.phase === 'unavailable') {
     return { english: 'Complimentary Credits are not available right now. Try again later, or choose another provider above and add your own API key.' };
   }
-  if (view.phase === 'active' && view.endsAt !== null) {
-    return { english: '$LEFT$ and $DAYS$ left, until $DATE$.', subs: { ...fsbTrialLeft(view), days: fsbTrialDays(view.daysLeft) } };
-  }
-  // Not begun: all of its days are left, and none of them has started.
-  return {
-    english: '$LEFT$ and $DAYS$ left. Your credits start the first time you use them.',
-    subs: { left: fsbTrialPercent(view), days: fsbTrialDays(view.days) }
-  };
-}
-
-// What a trial that has begun has left, and until when.
-function fsbTrialLeft(view) {
-  return {
-    left: fsbTrialPercent(view),
-    date: fsbTrialDate(view.endsAt)
-  };
+  return { english: '$LEFT$ left.', subs: { left: fsbTrialPercent(view) } };
 }
 
 async function readFsbTrialView() {
@@ -2376,7 +2461,7 @@ async function renderFsbTrial() {
   const status = document.getElementById('fsbTrialStatus');
   if (!globalThis.FsbTrial || !terms || !status) return null;
   const view = await readFsbTrialView();
-  fsbUiSet(terms, 'Complimentary Credits have limited usage and expire within $DAYS$ days.', { days: String(view.days) });
+  fsbUiSet(terms, 'Complimentary Credits have limited usage. Once they are used up, add your own API key to keep going.');
   const line = fsbTrialLine(view);
   fsbUiSet(status, line.english, line.subs);
   status.dataset.phase = view.phase;
@@ -3150,6 +3235,28 @@ async function fsbTrialForVoice() {
   return first && first.engine === models.TRIAL ? view : null;
 }
 
+// What is stored that decides whether "Only me" hears the user.
+function fsbHearsOnlyMeBy() {
+  const { FsbVoiceModels: models, FsbTrial: trial } = globalThis;
+  return ['sttProvider', 'voiceContinuous', models.STORAGE_KEY, trial.KEYS.state, ...Object.values(models.KEY_FIELDS)];
+}
+
+// Whether "Only me" has an engine that hands FSB the sound, for continuous mode
+// or for dictation. The worker asks the same of a press (utils/voice-session.js).
+async function fsbHearsOnlyMe() {
+  const { FsbVoiceModels: models, FsbTrial: trial } = globalThis;
+  const stored = await chrome.storage.local.get(fsbHearsOnlyMeBy());
+  const now = Date.now();
+  const has = {
+    provider: stored.sttProvider, state: stored[models.STORAGE_KEY], now, voiceOn: true,
+    keys: Object.fromEntries(models.SERVICES.map((service) => [service, stored[models.KEY_FIELDS[service]]])),
+    trial: trial.usable(stored[trial.KEYS.state], now)
+  };
+  const talk = stored.voiceContinuous === true ? models.continuous(has) : { ok: false };
+  // A key nobody has checked yet is checked by the press itself.
+  return talk.ok || talk.reason === 'unchecked' || models.routeForLock(has).length > 0;
+}
+
 // What the free trial has left, shown only while it does the mic's work. The
 // numbers come from FSB's server, as last stored.
 async function renderSttQuota() {
@@ -3165,11 +3272,7 @@ async function renderSttQuota() {
     line.hidden = true;
     return;
   }
-  if (view.phase === 'active' && view.endsAt !== null) {
-    fsbUiSet(line, 'The mic uses your Complimentary Credits now: $LEFT$ left, until $DATE$.', fsbTrialLeft(view));
-  } else {
-    fsbUiSet(line, 'The mic uses your Complimentary Credits now. They start the first time you use them.');
-  }
+  fsbUiSet(line, 'The mic uses your Complimentary Credits now: $LEFT$ left.', { left: fsbTrialPercent(view) });
   line.hidden = false;
 }
 
@@ -3929,12 +4032,15 @@ function renderConsentAudit() {
         .then((result) => (result && Array.isArray(result.entries)) ? result.entries : [])
         .catch(() => [])
     : Promise.resolve([]);
+  const observationP = chrome.runtime.sendMessage({ action: 'getCapabilityObservationSettings' })
+    .then(response => response?.success && Array.isArray(response.origins) ? response.origins : [])
+    .catch(() => []);
 
-  Promise.all([envelopeP, originsP, entriesP])
-    .then(([envelope, auditOrigins, entries]) => {
+  Promise.all([envelopeP, originsP, entriesP, observationP])
+    .then(([envelope, auditOrigins, entries, observations]) => {
       // ---- Per-origin consent list (merged from policies + audit-seen origins) ----
       if (envelope) {
-        renderConsentOriginList(envelope, auditOrigins);
+        renderConsentOriginList(envelope, auditOrigins, observations);
         renderDefaultModeToggle(envelope.defaultMode);
       }
       // ---- Audit log table ----
@@ -3947,7 +4053,7 @@ function renderConsentAudit() {
 
 // Paint the per-origin rows from the consent envelope. Applies
 // FsbServiceDenylist.classify(origin) for the Sensitive/Blocked friction.
-function renderConsentOriginList(envelope, auditOrigins) {
+function renderConsentOriginList(envelope, auditOrigins, observations) {
   const list = elements.consentOriginList;
   const tmpl = elements.consentOriginRowTemplate;
   if (!list || !tmpl || !tmpl.content) return;
@@ -3963,6 +4069,11 @@ function renderConsentOriginList(envelope, auditOrigins) {
   (Array.isArray(auditOrigins) ? auditOrigins : []).forEach((o) => {
     if (typeof o === 'string' && o) originSet[o] = true;
   });
+  const observationByOrigin = new Map((observations || []).map(entry => [entry.origin, entry]));
+  // A row says that FSB acted on the site. A site that could only be observed gets
+  // none. One with observation on keeps its row after the audit log is cleared, so
+  // that it can be switched off.
+  observationByOrigin.forEach((entry, origin) => { if (entry.enabled) originSet[origin] = true; });
   const origins = Object.keys(originSet);
 
   // Clear previously-rendered rows (keep the empty-state node).
@@ -4022,6 +4133,18 @@ function renderConsentOriginList(envelope, auditOrigins) {
       // Mutating is meaningless when mode == Off; disabled then. Always disabled
       // for a denylisted origin.
       mutInput.disabled = classified.denied || mode === 'off';
+    }
+    const observation = observationByOrigin.get(origin);
+    if (observation) {
+      const observationToggle = row.querySelector('.consent-observation-toggle');
+      const observationInput = row.querySelector('.consent-observation-input');
+      if (observationToggle && observationInput) {
+        observationToggle.hidden = false;
+        observationInput.checked = observation.enabled;
+        observationInput.disabled = !observation.enabled && mode !== 'auto';
+        const stale = row.querySelector('.consent-observation-stale');
+        if (stale) stale.hidden = !observation.stale;
+      }
     }
 
     const hint = row.querySelector('.consent-origin-hint');

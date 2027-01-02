@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.get_env_var",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "string"
+      },
+      "key": {
+        "type": "string"
+      },
+      "site_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "account_id",
+      "key"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "netlify",
+    "action": "get_env_var"
+  }
+}

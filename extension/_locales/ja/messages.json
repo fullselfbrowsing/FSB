@@ -207,18 +207,137 @@
     "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、無料クレジットが残っている間はそれを使い、その後はブラウザの音声認識を使います。"
   },
   "panel_voice_trial_active": {
-    "message": "現在マイクは無料クレジットを使っています。残り $LEFT$、$DATE$ まで。",
+    "message": "現在マイクは無料クレジットを使っています。残り $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
   },
-  "panel_voice_trial_new": {
-    "message": "現在マイクは無料クレジットを使っています。有効期間は最初に使ったときから始まります。"
+  "panel_listen_to": {
+    "message": "聞き取る相手"
+  },
+  "panel_listen_everyone": {
+    "message": "全員"
+  },
+  "panel_listen_starter": {
+    "message": "最初に話した人"
+  },
+  "panel_listen_me": {
+    "message": "自分だけ"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB は最初に話した人の声を、このパソコンの中だけで、音声がオフになるまで覚えます。覚えた後は、区別できる場合、ほかの声を無視します。ブラウザの音声認識では、声を区別できません。短い言葉でのタスクの停止は、これまでどおり誰でもできます。"
+  },
+  "panel_listen_me_note": {
+    "message": "FSB は、保存したあなたの声だけを聞きます。ほかの人は無視し、ときどきあなたの声も聞き逃します。その場合はもう一度話してください。これはフィルターで、鍵ではありません。ときどきほかの人の声や、あなたの声の録音が通ることがあります。また、このパソコンを使う人なら誰でも、ここでオフにできます。短い言葉でのタスクの停止は、これまでどおり誰でもできます。"
+  },
+  "panel_listen_me_no_model": {
+    "message": "このバージョンの FSB は声を区別できないため、誰の声も聞きません。音声を使うには「全員」を選んでください。"
+  },
+  "panel_your_voice": {
+    "message": "あなたの声"
+  },
+  "panel_voice_saved": {
+    "message": "保存済み"
+  },
+  "panel_voice_not_saved": {
+    "message": "未保存"
+  },
+  "panel_voice_what": {
+    "message": "いくつかの文を声に出して読むと、FSB があなたの声を覚えます。保存するのは、ほかの人の声と区別するための特徴だけです。このパソコンに暗号化して保存し、録音は残しません。読んだ内容が送信されたり実行されたりすることはありません。"
+  },
+  "panel_voice_how": {
+    "message": "静かな部屋で一人になり、いつもどおりにパソコンの前に座ってください。"
+  },
+  "panel_voice_record": {
+    "message": "自分の声を録音"
+  },
+  "panel_voice_record_again": {
+    "message": "もう一度録音"
+  },
+  "panel_voice_delete": {
+    "message": "自分の声を削除"
+  },
+  "panel_voice_starting": {
+    "message": "マイクをオンにしています…"
+  },
+  "panel_voice_read": {
+    "message": "声に出して読んでください"
+  },
+  "panel_voice_say_1": {
+    "message": "時計を開いて、タイマーを二十分にセットして。"
+  },
+  "panel_voice_say_2": {
+    "message": "木曜の夜に行ける、駅の近くの静かなカフェを探して。"
+  },
+  "panel_voice_say_3": {
+    "message": "兄から届いた最後のメッセージを読んで。"
+  },
+  "panel_voice_say_4": {
+    "message": "今、空港まで車でどのくらいかかる？"
+  },
+  "panel_voice_say_5": {
+    "message": "次の曲を再生して、音量を少し下げて。"
+  },
+  "panel_voice_say_6": {
+    "message": "短いメモを書いて。牛乳とパンとオレンジを七個買う。"
+  },
+  "panel_voice_say_7": {
+    "message": "明日の朝の天気はどう？"
+  },
+  "panel_voice_say_8": {
+    "message": "最初のページに戻って、もっと安いものを探して。"
+  },
+  "panel_voice_read_more": {
+    "message": "いつもの速さで話してください。最後まで読んでもバーがいっぱいにならない場合は、最初からもう一度読んでください。"
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$完了",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB があなたの声を覚えました。これからはあなたの声だけを聞きます。"
+  },
+  "panel_voice_deleted": {
+    "message": "あなたの声を削除しました。FSB は今、全員の声を聞きます。"
+  },
+  "panel_voice_failed": {
+    "message": "うまくいきませんでした。もっと静かな部屋で、一人でもう一度お試しください。"
+  },
+  "panel_voice_not_kept": {
+    "message": "このブラウザに声を保存できませんでした。もう一度お試しください。"
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB は保存した声を読み取れません。もう一度録音してください。"
+  },
+  "panel_voice_needs_mic": {
+    "message": "これには FSB がマイクを使う必要があります。FSB が開いたタブで許可してから、声を録音してください。"
+  },
+  "panel_voice_mic_lost": {
+    "message": "マイクの接続が切れました。接続し直してから、もう一度お試しください。"
+  },
+  "panel_voice_broken": {
+    "message": "FSB は声を区別する機能を起動できませんでした。もう一度試すか、ブラウザを再起動してください。"
+  },
+  "panel_voice_held": {
+    "message": "エンタープライズモードがオンのため、FSB は声を録音できません。"
+  },
+  "lang_voice_unlocked": {
+    "message": "声を区別できません"
+  },
+  "lang_voice_everyone": {
+    "message": "全員の声を聞く"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "「自分だけ」では、FSB があなたの声を聞くために、自分のキーか無料クレジットが必要です。ブラウザの音声認識では、声を区別できません。"
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB はあなたの声を確認できないため、誰の声も聞きません。声を録音してください。"
   },
   "panel_1a5481a21d": {
     "message": "自分のキー（OpenRouter または OpenAI）"
@@ -230,12 +349,7 @@
     "message": "無料クレジット"
   },
   "panel_trial_terms": {
-    "message": "無料クレジットの利用量には上限があり、$DAYS$ 日以内に期限が切れます。",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "無料クレジットの利用量には上限があります。使い切った後も続けるには、自分の API キーを追加してください。"
   },
   "panel_trial_meter": {
     "message": "無料クレジットの残り"
@@ -243,41 +357,21 @@
   "panel_trial_data": {
     "message": "無料クレジットでは、あなたの指示、タスクに必要なページの内容、音声の録音が FSB のサーバーを経由して OpenRouter に送られます。FSB はそのいずれも保存せず、クレジットの利用量だけを記録します。自分のキーを使う場合は、ブラウザからプロバイダーへ直接送られます。"
   },
-  "panel_trial_new": {
-    "message": "残り $LEFT$、あと $DAYS$。有効期間は最初に使ったときから始まります。",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "残り $LEFT$、あと $DAYS$（$DATE$ まで）。",
+    "message": "残り $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "無料クレジットを使い切りました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
   },
-  "panel_trial_expired": {
-    "message": "無料クレジットの有効期限が切れました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
-  },
   "panel_trial_paused": {
-    "message": "無料クレジットは $DATE$ まで一時停止しています。今月 FSB が提供できる分をすべて配り終えました。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
+    "message": "残り $LEFT$。無料クレジットは一時的に停止しています。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +1059,14 @@
   "panel_6e133ee86d": {
     "message": "新しいサイトの既定"
   },
-  "panel_9693a6dbf3": {
-    "message": "金融と政府のサービスは、この設定に関係なく常にブロックされます。出荷時は自動です。オフにすると厳密なオプトインに戻ります。"
+  "panel_a4a0956a58": {
+    "message": "FSB が金融または政府のサイトと認識したサイトでは、何かを変更する API 呼び出しに、あなたの承認も必要です。一部のサービスは常にブロックされます。既定は自動です。オフにすると、サイトを 1 つずつ自分で有効にします。"
   },
   "panel_01914d2038": {
     "message": "オリジンごとの同意"
   },
-  "panel_96db3ff001": {
-    "message": "ここで上書きしない限り、各サイトは上の既定に従います。サイトをオフにすると FSB はそのサイトで動作しません。"
+  "panel_8c11a35305": {
+    "message": "ここで上書きしない限り、各サイトは上の既定に従います。サイトをオフにすると、FSB はそのサイトの API を呼び出しません。ページのクリックと読み取りは引き続きできます。"
   },
   "panel_48cfb671aa": {
     "message": "サイトはまだありません。FSB が動作したサイトがここに表示され、オフにできます。新しいサイトは上の既定に従います。"
@@ -2824,7 +2918,7 @@
     "message": "chrome://extensions の名前はブラウザの言語に従います。"
   },
   "lang_auto_hint": {
-    "message": "FSB は Chrome の言語リストに従います。ここで言語を選ぶと、そちらが優先されます。"
+    "message": "FSB はブラウザの言語リストに従います。ここで言語を選ぶと、そちらが優先されます。"
   },
   "copy_89858f87f6": {
     "message": "ログインが必要です"
@@ -5312,11 +5406,8 @@
   "headsup_trial_spent": {
     "message": "無料クレジットを使い切りました。続けるには、自分の API キーを追加してください。"
   },
-  "headsup_trial_expired": {
-    "message": "無料クレジットの有効期限が切れました。続けるには、自分の API キーを追加してください。"
-  },
   "headsup_trial_paused": {
-    "message": "無料クレジットは来月まで一時停止しています。今すぐ続けるには、自分の API キーを追加してください。"
+    "message": "無料クレジットは一時的に停止しています。今すぐ続けるには、自分の API キーを追加してください。"
   },
   "headsup_trial_day": {
     "message": "このネットワークでは、今日はこれ以上無料クレジットの利用を開始できません。明日もう一度試すか、自分の API キーを追加してください。"
@@ -5701,5 +5792,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "グローバルプライバシーコントロールにより無効です"
+  },
+  "capability_observation_label": {
+    "message": "レシピの状態を監視"
+  },
+  "capability_observation_description": {
+    "message": "読み取りの状態だけをこのデバイスに保存します。"
+  },
+  "capability_observation_stale": {
+    "message": "古くなっている可能性があるレシピがあります。"
   }
 }

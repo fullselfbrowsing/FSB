@@ -2,15 +2,13 @@
   'use strict';
 
   /**
-   * Threads conservative same-origin head.
+   * Threads READ head and guarded write.
    *
-   * Activates the single-thread read shape that upstream metadata modeled as a
-   * same-origin GET. The timeline feed remains unregistered until a live
-   * authenticated feed shape is proven. The create-thread write is registered
-   * only as guarded fail-closed.
+   * threads.com renders a post and its first replies into JSON script blocks of the
+   * post page. The read loads that page with the selected tab's own session.
    */
 
-  var ORIGIN = 'https://www.threads.net';
+  var ORIGIN = 'https://www.threads.com';
   var SERVICE = 'www.threads.net';
 
   var THREAD_PARAMS = schema({
@@ -44,227 +42,139 @@
   function fallback(slug, reason) {
     return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
       slug: slug,
-      reason: reason || 'threads-shape-mismatch',
+      reason: reason,
       fellBackToDom: true
     });
   }
 
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
+  // A post link carries the numeric post ID in base 64, always 11 characters for a Threads post.
+  function postCode(id) {
+    if (!/^[1-9]\d{18}$/.test(id)) { return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : ''; }
+    var alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    var code = '';
+    for (var rest = BigInt(id); rest > 0; rest /= BigInt(64)) { code = alphabet[Number(rest % BigInt(64))] + code; }
+    return code;
   }
 
-  function pathSegment(value) {
-    return encodeURIComponent(str(value).replace(/^\/+|\/+$/g, '').trim());
-  }
+  async function readThreadInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const code = kit.args.code;
 
-  function getSpec(path) {
-    return {
-      url: ORIGIN + path,
-      method: 'GET',
-      headers: { 'Accept': 'application/json,text/html' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function htmlDecode(value) {
-    return str(value).replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, function (match, entity) {
-      var lower = str(entity).toLowerCase();
-      if (lower === 'amp') return '&';
-      if (lower === 'lt') return '<';
-      if (lower === 'gt') return '>';
-      if (lower === 'quot') return '"';
-      if (lower === 'apos' || lower === '#39' || lower === '#x27') return '\'';
-      if (lower === 'nbsp') return ' ';
-      if (lower.charAt(0) === '#') {
-        var base = lower.charAt(1) === 'x' ? 16 : 10;
-        var raw = lower.charAt(1) === 'x' ? lower.slice(2) : lower.slice(1);
-        var code = parseInt(raw, base);
-        if (Number.isFinite(code) && code > 0 && code <= 0x10ffff) {
-          try { return String.fromCodePoint(code); } catch (e) { return match; }
-        }
+    // The blocks list modules as arrays that start with the module's name.
+    function modules(blocks, name) {
+      const found = [];
+      function visit(node) {
+        if (Array.isArray(node) && node[0] === name) { found.push(node); }
+        else if (node && typeof node === 'object') { Object.values(node).forEach(visit); }
       }
-      return match;
-    });
-  }
+      blocks.filter(function (text) { return text.includes('"' + name + '"'); })
+        .forEach(function (text) { visit(kit.parseJson(text)); });
+      return found;
+    }
 
-  function stripTags(value) {
-    return htmlDecode(str(value).replace(/<[^>]+>/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
+    // Zeros mean that the page names no account.
+    function accountOf(blocks) {
+      const user = modules(blocks, 'CurrentUserInitialData').map(function (entry) { return entry[2]; }).find(kit.isObject);
+      return user && typeof user.USER_ID === 'string' ? [user.ACCOUNT_ID, user.USER_ID, user.NON_FACEBOOK_USER_ID].join() : '';
+    }
 
-  function attrValue(attrs, name) {
-    var quoted = new RegExp('\\b' + name + '\\s*=\\s*([\'"])([\\s\\S]*?)\\1', 'i').exec(attrs || '');
-    if (quoted) return htmlDecode(quoted[2]);
-    var bare = new RegExp('\\b' + name + '\\s*=\\s*([^\\s>]+)', 'i').exec(attrs || '');
-    return bare ? htmlDecode(bare[1]) : '';
-  }
+    function nodes(connection) {
+      return connection ? connection.edges.map(function (edge) { return edge.node; }).filter(Boolean) : [];
+    }
 
-  function metaContent(html, key, value) {
-    var re = /<meta\b([^>]*)>/gi;
-    var match;
-    while ((match = re.exec(str(html))) !== null) {
-      var attrs = match[1] || '';
-      if (attrValue(attrs, key).toLowerCase() === str(value).toLowerCase()) {
-        return attrValue(attrs, 'content');
+    // As a number, an ID of this length would already be rounded.
+    function isId(value) { return typeof value === 'string' && /^\d+$/.test(value); }
+
+    function project(post) {
+      const text = post.caption ? post.caption.text : '';
+      if (!isId(post.pk) || !post.user.username || typeof text !== 'string') { throw new Error('unknown post shape'); }
+      return { id: post.pk, text: text, author: post.user.username };
+    }
+
+    const shown = accountOf(kit.inlineScripts());
+    // A visitor has no user cookie. With one, the read needs to know which account the page shows.
+    if (!shown || (!/[1-9]/.test(shown) && kit.cookie('ds_user_id'))) { return kit.failure('threads-account-unknown'); }
+
+    const page = await kit.fetchText('/t/' + code, { headers: { Accept: 'text/html' } });
+    if (page.status === 404 || page.status === 410) { return kit.failure('threads-post-unavailable'); }
+    if (!page.success) { return page; }
+
+    const blocks = Array.from(page.text.matchAll(/<script\b[^>]*\btype="application\/json"[^>]*>([\s\S]*?)<\/script>/g),
+      function (match) { return match[1]; });
+    const account = accountOf(blocks);
+    if (!account) { return kit.failure('threads-page-unrecognized'); }
+    if (account !== shown) {
+      return /[1-9]/.test(account) ? kit.failure('threads-account-changed') : kit.failure('threads-signed-out', 'RECIPE_LOGGED_OUT');
+    }
+
+    try {
+      const results = modules(blocks, 'RelayPrefetchedStreamCache').map(function (entry) { return entry[3]?.[1]?.__bbox?.result; })
+        .filter(function (result) { return result?.data?.media; });
+      const target = results.map(function (result) { return result.data.media; })
+        .find(function (media) { return media.code === code; });
+      if (!target) {
+        // An existing post moves to /@author/post/<code>. A missing one stays here or lands on the home page.
+        const exists = new URL(page.url).pathname.endsWith('/post/' + code);
+        return kit.failure(exists ? 'threads-post-not-loaded' : 'threads-post-unavailable');
       }
+      // Without this, a removed post would look like one that has only a picture.
+      if (target.text_post_app_info.is_post_unavailable) { return kit.failure('threads-post-unavailable'); }
+      const below = results.find(function (result) {
+        return result.data.media.id === target.id && result.data.media.text_post_app_info?.direct_replies;
+      });
+      if (!below) { return kit.failure('threads-replies-not-loaded'); }
+
+      const info = below.data.media.text_post_app_info;
+      // The author's own next posts come first, as on the page. Every item is a reply with its follow-ups.
+      const lists = [info.self_thread].concat(nodes(info.pinned_replies), nodes(info.direct_replies))
+        .filter(Boolean).map(function (item) { return item.posts; });
+      const replies = new Map();
+      lists.forEach(function (list) {
+        // Each post in a list answers the one before it. Not every page names the parent itself.
+        let before = target.pk;
+        list.edges.forEach(function (edge) {
+          const post = edge.node;
+          const parent = post?.text_post_app_info.reply_to_post_id || before;
+          before = post?.pk;
+          if (!post || post.pk === target.pk || post.text_post_app_info.is_post_unavailable) { return; }
+          replies.set(post.pk, Object.assign(project(post), { reply_to_id: isId(parent) ? parent : null }));
+        });
+      });
+      return { success: true, status: page.status, data: { thread: Object.assign(project(target), {
+        replies: Array.from(replies.values()),
+        reply_count: target.text_post_app_info.direct_reply_count,
+        // The page brings the first replies and loads the rest while the reader scrolls.
+        has_more_replies: below.extensions?.is_final !== true
+          || lists.concat(info.direct_replies).some(function (list) { return list.page_info.has_next_page; })
+      }) } };
+    } catch (_err) {
+      return kit.failure('threads-page-unrecognized');
     }
-    return '';
   }
 
-  function linkHref(html, relValue) {
-    var re = /<link\b([^>]*)>/gi;
-    var match;
-    while ((match = re.exec(str(html))) !== null) {
-      var attrs = match[1] || '';
-      if (attrValue(attrs, 'rel').toLowerCase() === str(relValue).toLowerCase()) {
-        return attrValue(attrs, 'href');
-      }
-    }
-    return '';
-  }
-
-  function parseJsonLdObjects(html) {
-    var out = [];
-    var re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-    var match;
-    while ((match = re.exec(str(html))) !== null) {
-      if (attrValue(match[1] || '', 'type').toLowerCase() !== 'application/ld+json') continue;
-      try {
-        var parsed = JSON.parse(htmlDecode(match[2] || '').trim());
-        if (Array.isArray(parsed)) out = out.concat(parsed);
-        else if (parsed && Array.isArray(parsed['@graph'])) out = out.concat(parsed['@graph']);
-        else if (parsed && typeof parsed === 'object') out.push(parsed);
-      } catch (e) {
-        // Public pages can omit or reshape structured metadata.
-      }
-    }
-    return out;
-  }
-
-  function firstJsonLd(html) {
-    var list = parseJsonLdObjects(html);
-    for (var i = 0; i < list.length; i++) {
-      var type = list[i] && list[i]['@type'];
-      var joined = Array.isArray(type) ? type.join(' ') : str(type);
-      if (/SocialMediaPosting|Article|DiscussionForumPosting/i.test(joined)) return list[i];
-    }
-    return list[0] || null;
-  }
-
-  function authorFrom(value) {
-    if (!value) return '';
-    if (typeof value === 'string') return value.replace(/^@+/, '');
-    if (typeof value === 'object') {
-      return str(value.username || value.handle || value.alternateName || value.name || '').replace(/^@+/, '');
-    }
-    return '';
-  }
-
-  function titleAuthor(title) {
-    var m = /\(@([A-Za-z0-9._]{1,30})\)/.exec(str(title));
-    if (m) return m[1];
-    var by = /\bby\s+@?([A-Za-z0-9._]{1,30})\b/i.exec(str(title));
-    return by ? by[1] : '';
-  }
-
-  function normalizeReply(reply) {
-    if (!reply || typeof reply !== 'object') return null;
-    var id = str(reply.id || reply.pk || reply.thread_id || reply.post_id);
-    var text = str(reply.text || reply.caption || reply.body || reply.content);
-    var author = authorFrom(reply.author || reply.user);
-    if (!id && !text) return null;
-    return { id: id, text: stripTags(text), author: author };
-  }
-
-  function normalizeThreadEnvelope(data, args) {
-    var root = data && typeof data === 'object' ? (data.thread || data.post || data.data || data) : null;
-    if (!root || typeof root !== 'object' || Array.isArray(root)) return null;
-    var id = str(root.id || root.pk || root.thread_id || root.post_id || (args && args.thread_id));
-    var text = str(root.text || root.caption || root.body || root.content || root.message);
-    var author = authorFrom(root.author || root.user || root.owner);
-    var rawReplies = Array.isArray(root.replies) ? root.replies
-      : (Array.isArray(root.children) ? root.children : []);
-    var replies = [];
-    for (var i = 0; i < rawReplies.length; i++) {
-      var reply = normalizeReply(rawReplies[i]);
-      if (reply) replies.push(reply);
-    }
-    if (!id || (!text && !author)) return null;
-    return { thread: { id: id, text: stripTags(text), author: author, replies: replies } };
-  }
-
-  function parseHtmlThread(html, args) {
-    var ld = firstJsonLd(html);
-    var title = metaContent(html, 'property', 'og:title') || metaContent(html, 'name', 'twitter:title');
-    var description = metaContent(html, 'property', 'og:description') || metaContent(html, 'name', 'description');
-    var url = metaContent(html, 'property', 'og:url') || linkHref(html, 'canonical');
-    var text = str((ld && (ld.articleBody || ld.text || ld.description)) || description || title);
-    var author = authorFrom(ld && ld.author) || titleAuthor(title);
-    var id = str(args && args.thread_id);
-    if (!id) {
-      try {
-        var parts = new URL(url || '', ORIGIN).pathname.split('/').filter(Boolean);
-        id = parts[parts.length - 1] || '';
-      } catch (e) {
-        id = '';
-      }
-    }
-    if (!id || (!text && !author)) return null;
-    return {
-      thread: {
-        id: id,
-        text: stripTags(text),
-        author: author,
-        replies: []
-      }
-    };
-  }
-
-  function guardResult(result, slug) {
-    if (!result || result.success !== true) return result || fallback(slug, 'threads-fetch-unavailable');
-    if (result.redirected || (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'threads-http-or-redirect');
-    }
-    if (result.data && typeof result.data === 'object' && !Array.isArray(result.data)) {
-      return { success: true, data: result.data, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
-    }
-    if (typeof result.text === 'string' && result.text.indexOf('<') !== -1) {
-      return { success: true, text: result.text, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
-    }
-    return fallback(slug, 'threads-shape-mismatch');
-  }
-
-  function getThreadHandler() {
-    var slug = 'threads.get_thread';
+  function getThread() {
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: THREAD_PARAMS,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback(slug, 'threads-execute-bound-spec-unavailable');
+      boundRead: {
+        requests: [
+          { method: 'GET', origin: ORIGIN, path: '/t/*', redirect: 'follow' },
+          // Where the short link leads: the post, or the home page with an error.
+          { method: 'GET', origin: ORIGIN, path: '/@*/post/*' },
+          { method: 'GET', origin: ORIGIN, path: '/', query: { error: ['invalid_post'] } }
+        ],
+        async execute(args, ctx) {
+          var code = postCode(args.thread_id);
+          return code ? ctx.runInPage(readThreadInPage, { args: { code: code } })
+            : typedRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-threads-post-id' });
         }
-        var segment = pathSegment(args && args.thread_id);
-        if (!segment) return fallback(slug, 'threads-invalid-args');
-        var checked = guardResult(await ctx.executeBoundSpec(getSpec('/threads/' + segment), ctx.tabId), slug);
-        if (!checked || checked.success !== true) return checked;
-        var data = checked.data
-          ? normalizeThreadEnvelope(checked.data, args || {})
-          : parseHtmlThread(checked.text, args || {});
-        if (!data) return fallback(slug, 'threads-shape-mismatch');
-        return {
-          success: true,
-          status: checked.status,
-          finalUrl: checked.finalUrl,
-          redirected: checked.redirected,
-          data: data
-        };
+      },
+      async handle(args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'threads', action: 'get_thread', args: args || {}
+        }, ctx.tabId);
       }
     };
   }
@@ -282,7 +192,7 @@
   }
 
   var handlers = {
-    'threads.get_thread': getThreadHandler(),
+    'threads.get_thread': getThread(),
     'threads.create_thread': guarded('threads.create_thread', CREATE_PARAMS, 'unverified-threads-create-thread-mutation')
   };
 

@@ -1,12 +1,23 @@
 (function (global) {
   'use strict';
 
+  /**
+   * NotebookLM handlers. Google renamed the app to Gemini Notebook in July 2026 and
+   * redirects notebooklm.google.com to notebook.google.com. Both hosts serve the same RPC.
+   *
+   * READS run in the selected page and call the batchexecute methods that the web client
+   * itself uses. The row layouts below come from recorded answers in
+   * github.com/teng-lin/notebooklm-py, commit 7ea1676d4baea254de4d1c7d985ce2dd1e99b631.
+   * WRITES are guarded: none of them sends a request.
+   */
+
   var ORIGIN = 'https://notebooklm.google.com';
+  var APP_ORIGIN = 'https://notebook.google.com';
   var SERVICE = 'notebooklm.google.com';
-  var RPC_URL = ORIGIN + '/_/LabsTailwindUi/data/batchexecute';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
-  var FEATURE_FLAGS = [2];
-  var INT_LIMIT = 9007199254740991;
+  var UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+  // The notebook list repeats every source of every notebook.
+  var MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
   var EMPTY_PARAMS = schema({}, []);
   var NOTEBOOK_ID_PARAMS = schema({
@@ -55,14 +66,30 @@
   }, ['notebook_id', 'note_id', 'content']);
 
   var SOURCE_TYPES = {
-    1: 'website',
-    2: 'text',
+    1: 'google_doc',
+    2: 'google_slides',
     3: 'pdf',
-    4: 'google_doc',
-    5: 'google_slides',
-    6: 'youtube',
-    7: 'audio'
+    4: 'text',
+    5: 'website',
+    6: 'powerpoint',
+    7: 'google_sheet',
+    8: 'markdown',
+    9: 'youtube',
+    10: 'audio',
+    11: 'word',
+    12: 'excel',
+    13: 'image',
+    14: 'google_drive',
+    15: 'gmail',
+    16: 'csv',
+    17: 'epub',
+    18: 'gemini_chat',
+    19: 'ai_mode_chat',
+    20: 'expert_intelligence'
   };
+  // Type 14 is any Drive file. Its MIME type can be more precise.
+  var DRIVE_TYPES = { 'application/vnd.google-apps.spreadsheet': 'google_sheet', 'application/pdf': 'pdf' };
+  var ROLES = { 1: 'owner', 2: 'editor', 3: 'viewer' };
 
   function schema(properties, required) {
     var out = {
@@ -91,336 +118,179 @@
   function fallback(slug, reason) {
     return typedRecipeError(FALLBACK_CODE, {
       slug: slug,
-      reason: reason || 'notebooklm-auth-or-shape-mismatch',
+      reason: reason,
       fellBackToDom: true
     });
   }
 
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
+  // Runs in the selected page. The request token belongs to the page's account and stays here.
+  async function readNotebookPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const states = kit.inlineScripts('WIZ_global_data')
+      .map(text => /^\s*window\.WIZ_global_data\s*=\s*(\{[\s\S]*\});\s*$/.exec(text))
+      .map(match => match && kit.parseJson(match[1])).filter(kit.isObject);
+    const state = states[0];
+    if (states.length !== 1 || state.eptZe !== '/_/LabsTailwindUi/') { return kit.failure('notebooklm-page-state-missing'); }
+    if (state.S06Grb === '') { return kit.failure('notebooklm-signed-out', 'RECIPE_LOGGED_OUT'); }
+    if (![state.S06Grb, state.oPEP7c, state.QrtxK, state.SNlM0e, state.FdrFJe, state.cfb2h]
+      .every(value => typeof value === 'string' && value)) { return kit.failure('notebooklm-page-state-missing'); }
+    const account = { user_id: state.S06Grb, email: state.oPEP7c, index: state.QrtxK };
+    const rpc = request.rpc;
+    if (!rpc) { return { success: true, status: 200, account: account }; }
 
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
+    // Without authuser Google answers for the default account of the browser.
+    const query = new URLSearchParams({ rpcids: rpc.id, 'source-path': rpc.path, bl: state.cfb2h, 'f.sid': state.FdrFJe,
+      hl: document.documentElement.getAttribute('lang') || 'en', authuser: state.oPEP7c, rt: 'c' });
+    const body = new URLSearchParams({ 'f.req': JSON.stringify([[[rpc.id, JSON.stringify(rpc.params), null, 'generic']]]), at: state.SNlM0e });
+    const response = await kit.fetchText('/_/LabsTailwindUi/data/batchexecute?' + query, {
+      method: 'POST', timeoutMs: 25000, body: body.toString(),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Same-Domain': '1' }
+    });
+    // Google answers 400 to an expired request token. Only a reload gives the page a new one.
+    if (response.status === 400) { return kit.failure('notebooklm-reload-page'); }
+    if (!response.success) { return response; }
 
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function bool(value) {
-    return value === true;
-  }
-
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
+    // The answer is a list of JSON lines, each after a line with its length.
+    const frames = response.text.split('\n').map(line => kit.parseJson(line)).filter(Array.isArray).flat()
+      .filter(frame => Array.isArray(frame) && frame[0] === 'wrb.fr' && frame[1] === rpc.id);
+    if (frames.length !== 1) { return kit.failure('notebooklm-response-mismatch'); }
+    if (frames[0][2] === null) {
+      const code = Array.isArray(frames[0][5]) ? Number(frames[0][5][0]) : 0;
+      if (code === 16) { return kit.failure('notebooklm-signed-out', 'RECIPE_LOGGED_OUT'); }
+      const names = { 3: 'invalid-request', 5: 'not-found', 7: 'no-access', 8: 'rate-limited' };
+      return kit.failure('notebooklm-rpc-' + (names[code] || 'error-' + code));
     }
-    return parts.length ? '?' + parts.join('&') : '';
+    const data = kit.parseJson(frames[0][2]);
+    return Array.isArray(data) ? { success: true, status: response.status, account: account, data: data }
+      : kit.failure('notebooklm-response-mismatch');
   }
 
-  function formEncode(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      parts.push(encodeURIComponent(pairs[i][0]) + '=' + encodeURIComponent(str(pairs[i][1])));
-    }
-    return parts.join('&');
+  // A response leaves an empty list out. Anything else that is not a list is a changed layout.
+  function rows(value) {
+    return value === undefined || value === null ? [] : Array.isArray(value) ? value : null;
   }
 
-  function bootstrapSpec(path) {
+  function seconds(timestamp) {
+    return Array.isArray(timestamp) && Number.isSafeInteger(timestamp[0]) ? timestamp[0] : 0;
+  }
+
+  // [title, sources, id, emoji, null, metadata]. Metadata has the user's role at 0, the last visit at 5 and
+  // the creation time at 8.
+  function isNotebook(row) {
+    return Array.isArray(row) && !!rows(row[1]) && UUID.test(row[2]) && Array.isArray(row[5]);
+  }
+
+  function mapNotebook(row) {
+    var sources = rows(row[1]);
     return {
-      url: ORIGIN + (path || '/'),
-      method: 'GET',
-      headers: { 'Accept': 'text/html,application/xhtml+xml,application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: null
+      id: row[2],
+      title: row[0] || '',
+      is_owner: row[5][0] === 1,
+      has_sources: sources.length > 0,
+      source_count: sources.length,
+      created_at_seconds: seconds(row[5][8]),
+      last_viewed_at_seconds: seconds(row[5][5])
     };
   }
 
-  function rpcSpec(rpcId, params, sourcePath, auth) {
-    var query = buildQuery([
-      ['rpcids', rpcId],
-      ['source-path', sourcePath || '/'],
-      ['bl', auth.bl],
-      ['hl', 'en']
-    ]);
-    var body = formEncode([
-      ['f.req', JSON.stringify([[[rpcId, JSON.stringify(params || []), null, 'generic']]])],
-      ['at', auth.at]
-    ]);
-    return {
-      url: RPC_URL + query,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-        'X-Same-Domain': '1'
-      },
-      body: body,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: null
-    };
+  function requestedNotebook(data, args) {
+    return isNotebook(data[0]) && data[0][2] === args.notebook_id ? data[0] : null;
   }
 
-  function textFromResult(result) {
-    if (!result) { return ''; }
-    if (typeof result.text === 'string') { return result.text; }
-    if (typeof result.body === 'string') { return result.body; }
-    if (typeof result.data === 'string') { return result.data; }
-    if (isObject(result.data) || Array.isArray(result.data)) {
-      try { return JSON.stringify(result.data); } catch (e) { return ''; }
-    }
-    return '';
-  }
-
-  function jsString(value) {
-    var s = String(value || '');
-    try { return JSON.parse('"' + s.replace(/"/g, '\\"') + '"'); } catch (e) { return s; }
-  }
-
-  function readWizField(text, key) {
-    var source = String(text || '');
-    var escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    var re = new RegExp('(?:["\\\']' + escapedKey + '["\\\']|' + escapedKey + ')\\s*:\\s*(["\\\'])([\\s\\S]*?)\\1');
-    var match = re.exec(source);
-    return match && match[2] ? jsString(match[2]) : '';
-  }
-
-  function resultFailed(result) {
-    var status = Number(result && result.status || 0);
-    return !result || result.success !== true || result.redirected || status === 401 || status === 403 || status >= 400;
-  }
-
-  async function bootstrapAuth(slug, ctx, path) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return { error: fallback(slug, 'notebooklm-execute-bound-spec-unavailable') };
-    }
-    var boot = await ctx.executeBoundSpec(bootstrapSpec(path || '/'), ctx.tabId);
-    if (resultFailed(boot)) { return { error: fallback(slug, 'notebooklm-bootstrap-auth-failed') }; }
-    var text = textFromResult(boot);
-    var at = readWizField(text, 'SNlM0e');
-    if (!at) { return { error: fallback(slug, 'notebooklm-bootstrap-auth-missing') }; }
-    return {
-      auth: {
-        at: at,
-        bl: readWizField(text, 'cfb2h'),
-        userId: readWizField(text, 'S06Grb'),
-        email: readWizField(text, 'oPEP7c'),
-        sid: readWizField(text, 'FdrFJe')
-      }
-    };
-  }
-
-  function rpcErrorReason(code) {
-    if (code === 3) { return 'notebooklm-rpc-invalid-request'; }
-    if (code === 5) { return 'notebooklm-rpc-not-found'; }
-    if (code === 7 || code === 16) { return 'notebooklm-rpc-not-authenticated'; }
-    return 'notebooklm-rpc-error-' + code;
-  }
-
-  function parseBatchResponse(text, slug) {
-    var lines = String(text || '').split('\n');
-    for (var i = 0; i < lines.length; i++) {
-      var trimmed = lines[i].trim();
-      if (!trimmed || trimmed === ")]}'" || /^\d+$/.test(trimmed)) { continue; }
-      var parsed;
-      try { parsed = JSON.parse(trimmed); } catch (e) { continue; }
-      if (!Array.isArray(parsed) || !Array.isArray(parsed[0])) { continue; }
-      var inner = parsed[0];
-      if (inner[0] !== 'wrb.fr') { continue; }
-      var dataStr = inner[2];
-      if (dataStr === null || dataStr === undefined) {
-        var errorCode = inner[5];
-        var code = Array.isArray(errorCode) ? Number(errorCode[0]) : Number(errorCode);
-        return { error: fallback(slug, rpcErrorReason(code)) };
-      }
-      try {
-        return { data: JSON.parse(dataStr) };
-      } catch (e2) {
-        return { error: fallback(slug, 'notebooklm-rpc-data-parse-failed') };
-      }
-    }
-    return { error: fallback(slug, 'notebooklm-rpc-response-parse-failed') };
-  }
-
-  async function readRpc(slug, rpcId, params, sourcePath, ctx, mapper) {
-    var boot = await bootstrapAuth(slug, ctx, sourcePath || '/');
-    if (boot.error) { return boot.error; }
-    var res = await ctx.executeBoundSpec(rpcSpec(rpcId, params, sourcePath || '/', boot.auth), ctx.tabId);
-    if (resultFailed(res)) { return fallback(slug, 'notebooklm-rpc-http-error'); }
-    var parsed = parseBatchResponse(textFromResult(res), slug);
-    if (parsed.error) { return parsed.error; }
-    try {
-      var mapped = mapper(parsed.data);
-      if (!mapped) { return fallback(slug, 'notebooklm-rpc-shape-mismatch'); }
-      return { success: true, status: res.status, finalUrl: res.finalUrl, redirected: res.redirected, data: mapped };
-    } catch (e) {
-      return fallback(slug, 'notebooklm-rpc-shape-mismatch');
-    }
-  }
-
-  function mapNotebook(n) {
-    n = Array.isArray(n) ? n : [];
-    var meta = Array.isArray(n[5]) ? n[5] : [];
-    var createdAt = Array.isArray(meta[8]) ? meta[8] : [];
-    var updatedAt = Array.isArray(meta[5]) ? meta[5] : [];
-    return {
-      id: str(n[2]),
-      title: str(n[3]),
-      is_owner: num(meta[0]) === 1,
-      has_sources: bool(meta[2]),
-      source_count: num(meta[6]),
-      created_at_seconds: num(createdAt[0]),
-      updated_at_seconds: num(updatedAt[0])
-    };
-  }
-
-  function mapNote(n) {
-    var noteData = Array.isArray(n && n[1]) ? n[1] : (Array.isArray(n) ? n : []);
-    var versionInfo = Array.isArray(noteData[2]) ? noteData[2] : [];
-    var timestamp = Array.isArray(versionInfo[2]) ? versionInfo[2] : [];
-    return {
-      id: str(noteData[0]),
-      content: str(noteData[1]),
-      created_at_seconds: num(timestamp[0])
-    };
-  }
-
-  function mapSource(s) {
-    s = Array.isArray(s) ? s : [];
-    var meta = Array.isArray(s[2]) ? s[2] : [];
-    var typeField = Array.isArray(s[3]) ? s[3] : [];
-    var typeNum = num(typeField[1]);
-    var idField = Array.isArray(s[0]) ? s[0] : [];
-    return {
-      id: str(idField[0]),
-      title: str(s[1]),
-      type: SOURCE_TYPES[typeNum] || ('unknown_' + typeNum),
-      word_count: num(meta[8])
-    };
+  function getCurrentUser(data, args, account) {
+    return { user: { user_id: account.user_id, email: account.email } };
   }
 
   function listNotebooks(data) {
-    var notebooks = Array.isArray(data && data[0]) ? data[0] : [];
-    return { notebooks: notebooks.map(mapNotebook) };
+    var found = rows(data[0]);
+    return found && found.every(isNotebook) ? { notebooks: found.map(mapNotebook) } : null;
   }
 
-  function getNotebook(data) {
-    var inner = Array.isArray(data && data[0]) ? data[0] : null;
-    if (!inner) { return null; }
-    return { notebook: mapNotebook(inner) };
+  function getNotebook(data, args) {
+    var row = requestedNotebook(data, args);
+    return row && { notebook: mapNotebook(row) };
   }
 
-  function listSources(data) {
-    var project = Array.isArray(data && data[0]) ? data[0] : [];
-    var rawSources = Array.isArray(project[1]) ? project[1] : [];
-    return { sources: rawSources.map(mapSource) };
+  // [[id], title, metadata, status]. Metadata has the word count at 1, the content type at 4 and
+  // [file ID, kind, MIME type] of a Drive file at 9.
+  function listSources(data, args) {
+    var row = requestedNotebook(data, args);
+    var sources = row && rows(row[1]);
+    if (!sources || !sources.every(function(source) {
+      return Array.isArray(source) && Array.isArray(source[0]) && UUID.test(source[0][0]) && Array.isArray(source[2]);
+    })) { return null; }
+    return { sources: sources.map(function(source) {
+      var code = source[2][4];
+      var type = SOURCE_TYPES[code] || 'unknown_' + code;
+      if (code === 14 && source[2][9]) { type = DRIVE_TYPES[source[2][9][2]] || type; }
+      return { id: source[0][0], title: source[1] || '', type: type, word_count: source[2][1] || 0 };
+    }) };
   }
 
+  // [id, [id, content, [kind, author, last edit], null, title]], or [id, content] in an old notebook.
+  // A deleted note is [id, null, 2].
   function getNotes(data) {
-    var notesList = Array.isArray(data && data[0]) ? data[0] : [];
-    var syncToken = Array.isArray(data && data[1]) ? data[1] : [];
+    var found = rows(data[0]);
+    if (!found || !found.every(Array.isArray)) { return null; }
+    var notes = found.filter(function(row) { return row[1] !== null || row[2] !== 2; })
+      .map(function(row) { return Array.isArray(row[1]) ? row[1] : row; });
+    if (!notes.every(function(note) { return typeof note[0] === 'string' && typeof note[1] === 'string'; })) { return null; }
     return {
-      notes: notesList.map(mapNote).filter(function(note) { return note.created_at_seconds > 0; }),
-      sync_token_seconds: num(syncToken[0])
+      notes: notes.map(function(note) {
+        return { id: note[0], title: note[4] || '', content: note[1], last_edited_at_seconds: seconds(note[2] && note[2][2]) };
+      }),
+      sync_token_seconds: seconds(data[1])
     };
   }
 
+  // [[summary], [[[question, prompt], ...]], ...]
   function getNotebookGuide(data) {
-    var inner = Array.isArray(data && data[0]) ? data[0] : [];
-    var summaryBlock = Array.isArray(inner[0]) ? inner[0] : [];
-    var questionsBlock = Array.isArray(inner[1]) ? inner[1] : [];
-    var questionPairs = Array.isArray(questionsBlock[0]) ? questionsBlock[0] : [];
+    var guide = rows(data[0]);
+    var summary = guide && rows(guide[0]);
+    var block = guide && rows(guide[1]);
+    var questions = block && rows(block[0]);
+    if (!summary || (summary.length && typeof summary[0] !== 'string') || !questions || !questions.every(function(question) {
+      return Array.isArray(question) && typeof question[0] === 'string' && typeof question[1] === 'string';
+    })) { return null; }
     return {
-      summary: str(summaryBlock[0]),
-      suggested_questions: questionPairs.map(function(q) {
-        q = Array.isArray(q) ? q : [];
-        return { question: str(q[0]), prompt: str(q[1]) };
-      }),
-      guide_id: str(data && data[1])
+      summary: summary[0] || '',
+      suggested_questions: questions.map(function(question) { return { question: question[0], prompt: question[1] }; })
     };
   }
 
+  // [[[email, role, [], [name, avatar]], ...], [is public], collaborator limit, ...]. The web client accepts an
+  // empty list, but no list without an owner. An answer without the limit too says nothing about public access.
   function getProjectDetails(data) {
-    var collabList = Array.isArray(data && data[0]) ? data[0] : [];
+    var people = rows(data[0]);
+    if (!people || !people.every(Array.isArray)) { return null; }
+    if (people.length ? !people.some(function(person) { return person[1] === 1; }) : !Number.isSafeInteger(data[2])) { return null; }
     return {
-      collaborators: collabList.map(function(c) {
-        c = Array.isArray(c) ? c : [];
-        var profile = Array.isArray(c[3]) ? c[3] : [];
-        return {
-          email: str(c[0]),
-          name: str(profile[0]),
-          avatar_url: str(profile[1])
-        };
+      collaborators: people.map(function(person) {
+        var profile = person[3] || [];
+        return { email: person[0] || '', name: profile[0] || '', avatar_url: profile[1] || '', role: ROLES[person[1]] || 'unknown' };
       }),
-      max_sources: num(data && data[2]),
-      is_public: bool(data && data[3])
+      is_public: !!data[1] && data[1][0] === true,
+      max_collaborators: Number.isSafeInteger(data[2]) ? data[2] : null
     };
   }
 
-  function listChatSessions(data) {
-    var sessionsList = Array.isArray(data && data[0]) ? data[0] : [];
+  // [[[id], ...], next page token]. All recorded answers hold one session and no token, for any limit.
+  function listChatSessions(data, args) {
+    var limit = args.limit || 20;
+    var sessions = rows(data[0]);
+    if (!sessions || !sessions.every(function(session) { return Array.isArray(session) && UUID.test(session[0]); })) { return null; }
     return {
-      sessions: sessionsList.map(function(s) {
-        s = Array.isArray(s) ? s : [];
-        return { id: str(s[0]) };
-      })
+      sessions: sessions.slice(0, limit).map(function(session) { return { id: session[0] }; }),
+      has_more: !!data[1] || sessions.length > limit,
+      note: 'Google may return only the most recent session, whatever the limit.'
     };
   }
 
-  async function getCurrentUser(args, ctx) {
-    var slug = 'notebooklm.get_current_user';
-    var boot = await bootstrapAuth(slug, ctx, '/');
-    if (boot.error) { return boot.error; }
-    var email = str(boot.auth.email);
-    return {
-      success: true,
-      status: 200,
-      data: {
-        user: {
-          user_id: str(boot.auth.userId),
-          email: email,
-          name: email ? email.split('@')[0] : '',
-          avatar_url: ''
-        }
-      }
-    };
-  }
-
-  async function navigateToNotebook(args, ctx) {
-    var slug = 'notebooklm.navigate_to_notebook';
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'notebooklm-execute-bound-spec-unavailable');
-    }
-    var path = '/notebook/' + encodeSegment(args && args.notebook_id);
-    var res = await ctx.executeBoundSpec(bootstrapSpec(path), ctx.tabId);
-    if (resultFailed(res)) { return fallback(slug, 'notebooklm-navigation-url-unavailable'); }
-    return {
-      success: true,
-      status: res.status,
-      data: {
-        url: ORIGIN + path,
-        navigated: false
-      }
+  // Returns the address without leaving the page. The caller decides when to open it.
+  function navigateToNotebook(data, args, account, origin) {
+    return requestedNotebook(data, args) && {
+      url: origin + '/notebook/' + args.notebook_id + (account.index === '0' ? '' : '?authuser=' + encodeURIComponent(account.index)),
+      navigated: false
     };
   }
 
@@ -436,50 +306,77 @@
     };
   }
 
-  function readHandler(params, fn) {
+  function isNotebookOrigin(origin) {
+    return origin === APP_ORIGIN || origin === ORIGIN;
+  }
+
+  // rpc is { id, purpose, params(args) }, or absent when the page itself has the answer.
+  function readHandler(action, params, project, rpc) {
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      handle: fn
+      boundRead: {
+        requests: rpc ? [{ method: 'POST', origin: 'tab', path: '/_/LabsTailwindUi/data/batchexecute', query: { rpcids: [rpc.id] }, purpose: rpc.purpose }] : [],
+        matchesOrigin: isNotebookOrigin,
+        exampleOrigin: APP_ORIGIN,
+        maxBytes: MAX_RESPONSE_BYTES,
+        execute: async function(args, ctx) {
+          var id = args.notebook_id;
+          if (id !== undefined && !UUID.test(id)) { return ctx.failure('invalid-notebook-id', 'RECIPE_SCHEMA_INVALID'); }
+          var path = id ? '/notebook/' + id : '/';
+          var result = await ctx.runInPage(readNotebookPage, rpc ? { rpc: { id: rpc.id, params: rpc.params(args), path: path } } : {});
+          if (!result.success) { return result; }
+          var data = project(result.data, args, result.account, ctx.origin);
+          return data ? { success: true, status: result.status, data: data } : ctx.failure('notebooklm-response-mismatch');
+        }
+      },
+      handle: function(args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'notebooklm', action: action, args: args || {} }, ctx.tabId);
+      }
     };
   }
 
-  function notebookPath(args) {
-    return '/notebook/' + encodeSegment(args && args.notebook_id);
-  }
+  // The web client marks each of these methods as free of side effects. That does not prove that nothing is stored:
+  // GetProject also moves the notebook to the top of the recent list, and it is not confirmed whether Google keeps
+  // the answer of GenerateNotebookGuide.
+  var GET_PROJECT = {
+    id: 'rLM1Ne',
+    purpose: 'GetProject returns one notebook with its sources. Like opening it, this moves the notebook to the top of the recent list.',
+    params: function(args) { return [args.notebook_id, null, [2, null, null, [1, null, null, null, null, null, null, null, null, null, [1]]], null, 0]; }
+  };
 
   var handlers = {
-    'notebooklm.get_current_user': readHandler(EMPTY_PARAMS, getCurrentUser),
-    'notebooklm.list_notebooks': readHandler(EMPTY_PARAMS, function(args, ctx) {
-      return readRpc('notebooklm.list_notebooks', 'wXbhsf', [null, 1, null, FEATURE_FLAGS.slice()], '/', ctx, listNotebooks);
+    'notebooklm.get_current_user': readHandler('get_current_user', EMPTY_PARAMS, getCurrentUser),
+    'notebooklm.list_notebooks': readHandler('list_notebooks', EMPTY_PARAMS, listNotebooks, {
+      id: 'wXbhsf',
+      purpose: 'ListRecentlyViewedProjects returns the notebooks of the home page.',
+      params: function() { return [null, 1, null, [2]]; }
     }),
-    'notebooklm.get_notebook': readHandler(NOTEBOOK_ID_PARAMS, function(args, ctx) {
-      return readRpc('notebooklm.get_notebook', 'rLM1Ne',
-        [args.notebook_id, null, FEATURE_FLAGS.slice(), null, 0], notebookPath(args), ctx, getNotebook);
+    'notebooklm.get_notebook': readHandler('get_notebook', NOTEBOOK_ID_PARAMS, getNotebook, GET_PROJECT),
+    'notebooklm.get_notebook_guide': readHandler('get_notebook_guide', NOTEBOOK_ID_PARAMS, getNotebookGuide, {
+      id: 'VfAZjd',
+      purpose: 'GenerateNotebookGuide returns the summary and questions that the app shows for an open notebook.',
+      params: function(args) { return [args.notebook_id, [2]]; }
     }),
-    'notebooklm.get_notebook_guide': readHandler(NOTEBOOK_ID_PARAMS, function(args, ctx) {
-      return readRpc('notebooklm.get_notebook_guide', 'VfAZjd',
-        [args.notebook_id, FEATURE_FLAGS.slice()], notebookPath(args), ctx, getNotebookGuide);
+    'notebooklm.get_notes': readHandler('get_notes', NOTEBOOK_ID_PARAMS, getNotes, {
+      id: 'cFji9',
+      purpose: 'GetNotes returns the saved notes of one notebook.',
+      params: function(args) { return [args.notebook_id]; }
     }),
-    'notebooklm.get_notes': readHandler(NOTEBOOK_ID_PARAMS, function(args, ctx) {
-      return readRpc('notebooklm.get_notes', 'cFji9',
-        [args.notebook_id, null, null, FEATURE_FLAGS.slice()], notebookPath(args), ctx, getNotes);
+    'notebooklm.get_project_details': readHandler('get_project_details', NOTEBOOK_ID_PARAMS, getProjectDetails, {
+      id: 'JFMDGd',
+      purpose: 'GetProjectDetails returns the sharing settings of one notebook.',
+      params: function(args) { return [args.notebook_id, [2]]; }
     }),
-    'notebooklm.get_project_details': readHandler(NOTEBOOK_ID_PARAMS, function(args, ctx) {
-      return readRpc('notebooklm.get_project_details', 'JFMDGd',
-        [args.notebook_id, FEATURE_FLAGS.slice()], notebookPath(args), ctx, getProjectDetails);
+    'notebooklm.list_chat_sessions': readHandler('list_chat_sessions', LIST_CHAT_SESSIONS_PARAMS, listChatSessions, {
+      id: 'hPTbtc',
+      purpose: 'ListChatSessions returns the chat session IDs of one notebook.',
+      params: function(args) { return [[], null, args.notebook_id, args.limit || 20]; }
     }),
-    'notebooklm.list_chat_sessions': readHandler(LIST_CHAT_SESSIONS_PARAMS, function(args, ctx) {
-      return readRpc('notebooklm.list_chat_sessions', 'hPTbtc',
-        [[], null, args.notebook_id, args.limit || 20], notebookPath(args), ctx, listChatSessions);
-    }),
-    'notebooklm.list_sources': readHandler(NOTEBOOK_ID_PARAMS, function(args, ctx) {
-      return readRpc('notebooklm.list_sources', 'rLM1Ne',
-        [args.notebook_id, null, FEATURE_FLAGS.slice(), null, 0], notebookPath(args), ctx, listSources);
-    }),
-    'notebooklm.navigate_to_notebook': readHandler(NOTEBOOK_ID_PARAMS, navigateToNotebook),
+    'notebooklm.list_sources': readHandler('list_sources', NOTEBOOK_ID_PARAMS, listSources, GET_PROJECT),
+    'notebooklm.navigate_to_notebook': readHandler('navigate_to_notebook', NOTEBOOK_ID_PARAMS, navigateToNotebook, GET_PROJECT),
 
     'notebooklm.add_source_text': guarded('notebooklm.add_source_text', ADD_SOURCE_TEXT_PARAMS, 'write'),
     'notebooklm.add_source_url': guarded('notebooklm.add_source_url', ADD_SOURCE_URL_PARAMS, 'write'),

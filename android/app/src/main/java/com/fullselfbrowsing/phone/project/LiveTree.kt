@@ -10,6 +10,12 @@ import android.view.accessibility.AccessibilityWindowInfo
 import com.fullselfbrowsing.phone.safety.MaskNode
 import com.fullselfbrowsing.phone.safety.PasswordMask
 
+/** How much of a control is read for the words on it. A row is a few nodes, and what names a larger one stands at its top. */
+private const val CONTROL_NODES = 200
+
+/** How much of a window is read for what stands at a point, which on a long page can come after thousands of others. */
+private const val POINT_NODES = 4 * MAX_SCREEN_NODES
+
 class LiveTree(
     private val service: AccessibilityService,
     private val refs: RefTable,
@@ -157,10 +163,28 @@ class LiveTree(
 
     fun focusedMask(): MaskNode? = copyMask { root, _, _ -> focusedEditable(root) }
 
-    fun maskAt(x: Int, y: Int): MaskNode? = copyMask { root, windowId, windowType ->
-        nodeAt(root, windowId, windowType, x, y)
+    /** What stands at a point, with the words on the control a touch there reaches, in the window that takes the touch. */
+    fun maskAt(x: Int, y: Int): MaskNode? =
+        maskAt(x, y) { window ->
+            val area = Rect().also(window::getBoundsInScreen)
+            ShownWindows.mayTake(window.type, Bounds(area.left, area.top, area.right, area.bottom), x, y)
+        } ?: maskAt(x, y) { true }
+
+    private fun maskAt(x: Int, y: Int, among: (AccessibilityWindowInfo) -> Boolean): MaskNode? {
+        var found: MaskNode? = null
+        withRoots(among) { root, windowId, windowType ->
+            val tree = WindowMapper.tree(root, windowId, windowType, POINT_NODES)
+            val node = ControlText.deepest(tree, x, y) ?: return@withRoots false
+            val control = ControlText.at(tree, x, y)
+            // An overlay with no control there may only dim the screen, and what is under it gets the touch.
+            if (windowType == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && control == null) return@withRoots false
+            found = MaskNode(node.text, node.hint, node.contentDescription, node.password, control = control)
+            true
+        }
+        return found
     }
 
+    /** The node [ref] names, with the words on what takes its press: itself, or the control around it. Null when it is not on screen. */
     fun mask(ref: String?): MaskNode? {
         if (ref.isNullOrBlank()) return null
         val key = refs.keyFor(ref) ?: return null
@@ -169,11 +193,16 @@ class LiveTree(
             val node = find(root, windowId, windowType, key) ?: return@withRoots false
             try {
                 val identity = WindowMapper.identity(node, windowId, windowType)
+                val words = if (Projector.clickable(identity)) words(root, node, windowId, windowType, key) ?: return@withRoots false
+                else around(node, windowId, windowType)
                 found = MaskNode(
                     text = identity.text,
                     hint = identity.hint,
                     contentDescription = identity.contentDescription,
                     password = identity.password,
+                    control = words,
+                    takesClick = identity.clickable,
+                    takesHold = identity.longClickable,
                 )
                 true
             } finally {
@@ -181,6 +210,40 @@ class LiveTree(
             }
         }
         return found
+    }
+
+    /**
+     * What the owner reads on [node]. Only its own part of the window is read for that, and the whole window for a switch
+     * with no words in it, whose title stands beside it. Such a switch looks like any other, so the one [key] names is
+     * looked for there, and without it the answer is null.
+     */
+    private fun words(root: AccessibilityNodeInfo, node: AccessibilityNodeInfo, windowId: Int, windowType: Int, key: String): ControlText? {
+        val here = WindowMapper.tree(node, windowId, windowType, CONTROL_NODES)
+        val own = ControlText.of(here)
+        if (!ControlText.bare(here)) return own
+        // Of a long page this one has only what shows, and words in the switch itself can be past the edge.
+        val tree = WindowMapper.tree(root, windowId, windowType)
+        return refs.pathTo(tree, key)?.let { ControlText.on(tree, it) }?.plus(own)
+    }
+
+    /**
+     * The words on the nearest control around [node], which takes no press itself, or null when there is none. A web page
+     * hands a press on a text to the link or card it is in, also when that is off the screen and no touch would reach it.
+     */
+    private fun around(node: AccessibilityNodeInfo, windowId: Int, windowType: Int): ControlText? {
+        var at = node.parent
+        repeat(ScreenCapture.MAX_DEPTH) {
+            val here = at ?: return null
+            try {
+                if (ControlText.takes(WindowMapper.identity(here, windowId, windowType))) {
+                    return ControlText.of(WindowMapper.tree(here, windowId, windowType, CONTROL_NODES))
+                }
+                at = here.parent
+            } finally {
+                here.recycle()
+            }
+        }
+        return null
     }
 
     fun bounds(ref: String): Rect? {
@@ -257,32 +320,6 @@ class LiveTree(
         return null
     }
 
-    private fun nodeAt(
-        node: AccessibilityNodeInfo,
-        windowId: Int,
-        windowType: Int,
-        x: Int,
-        y: Int,
-    ): AccessibilityNodeInfo? {
-        var found: AccessibilityNodeInfo? = null
-        val identity = WindowMapper.identity(node, windowId, windowType)
-        val bounds = identity.bounds
-        val hit = x in bounds.left..bounds.right && y in bounds.top..bounds.bottom
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val nested = nodeAt(child, windowId, windowType, x, y)
-            if (nested != null) {
-                if (found != null && found !== node) found.recycle()
-                found = nested
-                if (nested !== child) child.recycle()
-            } else {
-                child.recycle()
-            }
-        }
-        if (found != null) return found
-        return if (hit) node else null
-    }
-
     private fun copyMask(
         pick: (AccessibilityNodeInfo, Int, Int) -> AccessibilityNodeInfo?,
     ): MaskNode? {
@@ -307,7 +344,8 @@ class LiveTree(
 
     /**
      * The live node a ref names. The quick way walks the child indexes where the last snapshot saw the
-     * node and checks that the same node is still there. Otherwise the window is read once into a tree,
+     * node and checks that the same node is still there, by the words in it when it has none of its own, so
+     * a row that moved up is not taken for it. Otherwise the window is read once into a tree,
      * the ref table finds the node in that tree the same way the snapshot named it, and the live tree is
      * walked down to it. A node that no longer matches is not returned.
      */
@@ -321,7 +359,9 @@ class LiveTree(
         refs.placeOf(key)?.takeIf { it.windowId == windowId }?.let { place ->
             val quick = descend(root, place.path)
             if (quick != null) {
-                if (same(quick, windowId, windowType, place.node)) return quick
+                if (same(quick, windowId, windowType, place.node) &&
+                    ControlText.sameWords(place.node) { WindowMapper.tree(quick, windowId, windowType, CONTROL_NODES) }
+                ) return quick
                 if (quick !== root) quick.recycle()
             }
         }
@@ -356,10 +396,15 @@ class LiveTree(
             live.uniqueId == expected.uniqueId
     }
 
-    private fun withRoots(visit: (AccessibilityNodeInfo, Int, Int) -> Boolean): Boolean {
+    /** Shows [visit] the root of each window [among] the ones on screen, the top one first, until it answers true. */
+    private fun withRoots(
+        among: (AccessibilityWindowInfo) -> Boolean = { true },
+        visit: (AccessibilityNodeInfo, Int, Int) -> Boolean,
+    ): Boolean {
         val windows = service.getWindows() ?: return false
         try {
             for (window in windows) {
+                if (!among(window)) continue
                 val root = window.root ?: continue
                 try {
                     // The overlay's own windows, the pill's drag target among them, are never the

@@ -9,7 +9,7 @@
     "list tables in excel online",
     "list all tables in the workbook in excel"
   ],
-  "description": "List all tables in the currently open Excel workbook. Returns table names, IDs, and display settings. Optionally filter by worksheet name to list only tables in a specific sheet.",
+  "description": "List all tables in the currently open Excel workbook. Returns table names, IDs, and display settings. Optionally filter by worksheet name to list only tables in a specific sheet; without a worksheet, the read works only with a work or school account.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

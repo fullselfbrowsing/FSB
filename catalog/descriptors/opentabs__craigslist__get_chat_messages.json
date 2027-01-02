@@ -8,7 +8,7 @@
     "view one specific chat messages in craigslist",
     "get messages in a chat conversation in craigslist"
   ],
-  "description": "Get messages for a specific chat conversation by conversation ID. Returns all messages in the conversation.",
+  "description": "Get the messages of a Craigslist chat conversation by its ID from list_chat_conversations. Messages that Craigslist has deleted are only counted in expiredMessageCount, and an image appears as [image]. Needs a signed-in accounts.craigslist.org tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -29,6 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const util = require('util');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const delegationProviders = require(path.join(
   __dirname, '..', 'extension', 'utils', 'delegation-providers.js'
@@ -737,7 +738,7 @@ function extractCompatibilityCompositionSource(backgroundSource) {
 }
 
 function buildCompatibilityRefreshHarness(options = {}) {
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractCompatibilityCompositionSource(backgroundSource);
   const calls = [];
   let pairingStatus = options.pairingStatus || 'paired';
@@ -848,13 +849,16 @@ function buildCompatibilityRefreshHarness(options = {}) {
 }
 
 function buildMcpClientsRuntimeHarness({ readCachedImpl, refreshImpl }) {
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const startMarker = 'const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {';
   const endMarker = '\nchrome.runtime.onMessage.addListener(fsbHandleRuntimeMessage);';
   const start = backgroundSource.indexOf(startMarker);
   const end = backgroundSource.indexOf(endMarker, start);
   if (start < 0 || end <= start) throw new Error('runtime handler extraction markers missing');
-  const handlerSource = backgroundSource.slice(start, end);
+  const handlerSource = [
+    'function fsbOnGetMcpClients(request, sender, sendResponse) {',
+    'function fsbOnRefreshMcpCompatibility(request, sender, sendResponse) {'
+  ].map((anchor) => extractNamedFunctionSource(backgroundSource, anchor)).concat(backgroundSource.slice(start, end)).join('\n');
   const context = {
     chrome: { runtime: { id: 'mcp-clients-runtime-extension' } },
     armMcpBridge() {},
@@ -874,7 +878,7 @@ function buildMcpClientsRuntimeHarness({ readCachedImpl, refreshImpl }) {
 }
 
 function buildDelegationCommandHarness(options = {}) {
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractDelegationCompositionSource(backgroundSource);
   const preflight = require(path.join(__dirname, '..', 'extension', 'utils', 'delegation-preflight.js'));
   const calls = [];
@@ -1008,7 +1012,7 @@ function buildDelegationCommandHarness(options = {}) {
 }
 
 function buildDelegationProviderRoutingHarness(options = {}) {
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractDelegationCompositionSource(backgroundSource);
   const calls = [];
   const startRequests = [];
@@ -1276,7 +1280,7 @@ function extractDriftSettlementSource(backgroundSource) {
 }
 
 function buildDriftSettlementHarness(options = {}) {
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractDriftSettlementSource(backgroundSource);
   const driftDiagnostics = require(path.join(
     __dirname,
@@ -1397,7 +1401,7 @@ function driftFinal(detail = {
 }
 
 function buildWrapperHarness(handlerImpl) {
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const wrapperSource = extractWrapperSource(backgroundSource);
   const timers = createFakeTimers();
   const handlerCalls = [];
@@ -1646,7 +1650,7 @@ async function runDriftSettlementCases() {
       `${name} cannot alter the controller terminal code`);
   }
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const reportReferences = backgroundSource.match(/fsbReportAgentProtocolDriftOnce\s*\(/g) || [];
   assertEqual(reportReferences.length, 2,
     'report helper has one definition and one authoritative final-settlement call site');
@@ -2047,7 +2051,7 @@ async function runCompatibilityRefreshCases() {
 async function runAgentRegistryBootstrapFailureCase() {
   console.log('\n--- B2: corrupt registry hydration blocks dependent authority boot ---');
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractNamedFunctionSource(
     backgroundSource,
     'async function bootstrapAgentRegistry() {'
@@ -2101,7 +2105,7 @@ async function runAgentRegistryBootstrapFailureCase() {
 async function runDelegationBootQuarantineCase() {
   console.log('\n--- B3: registry authority quarantines on ledger/mapping disagreement ---');
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractDelegationCompositionSource(backgroundSource);
   const cases = [
     ['delegation_binding_rejected', 'persisted tab authority has no registry mapping'],
@@ -2201,7 +2205,7 @@ async function runDelegationBootQuarantineCase() {
 async function runDelegationBootReadinessCase() {
   console.log('\n--- B4: structural and delegated authority open at their exact boundaries ---');
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractDelegationCompositionSource(backgroundSource);
   const hydrateGate = deferred();
   const statusGate = deferred();
@@ -2314,7 +2318,7 @@ async function runDelegationBootReadinessCase() {
 async function runIndependentDelegationWakeBootstrapCase() {
   console.log('\n--- B5: delegation wake boot is independent from legacy session recovery ---');
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractNamedFunctionSource(
     backgroundSource,
     'function restoreServiceWorkerStateOnWake() {',
@@ -2360,7 +2364,7 @@ async function runIndependentDelegationWakeBootstrapCase() {
 async function runDelegationLateConnectFenceCase() {
   console.log('\n--- B6: active delegation stays fenced across offline boot and reconnect ---');
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const source = extractDelegationCompositionSource(backgroundSource);
   const calls = [];
   const snapshot = { delegationId: 'delegation_late_connect_6108', terminal: null };
@@ -2526,13 +2530,15 @@ async function runDelegationLateConnectFenceCase() {
 }
 
 function buildPairingRuntimeHarness(reloadImpl) {
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const startMarker = 'const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {';
   const endMarker = '\nchrome.runtime.onMessage.addListener(fsbHandleRuntimeMessage);';
   const start = backgroundSource.indexOf(startMarker);
   const end = backgroundSource.indexOf(endMarker, start);
   if (start < 0 || end <= start) throw new Error('runtime handler extraction markers missing');
-  const handlerSource = backgroundSource.slice(start, end);
+  const handlerSource = extractNamedFunctionSource(
+    backgroundSource, 'function fsbOnReloadMcpBridgePairing(request, sender, sendResponse) {'
+  ) + '\n' + backgroundSource.slice(start, end);
   const calls = [];
   const context = {
     chrome: { runtime: { id: 'pairing-runtime-extension' } },
@@ -3344,7 +3350,7 @@ async function runDelegationProviderRoutingCases() {
 function runSourceContractCase() {
   console.log('\n--- C: source-contract pins ---');
 
-  const backgroundSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const backgroundSnippets = [
     'const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {',
     'chrome.runtime.onMessage.addListener(fsbHandleRuntimeMessage);',
@@ -3399,17 +3405,15 @@ function runSourceContractCase() {
   assert(backgroundSource.includes('mcpBridgeClient.reloadPairingAndReconnect()'), 'background.js delegates pairing reload directly to the bridge client');
   assert(!/chrome\.runtime\.sendMessage\s*\(\s*\{\s*action\s*:\s*['"]reloadMcpBridgePairing['"]/.test(backgroundSource),
     'background.js never self-sends the pairing reload action');
-  const grokAuthBeginCase = backgroundSource.slice(
-    backgroundSource.indexOf("case 'beginGrokBuildAuth':"),
-    backgroundSource.indexOf("case 'logoutGrokBuildAuth':")
+  const grokAuthBeginCase = extractNamedFunctionSource(
+    backgroundSource, 'function fsbOnBeginGrokBuildAuth(request, sender, sendResponse) {'
   );
   assert(grokAuthBeginCase.includes('fsbBroadcastGrokAuthProgress(progress)'),
     'Grok OAuth still broadcasts the validated continuation URL to the provider panel');
   assert(!grokAuthBeginCase.includes('chrome.tabs.create'),
     'Grok OAuth leaves native browser opening to the CLI so one Connect click creates one tab');
-  const grokAuthLogoutCase = backgroundSource.slice(
-    backgroundSource.indexOf("case 'logoutGrokBuildAuth':"),
-    backgroundSource.indexOf("case 'testAgentProviderConnection':")
+  const grokAuthLogoutCase = extractNamedFunctionSource(
+    backgroundSource, 'function fsbOnLogoutGrokBuildAuth(request, sender, sendResponse) {'
   );
   assert(grokAuthLogoutCase.includes('fsbSafeGrokLogoutResponse(value)'),
     'disconnect reads the exact logout payload rather than the plain auth-state shape');

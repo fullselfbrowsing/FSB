@@ -6,7 +6,7 @@
     "search for products on target in target",
     "search the target product catalog by keyword in target"
   ],
-  "description": "Search the Target product catalog by keyword. Returns product name, price, brand, rating, and image. Results are personalized to the user's preferred store for pricing and availability.",
+  "description": "Search the Target product catalog by keyword. Returns product name, brand, rating, image, and the price at the store shown on the open page, but not availability. Use offset (up to 1199) to page through total_results. Target corrects misspelled keywords without saying so.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {
@@ -36,10 +36,8 @@
   },
   "backing": "handler",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/target/src/tools/search-products.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/target.js",
     "signals": {
       "transportHelper": null,
       "httpMethod": null,

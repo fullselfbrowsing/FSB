@@ -2,18 +2,16 @@
   'use strict';
 
   /**
-   * OneNote Microsoft Graph READ head.
+   * OneNote reads through Microsoft Graph.
    *
-   * OneNote Online stores notebooks, sections, and section groups behind
-   * Microsoft Graph. The page owns the MSAL bearer token; this handler obtains it
-   * only through the bounded OneNote page-read primitive, keeps it inside GET-only
-   * bound specs, and never logs or returns token material. Notebook/page/section
-   * creation rows remain guarded fail-closed until live mutation-body UAT exists.
+   * The page function runs in the selected onenote.cloud.microsoft tab. It takes the Graph
+   * token that the page cached for its active account, sends one GET and returns only the
+   * projected result. The create operations stay guarded, because no request body for them
+   * has been confirmed with a signed-in account.
    */
 
   var ONENOTE_ORIGIN = 'https://onenote.cloud.microsoft';
   var ONENOTE_SERVICE = 'onenote.cloud.microsoft';
-  var GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
   function schema(properties, required) {
@@ -94,210 +92,194 @@
   function fallback(slug, reason) {
     return typedRecipeError(FALLBACK_CODE, {
       slug: slug,
-      reason: reason || 'onenote-graph-shape-mismatch',
+      reason: reason,
       fellBackToDom: true
     });
   }
 
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
-  }
+  // Runs in the selected page. Chrome sends only this function's source, so it holds every mapper.
+  async function readInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var route = request.route;
 
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
+    function text(value) {
+      return typeof value === 'string' ? value : '';
     }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
 
-  function graphGetSpec(path, pairs, graphToken) {
-    return {
-      url: GRAPH_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': 'Bearer ' + graphToken
+    function person(identity) {
+      return { id: text(identity?.user?.id), display_name: text(identity?.user?.displayName) };
+    }
+
+    // The fields that notebooks, sections and section groups share.
+    function entity(item) {
+      return {
+        id: item.id,
+        display_name: text(item.displayName),
+        created_at: text(item.createdDateTime),
+        last_modified_at: text(item.lastModifiedDateTime),
+        created_by: person(item.createdBy),
+        last_modified_by: person(item.lastModifiedBy)
+      };
+    }
+
+    function child(item) {
+      return Object.assign(entity(item), {
+        parent_notebook_id: text(item.parentNotebook?.id),
+        parent_notebook_name: text(item.parentNotebook?.displayName)
+      });
+    }
+
+    var project = {
+      user: function (item) {
+        return {
+          id: item.id,
+          display_name: text(item.displayName),
+          email: text(item.mail) || text(item.userPrincipalName),
+          given_name: text(item.givenName),
+          surname: text(item.surname),
+          preferred_language: text(item.preferredLanguage)
+        };
       },
-      body: null,
-      query: {},
-      authStrategy: 'none',
-      credentials: 'omit',
-      origin: ONENOTE_ORIGIN,
-      extract: '@'
-    };
-  }
+      notebook: function (item) {
+        return Object.assign(entity(item), {
+          is_default: item.isDefault === true,
+          is_shared: item.isShared === true,
+          user_role: text(item.userRole),
+          sections_url: text(item.sectionsUrl),
+          section_groups_url: text(item.sectionGroupsUrl),
+          web_url: text(item.links?.oneNoteWebUrl?.href)
+        });
+      },
+      recent_notebook: function (item) {
+        return {
+          display_name: item.displayName,
+          last_accessed_time: text(item.lastAccessedTime),
+          source_service: text(item.sourceService),
+          web_url: text(item.links?.oneNoteWebUrl?.href)
+        };
+      },
+      section: function (item) {
+        return Object.assign(child(item), { is_default: item.isDefault === true, pages_url: text(item.pagesUrl) });
+      },
+      section_group: function (item) {
+        return Object.assign(child(item), {
+          sections_url: text(item.sectionsUrl), section_groups_url: text(item.sectionGroupsUrl)
+        });
+      }
+    }[route.type];
 
-  async function authContext(ctx, slug) {
-    if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
-      return fallback(slug, 'onenote-page-read-primitive-unavailable');
+    // The page obeys signedOut only when it loads on its start page without a sign-in hint or the state of
+    // a sign-in answer. Otherwise it signs in from the cache. It then changes its address, so this needs
+    // the one it was loaded from.
+    function startsSignedOut() {
+      var loaded = new URL(globalThis.performance.getEntriesByType('navigation')[0].name);
+      return /^\/(?:[a-z]{2,3}(?:-[a-z]+)+\/?)?$/i.test(loaded.pathname)
+        && !new URLSearchParams(loaded.hash.slice(1)).has('state')
+        && !['login_hint', 'adpLoginHint', 'prompt', 'state'].some(function (name) { return loaded.searchParams.has(name); });
     }
-    var result = await ctx.executeBoundPageRead({
-      origin: ONENOTE_ORIGIN,
-      namespace: 'onenote',
-      action: 'auth_context',
-      args: {}
-    }, ctx.tabId);
-    if (!result || result.success !== true) {
-      return result || fallback(slug, 'onenote-auth-context-unavailable');
+
+    // The server can name the account it rendered this page for in either element, or say that there
+    // is none. All tabs share the token cache, so another tab may have switched accounts since then.
+    function inline(id) { return kit.parseJson(globalThis.document.getElementById(id)?.textContent); }
+    var shown = inline('ahp-auth-bootstrap');
+    if (shown?.experience === 'signedOut' && startsSignedOut()) {
+      return kit.failure('onenote-signed-out', 'RECIPE_LOGGED_OUT');
     }
-    var data = result.data || {};
-    var graphToken = typeof data.graph_token === 'string' ? data.graph_token : '';
-    if (!graphToken || graphToken.length < 16) {
-      return fallback(slug, 'onenote-graph-token-unavailable');
+    var session = await kit.microsoftToken({
+      resource: 'https://graph.microsoft.com',
+      anyScope: route.type === 'user' ? ['User.Read', 'User.ReadWrite', 'User.Read.All', 'User.ReadWrite.All']
+        : ['Notes.Create', 'Notes.Read', 'Notes.ReadWrite', 'Notes.Read.All', 'Notes.ReadWrite.All']
+    });
+    if (!session.success) { return session; }
+    var startup = inline('ahp-startup-context');
+    var named = [[shown?.account, 'homeAccountId'], [startup, 'homeAccountId'], [startup, 'tenantId']];
+    if (named.some(function ([source, key]) {
+      return source && String(source[key]).toLowerCase() !== session.account[key].toLowerCase();
+    })) { return kit.failure('onenote-account-mismatch'); }
+
+    // OneNote's own page waits 30 seconds for its Graph requests, but a read ends after 27.
+    var response = await kit.fetchJson('https://graph.microsoft.com/v1.0/me' + route.path, {
+      headers: { Authorization: 'Bearer ' + session.token }, timeoutMs: 25000
+    });
+    // A 410 for one deleted item would otherwise switch the read off for every item.
+    if ((response.status === 404 || response.status === 410) && (route.id || route.notebookId)) {
+      return kit.failure('onenote-item-not-found');
     }
-    return { success: true, graphToken: graphToken };
-  }
+    if (!response.success) { return response; }
 
-  function looksLikeGraphError(data) {
-    return !!data && typeof data === 'object' && !Array.isArray(data)
-      && (Object.prototype.hasOwnProperty.call(data, 'error')
-        || Array.isArray(data.errors)
-        || typeof data.message === 'string');
-  }
-
-  function withMappedData(result, mapped) {
-    var out = {};
-    for (var k in result) {
-      if (Object.prototype.hasOwnProperty.call(result, k)) { out[k] = result[k]; }
+    var body = response.data;
+    var rows = route.list ? body?.value : [body];
+    if (!kit.isObject(body) || body.error || !Array.isArray(rows) || !rows.every(function (item) {
+      return kit.isObject(item) && text(route.type === 'recent_notebook' ? item.displayName : item.id);
+    })) {
+      return kit.failure('onenote-graph-shape-mismatch');
     }
-    out.data = mapped;
-    return out;
-  }
 
-  function mapGraphResult(result, slug, mapper) {
-    if (!result || result.success !== true) { return result; }
-    if (result.redirected || result.status === 401 || result.status === 403) {
-      return fallback(slug, 'onenote-graph-auth-failed');
+    function differs(id, wanted) {
+      return text(id).toLowerCase() !== wanted.toLowerCase();
     }
-    var data = result.data;
-    if (!data || typeof data !== 'object' || Array.isArray(data) || looksLikeGraphError(data)) {
-      return fallback(slug, 'onenote-graph-shape-mismatch');
+    if ((route.id && differs(body.id, route.id)) || (route.notebookId && rows.some(function (item) {
+      return item.parentNotebook && differs(item.parentNotebook.id, route.notebookId);
+    }))) {
+      return kit.failure('onenote-item-mismatch');
     }
-    try {
-      return withMappedData(result, mapper ? mapper(data) : data);
-    } catch (err) {
-      return fallback(slug, 'onenote-map-shape-mismatch');
-    }
+
+    if (!route.list) { return { success: true, status: response.status, data: { [route.type]: project(body) } }; }
+    // Graph documents a next link only for requests without $top, so a full page counts as incomplete too.
+    // The limit on recent notebooks is not documented, so has_more is never false for them.
+    var more = !!body['@odata.nextLink'] || rows.length === route.top;
+    return { success: true, status: response.status,
+      data: Object.assign({ [route.list]: rows.map(project) }, more || route.top ? { has_more: more } : {}) };
   }
 
-  async function graphRead(slug, args, ctx, requestForArgs, mapper) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'onenote-execute-bound-spec-unavailable');
-    }
-    var auth = await authContext(ctx, slug);
-    if (!auth || auth.success !== true) { return auth; }
-    var req = requestForArgs(args || {});
-    if (req && req.fallbackReason) { return fallback(slug, req.fallbackReason); }
-    var result = await ctx.executeBoundSpec(
-      graphGetSpec(req.path, req.pairs || [], auth.graphToken),
-      ctx.tabId
-    );
-    return mapGraphResult(result, slug, mapper);
+  // A dot segment would change the path. OneNote IDs hold no slash and no space.
+  function isId(value) {
+    return !/[\s\/\\]/.test(value) && !/^\.*$/.test(value);
   }
 
-  function collectionValues(data) {
-    return Array.isArray(data.value) ? data.value : [];
+  // Properties to sort by, each with an optional asc or desc.
+  function isSort(value) {
+    return value.split(',').every(function (part) {
+      return /^\s*[a-z]+(?:\/[a-z]+)*(?:\s+(?:asc|desc))?\s*$/i.test(part);
+    });
   }
 
-  function mapIdentity(identity) {
-    var user = identity && identity.user ? identity.user : {};
-    return {
-      id: user.id || '',
-      display_name: user.displayName || ''
-    };
+  function itemRoute(collection, type, id) {
+    return isId(id) ? { path: '/onenote/' + collection + '/' + encodeURIComponent(id), type: type, id: id } : null;
   }
 
-  function mapUser(data) {
-    return { user: {
-      id: data.id || '',
-      display_name: data.displayName || '',
-      email: data.mail || data.userPrincipalName || '',
-      given_name: data.givenName || '',
-      surname: data.surname || '',
-      preferred_language: data.preferredLanguage || ''
-    } };
+  function childrenRoute(collection, type, list, args) {
+    var id = args.notebook_id;
+    if (id && !isId(id)) { return null; }
+    var top = args.top || 20;
+    return { path: '/onenote' + (id ? '/notebooks/' + encodeURIComponent(id) : '') + '/' + collection + '?$top=' + top,
+      type: type, list: list, notebookId: id, top: top };
   }
 
-  function mapNotebook(n) {
-    n = n || {};
-    var links = n.links || {};
-    var oneNoteWebUrl = links.oneNoteWebUrl || {};
-    return {
-      id: n.id || '',
-      display_name: n.displayName || '',
-      created_at: n.createdDateTime || '',
-      last_modified_at: n.lastModifiedDateTime || '',
-      is_default: n.isDefault === true,
-      is_shared: n.isShared === true,
-      user_role: n.userRole || '',
-      sections_url: n.sectionsUrl || '',
-      section_groups_url: n.sectionGroupsUrl || '',
-      created_by: mapIdentity(n.createdBy),
-      last_modified_by: mapIdentity(n.lastModifiedBy),
-      web_url: oneNoteWebUrl.href || ''
-    };
-  }
-
-  function mapRecentNotebook(n) {
-    n = n || {};
-    var links = n.links || {};
-    var oneNoteWebUrl = links.oneNoteWebUrl || {};
-    return {
-      display_name: n.displayName || '',
-      last_accessed_time: n.lastAccessedTime || '',
-      source_service: n.sourceService || '',
-      web_url: oneNoteWebUrl.href || ''
-    };
-  }
-
-  function mapSection(s) {
-    s = s || {};
-    var parent = s.parentNotebook || {};
-    return {
-      id: s.id || '',
-      display_name: s.displayName || '',
-      created_at: s.createdDateTime || '',
-      last_modified_at: s.lastModifiedDateTime || '',
-      is_default: s.isDefault === true,
-      pages_url: s.pagesUrl || '',
-      parent_notebook_id: parent.id || '',
-      parent_notebook_name: parent.displayName || '',
-      created_by: mapIdentity(s.createdBy),
-      last_modified_by: mapIdentity(s.lastModifiedBy)
-    };
-  }
-
-  function mapSectionGroup(sg) {
-    sg = sg || {};
-    var parent = sg.parentNotebook || {};
-    return {
-      id: sg.id || '',
-      display_name: sg.displayName || '',
-      created_at: sg.createdDateTime || '',
-      last_modified_at: sg.lastModifiedDateTime || '',
-      sections_url: sg.sectionsUrl || '',
-      section_groups_url: sg.sectionGroupsUrl || '',
-      parent_notebook_id: parent.id || '',
-      parent_notebook_name: parent.displayName || '',
-      created_by: mapIdentity(sg.createdBy),
-      last_modified_by: mapIdentity(sg.lastModifiedBy)
-    };
-  }
-
-  function readHandler(slug, params, requestForArgs, mapper) {
+  // paths are relative to the signed-in user. route returns null for an argument that Graph cannot take.
+  function readHandler(action, params, paths, route) {
     return {
       tier: 'T1a',
       origin: ONENOTE_ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
+      params: params,
+      boundRead: {
+        requests: paths.map(function (path) {
+          return { method: 'GET', origin: 'https://graph.microsoft.com', path: '/v1.0/me' + path };
+        }),
+        async execute(args, ctx) {
+          var target = route(args);
+          return target ? ctx.runInPage(readInPage, { route: target })
+            : ctx.failure('invalid-onenote-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+      },
       async handle(args, ctx) {
-        return graphRead(slug, args || {}, ctx, requestForArgs, mapper);
+        if (typeof ctx?.executeBoundPageRead !== 'function') {
+          return fallback('onenote.' + action, 'onenote-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'onenote', action: action, args: args || {}
+        }, ctx.tabId);
       }
     };
   }
@@ -315,43 +297,41 @@
   }
 
   var handlers = {
-    'onenote.get_current_user': readHandler('onenote.get_current_user', EMPTY_PARAMS, function() {
-      return { path: '/me', pairs: [['$select', 'id,displayName,mail,userPrincipalName,givenName,surname,preferredLanguage']] };
-    }, mapUser),
-    'onenote.list_notebooks': readHandler('onenote.list_notebooks', LIST_NOTEBOOKS_PARAMS, function(args) {
-      return {
-        path: '/me/onenote/notebooks',
-        pairs: [
-          ['$orderby', args.order_by || 'lastModifiedDateTime desc'],
-          ['$top', args.top || 20]
-        ]
-      };
-    }, function(data) { return { notebooks: collectionValues(data).map(mapNotebook) }; }),
-    'onenote.get_notebook': readHandler('onenote.get_notebook', NOTEBOOK_ID_PARAMS, function(args) {
-      return { path: '/me/onenote/notebooks/' + encodeSegment(args.notebook_id), pairs: [] };
-    }, function(data) { return { notebook: mapNotebook(data) }; }),
-    'onenote.get_recent_notebooks': readHandler('onenote.get_recent_notebooks', RECENT_NOTEBOOKS_PARAMS, function(args) {
-      var includePersonal = args.include_personal === false ? 'false' : 'true';
-      return { path: '/me/onenote/notebooks/getRecentNotebooks(includePersonalNotebooks=' + includePersonal + ')', pairs: [] };
-    }, function(data) { return { notebooks: collectionValues(data).map(mapRecentNotebook) }; }),
-    'onenote.list_sections': readHandler('onenote.list_sections', LIST_CHILDREN_PARAMS, function(args) {
-      var path = args.notebook_id
-        ? '/me/onenote/notebooks/' + encodeSegment(args.notebook_id) + '/sections'
-        : '/me/onenote/sections';
-      return { path: path, pairs: [['$top', args.top || 20]] };
-    }, function(data) { return { sections: collectionValues(data).map(mapSection) }; }),
-    'onenote.get_section': readHandler('onenote.get_section', SECTION_ID_PARAMS, function(args) {
-      return { path: '/me/onenote/sections/' + encodeSegment(args.section_id), pairs: [] };
-    }, function(data) { return { section: mapSection(data) }; }),
-    'onenote.list_section_groups': readHandler('onenote.list_section_groups', LIST_CHILDREN_PARAMS, function(args) {
-      var path = args.notebook_id
-        ? '/me/onenote/notebooks/' + encodeSegment(args.notebook_id) + '/sectionGroups'
-        : '/me/onenote/sectionGroups';
-      return { path: path, pairs: [['$top', args.top || 20]] };
-    }, function(data) { return { section_groups: collectionValues(data).map(mapSectionGroup) }; }),
-    'onenote.get_section_group': readHandler('onenote.get_section_group', SECTION_GROUP_ID_PARAMS, function(args) {
-      return { path: '/me/onenote/sectionGroups/' + encodeSegment(args.section_group_id), pairs: [] };
-    }, function(data) { return { section_group: mapSectionGroup(data) }; }),
+    'onenote.get_current_user': readHandler('get_current_user', EMPTY_PARAMS, [''], function () {
+      return { path: '?$select=id,displayName,mail,userPrincipalName,givenName,surname,preferredLanguage', type: 'user' };
+    }),
+    'onenote.list_notebooks': readHandler('list_notebooks', LIST_NOTEBOOKS_PARAMS, ['/onenote/notebooks'], function (args) {
+      var sort = args.order_by || 'lastModifiedDateTime desc';
+      var top = args.top || 20;
+      return isSort(sort) ? { path: '/onenote/notebooks?$orderby=' + encodeURIComponent(sort) + '&$top=' + top,
+        type: 'notebook', list: 'notebooks', top: top } : null;
+    }),
+    'onenote.get_notebook': readHandler('get_notebook', NOTEBOOK_ID_PARAMS, ['/onenote/notebooks/*'], function (args) {
+      return itemRoute('notebooks', 'notebook', args.notebook_id);
+    }),
+    'onenote.get_recent_notebooks': readHandler('get_recent_notebooks', RECENT_NOTEBOOKS_PARAMS, [
+      '/onenote/notebooks/getRecentNotebooks(includePersonalNotebooks=true)',
+      '/onenote/notebooks/getRecentNotebooks(includePersonalNotebooks=false)'
+    ], function (args) {
+      return { path: '/onenote/notebooks/getRecentNotebooks(includePersonalNotebooks=' + (args.include_personal !== false) + ')',
+        type: 'recent_notebook', list: 'notebooks' };
+    }),
+    'onenote.list_sections': readHandler('list_sections', LIST_CHILDREN_PARAMS, [
+      '/onenote/sections', '/onenote/notebooks/*/sections'
+    ], function (args) {
+      return childrenRoute('sections', 'section', 'sections', args);
+    }),
+    'onenote.get_section': readHandler('get_section', SECTION_ID_PARAMS, ['/onenote/sections/*'], function (args) {
+      return itemRoute('sections', 'section', args.section_id);
+    }),
+    'onenote.list_section_groups': readHandler('list_section_groups', LIST_CHILDREN_PARAMS, [
+      '/onenote/sectionGroups', '/onenote/notebooks/*/sectionGroups'
+    ], function (args) {
+      return childrenRoute('sectionGroups', 'section_group', 'section_groups', args);
+    }),
+    'onenote.get_section_group': readHandler('get_section_group', SECTION_GROUP_ID_PARAMS, ['/onenote/sectionGroups/*'], function (args) {
+      return itemRoute('sectionGroups', 'section_group', args.section_group_id);
+    }),
 
     'onenote.create_notebook': guarded('onenote.create_notebook', 'write', CREATE_NOTEBOOK_PARAMS, 'unverified-onenote-create-notebook-mutation'),
     'onenote.create_page': guarded('onenote.create_page', 'write', CREATE_PAGE_PARAMS, 'unverified-onenote-create-page-mutation'),

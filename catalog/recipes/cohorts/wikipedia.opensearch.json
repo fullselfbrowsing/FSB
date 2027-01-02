@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 3,
+  "id": "wikipedia.opensearch",
+  "origin": "https://en.wikipedia.org",
+  "endpoint": "/w/api.php",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "Search query text"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "description": "Maximum number of suggestions to return",
+        "default": 10
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "format": "json",
+      "formatversion": "2",
+      "action": "opensearch",
+      "search": "{{query}}",
+      "limit": "{{limit}}",
+      "namespace": "0"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array' && length(@) >= `4` && type([1]) == 'array' && type([3]) == 'array') || `null`"
+}

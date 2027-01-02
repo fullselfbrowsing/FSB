@@ -9,7 +9,7 @@
     "get item in powerpoint",
     "get details of a file or folder in powerpoint"
   ],
-  "description": "Get detailed information about a file or folder by its item ID. Returns name, size, MIME type, creation/modification details, and web URL.",
+  "description": "Get detailed information about a file or folder by its item ID. Returns name, size, MIME type, creation/modification details, and web URL. The item must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -9,7 +9,7 @@
     "get menu in ubereats",
     "look up an ubereats restaurant menu in ubereats"
   ],
-  "description": "Get the full menu of a single Uber Eats restaurant by its ID.",
+  "description": "Get the menu of a single Uber Eats restaurant or shop by its ID, as returned by list_restaurants or taken from the end of its store link (22 characters). When truncated is true, as for a grocery store with aisles, the menu holds only the first items.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {
@@ -28,10 +28,8 @@
   },
   "backing": "handler",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/ubereats/src/tools/get-menu.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/ubereats.js",
     "signals": {
       "transportHelper": "api",
       "httpMethod": "GET",

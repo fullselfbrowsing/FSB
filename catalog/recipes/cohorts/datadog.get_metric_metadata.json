@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_metric_metadata",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/metrics/{{metric_name}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "metric_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Metric name"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "metric_name"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+}

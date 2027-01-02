@@ -207,18 +207,137 @@
     "message": "Automatisch nutzt Whisper large v3 turbo über deinen OpenRouter-Schlüssel oder das Sprachmodell von OpenAI über deinen OpenAI-Schlüssel. Ohne Schlüssel nutzt es dein Gratis-Guthaben, solange es reicht, und danach die Spracherkennung deines Browsers."
   },
   "panel_voice_trial_active": {
-    "message": "Das Mikrofon nutzt jetzt dein Gratis-Guthaben: $LEFT$ übrig, bis $DATE$.",
+    "message": "Das Mikrofon nutzt jetzt dein Gratis-Guthaben: $LEFT$ übrig.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
   },
-  "panel_voice_trial_new": {
-    "message": "Das Mikrofon nutzt jetzt dein Gratis-Guthaben. Es startet mit der ersten Nutzung."
+  "panel_listen_to": {
+    "message": "Wem FSB zuhört"
+  },
+  "panel_listen_everyone": {
+    "message": "Allen"
+  },
+  "panel_listen_starter": {
+    "message": "Der Person, die anfängt"
+  },
+  "panel_listen_me": {
+    "message": "Nur mir"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB merkt sich die Stimme der Person, die anfängt, nur auf diesem Computer und nur, bis die Sprachsteuerung endet. Sobald es sie kennt, ignoriert es andere Stimmen, soweit es sie unterscheiden kann. Mit der Spracherkennung des Browsers kann es Stimmen nicht unterscheiden. Mit einem kurzen Wort kann weiterhin jeder eine Aufgabe stoppen."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB hört nur auf die Stimme, die du gespeichert hast. Alle anderen ignoriert es, und ab und zu auch dich: Sag es dann einfach noch einmal. Das ist ein Filter und kein Schloss: Ab und zu kommt jemand anderes durch, auch eine Aufnahme deiner Stimme kann durchkommen, und wer diesen Computer benutzt, kann es hier ausschalten. Mit einem kurzen Wort kann weiterhin jeder eine Aufgabe stoppen."
+  },
+  "panel_listen_me_no_model": {
+    "message": "Diese Version von FSB kann Stimmen nicht unterscheiden und hört deshalb niemandem zu. Wähle „Allen“, um per Sprache zu steuern."
+  },
+  "panel_your_voice": {
+    "message": "Deine Stimme"
+  },
+  "panel_voice_saved": {
+    "message": "Gespeichert"
+  },
+  "panel_voice_not_saved": {
+    "message": "Nicht gespeichert"
+  },
+  "panel_voice_what": {
+    "message": "Lies ein paar Sätze laut vor, damit FSB deine Stimme lernt. Es behält nur, was deine Stimme von anderen unterscheidet, verschlüsselt auf diesem Computer, und nie die Aufnahme. Nichts, was du vorliest, wird gesendet oder ausgeführt."
+  },
+  "panel_voice_how": {
+    "message": "Sei allein in einem ruhigen Raum und sitz am Computer wie sonst auch."
+  },
+  "panel_voice_record": {
+    "message": "Meine Stimme aufnehmen"
+  },
+  "panel_voice_record_again": {
+    "message": "Noch einmal aufnehmen"
+  },
+  "panel_voice_delete": {
+    "message": "Meine Stimme löschen"
+  },
+  "panel_voice_starting": {
+    "message": "Mikrofon wird eingeschaltet…"
+  },
+  "panel_voice_read": {
+    "message": "Lies das laut vor"
+  },
+  "panel_voice_say_1": {
+    "message": "Öffne die Uhr und stelle einen Timer auf zwanzig Minuten."
+  },
+  "panel_voice_say_2": {
+    "message": "Such ein ruhiges Café am Bahnhof für Donnerstagabend."
+  },
+  "panel_voice_say_3": {
+    "message": "Lies mir die letzte Nachricht von meinem Bruder vor."
+  },
+  "panel_voice_say_4": {
+    "message": "Wie lange dauert die Fahrt zum Flughafen gerade?"
+  },
+  "panel_voice_say_5": {
+    "message": "Spiel das nächste Lied und mach es ein bisschen leiser."
+  },
+  "panel_voice_say_6": {
+    "message": "Schreib eine kurze Notiz: Milch, Brot und sieben Orangen kaufen."
+  },
+  "panel_voice_say_7": {
+    "message": "Wie wird das Wetter morgen früh?"
+  },
+  "panel_voice_say_8": {
+    "message": "Geh zurück zur ersten Seite und such etwas Günstigeres."
+  },
+  "panel_voice_read_more": {
+    "message": "Sprich in deinem üblichen Tempo. Ist der Balken am Ende nicht voll, fang oben wieder an."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ fertig",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB kennt jetzt deine Stimme und hört nur noch auf dich."
+  },
+  "panel_voice_deleted": {
+    "message": "Deine Stimme ist gelöscht. FSB hört jetzt allen zu."
+  },
+  "panel_voice_failed": {
+    "message": "Das hat nicht geklappt. Versuch es noch einmal, allein und in einem ruhigeren Raum."
+  },
+  "panel_voice_not_kept": {
+    "message": "Dieser Browser konnte deine Stimme nicht speichern. Versuch es noch einmal."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB kann deine gespeicherte Stimme nicht lesen. Nimm sie noch einmal auf."
+  },
+  "panel_voice_needs_mic": {
+    "message": "Dafür braucht FSB dein Mikrofon. Erlaube es in dem Tab, den FSB geöffnet hat, und nimm dann deine Stimme auf."
+  },
+  "panel_voice_mic_lost": {
+    "message": "Das Mikrofon wurde getrennt. Schließ es wieder an und versuch es noch einmal."
+  },
+  "panel_voice_broken": {
+    "message": "FSB konnte nicht damit beginnen, Stimmen zu unterscheiden. Versuch es noch einmal oder starte den Browser neu."
+  },
+  "panel_voice_held": {
+    "message": "Der Unternehmensmodus ist an, deshalb kann FSB deine Stimme nicht aufnehmen."
+  },
+  "lang_voice_unlocked": {
+    "message": "Kann Stimmen nicht unterscheiden"
+  },
+  "lang_voice_everyone": {
+    "message": "Allen zuhören"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "Mit „Nur mir“ braucht FSB deinen eigenen Schlüssel oder Gratis-Guthaben, um dich zu hören. Die Spracherkennung des Browsers kann Stimmen nicht unterscheiden."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB kann deine Stimme nicht prüfen und hört deshalb niemandem zu. Nimm deine Stimme auf."
   },
   "panel_1a5481a21d": {
     "message": "Dein eigener Schlüssel (OpenRouter oder OpenAI)"
@@ -230,12 +349,7 @@
     "message": "Gratis-Guthaben"
   },
   "panel_trial_terms": {
-    "message": "Das Gratis-Guthaben ist begrenzt und läuft innerhalb von $DAYS$ Tagen ab.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Das Gratis-Guthaben ist begrenzt. Wenn es aufgebraucht ist, füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
   },
   "panel_trial_meter": {
     "message": "Verbleibendes Gratis-Guthaben"
@@ -243,41 +357,21 @@
   "panel_trial_data": {
     "message": "Mit Gratis-Guthaben gehen deine Anweisungen, die Seiteninhalte, die eine Aufgabe braucht, und deine Sprachaufnahmen über den Server von FSB an OpenRouter. FSB speichert nichts davon, nur wie viel Guthaben verbraucht ist. Mit deinem eigenen Schlüssel gehen sie direkt von deinem Browser an den Anbieter."
   },
-  "panel_trial_new": {
-    "message": "$LEFT$ und $DAYS$ übrig. Dein Guthaben startet mit der ersten Nutzung.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "$LEFT$ und $DAYS$ übrig, bis $DATE$.",
+    "message": "$LEFT$ übrig.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Dein Gratis-Guthaben ist aufgebraucht. Wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
   },
-  "panel_trial_expired": {
-    "message": "Dein Gratis-Guthaben ist abgelaufen. Wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
-  },
   "panel_trial_paused": {
-    "message": "Gratis-Guthaben ist bis $DATE$ pausiert: FSB hat für diesen Monat alles vergeben, was möglich ist. Um jetzt weiterzumachen, wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu.",
+    "message": "$LEFT$ übrig. Gratis-Guthaben ist vorübergehend pausiert. Um jetzt weiterzumachen, wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +1059,14 @@
   "panel_6e133ee86d": {
     "message": "Vorgabe für neue Websites"
   },
-  "panel_9693a6dbf3": {
-    "message": "Finanz- und Behördendienste sind unabhängig von dieser Einstellung immer gesperrt. Ausgeliefert als Automatisch; auf Aus stellen, um die strenge Einwilligung wiederherzustellen."
+  "panel_a4a0956a58": {
+    "message": "Auf Finanz- und Behördenwebsites, die FSB erkennt, brauchen API-Aufrufe, die etwas ändern, zusätzlich deine Zustimmung. Einige wenige Dienste sind immer gesperrt. Automatisch ist die Vorgabe; wähle Aus, um jede Website selbst zu aktivieren."
   },
   "panel_01914d2038": {
     "message": "Einwilligung je Ursprung"
   },
-  "panel_96db3ff001": {
-    "message": "Jede Website folgt der Vorgabe oben, außer du überschreibst sie hier. Stelle eine Website auf Aus, damit FSB dort nicht mehr handelt."
+  "panel_8c11a35305": {
+    "message": "Jede Website folgt der Vorgabe oben, außer du überschreibst sie hier. Stelle eine Website auf Aus, damit FSB ihre API nicht mehr aufruft. FSB kann auf ihren Seiten weiterhin klicken und sie lesen."
   },
   "panel_48cfb671aa": {
     "message": "Noch keine Websites. Jede Website, auf der FSB handelt, erscheint hier, damit du sie auf Aus stellen kannst. Neue Websites folgen der Vorgabe oben."
@@ -2824,7 +2918,7 @@
     "message": "Der Name auf chrome://extensions folgt der Browsersprache."
   },
   "lang_auto_hint": {
-    "message": "FSB folgt deiner Sprachliste in Chrome. Wähle hier eine Sprache, um sie zu überschreiben."
+    "message": "FSB folgt der Sprachliste deines Browsers. Wähle hier eine Sprache, um sie zu überschreiben."
   },
   "copy_89858f87f6": {
     "message": "Anmeldung erforderlich"
@@ -5312,11 +5406,8 @@
   "headsup_trial_spent": {
     "message": "Dein Gratis-Guthaben ist aufgebraucht. Füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
   },
-  "headsup_trial_expired": {
-    "message": "Dein Gratis-Guthaben ist abgelaufen. Füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
-  },
   "headsup_trial_paused": {
-    "message": "Gratis-Guthaben ist bis zum nächsten Monat pausiert. Füge deinen eigenen API-Schlüssel hinzu, um jetzt weiterzumachen."
+    "message": "Gratis-Guthaben ist vorübergehend pausiert. Füge deinen eigenen API-Schlüssel hinzu, um jetzt weiterzumachen."
   },
   "headsup_trial_day": {
     "message": "Über dieses Netzwerk kann heute kein weiteres Gratis-Guthaben starten. Versuche es morgen noch einmal, oder füge deinen eigenen API-Schlüssel hinzu."
@@ -5701,5 +5792,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "Durch die globale Datenschutzeinstellung deaktiviert"
+  },
+  "capability_observation_label": {
+    "message": "Rezeptstatus beobachten"
+  },
+  "capability_observation_description": {
+    "message": "Speichert nur den Status von Lesevorgängen auf diesem Gerät."
+  },
+  "capability_observation_stale": {
+    "message": "Ein Rezept ist möglicherweise veraltet."
   }
 }

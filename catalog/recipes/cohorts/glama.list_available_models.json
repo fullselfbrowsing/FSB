@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "glama.list_available_models",
+  "origin": "https://glama.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "glama",
+    "action": "list_available_models"
+  }
+}

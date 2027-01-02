@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "discord.list_pinned_messages",
+  "origin": "https://discord.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "channel": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "channel"
+    ]
+  },
+  "pageRead": {
+    "namespace": "discord",
+    "action": "list_pinned_messages"
+  }
+}

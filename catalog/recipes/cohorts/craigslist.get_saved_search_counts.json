@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "craigslist.get_saved_search_counts",
+  "origin": "https://accounts.craigslist.org",
+  "endpoint": "/savesearch/counts",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{searches: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}), @)}",
+  "responseShape": "type(@) == 'array'"
+}

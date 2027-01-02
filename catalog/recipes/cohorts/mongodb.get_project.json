@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "mongodb.get_project",
+  "origin": "https://cloud.mongodb.com",
+  "endpoint": "/nds/{{context_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "sessionContext": "mongodb-project",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array'"
+}

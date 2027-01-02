@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.list_projects",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Max results per page"
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "list_projects"
+  }
+}

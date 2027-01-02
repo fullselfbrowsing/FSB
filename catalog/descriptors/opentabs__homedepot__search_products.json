@@ -6,7 +6,7 @@
     "search home depot products by keyword in homedepot",
     "search for products on the home depot by keyword in homedepot"
   ],
-  "description": "Search for products on The Home Depot by keyword. Returns up to 24 matching products with price, rating, and availability. Results are from the user's local store.",
+  "description": "Search for products on The Home Depot by keyword. Returns only the first 24 matches with price, rating, and availability, the total count, and the keyword that was searched, which Home Depot can correct. Uses store_id, or the store selected on the open page, and fails when there is neither.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

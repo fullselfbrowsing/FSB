@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.query_metrics",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/query",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Metric query"
+      },
+      "from": {
+        "type": "number",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Start timestamp in epoch seconds"
+      },
+      "to": {
+        "type": "number",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "End timestamp in epoch seconds"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query",
+      "from",
+      "to"
+    ]
+  },
+  "request": {
+    "query": {
+      "from": "{{from}}",
+      "to": "{{to}}",
+      "query": "{{query}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'series')) || type(series) == 'array')) || `null`"
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.list_enabled_services",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string"
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Max results per page"
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "list_enabled_services"
+  }
+}

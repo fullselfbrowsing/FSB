@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.get_policy_assignment",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subscription_id": {
+        "type": "string",
+        "description": "Subscription ID (GUID)"
+      },
+      "policy_assignment_name": {
+        "type": "string",
+        "description": "Policy assignment name"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "subscription_id",
+      "policy_assignment_name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "get_policy_assignment"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 3,
+  "id": "stackoverflow.get_question_answers",
+  "origin": "https://stackoverflow.com",
+  "endpoint": "/questions/{{question_id}}",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "question_id": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Question ID"
+      },
+      "sort": {
+        "description": "Sort order (default: votes)",
+        "type": "string",
+        "enum": [
+          "activity",
+          "creation",
+          "votes"
+        ]
+      },
+      "order": {
+        "description": "Sort direction (default: desc)",
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number (default 1)"
+      },
+      "pagesize": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page (HTML page size is site-controlled)"
+      }
+    },
+    "required": [
+      "question_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}

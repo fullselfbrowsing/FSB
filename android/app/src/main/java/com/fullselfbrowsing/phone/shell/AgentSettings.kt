@@ -58,6 +58,7 @@ internal class AgentSettings(
         Entry("storageMb", INTEGER, PhoneSettings.STORAGE_CHOICES, { it.phone.storageMb }),
         Entry("volumeKill", BOOLEAN, read = { it.phone.volumeKill }),
         Entry("approvalSeconds", INTEGER, PhoneSettings.APPROVAL_CHOICES, { it.phone.approvalSeconds }),
+        Entry("bypassPermissions", BOOLEAN, read = { it.phone.bypassPermissions }),
         Entry("wakeForAgent", BOOLEAN, read = { waking() }),
         Entry("privacyScreen", BOOLEAN, read = { it.phone.privacyScreen }),
         Entry("autoUnlock", BOOLEAN, read = { PhoneSettings.autoUnlock(context) }),

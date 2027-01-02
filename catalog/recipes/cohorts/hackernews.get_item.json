@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "hackernews.get_item",
+  "origin": "https://news.ycombinator.com",
+  "endpoint": "/item",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Item ID"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "id": "{{id}}"
+    },
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "hackernews-html"
+}

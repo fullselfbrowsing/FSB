@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 3,
+  "id": "redfin.get_comparable_rentals",
+  "origin": "https://www.redfin.com",
+  "endpoint": "/stingray/api/home/comparable-rentals",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "property_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Redfin property ID"
+      },
+      "latitude": {
+        "type": "number",
+        "description": "Property latitude"
+      },
+      "longitude": {
+        "type": "number",
+        "description": "Property longitude"
+      },
+      "rent_estimate": {
+        "type": "number",
+        "description": "Estimated monthly rent in dollars",
+        "default": 3000
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "property_id",
+      "latitude",
+      "longitude"
+    ]
+  },
+  "request": {
+    "query": {
+      "propertyId": "{{property_id}}",
+      "latitude": "{{latitude}}",
+      "longitude": "{{longitude}}",
+      "rentEstimateLow": "{{rent_estimate}}",
+      "rentEstimateHigh": "{{rent_estimate}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "csrf": "redfin-cookie"
+  },
+  "responseDecoder": "redfin-stingray"
+}

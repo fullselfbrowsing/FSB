@@ -11,6 +11,9 @@
 
   var VERCEL_ORIGIN = 'https://vercel.com';
   var VERCEL_API_BASE = VERCEL_ORIGIN + '/api';
+  var USER_ENDPOINT = '/api/www/user';
+  var PROJECTS_ENDPOINT = '/api/v9/projects';
+  var PAGE_TIMESTAMP = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
 
   var GET_USER_PARAMS = {
     type: 'object',
@@ -30,6 +33,7 @@
     properties: {
       limit: { type: 'number' },
       from: { type: 'string' },
+      until: PAGE_TIMESTAMP,
       search: { type: 'string' }
     },
     additionalProperties: false
@@ -47,7 +51,8 @@
       target: { type: 'string', enum: ['production', 'preview'] },
       state: { type: 'string', enum: ['BUILDING', 'ERROR', 'INITIALIZING', 'QUEUED', 'READY', 'CANCELED'] },
       limit: { type: 'number' },
-      from: { type: 'string' }
+      from: { type: 'string' },
+      until: PAGE_TIMESTAMP
     },
     additionalProperties: false
   };
@@ -105,6 +110,10 @@
         || (!!data.error && typeof data.error === 'object'));
   }
 
+  function isObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
   function hasAnyKey(data, keys) {
     for (var i = 0; i < keys.length; i++) {
       if (Object.prototype.hasOwnProperty.call(data, keys[i])) { return true; }
@@ -112,37 +121,95 @@
     return false;
   }
 
+  function unreadable(slug) {
+    return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
+      slug: slug,
+      reason: 'vercel-logged-out-or-rot',
+      fellBackToDom: true
+    });
+  }
+
   function guardObject(result, slug, keys) {
     if (!result || result.success !== true) { return result; }
     var data = result.data;
-    var ok = !!data && typeof data === 'object' && !Array.isArray(data)
-      && !looksLikeVercelError(data)
-      && hasAnyKey(data, keys);
-    if (!ok) {
-      return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-        slug: slug,
-        reason: 'vercel-logged-out-or-rot',
-        fellBackToDom: true
-      });
-    }
-    return result;
+    return isObject(data) && !looksLikeVercelError(data) && hasAnyKey(data, keys) ? result : unreadable(slug);
   }
 
   function guardCollection(result, slug, key) {
     if (!result || result.success !== true) { return result; }
     var data = result.data;
-    var ok = !!data && typeof data === 'object' && !Array.isArray(data)
-      && Array.isArray(data[key])
-      && !looksLikeVercelError(data);
-    if (!ok) {
-      return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-        slug: slug,
-        reason: 'vercel-logged-out-or-rot',
-        fellBackToDom: true
-      });
-    }
-    return result;
+    return isObject(data) && Array.isArray(data[key]) && !looksLikeVercelError(data) ? result : unreadable(slug);
   }
+
+  function pickScalars(record, keys) {
+    var fields = {};
+    for (var key of keys) {
+      if (!Object.hasOwn(record, key)) { continue; }
+      var value = record[key];
+      if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        fields[key] = value;
+      }
+    }
+    return fields;
+  }
+
+  function userSummary(data) {
+    var user = data.user ?? data;
+    if (!isObject(user) || looksLikeVercelError(user)
+        || !['uid', 'id', 'email', 'username'].some(function(key) {
+          return typeof user[key] === 'string' && user[key].trim().length > 0;
+        })) { return null; }
+    var profile = pickScalars(user, ['uid', 'id', 'email', 'username', 'name', 'avatar', 'defaultTeamId']);
+    if (isObject(user.billing)) { profile.billing = pickScalars(user.billing, ['plan']); }
+    return user === data ? profile : { user: profile };
+  }
+
+  function deploymentSummary(deployment) {
+    return pickScalars(deployment, ['id', 'name', 'url', 'readyState', 'readySubstate', 'target', 'createdAt', 'readyAt']);
+  }
+
+  function projectSummary(project) {
+    // The project document can include environment values, deploy hooks and bypass credentials.
+    var summary = pickScalars(project, ['id', 'name', 'accountId', 'framework', 'nodeVersion',
+      'createdAt', 'updatedAt', 'live', 'paused']);
+    if (project.link === null) {
+      summary.link = null;
+    } else if (isObject(project.link)) {
+      summary.link = pickScalars(project.link, ['type', 'org', 'repo', 'repoId', 'projectId',
+        'projectName', 'projectNameWithNamespace', 'projectNamespace', 'name', 'owner', 'slug',
+        'uuid', 'workspaceUuid', 'productionBranch']);
+    }
+    if (Array.isArray(project.latestDeployments)) {
+      summary.latestDeployments = project.latestDeployments.filter(isObject).map(deploymentSummary);
+    }
+    if (isObject(project.targets)) {
+      summary.targets = Object.fromEntries(Object.entries(project.targets)
+        .filter(function(entry) { return entry[1] === null || isObject(entry[1]); })
+        .map(function([name, deployment]) { return [name, deployment && deploymentSummary(deployment)]; }));
+    }
+    return summary;
+  }
+
+  function projectPage(data) {
+    if (!Array.isArray(data.projects) || !data.projects.every(isObject)) { return null; }
+    var page = { projects: data.projects.map(projectSummary) };
+    if (isObject(data.pagination)) { page.pagination = pickScalars(data.pagination, ['count', 'next', 'prev']); }
+    return page;
+  }
+
+  function metadataDecoder(slug, project) {
+    return function(result) {
+      if (!result || result.success !== true) { return result; }
+      var payload = result.data;
+      if (result.status >= 400 || result.redirected || result.truncated || result.bodyLimitExceeded
+          || !isObject(payload) || looksLikeVercelError(payload)) { return unreadable(slug); }
+      var data = project(payload);
+      return data ? { success: true, status: result.status, finalUrl: result.finalUrl, data: data } : unreadable(slug);
+    };
+  }
+
+  var decodeUser = metadataDecoder('vercel.get_user', userSummary);
+  var decodeProjects = metadataDecoder('vercel.list_projects', projectPage);
 
   var handlers = {
     'vercel.get_user': {
@@ -150,9 +217,10 @@
       origin: VERCEL_ORIGIN,
       sideEffectClass: 'read',
       params: GET_USER_PARAMS,
+      responseContract: { kind: 'vercel-web', endpoint: USER_ENDPOINT, query: {}, decode: decodeUser },
       async handle(args, ctx) {
-        var res = await ctx.executeBoundSpec(buildGetSpec(VERCEL_API_BASE + '/www/user'), ctx.tabId);
-        return guardObject(res, 'vercel.get_user', ['user', 'uid', 'email', 'username']);
+        var res = await ctx.executeBoundSpec(buildGetSpec(VERCEL_ORIGIN + USER_ENDPOINT), ctx.tabId);
+        return decodeUser(res);
       }
     },
 
@@ -177,15 +245,22 @@
       origin: VERCEL_ORIGIN,
       sideEffectClass: 'read',
       params: LIST_PROJECTS_PARAMS,
+      responseContract: {
+        kind: 'vercel-web',
+        endpoint: PROJECTS_ENDPOINT,
+        query: { limit: '{{limit?}}', from: '{{from?}}', until: '{{until?}}', search: '{{search?}}' },
+        decode: decodeProjects
+      },
       async handle(args, ctx) {
         var a = args || {};
-        var url = VERCEL_API_BASE + '/v9/projects' + buildQuery([
+        var url = VERCEL_ORIGIN + PROJECTS_ENDPOINT + buildQuery([
           ['limit', a.limit],
           ['from', a.from],
+          ['until', a.until],
           ['search', a.search]
         ]);
         var res = await ctx.executeBoundSpec(buildGetSpec(url), ctx.tabId);
-        return guardCollection(res, 'vercel.list_projects', 'projects');
+        return decodeProjects(res);
       }
     },
 
@@ -212,6 +287,7 @@
         var url = VERCEL_API_BASE + '/v6/deployments' + buildQuery([
           ['limit', a.limit],
           ['from', a.from],
+          ['until', a.until],
           ['projectId', a.project],
           ['target', a.target],
           ['state', a.state]

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "supabase.get_project_logs",
+  "origin": "https://supabase.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "ref": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project reference ID"
+      },
+      "source": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Log source to query: \"postgres\", \"auth\", \"storage\", \"realtime\", \"edge-functions\", or \"postgrest\""
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "ref",
+      "source"
+    ]
+  },
+  "pageRead": {
+    "namespace": "supabase",
+    "action": "get_project_logs"
+  }
+}

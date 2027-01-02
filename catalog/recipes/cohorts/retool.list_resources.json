@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 3,
+  "id": "retool.list_resources",
+  "origin": "https://retool.com",
+  "endpoint": "/api/resources",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "retool-cookie"
+  },
+  "tenantFamily": "retool.com",
+  "responseDecoder": "retool-page"
+}

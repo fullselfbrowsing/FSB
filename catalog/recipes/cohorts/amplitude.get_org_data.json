@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "amplitude.get_org_data",
+  "origin": "https://app.amplitude.com",
+  "endpoint": "/t/graphql/org/{{context_id}}",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "sessionContext": "amplitude-organization",
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "query": {
+      "q": "OrgData"
+    },
+    "graphql": {
+      "operationName": "OrgData",
+      "query": "query OrgData($product: String) { apps { id name } currentUser { loginId email fullName orgRole } org { orgId name url plan createdAt } orgHasAppWithData orgCount planInfo { plan planType } }",
+      "variables": {
+        "product": "analytics"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'org') && type(org) == 'object')"
+}

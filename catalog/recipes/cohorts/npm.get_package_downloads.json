@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "npm.get_package_downloads",
+  "origin": "https://www.npmjs.com",
+  "endpoint": "/package/{{name}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "description": "npm package or organization name"
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "x-spiferack": "1"
+    },
+    "npmPackageName": "name"
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(packageVersion) == 'object' || type(capsule) == 'object' || type(packument) == 'object' || (contains(keys(@), 'readme') || contains(keys(@), 'downloads') || contains(keys(@), 'dependents')))) || `null`"
+}

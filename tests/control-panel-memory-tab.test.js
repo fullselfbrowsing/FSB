@@ -25,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -54,7 +55,7 @@ function sliceTopLevel(source, header, closer) {
 const html = read('extension/ui/control_panel.html');
 const options = read('extension/ui/options.js');
 const css = read('extension/ui/options.css');
-const background = read('extension/background.js');
+const background = readWorkerSource();
 const headsUp = read('extension/utils/heads-up-controller.js');
 
 async function main() {

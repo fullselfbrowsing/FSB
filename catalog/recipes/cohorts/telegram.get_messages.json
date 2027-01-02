@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.get_messages",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "peer_id": {
+        "type": "number"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "offset_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "peer_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "get_messages"
+  }
+}

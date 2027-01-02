@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "clickhouse.get_service",
+  "origin": "https://console.clickhouse.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "service_id": {
+        "type": "string",
+        "description": "Service UUID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "service_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "clickhouse",
+    "action": "get_service"
+  }
+}

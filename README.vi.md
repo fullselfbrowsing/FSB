@@ -32,11 +32,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Tiện ích, trang web và README này có phiên bản bằng 14 ngôn ngữ.<br>
+  Tiện ích, trang web và README này có phiên bản bằng 15 ngôn ngữ.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <strong>Tiếng Việt</strong> |
@@ -71,25 +72,25 @@
 <p align="center">
   <br>
   <a href="https://full-selfbrowsing.com/vi/android#setup"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
-    <img src="docs/assets/android-setup-still-light.webp" alt="Phần thiết lập của FSB: bật FSB trong cài đặt Android, quét mã từ tác nhân của bạn, cho phép ghép nối là xong." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/vi/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/vi/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/vi/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/vi/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/vi/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/vi/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/vi/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/vi/android-setup-light.avif">
+    <img src="docs/assets/vi/android-setup-still-light.webp" alt="Phần thiết lập của FSB: bật FSB trong cài đặt Android, quét mã từ tác nhân của bạn, cho phép ghép nối là xong." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/vi/android"><picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
-    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
-    <img src="docs/assets/android-demo-still-light.webp" alt="Từ màn hình chính, một tác nhân mở đồng hồ, bắt đầu hẹn giờ mười phút rồi quay lại màn hình chính. Ánh sáng cam và nhãn trạng thái của FSB cho thấy từng bước." width="220" hspace="8"></picture></a>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/vi/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/vi/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/vi/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/vi/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/vi/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/vi/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/vi/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/vi/android-demo-light.avif">
+    <img src="docs/assets/vi/android-demo-still-light.webp" alt="Từ màn hình chính, một tác nhân mở đồng hồ, bắt đầu hẹn giờ mười phút rồi quay lại màn hình chính. Ánh sáng cam và nhãn trạng thái của FSB cho thấy từng bước." width="220" hspace="8"></picture></a>
   <br>
   Tác nhân của bạn chạm và gõ trong chính các ứng dụng của bạn. Chạm vào màn hình là nó tạm dừng.<br>
   <a href="https://full-selfbrowsing.com/vi/android"><strong>Tải ứng dụng Android</strong></a>
@@ -263,7 +264,7 @@ Sau khi ứng dụng tải lại, tìm `fsb` và `open_tab` trong danh sách cô
 
 Điện thoại là của bạn, nên các lớp bảo vệ chạy trên điện thoại, nơi một mô hình bị đánh lừa không thể tự phê duyệt.
 
-- **Bạn phê duyệt những việc quan trọng.** Gửi, mua, xóa, cài đặt, cấp quyền và thay đổi tài khoản đều chờ bạn nhấn trên điện thoại.
+- **Bạn phê duyệt những việc quan trọng.** Gửi, mua, xóa, cài đặt, cấp quyền và thay đổi tài khoản đều chờ bạn nhấn trên điện thoại. Chỉ bạn mới có thể bỏ bước này, kể cả với thẻ đã lưu: bật **Bỏ qua xin phép** trong Cài đặt. Khi đó chỉ ứng dụng đặt là Tắt vẫn bị chặn.
 - **Bạn quyết định cho từng ứng dụng.** Trong **Bảo vệ**, mỗi ứng dụng là Tự động, Hỏi hoặc Tắt, và ứng dụng bạn chưa đặt sẽ theo mặc định bạn chọn. Ban đầu mọi ứng dụng đều là Tự động trừ ứng dụng xác thực, nên hãy đặt ngân hàng, thư và tin nhắn thành Tắt hoặc Hỏi trước nếu bạn không muốn tác nhân chạm vào. Ứng dụng đặt là Tắt hoặc Hỏi vẫn có thể để lộ thông báo của mình cho tác nhân trong ngăn thông báo.
 - **Tắt hẳn.** Nhấn **Tắt hẳn** trong ứng dụng hoặc trong thông báo, hoặc nhấn nhanh nút giảm âm lượng ba lần. Thao tác này kết thúc ghép nối và tắt dịch vụ.
 - **Khóa nghĩa là khóa.** Lệnh gọi cần đến điện thoại khi máy đang khóa sẽ bị từ chối, và tác nhân được cho biết lý do. Bạn có thể để FSB đánh thức và mở khóa điện thoại cho tác nhân: bật **Cho phép tác nhân đánh thức điện thoại** trong Cài đặt, mục này sẽ hỏi mã PIN màn hình khóa trước.

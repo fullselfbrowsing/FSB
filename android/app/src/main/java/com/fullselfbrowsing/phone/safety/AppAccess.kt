@@ -12,6 +12,7 @@ import com.fullselfbrowsing.phone.act.Launchable
 import com.fullselfbrowsing.phone.indicator.RequestNotifier
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.record.PackageMemory
+import com.fullselfbrowsing.phone.shell.PhoneSettings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -30,6 +31,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Authenticator apps are the exception (quick task 261221-5q5, the owner's choice on 2026-12-21): with no mode of
  * their own they are Off, whatever the default. A stored mode always wins, so a row the owner set stays as set, and
  * one set to Auto or Ask behaves like any other app's.
+ *
+ * While Bypass permissions is on in Settings, Ask answers as Auto does, nothing is queued, and only Off still refuses
+ * (quick task 261228-03e, the owner's choice on 2026-12-27).
  */
 object AppAccess {
     enum class Mode { Off, Ask, Auto }
@@ -211,6 +215,7 @@ object AppAccess {
             launcher = { pkg -> runCatching { packages.getLaunchIntentForPackage(pkg) != null }.getOrDefault(true) },
             // The same launcher names the set is read from, so an app installed since is judged as its row will be.
             labels = { pkg -> runCatching { AppCatalog().query(packages, pkg).map { it.label } }.getOrDefault(emptyList()) },
+            bypass = { PhoneSettings.bypass(app) },
         )
         store.onAsked = { pkg ->
             Handler(Looper.getMainLooper()).post {
@@ -307,6 +312,8 @@ class AppAccessStore(
     private val launcher: (String) -> Boolean = { true },
     /** The launcher names of a package missing from the last launcher set, to tell an authenticator app by its name. */
     private val labels: (String) -> List<String> = { emptyList() },
+    /** Bypass permissions: an app set to Ask answers as one set to Auto, and one set to Off as ever (quick task 261228-03e). */
+    private val bypass: () -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** A package was newly queued. */
@@ -346,7 +353,8 @@ class AppAccessStore(
         setLaunchable(launchers.apps, launchers.excluded, launchers.authenticators)
 
     /** An app on screen. The same answer as [answerTarget]: see [covered]. */
-    fun answer(pkg: String): String? = AppAccess.refusal(pkg, policy, covered(pkg), authenticator(pkg))
+    fun answer(pkg: String): String? =
+        AppAccess.refusal(pkg, policy, covered(pkg), authenticator(pkg)).takeUnless { it == AppAccess.APP_ASK && bypass() }
 
     /** An app the agent asks to open. The same answer as [answer], so a check on screen and a check on open agree. */
     fun answerTarget(pkg: String): String? = answer(pkg)

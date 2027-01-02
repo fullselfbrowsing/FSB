@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.list_audit_events",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/access-control/bb-api/api/v1/accounts/{{account_id}}/audit",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "string"
+      },
+      "query": {
+        "type": "string"
+      },
+      "page": {
+        "type": "number"
+      },
+      "per_page": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "account_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "query": "{{query?}}",
+      "page": "{{page?}}",
+      "per_page": "{{per_page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

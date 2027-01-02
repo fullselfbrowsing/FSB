@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "outlook.get_current_user",
+  "origin": "https://outlook.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "outlook",
+    "action": "get_current_user"
+  }
+}

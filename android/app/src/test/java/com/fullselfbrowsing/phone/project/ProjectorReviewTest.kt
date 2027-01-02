@@ -172,6 +172,14 @@ class ProjectorReviewTest {
     }
 
     @Test
+    fun aSwitchThatDoesNotShowDoesNotMakeItsRowOne() {
+        val switch = UiNode(windowId = 1, className = "android.widget.Switch", checkable = true, bounds = Bounds(900, 420, 1040, 500))
+        assertTrue(body(root(row(text("Dark theme"), switch))).contains("switch \"Dark theme\""))
+        val out = body(root(row(text("Dark theme"), switch.copy(visible = false))))
+        assertTrue(out, out.contains("button \"Dark theme\""))
+    }
+
+    @Test
     fun aSwitcherIsNotASwitch() {
         val switcher = UiNode(windowId = 1, className = "android.widget.TextSwitcher", text = "Headline", clickable = true)
         val out = body(root(switcher))

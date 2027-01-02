@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 3,
+  "id": "lucid.get_user_permissions",
+  "origin": "https://lucid.app",
+  "endpoint": "/users/{{context_id}}/permissions",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "lucidHost": "users.lucid.app"
+  },
+  "extract": "@",
+  "sessionContext": "lucid-user",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && (!contains(keys(@), 'permissions') || type(permissions) == 'array')"
+}

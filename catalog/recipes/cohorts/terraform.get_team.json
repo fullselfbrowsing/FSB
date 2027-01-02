@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "terraform.get_team",
+  "origin": "https://app.terraform.io",
+  "endpoint": "/api/v2/teams/{{team_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "team_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "team_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/vnd.api+json",
+      "Content-Type": "application/vnd.api+json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+}

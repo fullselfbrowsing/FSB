@@ -56,7 +56,6 @@ function makeCtx(responses) {
   };
 }
 
-const homepageHtml = '<html><script>window.GHpre={"userId":"ebay-user","fn":"Ebay"};</script></html>';
 const searchHtml = [
   '<html><body><h1>1,234 results</h1>',
   '<li class="s-card"><a href="/itm/236495878573?x=1"><span role="heading">Vintage Watch</span></a>',
@@ -140,13 +139,19 @@ async function run() {
     'ebay.watch_item is classified as a guarded write');
 
   {
-    const { ctx, calls } = makeCtx({ '/': homepageHtml });
-    const result = await handlers['ebay.get_current_user'].handle({}, ctx);
-    check(result.success === true && result.data.user.user_id === 'ebay-user',
-      'get_current_user parses GHpre user data');
-    check(calls[0].spec.url === ORIGIN + '/', 'get_current_user reads the eBay home page');
-    check(calls[0].spec.authStrategy === 'same-origin-cookie',
-      'get_current_user uses same-origin cookies');
+    const calls = [];
+    const fixture = { success: true, data: { user: { user_id: 'ebay-user', first_name: 'Ebay' } } };
+    const result = await handlers['ebay.get_current_user'].handle({}, {
+      tabId: 7,
+      async executeBoundPageRead(request, tabId) {
+        calls.push({ request, tabId });
+        return fixture;
+      }
+    });
+    check(result === fixture && calls.length === 1 && calls[0].tabId === 7
+      && calls[0].request.origin === ORIGIN && calls[0].request.namespace === 'ebay'
+      && calls[0].request.action === 'get_current_user',
+      'get_current_user delegates to the selected eBay page');
   }
 
   {

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "redfin.get_current_user",
+  "origin": "https://www.redfin.com",
+  "endpoint": "/stingray/do/api-get-header-user-menu",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "csrf": "redfin-cookie"
+  },
+  "responseDecoder": "redfin-stingray"
+}

@@ -45,6 +45,9 @@
   // longer ships any, so the tool answers "no guide" for every site), and the
   // four trigger tools, which only suit a caller that waits for a fire.
   const NOT_DECLARED = ['get_dom_snapshot', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
+  // The tool that answers with a picture. A model that reads text only could
+  // not see it, so it is not offered the tool (project, options.images).
+  const IMAGE_TOOLS = ['capture_screenshot'];
   // Fields that exist for MCP callers. The loop owns the tab and the visual
   // session; the model gives visual_reason with each action, as they do.
   const HIDDEN_FIELDS = ['client', 'is_final', 'session_token', 'tab_id'];
@@ -69,6 +72,24 @@
   const PAGELESS = { open_tab: 1, switch_tab: 1, list_tabs: 1, close_tab: 1, settings: 1, search_capabilities: 1 };
   const VALUE_TOOLS = { type_text: 1, select_option: 1, check_box: 1 };
   const TYPED_FALLBACKS = { RECIPE_DOM_FALLBACK_PENDING: 1, RECIPE_LEARN_PENDING: 1, RECIPE_EXPIRED: 1 };
+  // Why the site or the network turned a capability call down, one entry for each
+  // code of utils/capability-rot-detector.js. `unsure` marks the ones after which
+  // the site may still have done what was asked. MCP clients get these codes
+  // explained in mcp/src/errors.ts (CAPABILITY_ERROR_GUIDANCE).
+  const CAPABILITY_FAILURES = {
+    RECIPE_BAD_INPUT: { why: 'The site did not accept the params.', next: 'Check them against the params schema of the search hit. If they match it, do the same task with the page tools.' },
+    RECIPE_LOGGED_OUT: { why: 'The site did not treat the request as signed in.', next: 'Read the page. If it asks for a sign-in, that comes first. If not, do the same task with the page tools.' },
+    RECIPE_FORBIDDEN: { why: 'The site refused access. The signed-in account may not have it.' },
+    RECIPE_HTTP_NOT_FOUND: { why: 'The site found nothing for these params.', next: 'Check any id in them. If they are right, do the same task with the page tools.' },
+    RECIPE_HTTP_4XX: { why: 'The site refused the request.' },
+    RECIPE_HTTP_5XX: { why: 'The site had an error of its own.', unsure: true },
+    RECIPE_ENDPOINT_RETIRED: { why: 'The site no longer offers this request. Do not call this capability again.' },
+    RECIPE_RATE_LIMITED: { why: 'The site is limiting requests.' },
+    RECIPE_TIMEOUT: { why: 'The site did not answer in time.', unsure: true },
+    RECIPE_NETWORK_ERROR: { why: 'The request got no usable answer.', unsure: true },
+    RECIPE_RESPONSE_TOO_LARGE: { why: 'The answer was too large.', unsure: true, next: 'Ask for less if the params allow it. If not, do the same task with the page tools.' },
+    RECIPE_RESPONSE_SHAPE_INVALID: { why: 'The site answered without the data FSB expects. An id in the params may be wrong.', unsure: true }
+  };
   const TARGET_FLAGS = ['valueChanged', 'textContentChanged', 'checkedChanged', 'selectedIndexChanged', 'classChanged', 'ariaExpandedChanged',
     'ariaSelectedChanged', 'ariaCheckedChanged', 'ariaPressedChanged', 'dataStateChanged', 'openChanged', 'elementLost', 'relatedVisibilityChanged'];
 
@@ -219,14 +240,16 @@
    * then settings, then the vault tools (two for cards, and two for logins with
    * options.logins), then the two capability tools unless switched off. With
    * options.spoken the closing tools ask for less text.
-   * 57 - 8 + 1 + 2 + 2 = 54, and 56 with the logins.
+   * 57 - 8 + 1 + 2 + 2 = 54, and 56 with the logins. With options.images false
+   * the model reads text only, and capture_screenshot is left out as well.
    */
   function project(options) {
     const shared = registry();
     const watched = !(options && options.watched === false);
+    const leftOut = options && options.images === false ? NOT_DECLARED.concat(IMAGE_TOOLS) : NOT_DECLARED;
     const reasonField = (shared.find((t) => t.name === FALLBACK).inputSchema.properties || {}).visual_reason;
     const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), settingsTool(watched, reasonField), vaultTools().filter((t) => t._setting !== 'enableLogin' || !!(options && options.logins)));
-    const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
+    const tools = ordered.filter((t) => leftOut.indexOf(t.name) < 0).map((t) => {
       const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null, options && options.spoken ? SPOKEN_TEXT[t.name] : null);
       const dropped = (MCP_ONLY[t.name] || []).concat(own.drop || []);
       const shape = t.inputSchema || { type: 'object', properties: {} };
@@ -539,6 +562,7 @@
   function noteFailure(call, raw, outcome, left, refused) {
     const classifier = root.FsbFailureClassifier;
     if (!classifier || outcome.kind === 'ok' || (left && left.expired)) return;   // expired: the run's time was up, not the tool's
+    if (raw && raw.loopRule) return;   // the loop's own rule turned the call away (ruledOut): no part of FSB failed
     const late = left && left.late ? (isRead(call.name) ? { success: false, code: 'ACTION_RESPONSE_TIMEOUT' } : { success: false, outcome: 'unknown' }) : null;
     try { classifier.action(call.name, call.args, late || raw || { success: false }, false, refused || null); } catch (_error) { /* diagnostics never break a run */ }
   }
@@ -577,6 +601,19 @@
   // cannot read) goes before it, in the harness's voice.
   const noted = (r, text) => (typeof r.note === 'string' && r.note ? 'Note: ' + r.note + '\n' : '') + text;
 
+  // What the model reads after a capability call that the site or the network
+  // turned down: fixed sentences, the HTTP status and the wait the site asks for.
+  function capabilityFailure(r) {
+    const failure = CAPABILITY_FAILURES[r.code || r.errorCode];
+    if (!failure) return '';
+    const parts = [failure.why];
+    if (Number.isInteger(r.status)) parts.unshift('HTTP ' + r.status + '.');
+    if (r.retryAfterMs > 0) parts.push('It asks to wait ' + Math.ceil(r.retryAfterMs / 1000) + ' seconds before the next one.');
+    if (failure.unsure) parts.push('If this capability changes something, look on the page first: the change may have gone through.');
+    parts.push(failure.next || 'Do the same task with the page tools.');
+    return parts.join(' ');
+  }
+
   function detail(name, raw, outcome, facts) {
     const r = (raw && raw.result && typeof raw.result === 'object') ? raw.result : {};
     const lines = [];
@@ -598,7 +635,10 @@
       if (name === 'execute_js') lines.push('returned: ' + Context.clip(String(r.result), LIMITS.dataChars));
     } else if (outcome.kind === 'undelivered' && (TYPED_FALLBACKS[r.code] || TYPED_FALLBACKS[r.reason] || TYPED_FALLBACKS[r.errorCode])) {
       lines.push('This capability is not available right now (' + (r.code || r.reason || r.errorCode) + '). Do the same task with the page tools.');
-    } else if (outcome.kind !== 'failed') {
+    } else if (outcome.kind === 'failed') {
+      const why = name === 'invoke_capability' ? capabilityFailure(r) : '';
+      if (why) lines.push(why);
+    } else {
       const said = (raw && raw.error) || r.error || (facts.left && facts.left.expired ? 'The run\'s time budget ended while this call was in flight.' : (facts.left && facts.left.late ? 'No answer came back in time.' : ''));
       if (said) lines.push(Context.clip(String(said), 300));
     }
@@ -618,7 +658,8 @@
           + (NAVIGATION[name] ? 'Read the page before going on.' : 'If the page stays silent, work in another tab, or end with partial_task and say so.'));
       }
     } else if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);
-    if (!facts.pending && facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {
+    // FSB's own pages are refused, and then no site sent the page anywhere.
+    if (!facts.pending && facts.asked && facts.urlAfter && r.errorCode !== 'restricted_active_tab' && !sameAddress(facts.asked, facts.urlAfter)) {
       lines.push('This is not the address asked for (' + Context.clip(String(facts.asked), 300) + '): the site sent the page elsewhere. Read the page before going on.');
     }
     if (lines.length === 0 && outcome.kind === 'ok') {
@@ -753,6 +794,10 @@
 
   // The executor's own result shape, for calls the loop answers itself.
   const local = (success, result, error) => ({ success, hadEffect: false, error: error || null, navigationTriggered: false, result: result || null });
+  // A call that one of the loop's own rules turns away before it reaches the
+  // browser. `loopRule` names the rule. The model reads the text as it reads
+  // any failed call, and the failure diagnostics get nothing (noteFailure).
+  const ruledOut = (loopRule, text) => Object.assign(local(false, null, text), { loopRule });
 
   async function dispatch(run, call, tabId, wanted, signal) {
     const session = run.session;
@@ -774,19 +819,21 @@
         : local(false, null, (reply && reply.error) || 'Snapshot unavailable');
     }
     if (call.name === 'switch_tab' && !scope(run).has(Number(args.tabId))) {
-      return local(false, null, 'Tab ' + args.tabId + ' is not one of this task\'s tabs. Use list_tabs to see them.');
+      return ruledOut('tab_outside_task', 'Tab ' + args.tabId + ' is not one of this task\'s tabs. Use list_tabs to see them.');
     }
     // A run starts with every tab of its window, so another run can be in one.
     if (call.name === 'switch_tab' && run.tabBusy(Number(args.tabId))) {
       return local(false, null, 'Another task is working in tab ' + args.tabId + ' right now, so this task cannot use it.');
     }
-    if (call.name === 'capture_screenshot' && run.noImages) return local(false, null, 'This model does not accept images. Use read_page or get_page_snapshot instead.');
+    // A model that reads text only is not offered this tool (project). One that
+    // refused an image in the middle of a run still has it declared.
+    if (call.name === 'capture_screenshot' && run.noImages) return ruledOut('no_images', 'This model does not accept images. Use read_page or get_page_snapshot instead.');
     if (call.name === 'capture_screenshot' && run.shots.length >= Provider.LIMITS.screenshotsPerRun) {
-      return local(false, null, 'This run has reached its limit of ' + Provider.LIMITS.screenshotsPerRun + ' screenshots. Use read_page or get_page_snapshot instead.');
+      return ruledOut('screenshot_limit', 'This run has reached its limit of ' + Provider.LIMITS.screenshotsPerRun + ' screenshots. Use read_page or get_page_snapshot instead.');
     }
     // Found in stage 3: stuck at a sign-in, the model typed made-up passwords.
     // Text the user did not give goes out marked, and a password field then
-    // refuses it (content/actions.js type, background.js prepareCdpTextTarget).
+    // refuses it (content/actions.js type, background/cdp-tools.js prepareCdpTextTarget).
     // The user gives text in the task, in a message sent while the task works,
     // or in an earlier task of the conversation (run.given). Saved sign-ins are
     // FSB's to fill.

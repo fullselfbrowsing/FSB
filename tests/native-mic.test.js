@@ -24,6 +24,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.join(__dirname, '..');
 const M = require(path.join(ROOT, 'extension', 'utils', 'native-mic.js'));
@@ -419,7 +420,7 @@ test('a page that closes, and a second page, each end the test that runs', async
 test('only Safari\'s worker loads the module, and only the Control Panel may ask', () => {
   const build = fs.readFileSync(path.join(ROOT, 'scripts', 'build-safari.mjs'), 'utf8');
   assert.match(build, /path: 'utils\/native-mic\.js',/, 'Safari\'s build inlines it into the worker');
-  const background = fs.readFileSync(path.join(ROOT, 'extension', 'background.js'), 'utf8');
+  const background = readWorkerSource();
   assert.ok(!/importScripts\([^)]*native-mic/.test(background), 'Chrome\'s worker never loads it');
   const at = background.indexOf("if (port.name === 'fsb-mic-test') {");
   assert.ok(at > 0, 'the worker has a branch for the port');

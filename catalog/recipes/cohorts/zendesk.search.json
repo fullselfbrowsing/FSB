@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 3,
+  "id": "zendesk.search",
+  "origin": "https://zendesk.com",
+  "endpoint": "/api/v2/search.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number"
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page"
+      },
+      "sort_by": {
+        "type": "string"
+      },
+      "sort_order": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "request": {
+    "query": {
+      "query": "{{query}}",
+      "page": "{{page?}}",
+      "per_page": "{{per_page?}}",
+      "sort_by": "{{sort_by?}}",
+      "sort_order": "{{sort_order?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{results: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), result_type: to_string(not_null(result_type, '')), subject: to_string(not_null(((subject == `0` || subject == `false` || subject == '' || subject == `null`) && [name] || [subject]) | [0], '')), status: to_string(not_null(status, '')), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), results), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+  "tenantFamily": "zendesk.com",
+  "emptyAsMissing": [
+    "sort_by"
+  ],
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(results) == 'array'"
+}

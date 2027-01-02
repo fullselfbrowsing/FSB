@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "airbnb.list_message_threads",
+  "origin": "https://www.airbnb.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of threads to return"
+      },
+      "filter": {
+        "type": "string",
+        "enum": [
+          "all",
+          "traveling",
+          "support"
+        ],
+        "description": "Inbox filter category"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "airbnb",
+    "action": "list_message_threads"
+  }
+}

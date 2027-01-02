@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "aws.list_regions",
+  "origin": "https://console.aws.amazon.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "aws",
+    "action": "list_regions"
+  }
+}

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const enginePath = path.join(repoRoot, 'extension', 'ai', 'engine-config.js');
@@ -11,11 +12,10 @@ const configPath = path.join(repoRoot, 'extension', 'config', 'config.js');
 const delegationProvidersPath = path.join(repoRoot, 'extension', 'utils', 'delegation-providers.js');
 const preflightPath = path.join(repoRoot, 'extension', 'utils', 'delegation-preflight.js');
 const headsUpPath = path.join(repoRoot, 'extension', 'utils', 'heads-up-controller.js');
-const backgroundPath = path.join(repoRoot, 'extension', 'background.js');
 const delegationProvidersSource = fs.readFileSync(delegationProvidersPath, 'utf8');
 const preflightSource = fs.readFileSync(preflightPath, 'utf8');
 const headsUpSource = fs.readFileSync(headsUpPath, 'utf8');
-const backgroundSource = fs.readFileSync(backgroundPath, 'utf8');
+const backgroundSource = readWorkerSource();
 const SECTION_ARGUMENT_INDEX = process.argv.indexOf('--section');
 const SELECTED_SECTION = SECTION_ARGUMENT_INDEX === -1
   ? null

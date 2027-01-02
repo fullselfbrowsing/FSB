@@ -9,7 +9,7 @@
     "get membership in uber",
     "get uber one membership details and savings in uber"
   ],
-  "description": "Get Uber One membership details including average monthly savings, monthly membership price, and potential savings for non-members.",
+  "description": "Get Uber One membership details including average monthly savings, monthly membership price, and potential savings for non-members. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

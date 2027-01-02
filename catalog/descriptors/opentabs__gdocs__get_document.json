@@ -9,7 +9,7 @@
     "get document in gdocs",
     "get document metadata and tabs in gdocs"
   ],
-  "description": "Get metadata, revision info, and tab details for a Google Doc by ID. If document_id is omitted, the tool reads the document currently open in the editor.",
+  "description": "Get metadata for a Google Doc by ID, including title, owner, creation and modification times, last editor, and sharing status. If document_id is omitted, the tool reads the document currently open in the editor. Only the selected document tab is listed, even if the document has more (tabs_complete is false).",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -151,7 +151,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">20</context>
+          <context context-type="linenumber">21</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
@@ -1803,7 +1803,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">499</context>
+          <context context-type="linenumber">511</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1911,7 +1911,7 @@
         <target state="translated">Dari layar utama, agen membuka jam, memulai timer sepuluh menit, lalu kembali ke layar utama. Cahaya oranye dan indikator status FSB menampilkan setiap langkah.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">50,51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.note" datatype="html">
@@ -1919,7 +1919,7 @@
         <target state="translated"><x id="START_TAG_BUTTON" ctype="x-button" equiv-text="&lt;button class=&quot;play&quot; type=&quot;button&quot; aria-haspopup=&quot;dialog&quot; (click)=&quot;openWhy()&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_BUTTON" ctype="x-button" equiv-text="&lt;/button&gt;"/> tidak mengizinkan agen yang bertindak sendiri, jadi <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> datang langsung dari kami, dengan tanda tangan. Maaf atas langkah tambahannya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">77,78</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.why" datatype="html">
@@ -1927,7 +1927,7 @@
         <target state="translated">Mengapa tidak di <x id="START_UNDERLINED_TEXT" ctype="x-u" equiv-text="&lt;u [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_UNDERLINED_TEXT" ctype="x-u" equiv-text="&lt;/u&gt;"/>?</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">75,77</context>
+          <context context-type="linenumber">78,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.title" datatype="html">
@@ -1935,11 +1935,11 @@
         <target state="translated">Siapkan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">85,86</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">498</context>
+          <context context-type="linenumber">510</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.onboarding" datatype="html">
@@ -1947,7 +1947,7 @@
         <target state="translated">Penyiapan FSB: aktifkan FSB di setelan Android, pindai kode dari agen Anda, izinkan penyambungan, dan selesai.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">98,99</context>
+          <context context-type="linenumber">102,103</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.steps.aria" datatype="html">
@@ -1955,7 +1955,7 @@
         <target state="translated">Langkah</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">118,119</context>
+          <context context-type="linenumber">124,125</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.title" datatype="html">
@@ -1963,7 +1963,7 @@
         <target state="translated">Instal</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">133,134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.body" datatype="html">
@@ -1971,7 +1971,7 @@
         <target state="translated">Buka file dan izinkan penginstalan. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play Protect<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mungkin memberi peringatan lebih dulu.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">128,129</context>
+          <context context-type="linenumber">134,135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.title" datatype="html">
@@ -1979,7 +1979,7 @@
         <target state="translated">Aktifkan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">140,141</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.body" datatype="html">
@@ -1987,7 +1987,7 @@
         <target state="translated">Di <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, ketuk <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Mulai<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>, lalu <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Buka setelan<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Aktifkan <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Full Self Browsing<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">135,136</context>
+          <context context-type="linenumber">141,142</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.q" datatype="html">
@@ -1995,7 +1995,7 @@
         <target state="translated">Diblokir Android?</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">136,137</context>
+          <context context-type="linenumber">142,143</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.a" datatype="html">
@@ -2003,7 +2003,7 @@
         <target state="translated">Di <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, buka <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Info aplikasi<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>, ketuk <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>⋮<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>, lalu pilih <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Izinkan setelan terbatas<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Kemudian coba lagi. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/android/answer/12623953&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Bantuan Android<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">137,138</context>
+          <context context-type="linenumber">143,144</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.title" datatype="html">
@@ -2011,7 +2011,7 @@
         <target state="translated">Tambahkan FSB ke agen Anda</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">143,144</context>
+          <context context-type="linenumber">149,150</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.body" datatype="html">
@@ -2019,7 +2019,7 @@
         <target state="translated">Jalankan ini di komputer Anda, lalu mulai ulang agen Anda. Diperlukan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Node.js<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 18.20 atau yang lebih baru.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">144,145</context>
+          <context context-type="linenumber">150,151</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.title" datatype="html">
@@ -2027,7 +2027,7 @@
         <target state="translated">Sambungkan keduanya</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">160,161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.body" datatype="html">
@@ -2035,7 +2035,7 @@
         <target state="translated">Di <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Wi-⁠Fi<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> yang sama, katakan kepada agen Anda <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>“Sambungkan FSB di ponsel saya”<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Di <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, ketuk <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Pindai kode<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>, lalu <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Izinkan penyambungan<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">155,156</context>
+          <context context-type="linenumber">161,162</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.close" datatype="html">
@@ -2043,7 +2043,7 @@
         <target state="translated">Tutup</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">176</context>
+          <context context-type="linenumber">182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.title" datatype="html">
@@ -2051,7 +2051,7 @@
         <target state="translated">Mengapa tidak ada di <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">177,178</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.body" datatype="html">
@@ -2059,7 +2059,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> tidak mengizinkan aplikasi memakai akses aksesibilitas untuk agen yang merencanakan dan bertindak sendiri. Begitulah tepatnya cara kerja <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, jadi untuk saat ini Anda mendapatkannya di sini. <x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;narrow&quot;&gt;"/>Maaf atas langkah tambahannya. <x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>Kami sedang mencari cara yang lebih mudah. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/googleplay/android-developer/answer/10964491&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Aturan Google<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">178,179</context>
+          <context context-type="linenumber">184,185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.title" datatype="html">
@@ -2067,7 +2067,7 @@
         <target state="translated">Ditandatangani oleh kami</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">181,182</context>
+          <context context-type="linenumber">187,188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.body" datatype="html">
@@ -2075,7 +2075,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> menolak pembaruan yang tidak membawa tanda tangan yang sama. Untuk memeriksa unduhan Anda, bandingkan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>SHA-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-nya dengan yang ada di <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;release.notesUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>catatan rilis<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">182,183</context>
+          <context context-type="linenumber">188,189</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.title" datatype="html">
@@ -2083,7 +2083,7 @@
         <target state="translated">Terbuka untuk diperiksa</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">185,186</context>
+          <context context-type="linenumber">191,192</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.body" datatype="html">
@@ -2091,7 +2091,7 @@
         <target state="translated">Semua <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/tree/main/android&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>kode sumbernya<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> ada di <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">186,188</context>
+          <context context-type="linenumber">192,194</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.title" datatype="html">
@@ -2099,7 +2099,7 @@
         <target state="translated">Anda yang memegang kendali</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">189,190</context>
+          <context context-type="linenumber">195,196</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.body" datatype="html">
@@ -2107,7 +2107,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> bertanya sebelum mengirim, membeli, atau menghapus. Agen Anda tidak pernah melihat kata sandi tersimpan atau nomor kartu lengkap. Laporan penggunaan anonim dapat dinonaktifkan di Setelan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">190,192</context>
+          <context context-type="linenumber">196,198</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.og.imageAlt" datatype="html">
@@ -2115,7 +2115,7 @@
         <target state="translated">Logo Full Self-Browsing FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">19</context>
+          <context context-type="linenumber">20</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.title" datatype="html">
@@ -2123,7 +2123,7 @@
         <target state="translated">Unduh FSB for Android | Agen Anda di ponsel Anda</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">128</context>
+          <context context-type="linenumber">131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.description" datatype="html">
@@ -2131,7 +2131,7 @@
         <target state="translated">FSB for Android memungkinkan agen AI yang sudah Anda gunakan mengetuk, mengetik, dan menggulir di aplikasi Anda sendiri. Unduh aplikasinya, sambungkan lewat Wi-⁠Fi, dan sentuh layar untuk menjedanya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">129</context>
+          <context context-type="linenumber">132</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.play" datatype="html">
@@ -2139,7 +2139,7 @@
         <target state="translated">Putar klip</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">488</context>
+          <context context-type="linenumber">500</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.pause" datatype="html">
@@ -2147,7 +2147,7 @@
         <target state="translated">Jeda klip</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">489</context>
+          <context context-type="linenumber">501</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step1.aria" datatype="html">
@@ -2155,7 +2155,7 @@
         <target state="translated">Langkah 1, Instal</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">491</context>
+          <context context-type="linenumber">503</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step2.aria" datatype="html">
@@ -2163,7 +2163,7 @@
         <target state="translated">Langkah 2, Aktifkan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">492</context>
+          <context context-type="linenumber">504</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step3.aria" datatype="html">
@@ -2171,7 +2171,7 @@
         <target state="translated">Langkah 3, Tambahkan FSB ke agen Anda</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">493</context>
+          <context context-type="linenumber">505</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step4.aria" datatype="html">
@@ -2179,7 +2179,7 @@
         <target state="translated">Langkah 4, Sambungkan keduanya</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">494</context>
+          <context context-type="linenumber">506</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.download" datatype="html">
@@ -2187,7 +2187,7 @@
         <target state="translated">Unduh</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">497</context>
+          <context context-type="linenumber">509</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.aria" datatype="html">
@@ -2195,7 +2195,7 @@
         <target state="translated">Bagian FSB for Android</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">501</context>
+          <context context-type="linenumber">513</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copy" datatype="html">
@@ -2203,7 +2203,7 @@
         <target state="translated">Salin</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">505</context>
+          <context context-type="linenumber">517</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copied" datatype="html">
@@ -2211,7 +2211,7 @@
         <target state="translated">Disalin</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">506</context>
+          <context context-type="linenumber">518</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.selected" datatype="html">
@@ -2219,7 +2219,7 @@
         <target state="translated">Dipilih</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">507</context>
+          <context context-type="linenumber">519</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.published" datatype="html">
@@ -9619,8 +9619,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 26, 2026</source>
-        <target state="translated">Terakhir diperbarui pada 26 Desember 2026</target>
+        <source>Last updated: December 30, 2026</source>
+        <target state="translated">Terakhir diperbarui pada 30 Desember 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -9835,8 +9835,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.permissions" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the accessibility service, the microphone for voice mode, the camera to scan a pairing code or a card, your fingerprint for the vault, notifications, the network, and installing <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s own updates. The app can also list your other apps and check whether Android’s Advanced Protection is on.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: layanan aksesibilitas, mikrofon untuk mode suara, kamera untuk memindai kode penyambungan atau kartu, sidik jari Anda untuk brankas, notifikasi, jaringan, dan pemasangan pembaruan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sendiri. Aplikasi juga dapat melihat daftar aplikasi Anda yang lain dan memeriksa apakah Perlindungan Lanjutan Android aktif.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the accessibility service, the microphone for voice mode, the camera to scan a pairing code or a card, your fingerprint for the vault and for a saved voice, notifications, the network, and installing <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s own updates. The app can also list your other apps and check whether Android’s Advanced Protection is on.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: layanan aksesibilitas, mikrofon untuk mode suara, kamera untuk memindai kode penyambungan atau kartu, sidik jari Anda untuk brankas dan untuk suara yang tersimpan, notifikasi, jaringan, dan pemasangan pembaruan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sendiri. Aplikasi juga dapat melihat daftar aplikasi Anda yang lain dan memeriksa apakah Perlindungan Lanjutan Android aktif.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">67,68</context>
@@ -10227,8 +10227,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills.rules" datatype="html">
-        <source>A saved login fills only on a matching site. Each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
-        <target state="translated">Login tersimpan hanya diisikan pada situs yang cocok. Setiap pengisian kartu memerlukan persetujuan Anda dan halaman <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> yang aman.</target>
+        <source>A saved login fills only on a matching site. In the browser, each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
+        <target state="translated">Login tersimpan hanya diisikan pada situs yang cocok. Di browser, setiap pengisian kartu memerlukan persetujuan Anda dan halaman <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> yang aman.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">135,136</context>
@@ -10330,12 +10330,100 @@
           <context context-type="linenumber">150,151</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="privacy.current.listenTitle" datatype="html">
+        <source>Listening to one voice</source>
+        <target state="translated">Mendengarkan satu suara</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">152,153</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen" datatype="html">
+        <source>By default, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hears everyone near the microphone. Where the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> extension or the Android app has the <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Listen to<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> setting, you can have it listen to one voice. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> then compares voices on your device, keeps neither the sound nor the words of the others, and sends nothing it learns about a voice. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> and this website’s assistant do not have the setting.</source>
+        <target state="translated">Secara bawaan, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mendengar semua orang di dekat mikrofon. Jika ekstensi <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> atau aplikasi Android memiliki setelan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Dengarkan<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, Anda dapat membuatnya mendengarkan satu suara saja. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> lalu membandingkan suara di perangkat Anda, tidak menyimpan rekaman maupun kata-kata orang lain, dan tidak mengirim apa pun yang dipelajarinya tentang sebuah suara. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> dan asisten di situs web ini tidak memiliki setelan itu.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">153,154</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.starter" datatype="html">
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Whoever starts<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> learns the voice of whoever speaks first. It keeps that voice in memory only, and forgets it when it stops listening.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Yang memulai<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mempelajari suara orang yang berbicara lebih dulu. Suara itu hanya ditahan di memori sementara dan dilupakan saat berhenti mendengarkan.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">155,156</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.me" datatype="html">
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you read aloud until <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> has heard 20 seconds of your voice. Nothing you read is sent. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> keeps 192 numbers that tell your voice from others, encrypted on your device with <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AES-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, and neither the sound nor the words.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Hanya saya<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Anda membaca dengan lantang sampai <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mendengar 20 detik suara Anda. Apa pun yang Anda baca tidak dikirim. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> menyimpan 192 angka yang membedakan suara Anda dari suara lain, terenkripsi di perangkat Anda dengan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AES-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, dan tidak menyimpan rekaman maupun kata-katanya.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">156,157</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.delete" datatype="html">
+        <source>To delete your voice, open <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Your voice<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> in the Control Panel, or in the Android app’s Settings.</source>
+        <target state="translated">Untuk menghapus suara Anda, buka <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Suara Anda<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> di Panel kontrol atau di Setelan aplikasi Android.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">157,158</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.sent" datatype="html">
+        <source>What <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hears before it knows a voice is still sent to the transcription service. So is another voice that it takes for the known one, and any sound of under a second while a task runs or may be about to start, so that anyone can say “stop”.</source>
+        <target state="translated">Apa yang didengar <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sebelum mengenal sebuah suara tetap dikirim ke layanan transkripsi. Begitu juga suara lain yang dikiranya suara yang sudah dikenal, dan setiap bunyi di bawah satu detik saat tugas berjalan atau mungkin akan segera dimulai, agar siapa pun dapat mengatakan “berhenti”.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">158,159</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.fails" datatype="html">
+        <source>If the comparison fails, <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Whoever starts<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> sends what everyone says, and <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> sends nothing but those short sounds.</source>
+        <target state="translated">Jika perbandingan gagal, <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Yang memulai<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> mengirim ucapan semua orang, dan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Hanya saya<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> tidak mengirim apa pun selain bunyi singkat itu.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">159,160</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.filter" datatype="html">
+        <source>This is a filter, not proof of who speaks. Somebody else sometimes gets through, more often with <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Whoever starts<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> than with <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, and a recording of your voice can pass.</source>
+        <target state="translated">Ini penyaring, bukan bukti siapa yang berbicara. Kadang orang lain lolos, lebih sering dengan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Yang memulai<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> daripada dengan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Hanya saya<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, dan rekaman suara Anda juga bisa lolos.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">160,161</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.agents" datatype="html">
+        <source>An agent that works through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> can neither read nor change this setting or your saved voice.</source>
+        <target state="translated">Agen yang bekerja melalui <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> tidak dapat membaca atau mengubah setelan ini maupun suara Anda yang tersimpan.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">161,162</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.chrome" datatype="html">
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the key to your saved voice is kept in the same browser profile, so the encryption protects a copied settings file, not a computer someone else controls. Anyone who uses the computer can turn the setting off. With browser speech recognition no voices are compared, and <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> does not use it.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: kunci suara Anda yang tersimpan berada di profil browser yang sama. Jadi, enkripsi ini melindungi berkas setelan yang disalin, bukan komputer yang dikendalikan orang lain. Siapa pun yang memakai komputer itu dapat menonaktifkan setelan ini. Dengan pengenalan ucapan browser, tidak ada suara yang dibandingkan, dan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Hanya saya<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> tidak memakainya.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">162,163</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.android.listen" datatype="html">
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the phone holds the key to your saved voice, and the voice is in no backup. Saving, replacing or deleting it asks for your fingerprint or screen lock, and so does turning <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> off. While the phone plays sound, <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Whoever starts<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> hears everyone.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: ponsel memegang kunci suara Anda yang tersimpan, dan suara itu tidak ada dalam cadangan mana pun. Untuk menyimpan, mengganti, atau menghapusnya, aplikasi meminta sidik jari atau kunci layar Anda, begitu juga untuk menonaktifkan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Hanya saya<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>. Saat ponsel memutar audio, <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Yang memulai<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> mendengar semua orang.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">163,164</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="privacy.current.injectionTitle" datatype="html">
         <source>Prompt injection prevention</source>
         <target state="translated">Pencegahan injeksi prompt</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">153,154</context>
+          <context context-type="linenumber">166,167</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection" datatype="html">
@@ -10343,7 +10431,7 @@
         <target state="translated">Halaman web dapat memuat teks tersembunyi yang dirancang untuk membajak agen AI. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> membatasi apa yang dapat dilakukan teks semacam itu. Tidak ada AI yang menahan setiap upaya, jadi periksa apa yang dilakukan agen di akun yang penting bagi Anda.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">167,168</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.data" datatype="html">
@@ -10351,7 +10439,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> memberi tahu Pilot otomatisnya bahwa teks di halaman adalah data dan bahwa instruksi di dalamnya tidak boleh diikuti. Agen yang terhubung mengikuti aturannya sendiri.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">156,157</context>
+          <context context-type="linenumber">169,170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.tools" datatype="html">
@@ -10359,7 +10447,7 @@
         <target state="translated">Hanya alat yang disediakan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> yang dapat dijalankan. Permintaan untuk alat lain ditolak.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">157,158</context>
+          <context context-type="linenumber">170,171</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.pages" datatype="html">
@@ -10367,7 +10455,7 @@
         <target state="translated">Halaman milik browser sendiri, seperti setelannya, dan file lokal yang dibuka di tab tidak dapat diakses.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">158,159</context>
+          <context context-type="linenumber">171,172</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.secrets" datatype="html">
@@ -10375,7 +10463,7 @@
         <target state="translated">Kata sandi, kode sekali pakai, dan nomor kartu lengkap dari brankas tidak dimasukkan ke hasil alat dan tangkapan layar.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">159,160</context>
+          <context context-type="linenumber">172,173</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.uploads" datatype="html">
@@ -10383,15 +10471,15 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> menolak mengunggah file yang biasanya berisi rahasia, seperti file kunci, basis data kata sandi, dan profil browser.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">160,161</context>
+          <context context-type="linenumber">173,174</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.injection" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: aplikasi menandai teks dari layar sebagai tidak tepercaya dan menunggu persetujuan Anda sebelum agen mengirim, membeli, menghapus, atau memasang sesuatu.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something, or fills a saved card. It does not wait while <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is on.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: aplikasi menandai teks dari layar sebagai tidak tepercaya dan menunggu persetujuan Anda sebelum agen mengirim, membeli, menghapus, atau memasang sesuatu, atau mengisikan data kartu tersimpan. Aplikasi tidak menunggu selama <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Lewati izin<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> aktif.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">161,162</context>
+          <context context-type="linenumber">174,175</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consentTitle" datatype="html">
@@ -10399,7 +10487,7 @@
         <target state="translated">Kontrol persetujuan dan audit</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">164,165</context>
+          <context context-type="linenumber">177,178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent" datatype="html">
@@ -10407,7 +10495,7 @@
         <target state="translated">Di Panel kontrol, <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Persetujuan dan audit<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> menentukan situs mana yang boleh dipanggil <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> melalui API milik situs itu. Situs baru dimulai pada Otomatis. Anda dapat mengatur nilai bawaan, atau situs mana pun, ke Nonaktif, Tanya, atau Otomatis. Setelan ini tidak mencakup membaca, mengeklik, dan mengetik biasa di halaman.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">165,166</context>
+          <context context-type="linenumber">178,179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.blocked" datatype="html">
@@ -10415,7 +10503,7 @@
         <target state="translated">Untuk daftar singkat layanan tertentu, panggilan seperti itu selalu diblokir, apa pun pilihan Anda.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">167,168</context>
+          <context context-type="linenumber">180,181</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.sensitive" datatype="html">
@@ -10423,7 +10511,7 @@
         <target state="translated">Di situs sensitif, seperti bank dan email, panggilan yang mengubah sesuatu memerlukan izin Anda untuk situs itu terlebih dahulu.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">168,169</context>
+          <context context-type="linenumber">181,182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.audit" datatype="html">
@@ -10431,7 +10519,7 @@
         <target state="translated">Log audit lokal mencatat situs, tindakan, keputusan, dan hasil dari 200 panggilan terakhir. Log tidak menyertakan cookie, token, isi permintaan, atau isi respons. Anda dapat mengekspor atau menghapus log dari bagian yang sama.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">169,170</context>
+          <context context-type="linenumber">182,183</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.enterprise" datatype="html">
@@ -10439,15 +10527,15 @@
         <target state="translated">Mode perusahaan menonaktifkan Pilot otomatis, laporan penggunaan, pemutaran ulang sesi, dan perekaman halaman. Di <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, organisasi dapat memberlakukannya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">170,171</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.consent" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Anda dapat mengatur setiap aplikasi ke Nonaktif, Tanya, atau Otomatis. Aplikasi autentikator dimulai pada Nonaktif. Aplikasi menyimpan log auditnya sendiri, yang tidak pernah memuat apa yang diketik atau apa yang ditampilkan layar.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is off by default. While it is on, the agent acts without your approval, also in apps set to Ask, but apps set to Off stay blocked. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Anda dapat mengatur setiap aplikasi ke Nonaktif, Tanya, atau Otomatis. Aplikasi autentikator dimulai pada Nonaktif. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Lewati izin<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> nonaktif secara default. Selama aktif, agen bertindak tanpa persetujuan Anda, juga di aplikasi yang disetel ke Tanya, tetapi aplikasi yang disetel ke Nonaktif tetap diblokir. Aplikasi menyimpan log auditnya sendiri, yang tidak pernah memuat apa yang diketik atau apa yang ditampilkan layar.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">171,172</context>
+          <context context-type="linenumber">184,185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trackingTitle" datatype="html">
@@ -10455,7 +10543,7 @@
         <target state="translated">Tanpa pelacakan pihak ketiga</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">174,175</context>
+          <context context-type="linenumber">187,188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.tracking" datatype="html">
@@ -10463,7 +10551,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> tidak menambahkan analitik pihak ketiga, pelacak iklan, atau pengenalan perangkat lintas situs. Yang dihitungnya tercantum di halaman ini: catatan kredit gratis, telemetri penggunaan yang dapat Anda nonaktifkan, dan pertanyaan kepada asisten situs web ini.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">175,176</context>
+          <context context-type="linenumber">188,189</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.tracking.sale" datatype="html">
@@ -10471,7 +10559,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> tidak menjual data Anda atau menggunakannya untuk iklan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">177,178</context>
+          <context context-type="linenumber">190,191</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.mlkit" datatype="html">
@@ -10479,7 +10567,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>ML Kit<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> dari Google membaca QR penyambungan dan kartu yang dipindai di ponsel, dan dapat mengirim data penggunaannya sendiri ke Google.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">178,179</context>
+          <context context-type="linenumber">191,192</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.updates" datatype="html">
@@ -10487,7 +10575,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: sekali sehari, lewat Wi-⁠Fi, aplikasi menanyakan versi barunya kepada <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, tanpa akun atau ID. Anda dapat menonaktifkannya di halaman Pembaruan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">179,180</context>
+          <context context-type="linenumber">192,193</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.statsTitle" datatype="html">
@@ -10495,7 +10583,7 @@
         <target state="translated">Telemetri penggunaan anonim</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">182,183</context>
+          <context context-type="linenumber">195,196</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.usage" datatype="html">
@@ -10503,7 +10591,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mengirim laporan penggunaan anonim secara bawaan, agar proyek ini dapat memublikasikan angka pemakaian di <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>full-selfbrowsing.com/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. ID instalasi acak menghubungkan laporan dari instalasi yang sama. ID itu tidak dikaitkan dengan nama atau akun Anda.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">183,184</context>
+          <context context-type="linenumber">196,197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collectedTitle" datatype="html">
@@ -10511,7 +10599,7 @@
         <target state="translated">Data yang kami kumpulkan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">184,186</context>
+          <context context-type="linenumber">197,199</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.id" datatype="html">
@@ -10519,7 +10607,7 @@
         <target state="translated">ID instalasi acak, yang dibuat di perangkat Anda. Di browser, ID itu disimpan sebagai <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">186,187</context>
+          <context context-type="linenumber">199,200</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.names" datatype="html">
@@ -10527,7 +10615,7 @@
         <target state="translated">Nama klien, dari daftar tetap, dan nama model sebagaimana dilaporkan kepada <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">187,188</context>
+          <context context-type="linenumber">200,201</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.totals" datatype="html">
@@ -10535,7 +10623,7 @@
         <target state="translated">Total token masukan dan keluaran, jumlah agen aktif, jenis peristiwa, dan waktu yang dibulatkan ke menit terdekat.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">188,189</context>
+          <context context-type="linenumber">201,202</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.tasks" datatype="html">
@@ -10543,7 +10631,7 @@
         <target state="translated">Laporan tugas dengan ID tugas acak, waktu selesai, klien, kategori penggunaan alat, dan total token. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> memperkirakan jumlahnya jika klien hanya menampilkan panggilan browser.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">189,190</context>
+          <context context-type="linenumber">202,203</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -10551,7 +10639,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: laporan yang sama, dan total token setiap tugas suara. Laporan hanya dikirim selama ada agen yang terhubung, selain satu laporan bahwa aplikasi telah diinstal.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">190,191</context>
+          <context context-type="linenumber">203,204</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excludedTitle" datatype="html">
@@ -10559,7 +10647,7 @@
         <target state="translated">Data yang TIDAK kami kumpulkan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">192,194</context>
+          <context context-type="linenumber">205,207</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.pages" datatype="html">
@@ -10567,7 +10655,7 @@
         <target state="translated">Alamat halaman, isi halaman, tangkapan layar, atau riwayat penjelajahan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">194,195</context>
+          <context context-type="linenumber">207,208</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.text" datatype="html">
@@ -10575,7 +10663,7 @@
         <target state="translated">Prompt, deskripsi tugas, respons, log sesi, atau transkrip.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">195,196</context>
+          <context context-type="linenumber">208,209</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.secrets" datatype="html">
@@ -10583,7 +10671,7 @@
         <target state="translated">Kata sandi, kunci API, atau informasi pembayaran.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">196,197</context>
+          <context context-type="linenumber">209,210</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.contact" datatype="html">
@@ -10591,7 +10679,7 @@
         <target state="translated">Nama, alamat email, nomor telepon, atau informasi kontak lainnya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">197,198</context>
+          <context context-type="linenumber">210,211</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.ip" datatype="html">
@@ -10599,7 +10687,7 @@
         <target state="translated">Alamat IP dalam teks biasa. Server menggunakan alamat Anda seperti dijelaskan di bagian “Wilayah”, lalu membuangnya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">198,199</context>
+          <context context-type="linenumber">211,212</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.excluded" datatype="html">
@@ -10607,7 +10695,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: nama aplikasi Anda, teks yang diketik, atau apa pun dari brankas.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">199,200</context>
+          <context context-type="linenumber">212,213</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.regionTitle" datatype="html">
@@ -10615,7 +10703,7 @@
         <target state="translated">Wilayah</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">201,202</context>
+          <context context-type="linenumber">214,215</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region" datatype="html">
@@ -10623,7 +10711,7 @@
         <target state="translated">Server menggunakan alamat IP Anda untuk membatasi permintaan dan memperkirakan kota, negara bagian atau provinsi, serta negara. Pencarian itu berjalan di server kami sendiri dengan data dari <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://db-ip.com&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DB-IP<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">202,203</context>
+          <context context-type="linenumber">215,216</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region.kept" datatype="html">
@@ -10631,7 +10719,7 @@
         <target state="translated">Server menyimpan hash alamat yang dibuat dengan salt yang diganti setiap hari, wilayah, dan apakah alamat itu IPv4 atau IPv6, lalu membuang alamat tersebut.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">204,205</context>
+          <context context-type="linenumber">217,218</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region.public" datatype="html">
@@ -10639,7 +10727,7 @@
         <target state="translated">Statistik publik hanya menampilkan suatu wilayah jika sedikitnya lima instalasi berada di wilayah tersebut.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">205,207</context>
+          <context context-type="linenumber">218,220</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.title" datatype="html">
@@ -10647,15 +10735,15 @@
         <target state="translated">Diagnostik kegagalan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">207,208</context>
+          <context context-type="linenumber">220,221</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
-        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, operation, cause and recovery status.</source>
-        <target state="translated">Diagnostik kegagalan aktif secara default. Ini juga berlaku untuk pembaruan dengan laporan penggunaan yang aktif, dan hanya kegagalan setelah pembaruan yang dihitung. Untuk meningkatkan keandalan, kami menyimpan jumlah harian selama 90 hari, dikelompokkan menurut versi, operasi, penyebab, dan status pemulihan.</target>
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, kind of browser or device, install source (a store or a development copy), operation, whether Autopilot or a connected agent ran it, cause and recovery status.</source>
+        <target state="translated">Diagnostik kegagalan aktif secara default. Ini juga berlaku untuk pembaruan dengan laporan penggunaan yang aktif, dan hanya kegagalan setelah pembaruan yang dihitung. Untuk meningkatkan keandalan, kami menyimpan jumlah harian selama 90 hari, dikelompokkan menurut versi, jenis browser atau perangkat, sumber instalasi (toko atau salinan pengembangan), operasi, apakah Pilot otomatis atau agen yang terhubung yang menjalankannya, penyebab, dan status pemulihan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">208,210</context>
+          <context context-type="linenumber">221,223</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.excluded" datatype="html">
@@ -10663,7 +10751,7 @@
         <target state="translated">Laporan dapat menyebutkan bahwa suatu selektor digunakan. Selektor itu sendiri, alamat halaman, transkrip, masukan alat, pesan kesalahan asli, dan pengenal tidak disertakan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">210,211</context>
+          <context context-type="linenumber">223,224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.off" datatype="html">
@@ -10671,15 +10759,15 @@
         <target state="translated">Anda dapat menonaktifkannya secara terpisah di Setelan lanjutan, atau di Setelan pada Android. Menonaktifkan laporan penggunaan juga menghentikan diagnostik, begitu pula Mode perusahaan dan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Global Privacy Control<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">224,225</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
-        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
-        <target state="translated">Layanan diagnostik tidak mencatat permintaan atau menggunakan alamat jaringan untuk menentukan lokasi. Penyedia hosting kami, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, dapat menyimpan alamat IP klien dalam sampel rekaman penelusuran masalah hingga 60 hari. Ini berlaku untuk setiap permintaan ke server <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. The only thing it logs is how many reports it refused in a minute and for which kind of fault, with nothing taken from a report. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
+        <target state="translated">Layanan diagnostik tidak mencatat permintaan atau menggunakan alamat jaringan untuk menentukan lokasi. Satu-satunya yang dicatatnya adalah berapa laporan yang ditolaknya dalam satu menit dan karena jenis kesalahan apa, tanpa mengambil apa pun dari laporan. Penyedia hosting kami, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, dapat menyimpan alamat IP klien dalam sampel rekaman penelusuran masalah hingga 60 hari. Ini berlaku untuk setiap permintaan ke server <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">213,214</context>
+          <context context-type="linenumber">226,227</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retentionTitle" datatype="html">
@@ -10687,7 +10775,7 @@
         <target state="translated">Masa simpan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">214,216</context>
+          <context context-type="linenumber">227,229</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.raw" datatype="html">
@@ -10695,7 +10783,7 @@
         <target state="translated">Peristiwa mentah kedaluwarsa setelah 7 hari.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">216,217</context>
+          <context context-type="linenumber">229,230</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.daily" datatype="html">
@@ -10703,7 +10791,7 @@
         <target state="translated">Kami menyimpan total harian setiap instalasi, termasuk perkiraan wilayahnya, tanpa batas waktu kecuali Anda meminta penghapusan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">217,218</context>
+          <context context-type="linenumber">230,231</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.tasks" datatype="html">
@@ -10711,7 +10799,7 @@
         <target state="translated">Laporan tugas kehilangan waktu persisnya setelah 7 hari. Kami menyimpan catatan per hari untuk mengganti perkiraan, kecuali Anda meminta penghapusan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">218,219</context>
+          <context context-type="linenumber">231,232</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.failures" datatype="html">
@@ -10719,7 +10807,7 @@
         <target state="translated">Data diagnostik kegagalan dihapus setelah 90 hari.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">219,220</context>
+          <context context-type="linenumber">232,233</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.public" datatype="html">
@@ -10727,7 +10815,7 @@
         <target state="translated">Total publik yang menggabungkan semua instalasi disimpan tanpa batas waktu.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">220,222</context>
+          <context context-type="linenumber">233,235</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optoutTitle" datatype="html">
@@ -10735,7 +10823,7 @@
         <target state="translated">Nonaktifkan telemetri</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">222,223</context>
+          <context context-type="linenumber">235,236</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout" datatype="html">
@@ -10743,7 +10831,7 @@
         <target state="translated">Untuk segera menghentikan pengiriman laporan, buka Panel kontrol, pilih Setelan lanjutan, lalu nonaktifkan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Kirim data penggunaan anonim<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">223,224</context>
+          <context context-type="linenumber">236,237</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -10751,7 +10839,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: nonaktifkan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Kirim data penggunaan anonim<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> di <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Setelan<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, pada bagian <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Privasi dan data<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">225,226</context>
+          <context context-type="linenumber">238,239</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout.gpc" datatype="html">
@@ -10759,7 +10847,7 @@
         <target state="translated">Jika browser Anda mengirim sinyal <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Global Privacy Control<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, server membuang laporannya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">226,227</context>
+          <context context-type="linenumber">239,240</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">
@@ -10767,7 +10855,7 @@
         <target state="translated">Cara menghapus data Anda</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">228,229</context>
+          <context context-type="linenumber">241,242</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase" datatype="html">
@@ -10775,7 +10863,7 @@
         <target state="translated">Untuk menghapus semua laporan yang dikaitkan dengan instalasi Anda (Pasal 17 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GDPR<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>), cari ID-nya lalu jalankan perintah di bawah ini di terminal, dengan ID itu sebagai pengganti <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&lt;your-uuid&gt;<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">229,230</context>
+          <context context-type="linenumber">242,243</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase.chrome" datatype="html">
@@ -10783,7 +10871,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: periksa Panel kontrol ekstensi dengan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome DevTools<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Di bagian Application, buka Extension storage dan pilih penyimpanan lokal ekstensi. Salin <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">231,232</context>
+          <context context-type="linenumber">244,245</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase.safari" datatype="html">
@@ -10791,7 +10879,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: aktifkan fitur untuk developer web di pengaturan Lanjutan, buka Pemeriksa Web (Web Inspector) pada Panel kontrol, lalu jalankan <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>browser.storage.local.get('fsbInstallUuid')<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> di Konsolnya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">232,233</context>
+          <context context-type="linenumber">245,246</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.erase" datatype="html">
@@ -10799,7 +10887,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: salin ID pemasangan Anda di <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Setelan<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, pada bagian <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Privasi dan data<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">233,234</context>
+          <context context-type="linenumber">246,247</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_ERASE_CURL|GDPR Article 17 erasure curl command. Copy this command literally; do not translate." datatype="html">
@@ -10811,7 +10899,7 @@
   https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">235,238</context>
+          <context context-type="linenumber">248,251</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.limitedUseTitle" datatype="html">
@@ -10819,7 +10907,7 @@
         <target state="translated">Pernyataan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">238,239</context>
+          <context context-type="linenumber">251,252</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_LIMITED_USE_TEXT" datatype="html">
@@ -10827,7 +10915,7 @@
         <target state="translated">Telemetri penggunaan anonim <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hanya digunakan untuk menghitung statistik penggunaan agregat yang ditampilkan untuk umum di <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>full-selfbrowsing.com/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Data ini tidak pernah dijual, dibagikan kepada pihak ketiga, digunakan untuk iklan, atau digunakan untuk melatih model pembelajaran mesin apa pun. Komitmen ini memenuhi persyaratan <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome Web Store<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> tentang <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">239,240</context>
+          <context context-type="linenumber">252,253</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.metricsTitle" datatype="html">
@@ -10835,7 +10923,7 @@
         <target state="translated">Metrik agregat publik</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">240,241</context>
+          <context context-type="linenumber">253,254</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.metrics" datatype="html">
@@ -10843,7 +10931,7 @@
         <target state="translated">Kami memublikasikan metrik agregat dari laporan ini di <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Hanya jumlah dan total yang ditampilkan. Data satu instalasi tertentu tidak pernah diperlihatkan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">241,243</context>
+          <context context-type="linenumber">254,256</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -10851,7 +10939,7 @@
         <target state="translated">Situs web ini</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">243,244</context>
+          <context context-type="linenumber">256,257</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.site" datatype="html">
@@ -10859,7 +10947,7 @@
         <target state="translated">Situs web ini tidak memiliki iklan atau analitik pihak ketiga, dan tidak memasang cookie pelacakan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">244,246</context>
+          <context context-type="linenumber">257,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -10867,7 +10955,7 @@
         <target state="translated">Situs web menyimpan pilihan bahasa Anda di penyimpanan lokal. Cookie pihak pertama bernama <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> menyimpan pilihan itu selama satu tahun. Keduanya dapat dihapus di setelan data situs pada browser Anda.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">246,247</context>
+          <context context-type="linenumber">259,260</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.site.embeds" datatype="html">
@@ -10875,7 +10963,7 @@
         <target state="translated">Halaman dengan video memuat pemutar <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>YouTube<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> dalam mode privasi yang disempurnakan, dan halaman Statistik memuat data peta dari <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Keduanya lalu menerima alamat IP Anda.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">247,248</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -10883,7 +10971,7 @@
         <target state="translated">Asisten di situs web ini</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">249,250</context>
+          <context context-type="linenumber">262,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -10891,7 +10979,7 @@
         <target state="translated">Situs berbahasa Inggris memiliki asisten yang menjawab pertanyaan tentang <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Saat Anda bertanya, pertanyaan Anda, beberapa pesan terakhir dalam obrolan, serta halaman dan bagian yang sedang Anda buka dikirim ke server kami.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">250,251</context>
+          <context context-type="linenumber">263,264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.model" datatype="html">
@@ -10899,7 +10987,7 @@
         <target state="translated">Server menambahkan kutipan dari situs ini, mengirimkannya ke model AI melalui <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, dan memintanya hanya memakai penyedia yang tidak menyimpan atau melatih model dengannya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">252,253</context>
+          <context context-type="linenumber">265,266</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.voice" datatype="html">
@@ -10907,7 +10995,7 @@
         <target state="translated">Anda juga bisa berbicara dengannya. Mikrofon lalu tetap menyala sampai Anda mematikannya, meninggalkan tab, atau tidak berkata apa pun selama lima menit. Saat mendengar ucapan, rekaman pendek dikirim melalui server kami ke <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, yang mengubahnya menjadi teks, juga hanya dengan penyedia yang tidak menyimpan atau melatih model dengannya. Setiap kalimat kemudian diperlakukan seperti pertanyaan yang diketik.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">253,254</context>
+          <context context-type="linenumber">266,267</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -10915,7 +11003,7 @@
         <target state="translated">Kami tidak menyimpan pertanyaan Anda, rekamannya, atau jawabannya. Obrolan tetap berada di tab browser Anda dan hilang saat halaman dimuat ulang.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">254,255</context>
+          <context context-type="linenumber">267,268</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.counts" datatype="html">
@@ -10923,7 +11011,7 @@
         <target state="translated">Untuk mencegah penyalahgunaan dan membatasi biaya, kami menghitung pertanyaan dan rekaman per hari dengan bentuk teracak dari alamat IP Anda. Kuncinya berganti setiap hari, dan hitungannya dihapus dalam tiga hari.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">255,256</context>
+          <context context-type="linenumber">268,269</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.private" datatype="html">
@@ -10931,7 +11019,7 @@
         <target state="translated">Jangan ketik atau ucapkan kata sandi atau informasi pribadi lain.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">256,259</context>
+          <context context-type="linenumber">269,272</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.openTitle" datatype="html">
@@ -10939,7 +11027,7 @@
         <target state="translated">Sumber terbuka dan perubahan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">272,273</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.open" datatype="html">
@@ -10947,7 +11035,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sepenuhnya bersumber terbuka dengan Lisensi <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MIT<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Anda dapat mengaudit setiap baris kode untuk memverifikasi pernyataan privasi ini. Kode sumber tersedia di <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">260,261</context>
+          <context context-type="linenumber">273,274</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.changes" datatype="html">
@@ -10955,7 +11043,7 @@
         <target state="translated">Jika kebijakan ini diperbarui, tanggal “Terakhir diperbarui” di bagian atas halaman ini berubah. Perubahan penting juga dicatat dalam catatan perubahan proyek di <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">261,263</context>
+          <context context-type="linenumber">274,276</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contactTitle" datatype="html">
@@ -10963,7 +11051,7 @@
         <target state="translated">Kontak</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">263,264</context>
+          <context context-type="linenumber">276,277</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -10971,7 +11059,7 @@
         <target state="translated">Jika Anda memiliki pertanyaan tentang kebijakan ini, buka laporan di <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Laporan itu bersifat publik, jadi jangan sertakan informasi pribadi.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">264,266</context>
+          <context context-type="linenumber">277,279</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">
@@ -22451,8 +22539,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="support.schema.faq.safety.a" datatype="html">
-        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. What the agent reads does go to your AI provider. The source code is open.</source>
-        <target state="translated">Anda dapat melihat setiap langkah dan menghentikannya kapan saja. Kata sandi dan nomor kartu berasal dari brankas terenkripsi dan tidak pernah sampai ke agen Anda, dan kartu tersimpan memerlukan persetujuan Anda. Di ponsel, pengiriman, pembelian, dan penghapusan menunggu ketukan Anda. Apa yang dibaca agen memang dikirim ke penyedia AI Anda. Kode sumbernya terbuka.</target>
+        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone&apos;s approvals off, with Bypass permissions in the app&apos;s settings. What the agent reads does go to your AI provider. The source code is open.</source>
+        <target state="translated">Anda dapat melihat setiap langkah dan menghentikannya kapan saja. Kata sandi dan nomor kartu berasal dari brankas terenkripsi dan tidak pernah sampai ke agen Anda, dan kartu tersimpan memerlukan persetujuan Anda. Di ponsel, pengiriman, pembelian, dan penghapusan menunggu ketukan Anda. Hanya Anda yang dapat mematikan persetujuan di ponsel, dengan Lewati izin di setelan aplikasi. Apa yang dibaca agen memang dikirim ke penyedia AI Anda. Kode sumbernya terbuka.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">34</context>

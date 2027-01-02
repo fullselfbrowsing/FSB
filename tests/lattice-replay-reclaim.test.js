@@ -1,13 +1,11 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
-const root = path.resolve(__dirname, '..');
-const background = fs.readFileSync(path.join(root, 'extension', 'background.js'), 'utf8');
+const background = readWorkerSource();
 
 function declarationSource(source, name) {
   let start = source.indexOf('async function ' + name + '(');

@@ -3,11 +3,11 @@
  *
  * An install without an API key of its own runs its tasks and its voice input
  * on FSB's account at OpenRouter, through FSB's server: one chat model and one
- * speech model, for a number of days or an amount of use, whichever comes
- * first. To the rest of the extension the trial is one more provider, `fsb`,
- * whose key is a random trial ID. This module holds what is the trial's own:
- * the addresses, the trial ID, the status call, and the small stored state
- * from which the panel, the bar and the mic tell how the trial stands.
+ * speech model, for one amount of use, with no time limit. To the rest of the
+ * extension the trial is one more provider, `fsb`, whose key is a random trial
+ * ID. This module holds what is the trial's own: the addresses, the trial ID,
+ * the status call, and the small stored state from which the panel, the bar
+ * and the mic tell how the trial stands.
  *
  * No chrome.* call and no logging: the storage area and the fetch it uses are
  * passed in. The trial ID is stored as fsbTrialId and the state as
@@ -26,7 +26,6 @@
   // The provider key the trial has in settings, beside xai, openrouter and the rest.
   const PROVIDER = 'fsb';
   const KEYS = Object.freeze({ id: 'fsbTrialId', state: 'fsbTrialState', applied: 'fsbTrialDefaultApplied' });
-  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
   function deepFreeze(value) {
     if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -45,7 +44,6 @@
     'rate_limited',
     'busy',
     'trial_spent',
-    'trial_expired',
     'trial_paused',
     'new_id_limit',
     'not_found',
@@ -74,9 +72,8 @@
     CHAT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
     SPEECH_MODEL: 'openai/whisper-large-v3-turbo',
     DEFAULT_LIMIT_USD: 1,
-    DEFAULT_DAYS: 30,
-    STATES: ['new', 'active', 'spent', 'expired', 'paused'],
-    OVER_STATES: ['spent', 'expired'],
+    STATES: ['new', 'active', 'spent', 'paused'],
+    OVER_STATES: ['spent'],
     REASONS: REASONS.slice(),
     GATEWAY_REASONS: REASONS.filter((reason) => !CLIENT_ONLY_REASONS.includes(reason)),
     CLIENT_ONLY_REASONS: CLIENT_ONLY_REASONS.slice(),
@@ -89,7 +86,6 @@
       rate_limited: 429,
       busy: 503,
       trial_spent: 402,
-      trial_expired: 402,
       trial_paused: 402,
       new_id_limit: 403,
       not_found: 404,
@@ -105,7 +101,7 @@
       server_error: 500,
     },
     REASON_CLASS: {
-      over: ['trial_spent', 'trial_expired'],
+      over: ['trial_spent'],
       month: ['trial_paused'],
       day: ['new_id_limit'],
       cooldown: ['disabled', 'not_configured', 'not_found', 'upstream_auth', 'upstream_billing',
@@ -116,6 +112,7 @@
       silent: ['aborted'],
     },
     COOLDOWN_MS: { unavailable: 60 * 60 * 1000 },
+    // days and endsAt are there for released versions; a trial has no time limit.
     STATUS_KEYS: ['ok', 'state', 'usedUsd', 'limitUsd', 'days', 'startedAt', 'endsAt', 'pausedUntil',
       'chatModel', 'speechModel'],
     REFUSAL_KEYS: ['ok', 'reason', 'httpStatus', 'resetsAt', 'retryAfterMs', 'error'],
@@ -249,9 +246,6 @@
     const valid = CONTRACT.STATES.includes(body.state)
       && isAmount(body.usedUsd)
       && isAmount(body.limitUsd) && body.limitUsd > 0
-      && Number.isSafeInteger(body.days) && body.days > 0
-      && (body.startedAt === null || isTime(body.startedAt))
-      && (body.endsAt === null || isTime(body.endsAt))
       && (body.pausedUntil === null || isTime(body.pausedUntil));
     if (!valid) return refusal('invalid_response');
     return {
@@ -259,9 +253,6 @@
       state: body.state,
       usedUsd: body.usedUsd,
       limitUsd: body.limitUsd,
-      days: body.days,
-      startedAt: body.startedAt,
-      endsAt: body.endsAt,
       pausedUntil: body.pausedUntil,
     };
   }
@@ -311,9 +302,6 @@
     state: null,           // the last state the server said, or null before it said any
     usedUsd: 0,
     limitUsd: null,        // null until the server has said: CONTRACT.DEFAULT_LIMIT_USD
-    days: null,            // null until the server has said: CONTRACT.DEFAULT_DAYS
-    startedAt: null,
-    endsAt: null,
     checkedAt: null,       // when the server last answered, in ms
     blockedUntil: null,    // no trial before this time, in ms
     blockedReason: null,
@@ -326,9 +314,6 @@
     if (CONTRACT.STATES.includes(source.state)) state.state = source.state;
     if (isAmount(source.usedUsd)) state.usedUsd = source.usedUsd;
     if (isAmount(source.limitUsd) && source.limitUsd > 0) state.limitUsd = source.limitUsd;
-    if (Number.isSafeInteger(source.days) && source.days > 0) state.days = source.days;
-    if (isTime(source.startedAt)) state.startedAt = source.startedAt;
-    if (isTime(source.endsAt)) state.endsAt = source.endsAt;
     if (isAmount(source.checkedAt)) state.checkedAt = source.checkedAt;
     if (isAmount(source.blockedUntil) && CONTRACT.REASONS.includes(source.blockedReason)) {
       state.blockedUntil = source.blockedUntil;
@@ -362,7 +347,7 @@
     const cls = classOf(known);
     const resets = isTime(resetsAt) ? Date.parse(resetsAt) : null;
     if (cls === 'over') {
-      state.state = known === 'trial_expired' ? 'expired' : 'spent';
+      state.state = 'spent';
       unblock(state, ['month', 'day', 'cooldown']);
     } else if (cls === 'month') {
       block(state, resets !== null && resets > nowMs ? resets : nextMonthStart(nowMs), known);
@@ -384,9 +369,6 @@
     state.state = reply.state;
     state.usedUsd = reply.usedUsd;
     state.limitUsd = reply.limitUsd;
-    state.days = reply.days;
-    state.startedAt = reply.startedAt;
-    state.endsAt = reply.endsAt;
     state.checkedAt = nowMs;
     // The server answered, so it is there; and it knows best whether trials are paused.
     unblock(state, ['cooldown', 'month']);
@@ -410,19 +392,15 @@
    *   usable: whether the next call may go to the trial
    *   over: whether the trial has ended for good (a key of one's own is needed)
    *   reason: the refusal behind a phase that is not usable, else null
-   *   usedUsd, limitUsd, leftUsd, days
+   *   usedUsd, limitUsd, leftUsd
    *   leftPercent: the whole percent of the trial that is left, and the only
    *     figure of its use that people see (decision 0071). Rounded down, but not
    *     to 0 while the trial can still be used
-   *   daysLeft: whole days left, counted up, or null before the first call
-   *   endsAt, until: times in ms, or null (until: when a pause, a full day or
-   *     an unavailable service ends)
+   *   until: when a pause, a full day or an unavailable service ends, in ms, or null
    */
   function view(rawState, nowMs) {
     const state = normalizeState(rawState);
     const limitUsd = state.limitUsd === null ? CONTRACT.DEFAULT_LIMIT_USD : state.limitUsd;
-    const days = state.days === null ? CONTRACT.DEFAULT_DAYS : state.days;
-    const endsAt = state.endsAt === null ? null : Date.parse(state.endsAt);
     const out = {
       phase: state.state === 'active' ? 'active' : 'new',
       usable: true,
@@ -432,15 +410,10 @@
       limitUsd,
       leftUsd: Math.max(0, limitUsd - state.usedUsd),
       leftPercent: leftPercent(state.usedUsd, limitUsd),
-      days,
-      daysLeft: endsAt === null ? null : Math.max(0, Math.ceil((endsAt - nowMs) / ONE_DAY_MS)),
-      endsAt,
       until: null,
     };
-    const expired = state.state === 'expired' || (endsAt !== null && nowMs >= endsAt);
-    const spent = state.state === 'spent' || (state.state !== null && state.usedUsd >= limitUsd);
-    if (expired || spent) {
-      return Object.assign(out, { phase: 'over', usable: false, over: true, leftPercent: 0, reason: expired ? 'trial_expired' : 'trial_spent' });
+    if (state.state === 'spent' || (state.state !== null && state.usedUsd >= limitUsd)) {
+      return Object.assign(out, { phase: 'over', usable: false, over: true, leftPercent: 0, reason: 'trial_spent' });
     }
     if (state.blockedUntil !== null && state.blockedUntil > nowMs) {
       const cls = classOf(state.blockedReason);

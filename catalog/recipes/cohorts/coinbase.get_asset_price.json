@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 3,
+  "id": "coinbase.get_asset_price",
+  "origin": "https://www.coinbase.com",
+  "endpoint": "/graphql/query",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "uuid": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Coinbase asset UUID"
+      },
+      "quote_currency": {
+        "type": "string",
+        "description": "Quote currency for price, default USD",
+        "default": "USD"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "uuid"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "CB-CLIENT": "CoinbaseWeb",
+      "cb-version": "2021-01-11",
+      "X-CB-Platform": "web",
+      "X-CB-Project-Name": "consumer"
+    },
+    "graphql": {
+      "operationName": "GetAssetPrice",
+      "query": "query GetAssetPrice($uuid: Uuid!, $quoteCurrency: TickerSymbol!) {\n  assetByUuid(uuid: $uuid) { name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n}",
+      "variables": {
+        "uuid": "{{uuid}}",
+        "quoteCurrency": "{{quote_currency}}"
+      }
+    }
+  },
+  "responseDecoder": "coinbase-graphql",
+  "emptyAsMissing": [
+    "quote_currency"
+  ]
+}

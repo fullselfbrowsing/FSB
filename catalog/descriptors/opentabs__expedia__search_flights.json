@@ -6,7 +6,7 @@
     "navigate to flight search results in expedia",
     "navigate to the expedia flight search results page for the given route and dates in expedia"
   ],
-  "description": "Navigate to the Expedia flight search results page for the given route and dates. The user can view and book flights from the results page. Returns the search URL.",
+  "description": "Get a link to Expedia flight search results for a route and dates. Does not navigate and returns no flights or prices: open the returned search_url in the browser to view and book them. Leave out return_date for a one-way trip.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

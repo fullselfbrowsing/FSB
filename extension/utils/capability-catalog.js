@@ -98,6 +98,89 @@
     return null;
   }
 
+  function migrationCohort(slug) {
+    var index = _recipeIndex();
+    var cohorts = index && index.migration && index.migration.cohorts;
+    return Array.isArray(cohorts) ? cohorts.find(function(cohort) {
+      return cohort.operations.includes(slug);
+    }) : undefined;
+  }
+
+  function isReviewedPostRead(recipe) {
+    if (!recipe || typeof recipe.id !== 'string' || recipe.schemaVersion !== 3 || recipe.method !== 'POST'
+        || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily) {
+      return false;
+    }
+    var request = recipe.request;
+    if (recipe.responseDecoder === 'bitbucket-code-search') {
+      var bitbucketEntry = REGISTRY['bitbucket.search_code'];
+      var bitbucket = bitbucketEntry && bitbucketEntry.handler;
+      return !!bitbucket && bitbucket.sideEffectClass === 'read' && !!bitbucket.responseContract
+        && bitbucket.responseContract.matches(recipe);
+    }
+    if (request && request.orchestra) {
+      return !!(global.FsbStarbucksOrchestra && global.FsbStarbucksOrchestra.matches(recipe));
+    }
+    if (recipe.responseDecoder === 'coinbase-graphql') {
+      var coinbase = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!coinbase && coinbase.sideEffectClass === 'read' && !!coinbase.responseContract
+        && coinbase.responseContract.matches(recipe);
+    }
+    if (recipe.sessionContext === 'medium-viewer' || recipe.responseDecoder === 'medium-viewer') {
+      var mediumRead = Object.hasOwn(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!mediumRead && mediumRead.sideEffectClass === 'read' && !!mediumRead.viewerRead
+        && mediumRead.viewerRead.matches(recipe);
+    }
+    if (request && request.linearGraphql) {
+      var linear = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!linear && linear.sideEffectClass === 'read' && !!linear.linearQueryContract
+        && linear.linearQueryContract.matches(recipe);
+    }
+    var graphql = request && request.graphql;
+    if (!graphql || request.body) { return false; }
+    if (recipe.responseDecoder === 'dominos-graphql') {
+      var dominos = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!(dominos && dominos.queryContract && dominos.queryContract.matches(recipe));
+    }
+    if (recipe.sessionContext === 'amplitude-organization') {
+      var amplitude = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) ? REGISTRY[recipe.id] : null;
+      var reviewed = amplitude && amplitude.handler && amplitude.handler.queryContract;
+      return !!reviewed && amplitude.handler.sideEffectClass === 'read'
+        && recipe.id.startsWith('amplitude.') && recipe.origin === 'https://app.amplitude.com'
+        && recipe.endpoint === '/t/graphql/org/{{context_id}}' && !request.csrf && !graphql.singleElementBatch
+        && graphql.query === reviewed.query && graphql.operationName === reviewed.operationName
+        && request.query && Object.keys(request.query).length === 1 && request.query.q === reviewed.operationName
+        && recipe.extract === 'data' && typeof recipe.responseShape === 'string' && recipe.responseShape.length > 0;
+    }
+    if (request.query) { return false; }
+    if (recipe.id.startsWith('newrelic.') && recipe.id !== 'newrelic.get_organization') {
+      var newRelic = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!newRelic && newRelic.sideEffectClass === 'read' && !!newRelic.queryContract
+        && newRelic.queryContract.matches(recipe);
+    }
+    var leetCode = recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')
+      && recipe.endpoint === '/graphql/' && request.csrf === 'leetcode-cookie';
+    var meticulous = recipe.origin === 'https://app.meticulous.ai' && recipe.id.startsWith('meticulous.')
+      && recipe.endpoint === '/api/graphql' && !request.csrf;
+    var medium = recipe.origin === 'https://medium.com' && recipe.id.startsWith('medium.')
+      && recipe.endpoint === '/_/graphql' && !request.csrf && graphql.singleElementBatch === true;
+    if (medium || leetCode || meticulous) {
+      var entry = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) ? REGISTRY[recipe.id] : null;
+      var contract = entry && entry.handler && entry.handler.queryContract;
+      var namedQuery = contract && /^query\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(contract.query);
+      return !!contract && entry.handler.sideEffectClass === 'read' && graphql.query === contract.query
+        && !!namedQuery && graphql.operationName === namedQuery[1]
+        && !!graphql.singleElementBatch === medium
+        && (medium || recipe.extract === 'data') && typeof recipe.responseShape === 'string' && recipe.responseShape.length > 0;
+    }
+    return recipe.id === 'newrelic.get_organization' && recipe.origin === 'https://one.newrelic.com'
+      && recipe.endpoint === '/graphql' && !request.csrf
+      && !graphql.singleElementBatch
+      && graphql.operationName === 'NewRelicOrganization'
+      && graphql.query === 'query NewRelicOrganization { actor { organization { id name } } }'
+      && (!graphql.variables || Object.keys(graphql.variables).length === 0);
+  }
+
   // ---- LEARN-04 / D-15: typeof-guarded learned-store accessor ----------------
   //      Parallel to _search(). The Phase-31 per-origin learned-recipe store
   //      (FsbLearnedRecipeStore) surfaces the highest-trust per-origin recipe.
@@ -315,11 +398,11 @@
     { global: 'FsbHandlerInstagram', service: 'instagram.com', origin: 'https://www.instagram.com' },
     { global: 'FsbHandlerTiktok', service: 'tiktok.com', origin: 'https://www.tiktok.com' },
     { global: 'FsbHandlerFacebook', service: 'facebook.com', origin: 'https://www.facebook.com' },
-    { global: 'FsbHandlerThreads', service: 'www.threads.net', origin: 'https://www.threads.net' },
+    { global: 'FsbHandlerThreads', service: 'www.threads.net', origin: 'https://www.threads.com' },
     { global: 'FsbHandlerStackoverflow', service: 'stackoverflow.com', origin: 'https://stackoverflow.com' },
     { global: 'FsbHandlerCloudflare', service: 'dash.cloudflare.com', origin: 'https://dash.cloudflare.com' },
     { global: 'FsbHandlerTerraform', service: 'app.terraform.io', origin: 'https://app.terraform.io' },
-    { global: 'FsbHandlerTwilio', service: 'www.twilio.com', origin: 'https://www.twilio.com' },
+    { global: 'FsbHandlerTwilio', service: 'console.twilio.com', origin: 'https://console.twilio.com' },
     { global: 'FsbHandlerTumblr', service: 'tumblr.com', origin: 'https://www.tumblr.com' },
     { global: 'FsbHandlerPriceline', service: 'priceline.com', origin: 'https://www.priceline.com' },
     { global: 'FsbHandlerAirbnb', service: 'airbnb.com', origin: 'https://www.airbnb.com' },
@@ -518,7 +601,7 @@
       if (Object.prototype.hasOwnProperty.call(quarantinedBundledSlugs, slug)) {
         return { tier: 'T3', descriptor: desc || null };
       }
-      if (catalogRecipe) {
+      if (catalogRecipe && catalogRecipe.schemaVersion !== 3) {
         return { tier: 'T1b', recipe: catalogRecipe, descriptor: desc || null };
       }
       if (desc) {
@@ -587,11 +670,24 @@
     // (capability-router.js _runHandlerTier) consequently exercises only the status /
     // redirect / fetch-failed rot rows on the head tier, never the expectedShape row.
     if (tier === 'T1a') {
+      var cohort = migrationCohort(slug);
+      if (cohort && cohort.enabled && entry.handler && entry.handler.sideEffectClass === 'read'
+          && entry.handler.executionAvailable !== false) {
+        var candidate = _getCatalogRecipeBySlug(slug);
+        var postRead = isReviewedPostRead(candidate);
+        if (candidate && candidate.schemaVersion === 3 && (candidate.method === 'GET' || postRead)) {
+          return {
+            tier: 'T1b', recipe: candidate, descriptor: entry.descriptor || null,
+            legacyHandler: entry, migrationCohort: cohort.id, postRead: postRead
+          };
+        }
+      }
       return {
         tier: tier,
         handler: entry.handler || null,
         origin: entry.origin || null,
-        descriptor: entry.descriptor || null
+        descriptor: entry.descriptor || null,
+        migrationCohort: cohort && cohort.id
       };
     }
 
@@ -605,8 +701,15 @@
   }
 
   // ---- Export shape (dual-export IIFE; mirror capability-search.js:226-241) -----
+  function getHandler(slug) {
+    var entry = Object.prototype.hasOwnProperty.call(REGISTRY, slug) ? REGISTRY[slug] : null;
+    return (entry && entry.handler) || null;
+  }
+
   var exportsObj = {
     resolve: resolve,
+    getHandler: getHandler,
+    isReviewedPostRead: isReviewedPostRead,
     registerHandler: registerHandler,
     seedHeadHandlers: seedHeadHandlers,
     biasByOwnedOrigin: biasByOwnedOrigin,

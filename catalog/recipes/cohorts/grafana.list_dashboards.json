@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "grafana.list_dashboards",
+  "origin": "https://grafana.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "folder": {
+        "type": "string",
+        "description": "Folder ID or title to filter by"
+      },
+      "tag": {
+        "type": "string",
+        "description": "Dashboard tag to filter by"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of dashboards to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "grafana",
+    "action": "list_dashboards"
+  }
+}

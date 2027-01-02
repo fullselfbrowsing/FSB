@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.get_current_user",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "get_current_user"
+  }
+}

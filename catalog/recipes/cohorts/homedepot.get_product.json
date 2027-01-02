@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "homedepot.get_product",
+  "origin": "https://www.homedepot.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "item_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Home Depot product item ID"
+      },
+      "store_id": {
+        "type": "string",
+        "description": "Store ID for local pricing and fulfillment"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "item_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "homedepot",
+    "action": "get_product"
+  }
+}

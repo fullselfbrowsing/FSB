@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "vercel.get_deployment",
+  "origin": "https://vercel.com",
+  "endpoint": "/api/v13/deployments/{{deployment_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "deployment_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "deployment_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && (contains(keys(@), 'uid') || contains(keys(@), 'id') || contains(keys(@), 'name') || contains(keys(@), 'url'))) || `null`"
+}

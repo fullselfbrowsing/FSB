@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "gemini.get_conversation",
+  "origin": "https://gemini.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "conversation_id": {
+        "type": "string",
+        "description": "Expected ID of the open Gemini conversation"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gemini",
+    "action": "get_conversation"
+  }
+}

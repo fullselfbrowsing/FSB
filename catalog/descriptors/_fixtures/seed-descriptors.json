@@ -1038,7 +1038,7 @@
       "get current user in aws",
       "get the authenticated aws user profile in aws"
     ],
-    "description": "Get the currently authenticated AWS user profile including account ID, username, ARN, and current region. Reads from console session data and cookies — does not make an AWS API call.",
+    "description": "Get the AWS account ID, display name, session ARN, sign-in type, and current region from the selected AWS Management Console page.",
     "actionVerb": "get",
     "sideEffectClass": "read",
     "backing": "dom"
@@ -10276,7 +10276,7 @@
       "get current page context in fiverr",
       "identify the logged-in user and current page in fiverr"
     ],
-    "description": "Get the logged-in Fiverr account identity and the page currently open in the browser tab. Returns the username, numeric user ID, account currency/country/locale, Pro status, and the current page URL and title. Use this to confirm who is logged in and what they are looking at before taking further actions. Reads page state only — makes no network request.",
+    "description": "Get the account and page currently open in the selected Fiverr tab. Returns the username, user ID, currency, country, locale, Pro status, page title, and the page's origin and path.",
     "actionVerb": "get",
     "sideEffectClass": "read",
     "backing": "handler"
@@ -11795,7 +11795,7 @@
       "open a conversation in gemini",
       "get conversation in gemini"
     ],
-    "description": "Get the messages of the currently active Gemini conversation. Returns the conversation ID and all visible message turns (prompt/response pairs). If a conversation_id is provided and it does not match the current URL, the browser navigates to that conversation first. Note: only messages visible on screen are returned — very long conversations may be truncated.",
+    "description": "Read prompt and response pairs from the open Gemini conversation, oldest first. It reads only the turns the page has loaded, and returns at most the newest 50. truncated is true when it left out older loaded turns or cut a long message. An optional conversation ID must match the open chat.",
     "actionVerb": "get",
     "sideEffectClass": "read",
     "backing": "handler"
@@ -11826,7 +11826,7 @@
       "see all my conversations in gemini",
       "list recent gemini conversations in gemini"
     ],
-    "description": "List recent chat conversations visible in the Gemini sidebar. Returns conversation IDs, titles, and URLs. The sidebar must be open for conversations to be visible. Use the conversation ID with send_message to continue a conversation.",
+    "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL, at most 200. truncated is true when the sidebar shows more.",
     "actionVerb": "list",
     "sideEffectClass": "read",
     "backing": "handler"
@@ -26206,7 +26206,7 @@
       "search questions with full-text query and filters in stackoverflow",
       "search stack overflow questions using advanced search in stackoverflow"
     ],
-    "description": "Search Stack Overflow questions using advanced search. Supports full-text query, tag filtering, date ranges, and multiple sort options. Returns questions with body content. Use this as the primary way to find relevant questions.",
+    "description": "Search public Stack Overflow questions by text, tags, minimum answer count, or accepted answer status. Returns question bodies and pagination information.",
     "actionVerb": "search",
     "sideEffectClass": "read",
     "backing": "dom"

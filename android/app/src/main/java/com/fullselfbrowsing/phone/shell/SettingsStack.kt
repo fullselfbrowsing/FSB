@@ -23,6 +23,7 @@ internal sealed interface SettingsRoute {
     data object OpenRouter : SettingsRoute { override val key = "OpenRouter" }
     data object ChatModel : SettingsRoute { override val key = "ChatModel" }
     data object VoiceModel : SettingsRoute { override val key = "VoiceModel" }
+    data object YourVoice : SettingsRoute { override val key = "YourVoice" }
     data object PriceAs : SettingsRoute { override val key = "PriceAs" }
     data object Replay : SettingsRoute { override val key = "Replay" }
     data object Privacy : SettingsRoute { override val key = "Privacy" }
@@ -38,10 +39,10 @@ internal sealed interface SettingsRoute {
     }
 
     companion object {
-        /** The seventeen pages that take nothing more than their name. */
+        /** The eighteen pages that take nothing more than their name. */
         val PAGES: List<SettingsRoute> =
-            listOf(Home, Terminal, Appearance, Language, Agent, Trial, OpenRouter, ChatModel, VoiceModel, PriceAs, Replay, Privacy, Updates,
-                Developer, Help, Legal, Licences)
+            listOf(Home, Terminal, Appearance, Language, Agent, Trial, OpenRouter, ChatModel, VoiceModel, YourVoice, PriceAs, Replay, Privacy,
+                Updates, Developer, Help, Legal, Licences)
 
         /** The route a [key] names, or null for a key no route has, a licence text without its entry included. */
         fun of(key: String): SettingsRoute? =

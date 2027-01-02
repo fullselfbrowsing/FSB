@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 3,
+  "id": "confluence.list_comments",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/wiki/api/v2/pages/{{page_id}}/footer-comments",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page_id": {
+        "type": "string",
+        "description": "Confluence page ID"
+      },
+      "limit": {
+        "type": "number",
+        "description": "Maximum number of results",
+        "default": 25
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "body_format": {
+        "type": "string",
+        "description": "Body format: storage or atlas_doc_format",
+        "default": "storage"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "page_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit}}",
+      "cursor": "{{cursor?}}",
+      "body-format": "{{body_format}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+}

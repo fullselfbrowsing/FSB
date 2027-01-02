@@ -204,130 +204,10 @@ function defaultRedditData(url) {
   if (url.indexOf('/user/me/about.json') !== -1) {
     return { kind: 't2', data: redditUserData('reddit_user') };
   }
-  if (url.indexOf('/user/') !== -1 && url.indexOf('/about.json') !== -1) {
-    return { kind: 't2', data: redditUserData('spez') };
-  }
-  if (url.indexOf('/user/') !== -1) {
-    return redditListing([{ kind: 't3', data: redditPostData() }], null);
-  }
-  if (url.indexOf('/about.json') !== -1) {
-    return { kind: 't5', data: redditSubredditData('javascript') };
-  }
-  if (url.indexOf('/api/link_flair_v2.json') !== -1) {
-    return [{ id: 'flair-test', text: 'Discussion', text_editable: false }];
-  }
   if (url.indexOf('/subreddits/') !== -1) {
     return redditListing([{ kind: 't5', data: redditSubredditData('javascript') }], 'next-subreddit');
   }
-  if (url.indexOf('/message/inbox.json') !== -1) {
-    return redditListing([{
-      kind: 't4',
-      data: {
-        id: 'msg1',
-        name: 't4_msg1',
-        author: 'sender',
-        subject: 'Hello',
-        body: 'Message body',
-        dest: 'reddit_user',
-        created_utc: 1782864200,
-        was_comment: false,
-        new: true
-      }
-    }], null);
-  }
   return redditListing([{ kind: 't3', data: redditPostData() }], 'next-post');
-}
-
-function xTweetPageHtml() {
-  return [
-    '<html><head>',
-    '<meta property="og:title" content="FSB Test (@fsb_test) on X: &quot;A public T1 tweet fixture&quot;">',
-    '<meta property="og:description" content="A public T1 tweet fixture">',
-    '<meta property="og:url" content="https://x.com/fsb_test/status/1234567890">',
-    '<meta property="og:image" content="https://pbs.twimg.com/media/test.jpg">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'SocialMediaPosting',
-      url: 'https://x.com/fsb_test/status/1234567890',
-      articleBody: 'A public T1 tweet fixture',
-      datePublished: '2026-06-30T12:00:00.000Z',
-      author: { '@type': 'Person', name: 'FSB Test', alternateName: '@fsb_test' }
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
-function xProfilePageHtml() {
-  return [
-    '<html><head>',
-    '<meta property="og:title" content="FSB Test (@fsb_test) / X">',
-    '<meta property="og:description" content="Public profile fixture for T1 readiness">',
-    '<meta property="og:url" content="https://x.com/fsb_test">',
-    '<meta property="og:image" content="https://pbs.twimg.com/profile_images/test.jpg">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'FSB Test',
-      alternateName: '@fsb_test',
-      description: 'Public profile fixture for T1 readiness',
-      url: 'https://x.com/fsb_test'
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
-function defaultXHtml(url) {
-  if (/\/status\//.test(url)) return xTweetPageHtml();
-  return xProfilePageHtml();
-}
-
-function instagramProfilePageHtml() {
-  return [
-    '<html><head>',
-    '<meta property="og:title" content="FSB Test (@fsb_test) • Instagram photos and videos">',
-    '<meta property="og:description" content="1,234 Followers, 56 Following, 78 Posts - Public profile fixture for T1 readiness">',
-    '<meta property="og:url" content="https://www.instagram.com/fsb_test/">',
-    '<meta property="og:image" content="https://instagram.com/profile.jpg">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'FSB Test',
-      alternateName: '@fsb_test',
-      description: 'Public profile fixture for T1 readiness',
-      url: 'https://www.instagram.com/fsb_test/'
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
-function instagramPostPageHtml() {
-  return [
-    '<html><head>',
-    '<meta property="og:title" content="FSB Test on Instagram">',
-    '<meta property="og:description" content="42 likes, 7 comments - fsb_test on June 30, 2026: &quot;A public Instagram post fixture&quot;">',
-    '<meta property="og:url" content="https://www.instagram.com/p/B/">',
-    '<meta property="og:image" content="https://instagram.com/post.jpg">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'SocialMediaPosting',
-      articleBody: 'A public Instagram post fixture',
-      author: { '@type': 'Person', name: 'FSB Test', alternateName: '@fsb_test' }
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
-function defaultInstagramHtml(url) {
-  if (/\/p\//.test(url)) return instagramPostPageHtml();
-  return instagramProfilePageHtml();
 }
 
 function tiktokUniversalHtml(scope) {
@@ -409,94 +289,6 @@ function defaultTiktokHtml(url) {
   return tiktokProfilePageHtml();
 }
 
-function instagramTopsearchData() {
-  return {
-    users: [{
-      user: {
-        pk: '100',
-        username: 'fsb_test',
-        full_name: 'FSB Test',
-        profile_pic_url: 'https://instagram.com/profile.jpg',
-        is_verified: true
-      }
-    }],
-    hashtags: [{
-      hashtag: {
-        name: 'fsb',
-        media_count: 1234
-      }
-    }],
-    places: [{
-      place: {
-        location: { pk: '200' },
-        title: 'Louisville',
-        subtitle: 'Kentucky',
-        slug: 'louisville'
-      }
-    }]
-  };
-}
-
-function instagramUserSummary() {
-  return {
-    pk: '100',
-    username: 'fsb_test',
-    full_name: 'FSB Test',
-    profile_pic_url: 'https://instagram.com/profile.jpg',
-    is_verified: true,
-    is_private: false
-  };
-}
-
-function instagramUser() {
-  return {
-    pk: '100',
-    username: 'fsb_test',
-    full_name: 'FSB Test',
-    biography: 'Public profile fixture for T1 readiness',
-    profile_pic_url: 'https://instagram.com/profile.jpg',
-    follower_count: 1234,
-    following_count: 56,
-    media_count: 78,
-    external_url: 'https://example.com',
-    is_verified: true,
-    is_private: false
-  };
-}
-
-function instagramMedia() {
-  return {
-    pk: '3849123669892697076',
-    id: '3849123669892697076_100',
-    code: 'B',
-    media_type: 1,
-    caption: { text: 'A public Instagram post fixture' },
-    like_count: 42,
-    comment_count: 7,
-    taken_at: 1782864000,
-    user: instagramUserSummary(),
-    image_versions2: { candidates: [{ url: 'https://instagram.com/post.jpg' }] }
-  };
-}
-
-function facebookHomePageHtml() {
-  return [
-    '<html><head><title>Test User | Facebook</title></head><body>',
-    '<script type="application/json">',
-    JSON.stringify({
-      require: [['CurrentUserInitialData', [], {
-        USER_ID: '123456789',
-        NAME: 'Test User',
-        SHORT_NAME: 'Test',
-        fb_dtsg: 'TOKEN_SHOULD_NOT_LEAK',
-        lsd: 'LSD_SHOULD_NOT_LEAK'
-      }]]
-    }),
-    '</script>',
-    '</body></html>'
-  ].join('');
-}
-
 function facebookMarketplaceHtml() {
   return [
     '<html><head><title>Marketplace Search</title></head><body>',
@@ -531,45 +323,6 @@ function facebookMarketplaceHtml() {
     '</script>',
     '</body></html>'
   ].join('');
-}
-
-function defaultFacebookHtml(url) {
-  if (url.indexOf('/marketplace/search/') !== -1) return facebookMarketplaceHtml();
-  return facebookHomePageHtml();
-}
-
-function threadsThreadPageHtml() {
-  return [
-    '<html><head>',
-    '<link rel="canonical" href="https://www.threads.net/threads/thread-test">',
-    '<meta property="og:title" content="FSB Test (@threads_user) on Threads">',
-    '<meta property="og:description" content="A public Threads post fixture">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'SocialMediaPosting',
-      url: 'https://www.threads.net/threads/thread-test',
-      articleBody: 'A public Threads post fixture',
-      author: { '@type': 'Person', name: 'FSB Test', alternateName: '@threads_user' }
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
-function defaultThreadsData() {
-  return {
-    thread: {
-      id: 'thread-test',
-      text: 'A public Threads post fixture',
-      author: { username: 'threads_user' },
-      replies: [{
-        id: 'reply-test',
-        text: 'Fixture reply',
-        author: { username: 'reply_user' }
-      }]
-    }
-  };
 }
 
 function stackoverflowQuestionPageHtml() {
@@ -834,49 +587,6 @@ function tripadvisorDetailHtml() {
   }, ldJson);
 }
 
-function zillowSearchResponse(total) {
-  const count = total === undefined ? 42 : total;
-  return {
-    cat1: {
-      searchResults: {
-        totalResultCount: count,
-        listResults: [{
-          zpid: '123456',
-          detailUrl: '/homedetails/123456_zpid/',
-          statusType: 'FOR_SALE',
-          statusText: 'House for sale',
-          price: '$525,000',
-          unformattedPrice: 525000,
-          address: '123 Main St, Louisville, KY 40202',
-          addressStreet: '123 Main St',
-          addressCity: 'Louisville',
-          addressState: 'KY',
-          addressZipcode: '40202',
-          beds: 3,
-          baths: 2,
-          area: 1800,
-          latLong: { latitude: 38.2527, longitude: -85.7585 },
-          imgSrc: 'https://photos.zillowstatic.com/fp/test.jpg',
-          zestimate: 530000,
-          isSaved: true,
-          has3DModel: true,
-          hdpData: {
-            homeInfo: {
-              zpid: 123456,
-              homeType: 'SINGLE_FAMILY',
-              homeStatus: 'FOR_SALE',
-              daysOnZillow: 5,
-              rentZestimate: 2600,
-              taxAssessedValue: 410000
-            }
-          }
-        }]
-      }
-    },
-    categoryTotals: { cat1: { totalResultCount: count } }
-  };
-}
-
 function redfinEnvelope(payload, resultCode) {
   return {
     version: 1,
@@ -887,35 +597,6 @@ function redfinEnvelope(payload, resultCode) {
 }
 
 function redfinDefaultData(url) {
-  if (url.indexOf('/api-get-header-user-menu') !== -1) {
-    return redfinEnvelope({ data: { loginId: 77, firstName: 'Redfin', userPhotoUrl: 'https://www.redfin.com/user.png' } });
-  }
-  if (url.indexOf('/api-get-favorites') !== -1) {
-    return redfinEnvelope({
-      onMarket: [{
-        property: { id: 1001 },
-        address_data: { display: '123 Main St', city: 'Louisville', state: 'KY', zip: '40202' },
-        price: 525000,
-        beds: 3,
-        baths: 2,
-        sqft: 1800,
-        year_built: 1920,
-        URL: '/KY/Louisville/123-Main-St/home/1001',
-        favoriteDate: '2026-06-30'
-      }],
-      offMarket: [{
-        id: 1002,
-        address_data: { streetAddress: '456 Market St', city: 'Louisville', state: 'KY', zip: '40202' },
-        listing: { price: 410000 },
-        beds: 2,
-        baths: 1,
-        sqft: 1200,
-        year_built: 1910,
-        URL: '/KY/Louisville/456-Market-St/home/1002',
-        favoriteDate: '2026-06-29'
-      }]
-    });
-  }
   if (url.indexOf('/location-autocomplete') !== -1) {
     return redfinEnvelope({
       exactMatch: { id: '2_17151', name: 'Louisville', subName: 'Louisville, KY, USA', type: '2', url: '/city/12262/KY/Louisville', active: true },
@@ -975,63 +656,23 @@ function redfinDefaultData(url) {
       mediaBrowserInfo: { photos: [{ id: 'photo-1' }, { id: 'photo-2' }] }
     });
   }
-  if (url.indexOf('/avm') !== -1) {
-    return redfinEnvelope({
-      predictedValue: 530000,
-      numBeds: 3,
-      numBaths: 2,
-      sqFt: { value: 1800 },
-      streetAddress: { assembledAddress: '123 Main St' },
-      comparables: [{ propertyId: 1003, streetAddress: { assembledAddress: '789 Oak St' }, beds: 3, baths: 2, sqFt: { value: 1750 }, lastSoldPrice: { value: 515000 }, predictedValue: 520000 }]
-    });
-  }
-  if (url.indexOf('/belowTheFold') !== -1) {
-    return redfinEnvelope({
-      amenitiesInfo: {
-        totalAmenities: 2,
-        superGroups: [{ titleString: 'Interior Features', amenityGroups: [{ groupTitle: 'Rooms', amenityEntries: [{ amenityName: 'Flooring', amenityValues: ['Hardwood'] }] }] }]
-      },
-      propertyHistoryInfo: { hasPropertyHistory: true, events: [{ eventDateString: 'Jun 30, 2026', eventDescription: 'Listed', price: 525000, priceDisplayLevel: 1, source: 'MLS' }] },
-      schoolsAndDistrictsInfo: { totalSchoolsServiced: 1, servingThisHomeSchools: [{ name: 'Fixture Elementary', rating: 8, gradeRanges: 'K-5', schoolType: 'Public', distanceInMiles: 0.4 }] },
-      riskFactorData: {
-        floodData: { floodFactor: 1, expandableHeading: 'Minimal', expandableSummary: { value: 'Low flood risk' } },
-        fireData: { fireFactor: 2, expandableHeading: 'Minor', expandableSummary: { value: 'Low fire risk' } }
-      }
-    });
-  }
-  if (url.indexOf('/propertyParcelInfo') !== -1) {
-    return redfinEnvelope({ fipsCode: '21111', apn: 'APN-1', latLong: { latitude: 38.2527, longitude: -85.7585 }, timeZone: 'America/Kentucky/Louisville' });
-  }
-  if (url.indexOf('/comparable-rentals') !== -1) {
-    return redfinEnvelope({
-      homes: [{ homeData: { propertyId: 'rent-1', url: '/rentals/rent-1', addressInfo: { formattedStreetLine: '321 Rental Ave', city: 'Louisville', state: 'KY', zip: '40202' } }, rentalExtension: { bedRange: { min: 2, max: 3 }, bathRange: { min: 1, max: 2 }, rentPriceRange: { min: 1800, max: 2400 }, description: 'Rental fixture' } }],
-      numMatchedHomes: 1
-    });
-  }
   return redfinEnvelope({});
 }
 
-function defaultNotionRecordValue(request) {
-  const id = request && request.id ? request.id : 'record-test';
-  const table = request && request.table ? request.table : 'block';
-  if (table === 'collection') {
-    return {
-      id: id,
-      name: [['Verified database']],
-      parent_id: 'collection-view-page-test',
-      schema: {
-        title: { name: 'Name', type: 'title' },
-        status: { name: 'Status', type: 'text' },
-        choice: { name: 'Choice', type: 'select', options: [{ id: 'opt-a', value: 'Ready' }] }
-      }
-    };
-  }
-  return {
+// Answers the page read that resolves the account, workspace and record of a Notion write.
+function notionWriteTarget(request) {
+  const { table, id } = request.args;
+  const record = !table ? undefined : table === 'collection' ? {
     id: id,
-    type: 'page',
-    properties: { title: [['Verified title']] },
-    content: []
-  };
+    title: 'Verified database',
+    parentId: 'collection-view-page-test',
+    schema: {
+      title: { name: 'Name', type: 'title' },
+      status: { name: 'Status', type: 'text' },
+      choice: { name: 'Choice', type: 'select', options: [{ id: 'opt-a', value: 'Ready' }] }
+    }
+  } : { id: id, title: 'Verified title', parentId: 'page-parent' };
+  return { success: true, data: { userId: 'user-test', spaceId: 'space-test', record: record } };
 }
 
 function pinterestPinFixture() {
@@ -1051,88 +692,23 @@ function pinterestPinFixture() {
   };
 }
 
-function pinterestBoardFixture() {
-  return {
-    id: 'board-test',
-    name: 'Fixture board',
-    description: 'Pinterest board fixture',
-    url: '/fsb_test/fixture-board/',
-    pin_count: 3,
-    follower_count: 4,
-    section_count: 1,
-    privacy: 'public',
-    is_collaborative: false,
-    created_at: '2026-06-30T00:00:00Z',
-    image_cover_url: 'https://i.pinimg.com/board/test.jpg',
-    owner: { username: 'fsb_test' }
-  };
-}
-
-function pinterestUserFixture() {
-  return {
-    id: 'user-test',
-    username: 'fsb_test',
-    full_name: 'FSB Test',
-    image_xlarge_url: 'https://i.pinimg.com/user/test.jpg',
-    follower_count: 123,
-    following_count: 45,
-    pin_count: 67,
-    board_count: 8,
-    is_partner: false,
-    email: 'fsb@example.invalid',
-    country: 'US',
-    created_at: '2026-06-30T00:00:00Z'
-  };
-}
-
-function pinterestResourceEnvelope(payload, bookmark) {
+function pinterestResourceEnvelope(payload) {
   return {
     resource_response: {
       status: 'success',
       http_status: 200,
       data: payload,
-      bookmark: bookmark || 'next-bookmark'
+      bookmark: 'next-bookmark'
     },
     resource: {
-      options: { bookmarks: [bookmark || 'next-bookmark'] }
+      options: { bookmarks: ['next-bookmark'] }
     }
   };
 }
 
-function defaultPinterestData(url, spec) {
-  if (url.indexOf('/resource/ApiSResource/create/') !== -1) {
-    return {
-      resource_response: { status: 'success', http_status: 200, data: null },
-      client_context: { user: pinterestUserFixture(), is_authenticated: true }
-    };
-  }
+function defaultPinterestData(url) {
   if (url.indexOf('/resource/BaseSearchResource/get/') !== -1) {
-    let scope = 'pins';
-    try {
-      const parsed = new URL(url);
-      const body = JSON.parse(parsed.searchParams.get('data') || '{}');
-      scope = body.options && body.options.scope ? body.options.scope : scope;
-    } catch (e) {
-      scope = 'pins';
-    }
-    return pinterestResourceEnvelope({
-      results: scope === 'boards' ? [pinterestBoardFixture()] : [pinterestPinFixture()]
-    });
-  }
-  if (url.indexOf('/resource/BoardsResource/get/') !== -1) {
-    return pinterestResourceEnvelope([pinterestBoardFixture()]);
-  }
-  if (url.indexOf('/resource/BoardSectionsResource/get/') !== -1) {
-    return pinterestResourceEnvelope([{ id: 'section-test', title: 'Section', pin_count: 2, slug: 'section' }]);
-  }
-  if (url.indexOf('/resource/UserResource/get/') !== -1) {
-    return pinterestResourceEnvelope(pinterestUserFixture());
-  }
-  if (url.indexOf('/resource/NewsHubBadgeResource/get/') !== -1) {
-    return pinterestResourceEnvelope({ total: 1, news: 1, messages: 0 });
-  }
-  if (url.indexOf('/resource/PinResource/get/') !== -1) {
-    return pinterestResourceEnvelope(pinterestPinFixture());
+    return pinterestResourceEnvelope({ results: [pinterestPinFixture()] });
   }
   return pinterestResourceEnvelope([pinterestPinFixture()]);
 }
@@ -1173,28 +749,6 @@ function mediumPostFixture() {
   };
 }
 
-function mediumCollectionFixture() {
-  return {
-    id: 'collection-test',
-    name: 'Medium Collection',
-    slug: 'medium-collection',
-    description: 'Collection fixture',
-    subscriberCount: 123,
-    domain: '',
-    shortDescription: 'Short collection fixture',
-    creator: { id: 'medium-user', name: 'Medium User', username: 'medium_user' }
-  };
-}
-
-function mediumTagFixture() {
-  return {
-    id: 'tag-test',
-    displayTitle: 'JavaScript',
-    normalizedTagSlug: 'javascript',
-    postCount: 99
-  };
-}
-
 function defaultMediumData(spec) {
   const body = parseSpecBody(spec);
   const req = Array.isArray(body) ? (body[0] || {}) : body;
@@ -1202,23 +756,8 @@ function defaultMediumData(spec) {
   let data;
   if (op === 'ViewerIdQuery' || op === 'ViewerQuery') {
     data = { viewer: mediumUserFixture() };
-  } else if (op === 'UnreadNotificationCount') {
-    data = { notificationStatus: { unreadNotificationCount: 3 } };
   } else if (op === 'PostQuery') {
     data = { post: mediumPostFixture() };
-  } else if (op === 'PostResponsesQuery') {
-    data = {
-      post: {
-        id: 'post-test',
-        postResponses: { count: 1 },
-        threadedPostResponses: {
-          posts: [mediumPostFixture()],
-          pagingInfo: { next: null }
-        }
-      }
-    };
-  } else if (op === 'CollectionQuery') {
-    data = { collection: mediumCollectionFixture() };
   } else if (op === 'ReadingListQuery') {
     data = {
       getPredefinedCatalog: {
@@ -1227,57 +766,16 @@ function defaultMediumData(spec) {
           items: [{ catalogItemId: 'catalog-item-test', entity: mediumPostFixture() }],
           paging: { count: 1 }
         }
-      }
+      },
+      viewer: { id: 'medium-user' }
     };
-  } else if (op === 'RecommendedPublishersQuery') {
-    data = {
-      recommendedPublishers: {
-        edges: [{ node: mediumUserFixture(), cursor: 'cursor-test' }],
-        pageInfo: { hasNextPage: false, endCursor: '' }
-      }
-    };
-  } else if (op === 'TagFeedQuery') {
-    data = {
-      personalisedTagFeed: {
-        items: [{ feedId: 'feed-test', post: mediumPostFixture() }],
-        pagingInfo: { next: null }
-      }
-    };
-  } else if (op === 'UserByUsername') {
-    data = { userResult: mediumUserFixture() };
-  } else if (op === 'FollowersQuery') {
-    data = {
-      user: {
-        id: 'medium-user',
-        followersUserConnection: {
-          users: [mediumUserFixture()],
-          pagingInfo: { next: null }
-        }
-      }
-    };
-  } else if (op === 'FollowingQuery') {
-    data = {
-      user: {
-        id: 'medium-user',
-        followingUserConnection: {
-          users: [mediumUserFixture()],
-          pagingInfo: { next: null }
-        }
-      }
-    };
-  } else if (op === 'RecommendedTagsQuery') {
-    data = { recommendedTags: { edges: [{ node: mediumTagFixture() }] } };
-  } else if (op === 'SearchCollectionsQuery') {
-    data = { search: { collections: { items: [mediumCollectionFixture()], pagingInfo: { next: null } } } };
-  } else if (op === 'SearchTagsQuery') {
-    data = { search: { tags: { items: [mediumTagFixture()], pagingInfo: { next: null } } } };
   } else {
     data = { search: { posts: { items: [mediumPostFixture()], pagingInfo: { next: null } } } };
   }
   return [{ data: data }];
 }
 
-function defaultDominosData(url, spec) {
+function defaultDominosData(spec) {
   const body = parseSpecBody(spec);
   const op = body.operationName || '';
   if (op === 'PlaceIdByAddress') {
@@ -1374,28 +872,12 @@ function defaultDominosData(url, spec) {
       }
     };
   }
-  if (op === 'Deal') {
-    return {
-      data: {
-        deal: {
-          code: 'DEAL',
-          name: 'Mix & Match',
-          description: 'Two or more qualifying items',
-          image: 'https://cache.dominos.com/deal.jpg',
-          visualDescription: 'Two or more'
-        }
-      }
-    };
-  }
   return { data: { ok: true } };
 }
 
 function defaultAmplitudeData(spec) {
   const body = parseSpecBody(spec);
   const q = String(body.query || '');
-  if (q.indexOf('currentUser') !== -1 && q.indexOf('org {') === -1) {
-    return { currentUser: { loginId: 'amp@example.invalid', email: 'amp@example.invalid', fullName: 'Amplitude User', orgRole: 4 } };
-  }
   if (q.indexOf('org {') !== -1) {
     return {
       apps: [{ id: '101', name: 'Analytics App' }],
@@ -1406,38 +888,8 @@ function defaultAmplitudeData(spec) {
       planInfo: { plan: 'Growth', planType: 'paid' }
     };
   }
-  if (q.indexOf('allColorPalettes') !== -1) {
-    return { allColorPalettes: [{ id: 'palette-test', name: 'Default', lightModeColors: [], darkModeColors: [], isAmplitudeDefault: true }] };
-  }
-  if (q.indexOf('getActiveOrgEntitlements') !== -1) {
-    return { getActiveOrgEntitlements: [{ type: 'event-volume', source: 'plan', quota: 1000, quotaType: 'monthly' }] };
-  }
-  if (q.indexOf('orgEventVolumesByMonth') !== -1) {
-    return { orgEventVolumesByMonth: [{ intervalStart: '2026-06-01', intervalEnd: '2026-06-30', month: '2026-06', totalEvents: 42 }] };
-  }
-  if (q.indexOf('orgMTUVolumesByMonth') !== -1) {
-    return { orgMTUVolumesByMonth: [{ intervalStart: '2026-06-01', intervalEnd: '2026-06-30', month: '2026-06', totalMTUs: 7 }] };
-  }
-  if (q.indexOf('orgSessionReplayVolumesByMonth') !== -1) {
-    return { orgSessionReplayVolumesByMonth: [{ month: '2026-06', totalSessionReplays: 3, billedSessionReplays: 3 }] };
-  }
-  if (q.indexOf('personalSpace') !== -1) {
-    return { personalSpace: { id: 'space-personal', spaceId: 'space-personal', orgId: '12345', type: 'personal', name: 'Personal', itemCount: 1 } };
-  }
-  if (q.indexOf('teamSpaces') !== -1) {
-    return { teamSpaces: [{ id: 'space-team', spaceId: 'space-team', orgId: '12345', type: 'team', name: 'Team Space', itemCount: 2 }] };
-  }
-  if (q.indexOf('canAddReport') !== -1) {
-    return { canAddReport: true, canSaveChart: true, dashboardCount: 2, savedChartCount: 3, spaceCount: 1, maximumReports: 100 };
-  }
   if (q.indexOf('eventProperties') !== -1) {
     return { eventProperties: ['country', 'plan'] };
-  }
-  if (q.indexOf('orgs') !== -1) {
-    return { orgs: [{ id: '12345', name: 'Amplitude Org' }] };
-  }
-  if (q.indexOf('users') !== -1) {
-    return { users: [{ id: 'user-test', loginId: 'amp@example.invalid', email: 'amp@example.invalid', firstName: 'Amplitude', fullName: 'Amplitude User', orgRole: 4 }] };
   }
   if (q.indexOf('unisearchContentSearch') !== -1) {
     return {
@@ -1460,68 +912,6 @@ function defaultAmplitudeData(spec) {
     };
   }
   return { ok: true };
-}
-
-function defaultChipotleData(url) {
-  if (url.indexOf('/onlineorderingstatus') !== -1) {
-    return {
-      isOnlineOrderingAvailable: true,
-      isDeliveryAvailable: true,
-      isGroupOrderAvailable: false,
-      isCateringAvailable: true
-    };
-  }
-  if (url.indexOf('/restaurant/v3/restaurant/') !== -1) {
-    return {
-      restaurantNumber: 1234,
-      restaurantName: 'Chipotle Louisville',
-      restaurantStatus: 'OPEN',
-      distance: 0,
-      addresses: [{
-        addressType: 'MAIN',
-        addressLine1: '123 Burrito Ave',
-        addressLine2: '',
-        locality: 'Louisville',
-        administrativeArea: 'KY',
-        postalCode: '40202',
-        countryCode: 'US',
-        latitude: 38.2527,
-        longitude: -85.7585
-      }],
-      phoneNumber: '502-555-0111',
-      onlineOrdering: { onlineOrderingEnabled: true },
-      chipotlane: { chipotlanePickupEnabled: true },
-      realHours: [{
-        dayOfWeek: 'Monday',
-        openDateTime: '10:45',
-        closeDateTime: '22:00'
-      }]
-    };
-  }
-  if (url.indexOf('/onlinemenu') !== -1) {
-    return {
-      restaurantId: 1234,
-      entrees: [{
-        itemId: 'CMG-1',
-        itemName: 'Chicken Bowl',
-        itemType: 'Bowl',
-        unitPrice: 10.75,
-        baseCalories: 430,
-        maxCalories: 750,
-        thumbnailUrl: 'https://services.chipotle.com/menu/chicken-bowl.jpg',
-        isItemAvailable: true
-      }]
-    };
-  }
-  if (url.indexOf('/onlinemeals') !== -1) {
-    return [{
-      mealId: 'meal-1',
-      mealName: 'Build-Your-Own Chicken',
-      mealType: 'BuildYourOwn',
-      description: 'Choose rice, beans, salsa, and toppings'
-    }];
-  }
-  return {};
 }
 
 function defaultPandaExpressData(url) {
@@ -1569,20 +959,6 @@ function defaultPandaExpressData(url) {
       extref: '4226'
     };
   }
-  if (url.indexOf('/restaurants/byref/') !== -1) {
-    return {
-      restaurants: [{
-        id: 4226,
-        name: 'Panda Express Louisville',
-        slug: 'louisville-hurstbourne-px',
-        city: 'Louisville',
-        extref: '4226',
-        isavailable: true,
-        isopen: true,
-        canpickup: true
-      }]
-    };
-  }
   if (url.indexOf('/restaurants/4226/menu') !== -1) {
     return {
       imagepath: 'https://www.pandaexpress.com/images/menu/',
@@ -1620,60 +996,7 @@ function defaultPandaExpressData(url) {
   return {};
 }
 
-function defaultGrubhubData(url) {
-  if (url.indexOf('/v1/restaurants/') !== -1) {
-    return {
-      restaurant: {
-        id: 'rest-test',
-        name: 'Grubhub Fixture Kitchen',
-        cuisine: 'Pizza',
-        rating: 4.6,
-        delivery_fee: '$2.99',
-        delivery_estimate: '25-35 min',
-        is_open: true,
-        menu: [{
-          id: 'item-test',
-          name: 'Fixture Slice',
-          price: 12.5,
-          description: 'A test menu item'
-        }]
-      }
-    };
-  }
-  if (url.indexOf('/v1/orders') !== -1) {
-    return {
-      orders: [{
-        id: 'order-test',
-        status: 'active',
-        restaurant_name: 'Grubhub Fixture Kitchen',
-        total: 24.75,
-        placed_at: '2026-07-01T12:00:00Z'
-      }]
-    };
-  }
-  if (url.indexOf('/v1/restaurants') !== -1) {
-    return {
-      restaurants: [{
-        id: 'rest-test',
-        name: 'Grubhub Fixture Kitchen',
-        cuisine: 'Pizza',
-        rating: 4.6,
-        delivery_fee: '$2.99',
-        delivery_estimate: '25-35 min',
-        is_open: true
-      }]
-    };
-  }
-  return {};
-}
-
 function defaultLucidData(url) {
-  if (url.indexOf('/users/lucid-user/permissions') !== -1) {
-    return { permissions: ['document.read'] };
-  }
-  if (url.indexOf('/accounts/lucid-account/userList') !== -1) {
-    return ['https://users.lucid.app/users/lucid-user'];
-  }
   if (url.indexOf('/accounts/lucid-account') !== -1) {
     return {
       uri: 'https://users.lucid.app/accounts/lucid-account',
@@ -1681,9 +1004,6 @@ function defaultLucidData(url) {
       size: 1,
       created: '2026-06-30T00:00:00Z'
     };
-  }
-  if (url.indexOf('/groups') !== -1) {
-    return [{ id: 1, name: 'Diagram Team', users: ['lucid-user'] }];
   }
   if (url.indexOf('/documentList') !== -1) {
     return {
@@ -1695,96 +1015,13 @@ function defaultLucidData(url) {
       }]
     };
   }
-  if (url.indexOf('/documents/doc-test/pages') !== -1) {
-    return [{ id: '0_0', index: 0, title: 'Page 1' }];
-  }
   if (url.indexOf('/documents/doc-test/role') !== -1) {
     return 'editor';
-  }
-  if (url.indexOf('/documents/doc-test/status') !== -1) {
-    return { documentId: 'doc-test', statusDefinitionId: 0, actionHistoryLength: 2 };
-  }
-  if (url.indexOf('/documents/doc-test') !== -1) {
-    return {
-      uri: 'https://documents.lucid.app/documents/doc-test',
-      title: 'Roadmap',
-      product: 'chart',
-      pages: 2
-    };
-  }
-  if (url.indexOf('/users/lucid-user/documents/chart/count') !== -1) {
-    return { count: 3 };
   }
   if (url.indexOf('/users/lucid-user/documents/chart') !== -1) {
     return [{ uri: 'https://documents.lucid.app/documents/doc-test', title: 'Roadmap' }];
   }
-  if (url.indexOf('/users/lucid-user/folderEntries/entry-test') !== -1) {
-    return { id: 7, name: 'Team Docs', entryType: 'folder' };
-  }
-  if (url.indexOf('/users/lucid-user/folderEntries/chart') !== -1) {
-    return [{ id: 7, name: 'Team Docs', entryType: 'folder' }];
-  }
-  if (url.indexOf('/users/lucid-user') !== -1) {
-    return {
-      uri: 'https://users.lucid.app/users/lucid-user',
-      email: 'lucid@example.invalid',
-      firstName: 'Lucid',
-      lastName: 'User',
-      active: true
-    };
-  }
   return { id: 'lucid-test' };
-}
-
-function targetRawProduct(tcin, title) {
-  const id = tcin || '85978618';
-  const name = title || 'Target T1 Fixture Product';
-  return {
-    tcin: id,
-    item: {
-      product_description: {
-        title: name,
-        downstream_description: '<p>Fixture product description</p>',
-        bullet_descriptions: ['<B>Feature one</B>', 'Feature two']
-      },
-      primary_brand: { name: 'Target Fixture Brand' },
-      enrichment: { images: { primary_image_url: 'https://target.scene7.com/fixture.jpg' } }
-    },
-    price: { formatted_current_price: '$19.99' },
-    ratings_and_reviews: {
-      statistics: {
-        rating: { average: 4.7, count: 321 },
-        review_count: 321
-      }
-    }
-  };
-}
-
-function targetPageData() {
-  return {
-    props: {
-      pageProps: {
-        data: {
-          search: {
-            products: [
-              targetRawProduct('85978618', 'Target T1 Fixture Product'),
-              targetRawProduct('11112222', 'Second Target Fixture Product')
-            ],
-            search_response: {
-              typed_metadata: { total_results: 2 }
-            }
-          },
-          product: targetRawProduct('85978618', 'Target T1 Fixture Product')
-        }
-      }
-    }
-  };
-}
-
-function defaultTargetHtml() {
-  return '<html><body><script id="__NEXT_DATA__" type="application/json">' +
-    JSON.stringify(targetPageData()) +
-    '</script></body></html>';
 }
 
 function walmartSearchItem(usItemId, name) {
@@ -1815,7 +1052,7 @@ function walmartProductPageData() {
         initialData: {
           searchResult: {
             count: 2,
-            paginationV2: { maxPage: 4 },
+            paginationV2: { maxPage: 4, pageProperties: { sort: 'price_low' } },
             itemStacks: [{
               items: [
                 walmartSearchItem('13943258180', 'Walmart T1 Fixture Product'),
@@ -1909,7 +1146,7 @@ function defaultWalmartHtml() {
     '</script></body></html>';
 }
 
-function costcoCatalogData(itemNumber, name) {
+function costcoCatalogData(itemNumber) {
   const item = itemNumber || '4000369340';
   return {
     itemNumber: item,
@@ -1919,7 +1156,7 @@ function costcoCatalogData(itemNumber, name) {
     priceData: { price: '1299.99000', listPrice: '1499.99000' },
     attributes: [{ key: 'Brand', value: 'Costco Fixture Brand' }],
     description: {
-      shortDescription: name || ('Costco Fixture Product ' + item),
+      shortDescription: 'Costco Fixture Product ' + item,
       marketingStatement: '$200 OFF',
       promotionalStatement: '<p>Member savings</p>',
       auxDescription2: '<ul><li>Feature one</li></ul>'
@@ -2091,451 +1328,9 @@ function defaultInstacartData(url) {
     };
   }
   if (url.indexOf('operationName=OrderDelivery') !== -1) {
-    return { data: { orderDelivery: instacartOrder(vars.id || 'order-test') } };
+    return { data: { orderDelivery: instacartOrder(vars.order_delivery_id || 'order-test') } };
   }
   return { data: {} };
-}
-
-function defaultUbereatsData(url) {
-  if (url.indexOf('/eats/v1/restaurants/') !== -1 && url.indexOf('/menu') !== -1) {
-    return {
-      menu: [{
-        item_id: 'item-test',
-        name: 'Fixture Burger',
-        price: 12.5,
-        description: 'Burger fixture',
-        image_url: 'https://www.ubereats.com/image/burger.jpg',
-        category: 'Entrees'
-      }]
-    };
-  }
-  if (url.indexOf('/eats/v1/orders') !== -1) {
-    return {
-      orders: [{
-        id: 'order-test',
-        status: 'completed',
-        restaurant_name: 'Uber Eats Fixture Kitchen',
-        total: '$24.50',
-        total_value: 24.5,
-        created_at: '2026-06-30T12:00:00Z',
-        item_count: 2
-      }]
-    };
-  }
-  if (url.indexOf('/eats/v1/restaurants') !== -1) {
-    return {
-      restaurants: [{
-        id: 'restaurant-test',
-        name: 'Uber Eats Fixture Kitchen',
-        cuisine: 'Burgers',
-        rating: 4.7,
-        delivery_time: '25-35 min',
-        delivery_fee: '$2.49',
-        image_url: 'https://www.ubereats.com/image/restaurant.jpg'
-      }]
-    };
-  }
-  return {};
-}
-
-function doordashOrder(id) {
-  return {
-    id: id || 'order-test',
-    orderUuid: 'uuid-' + (id || 'order-test'),
-    deliveryUuid: 'delivery-test',
-    createdAt: '2026-06-30T12:00:00Z',
-    submittedAt: '2026-06-30T12:05:00Z',
-    cancelledAt: null,
-    fulfilledAt: '2026-06-30T12:45:00Z',
-    isGroup: false,
-    isGift: false,
-    isPickup: false,
-    isRetail: false,
-    fulfillmentType: 'delivery',
-    isReorderable: true,
-    creator: { id: 'consumer-test', firstName: 'Door', lastName: 'Dash' },
-    deliveryAddress: { id: 'address-test', formattedAddress: '123 Market St' },
-    store: { id: 'store-test', name: 'DoorDash Fixture Kitchen', business: { id: 'business-test', name: 'Fixture Foods' }, phoneNumber: '502-555-0100' },
-    orders: [{
-      id: 'suborder-test',
-      items: [{
-        id: 'item-test',
-        name: 'Fixture Bowl',
-        quantity: 2,
-        specialInstructions: 'No onions',
-        originalItemPrice: 1299,
-        purchaseQuantity: { discreteQuantity: { quantity: 2, unit: 'item' } }
-      }]
-    }],
-    paymentCard: { id: 'card-test', last4: '4242', type: 'Visa' },
-    grandTotal: { unitAmount: 2788, currency: 'USD', displayString: '$27.88' }
-  };
-}
-
-function defaultDoorDashData(spec) {
-  const body = parseSpecBody(spec);
-  const op = body.operationName || '';
-  if (op === 'consumer') {
-    return {
-      data: {
-        consumer: {
-          id: 'consumer-test',
-          userId: 'user-test',
-          firstName: 'Door',
-          lastName: 'Dash',
-          email: 'doordash@example.invalid',
-          phoneNumber: '+15025550100',
-          timezone: 'America/New_York',
-          defaultCountry: 'US',
-          isGuest: false,
-          defaultAddress: {
-            id: 'address-test',
-            addressId: 'address-id-test',
-            street: '123 Market St',
-            city: 'Louisville',
-            state: 'KY',
-            zipCode: '40202',
-            printableAddress: '123 Market St, Louisville, KY 40202',
-            shortname: 'Home'
-          }
-        }
-      }
-    };
-  }
-  if (op === 'getAvailableAddresses') {
-    return {
-      data: {
-        getAvailableAddresses: [{
-          id: 'address-test',
-          addressId: 'address-id-test',
-          street: '123 Market St',
-          city: 'Louisville',
-          subpremise: 'Apt 2',
-          state: 'KY',
-          zipCode: '40202',
-          country: 'United States',
-          countryCode: 'US',
-          lat: 38.25,
-          lng: -85.75,
-          timezone: 'America/New_York',
-          shortname: 'Home',
-          printableAddress: '123 Market St, Louisville, KY 40202',
-          driverInstructions: 'Leave at door'
-        }]
-      }
-    };
-  }
-  if (op === 'getConsumerOrdersWithDetails') {
-    return { data: { getConsumerOrdersWithDetails: [doordashOrder('order-test')] } };
-  }
-  if (op === 'getPaymentMethodList') {
-    return {
-      data: {
-        getPaymentMethodList: [{
-          id: 'payment-test',
-          isDefault: true,
-          type: 'Visa',
-          last4: '4242',
-          expYear: '2030',
-          expMonth: '12',
-          metadata: { isDashCard: false, isHsaFsaCard: false, paypalAccount: null }
-        }]
-      }
-    };
-  }
-  if (op === 'getHasNewNotifications') {
-    return {
-      data: {
-        getHasNewNotifications: {
-          hasNewNotifications: true,
-          numUnreadNotifications: 3
-        }
-      }
-    };
-  }
-  return { data: {} };
-}
-
-function homeDepotOperation(spec) {
-  const body = parseSpecBody(spec);
-  return body.operationName || '';
-}
-
-function homeDepotProduct(itemId) {
-  const id = itemId || '312610058';
-  return {
-    itemId: id,
-    identifiers: {
-      itemId: id,
-      productLabel: 'Home Depot Fixture Drill ' + id,
-      brandName: 'Fixture Brand',
-      modelNumber: 'HD-' + id,
-      storeSkuNumber: '1000' + id,
-      parentId: 'parent-' + id,
-      canonicalUrl: '/p/fixture-product/' + id
-    },
-    details: { description: 'Cordless drill fixture description' },
-    media: { images: [{ url: 'https://images.homedepot-static.com/fixture.jpg' }] },
-    pricing: { value: 79.97, original: 99.97, unitOfMeasure: 'each' },
-    reviews: { ratingsReviews: { averageRating: '4.6', totalReviews: '128' } },
-    availabilityType: { type: 'Online', discontinued: false },
-    fulfillment: { fulfillmentOptions: [{ type: 'pickup' }, { type: 'delivery' }] }
-  };
-}
-
-function homeDepotStore() {
-  return {
-    storeId: '121',
-    storeName: 'Fixture Home Depot',
-    phone: '555-0100',
-    address: {
-      street: '123 Orange Ave',
-      city: 'Louisville',
-      state: 'KY',
-      postalCode: '40202'
-    },
-    storeHours: {
-      monday: { open: '06:00', close: '22:00' }
-    }
-  };
-}
-
-function homeDepotCartItem() {
-  return {
-    id: 'cart-line-test',
-    quantity: 2,
-    fulfillmentType: 'BOPIS',
-    product: {
-      itemId: '312610058',
-      identifiers: {
-        productLabel: 'Home Depot Fixture Drill',
-        brandName: 'Fixture Brand',
-        canonicalUrl: '/p/fixture-product/312610058'
-      },
-      pricing: { value: 79.97, total: 159.94 },
-      media: { images: [{ url: 'https://images.homedepot-static.com/cart.jpg' }] }
-    }
-  };
-}
-
-function defaultHomeDepotData(url, spec) {
-  const op = homeDepotOperation(spec);
-  if (op === 'searchModel') {
-    return {
-      data: {
-        searchModel: {
-          searchReport: { totalProducts: 2, keyword: 'cordless drill' },
-          products: [homeDepotProduct('312610058'), homeDepotProduct('205440279')]
-        }
-      }
-    };
-  }
-  if (op === 'productClientOnlyProduct') {
-    return { data: { product: homeDepotProduct('312610058') } };
-  }
-  if (op === 'storeSearch') {
-    return { data: { storeSearch: [homeDepotStore()] } };
-  }
-  if (op === 'getCart') {
-    const body = parseSpecBody(spec);
-    if (String(body.query || '').indexOf('items {') !== -1) {
-      return { data: { cartInfo: { items: [homeDepotCartItem()] } } };
-    }
-    return {
-      data: {
-        cartInfo: {
-          cartId: 'cart-test',
-          itemCount: 1,
-          totals: {
-            total: 159.94,
-            totalWithNoDiscount: 179.94,
-            totalDiscount: 20,
-            deliveryCharge: 0
-          },
-          localization: {
-            primaryStoreId: '121',
-            deliveryZip: '40202',
-            deliveryStateCode: 'KY'
-          }
-        }
-      }
-    };
-  }
-  if (op === 'getAllSaveForLaterItems') {
-    return {
-      data: {
-        saveForLaterList: {
-          itemCount: 1,
-          items: [{
-            quantity: 1,
-            product: {
-              media: { images: [{ url: 'https://images.homedepot-static.com/saved.jpg' }] },
-              identifiers: {
-                itemId: '205440279',
-                canonicalUrl: '/p/saved-product/205440279',
-                brandName: 'DEWALT',
-                productLabel: 'Saved Fixture Drill',
-                modelNumber: 'DCD771C2',
-                storeSkuNumber: '100005440',
-                productType: 'MERCHANDISE'
-              },
-              pricing: { original: 129, value: 99, total: 99 }
-            }
-          }]
-        }
-      }
-    };
-  }
-  return { data: {} };
-}
-
-function defaultHomeDepotHtml() {
-  return '<html><script>window.__EXPERIENCE_CONTEXT__={"store":{"storeId":"121","storeName":"Fixture Home Depot","storeZip":"40202"},"deliveryZip":"40203"};</script></html>';
-}
-
-function defaultChatgptData(url) {
-  if (url.indexOf('/backend-api/conversations/search') !== -1) {
-    return {
-      items: [{
-        conversation_id: 'conversation-test',
-        title: 'ChatGPT Search Result',
-        update_time: 1782864000,
-        is_archived: false,
-        is_starred: true,
-        payload: { snippet: 'Search snippet' }
-      }],
-      cursor: 'cursor-next'
-    };
-  }
-  if (url.indexOf('/backend-api/conversations') !== -1) {
-    return {
-      items: [{
-        id: 'conversation-test',
-        title: 'ChatGPT T1 Fixture',
-        create_time: '2026-06-30T00:00:00.000Z',
-        update_time: '2026-06-30T00:10:00.000Z',
-        is_archived: false,
-        is_starred: true,
-        gizmo_id: 'g-test',
-        snippet: 'Fixture snippet'
-      }],
-      total: 1
-    };
-  }
-  if (url.indexOf('/backend-api/conversation/') !== -1) {
-    return {
-      conversation_id: 'conversation-test',
-      title: 'ChatGPT T1 Fixture',
-      create_time: 1782864000,
-      update_time: 1782864600,
-      is_archived: false,
-      is_starred: true,
-      default_model_slug: 'gpt-5',
-      current_node: 'msg-2',
-      mapping: {
-        root: { children: ['msg-1'] },
-        'msg-1': {
-          message: {
-            id: 'msg-1',
-            author: { role: 'user' },
-            content: { content_type: 'text', parts: ['Hello'] },
-            metadata: { model_slug: '' },
-            create_time: 1782864000
-          },
-          children: ['msg-2']
-        },
-        'msg-2': {
-          message: {
-            id: 'msg-2',
-            author: { role: 'assistant' },
-            content: { content_type: 'text', parts: ['Hi from ChatGPT'] },
-            metadata: { model_slug: 'gpt-5' },
-            create_time: 1782864300
-          },
-          children: []
-        }
-      }
-    };
-  }
-  if (url.indexOf('/backend-api/models') !== -1) {
-    return {
-      models: [{ slug: 'gpt-5', title: 'GPT-5', max_tokens: 128000, tags: ['chat'], enabled_tools: ['python'] }],
-      default_model_slug: 'gpt-5'
-    };
-  }
-  if (url.indexOf('/backend-api/accounts/check/') !== -1) {
-    return {
-      accounts: {
-        'account-test': {
-          entitlement: { subscription_plan: 'chatgptplusplan' },
-          features: ['memory'],
-          is_paid: true
-        }
-      },
-      account_ordering: ['account-test']
-    };
-  }
-  if (url.indexOf('/backend-api/settings/beta_features') !== -1) {
-    return { beta_tool: true, disabled_tool: false };
-  }
-  if (url.indexOf('/backend-api/user_system_messages') !== -1) {
-    return {
-      enabled: true,
-      about_user_message: 'Likes concise answers',
-      about_model_message: 'Be direct'
-    };
-  }
-  if (url.indexOf('/backend-api/gizmos/discovery') !== -1) {
-    return {
-      cuts: [{
-        info: { title: 'Featured' },
-        list: { items: [{ resource: { gizmo: { id: 'g-test', display: { name: 'Test GPT', description: 'Fixture GPT' }, short_url: 'https://chatgpt.com/g/g-test', author: { display_name: 'OpenAI' }, num_interactions: 10, tags: ['productivity'], created_at: '2026-06-30T00:00:00Z', updated_at: '2026-06-30T00:00:00Z' } } }] }
-      }]
-    };
-  }
-  if (url.indexOf('/backend-api/gizmos/') !== -1) {
-    return {
-      gizmo: {
-        id: 'g-test',
-        display: { name: 'Test GPT', description: 'Fixture GPT' },
-        short_url: 'https://chatgpt.com/g/g-test',
-        author: { display_name: 'OpenAI' },
-        num_interactions: 10,
-        tags: ['productivity'],
-        created_at: '2026-06-30T00:00:00Z',
-        updated_at: '2026-06-30T00:00:00Z'
-      }
-    };
-  }
-  if (url.indexOf('/backend-api/memories') !== -1) {
-    return {
-      memories: [{ id: 'memory-test', content: 'Remembered item', created_at: 1782864000, updated_at: 1782864600 }],
-      memory_max_tokens: 1200,
-      memory_num_tokens: 32
-    };
-  }
-  if (url.indexOf('/backend-api/prompt_library/') !== -1) {
-    return {
-      items: [{ id: 'prompt-test', title: 'Summarize', description: 'Summarize text', prompt: 'Summarize this', category: 'Writing' }]
-    };
-  }
-  if (url.indexOf('/backend-api/shared_conversations') !== -1) {
-    return {
-      items: [{ id: 'shared-test', title: 'Shared Chat', create_time: '2026-06-30T00:00:00.000Z', update_time: '2026-06-30T00:10:00.000Z' }],
-      total: 1
-    };
-  }
-  if (url.indexOf('/backend-api/me') !== -1) {
-    return {
-      id: 'user-test',
-      email: 'chatgpt@example.invalid',
-      name: 'ChatGPT User',
-      picture: 'https://chatgpt.com/avatar.png',
-      country: 'US',
-      created: 1782864000
-    };
-  }
-  return {};
 }
 
 function starbucksBootstrapState() {
@@ -2557,17 +1352,6 @@ function starbucksBootstrapState() {
           }
         }
       }
-    },
-    svcCards: {
-      data: [{
-        cardId: 'card-test',
-        cardNumber: '4111111111111111',
-        nickname: 'Primary',
-        balance: { amount: 12.34, currency: 'USD' },
-        isPrimary: true,
-        isDigital: true,
-        cardImageUrl: 'https://www.starbucks.com/card.png'
-      }]
     },
     ordering: {
       cart: {
@@ -2611,7 +1395,7 @@ function starbucksBootstrapState() {
   };
 }
 
-function defaultStarbucksData(url, spec) {
+function defaultStarbucksData(url) {
   if (url.indexOf('/apiproxy/v1/locations') !== -1) {
     return [{
       distance: 1.2,
@@ -2631,50 +1415,6 @@ function defaultStarbucksData(url, spec) {
         mobileOrdering: { availability: 'READY' }
       }
     }];
-  }
-  if (url.indexOf('/apiproxy/v1/ordering/menu') !== -1) {
-    return { menus: [{ id: 'drinks', name: 'Drinks', children: [{ id: 'espresso', name: 'Espresso', products: [{ productNumber: 34833 }] }] }] };
-  }
-  if (url.indexOf('/apiproxy/v1/ordering/') !== -1) {
-    return { products: [{ productNumber: 34833, name: 'Iced Latte', formCode: 'iced', description: 'Espresso and milk', imageURL: 'https://www.starbucks.com/latte.png', starCost: 200, productType: 'beverage' }] };
-  }
-  if (url.indexOf('/apiproxy/v1/stream-items') !== -1) {
-    return {
-      paging: { total: 1 },
-      streamItems: [{
-        streamItemId: 'stream-test',
-        streamItemType: 'Information',
-        startDate: '2026-06-30',
-        endDate: '2026-07-01',
-        rank: 1,
-        content: { item: { title: 'Summer drink', body: 'Try this', image: 'https://www.starbucks.com/drink.png', calltoactiontext: 'Order', calltoactionlink: '/menu' } }
-      }]
-    };
-  }
-  if (url.indexOf('/apiproxy/v1/orchestra/') !== -1) {
-    const body = parseSpecBody(spec);
-    const op = body.operationId || '';
-    if (op === 'get-favorite-products') {
-      return { data: { favoriteProducts: [{ id: 'fav-test', productNumber: 34833, name: 'Iced Latte', formCode: 'iced', sizeCode: 'Grande' }] } };
-    }
-    if (op === 'get-previous-orders') {
-      return { data: { previousOrders: [{ orderId: 'order-test', storeName: 'Starbucks Louisville', storeNumber: '53646-283069', orderDate: '2026-06-30', orderTotal: '$6.25', basket: { items: [{ name: 'Iced Latte', quantity: 1 }] } }] } };
-    }
-    if (op === 'get-store-time-slots') {
-      return { data: { storeByNumber: { scheduledOrdering: { slots: [{ time: '2026-06-30T15:00:00Z', display: '3:00 PM', available: true }], mobileOrderAvailability: 'READY' } } } };
-    }
-    if (op === 'price-order') {
-      return {
-        data: {
-          priceOrder: {
-            cart: { items: [{ label: 'Iced Latte', quantity: 1, priceLabel: '$6.25', price: 6.25, calories: '150 Calories', masterImageUrl: 'https://www.starbucks.com/latte.png' }] },
-            summary: { priceLabel: '$6.25', lineItems: [{ key: 'subtotal', priceLabel: '$6.25' }, { key: 'tax', priceLabel: '$0.00' }] },
-            orderId: 'price-order-test',
-            expiresIn: 300
-          }
-        }
-      };
-    }
   }
   return starbucksBootstrapState();
 }
@@ -2756,48 +1496,6 @@ function bookingSearchHtml() {
     '</script></body></html>';
 }
 
-function defaultStubhubData(url) {
-  if (url.indexOf('/search/catalog/events') !== -1) {
-    return {
-      events: [{
-        id: 'event-1',
-        name: 'Louisville Cardinals Football',
-        eventDate: '2026-09-05',
-        venue: { name: 'L and N Stadium', city: 'Louisville' },
-        lowestPrice: { amount: 42.5, currency: 'USD' },
-        url: '/event/louisville-cardinals-football/event-1'
-      }]
-    };
-  }
-  if (url.indexOf('/inventory/listings/') !== -1) {
-    return {
-      listing: {
-        id: 'listing-1',
-        price: { amount: 42.5, currency: 'USD' },
-        section: '101',
-        row: 'A',
-        quantity: 2,
-        event: { id: 'event-1', name: 'Louisville Cardinals Football' },
-        url: '/listing/listing-1'
-      }
-    };
-  }
-  if (url.indexOf('/orders') !== -1) {
-    return {
-      orders: [{
-        id: 'order-1',
-        status: 'upcoming',
-        event: { id: 'event-1', name: 'Louisville Cardinals Football' },
-        listing: { id: 'listing-1' },
-        quantity: 2,
-        total: { amount: 85, currency: 'USD' },
-        orderDate: '2026-07-01T00:00:00Z'
-      }]
-    };
-  }
-  return {};
-}
-
 function defaultNewrelicData(spec) {
   const body = parseSpecBody(spec);
   const op = body.operationName || '';
@@ -2839,55 +1537,6 @@ function defaultNewrelicData(spec) {
       }
     };
   }
-  if (op === 'GetEntity') {
-    return {
-      actor: {
-        entity: {
-          guid: 'entity-guid',
-          name: 'Checkout Service',
-          type: 'APPLICATION',
-          domain: 'APM',
-          entityType: 'APM_APPLICATION_ENTITY',
-          tags: [{ key: 'team', values: ['platform'] }]
-        }
-      }
-    };
-  }
-  if (op === 'GetDashboard') {
-    return {
-      actor: {
-        entity: {
-          guid: 'dashboard-guid',
-          name: 'Service Health',
-          description: 'Dashboard fixture',
-          permissions: 'PUBLIC_READ_ONLY',
-          owner: { email: 'owner@example.invalid' },
-          createdAt: '2026-06-30T00:00:00Z',
-          updatedAt: '2026-06-30T01:00:00Z',
-          pages: [{ guid: 'page-guid', name: 'Overview', widgets: [{ id: 'widget-1', title: 'Latency', visualization: { id: 'viz.line' } }] }]
-        }
-      }
-    };
-  }
-  if (op === 'ListDashboards') {
-    return {
-      actor: {
-        entitySearch: {
-          results: {
-            nextCursor: null,
-            entities: [{
-              guid: 'dashboard-guid',
-              name: 'Service Health',
-              permissions: 'PUBLIC_READ_ONLY',
-              owner: { email: 'owner@example.invalid' },
-              dashboardParentGuid: null,
-              tags: []
-            }]
-          }
-        }
-      }
-    };
-  }
   if (op === 'ListPolicies') {
     return {
       actor: {
@@ -2902,33 +1551,6 @@ function defaultNewrelicData(spec) {
         }
       }
     };
-  }
-  if (op === 'ListNrqlConditions') {
-    return {
-      actor: {
-        account: {
-          alerts: {
-            nrqlConditionsSearch: {
-              nrqlConditions: [{
-                id: 'condition-1',
-                name: 'High error rate',
-                enabled: true,
-                policyId: 'policy-1',
-                nrql: { query: 'SELECT count(*) FROM Transaction' },
-                signal: { aggregationWindow: 60 }
-              }],
-              nextCursor: null
-            }
-          }
-        }
-      }
-    };
-  }
-  if (op === 'ListEntityTags') {
-    return { actor: { entity: { tags: [{ key: 'team', values: ['platform'] }] } } };
-  }
-  if (op === 'ListEventTypes') {
-    return { actor: { account: { nrql: { results: [{ eventType: 'Transaction' }, { eventType: 'PageView' }] } } } };
   }
   if (op === 'RunNrql') {
     return {
@@ -2945,108 +1567,17 @@ function defaultNewrelicData(spec) {
   return { actor: {} };
 }
 
-function defaultGrafanaData(url) {
-  if (url.indexOf('/api/search') !== -1) {
-    return {
-      dashboards: [{
-        uid: 'dash-test',
-        title: 'Service Health',
-        uri: 'db/service-health',
-        type: 'dash-db',
-        tags: ['platform']
-      }]
-    };
-  }
-  if (url.indexOf('/api/dashboards/uid/') !== -1) {
-    return {
-      dashboard: {
-        uid: 'dash-test',
-        title: 'Service Health',
-        panels: [{ id: 1, title: 'Latency' }],
-        templating: { list: [] }
-      },
-      meta: { canSave: false, folderTitle: 'Observability' }
-    };
-  }
-  if (url.indexOf('/api/ds/query') !== -1) {
-    return {
-      series: [{
-        metric: 'http_requests_total',
-        points: 12
-      }]
-    };
-  }
-  return { ok: true };
-}
-
 function defaultPosthogData(url) {
-  if (url.indexOf('/api/users/@me/') !== -1) {
-    return { id: 101, uuid: 'user-uuid', email: 'posthog@example.invalid', first_name: 'Post', last_name: 'Hog' };
-  }
-  if (url.indexOf('/api/organizations/@current/') !== -1) {
-    return { id: 'org-test', name: 'PostHog Org', created_at: '2026-07-01T00:00:00Z', membership_level: 15 };
-  }
-  if (/\/api\/organizations\/[^/]+\/projects\/\d+\//.test(url)) {
-    return { id: 42, uuid: 'project-uuid', name: 'Production', api_token: 'phc_TEST', timezone: 'UTC', is_demo: false };
-  }
   if (/\/api\/organizations\/[^/]+\/projects\//.test(url)) {
     return { results: [{ id: 42, uuid: 'project-uuid', name: 'Production' }], count: 1, next: null };
   }
   if (url.indexOf('/dashboards/77/') !== -1) {
     return { id: 77, name: 'Growth Dashboard', description: 'Fixture', tiles: [], tags: ['growth'] };
   }
-  if (url.indexOf('/feature_flags/88/') !== -1) {
-    return { id: 88, key: 'checkout-test', name: 'Checkout Test', active: true };
-  }
   if (url.indexOf('/events/') !== -1) {
     return { results: [{ id: 'event-test', event: '$pageview', timestamp: '2026-07-01T00:00:00Z' }], count: 1, next: null };
   }
-  if (url.indexOf('/persons/123/') !== -1) {
-    return { id: 123, name: 'Visitor', distinct_ids: ['visitor-1'], properties: {} };
-  }
-  if (url.indexOf('/property_definitions/') !== -1) {
-    return { results: [{ id: 'prop-test', name: '$browser', type: 'String' }], count: 1, next: null };
-  }
-  if (url.indexOf('/event_definitions/') !== -1) {
-    return { results: [{ id: 'event-def-test', name: '$pageview', volume_30_day: 10 }], count: 1, next: null };
-  }
   return { results: [{ id: 1, name: 'PostHog Item' }], count: 1, next: null };
-}
-
-function notebooklmFixtureNotebook() {
-  return [null, null, 'notebook-1', 'Launch Notes', null, [1, null, true, null, null, [1782864100], 2, null, [1782864000]]];
-}
-
-function notebooklmFixtureProject() {
-  return [null, [[['source-1'], 'Source Title', [null, null, null, null, null, null, null, null, 321], [null, 1]]], 'notebook-1', 'Launch Notes', null, [1, null, true, null, null, [1782864100], 2, null, [1782864000]]];
-}
-
-function notebooklmBatch(data) {
-  return ")]}'\n\n" + JSON.stringify([['wrb.fr', null, JSON.stringify(data), null, null, null]]) + '\n';
-}
-
-function defaultNotebooklmBatchText(spec) {
-  let rpcid = '';
-  try { rpcid = new URL(spec.url).searchParams.get('rpcids') || ''; } catch (e) { rpcid = ''; }
-  if (rpcid === 'wXbhsf') {
-    return notebooklmBatch([[notebooklmFixtureNotebook()]]);
-  }
-  if (rpcid === 'rLM1Ne') {
-    return notebooklmBatch([notebooklmFixtureProject()]);
-  }
-  if (rpcid === 'cFji9') {
-    return notebooklmBatch([[['outer', ['note-1', 'Note body', [null, null, [1782864200]]]]], [1782864000]]);
-  }
-  if (rpcid === 'VfAZjd') {
-    return notebooklmBatch([[['Fixture summary'], [[['What is covered?', 'Summarize the source']]]], 'guide-1']);
-  }
-  if (rpcid === 'JFMDGd') {
-    return notebooklmBatch([[['notebook@example.invalid', null, null, ['Notebook User', 'https://avatar.example/img.png']]], null, 100, true]);
-  }
-  if (rpcid === 'hPTbtc') {
-    return notebooklmBatch([[['session-1']]]);
-  }
-  return notebooklmBatch([[]]);
 }
 
 // A recording stub ctx.executeBoundSpec: captures the spec(s) a handler builds,
@@ -3071,22 +1602,16 @@ function makeCtx(origin, tabId, opts) {
         calls.push({ spec: spec, tabId: tid });
         // Answer a read-only GET probe with a canned token payload (the scrape
         // source) so the handler's next spec carries the token it read. The
-        // slack/github GET on their OWN origin is a from:'response' token probe;
+        // slack GET on its OWN origin is a from:'response' token probe;
         // the gitlab GET on /api/v4 is a real REST read (NOT a probe) -- it must
         // receive a logged-in body so the gitlab logged-out shape guard sees real
         // data (an array for list_*, an id-bearing object for get_*).
         const url = (spec && typeof spec.url === 'string') ? spec.url : '';
         const isGet = spec && spec.method === 'GET';
+        const isSlackProbe = isGet && url.indexOf('https://app.slack.com') === 0;
         const isGitlabRest = isGet && url.indexOf('https://gitlab.com/api/v4') === 0;
-        const isNetlifyRest = isGet && url.indexOf('https://app.netlify.com/access-control/bb-api/api/v1') === 0;
-        const isBitbucketRest = isGet && url.indexOf('https://bitbucket.org/!api/2.0') === 0;
-        const isCircleciRest = isGet && url.indexOf('https://app.circleci.com/api/v2') === 0;
-        const isVercelRest = isGet && url.indexOf('https://vercel.com/api') === 0;
-        const isRetoolRest = isGet && url.indexOf('https://retool.com/api') === 0;
-        const isAsanaRest = isGet && url.indexOf('https://app.asana.com/api/1.0') === 0;
         const isShortcutSlugInfo = isGet && url.indexOf('https://app.shortcut.com/backend/api/private/user/slug-info/') === 0;
         const isShortcutApi = isGet && url.indexOf('https://app.shortcut.com/backend/api/v3') === 0;
-        const isShortcutRest = isShortcutSlugInfo || isShortcutApi;
         const isLeetcodeGraphql = spec && spec.method === 'POST' && url === 'https://leetcode.com/graphql/';
         const isMeticulousGraphql = spec && spec.method === 'POST' && url === 'https://app.meticulous.ai/api/graphql';
         const isWikipediaApi = isGet && url.indexOf('https://en.wikipedia.org/w/api.php') === 0;
@@ -3095,59 +1620,39 @@ function makeCtx(origin, tabId, opts) {
         const isHackernewsHtml = isGet && url.indexOf('https://news.ycombinator.com') === 0;
         const isNpmSpiferack = isGet && url.indexOf('https://www.npmjs.com') === 0;
         const isYelpRead = isGet && url.indexOf('https://www.yelp.com') === 0;
-        const isTripadvisorGraphql = spec && spec.method === 'POST' && url === 'https://www.tripadvisor.com/data/graphql/ids';
-        const isTripadvisorHtml = isGet && url.indexOf('https://www.tripadvisor.com') === 0;
-        const isTripadvisorRead = isTripadvisorGraphql || isTripadvisorHtml;
-        const isZillowSearch = spec && spec.method === 'PUT' && url === 'https://www.zillow.com/async-create-search-page-state';
+        const isTripadvisorRead = isGet && url.indexOf('https://www.tripadvisor.com') === 0;
         const isRedfinRead = isGet && url.indexOf('https://www.redfin.com/stingray/') === 0;
         const isBskyAppView = isGet && url.indexOf('https://api.bsky.app/xrpc/') === 0;
-        const isXHtml = isGet && url.indexOf('https://x.com') === 0;
-        const isInstagramOrigin = isGet && url.indexOf('https://www.instagram.com') === 0;
-        const isInstagramSearch = isInstagramOrigin && url.indexOf('/web/search/topsearch/') !== -1;
-        const isInstagramHtml = isInstagramOrigin && !isInstagramSearch;
+        const isInstagramHtml = isGet && url.indexOf('https://www.instagram.com') === 0;
         const isTiktokHtml = isGet && url.indexOf('https://www.tiktok.com') === 0;
         const isFacebookHtml = isGet && url.indexOf('https://www.facebook.com') === 0;
-        const isThreadsRead = isGet && url.indexOf('https://www.threads.net') === 0;
         const isStackoverflowHtml = isGet && url.indexOf('https://stackoverflow.com') === 0;
         const isRedditJson = isGet && url.indexOf('https://www.reddit.com') === 0;
         const isStripeOrigin = url.indexOf('https://dashboard.stripe.com') === 0;
         const isStripeApi = isGet && url.indexOf('https://dashboard.stripe.com/v1/') === 0;
         const isStripeBootstrap = isGet && isStripeOrigin && !isStripeApi;
-        const isStripeRead = isStripeBootstrap || isStripeApi;
         const isCloudflareOrigin = url.indexOf('https://dash.cloudflare.com') === 0;
         const isCloudflareApi = isCloudflareOrigin && url.indexOf('https://dash.cloudflare.com/api/v4') === 0;
-        const isCloudflareGraphql = spec && spec.method === 'POST' && url === 'https://dash.cloudflare.com/api/v4/graphql';
         const isCloudflareBootstrap = isGet && isCloudflareOrigin && !isCloudflareApi;
-        const isCloudflareRead = isCloudflareBootstrap || isCloudflareApi || isCloudflareGraphql;
-        const isTwilioProjectInfo = isGet && url === 'https://www.twilio.com/console/api/v2/projects/info';
         const isTumblrOrigin = url.indexOf('https://www.tumblr.com') === 0;
         const isTumblrApi = isGet && url.indexOf('https://www.tumblr.com/api/v2') === 0;
         const isTumblrBootstrap = isGet && isTumblrOrigin && !isTumblrApi;
-        const isTumblrRead = isTumblrBootstrap || isTumblrApi;
         const isPricelineRead = isGet && url.indexOf('https://www.priceline.com') === 0;
-        const isExpediaRead = isGet && url.indexOf('https://www.expedia.com') === 0;
         const isBookingRead = isGet && url.indexOf('https://www.booking.com') === 0;
-        const isStubhubRead = isGet && url.indexOf('https://www.stubhub.com') === 0;
         const isMongodbOrigin = url.indexOf('https://cloud.mongodb.com') === 0;
         const isMongodbApi = isGet && /^https:\/\/cloud\.mongodb\.com\/(billing|nds|automation|orgs|activity|user)\//.test(url);
         const isMongodbBootstrap = isGet && isMongodbOrigin && !isMongodbApi;
-        const isMongodbRead = isMongodbBootstrap || isMongodbApi;
         const isPinterestResource = url.indexOf('https://www.pinterest.com/resource/') === 0;
-        const isStarbucksOrigin = url.indexOf('https://www.starbucks.com') === 0;
-        const isStarbucksRead = isStarbucksOrigin && (isGet || spec.method === 'POST');
+        const isStarbucksRead = isGet && url.indexOf('https://www.starbucks.com') === 0;
         const isMediumGraphql = spec && spec.method === 'POST' && url === 'https://medium.com/_/graphql';
         const isDominosGraphql = spec && spec.method === 'POST' && url === 'https://www.dominos.com/api/web-bff/graphql';
-        const isChipotleServices = isGet && url.indexOf('https://services.chipotle.com/') === 0;
         const isPandaExpressOlo = isGet && url.indexOf('https://www.pandaexpress.com/') === 0;
-        const isGrubhubApi = isGet && url.indexOf('https://www.grubhub.com/v1/') === 0;
         const isLucidBootstrap = isGet && url === 'https://lucid.app/documents';
         const isLucidApi = isGet && (
           url.indexOf('https://users.lucid.app/') === 0 ||
           url.indexOf('https://documents.lucid.app/') === 0 ||
           url.indexOf('https://userdocslist.lucid.app/') === 0
         );
-        const isLucidRead = isLucidBootstrap || isLucidApi;
-        const isTargetHtml = isGet && url.indexOf('https://www.target.com') === 0;
         const isWalmartHtml = isGet && url.indexOf('https://www.walmart.com') === 0;
         const isCostcoProductApi = spec && spec.method === 'POST' &&
           url === 'https://ecom-api.costco.com/ebusiness/product/v1/products/graphql';
@@ -3155,75 +1660,44 @@ function makeCtx(origin, tabId, opts) {
           url === 'https://ecom-api.costco.com/ebusiness/inventory/v1/inventorylevels/availability/batch';
         const isCostcoEcom = isCostcoProductApi || isCostcoInventoryApi;
         const isInstacartGraphql = isGet && url.indexOf('https://www.instacart.com/graphql') === 0;
-        const isUbereatsApi = isGet && url.indexOf('https://www.ubereats.com/eats/v1/') === 0;
-        const isHomeDepotGraphql = spec && spec.method === 'POST' &&
-          url.indexOf('https://apionline.homedepot.com/federation-gateway/graphql') === 0;
-        const isHomeDepotBootstrap = isGet && url.indexOf('https://www.homedepot.com') === 0;
-        const isDoorDashGraphql = spec && spec.method === 'POST' && url.indexOf('https://www.doordash.com/graphql/') === 0;
-        const isChatgptSession = isGet && url === 'https://chatgpt.com/api/auth/session';
-        const isChatgptBackend = isGet && url.indexOf('https://chatgpt.com/backend-api/') === 0;
         const isAmplitudeOrigin = url.indexOf('https://app.amplitude.com') === 0;
         const isAmplitudeGraphql = spec && spec.method === 'POST' && url.indexOf('https://app.amplitude.com/t/graphql/org/') === 0;
         const isAmplitudeBootstrap = isGet && isAmplitudeOrigin && !isAmplitudeGraphql;
-        const isAmplitudeRead = isAmplitudeBootstrap || isAmplitudeGraphql;
         const isNewrelicGraphql = spec && spec.method === 'POST' && url === 'https://one.newrelic.com/graphql';
         const isPosthogOrigin = url.indexOf('https://us.posthog.com') === 0;
         const isPosthogApi = isGet && isPosthogOrigin && url.indexOf('/api/') !== -1;
         const isPosthogBootstrap = isGet && isPosthogOrigin && !isPosthogApi;
-        const isPosthogRead = isPosthogBootstrap || isPosthogApi;
-        const isGrafanaApi = isGet && url.indexOf('https://grafana.com/api/') === 0;
         const isDiscordApi = isGet && url.indexOf('https://discord.com/api/v9') === 0;
-        const isNotebooklmOrigin = url.indexOf('https://notebooklm.google.com') === 0;
-        const isNotebooklmRpc = spec && spec.method === 'POST' && url.indexOf('https://notebooklm.google.com/_/LabsTailwindUi/data/batchexecute') === 0;
-        const isNotebooklmRead = isNotebooklmOrigin && (isGet || isNotebooklmRpc);
-        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isXHtml && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isThreadsRead && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTwilioProjectInfo && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isChipotleServices && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isDoorDashGraphql && !isChatgptSession && !isChatgptBackend && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
         let text = null;
-        if (isProbe && url.indexOf('app.slack.com') !== -1) {
+        let data;
+        let status = 200;
+        if (isSlackProbe) {
+          data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'slackProbeText')
             ? options.slackProbeText
             : '<html><script>window.boot = {"xoxc":"xoxc-TEST-SYNTHETIC"};</script></html>';
-        } else if (isProbe && url.indexOf('github.com') !== -1) {
-          text = Object.prototype.hasOwnProperty.call(options, 'githubProbeText')
-            ? options.githubProbeText
-            : '<html><head><meta name="csrf-token" content="csrf-TEST-SYNTHETIC"></head></html>';
-        }
-        let data;
-        let status = 200;
-        if (isProbe) {
+        } else if (isInstagramHtml) {
           data = null;
+          text = options.instagramText;
         } else if (isMongodbBootstrap) {
           data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'mongodbBootstrapText')
-            ? options.mongodbBootstrapText
-            : '<html><script>window.PARAMS={"appUser":{"id":"user-test","firstName":"Mongo","lastName":"User","emailAddress":"mongo@example.invalid"},"currentGroup":{"id":"group-test"},"currentOrganization":{"id":"org-test"}};</script></html>';
+          text = '<html><script>window.PARAMS={"appUser":{"id":"user-test","firstName":"Mongo","lastName":"User","emailAddress":"mongo@example.invalid"},"currentGroup":{"id":"group-test"},"currentOrganization":{"id":"org-test"}};</script></html>';
         } else if (isMongodbApi) {
           if (Object.prototype.hasOwnProperty.call(options, 'mongodbData')) {
             data = options.mongodbData;
-          } else if (url.indexOf('/billing/plan/') !== -1) {
-            data = { planType: 'NDS', planName: 'Atlas', isPaid: true };
-          } else if (url.indexOf('/automation/deploymentStatus/') !== -1) {
-            data = { isInGoalState: true, automationStatus: { processes: [] } };
-          } else if (/\/orgs\/[^/]+\/(users|groups|teams)$/.test(url)) {
-            data = [{ id: 'mongo-list-item', name: 'MongoDB List Item' }];
-          } else if (/\/orgs\/[^/]+$/.test(url)) {
-            data = { id: 'org-test', name: 'MongoDB Org', planType: 'NDS' };
           } else if (/\/nds\/clusters\/[^/]+\/[^/]+$/.test(url)) {
             data = { id: 'cluster-test', name: 'Cluster0', stateName: 'IDLE' };
-          } else if (/\/nds\/[^/]+$/.test(url)) {
-            data = { id: 'group-test', groupName: 'MongoDB Project', state: 'ACTIVE' };
-          } else if (/\/nds\/[^/]+\/userSecurity$/.test(url)) {
-            data = { ldap: { authenticationEnabled: false, authorizationEnabled: false }, customerX509: { cas: '' } };
           } else {
             data = [{ id: 'mongo-list-item', name: 'MongoDB List Item' }];
           }
         } else if (isPinterestResource) {
           data = Object.prototype.hasOwnProperty.call(options, 'pinterestData')
             ? options.pinterestData
-            : defaultPinterestData(url, spec);
+            : defaultPinterestData(url);
         } else if (isStarbucksRead) {
           data = Object.prototype.hasOwnProperty.call(options, 'starbucksData')
             ? options.starbucksData
-            : defaultStarbucksData(url, spec);
+            : defaultStarbucksData(url);
         } else if (isMediumGraphql) {
           data = Object.prototype.hasOwnProperty.call(options, 'mediumData')
             ? options.mediumData
@@ -3231,7 +1705,7 @@ function makeCtx(origin, tabId, opts) {
         } else if (isDominosGraphql) {
           data = Object.prototype.hasOwnProperty.call(options, 'dominosData')
             ? options.dominosData
-            : defaultDominosData(url, spec);
+            : defaultDominosData(spec);
         } else if (isAmplitudeBootstrap) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'amplitudeBootstrapText')
@@ -3254,22 +1728,10 @@ function makeCtx(origin, tabId, opts) {
           data = Object.prototype.hasOwnProperty.call(options, 'posthogData')
             ? options.posthogData
             : defaultPosthogData(url);
-        } else if (isGrafanaApi) {
-          data = Object.prototype.hasOwnProperty.call(options, 'grafanaData')
-            ? options.grafanaData
-            : defaultGrafanaData(url);
-        } else if (isChipotleServices) {
-          data = Object.prototype.hasOwnProperty.call(options, 'chipotleData')
-            ? options.chipotleData
-            : defaultChipotleData(url);
         } else if (isPandaExpressOlo) {
           data = Object.prototype.hasOwnProperty.call(options, 'pandaexpressData')
             ? options.pandaexpressData
             : defaultPandaExpressData(url);
-        } else if (isGrubhubApi) {
-          data = Object.prototype.hasOwnProperty.call(options, 'grubhubData')
-            ? options.grubhubData
-            : defaultGrubhubData(url);
         } else if (isLucidBootstrap) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'lucidBootstrapText')
@@ -3279,16 +1741,11 @@ function makeCtx(origin, tabId, opts) {
           data = Object.prototype.hasOwnProperty.call(options, 'lucidData')
             ? options.lucidData
             : defaultLucidData(url);
-        } else if (isTargetHtml) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'targetText')
-            ? options.targetText
-            : defaultTargetHtml(url);
         } else if (isWalmartHtml) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'walmartText')
             ? options.walmartText
-            : defaultWalmartHtml(url);
+            : defaultWalmartHtml();
         } else if (isCostcoEcom) {
           data = Object.prototype.hasOwnProperty.call(options, 'costcoData')
             ? options.costcoData
@@ -3297,67 +1754,8 @@ function makeCtx(origin, tabId, opts) {
           data = Object.prototype.hasOwnProperty.call(options, 'instacartData')
             ? options.instacartData
             : defaultInstacartData(url);
-        } else if (isUbereatsApi) {
-          data = Object.prototype.hasOwnProperty.call(options, 'ubereatsData')
-            ? options.ubereatsData
-            : defaultUbereatsData(url);
-        } else if (isHomeDepotGraphql) {
-          data = Object.prototype.hasOwnProperty.call(options, 'homedepotData')
-            ? options.homedepotData
-            : defaultHomeDepotData(url, spec);
-        } else if (isHomeDepotBootstrap) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'homedepotText')
-            ? options.homedepotText
-            : defaultHomeDepotHtml();
-        } else if (isDoorDashGraphql) {
-          data = Object.prototype.hasOwnProperty.call(options, 'doordashData')
-            ? options.doordashData
-            : defaultDoorDashData(spec);
         } else if (isDiscordApi) {
-          if (Object.prototype.hasOwnProperty.call(options, 'discordData')) {
-            data = options.discordData;
-          } else if (url.indexOf('/messages/search') !== -1) {
-            data = { total_results: 1, messages: [[{ id: 'message-test', content: 'hello from search' }]] };
-          } else if (url.indexOf('/messages') !== -1) {
-            data = [{ id: 'message-test', content: 'hello from discord' }];
-          } else if (url.indexOf('/users/@me/guilds') !== -1) {
-            data = [{ id: 'guild-test', name: 'FSB Test Server' }];
-          } else if (url.indexOf('/users/@me/channels') !== -1) {
-            data = [{ id: 'dm-test', type: 1, recipients: [] }];
-          } else if (url.indexOf('/users/') !== -1) {
-            data = { id: 'user-test', username: 'discord_user' };
-          } else if (url.indexOf('/guilds/') !== -1 && url.indexOf('/channels') !== -1) {
-            data = [{ id: 'channel-test', name: 'general' }];
-          } else if (url.indexOf('/roles') !== -1) {
-            data = [{ id: 'role-test', name: 'Admin' }];
-          } else if (url.indexOf('/channels') !== -1 && url.indexOf('/pins') !== -1) {
-            data = [{ id: 'message-test', pinned: true }];
-          } else if (url.indexOf('/channels') !== -1) {
-            data = { id: 'channel-test', name: 'general' };
-          } else if (url.indexOf('/guilds/') !== -1) {
-            data = { id: 'guild-test', name: 'FSB Test Server' };
-          } else {
-            data = { id: 'discord-test' };
-          }
-        } else if (isChatgptSession) {
-          data = Object.prototype.hasOwnProperty.call(options, 'chatgptSessionData')
-            ? options.chatgptSessionData
-            : { accessToken: 'chatgpt-token-synthetic' };
-        } else if (isChatgptBackend) {
-          data = Object.prototype.hasOwnProperty.call(options, 'chatgptData')
-            ? options.chatgptData
-            : defaultChatgptData(url);
-        } else if (isNotebooklmOrigin && isGet) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'notebooklmBootstrapText')
-            ? options.notebooklmBootstrapText
-            : '<html><script>var WIZ_global_data = {"SNlM0e":"notebook-at","cfb2h":"notebook-bl","S06Grb":"user-1","oPEP7c":"notebook@example.invalid","FdrFJe":"sid-1"};</script></html>';
-        } else if (isNotebooklmRpc) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'notebooklmRpcText')
-            ? options.notebooklmRpcText
-            : defaultNotebooklmBatchText(spec);
+          data = options.discordData;
         } else if (isPricelineRead) {
           if (Object.prototype.hasOwnProperty.call(options, 'pricelineData')) {
             data = options.pricelineData;
@@ -3411,20 +1809,11 @@ function makeCtx(origin, tabId, opts) {
               }]
             };
           }
-        } else if (isExpediaRead) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'expediaText')
-            ? options.expediaText
-            : '<html><head><title>Expedia search fixture</title></head><body>Search results</body></html>';
         } else if (isBookingRead) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'bookingText')
             ? options.bookingText
             : bookingSearchHtml();
-        } else if (isStubhubRead) {
-          data = Object.prototype.hasOwnProperty.call(options, 'stubhubData')
-            ? options.stubhubData
-            : defaultStubhubData(url);
         } else if (isShortcutSlugInfo) {
           data = Object.prototype.hasOwnProperty.call(options, 'shortcutSlugInfoData')
             ? options.shortcutSlugInfoData
@@ -3448,10 +1837,6 @@ function makeCtx(origin, tabId, opts) {
               data = { userStatus: { userId: 1, username: 'leetcode-user', isSignedIn: true, isPremium: false, notificationStatus: { numUnread: 0 } } };
             } else if (q.indexOf('questionList') !== -1) {
               data = { problemsetQuestionList: { totalNum: 1, data: [{ title: 'Two Sum', titleSlug: 'two-sum' }] } };
-            } else if (q.indexOf('questionTopicTags') !== -1) {
-              data = { questionTopicTags: { edges: [{ node: { name: 'Array', slug: 'array' } }] } };
-            } else if (q.indexOf('favoritesLists') !== -1) {
-              data = { favoritesLists: { allFavorites: [{ idHash: 'fav-test', name: 'Favorites', questions: [] }] } };
             } else {
               data = { question: { title: 'Two Sum', titleSlug: 'two-sum' } };
             }
@@ -3464,28 +1849,10 @@ function makeCtx(origin, tabId, opts) {
             const q = String(body.query || '');
             if (q.indexOf('authInfo') !== -1) {
               data = { authInfo: { isSignedIn: true, user: { id: 'user-test', email: 'user@example.invalid', firstName: 'Meticulous', lastName: 'User', isAdmin: false } } };
-            } else if (q.indexOf('organizationMemberships') !== -1) {
-              data = { organizationMemberships: [{ id: 'membership-test', role: 'admin', createdAt: '2026-06-30T00:00:00Z', user: { id: 'user-test', email: 'user@example.invalid' } }] };
-            } else if (q.indexOf('gitHubRepositories') !== -1) {
-              data = { gitHubRepositories: [{ id: 'repo-test', name: 'fsb', owner: 'org', url: 'https://github.com/org/fsb', fullName: 'org/fsb' }] };
-            } else if (q.indexOf('organizations') !== -1 && q.indexOf('organizationMemberships') === -1) {
-              data = { organizations: [{ id: 'org-test', name: 'org', createdAt: '2026-06-30T00:00:00Z' }] };
             } else if (q.indexOf('project(input') !== -1) {
               data = { project: { id: 'project-test', name: 'project', status: 'active', organization: { id: 'org-test', name: 'org' }, pullRequest: { id: 'pr-test', approvalState: 'pending', latestTestRunId: 'run-test' } } };
-            } else if (q.indexOf('projects') !== -1) {
-              data = { projects: [{ id: 'project-test', name: 'project', status: 'active', organization: { id: 'org-test', name: 'org' } }] };
-            } else if (q.indexOf('testRun') !== -1) {
-              data = { testRun: { id: 'run-test', status: 'passed', project: { id: 'project-test', name: 'project', organization: { id: 'org-test', name: 'org' } }, stats: { totalScreenshots: 1, totalSessions: 1 }, replayDiffs: [], testCaseResults: [], coverage: { screenshotsComparedWithDiffs: [], screenshotsComparedButWithoutDiffs: [], screenshotsNotCompared: [], numUnmappedFiles: 0 }, pullRequest: { id: 'pr-test' }, sourceCode: 'export default 1;' } };
-            } else if (q.indexOf('replaysForProject') !== -1) {
-              data = { replaysForProject: [{ id: 'replay-test', status: 'passed', project: { name: 'project', organization: { name: 'org' } } }] };
-            } else if (q.indexOf('replay(id') !== -1) {
-              data = { replay: { id: 'replay-test', status: 'passed', project: { name: 'project', organization: { name: 'org' } }, screenshotsData: [] } };
-            } else if (q.indexOf('sessionsForProject') !== -1) {
-              data = { sessionsForProject: [{ id: 'session-test', project: { id: 'project-test', name: 'project', organization: { id: 'org-test', name: 'org' } } }] };
             } else if (q.indexOf('sessionsBySearch') !== -1) {
               data = { sessionsBySearch: [{ id: 'session-test', project: { id: 'project-test', name: 'project', organization: { id: 'org-test', name: 'org' } } }] };
-            } else if (q.indexOf('session(id') !== -1) {
-              data = { session: { id: 'session-test', project: { id: 'project-test', name: 'project', organization: { id: 'org-test', name: 'org' } }, data: { userEvents: [] } } };
             } else {
               data = { ok: true };
             }
@@ -3493,26 +1860,10 @@ function makeCtx(origin, tabId, opts) {
         } else if (isWikipediaRead) {
           if (Object.prototype.hasOwnProperty.call(options, 'wikipediaData')) {
             data = options.wikipediaData;
-          } else if (url.indexOf('/api/rest_v1/feed/featured/') !== -1) {
-            data = { tfa: { title: 'Featured Article', extract: 'Featured' }, mostread: { articles: [] }, onthisday: [] };
           } else if (url.indexOf('/api/rest_v1/page/summary/') !== -1) {
             data = { title: 'JavaScript', pageid: 123, extract: 'JavaScript summary' };
           } else if (url.indexOf('action=opensearch') !== -1) {
             data = ['Java', ['JavaScript'], [''], ['https://en.wikipedia.org/wiki/JavaScript']];
-          } else if (url.indexOf('action=compare') !== -1) {
-            data = { compare: { fromtitle: 'JavaScript', totitle: 'JavaScript', body: '<td class="diff-context">text</td>' } };
-          } else if (url.indexOf('action=parse') !== -1) {
-            data = { parse: { title: 'JavaScript', sections: [{ index: '1', line: 'History' }], text: '<p>Text</p>' } };
-          } else if (url.indexOf('list=backlinks') !== -1) {
-            data = { query: { backlinks: [{ pageid: 1, title: 'ECMAScript' }] } };
-          } else if (url.indexOf('list=categorymembers') !== -1) {
-            data = { query: { categorymembers: [{ pageid: 2, title: 'Programming languages' }] } };
-          } else if (url.indexOf('list=random') !== -1) {
-            data = { query: { random: [{ id: 3, title: 'Random article' }] } };
-          } else if (url.indexOf('list=recentchanges') !== -1) {
-            data = { query: { recentchanges: [{ title: 'JavaScript', user: 'Editor' }] } };
-          } else if (url.indexOf('list=usercontribs') !== -1) {
-            data = { query: { usercontribs: [{ title: 'JavaScript', revid: 10 }] } };
           } else if (url.indexOf('list=search') !== -1) {
             data = { query: { search: [{ pageid: 123, title: 'JavaScript' }], searchinfo: { totalhits: 1 } } };
           } else {
@@ -3540,12 +1891,6 @@ function makeCtx(origin, tabId, opts) {
               scope: { parent: { name: 'openai', description: 'OpenAI packages', created: '2026-01-01T00:00:00.000Z', tfa_enforced: true } },
               packages: { total: 1, objects: [{ name: '@openai/test', version: '1.0.0', description: 'Test package', date: { rel: 'today' } }] }
             };
-          } else if (url.indexOf('/~') !== -1) {
-            data = {
-              scope: { type: 'user', name: 'sindresorhus', parent: { name: 'sindresorhus', avatars: { large: '/avatar.png' } } },
-              packages: { total: 1, objects: [{ name: 'ky', version: '1.0.0', description: 'HTTP client', date: { rel: 'today' } }] },
-              orgs: { objects: [{ name: 'avajs' }] }
-            };
           } else {
             data = {
               packageVersion: {
@@ -3571,9 +1916,7 @@ function makeCtx(origin, tabId, opts) {
             };
           }
         } else if (isYelpRead) {
-          if (Object.prototype.hasOwnProperty.call(options, 'yelpData')) {
-            data = options.yelpData;
-          } else if (Object.prototype.hasOwnProperty.call(options, 'yelpText')) {
+          if (Object.prototype.hasOwnProperty.call(options, 'yelpText')) {
             data = null;
             text = options.yelpText;
           } else if (url.indexOf('/search_suggest/v2/prefetch') !== -1) {
@@ -3597,37 +1940,11 @@ function makeCtx(origin, tabId, opts) {
             data = null;
             text = yelpSearchPageHtml();
           }
-        } else if (isTripadvisorGraphql) {
-          data = Object.prototype.hasOwnProperty.call(options, 'tripadvisorGraphqlData')
-            ? options.tripadvisorGraphqlData
-            : [{
-              data: {
-                RestaurantAwards_getRestaurantAwards: [{
-                  awards: [{ award_name: 'Travelers Choice', award_title: 'Best of the Best', yearOfAward: '2026', description: 'Fixture award' }],
-                  summaries: [{ text: 'Award summary', externalUrl: 'https://example.com/award' }]
-                }]
-              }
-            }];
-        } else if (isTripadvisorHtml) {
+        } else if (isTripadvisorRead) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'tripadvisorText')
             ? options.tripadvisorText
             : tripadvisorDetailHtml();
-        } else if (isZillowSearch) {
-          if (Object.prototype.hasOwnProperty.call(options, 'zillowData')) {
-            data = options.zillowData;
-          } else {
-            const body = parseSpecBody(spec);
-            const filters = (body.searchQueryState && body.searchQueryState.filterState) || {};
-            let total = 42;
-            if (filters.isForRent && filters.isForRent.value === true) total = 7;
-            else if (filters.isRecentlySold && filters.isRecentlySold.value === true) total = 12;
-            else if (filters.isOpenHousesOnly && filters.isOpenHousesOnly.value === true) total = 3;
-            else if (filters.isForSaleForeclosure && filters.isForSaleForeclosure.value === true) total = 4;
-            else if (filters.isNewConstruction && filters.isNewConstruction.value === true) total = 5;
-            else if (filters.isForSaleByOwner && filters.isForSaleByOwner.value === true) total = 6;
-            data = zillowSearchResponse(total);
-          }
         } else if (isRedfinRead) {
           if (Object.prototype.hasOwnProperty.call(options, 'redfinText')) {
             data = null;
@@ -3644,26 +1961,11 @@ function makeCtx(origin, tabId, opts) {
             data = { profiles: [{ did: 'did:plc:test', handle: 'bsky.app' }, { did: 'did:plc:second', handle: 'alice.test' }] };
           } else if (url.indexOf('app.bsky.actor.getProfile') !== -1) {
             data = { did: 'did:plc:test', handle: 'bsky.app', displayName: 'Bluesky' };
-          } else if (url.indexOf('app.bsky.actor.searchActorsTypeahead') !== -1 || url.indexOf('app.bsky.actor.searchActors') !== -1) {
-            data = { actors: [{ did: 'did:plc:test', handle: 'bsky.app', displayName: 'Bluesky' }], cursor: 'next' };
-          } else if (url.indexOf('app.bsky.graph.getFollowers') !== -1) {
-            data = { followers: [{ did: 'did:plc:follower', handle: 'follower.test' }], cursor: 'next' };
-          } else if (url.indexOf('app.bsky.graph.getFollows') !== -1) {
-            data = { follows: [{ did: 'did:plc:follow', handle: 'follow.test' }], cursor: 'next' };
-          } else if (url.indexOf('app.bsky.feed.getPostThread') !== -1) {
-            data = { thread: { post: { uri: 'at://did:plc:test/app.bsky.feed.post/1', cid: 'cid-test', author: { handle: 'bsky.app' } } } };
-          } else if (url.indexOf('app.bsky.feed.getPosts') !== -1 || url.indexOf('app.bsky.feed.searchPosts') !== -1) {
-            data = { posts: [{ uri: 'at://did:plc:test/app.bsky.feed.post/1', cid: 'cid-test', author: { handle: 'bsky.app' } }], cursor: 'next' };
-          } else if (url.indexOf('app.bsky.feed.getAuthorFeed') !== -1 || url.indexOf('app.bsky.feed.getFeed') !== -1 || url.indexOf('app.bsky.feed.getListFeed') !== -1) {
+          } else if (url.indexOf('app.bsky.feed.getAuthorFeed') !== -1) {
             data = { feed: [{ post: { uri: 'at://did:plc:test/app.bsky.feed.post/1', cid: 'cid-test', author: { handle: 'bsky.app' } } }], cursor: 'next' };
           } else {
             data = { ok: true };
           }
-        } else if (isXHtml) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'xText')
-            ? options.xText
-            : defaultXHtml(url);
         } else if (isStackoverflowHtml) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'stackoverflowText')
@@ -3671,27 +1973,7 @@ function makeCtx(origin, tabId, opts) {
             : defaultStackoverflowHtml(url);
         } else if (isFacebookHtml) {
           data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'facebookText')
-            ? options.facebookText
-            : defaultFacebookHtml(url);
-        } else if (isThreadsRead) {
-          if (Object.prototype.hasOwnProperty.call(options, 'threadsText')) {
-            data = null;
-            text = options.threadsText;
-          } else {
-            data = Object.prototype.hasOwnProperty.call(options, 'threadsData')
-              ? options.threadsData
-              : defaultThreadsData();
-          }
-        } else if (isInstagramSearch) {
-          data = Object.prototype.hasOwnProperty.call(options, 'instagramData')
-            ? options.instagramData
-            : instagramTopsearchData();
-        } else if (isInstagramHtml) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'instagramText')
-            ? options.instagramText
-            : defaultInstagramHtml(url);
+          text = facebookMarketplaceHtml();
         } else if (isTiktokHtml) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'tiktokText')
@@ -3705,46 +1987,26 @@ function makeCtx(origin, tabId, opts) {
         } else if (isStripeApi) {
           if (Object.prototype.hasOwnProperty.call(options, 'stripeData')) {
             data = options.stripeData;
-          } else if (url.indexOf('/v1/balance') !== -1) {
-            data = { object: 'balance', available: [], pending: [] };
           } else if (url.indexOf('/search') !== -1 || /\/v1\/(customers|events|invoices|payment_intents|prices|products|subscriptions|balance_transactions)(\?|$)/.test(url)) {
             data = { object: 'list', data: [{ id: 'stripe-list-item' }], has_more: false };
-          } else if (url.indexOf('/v1/account') !== -1) {
-            data = { id: 'acct_TEST', object: 'account' };
           } else {
             data = { id: 'stripe-object-test', object: 'stripe_object' };
           }
         } else if (isCloudflareBootstrap) {
           data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'cloudflareBootstrapText')
-            ? options.cloudflareBootstrapText
-            : '<html><script>window.bootstrap={"atok":"atok-TEST-SYNTHETIC"};</script></html>';
-        } else if (isCloudflareGraphql) {
-          data = Object.prototype.hasOwnProperty.call(options, 'cloudflareGraphqlData')
-            ? options.cloudflareGraphqlData
-            : { data: { viewer: { zones: [] } }, errors: null };
+          text = '<html><script>window.bootstrap={"atok":"atok-TEST-SYNTHETIC"};</script></html>';
         } else if (isCloudflareApi) {
           if (Object.prototype.hasOwnProperty.call(options, 'cloudflareData')) {
             data = options.cloudflareData;
           } else {
-            const pathOnly = url.split('?')[0];
-            const isObjectResult = /\/user$/.test(pathOnly)
-              || /\/zones\/[^/]+$/.test(pathOnly)
-              || /\/rulesets\/[^/]+$/.test(pathOnly);
             data = {
               success: true,
               errors: [],
               messages: [],
-              result: isObjectResult
-                ? { id: 'cf-object-test', name: 'Cloudflare Fixture' }
-                : [{ id: 'cf-list-test', name: 'Cloudflare List Fixture' }],
+              result: [{ id: 'cf-list-test', name: 'Cloudflare List Fixture' }],
               result_info: { page: 1, per_page: 20, count: 1, total_count: 1, total_pages: 1 }
             };
           }
-        } else if (isTwilioProjectInfo) {
-          data = Object.prototype.hasOwnProperty.call(options, 'twilioProjectInfoData')
-            ? options.twilioProjectInfoData
-            : { projectSid: 'ACtwiliofixture0000000000000000000000', authToken: 'SECRET_AUTH_TOKEN_SHOULD_NOT_LEAK' };
         } else if (isTumblrBootstrap) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'tumblrBootstrapText')
@@ -3759,26 +2021,6 @@ function makeCtx(origin, tabId, opts) {
             data = { meta: { status: 200, msg: 'OK' }, response: { blog: { name: 'staff', title: 'Tumblr Staff', posts: 100 } } };
           } else if (url.indexOf('/tagged') !== -1) {
             data = { meta: { status: 200, msg: 'OK' }, response: [{ idString: 'post-1', blogName: 'staff', type: 'text' }] };
-          } else if (url.indexOf('/filtered_tags') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { filteredTags: ['spoilers'] } };
-          } else if (url.indexOf('/limits') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { posts: { description: 'Daily posts', limit: 250, remaining: 249, resetAt: 1700000000 } } };
-          } else if (url.indexOf('/notes') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { notes: [{ type: 'like', blogName: 'alice' }], total_notes: 1 } };
-          } else if (url.indexOf('/followers') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { users: [{ name: 'follower', url: 'https://follower.tumblr.com' }], totalUsers: 1 } };
-          } else if (url.indexOf('/following') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { blogs: [{ name: 'followed', title: 'Followed' }], totalBlogs: 1, total_blogs: 1 } };
-          } else if (url.indexOf('/likes') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { likedPosts: [{ idString: 'liked-1', blogName: 'staff' }], likedCount: 1, liked_posts: [{ idString: 'liked-1', blogName: 'staff' }], liked_count: 1 } };
-          } else if (url.indexOf('/notifications') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { notifications: [{ type: 'like', fromTumblelogName: 'alice' }] } };
-          } else if (url.indexOf('/blocks') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { blockedTumblelogs: [{ name: 'blocked', title: 'Blocked' }] } };
-          } else if (url.indexOf('/recommended/blogs') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { blogs: [{ name: 'recommended', title: 'Recommended' }] } };
-          } else if (url.indexOf('/posts/') !== -1 && !/\/posts\/(draft|queue|submission)/.test(url)) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { idString: 'post-1', blogName: 'staff', type: 'text' } };
           } else {
             data = { meta: { status: 200, msg: 'OK' }, response: { posts: [{ idString: 'post-1', blogName: 'staff', type: 'text' }], totalPosts: 1 } };
           }
@@ -3811,33 +2053,18 @@ function makeCtx(origin, tabId, opts) {
             data = { changes: [{ old_path: 'old.txt', new_path: 'new.txt', diff: '@@ fixture @@' }] };
           } else if (/\/users$/.test(tail)) {
             data = [{ id: 1, username: 'gitlab-user' }];
-          } else if (/\/user$/.test(tail)) {
-            data = { id: 1, username: 'gitlab-user' };
           } else {
             data = looksLikeId ? { id: 1, iid: 1 } : [{ id: 1 }];
           }
         } else if (url.indexOf('https://app.notion.com/api/v3/') === 0) {
           const op = url.substring(url.lastIndexOf('/') + 1);
-          if (op === 'getSpaces' || op === 'getSpacesInitial') {
-            if (Object.prototype.hasOwnProperty.call(options, 'notionSessionText')) {
-              data = null;
-              text = options.notionSessionText;
-            } else {
-              data = options.notionNoSession ? {} : { 'user-test': { space: { 'space-test': {} } } };
-            }
-          } else if (op === 'saveTransactions') {
+          if (op === 'saveTransactions') {
             status = Object.prototype.hasOwnProperty.call(options, 'notionSaveStatus')
               ? options.notionSaveStatus
               : 200;
             data = Object.prototype.hasOwnProperty.call(options, 'notionSaveData')
               ? options.notionSaveData
               : { ok: true };
-          } else if (op === 'getRecordValues') {
-            const body = parseSpecBody(spec);
-            const requests = Array.isArray(body.requests) ? body.requests : [];
-            data = { results: requests.map(function (request) {
-              return { value: defaultNotionRecordValue(request) };
-            }) };
           } else {
             data = { ok: true };
           }
@@ -3851,12 +2078,46 @@ function makeCtx(origin, tabId, opts) {
         } else if (url.indexOf('https://bitbucket.org/!api/2.0') === 0) {
           const pathOnly = url.split('?')[0];
           const repoSegs = pathOnly.split('/repositories/')[1];
-          if (pathOnly.indexOf('/src/') !== -1) {
-            data = null;
-            text = 'export const bitbucketFixture = true;\n';
-          } else if (pathOnly.indexOf('/diff') !== -1) {
-            data = null;
-            text = 'diff --git a/file.txt b/file.txt\n';
+          if (/\/user\/workspaces$/.test(pathOnly)) {
+            // Bitbucket's documented paginated_workspace_access example (note: no workspace name).
+            data = {"pagelen":25,"page":1,"size":1,"values":[{"administrator":true,"type":"workspace_access",
+              "workspace":{"links":{"avatar":{"href":"https://api.bitbucket.org/workspaces/bbworkspace1/avatar/"},
+              "self":{"href":"https://api.bitbucket.org/2.0/workspaces/bbworkspace1"}},
+              "slug":"bbworkspace1","type":"workspace_base","uuid":"{470c176d-3574-44ea-bb41-89e8638bcca4}"}}]};
+          } else if (/\/codesearch$/.test(pathOnly)) {
+            // Built from the response fields Bitbucket documents for POST /codesearch;
+            // the extra key stands in for the undocumented fields callers must ignore.
+            data = {
+              id: '550e8400-e29b-41d4-a716-446655440000',
+              pagination: { next_cursor: 'eyJlbnRyaWVzIjpbXX0', has_more: true },
+              metadata: { total_count: 42 },
+              repositories: [{ url: 'https://bitbucket.org/team-test/fsb', host: 'bitbucket.org', ns: 'team-test', name: 'fsb' }],
+              matched_files: [{
+                path: 'src/index.js',
+                name: 'index.js',
+                language: 'javascript',
+                url: 'https://bitbucket.org/team-test/fsb/src/abc123/src/index.js',
+                repositoryId: 'repo-1',
+                version: 'abc123',
+                branch_or_tag_name: 'main',
+                is_default_branch: true,
+                matched_chunks: [{
+                  source_code: '// TODO: fixture\n',
+                  line_range: { start: 3, end: 3 },
+                  matched_line_numbers: [3],
+                  matched_ranges: [[3, 3, 7]]
+                }]
+              }, {
+                path: 'README.md',
+                name: 'README.md',
+                language: null,
+                url: 'https://bitbucket.org/team-test/fsb/src/abc123/README.md',
+                repositoryId: 'repo-1',
+                version: 'abc123',
+                matched_chunks: []
+              }],
+              search_backend_trace: 'ignored'
+            };
           } else if (pathOnly.indexOf('/workspaces') !== -1
               || pathOnly.indexOf('/refs/branches') !== -1
               || pathOnly.indexOf('/refs/tags') !== -1
@@ -3865,7 +2126,6 @@ function makeCtx(origin, tabId, opts) {
               || pathOnly.indexOf('/comments') !== -1
               || /\/pipelines\/?$/.test(pathOnly)
               || /\/pullrequests\/?$/.test(pathOnly)
-              || pathOnly.indexOf('/search/code') !== -1
               || (repoSegs && repoSegs.split('/').length < 2)) {
             data = { values: [{ uuid: '{workspace-test}', slug: 'workspace-test', name: 'Workspace test' }] };
           } else {
@@ -3879,12 +2139,16 @@ function makeCtx(origin, tabId, opts) {
             data = { items: [{ variable: 'NODE_ENV', context_id: 'context-123' }] };
           } else if (pathOnly === 'https://app.circleci.com/api/v2/context') {
             data = { items: [{ id: 'context-test', name: 'Production' }] };
-          } else if (pathOnly.indexOf('/context/') !== -1) {
-            data = { id: 'context-test', name: 'Production' };
-          } else if (pathOnly.indexOf('/envvar') !== -1) {
-            data = { items: [{ name: 'NODE_ENV', value: 'xxxx' }] };
           } else if (pathOnly.indexOf('/schedule') !== -1) {
             data = { items: [{ id: 'schedule-test', name: 'Nightly' }] };
+          } else if (/\/pipeline\/mine$/.test(pathOnly)) {
+            data = {
+              items: [
+                { id: 'pipeline-main', number: 2, project_slug: 'gh/org/repo', vcs: { branch: 'main' } },
+                { id: 'pipeline-dev', number: 3, project_slug: 'gh/org/repo', vcs: { branch: 'dev' } }
+              ],
+              next_page_token: null
+            };
           } else if (pathOnly.indexOf('/pipeline/') !== -1 && /\/workflow$/.test(pathOnly)) {
             data = { items: [{ id: 'workflow-test', name: 'build', status: 'success' }] };
           } else if (pathOnly.indexOf('/pipeline/') !== -1) {
@@ -3947,50 +2211,18 @@ function makeCtx(origin, tabId, opts) {
           ]);
           if (pathOnly.indexOf('/user') !== -1) {
             data = { user: { id: 1, email: 'user@example.invalid', name: 'Retool User' } };
-          } else if (pathOnly.indexOf('/organization/userSpaces') !== -1) {
-            data = { userSpaces: [{ id: 1, name: 'Default space' }] };
-          } else if (pathOnly.indexOf('/organization') !== -1) {
-            data = { org: { id: 1, name: 'Retool Org', subdomain: 'fsb-test' } };
-          } else if (pathOnly.indexOf('/sourceControl/settings') !== -1) {
-            data = { settings: { enabled: false } };
-          } else if (pathOnly.indexOf('/workflowRun/getCountByWorkflow') !== -1) {
-            data = { workflowRunsCountByWorkflow: { wf_1: { workflowId: 'wf_1', count: 2 } } };
-          } else if (pathOnly.indexOf('/workflow/workflowsConfiguration') !== -1) {
-            data = { temporalEnabled: true, codeExecutorVersion: 'test' };
           } else if (pathOnly.indexOf('/workflowRun/getLog') !== -1) {
             data = { status: 'success', logs: [{ message: 'ok', timestamp: 1 }] };
-          } else if (pathOnly.indexOf('/workflowRun/') !== -1) {
-            data = { id: 'run-1', workflowId: 'wf_1', status: 'success' };
           } else if (pathOnly.indexOf('/workflowTrigger') !== -1) {
             data = { deployedTriggers: [{ id: 'trigger-1' }], latestSavedTriggers: [] };
-          } else if (pathOnly.indexOf('/agents') !== -1) {
-            data = { agents: [{ id: 'agent-1', name: 'Agent' }] };
-          } else if (pathOnly.indexOf('/pages/uuids/') !== -1 && pathOnly.indexOf('/documentation') !== -1) {
-            data = { documentation: 'Retool app docs' };
-          } else if (pathOnly.indexOf('/pages/uuids/') !== -1 && pathOnly.indexOf('/tags') !== -1) {
-            data = { tags: [{ name: 'v1' }] };
-          } else if (pathOnly.indexOf('/pages/uuids/') !== -1 && pathOnly.indexOf('/saves') !== -1) {
-            data = { saves: [{ id: 1, createdAt: '2026-06-30T00:00:00.000Z' }] };
           } else if (pathOnly.indexOf('/pages/uuids/') !== -1) {
             data = { page: { id: 1, pageId: 2, uuid: 'page-1', data: { appState: retoolAppState } } };
           } else if (pathOnly.indexOf('/pages') !== -1) {
             data = { pages: [{ uuid: 'page-1', name: 'App' }], folders: [] };
-          } else if (pathOnly.indexOf('/branches') !== -1) {
-            data = { branches: [{ name: 'main' }] };
-          } else if (pathOnly.indexOf('/environments') !== -1) {
-            data = { environments: [{ id: 1, name: 'production' }] };
-          } else if (pathOnly.indexOf('/experiments') !== -1) {
-            data = { featureA: true };
           } else if (pathOnly.indexOf('/grid') !== -1) {
             data = [{ id: 'grid-1', name: 'Grid' }];
-          } else if (pathOnly.indexOf('/editor/pageNames') !== -1) {
-            data = { pageNames: [{ uuid: 'page-1', name: 'App' }] };
-          } else if (pathOnly.indexOf('/playground') !== -1) {
-            data = { userQueries: [{ id: 'query-1', name: 'Query' }], orgQueries: [] };
           } else if (pathOnly.indexOf('/resources') !== -1) {
             data = { resources: [{ id: 1, name: 'Resource' }] };
-          } else if (pathOnly.indexOf('/workflow/') !== -1 && pathOnly.indexOf('/releases') !== -1) {
-            data = [{ id: 'release-1', workflowId: 'wf_1' }];
           } else if (pathOnly.indexOf('/workflow/') !== -1) {
             data = pathOnly === 'https://retool.com/api/workflow/'
               ? { workflowsMetadata: [{ id: 'wf_1', name: 'Workflow' }], workflowFolders: [] }
@@ -4028,7 +2260,45 @@ function makeCtx(origin, tabId, opts) {
 vm.runInThisContext(readSource(CFWORKER_PATH));
 const Schema = require(SCHEMA_PATH);
 
+async function checkUnavailableCommerceReads(app, handlers) {
+  const reads = Object.entries(handlers).filter(([, handler]) => handler.sideEffectClass === 'read');
+  for (const [slug, handler] of reads) {
+    const { ctx, calls } = makeCtx(handler.origin, 186);
+    const out = await handler.handle({}, ctx);
+    check(handler.executionAvailable === false && calls.length === 0
+      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === app + '-read-transport-unconfirmed',
+      slug + ' does not request an unsupported endpoint');
+  }
+}
+
 (async function run() {
+  const shell = '<html><meta property="og:title" content="Sign in"><meta property="og:description" content="Join now"><meta property="og:image" content="https://example.invalid/logo"><script type="application/ld+json">{"@type":"WebSite","description":"Welcome"}</script></html>';
+  const { withDirectReads } = require('./helpers/bound-read-harness.js');
+  for (const [app, origin, prop, action, args] of [
+    ['instagram', 'https://www.instagram.com', 'instagramText', 'get_post', { media_id: '1' }]
+  ]) {
+    const operation = app + '.' + action;
+    const handler = require(path.join(HANDLERS_DIR, app + '.js'))[operation];
+    const { ctx } = makeCtx(origin, 278, { [prop]: shell });
+    const out = await handler.handle(args, handler.boundRead ? withDirectReads(ctx, { [operation]: handler }) : ctx);
+    check(out && out.success === false && out.code === 'RECIPE_DOM_FALLBACK_PENDING',
+      operation + ' rejects generic login page metadata');
+  }
+  const ticketmaster = require(path.join(HANDLERS_DIR, 'ticketmaster.js'));
+  const orderReads = [];
+  const orderFailure = { success: false, code: 'RECIPE_LOGGED_OUT' };
+  const orders = await ticketmaster['ticketmaster.list_orders'].handle({ status: 'past' }, {
+    origin: 'https://www.ticketmaster.com', tabId: 278,
+    async executeBoundPageRead(request, tabId) { orderReads.push([request, tabId]); return orderFailure; }
+  });
+  check(orders === orderFailure && JSON.stringify(orderReads) === JSON.stringify([[{
+    origin: 'https://www.ticketmaster.com', namespace: 'ticketmaster', action: 'list_orders', args: { status: 'past' }
+  }, 278]]), 'Ticketmaster reads the order history once, in the page, and never turns a failure into an empty list');
+  const eventShell = await ticketmaster['ticketmaster.search_events'].handle({ keyword: 'test' }, {
+    async executeBoundSpec() { return { success: true, status: 200, text: '<html>Ticketmaster</html>' }; }
+  });
+  check(eventShell.success === false && eventShell.reason === 'ticketmaster-events-not-available-in-response',
+    'Ticketmaster distinguishes missing search data from a successful result');
   // =========================================================================
   // GitHub head -- catalog/handlers/github.js (issues T1a)
   // =========================================================================
@@ -4060,21 +2330,23 @@ const Schema = require(SCHEMA_PATH);
     check(!/chrome\.(scripting|tabs)/.test(ghSrc),
       'github.js references NO chrome.scripting/chrome.tabs (the pin lives in executeBoundSpec)');
 
-    // The read handler builds a github.com-pinned spec and calls executeBoundSpec once.
+    // tests/bound-reads/github.test.js covers the request, the account and the result.
+    const ghArgs = { query: 'is:open label:bug' };
+    const ghPageReads = [];
+    const ghResult = { success: true, status: 200, data: { issues: [] } };
     const ghRead = makeCtx('https://github.com', 11);
-    const ghOut = await gh['github.issues.list'].handle({}, ghRead.ctx);
-    check(ghRead.calls.length === 1,
-      'github.issues.list.handle calls ctx.executeBoundSpec exactly once');
-    check(ghRead.calls.length === 1 && ghRead.calls[0].spec
-      && ghRead.calls[0].spec.origin === 'https://github.com',
-      'github.issues.list builds a spec pinned to origin https://github.com');
-    check(ghOut && ghOut.success === true,
-      'github.issues.list.handle returns the executeBoundSpec result');
-    const ghReadQuery = makeCtx('https://github.com', 11);
-    await gh['github.issues.list'].handle({ query: 'is:open label:bug' }, ghReadQuery.ctx);
-    check(ghReadQuery.calls.length === 1 && ghReadQuery.calls[0].spec
-      && ghReadQuery.calls[0].spec.url === 'https://github.com/issues?q=is%3Aopen%20label%3Abug',
-      'github.issues.list folds args.query into the concrete /issues URL');
+    ghRead.ctx.executeBoundPageRead = async (request, tabId) => {
+      ghPageReads.push({ request, tabId });
+      return ghResult;
+    };
+    const ghOut = await gh['github.issues.list'].handle(ghArgs, ghRead.ctx);
+    check(ghPageReads.length === 1 && ghRead.calls.length === 0,
+      'github.issues.list.handle sends one page read and no request of its own');
+    check(JSON.stringify(ghPageReads[0]) === JSON.stringify({
+      request: { origin: 'https://github.com', namespace: 'github', action: 'issues.list', args: ghArgs }, tabId: 11 }),
+      'github.issues.list delegates only its own read, pinned to origin https://github.com on the selected tab');
+    check(ghOut === ghResult,
+      'github.issues.list.handle returns the page read result unchanged');
 
     // The create handler is intentionally fail-closed while GitHub's internal
     // mutation body remains unverified. It must not scrape CSRF or call /_graphql.
@@ -4130,14 +2402,16 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(xoxc|xoxd|token)\b/i.test(slSrc),
       'slack.js does NOT console-log an xoxc/xoxd/token-bearing variable (T-29-08)');
 
-    // The read handler scrapes xoxc (from:'response'), places it in the BODY, and
-    // calls executeBoundSpec. The xoxd cookie rides same-origin (no header set).
-    const slRead = makeCtx('https://app.slack.com', 21);
-    const slOut = await sl['slack.conversations.list'].handle({}, slRead.ctx);
-    check(slRead.calls.length >= 1,
-      'slack.conversations.list.handle calls ctx.executeBoundSpec at least once');
-    const postSlack = slRead.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-    check(!!postSlack, 'slack.conversations.list issues a POST spec (Slack web API is POST)');
+    // The write finds the xoxc token in a page response, asks Slack which workspace it belongs to,
+    // places it in the BODY, and calls executeBoundSpec. The session cookie rides same-origin (no
+    // header set). tests/bound-reads/slack.test.js covers the refusals and the answers to a send.
+    const slWorkspace = { url: 'https://app.slack.com/client/T0FIXTURE1/C123', readData: { ok: true, team_id: 'T0FIXTURE1' } };
+    const slSend = makeCtx('https://app.slack.com', 21, slWorkspace);
+    const slOut = await sl['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slSend.ctx);
+    check(slSend.calls.length >= 1,
+      'slack.chat.postMessage.handle calls ctx.executeBoundSpec at least once');
+    const postSlack = slSend.calls.find(function (c) { return c.spec && c.spec.url === 'https://app.slack.com/api/chat.postMessage'; });
+    check(postSlack && postSlack.spec.method === 'POST', 'slack.chat.postMessage issues a POST spec (Slack web API is POST)');
     check(postSlack && postSlack.spec.origin === 'https://app.slack.com',
       'slack POST spec is pinned to https://app.slack.com');
     // xoxc must be in the body, not a header. The body may be a string (form-encoded)
@@ -4150,31 +2424,35 @@ const Schema = require(SCHEMA_PATH);
     }
     check(bodyStr.indexOf('xoxc') !== -1 || bodyStr.indexOf('token') !== -1,
       'slack places the xoxc token in the request BODY (not a header)');
+    check(postSlack && postSlack.spec.url === 'https://app.slack.com/api/chat.postMessage'
+      && /^token=[^&]+&channel=C123&text=hi$/.test(bodyStr),
+      'slack.chat.postMessage sends the channel and the text to /api/chat.postMessage');
     var headerStr = JSON.stringify((postSlack && postSlack.spec && postSlack.spec.headers) || {});
     check(headerStr.indexOf('xoxc') === -1,
       'slack does NOT place xoxc in a request header (split-token: body-only)');
     check(slOut && slOut.success === true,
-      'slack.conversations.list.handle returns the executeBoundSpec result');
+      'slack.chat.postMessage.handle returns the executeBoundSpec result');
 
     const slMissingToken = makeCtx('https://app.slack.com', 21, {
+      ...slWorkspace,
       slackProbeText: '<html><script>window.boot = {"ok":true};</script></html>'
     });
-    const slMissingOut = await sl['slack.conversations.list'].handle({}, slMissingToken.ctx);
+    const slMissingOut = await sl['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slMissingToken.ctx);
     check(slMissingToken.calls.length === 1,
-      'slack.conversations.list missing-token path performs only the probe');
+      'slack.chat.postMessage missing-token path performs only the probe');
     const missingTokenPost = slMissingToken.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
     check(!missingTokenPost,
-      'slack.conversations.list missing-token path does not issue the Slack API POST');
+      'slack.chat.postMessage missing-token path does not issue the Slack API POST');
     check(slMissingOut && slMissingOut.success === false
       && slMissingOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
       && slMissingOut.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
       && slMissingOut.error === 'RECIPE_DOM_FALLBACK_PENDING',
-      'slack.conversations.list missing-token path returns the dual-field RECIPE_DOM_FALLBACK_PENDING failure');
-    check(slMissingOut && slMissingOut.slug === 'slack.conversations.list'
-      && slMissingOut.method === 'conversations.list'
+      'slack.chat.postMessage missing-token path returns the dual-field RECIPE_DOM_FALLBACK_PENDING failure');
+    check(slMissingOut && slMissingOut.slug === 'slack.chat.postMessage'
+      && slMissingOut.method === 'chat.postMessage'
       && slMissingOut.reason === 'missing-slack-xoxc'
       && slMissingOut.fellBackToDom === true,
-      'slack.conversations.list missing-token fallback carries slug, method, reason, and fellBackToDom marker');
+      'slack.chat.postMessage missing-token fallback carries slug, method, reason, and fellBackToDom marker');
   }
 
   // =========================================================================
@@ -4203,20 +2481,53 @@ const Schema = require(SCHEMA_PATH);
     check(!/chrome\.(scripting|tabs)/.test(ntSrc),
       'notion.js references NO chrome.scripting/chrome.tabs');
 
-    const ntCtx = makeCtx('https://app.notion.com', 31);
-    const ntOut = await nt['notion.getSpaces'].handle({}, ntCtx.ctx);
-    check(ntCtx.calls.length >= 1,
-      'notion.getSpaces.handle calls ctx.executeBoundSpec at least once');
-    const ntPost = ntCtx.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-    check(!!ntPost, 'notion.getSpaces issues a POST spec (/api/v3 is POST-only RPC)');
-    check(ntPost && typeof ntPost.spec.url === 'string' && ntPost.spec.url.indexOf('/api/v3') !== -1,
-      'notion.getSpaces POSTs the same-origin /api/v3 RPC endpoint');
-    check(ntPost && ntPost.spec.origin === 'https://app.notion.com',
-      'notion.getSpaces POST spec is pinned to https://app.notion.com');
-    check(ntOut && ntOut.success === true,
-      'notion.getSpaces.handle returns the executeBoundSpec result');
+    // The reads run inside the page. tests/bound-reads/notion.test.js proves their requests,
+    // account binding and signed-out refusal; this block proves the handler entry points.
+    const ntReads = [
+      ['getSpaces', {}],
+      ['loadPage', { pageId: '55555555-5555-4555-8555-555555555555' }],
+      ['search', { query: 'roadmap' }],
+      ['get_database', { database_id: '99999999-9999-4999-8999-999999999999' }]
+    ];
+    for (const [action, args] of ntReads) {
+      const handler = nt['notion.' + action];
+      const ntCtx = makeCtx('https://app.notion.com', 31);
+      const withoutPage = await handler.handle(args, ntCtx.ctx);
+      check(withoutPage && withoutPage.success === false
+        && withoutPage.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && withoutPage.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
+        && withoutPage.error === 'RECIPE_DOM_FALLBACK_PENDING'
+        && withoutPage.fellBackToDom === true,
+        'notion.' + action + ' fails closed when executeBoundPageRead is unavailable');
+      const pageCalls = [];
+      const pageResult = { success: true, status: 200, data: {} };
+      ntCtx.ctx.executeBoundPageRead = async function(request, tabId) {
+        pageCalls.push({ request: request, tabId: tabId });
+        return pageResult;
+      };
+      check(await handler.handle(args, ntCtx.ctx) === pageResult,
+        'notion.' + action + ' returns the page read result unchanged');
+      check(JSON.stringify(pageCalls) === JSON.stringify([{
+        request: { origin: 'https://app.notion.com', namespace: 'notion', action: action, args: args }, tabId: 31
+      }]), 'notion.' + action + ' delegates once to the selected tab');
+      check(ntCtx.calls.length === 0, 'notion.' + action + ' sends no request from the worker');
+      check(handler.boundRead.requests.length > 0 && handler.boundRead.requests.every(function(rule) {
+        return rule.method === 'POST' && JSON.stringify(rule).indexOf('/api/v3/') !== -1;
+      }), 'notion.' + action + ' declares only same-origin /api/v3 POST reads');
+    }
 
-    const ntCreate = makeCtx('https://app.notion.com', 31);
+    // tests/bound-reads/notion.test.js proves through the router how a write finds its account and
+    // workspace. Here the page read answers with a fixed target.
+    const ntWriteCtx = (options, answer = notionWriteTarget) => {
+      const made = makeCtx('https://app.notion.com', 31, options);
+      made.pageReads = [];
+      made.ctx.executeBoundPageRead = async function(request, tabId) {
+        made.pageReads.push({ request: request, tabId: tabId });
+        return answer(request);
+      };
+      return made;
+    };
+    const ntCreate = ntWriteCtx();
     const ntCreateOut = await nt['notion.create_page'].handle({
       title: 'Created page',
       content: 'Created body',
@@ -4225,13 +2536,11 @@ const Schema = require(SCHEMA_PATH);
     const ntCreateSave = ntCreate.calls.find(function (c) {
       return c.spec && c.spec.url === 'https://app.notion.com/api/v3/saveTransactions';
     });
-    const ntCreateVerify = ntCreate.calls.find(function (c) {
-      return c.spec && c.spec.url === 'https://app.notion.com/api/v3/getRecordValues';
-    });
     const ntCreateBody = parseSpecBody(ntCreateSave && ntCreateSave.spec);
     const ntCreateOps = ntCreateBody.transactions && ntCreateBody.transactions[0]
       ? ntCreateBody.transactions[0].operations
       : [];
+    const ntCreateBlockId = ntCreateOps[0] && ntCreateOps[0].pointer.id;
     const ntCreateTitleOp = ntCreateOps.find(function (op) {
       return op.command === 'set' && JSON.stringify(op.path) === JSON.stringify(['properties', 'title']);
     });
@@ -4241,27 +2550,20 @@ const Schema = require(SCHEMA_PATH);
       && ntCreateSave.spec.headers['x-notion-active-user-header'] === 'user-test'
       && ntCreateSave.spec.headers['x-notion-space-id'] === 'space-test',
       'notion.create_page sends active user and space headers only inside the bound spec');
+    check(ntCreateSave && ntCreateSave.spec.origin === 'https://app.notion.com',
+      'notion.create_page POST spec is pinned to https://app.notion.com');
     check(ntCreateTitleOp && JSON.stringify(ntCreateTitleOp.args) === JSON.stringify([['Created page']]),
       'notion.create_page uses command:set for properties.title with the Notion title array');
-    check(!!ntCreateVerify,
-      'notion.create_page verifies the created page with getRecordValues');
-    check(ntCreateOut && ntCreateOut.success === true && ntCreateOut.data && ntCreateOut.data.pageUrl
-      && ntCreateOut.data.pageUrl.indexOf('https://app.notion.com/') === 0,
+    check(JSON.stringify(ntCreate.pageReads) === JSON.stringify([{}, { table: 'block', id: ntCreateBlockId, spaceId: 'space-test' }]
+      .map(function(args) {
+        return { request: { origin: 'https://app.notion.com', namespace: 'notion', action: 'write_target', args: args }, tabId: 31 };
+      })), 'notion.create_page asks the selected page for its target and then for the created page');
+    check(ntCreate.calls.length === 1, 'notion.create_page sends only the save request from the worker');
+    check(ntCreateOut && ntCreateOut.success === true && ntCreateOut.data
+      && ntCreateOut.data.pageUrl === 'https://app.notion.com/p/' + String(ntCreateBlockId).replace(/-/g, ''),
       'notion.create_page returns a success payload pinned to app.notion.com');
 
-    const ntTextSession = makeCtx('https://app.notion.com', 31, {
-      notionSessionText: '{"11111111-1111-4111-8111-111111111111":{"__version__":3,"notion_user":{"11111111-1111-4111-8111-111111111111":{}},"space":{"22222222-2222-4222-8222-222222222222":{}}'
-    });
-    await nt['notion.create_page'].handle({ title: 'Text session page' }, ntTextSession.ctx);
-    const ntTextSessionSave = ntTextSession.calls.find(function (c) {
-      return c.spec && c.spec.url === 'https://app.notion.com/api/v3/saveTransactions';
-    });
-    check(ntTextSessionSave && ntTextSessionSave.spec.headers
-      && ntTextSessionSave.spec.headers['x-notion-active-user-header'] === '11111111-1111-4111-8111-111111111111'
-      && ntTextSessionSave.spec.headers['x-notion-space-id'] === '22222222-2222-4222-8222-222222222222',
-      'notion.create_page resolves session ids from capped getSpaces text when parsed data is null');
-
-    const ntUpdate = makeCtx('https://app.notion.com', 31);
+    const ntUpdate = ntWriteCtx();
     const ntUpdateOut = await nt['notion.update_page'].handle({
       page_id: 'page-test',
       title: 'Updated page',
@@ -4288,7 +2590,7 @@ const Schema = require(SCHEMA_PATH);
     check(ntUpdateOut && ntUpdateOut.success === true,
       'notion.update_page verifies and returns success');
 
-    const ntDb = makeCtx('https://app.notion.com', 31);
+    const ntDb = ntWriteCtx();
     const ntDbOut = await nt['notion.create_database'].handle({
       parent_page_id: 'page-parent',
       title: 'Created database',
@@ -4310,7 +2612,7 @@ const Schema = require(SCHEMA_PATH);
     check(ntDbOut && ntDbOut.success === true && ntDbOut.data && ntDbOut.data.databaseId,
       'notion.create_database verifies the collection and returns a database id');
 
-    const ntItem = makeCtx('https://app.notion.com', 31);
+    const ntItem = ntWriteCtx();
     const ntItemOut = await nt['notion.create_database_item'].handle({
       database_id: 'database-test',
       title: 'Created row',
@@ -4332,16 +2634,26 @@ const Schema = require(SCHEMA_PATH);
     check(ntItemOut && ntItemOut.success === true && ntItemOut.data && ntItemOut.data.itemId,
       'notion.create_database_item verifies the row and returns an item id');
 
-    const ntNoSession = makeCtx('https://app.notion.com', 31, { notionNoSession: true });
-    const ntNoSessionOut = await nt['notion.create_page'].handle({ title: 'No session' }, ntNoSession.ctx);
-    check(ntNoSessionOut && ntNoSessionOut.success === false
-      && ntNoSessionOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ntNoSessionOut.reason === 'notion-session-unavailable',
-      'notion.create_page returns a typed fallback when session/space resolution fails');
-    check(!ntNoSession.calls.some(function (c) { return c.spec && c.spec.url.indexOf('/api/v3/saveTransactions') !== -1; }),
-      'notion.create_page missing-session path does not call saveTransactions');
+    const ntWriteArgs = {
+      create_page: { title: 'T' },
+      update_page: { page_id: 'page-test', title: 'T' },
+      create_database: { parent_page_id: 'page-parent', title: 'T' },
+      create_database_item: { database_id: 'database-test', title: 'T' }
+    };
+    for (const action of Object.keys(ntWriteArgs)) {
+      const refusal = { success: false, code: 'RECIPE_DOM_FALLBACK_PENDING', reason: 'notion-account-ambiguous' };
+      const ntRefused = ntWriteCtx({}, function() { return refusal; });
+      check(await nt['notion.' + action].handle(ntWriteArgs[action], ntRefused.ctx) === refusal,
+        'notion.' + action + ' returns the refusal of the page read unchanged');
+      check(ntRefused.calls.length === 0, 'notion.' + action + ' sends nothing when its target is unknown');
+      const ntNoPage = makeCtx('https://app.notion.com', 31);
+      const ntNoPageOut = await nt['notion.' + action].handle(ntWriteArgs[action], ntNoPage.ctx);
+      check(ntNoPageOut && ntNoPageOut.success === false && ntNoPageOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && ntNoPageOut.reason === 'notion-page-read-unavailable' && ntNoPage.calls.length === 0,
+        'notion.' + action + ' fails closed when executeBoundPageRead is unavailable');
+    }
 
-    const ntSaveErr = makeCtx('https://app.notion.com', 31, {
+    const ntSaveErr = ntWriteCtx({
       notionSaveStatus: 400,
       notionSaveData: { name: 'ValidationError', message: 'secret-id-redacted-by-handler-test' }
     });
@@ -4564,14 +2876,10 @@ const Schema = require(SCHEMA_PATH);
     const bbReadCases = [
       ['bitbucket.get_commit', { workspace: 'team-test', repo_slug: 'fsb', commit_hash: 'abc123' },
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/commit/abc123'],
-      ['bitbucket.get_file_content', { workspace: 'team-test', repo_slug: 'fsb', path: 'src/index.js', ref: 'main' },
-        'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/src/main/src/index.js'],
       ['bitbucket.get_pipeline', { workspace: 'team-test', repo_slug: 'fsb', pipeline_uuid: 'pipe-uuid' },
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/pipelines/pipe-uuid'],
       ['bitbucket.get_pull_request', { workspace: 'team-test', repo_slug: 'fsb', pull_request_id: 7 },
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/pullrequests/7'],
-      ['bitbucket.get_pull_request_diff', { workspace: 'team-test', repo_slug: 'fsb', pull_request_id: 7 },
-        'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/pullrequests/7/diff'],
       ['bitbucket.get_repository', { workspace: 'team-test', repo_slug: 'fsb' },
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb'],
       ['bitbucket.get_user_profile', {},
@@ -4595,9 +2903,7 @@ const Schema = require(SCHEMA_PATH);
       ['bitbucket.list_workspace_members', { workspace: 'team-test', page: 2, pagelen: 25 },
         'https://bitbucket.org/!api/2.0/workspaces/team-test/members?page=2&pagelen=25'],
       ['bitbucket.list_workspaces', { page: 2, pagelen: 25 },
-        'https://bitbucket.org/!api/2.0/workspaces?page=2&pagelen=25'],
-      ['bitbucket.search_code', { workspace: 'team-test', search_query: 'TODO', page: 2, pagelen: 25 },
-        'https://bitbucket.org/!api/2.0/workspaces/team-test/search/code?search_query=TODO&page=2&pagelen=25']
+        'https://bitbucket.org/!api/2.0/user/workspaces?page=2&pagelen=25']
     ];
     const bbGuardedSlugs = [
       'bitbucket.approve_pull_request',
@@ -4647,6 +2953,175 @@ const Schema = require(SCHEMA_PATH);
       check(out && out.success === true,
         row[0] + ' accepts a logged-in Bitbucket response shape');
     }
+
+    for (const [action, args] of [
+      ['get_file_content', { workspace: 'team-test', repo_slug: 'fsb', path: 'src/index.js', ref: 'main' }],
+      ['get_pull_request_diff', { workspace: 'team-test', repo_slug: 'fsb', pull_request_id: 7 }]
+    ]) {
+      const entry = bb['bitbucket.' + action];
+      const expected = { success: true, data: 'fixture content' };
+      const result = await entry.handle(args, {
+        tabId: 47,
+        async executeBoundPageRead(request, tabId) {
+          check(tabId === 47 && request.origin === 'https://bitbucket.org' && request.namespace === 'bitbucket'
+            && request.action === action && request.args === args,
+            'bitbucket.' + action + ' delegates only the pinned page read on the selected tab');
+          return expected;
+        }
+      });
+      check(entry.tier === 'T1a' && entry.origin === 'https://bitbucket.org' && entry.sideEffectClass === 'read' && result === expected,
+        'bitbucket.' + action + ' preserves the page read result');
+    }
+
+    const bbWs = makeCtx('https://bitbucket.org', 47);
+    const bbWsOut = await bb['bitbucket.list_workspaces'].handle({ page: 2, pagelen: 25 }, bbWs.ctx);
+    const bbWsRow = bbWsOut && bbWsOut.data && Array.isArray(bbWsOut.data.values) && bbWsOut.data.values[0];
+    check(bbWsOut && bbWsOut.success === true
+      && bbWsOut.data.values.length === 1
+      && bbWsRow.slug === 'bbworkspace1'
+      && bbWsRow.uuid === '{470c176d-3574-44ea-bb41-89e8638bcca4}'
+      && bbWsRow.type === 'workspace_base'
+      && bbWsRow.links && bbWsRow.links.self
+      && bbWsRow.links.self.href === 'https://api.bitbucket.org/2.0/workspaces/bbworkspace1'
+      && bbWsRow.administrator === true
+      && bbWsRow.name === ''
+      && !Object.prototype.hasOwnProperty.call(bbWsRow, 'workspace')
+      && bbWsOut.data.page === 1 && bbWsOut.data.pagelen === 25 && bbWsOut.data.size === 1,
+      'bitbucket.list_workspaces flattens workspace_access to the workspace plus administrator and keeps the envelope');
+    const bbWsMixed = makeCtx('https://bitbucket.org', 47, { readData: {
+      page: 1, pagelen: 10, size: 2, next: 'https://bitbucket.org/!api/2.0/user/workspaces?page=2',
+      values: [
+        { administrator: false, type: 'workspace_access', workspace: { slug: 'named', uuid: '{named}', name: 'Named' } },
+        { administrator: true, type: 'workspace_access' }
+      ]
+    } });
+    const bbWsMixedOut = await bb['bitbucket.list_workspaces'].handle({}, bbWsMixed.ctx);
+    check(bbWsMixedOut && bbWsMixedOut.success === true
+      && bbWsMixed.calls[0].spec.url === 'https://bitbucket.org/!api/2.0/user/workspaces'
+      && bbWsMixedOut.data.values.length === 1
+      && bbWsMixedOut.data.values[0].slug === 'named'
+      && bbWsMixedOut.data.values[0].name === 'Named'
+      && bbWsMixedOut.data.values[0].administrator === false
+      && bbWsMixedOut.data.next === 'https://bitbucket.org/!api/2.0/user/workspaces?page=2',
+      'bitbucket.list_workspaces keeps a present name, skips values without a workspace and passes next through');
+    const bbWsNeg = makeCtx('https://bitbucket.org', 47, { readData: { type: 'error', error: { message: 'no auth' } } });
+    const bbWsNegOut = await bb['bitbucket.list_workspaces'].handle({}, bbWsNeg.ctx);
+    check(bbWsNegOut && bbWsNegOut.success === false
+      && bbWsNegOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
+      && bbWsNegOut.reason === 'bitbucket-logged-out-or-shape-mismatch',
+      'bitbucket.list_workspaces rejects a Bitbucket error envelope -> RECIPE_DOM_FALLBACK_PENDING');
+
+    const bbCodeEntry = bb['bitbucket.search_code'];
+    const bbCodeProps = bbCodeEntry && bbCodeEntry.params && bbCodeEntry.params.properties;
+    check(bbCodeEntry && bbCodeEntry.tier === 'T1a' && bbCodeEntry.origin === 'https://bitbucket.org'
+      && bbCodeEntry.sideEffectClass === 'read' && typeof bbCodeEntry.handle === 'function'
+      && JSON.stringify(Object.keys(bbCodeProps).sort())
+        === JSON.stringify(['next_cursor', 'pagelen', 'request_id', 'search_query', 'workspace'])
+      && bbCodeProps.pagelen.type === 'integer' && bbCodeProps.pagelen.minimum === 1 && bbCodeProps.pagelen.maximum === 100
+      && bbCodeProps.request_id.type === 'string' && bbCodeProps.next_cursor.type === 'string'
+      && JSON.stringify(bbCodeEntry.params.required) === JSON.stringify(['workspace', 'search_query']),
+      'bitbucket.search_code stays a T1a read with workspace/search_query/pagelen/request_id/next_cursor params and no page');
+    const bbCodeDescriptor = readJson(path.join(DESCRIPTORS_DIR, 'opentabs__bitbucket__search_code.json'));
+    check(require('util').isDeepStrictEqual(bbCodeDescriptor.params, bbCodeEntry.params)
+      && bbCodeDescriptor.sideEffectClass === 'read',
+      'bitbucket.search_code descriptor params mirror the handler schema (no page) and stay a read');
+
+    const bbCode = makeCtx('https://bitbucket.org', 47);
+    const bbCodeOut = await bbCodeEntry.handle({ workspace: 'team-test', search_query: 'TODO', pagelen: 25 }, bbCode.ctx);
+    const bbCodeSpec = bbCode.calls[0] && bbCode.calls[0].spec;
+    const bbCodeBody = bbCodeSpec && typeof bbCodeSpec.body === 'string' ? JSON.parse(bbCodeSpec.body) : null;
+    check(bbCode.calls.length === 1
+      && bbCodeSpec.method === 'POST'
+      && bbCodeSpec.url === 'https://bitbucket.org/!api/2.0/workspaces/team-test/codesearch'
+      && bbCodeSpec.origin === 'https://bitbucket.org'
+      && bbCodeSpec.authStrategy === 'same-origin-cookie'
+      && bbCodeSpec.headers['Content-Type'] === 'application/json'
+      && bbCodeSpec.headers['Accept'] === 'application/json'
+      && bbCodeSpec.extract === '@'
+      && bbCodeSpec.csrfSource
+      && bbCodeSpec.csrfSource.from === 'cookie'
+      && bbCodeSpec.csrfSource.selector === 'csrftoken'
+      && bbCodeSpec.csrfSource.header === 'X-CSRFToken',
+      'bitbucket.search_code builds one same-origin JSON POST spec to /workspaces/{ws}/codesearch with the cookie CSRF source');
+    check(JSON.stringify(bbCodeBody) === JSON.stringify({ query: { search_term: 'TODO' }, config: { max_results: 25 } })
+      && Number.isInteger(bbCodeBody.config.max_results),
+      'bitbucket.search_code sends query.search_term and an integer config.max_results, nothing else');
+    const bbCodeData = bbCodeOut && bbCodeOut.data;
+    const bbCodeFile = bbCodeData && bbCodeData.matched_files && bbCodeData.matched_files[0];
+    const bbCodeFile2 = bbCodeData && bbCodeData.matched_files && bbCodeData.matched_files[1];
+    check(bbCodeOut && bbCodeOut.success === true
+      && JSON.stringify(Object.keys(bbCodeData).sort())
+        === JSON.stringify(['has_more', 'matched_files', 'next_cursor', 'repositories', 'request_id', 'total_count'])
+      && bbCodeData.request_id === '550e8400-e29b-41d4-a716-446655440000'
+      && bbCodeData.next_cursor === 'eyJlbnRyaWVzIjpbXX0'
+      && bbCodeData.has_more === true
+      && bbCodeData.total_count === 42
+      && JSON.stringify(bbCodeData.repositories)
+        === JSON.stringify([{ url: 'https://bitbucket.org/team-test/fsb', host: 'bitbucket.org', ns: 'team-test', name: 'fsb' }])
+      && bbCodeData.matched_files.length === 2,
+      'bitbucket.search_code maps request_id, next_cursor, has_more, total_count and repositories from the response');
+    check(bbCodeFile
+      && bbCodeFile.path === 'src/index.js' && bbCodeFile.name === 'index.js' && bbCodeFile.language === 'javascript'
+      && bbCodeFile.url === 'https://bitbucket.org/team-test/fsb/src/abc123/src/index.js'
+      && bbCodeFile.repository_id === 'repo-1' && bbCodeFile.version === 'abc123'
+      && bbCodeFile.branch_or_tag_name === 'main' && bbCodeFile.is_default_branch === true
+      && JSON.stringify(bbCodeFile.matched_chunks) === JSON.stringify([{
+        source_code: '// TODO: fixture\n',
+        line_range: { start: 3, end: 3 },
+        matched_line_numbers: [3],
+        matched_ranges: [[3, 3, 7]]
+      }])
+      && bbCodeFile2 && bbCodeFile2.language === null
+      && bbCodeFile2.branch_or_tag_name === null && bbCodeFile2.is_default_branch === null
+      && Array.isArray(bbCodeFile2.matched_chunks) && bbCodeFile2.matched_chunks.length === 0,
+      'bitbucket.search_code maps matched_files with matched_chunks and keeps unknown branch/language fields null');
+
+    const bbCodeNext = makeCtx('https://bitbucket.org', 47);
+    await bbCodeEntry.handle({
+      workspace: 'team-test', search_query: '  TODO  ', pagelen: 250, request_id: 'req-1', next_cursor: 'cur-1'
+    }, bbCodeNext.ctx);
+    const bbCodeNextBody = bbCodeNext.calls[0] && JSON.parse(bbCodeNext.calls[0].spec.body);
+    check(bbCodeNext.calls.length === 1
+      && JSON.stringify(bbCodeNextBody) === JSON.stringify({
+        query: { search_term: 'TODO' },
+        config: { max_results: 100 },
+        request_id: 'req-1',
+        pagination: { next_cursor: 'cur-1' }
+      }),
+      'bitbucket.search_code pages with request_id + pagination.next_cursor and clamps max_results to 100');
+    const bbCodeBare = makeCtx('https://bitbucket.org', 47);
+    await bbCodeEntry.handle({ workspace: 'team-test', search_query: 'x'.repeat(1024) }, bbCodeBare.ctx);
+    const bbCodeBareBody = bbCodeBare.calls[0] && JSON.parse(bbCodeBare.calls[0].spec.body);
+    check(bbCodeBare.calls.length === 1
+      && JSON.stringify(Object.keys(bbCodeBareBody)) === JSON.stringify(['query'])
+      && bbCodeBareBody.query.search_term.length === 1024,
+      'bitbucket.search_code accepts a 1024-char term and omits config when pagelen is not given');
+
+    const bbCodeInvalidArgs = [
+      { workspace: 'team-test', search_query: 'TODO', next_cursor: 'cur-1' },
+      { workspace: 'team-test', search_query: '   ' },
+      { workspace: 'team-test', search_query: 'x'.repeat(1025) }
+    ];
+    for (let i = 0; i < bbCodeInvalidArgs.length; i++) {
+      const bbCodeBad = makeCtx('https://bitbucket.org', 47);
+      const bbCodeBadOut = await bbCodeEntry.handle(bbCodeInvalidArgs[i], bbCodeBad.ctx);
+      check(bbCodeBadOut && bbCodeBadOut.success === false
+        && bbCodeBadOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && bbCodeBadOut.reason === 'bitbucket-search-code-invalid-args'
+        && bbCodeBad.calls.length === 0,
+        'bitbucket.search_code invalid args case ' + i + ' (cursor without request_id / blank / over-1024 term) falls back without a request');
+    }
+    const bbCodeErr = makeCtx('https://bitbucket.org', 47, { readData: { type: 'error', error: { message: 'Not logged in', code: 'unauthorized' } } });
+    const bbCodeErrOut = await bbCodeEntry.handle({ workspace: 'team-test', search_query: 'TODO' }, bbCodeErr.ctx);
+    const bbCodeOld = makeCtx('https://bitbucket.org', 47, { readData: { values: [{ file: { path: 'a.js' } }] } });
+    const bbCodeOldOut = await bbCodeEntry.handle({ workspace: 'team-test', search_query: 'TODO' }, bbCodeOld.ctx);
+    check(bbCodeErrOut && bbCodeErrOut.success === false
+      && bbCodeErrOut.reason === 'bitbucket-logged-out-or-shape-mismatch'
+      && bbCodeOldOut && bbCodeOldOut.success === false
+      && bbCodeOldOut.reason === 'bitbucket-logged-out-or-shape-mismatch',
+      'bitbucket.search_code rejects an error envelope or a body without matched_files');
+    check(bbSrc.indexOf('/search/code') === -1 && bbSrc.indexOf('/codesearch\'') !== -1,
+      'bitbucket.js calls /codesearch instead of the retired /search/code route');
 
     const bbNeg = makeCtx('https://bitbucket.org', 47, { readData: { type: 'error', error: { message: 'no auth' } } });
     const bbNegOut = await bb['bitbucket.get_repository'].handle({ workspace: 'team-test', repo_slug: 'fsb' }, bbNeg.ctx);
@@ -4700,7 +3175,7 @@ const Schema = require(SCHEMA_PATH);
       'circleci.get_current_user accepts a logged-in user object');
 
     const ccPipes = makeCtx('https://app.circleci.com', 48);
-    await cc['circleci.list_pipelines'].handle({
+    const ccPipesOut = await cc['circleci.list_pipelines'].handle({
       project_slug: 'gh/org/repo',
       branch: 'main',
       mine: true,
@@ -4709,8 +3184,30 @@ const Schema = require(SCHEMA_PATH);
     check(ccPipes.calls.length === 1 && ccPipes.calls[0].spec.origin === 'https://app.circleci.com',
       'circleci.list_pipelines pins the spec to app.circleci.com');
     check(ccPipes.calls.length === 1 && ccPipes.calls[0].spec.url ===
-      'https://app.circleci.com/api/v2/project/gh/org/repo/pipeline?branch=main&mine=true&page-token=next-token',
+      'https://app.circleci.com/api/v2/project/gh/org/repo/pipeline/mine?page-token=next-token',
+      'circleci.list_pipelines routes mine to /pipeline/mine with only page-token');
+    check(ccPipesOut && ccPipesOut.success === true
+      && JSON.stringify(ccPipesOut.data.items.map(function (item) { return item.id; })) === JSON.stringify(['pipeline-main'])
+      && ccPipesOut.data.next_page_token === null,
+      'circleci.list_pipelines applies a branch given with mine to the returned items');
+    const ccMineAll = makeCtx('https://app.circleci.com', 48);
+    const ccMineAllOut = await cc['circleci.list_pipelines'].handle({ project_slug: 'gh/org/repo', mine: true }, ccMineAll.ctx);
+    check(ccMineAll.calls.length === 1 && ccMineAll.calls[0].spec.url ===
+      'https://app.circleci.com/api/v2/project/gh/org/repo/pipeline/mine'
+      && ccMineAllOut && ccMineAllOut.success === true && ccMineAllOut.data.items.length === 2,
+      'circleci.list_pipelines with mine and no branch keeps every returned pipeline');
+    const ccBranchPipes = makeCtx('https://app.circleci.com', 48);
+    await cc['circleci.list_pipelines'].handle({
+      project_slug: 'gh/org/repo',
+      branch: 'main',
+      mine: false,
+      page_token: 'next-token'
+    }, ccBranchPipes.ctx);
+    check(ccBranchPipes.calls.length === 1 && ccBranchPipes.calls[0].spec.url ===
+      'https://app.circleci.com/api/v2/project/gh/org/repo/pipeline?branch=main&page-token=next-token',
       'circleci.list_pipelines preserves project_slug path segments and maps page_token to page-token');
+    check(ccSrc.indexOf("['mine'") === -1,
+      'circleci.js never sends a mine query param');
 
     const ccProject = makeCtx('https://app.circleci.com', 48);
     await cc['circleci.get_project'].handle({ project_slug: 'gh/org/repo' }, ccProject.ctx);
@@ -5016,6 +3513,25 @@ const Schema = require(SCHEMA_PATH);
       'retool.get_current_user uses the cookie csrfSource for X-Xsrf-Token');
     check(rtUserOut && rtUserOut.success === true,
       'retool.get_current_user accepts a logged-in user envelope');
+    let tenantRequest;
+    const tenant = await rt['retool.get_current_user'].handle({}, {
+      origin: 'https://sample-team.retool.com',
+      tabId: 51,
+      async executeBoundSpec(spec) {
+        tenantRequest = spec;
+        return { success: true, status: 200, data: rtUserOut.data };
+      }
+    });
+    check(tenant.success && tenantRequest && tenantRequest.origin === 'https://sample-team.retool.com'
+      && tenantRequest.url === 'https://sample-team.retool.com/api/user',
+      'retool.get_current_user binds its request to the authorized cloud tenant');
+    let foreignRequests = 0;
+    const foreign = await rt['retool.get_current_user'].handle({}, {
+      origin: 'https://sample-team.retool.com.invalid',
+      async executeBoundSpec() { foreignRequests++; }
+    });
+    check(foreign.code === 'RECIPE_ORIGIN_MISMATCH' && foreignRequests === 0,
+      'retool.get_current_user rejects unapproved origins before building a request');
 
     const rtApps = makeCtx('https://retool.com', 51);
     const rtAppsOut = await rt['retool.list_apps'].handle({}, rtApps.ctx);
@@ -5196,6 +3712,32 @@ const Schema = require(SCHEMA_PATH);
       && asSearch.calls[0].spec.url.indexOf('completed=false') !== -1
       && asSearch.calls[0].spec.url.indexOf('projects.any=project-a%2Cproject-b') !== -1,
       'asana.search_tasks maps filtered search query params');
+
+    const asUsersPage = [];
+    for (let i = 0; i < 25; i++) { asUsersPage.push({ gid: 'user-' + i, name: 'User ' + i }); }
+    const asWsUsers = makeCtx('https://app.asana.com', 51, { readData: { data: asUsersPage } });
+    const asWsUsersOut = await as['asana.list_users_for_workspace'].handle({ workspace_gid: 'workspace-test', offset: 'next-page' }, asWsUsers.ctx);
+    check(asWsUsers.calls.length === 1
+      && asWsUsers.calls[0].spec.url === 'https://app.asana.com/api/1.0/workspaces/workspace-test/users?opt_fields=name%2Cemail&offset=next-page'
+      && asWsUsers.calls[0].spec.url.indexOf('limit=') === -1,
+      'asana.list_users_for_workspace sends opt_fields and offset but no limit');
+    check(asWsUsersOut && asWsUsersOut.success === true
+      && asWsUsersOut.data.data.length === 20
+      && asWsUsersOut.data.data[0].gid === 'user-0'
+      && asUsersPage.length === 25
+      && asWsUsersOut.data.total === 25 && asWsUsersOut.data.truncated === true && asWsUsersOut.data.next_page === null,
+      'asana.list_users_for_workspace caps the user list at 20 by default and says that it was cut');
+    const asWsUsersCapped = makeCtx('https://app.asana.com', 51, { readData: { data: asUsersPage } });
+    const asWsUsersCappedOut = await as['asana.list_users_for_workspace'].handle({ workspace_gid: 'workspace-test', limit: 3 }, asWsUsersCapped.ctx);
+    check(asWsUsersCappedOut && asWsUsersCappedOut.success === true
+      && JSON.stringify(asWsUsersCappedOut.data.data.map(function (u) { return u.gid; })) === JSON.stringify(['user-0', 'user-1', 'user-2'])
+      && asWsUsersCapped.calls[0].spec.url.indexOf('limit=') === -1,
+      'asana.list_users_for_workspace returns at most limit users');
+    const asWsUsersNeg = makeCtx('https://app.asana.com', 51, { readData: { errors: [{ message: 'not authenticated' }] } });
+    const asWsUsersNegOut = await as['asana.list_users_for_workspace'].handle({ workspace_gid: 'workspace-test' }, asWsUsersNeg.ctx);
+    check(asWsUsersNegOut && asWsUsersNegOut.success === false
+      && asWsUsersNegOut.code === 'RECIPE_DOM_FALLBACK_PENDING',
+      'asana.list_users_for_workspace leaves error fallbacks untouched');
 
     const asNeg = makeCtx('https://app.asana.com', 51, { readData: { errors: [{ message: 'not authenticated' }] } });
     const asNegOut = await as['asana.list_workspaces'].handle({}, asNeg.ctx);
@@ -5561,6 +4103,96 @@ const Schema = require(SCHEMA_PATH);
       && hnCommentsOut.data.comments[0].indent === 1
       && hnCommentsOut.data.comments[0].by === 'bob',
       'hackernews.get_story_comments parses comment rows, total count, and indent');
+
+    // Trimmed from https://news.ycombinator.com/item?id=8863 (fetched 2026-12-01). The
+    // markup and nesting are the page's own: the story row sits inside an outer layout
+    // row, each comment row wraps a nested table, and the author links carry no hnuser
+    // class. Only the comment text is shortened and the comments after the first three
+    // are removed; the subtext still says 71 comments.
+    const HN_ITEM_8863_HTML = [
+    '<html lang="en" op="item"><head><meta name="referrer" content="origin"><meta name="viewport" content="width=device-width, initial-scale=1.0">',
+    '<link rel="icon" href="y18.svg"><link rel="stylesheet" type="text/css" href="news.css?QYdOM7bV8T2xE2v2qj9a"><link rel="canonical" href="https://news.ycombinator.com/item?id=8863">',
+    '<title>My YC app: Dropbox - Throw away your USB drive | Hacker News</title></head><body><center><table id="hnmain" border="0" cellpadding="0" cellspacing="0" width="85%" bgcolor="#f6f6ef">',
+    '<tr><td bgcolor="#ff6600"><table border="0" cellpadding="0" cellspacing="0" width="100%" style="padding:2px">',
+    '<tr><td style="width:18px;padding-right:4px"><a href="https://news.ycombinator.com"><img src="y18.svg" width="18" height="18" style="border:1px white solid; display:block">',
+    '</a></td><td style="line-height:12pt; height:10px;"><span class="pagetop"><b class="hnname"><a href="news">Hacker News</a>',
+    '</b><a href="newest">new</a> | <a href="front">past</a> | <a href="newcomments">comments</a> | <a href="ask">ask</a> | <a href="show">show</a> | <a href="jobs">',
+    'jobs</a> | <a href="submit" rel="nofollow">submit</a></span></td><td style="text-align:right;padding-right:4px;">',
+    '<span class="pagetop"><a href="login?goto=item%3Fid%3D8863">login</a></span></td></tr></table></td></tr>',
+    '<tr style=\'height:10px\'/>',
+    '<tr id="bigbox"><td><table class="fatitem" border="0">',
+    '<tr class="athing submission" id="8863"><td align="right" valign="top" class="title"><span class="rank"></span>',
+    '</td><td valign="top" class="votelinks"><center><a id=\'up_8863\' href=\'vote?id=8863&amp;how=up&amp;goto=item%3Fid%3D8863\'>',
+    '<div class=\'votearrow\' title=\'upvote\'></div></a></center></td><td class="title"><span class="titleline"><a href="http://www.getdropbox.com/u/2/screencast.html">',
+    'My YC app: Dropbox - Throw away your USB drive</a><span class="sitebit comhead"> (<a href="from?site=getdropbox.com">',
+    '<span class="sitestr">getdropbox.com</span></a>)</span></span></td></tr>',
+    '<tr><td colspan="2"></td><td class="subtext"><span class="subline"><span class="score" id="score_8863">104 points</span> by <a href="user?id=dhouston">',
+    'dhouston</a> <span class="age" title="2007-04-04T19:16:40"><a href="item?id=8863">on April 4, 2007</a></span> <span id="unv_8863">',
+    '</span> | <a href="https://hn.algolia.com/?query=My%20YC%20app%3A%20Dropbox%20-%20Throw%20away%20your%20USB%20drive&type=story&dateRange=all&sort=byDate&storyText=false&prefix&page=0" class="hnpast">',
+    'past</a> | <a href="fave?id=8863">favorite</a> | <a href="item?id=8863">71&nbsp;comments</a></span></td></tr>',
+    '<tr><td colspan="2"></td><td><div class="toptext"></div></td></tr></table><br>\n',
+    '<table border="0" class="comment-tree">',
+    '<tr class="athing comtr" id="9224"><td><table border="0">',
+    '<tr><td class="ind" indent="0"><img src="s.gif" height="1" width="0"></td><td valign="top" class="votelinks"><center>',
+    '<a id=\'up_9224\' href=\'vote?id=9224&amp;how=up&amp;goto=item%3Fid%3D8863#9224\'><div class=\'votearrow\' title=\'upvote\'>',
+    '</div></a></center></td><td class="default"><div style="margin-top:2px; margin-bottom:-10px;"><span class="comhead">',
+    '<a href="user?id=BrandonM">BrandonM</a> <span class="age" title="2007-04-05T15:16:54"><a href="item?id=9224">on April 5, 2007</a>',
+    '</span> <span id="unv_9224"></span><span class="navs"> | <a href="#8917" class="clicky" aria-hidden="true">next</a> <a class="togg clicky" id="9224" n="3" href="javascript:void(0)">[\u2013]</a>',
+    '<span class="onstory"></span></span></span></div><br>\n',
+    '<div class="comment"><div class="commtext c00">I have a few qualms with this app:<p>1. For a Linux user, you can already build such a system yourself quite trivially by getting an FTP account, mounting it locally with curlftpfs, and then using SVN or CVS on the mounted filesystem.</div>',
+    '<div class="reply"><p><font size="1"></font></div></div></td></tr></table></td></tr>',
+    '<tr class="athing comtr" id="9272"><td><table border="0">',
+    '<tr><td class="ind" indent="1"><img src="s.gif" height="1" width="40"></td><td valign="top" class="votelinks"><center>',
+    '<a id=\'up_9272\' href=\'vote?id=9272&amp;how=up&amp;goto=item%3Fid%3D8863#9272\'><div class=\'votearrow\' title=\'upvote\'>',
+    '</div></a></center></td><td class="default"><div style="margin-top:2px; margin-bottom:-10px;"><span class="comhead">',
+    '<a href="user?id=dhouston">dhouston</a> <span class="age" title="2007-04-05T16:47:01"><a href="item?id=9272">on April 5, 2007</a>',
+    '</span> <span id="unv_9272"></span><span class="navs"> | <a href="#9224" class="clicky" aria-hidden="true">parent</a> | <a href="#8917" class="clicky" aria-hidden="true">',
+    'next</a> <a class="togg clicky" id="9272" n="2" href="javascript:void(0)">[\u2013]</a><span class="onstory"></span></span></span></div><br>\n',
+    '<div class="comment"><div class="commtext c00">1. re: the first part, many people want something plug and play.<p>3. there are some unannounced viral parts i didn\'t get to show in there :) it\'ll be a freemium model. up to x gb free, tiered plans above that.</div>',
+    '<div class="reply"><p><font size="1"></font></div></div></td></tr></table></td></tr>',
+    '<tr class="athing comtr" id="9479"><td><table border="0">',
+    '<tr><td class="ind" indent="2"><img src="s.gif" height="1" width="80"></td><td valign="top" class="votelinks"><center>',
+    '<a id=\'up_9479\' href=\'vote?id=9479&amp;how=up&amp;goto=item%3Fid%3D8863#9479\'><div class=\'votearrow\' title=\'upvote\'>',
+    '</div></a></center></td><td class="default"><div style="margin-top:2px; margin-bottom:-10px;"><span class="comhead">',
+    '<a href="user?id=BrandonM">BrandonM</a> <span class="age" title="2007-04-06T01:39:04"><a href="item?id=9479">on April 6, 2007</a>',
+    '</span> <span id="unv_9479"></span><span class="navs"> | <a href="#9224" class="clicky" aria-hidden="true">root</a> | <a href="#9272" class="clicky" aria-hidden="true">',
+    'parent</a> | <a href="#8917" class="clicky" aria-hidden="true">next</a> <a class="togg clicky" id="9479" n="1" href="javascript:void(0)">[\u2013]</a>',
+    '<span class="onstory"></span></span></span></div><br>\n',
+    '<div class="comment"><div class="commtext c00">You are correct that this presents a very good, easy-to-install piece of functionality for Windows users.</div>',
+    '<div class="reply"><p><font size="1"></font></div></div></td></tr></table></td></tr></table><br><br>\n',
+    '</td></tr>',
+    '<tr><td><img src="s.gif" height="10" width="0"><table width="100%" cellspacing="0" cellpadding="1">',
+    '<tr><td bgcolor="#ff6600"></td></tr></table><br>\n',
+    '<center><span class="yclinks"><a href="newsguidelines.html">Guidelines</a> | <a href="newsfaq.html">FAQ</a> | <a href="lists">Lists</a> | <a href="https://github.com/HackerNews/API">',
+    'API</a> | <a href="security.html">Security</a> | <a href="https://www.ycombinator.com/legal/">Legal</a> | <a href="https://www.ycombinator.com/apply/">',
+    'Apply to YC</a> | <a href="mailto:hn@ycombinator.com">Contact</a></span><br><br>\n',
+    '<form method="get" action="//hn.algolia.com/">Search: <input type="text" name="q" size="17" autocorrect="off" spellcheck="false" autocapitalize="off" autocomplete="off">',
+    '</form></center></td></tr></table></center></body><script type="text/javascript" src="hn.js?QYdOM7bV8T2xE2v2qj9a"></script></html>'
+    ].join('');
+    const hnNested = makeCtx('https://news.ycombinator.com', 106, { hackernewsText: HN_ITEM_8863_HTML });
+    const hnNestedOut = await hn['hackernews.get_story_comments'].handle({ story_id: 8863 }, hnNested.ctx);
+    const hnNestedComments = hnNestedOut && hnNestedOut.data && hnNestedOut.data.comments;
+    check(hnNested.calls.length === 1
+      && hnNested.calls[0].spec.url === 'https://news.ycombinator.com/item?id=8863'
+      && hnNestedOut && hnNestedOut.success === true
+      && hnNestedOut.data.total === 71
+      && hnNestedOut.data.has_more === false
+      && Array.isArray(hnNestedComments) && hnNestedComments.length === 3,
+      'hackernews.get_story_comments parses a real item page whose story row is nested in an outer layout row');
+    check(Array.isArray(hnNestedComments)
+      && JSON.stringify(hnNestedComments.map(function(c) { return c.id; })) === JSON.stringify([9224, 9272, 9479])
+      && JSON.stringify(hnNestedComments.map(function(c) { return c.by; })) === JSON.stringify(['BrandonM', 'dhouston', 'BrandonM'])
+      && JSON.stringify(hnNestedComments.map(function(c) { return c.indent; })) === JSON.stringify([0, 1, 2])
+      && hnNestedComments[0].time === '2007-04-05T15:16:54'
+      && hnNestedComments[0].text.indexOf('I have a few qualms with this app:<p>') === 0
+      && hnNestedComments[2].text === 'You are correct that this presents a very good, easy-to-install piece of functionality for Windows users.',
+      'hackernews.get_story_comments reads ids, header-link authors, times, text and indents from nested comment rows');
+    const hnTitled = makeCtx('https://news.ycombinator.com', 107, {
+      hackernewsText: hackernewsStoryPageHtml().replace('Example &amp; Story', '10 comments on comment threads')
+    });
+    const hnTitledOut = await hn['hackernews.get_story_comments'].handle({ story_id: 123 }, hnTitled.ctx);
+    check(hnTitledOut && hnTitledOut.success === true && hnTitledOut.data.total === 7,
+      'hackernews.get_story_comments takes the total from the subtext, not a story title that mentions comments');
 
     const hnUser = makeCtx('https://news.ycombinator.com', 104);
     const hnUserOut = await hn['hackernews.get_user'].handle({ username: 'pg' }, hnUser.ctx);
@@ -5948,24 +4580,21 @@ const Schema = require(SCHEMA_PATH);
       && taReviewsOut.data.reviews[0].author === 'Taylor',
       'tripadvisor.get_reviews parses SSR review-list data');
 
-    const taAwards = makeCtx('https://www.tripadvisor.com', 114);
-    const taAwardsOut = await ta['tripadvisor.get_restaurant_awards'].handle({
-      location_id: 123
-    }, taAwards.ctx);
-    const awardsBody = taAwards.calls.length ? parseSpecBody(taAwards.calls[0].spec) : [];
-    check(taAwards.calls.length === 1 && taAwards.calls[0].spec.method === 'POST'
-      && taAwards.calls[0].spec.url === 'https://www.tripadvisor.com/data/graphql/ids',
-      'tripadvisor.get_restaurant_awards posts to the same-origin GraphQL ids endpoint');
-    check(Array.isArray(awardsBody) && awardsBody[0]
-      && awardsBody[0].extensions
-      && awardsBody[0].extensions.preRegisteredQueryId === '496720f897546a4e'
-      && awardsBody[0].variables
-      && awardsBody[0].variables.ids[0] === 123,
-      'tripadvisor.get_restaurant_awards sends the reviewed pre-registered query ID with location ID');
-    check(taAwardsOut && taAwardsOut.success === true
-      && taAwardsOut.data.awards.length === 1
-      && taAwardsOut.data.awards[0].award_name === 'Travelers Choice',
-      'tripadvisor.get_restaurant_awards accepts the public GraphQL award body');
+    // tests/bound-reads/tripadvisor.test.js covers the request, the projection and the refusals.
+    const taAwardsCalls = [];
+    const taAwardsReply = { success: true, status: 200, data: { awards: [] } };
+    const taAwardsOut = await ta['tripadvisor.get_restaurant_awards'].handle({ location_id: 123 }, {
+      origin: 'https://www.tripadvisor.com',
+      tabId: 114,
+      async executeBoundPageRead(request, tabId) {
+        taAwardsCalls.push({ request: request, tabId: tabId });
+        return taAwardsReply;
+      }
+    });
+    check(JSON.stringify(taAwardsCalls) === JSON.stringify([{ request: {
+      origin: 'https://www.tripadvisor.com', namespace: 'tripadvisor', action: 'get_restaurant_awards', args: { location_id: 123 }
+    }, tabId: 114 }]) && taAwardsOut === taAwardsReply,
+      'tripadvisor.get_restaurant_awards reads through the selected Tripadvisor page');
 
     const taBadShape = makeCtx('https://www.tripadvisor.com', 115, {
       tripadvisorText: '<html><body>No SSR bootstrap here</body></html>'
@@ -5980,7 +4609,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // Zillow public same-origin search-state read head -- catalog/handlers/zillow.js
+  // Zillow public search page read head -- catalog/handlers/zillow.js
   // =========================================================================
   const zillowPath = path.join(HANDLERS_DIR, 'zillow.js');
   check(fs.existsSync(zillowPath), 'catalog/handlers/zillow.js exists');
@@ -6003,7 +4632,7 @@ const Schema = require(SCHEMA_PATH);
         && zw[slug].sideEffectClass === 'read'
         && zw[slug].origin === 'https://www.zillow.com'
         && typeof zw[slug].handle === 'function';
-    }), 'Zillow public search-state slugs are tier:T1a READ entries pinned to www.zillow.com');
+    }), 'Zillow public search slugs are tier:T1a READ entries pinned to www.zillow.com');
     check(!zw['zillow.get_current_user'] && !zw['zillow.get_saved_homes']
       && !zw['zillow.search_locations'] && !zw['zillow.search_by_address'],
       'Zillow user-specific and zillowstatic autocomplete rows are not registered in the public read head');
@@ -6017,70 +4646,29 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(zwSrc),
       'zillow.js does NOT console-log a secret-bearing variable');
 
-    const zwSale = makeCtx('https://www.zillow.com', 116);
-    const zwSaleOut = await zw['zillow.search_for_sale'].handle({
-      region_id: 123,
-      region_type: 'city',
-      min_price: 400000,
-      max_beds: 4,
-      home_type: 'single_family',
-      page: 2
-    }, zwSale.ctx);
-    const zwSaleBody = zwSale.calls.length ? parseSpecBody(zwSale.calls[0].spec) : {};
-    check(zwSale.calls.length === 1 && zwSale.calls[0].spec.method === 'PUT'
-      && zwSale.calls[0].spec.url === 'https://www.zillow.com/async-create-search-page-state',
-      'zillow.search_for_sale builds one same-origin PUT spec to async-create-search-page-state');
-    check(zwSale.calls.length === 1 && zwSale.calls[0].spec.origin === 'https://www.zillow.com',
-      'zillow.search_for_sale pins the spec to www.zillow.com');
-    check(zwSaleBody.searchQueryState
-      && zwSaleBody.searchQueryState.regionSelection[0].regionId === 123
-      && zwSaleBody.searchQueryState.regionSelection[0].regionType === 6
-      && zwSaleBody.searchQueryState.pagination.currentPage === 2
-      && zwSaleBody.searchQueryState.filterState.price.min === 400000
-      && zwSaleBody.searchQueryState.filterState.beds.max === 4
-      && zwSaleBody.searchQueryState.filterState.isSingleFamily.value === true,
-      'zillow.search_for_sale maps region, pagination, price, beds, and home type into the search-state body');
-    check(zwSaleOut && zwSaleOut.success === true
-      && zwSaleOut.data.total === 42
-      && zwSaleOut.data.listings.length === 1
-      && zwSaleOut.data.listings[0].address === '123 Main St, Louisville, KY 40202'
-      && zwSaleOut.data.listings[0].is_saved === false,
-      'zillow.search_for_sale parses listing data and does not expose user saved-state');
-
-    const zwRent = makeCtx('https://www.zillow.com', 117);
-    await zw['zillow.search_for_rent'].handle({
-      map_bounds: { west: -86, east: -85, south: 38, north: 39 },
-      min_baths: 2
-    }, zwRent.ctx);
-    const zwRentBody = zwRent.calls.length ? parseSpecBody(zwRent.calls[0].spec) : {};
-    check(zwRent.calls.length === 1
-      && zwRentBody.searchQueryState.filterState.isForRent.value === true
-      && zwRentBody.searchQueryState.filterState.isForSaleByAgent.value === false
-      && zwRentBody.searchQueryState.filterState.baths.min === 2,
-      'zillow.search_for_rent maps rental-only filters into the search-state body');
-
-    const zwMarket = makeCtx('https://www.zillow.com', 118);
-    const zwMarketOut = await zw['zillow.get_market_overview'].handle({
-      region_id: 321,
-      region_type: 'zipcode'
-    }, zwMarket.ctx);
-    check(zwMarket.calls.length === 3
-      && zwMarket.calls.every(function(call) { return call.spec.method === 'PUT' && call.spec.origin === 'https://www.zillow.com'; }),
-      'zillow.get_market_overview makes three same-origin count reads');
-    check(zwMarketOut && zwMarketOut.success === true
-      && zwMarketOut.data.for_sale_total === 42
-      && zwMarketOut.data.for_rent_total === 7
-      && zwMarketOut.data.recently_sold_total === 12,
-      'zillow.get_market_overview parses for-sale, rental, and recently-sold totals');
-
-    const zwBadShape = makeCtx('https://www.zillow.com', 119, { zillowData: { ok: true } });
-    const zwBadShapeOut = await zw['zillow.search_for_sale'].handle({
-      region_id: 123
-    }, zwBadShape.ctx);
-    check(zwBadShapeOut && zwBadShapeOut.success === false
-      && zwBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && zwBadShapeOut.reason === 'zillow-search-shape-mismatch',
-      'zillow.search_for_sale rejects an unexpected search-state body shape');
+    // The reads run inside the page. tests/bound-reads/zillow.test.js proves their requests, their
+    // results without the saved state, and the refusal of a page for another search; this block
+    // proves the handler entry points.
+    for (const slug of zillowSlugs) {
+      const action = slug.slice('zillow.'.length);
+      const args = { region_id: 123 };
+      const zwCtx = makeCtx('https://www.zillow.com', 116);
+      const pageCalls = [];
+      const pageResult = { success: true, status: 200, data: {} };
+      zwCtx.ctx.executeBoundPageRead = async function(request, tabId) {
+        pageCalls.push({ request: request, tabId: tabId });
+        return pageResult;
+      };
+      check(await zw[slug].handle(args, zwCtx.ctx) === pageResult, slug + ' returns the page read result unchanged');
+      check(JSON.stringify(pageCalls) === JSON.stringify([{
+        request: { origin: 'https://www.zillow.com', namespace: 'zillow', action: action, args: args }, tabId: 116
+      }]), slug + ' delegates once to the selected tab');
+      check(zwCtx.calls.length === 0, slug + ' sends no request from the worker');
+      check(zw[slug].boundRead.requests.length === (action === 'get_market_overview' ? 3 : 1)
+        && zw[slug].boundRead.requests.every(function(rule) {
+          return rule.method === 'GET' && rule.origin === 'https://www.zillow.com' && /^\/homes\/[a-z_]+\/$/.test(rule.path);
+        }), slug + ' declares only GET requests for public search pages');
+    }
   }
 
   // =========================================================================
@@ -6246,8 +4834,17 @@ const Schema = require(SCHEMA_PATH);
       'bsky.js references NO chrome.scripting/chrome.tabs');
     check(!/\bfetch\s*\(/.test(bsSrc),
       'bsky.js performs no direct network call');
-    check(!/Authorization|Bearer|localStorage|BSKY_STORAGE|chat\.bsky|atproto-proxy|accessJwt|refreshJwt/.test(bsSrc),
-      'bsky.js does not read Bluesky session state or inject auth/chat/proxy credentials');
+    // Post search needs the session, which only its page function may read. A page function that
+    // sends a request without the page kit stays in this text and fails the check.
+    const { withoutBoundReadParts } = await import('../scripts/verify-origin-classification.mjs');
+    check(!/Authorization|Bearer|localStorage|BSKY_STORAGE|chat\.bsky|atproto-proxy|accessJwt|refreshJwt/.test(withoutBoundReadParts(bsSrc)),
+      'bsky.js reads Bluesky session state only in the declared page function of bsky.search_posts');
+    check(!/chat\.bsky|console\./.test(bsSrc), 'bsky.js neither calls the chat service nor logs');
+    check(bskyReadSlugs.filter(function(slug) { return bs[slug].boundRead; }).join() === 'bsky.search_posts'
+      && bs['bsky.search_posts'].boundRead.requests.every(function(rule) {
+        return rule.method === 'GET' && rule.path === '/xrpc/app.bsky.feed.searchPosts' && rule.credentials === 'omit'
+          && ['https://*.host.bsky.network', 'https://bsky.social', 'https://api.bsky.app'].includes(rule.origin);
+      }), 'bsky.search_posts declares only the searchPosts GET on Bluesky hosts');
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(bsSrc),
       'bsky.js does NOT console-log a secret-bearing variable');
 
@@ -6293,12 +4890,16 @@ const Schema = require(SCHEMA_PATH);
       'bsky.get_author_feed maps actor/feed pagination filters into a public AppView GET');
 
     const bsSearchPosts = makeCtx('https://bsky.app', 123);
+    const bsSearchReads = [];
+    bsSearchPosts.ctx.executeBoundPageRead = async function(request, tabId) {
+      bsSearchReads.push({ request, tabId });
+      return { success: true };
+    };
     await bs['bsky.search_posts'].handle({ q: 'hello world', sort: 'latest', limit: 3 }, bsSearchPosts.ctx);
-    check(bsSearchPosts.calls.length === 1
-      && bsSearchPosts.calls[0].spec.url.indexOf('app.bsky.feed.searchPosts') !== -1
-      && bsSearchPosts.calls[0].spec.url.indexOf('q=hello%20world') !== -1
-      && bsSearchPosts.calls[0].spec.url.indexOf('sort=latest') !== -1,
-      'bsky.search_posts maps query and sort into a public AppView searchPosts GET');
+    check(bsSearchPosts.calls.length === 0 && JSON.stringify(bsSearchReads) === JSON.stringify([{
+      request: { origin: 'https://bsky.app', namespace: 'bsky', action: 'search_posts', args: { q: 'hello world', sort: 'latest', limit: 3 } },
+      tabId: 123
+    }]), 'bsky.search_posts hands its arguments to one declared page read; tests/bound-reads/bsky.test.js covers the request');
 
     const bsBadShape = makeCtx('https://bsky.app', 124, { bskyData: { error: 'AuthMissing' } });
     const bsBadShapeOut = await bs['bsky.get_user_profile'].handle({ actor: 'bsky.app' }, bsBadShape.ctx);
@@ -6536,7 +5137,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // X public same-origin HTML read head -- catalog/handlers/x.js
+  // X public read head -- catalog/handlers/x.js
   // =========================================================================
   const xPath = path.join(HANDLERS_DIR, 'x.js');
   check(fs.existsSync(xPath), 'catalog/handlers/x.js exists');
@@ -6550,7 +5151,7 @@ const Schema = require(SCHEMA_PATH);
         && xh[slug].sideEffectClass === 'read'
         && xh[slug].origin === 'https://x.com'
         && typeof xh[slug].handle === 'function';
-    }), 'X public HTML slugs are tier:T1a READ entries pinned to x.com');
+    }), 'X public slugs are tier:T1a READ entries pinned to x.com');
     check(!xh['x.search_tweets'] && !xh['x.get_home_timeline']
       && !xh['x.get_bookmarks'] && !xh['x.like_tweet'] && !xh['x.create_tweet'],
       'X authenticated timelines/search/bookmarks and mutation-like rows are not registered in the public read head');
@@ -6564,36 +5165,20 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(xSrc),
       'x.js does NOT console-log a secret-bearing variable');
 
-    const xTweet = makeCtx('https://x.com', 120);
-    const xTweetOut = await xh['x.get_tweet'].handle({ tweet_id: '1234567890' }, xTweet.ctx);
-    check(xTweet.calls.length === 1 && xTweet.calls[0].spec.method === 'GET'
-      && xTweet.calls[0].spec.url === 'https://x.com/i/status/1234567890',
-      'x.get_tweet builds one same-origin GET spec to /i/status/{tweet_id}');
-    check(xTweet.calls.length === 1 && xTweet.calls[0].spec.origin === 'https://x.com',
-      'x.get_tweet pins the spec to x.com');
-    check(xTweetOut && xTweetOut.success === true
-      && xTweetOut.data.tweet.id === '1234567890'
-      && xTweetOut.data.tweet.text === 'A public T1 tweet fixture'
-      && xTweetOut.data.tweet.author.screen_name === 'fsb_test',
-      'x.get_tweet parses public tweet metadata from the x.com page');
-
-    const xProfile = makeCtx('https://x.com', 121);
-    const xProfileOut = await xh['x.get_user_profile'].handle({ screen_name: '@fsb_test' }, xProfile.ctx);
-    check(xProfile.calls.length === 1 && xProfile.calls[0].spec.method === 'GET'
-      && xProfile.calls[0].spec.url === 'https://x.com/fsb_test',
-      'x.get_user_profile builds one same-origin GET spec to /{screen_name}');
-    check(xProfileOut && xProfileOut.success === true
-      && xProfileOut.data.user.screen_name === 'fsb_test'
-      && xProfileOut.data.user.name === 'FSB Test'
-      && xProfileOut.data.user.description === 'Public profile fixture for T1 readiness',
-      'x.get_user_profile parses public profile metadata from the x.com page');
-
-    const xBadShape = makeCtx('https://x.com', 122, { xText: '<html><head><title>X</title></head><body></body></html>' });
-    const xBadShapeOut = await xh['x.get_tweet'].handle({ tweet_id: '1234567890' }, xBadShape.ctx);
-    check(xBadShapeOut && xBadShapeOut.success === false
-      && xBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && xBadShapeOut.reason === 'x-public-html-shape-mismatch',
-      'x.get_tweet rejects an unexpected public HTML shape');
+    // tests/bound-reads/x.test.js covers the requests, the results and the refusals.
+    for (const [slug, args] of [['x.get_tweet', { tweet_id: '1234567890' }], ['x.get_user_profile', { screen_name: 'fsb_test' }]]) {
+      const reads = [];
+      const fixture = { success: true, data: { fixture: true } };
+      const out = await xh[slug].handle(args, { origin: 'https://x.com', tabId: 120,
+        async executeBoundPageRead(...call) { reads.push(call); return fixture; } });
+      check(out === fixture && JSON.stringify(reads) === JSON.stringify([[
+        { origin: 'https://x.com', namespace: 'x', action: slug.slice(2), args: args }, 120]]),
+        slug + ' sends one bound page read for x.com and returns its result');
+    }
+    check(JSON.stringify(xh['x.get_tweet'].boundRead.requests) === JSON.stringify([
+      { method: 'GET', origin: 'https://publish.x.com', path: '/oembed', credentials: 'omit' }])
+      && xh['x.get_user_profile'].boundRead.requests.length === 0,
+      'X reads may only send the anonymous oEmbed request');
   }
 
   // =========================================================================
@@ -6743,23 +5328,19 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer|fb_dtsg|lsd)\b/i.test(fbSrc),
       'facebook.js does NOT console-log secret-bearing values');
 
-    const fbCurrent = makeCtx('https://www.facebook.com', 144);
-    const fbCurrentOut = await fb['facebook.get_current_user'].handle({}, fbCurrent.ctx);
-    check(fbCurrent.calls.length === 1
-      && fbCurrent.calls[0].spec.method === 'GET'
-      && fbCurrent.calls[0].spec.url === 'https://www.facebook.com/'
-      && fbCurrent.calls[0].spec.origin === 'https://www.facebook.com'
-      && fbCurrent.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && fbCurrent.calls[0].spec.headers.Accept === 'text/html',
-      'facebook.get_current_user builds one same-origin HTML GET spec to facebook.com/');
-    check(fbCurrentOut && fbCurrentOut.success === true
-      && fbCurrentOut.data.user.id === '123456789'
-      && fbCurrentOut.data.user.name === 'Test User'
-      && fbCurrentOut.data.user.short_name === 'Test',
-      'facebook.get_current_user extracts only current-user identity fields');
-    check(JSON.stringify(fbCurrentOut.data).indexOf('TOKEN_SHOULD_NOT_LEAK') === -1
-      && JSON.stringify(fbCurrentOut.data).indexOf('LSD_SHOULD_NOT_LEAK') === -1,
-      'facebook.get_current_user does not return CSRF-shaped fixture values');
+    const fbCalls = [];
+    const fbFixture = { success: true, data: { user: { id: '123456789', name: 'Test User', short_name: 'Test' } } };
+    const fbCurrentOut = await fb['facebook.get_current_user'].handle({}, {
+      tabId: 144,
+      async executeBoundPageRead(request, tabId) {
+        fbCalls.push({ request, tabId });
+        return fbFixture;
+      }
+    });
+    check(fbCurrentOut === fbFixture && fbCalls.length === 1 && fbCalls[0].tabId === 144
+      && fbCalls[0].request.origin === 'https://www.facebook.com' && fbCalls[0].request.namespace === 'facebook'
+      && fbCalls[0].request.action === 'get_current_user',
+      'facebook.get_current_user delegates to the selected Facebook page');
 
     const fbMarketplace = makeCtx('https://www.facebook.com', 145);
     const fbMarketplaceOut = await fb['facebook.search_marketplace'].handle({ query: 'desk lamp' }, fbMarketplace.ctx);
@@ -6775,15 +5356,6 @@ const Schema = require(SCHEMA_PATH);
       && fbMarketplaceOut.data.listings[0].price === '$80'
       && fbMarketplaceOut.data.listings[0].location === 'Louisville, KY',
       'facebook.search_marketplace parses Marketplace SSR listing fields');
-
-    const fbBadShape = makeCtx('https://www.facebook.com', 146, {
-      facebookText: '<html><head><title>Facebook</title></head><body></body></html>'
-    });
-    const fbBadShapeOut = await fb['facebook.get_current_user'].handle({}, fbBadShape.ctx);
-    check(fbBadShapeOut && fbBadShapeOut.success === false
-      && fbBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && fbBadShapeOut.reason === 'facebook-public-html-shape-mismatch',
-      'facebook.get_current_user fails closed on missing current-user HTML shape');
 
     const fbGuardCalls = [];
     const fbGuardCtx = {
@@ -6806,7 +5378,7 @@ const Schema = require(SCHEMA_PATH);
 	  }
 
   // =========================================================================
-  // Threads conservative same-origin read + guarded mutation head -- catalog/handlers/threads.js
+  // Threads bound page read + guarded mutation head -- catalog/handlers/threads.js
   // =========================================================================
   const threadsPath = path.join(HANDLERS_DIR, 'threads.js');
   check(fs.existsSync(threadsPath), 'catalog/handlers/threads.js exists');
@@ -6817,15 +5389,15 @@ const Schema = require(SCHEMA_PATH);
     check(threads['threads.get_thread']
       && threads['threads.get_thread'].tier === 'T1a'
       && threads['threads.get_thread'].sideEffectClass === 'read'
-      && threads['threads.get_thread'].origin === 'https://www.threads.net'
+      && threads['threads.get_thread'].origin === 'https://www.threads.com'
       && threads['threads.get_thread'].params
       && threads['threads.get_thread'].params.type === 'object'
       && typeof threads['threads.get_thread'].handle === 'function',
-      'threads.get_thread is a T1a READ entry pinned to www.threads.net');
+      'threads.get_thread is a T1a READ entry pinned to www.threads.com');
     check(threads['threads.create_thread']
       && threads['threads.create_thread'].tier === 'T1a'
       && threads['threads.create_thread'].sideEffectClass === 'write'
-      && threads['threads.create_thread'].origin === 'https://www.threads.net'
+      && threads['threads.create_thread'].origin === 'https://www.threads.com'
       && threads['threads.create_thread'].params
       && threads['threads.create_thread'].params.type === 'object'
       && typeof threads['threads.create_thread'].handle === 'function',
@@ -6839,43 +5411,18 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(threadsSrc),
       'threads.js does NOT console-log secret-bearing values');
 
-    const threadsJson = makeCtx('https://www.threads.net', 148);
-    const threadsJsonOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsJson.ctx);
-    check(threadsJson.calls.length === 1
-      && threadsJson.calls[0].spec.method === 'GET'
-      && threadsJson.calls[0].spec.url === 'https://www.threads.net/threads/thread-test'
-      && threadsJson.calls[0].spec.origin === 'https://www.threads.net'
-      && threadsJson.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && threadsJson.calls[0].spec.headers.Accept === 'application/json,text/html',
-      'threads.get_thread builds one same-origin thread GET spec');
-    check(threadsJsonOut && threadsJsonOut.success === true
-      && threadsJsonOut.data.thread.id === 'thread-test'
-      && threadsJsonOut.data.thread.text === 'A public Threads post fixture'
-      && threadsJsonOut.data.thread.author === 'threads_user'
-      && threadsJsonOut.data.thread.replies[0].id === 'reply-test'
-      && threadsJsonOut.data.thread.replies[0].author === 'reply_user',
-      'threads.get_thread normalizes public JSON thread and reply fields');
-
-    const threadsHtml = makeCtx('https://www.threads.net', 149, { threadsText: threadsThreadPageHtml() });
-    const threadsHtmlOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsHtml.ctx);
-    check(threadsHtmlOut && threadsHtmlOut.success === true
-      && threadsHtmlOut.data.thread.id === 'thread-test'
-      && threadsHtmlOut.data.thread.text === 'A public Threads post fixture'
-      && threadsHtmlOut.data.thread.author === 'threads_user',
-      'threads.get_thread parses public HTML metadata when JSON is unavailable');
-
-    const threadsBadShape = makeCtx('https://www.threads.net', 150, {
-      threadsText: '<html><head><title>Threads</title></head><body></body></html>'
-    });
-    const threadsBadShapeOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsBadShape.ctx);
-    check(threadsBadShapeOut && threadsBadShapeOut.success === false
-      && threadsBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && threadsBadShapeOut.reason === 'threads-shape-mismatch',
-      'threads.get_thread fails closed on missing public thread shape');
+    const threadsView = makeCtx('https://www.threads.com', 148);
+    const threadsPageReads = [];
+    const threadsRead = { success: true, data: { thread: { id: '1' } } };
+    threadsView.ctx.executeBoundPageRead = async function() { threadsPageReads.push([].slice.call(arguments)); return threadsRead; };
+    const threadsOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsView.ctx);
+    check(threadsOut === threadsRead && threadsView.calls.length === 0 && JSON.stringify(threadsPageReads) === JSON.stringify([[
+      { origin: 'https://www.threads.com', namespace: 'threads', action: 'get_thread', args: { thread_id: 'thread-test' } }, threadsView.ctx.tabId]]),
+      'Threads reads a post only through the bound page read');
 
     const threadsGuardCalls = [];
     const threadsGuardCtx = {
-      origin: 'https://www.threads.net',
+      origin: 'https://www.threads.com',
       tabId: 151,
       async executeBoundSpec() { threadsGuardCalls.push('spec'); },
       async executeBoundPageRead() { threadsGuardCalls.push('page'); }
@@ -6891,7 +5438,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // Stack Overflow public same-origin HTML read head -- catalog/handlers/stackoverflow.js
+  // Stack Overflow public read head -- catalog/handlers/stackoverflow.js
   // =========================================================================
   const stackoverflowPath = path.join(HANDLERS_DIR, 'stackoverflow.js');
   check(fs.existsSync(stackoverflowPath), 'catalog/handlers/stackoverflow.js exists');
@@ -6917,7 +5464,7 @@ const Schema = require(SCHEMA_PATH);
         && so[slug].params
         && so[slug].params.type === 'object'
         && typeof so[slug].handle === 'function';
-    }), 'Stack Overflow public HTML slugs are tier:T1a READ entries pinned to stackoverflow.com');
+    }), 'Stack Overflow public reads are tier:T1a entries pinned to stackoverflow.com');
     check(!so['stackoverflow.get_my_profile'] && !so['stackoverflow.get_user']
       && !so['stackoverflow.search_users'] && !so['stackoverflow.get_answer_comments']
       && !so['stackoverflow.get_question_comments'] && !so['stackoverflow.get_user_answers']
@@ -6931,12 +5478,20 @@ const Schema = require(SCHEMA_PATH);
     check(!/\bfetch\s*\(|XMLHttpRequest/.test(soSrc),
       'stackoverflow.js performs no direct network call');
     check(!/api\.stackexchange\.com|Authorization|Bearer|getPageGlobal|localStorage|sessionStorage/.test(soSrc),
-      'stackoverflow.js stays on stackoverflow.com public HTML and does not read storage or bearer credentials');
+      'stackoverflow.js delegates its public reads without accessing credentials or storage');
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(soSrc),
       'stackoverflow.js does NOT console-log a secret-bearing variable');
 
+    function runQuestionFixture(slug, args, fixture) {
+      const handler = so[slug];
+      return handler.handle(args, { ...fixture.ctx, async executeBoundSpec(spec, tabId) {
+        const result = await fixture.ctx.executeBoundSpec(spec, tabId);
+        return handler.htmlContract.decode(result, args);
+      } });
+    }
+
     const soQuestion = makeCtx('https://stackoverflow.com', 134);
-    const soQuestionOut = await so['stackoverflow.get_question'].handle({ question_id: 11227809 }, soQuestion.ctx);
+    const soQuestionOut = await runQuestionFixture('stackoverflow.get_question', { question_id: 11227809 }, soQuestion);
     check(soQuestion.calls.length === 1 && soQuestion.calls[0].spec.method === 'GET'
       && soQuestion.calls[0].spec.url === 'https://stackoverflow.com/questions/11227809',
       'stackoverflow.get_question builds one same-origin GET spec to /questions/{question_id}');
@@ -6944,6 +5499,9 @@ const Schema = require(SCHEMA_PATH);
       && soQuestion.calls[0].spec.origin === 'https://stackoverflow.com'
       && soQuestion.calls[0].spec.headers.Accept === 'text/html',
       'stackoverflow.get_question pins the spec to stackoverflow.com public HTML');
+    check(soQuestion.calls.length === 1
+      && soQuestion.calls[0].spec.followRedirects === true && soQuestion.calls[0].spec.credentials === 'omit',
+      'stackoverflow.get_question follows the public canonical redirect without account credentials');
     check(soQuestionOut && soQuestionOut.success === true
       && soQuestionOut.data.question.question_id === 11227809
       && soQuestionOut.data.question.title === 'Why is branch prediction faster?'
@@ -6952,10 +5510,11 @@ const Schema = require(SCHEMA_PATH);
       'stackoverflow.get_question parses public question metadata and tags');
 
     const soAnswers = makeCtx('https://stackoverflow.com', 135);
-    const soAnswersOut = await so['stackoverflow.get_question_answers'].handle({ question_id: 11227809, sort: 'votes' }, soAnswers.ctx);
+    const soAnswersOut = await runQuestionFixture('stackoverflow.get_question_answers',
+      { question_id: 11227809, sort: 'votes' }, soAnswers);
     check(soAnswers.calls.length === 1 && soAnswers.calls[0].spec.url ===
-      'https://stackoverflow.com/questions/11227809?answertab=votes',
-      'stackoverflow.get_question_answers targets /questions/{question_id}?answertab=votes');
+      'https://stackoverflow.com/questions/11227809?answertab=scoredesc',
+      'stackoverflow.get_question_answers binds the website sort parameter for highest score');
     check(soAnswersOut && soAnswersOut.success === true
       && soAnswersOut.data.answers.length === 2
       && soAnswersOut.data.answers[0].answer_id === 11227902
@@ -6966,6 +5525,8 @@ const Schema = require(SCHEMA_PATH);
     const soAnswerOut = await so['stackoverflow.get_answer'].handle({ answer_id: 11227902 }, soAnswer.ctx);
     check(soAnswer.calls.length === 1 && soAnswer.calls[0].spec.url === 'https://stackoverflow.com/a/11227902',
       'stackoverflow.get_answer targets /a/{answer_id}');
+    check(soAnswer.calls.length === 1 && soAnswer.calls[0].spec.followRedirects === true,
+      'stackoverflow.get_answer opts in to following the same-origin /a/{answer_id} share-link redirect');
     check(soAnswerOut && soAnswerOut.success === true
       && soAnswerOut.data.answer.answer_id === 11227902
       && soAnswerOut.data.answer.body.indexOf('Accepted answer body') !== -1,
@@ -6985,29 +5546,24 @@ const Schema = require(SCHEMA_PATH);
       && soListOut.data.questions[0].title === 'Example question one',
       'stackoverflow.list_questions parses public question summary cards');
 
-    const soSearch = makeCtx('https://stackoverflow.com', 138);
-    const soSearchOut = await so['stackoverflow.search_questions'].handle({
-      q: 'react hooks',
-      tagged: 'javascript',
-      accepted: true
-    }, soSearch.ctx);
-    const soSearchUrl = soSearch.calls.length ? new URL(soSearch.calls[0].spec.url) : null;
-    check(soSearchUrl
-      && soSearchUrl.origin + soSearchUrl.pathname === 'https://stackoverflow.com/search'
-      && soSearchUrl.searchParams.get('q').indexOf('[javascript]') !== -1
-      && soSearchUrl.searchParams.get('q').indexOf('hasaccepted:yes') !== -1
-      && soSearchUrl.searchParams.get('q').indexOf('react hooks') !== -1,
-      'stackoverflow.search_questions maps query filters into Stack Overflow advanced search syntax');
-    check(soSearchOut && soSearchOut.success === true
-      && soSearchOut.data.questions.length > 0,
-      'stackoverflow.search_questions parses public search result cards');
-
-    const soSimilar = makeCtx('https://stackoverflow.com', 139);
-    await so['stackoverflow.get_similar_questions'].handle({ title: 'branch prediction', tagged: 'c++' }, soSimilar.ctx);
-    const soSimilarUrl = soSimilar.calls.length ? new URL(soSimilar.calls[0].spec.url) : null;
-    check(soSimilarUrl && soSimilarUrl.searchParams.get('q').indexOf('branch prediction') !== -1
-      && soSimilarUrl.searchParams.get('q').indexOf('[c++]') !== -1,
-      'stackoverflow.get_similar_questions uses public search with title and tag filters');
+    for (const [action, args] of [
+      ['search_questions', { q: 'react hooks', tagged: 'javascript', accepted: true }],
+      ['get_similar_questions', { title: 'branch prediction', tagged: 'c++' }]
+    ]) {
+      const requests = [];
+      const origin = 'https://stackoverflow.com';
+      const result = await so['stackoverflow.' + action].handle(args, {
+        tabId: 138,
+        async executeBoundPageRead(request, tabId) {
+          requests.push({ request, tabId });
+          return { success: true };
+        }
+      });
+      check(requests.length === 1 && requests[0].request.origin === origin
+        && requests[0].request.namespace === 'stackoverflow' && requests[0].request.action === action
+        && requests[0].request.args === args && requests[0].tabId === 138 && result.success,
+        'stackoverflow.' + action + ' calls the reviewed public search on the selected tab');
+    }
 
     const soUnanswered = makeCtx('https://stackoverflow.com', 140);
     await so['stackoverflow.list_unanswered_questions'].handle({ tagged: 'javascript', sort: 'votes' }, soUnanswered.ctx);
@@ -7037,7 +5593,7 @@ const Schema = require(SCHEMA_PATH);
     const soBadShape = makeCtx('https://stackoverflow.com', 143, {
       stackoverflowText: '<html><head><title>Human verification - Stack Overflow</title></head><body></body></html>'
     });
-    const soBadShapeOut = await so['stackoverflow.get_question'].handle({ question_id: 11227809 }, soBadShape.ctx);
+    const soBadShapeOut = await runQuestionFixture('stackoverflow.get_question', { question_id: 11227809 }, soBadShape);
     check(soBadShapeOut && soBadShapeOut.success === false
       && soBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
       && soBadShapeOut.reason === 'stackoverflow-human-verification',
@@ -7126,15 +5682,20 @@ const Schema = require(SCHEMA_PATH);
       && cfWorkers.calls[1].spec.url === 'https://dash.cloudflare.com/api/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts',
       'cloudflare.list_workers derives account ID from the active dashboard URL');
 
-    const cfGraphql = makeCtx('https://dash.cloudflare.com', 125, { url: cfAccountUrl });
-    await cf['cloudflare.graphql_query'].handle({ query: '{ viewer { zones { name } } }' }, cfGraphql.ctx);
-    const cfGraphqlBody = cfGraphql.calls.length > 1 ? parseSpecBody(cfGraphql.calls[1].spec) : {};
-    check(cfGraphql.calls.length === 2
-      && cfGraphql.calls[1].spec.method === 'POST'
-      && cfGraphql.calls[1].spec.url === 'https://dash.cloudflare.com/api/v4/graphql'
-      && cfGraphql.calls[1].spec.origin === 'https://dash.cloudflare.com'
-      && cfGraphqlBody.query === '{ viewer { zones { name } } }',
-      'cloudflare.graphql_query posts a read query to the same-origin dashboard GraphQL endpoint');
+    // tests/bound-reads/cloudflare.test.js checks the requests that these two reads send.
+    for (const [action, args] of [['graphql_query', { query: '{ viewer { zones { name } } }' }],
+      ['list_firewall_rules', { zone_id: '0123456789abcdef0123456789abcdef' }]]) {
+      const cfBound = makeCtx('https://dash.cloudflare.com', 125, { url: cfAccountUrl });
+      const cfBoundReads = [];
+      const cfBoundResult = { success: false, code: 'RECIPE_LOGGED_OUT' };
+      const cfBoundOut = await cf['cloudflare.' + action].handle(args, { ...cfBound.ctx, executeBoundPageRead: async function(request, tabId) {
+        cfBoundReads.push({ request, tabId });
+        return cfBoundResult;
+      } });
+      check(cfBoundOut === cfBoundResult && cfBound.calls.length === 0 && JSON.stringify(cfBoundReads) === JSON.stringify([{
+        request: { origin: 'https://dash.cloudflare.com', namespace: 'cloudflare', action, args }, tabId: 125 }]),
+      'cloudflare.' + action + ' runs once in the selected page and returns its result unchanged');
+    }
 
     const cfMissingAccount = makeCtx('https://dash.cloudflare.com', 126, {
       url: 'https://dash.cloudflare.com/'
@@ -7158,10 +5719,8 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // Phase 40 (DEPTH-01) -- Slack EXTEND -- catalog/handlers/slack.js
-  // (3 new READ T1a slugs via callSlackMethod; token in BODY never logged).
-  // Scaffolded in 40-01 so 40-03 edits ONLY catalog/handlers/slack.js. RED until
-  // the new slugs land.
+  // Slack reads, the envelope guard of the active write, and the guarded writes --
+  // catalog/handlers/slack.js
   // =========================================================================
   if (fs.existsSync(slackPath)) {
     const sl40 = require(slackPath);
@@ -7184,71 +5743,23 @@ const Schema = require(SCHEMA_PATH);
       && sl40['slack.get_channel_info'].params.required.indexOf('channel') !== -1,
       'slack.get_channel_info exposes a params schema requiring channel');
 
-    // Token-in-body discipline still holds for the new slugs (no console name).
+    // No console call names a token.
     check(!/console\.\w+\([^)]*\b(xoxc|xoxd|token)\b/i.test(sl40Src),
       'slack.js does NOT console-log an xoxc/xoxd/token-bearing variable (extends safe)');
 
-    // list_channels: scrape xoxc, POST same-origin /api with the token in the BODY.
-    // Guarded by slug presence so the suite REDs cleanly pre-40-03 (no FATAL crash
-    // from invoking an undefined handle).
-    if (sl40['slack.list_channels'] && typeof sl40['slack.list_channels'].handle === 'function') {
-      const sl40Read = makeCtx('https://app.slack.com', 42);
-      const sl40Out = await sl40['slack.list_channels'].handle({}, sl40Read.ctx);
-      const sl40Post = sl40Read.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-      check(!!sl40Post, 'slack.list_channels issues a POST spec (Slack web API is POST)');
-      check(sl40Post && sl40Post.spec.origin === 'https://app.slack.com',
-        'slack.list_channels POST spec is pinned to https://app.slack.com');
-      var sl40Body = '';
-      if (sl40Post && sl40Post.spec) {
-        sl40Body = (typeof sl40Post.spec.body === 'string') ? sl40Post.spec.body : JSON.stringify(sl40Post.spec.body || {});
-      }
-      check(sl40Body.indexOf('xoxc') !== -1 || sl40Body.indexOf('token') !== -1,
-        'slack.list_channels places the xoxc token in the request BODY (not a header)');
-      var sl40Headers = JSON.stringify((sl40Post && sl40Post.spec && sl40Post.spec.headers) || {});
-      check(sl40Headers.indexOf('xoxc') === -1,
-        'slack.list_channels does NOT place xoxc in a request header (body-only)');
-      check(sl40Out && sl40Out.success === true,
-        'slack.list_channels.handle returns the executeBoundSpec result');
-
-      // NEGATIVE (IN-01 + WR-01): the xoxc probe still succeeds (a token is scraped),
-      // but the web-API POST returns Slack's HTTP-200 auth-failure envelope
-      // { ok:false } (a logged-out / stale-token response). guardSlackShape must
-      // convert that masquerading "success" into the dual-field
-      // RECIPE_DOM_FALLBACK_PENDING so DOM serves -- proving the WR-01 guard fires.
-      const sl40Neg = makeCtx('https://app.slack.com', 42, { readData: { ok: false, error: 'not_authed' } });
-      const sl40NegOut = await sl40['slack.list_channels'].handle({}, sl40Neg.ctx);
-      const sl40NegPost = sl40Neg.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-      check(!!sl40NegPost,
-        'slack.list_channels still issues the POST (the guard runs on its result, not before)');
-      check(sl40NegOut && sl40NegOut.success === false
-        && sl40NegOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && sl40NegOut.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
-        && sl40NegOut.error === 'RECIPE_DOM_FALLBACK_PENDING'
-        && sl40NegOut.fellBackToDom === true,
-        'slack.list_channels rejects an { ok:false } logged-out 200 -> RECIPE_DOM_FALLBACK_PENDING');
-    } else {
-      check(false, 'slack.list_channels.handle is invocable (Phase 40-03 -- behavioral checks pending)');
-    }
-
-    // The WRITE op carries the SAME envelope guard: Slack answers a stale/missing
-    // token chat.postMessage with HTTP-200 { ok:false } -- without guardSlackShape
-    // that masquerades as a successful send even though nothing was posted.
-    if (sl40['slack.chat.postMessage'] && typeof sl40['slack.chat.postMessage'].handle === 'function') {
-      const slPostOk = makeCtx('https://app.slack.com', 42);
-      const slPostOkOut = await sl40['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slPostOk.ctx);
-      check(slPostOkOut && slPostOkOut.success === true,
-        'slack.chat.postMessage still returns the executeBoundSpec result on an ok envelope');
-
-      const slPostNeg = makeCtx('https://app.slack.com', 42, { readData: { ok: false, error: 'not_authed' } });
-      const slPostNegOut = await sl40['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slPostNeg.ctx);
-      check(slPostNegOut && slPostNegOut.success === false
-        && slPostNegOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && slPostNegOut.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
-        && slPostNegOut.fellBackToDom === true,
-        'slack.chat.postMessage rejects an { ok:false } HTTP-200 envelope -> RECIPE_DOM_FALLBACK_PENDING (never reports a failed send as success)');
-    } else {
-      check(false, 'slack.chat.postMessage.handle is invocable (guardSlackShape write coverage)');
-    }
+    // tests/bound-reads/slack.test.js covers the requests, the token and the error envelope of
+    // the reads. Here each one must hand over to the page read and send nothing itself.
+    const slListCalls = [];
+    const slListOut = await sl40['slack.list_channels'].handle({ limit: 2 }, {
+      origin: 'https://app.slack.com',
+      tabId: 42,
+      async executeBoundSpec() { slListCalls.push('spec'); },
+      async executeBoundPageRead(request, tabId) { slListCalls.push([request, tabId]); return { success: true, status: 200, data: {} }; }
+    });
+    check(JSON.stringify(slListCalls) === JSON.stringify([[{
+      origin: 'https://app.slack.com', namespace: 'slack', action: 'list_channels', args: { limit: 2 }
+    }, 42]]) && slListOut && slListOut.success === true,
+      'slack.list_channels makes one bound page read and no worker request');
 
     const slackReadSlugs = [
       'slack.conversations.list',
@@ -7281,27 +5792,15 @@ const Schema = require(SCHEMA_PATH);
       return sl40[slug] && sl40[slug].tier === 'T1a'
         && sl40[slug].origin === 'https://app.slack.com'
         && sl40[slug].sideEffectClass === 'read'
+        && sl40[slug].boundRead.requests.every(function (rule) { return rule.origin === 'https://app.slack.com'; })
         && typeof sl40[slug].handle === 'function';
-    }), 'Slack read descriptors are T1a reads pinned to app.slack.com');
+    }), 'Slack read descriptors are T1a page reads pinned to app.slack.com');
     check(slackGuardedSlugs.every(function(slug) {
       return sl40[slug] && sl40[slug].tier === 'T1a'
         && sl40[slug].origin === 'https://app.slack.com'
         && sl40[slug].sideEffectClass !== 'read'
         && typeof sl40[slug].handle === 'function';
     }), 'Slack mutation descriptors are registered as guarded non-read handlers');
-
-    const slReadMessages = makeCtx('https://app.slack.com', 43);
-    const slReadMessagesOut = await sl40['slack.read_messages'].handle({ channel: 'C123', limit: 2 }, slReadMessages.ctx);
-    const slReadMessagesPost = slReadMessages.calls.find(function(c) {
-      return c.spec && c.spec.method === 'POST' && c.spec.url === 'https://app.slack.com/api/conversations.history';
-    });
-    check(!!slReadMessagesPost
-      && slReadMessagesPost.spec.origin === 'https://app.slack.com'
-      && String(slReadMessagesPost.spec.body || '').indexOf('channel=C123') !== -1
-      && String(slReadMessagesPost.spec.body || '').indexOf('limit=2') !== -1,
-      'slack.read_messages builds a pinned conversations.history POST with explicit channel and limit');
-    check(slReadMessagesOut && slReadMessagesOut.success === true,
-      'slack.read_messages accepts the logged-in Slack API envelope');
 
     const slGuardCalls = [];
     const slGuardOut = await sl40['slack.add_reaction'].handle({
@@ -7354,36 +5853,6 @@ const Schema = require(SCHEMA_PATH);
 
     check(nt40Src.indexOf('api.notion.com') === -1,
       'notion.js references NO separate-origin api.notion.com (extends safe)');
-
-    // search: a single same-origin POST to /api/v3 pinned to app.notion.com.
-    // Guarded by slug presence so the suite REDs cleanly pre-40-04 (no FATAL crash).
-    if (nt40['notion.search'] && typeof nt40['notion.search'].handle === 'function') {
-      const nt40Ctx = makeCtx('https://app.notion.com', 43);
-      const nt40Out = await nt40['notion.search'].handle({ query: 'roadmap' }, nt40Ctx.ctx);
-      const nt40Post = nt40Ctx.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-      check(!!nt40Post, 'notion.search issues a POST spec (/api/v3 is POST-only RPC)');
-      check(nt40Post && typeof nt40Post.spec.url === 'string' && nt40Post.spec.url.indexOf('/api/v3') !== -1,
-        'notion.search POSTs the same-origin /api/v3 RPC endpoint');
-      check(nt40Post && nt40Post.spec.origin === 'https://app.notion.com',
-        'notion.search POST spec is pinned to https://app.notion.com');
-      check(nt40Out && nt40Out.success === true,
-        'notion.search.handle returns the executeBoundSpec result');
-
-      // NEGATIVE (IN-01): a logged-out app.notion.com /api/v3 RPC answers 200 with a
-      // sign-in/redirect body that parses to null (not the expected recordMap/results
-      // object) -> guardRpcShape must reject it with the dual-field
-      // RECIPE_DOM_FALLBACK_PENDING (NOT success), proving the wrong-shape branch fires.
-      const nt40Neg = makeCtx('https://app.notion.com', 43, { readData: null });
-      const nt40NegOut = await nt40['notion.search'].handle({ query: 'roadmap' }, nt40Neg.ctx);
-      check(nt40NegOut && nt40NegOut.success === false
-        && nt40NegOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && nt40NegOut.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
-        && nt40NegOut.error === 'RECIPE_DOM_FALLBACK_PENDING'
-        && nt40NegOut.fellBackToDom === true,
-        'notion.search rejects a null logged-out RPC body -> RECIPE_DOM_FALLBACK_PENDING');
-    } else {
-      check(false, 'notion.search.handle is invocable (Phase 40-04 -- behavioral checks pending)');
-    }
   }
 
   // =========================================================================
@@ -7410,13 +5879,13 @@ const Schema = require(SCHEMA_PATH);
 
     check(tw['twilio.get_current_user'] && tw['twilio.get_current_user'].tier === 'T1a'
       && tw['twilio.get_current_user'].sideEffectClass === 'read'
-      && tw['twilio.get_current_user'].origin === 'https://www.twilio.com'
+      && tw['twilio.get_current_user'].origin === 'https://console.twilio.com'
       && typeof tw['twilio.get_current_user'].handle === 'function',
-      'twilio.get_current_user is a tier:T1a READ entry pinned to www.twilio.com');
+      'twilio.get_current_user is a tier:T1a READ entry pinned to console.twilio.com');
     check(twilioGuardedSlugs.every(function(slug) {
       return tw[slug] && tw[slug].tier === 'T1a'
         && (tw[slug].sideEffectClass === 'write' || tw[slug].sideEffectClass === 'destructive')
-        && tw[slug].origin === 'https://www.twilio.com'
+        && tw[slug].origin === 'https://console.twilio.com'
         && tw[slug].params
         && typeof tw[slug].handle === 'function';
     }), 'Twilio write/destructive descriptors are registered as guarded T1a entries');
@@ -7432,28 +5901,17 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(authToken|token|cookie|authorization|basic)\b/i.test(twSrc),
       'twilio.js does NOT console-log a secret-bearing variable');
 
-    const twUser = makeCtx('https://www.twilio.com', 130);
+    const twUser = makeCtx('https://console.twilio.com', 130);
+    const twPageCalls = [];
+    const twPageResult = { success: true, status: 200, data: { account: {} } };
+    twUser.ctx.executeBoundPageRead = async function(request, tabId) { twPageCalls.push([request, tabId]); return twPageResult; };
     const twUserOut = await tw['twilio.get_current_user'].handle({}, twUser.ctx);
-    check(twUser.calls.length === 1 && twUser.calls[0].spec.method === 'GET'
-      && twUser.calls[0].spec.url === 'https://www.twilio.com/console/api/v2/projects/info',
-      'twilio.get_current_user builds one source-proven project-info GET spec');
-    check(twUser.calls.length === 1
-      && twUser.calls[0].spec.origin === 'https://www.twilio.com'
-      && twUser.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'twilio.get_current_user pins execution to www.twilio.com');
-    check(twUserOut && twUserOut.success === true
-      && twUserOut.data.accountSid === 'ACtwiliofixture0000000000000000000000'
-      && JSON.stringify(twUserOut).indexOf('SECRET_AUTH_TOKEN_SHOULD_NOT_LEAK') === -1,
-      'twilio.get_current_user sanitizes project info and does not return authToken');
+    check(tw['twilio.get_current_user'].executionAvailable !== false && twUser.calls.length === 0 && twUserOut === twPageResult
+      && JSON.stringify(twPageCalls) === JSON.stringify([[
+        { origin: 'https://console.twilio.com', namespace: 'twilio', action: 'get_current_user', args: {} }, 130]]),
+      'twilio.get_current_user leaves the read to its page-bound contract');
 
-    const twBadShape = makeCtx('https://www.twilio.com', 131, { twilioProjectInfoData: { authToken: 'SECRET_ONLY' } });
-    const twBadShapeOut = await tw['twilio.get_current_user'].handle({}, twBadShape.ctx);
-    check(twBadShapeOut && twBadShapeOut.success === false
-      && twBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && twBadShapeOut.reason === 'twilio-project-info-shape-mismatch',
-      'twilio.get_current_user rejects project-info bodies without an account SID');
-
-    const twWrite = makeCtx('https://www.twilio.com', 132);
+    const twWrite = makeCtx('https://console.twilio.com', 132);
     const twWriteOut = await tw['twilio.send_message'].handle({ to: '+15551234567', from: '+15557654321', body: 'hello' }, twWrite.ctx);
     check(twWrite.calls.length === 0
       && twWriteOut && twWriteOut.success === false
@@ -7463,7 +5921,7 @@ const Schema = require(SCHEMA_PATH);
       && twWriteOut.fellBackToDom === true,
       'twilio.send_message is guarded fail-closed and does not call executeBoundSpec');
 
-    const twDelete = makeCtx('https://www.twilio.com', 133);
+    const twDelete = makeCtx('https://console.twilio.com', 133);
     const twDeleteOut = await tw['twilio.delete_message'].handle({ sid: 'SMfixture' }, twDelete.ctx);
     check(twDelete.calls.length === 0
       && twDeleteOut && twDeleteOut.success === false
@@ -7798,54 +6256,21 @@ const Schema = require(SCHEMA_PATH);
       && abnbPageOut.data.result_count === 1,
       'airbnb.get_search_results routes through the fixed origin-pinned page-read primitive');
 
-    const abnbThreadCalls = [];
+    // tests/bound-reads/airbnb.test.js covers the inbox request and its result.
     const abnbThreadPageCalls = [];
+    const abnbThreadResult = { success: true, status: 200, data: { threads: [], has_next_page: false } };
     const abnbThreadOut = await abnb['airbnb.list_message_threads'].handle({ limit: 3, filter: 'traveling' }, {
       origin: 'https://www.airbnb.com',
       tabId: 183,
       async executeBoundPageRead(request, tabId) {
         abnbThreadPageCalls.push({ request: request, tabId: tabId });
-        return { success: true, status: 200, data: { id: '123', currency: 'USD' } };
-      },
-      async executeBoundSpec(spec, tabId) {
-        abnbThreadCalls.push({ spec: spec, tabId: tabId });
-        return { success: true, status: 200, data: { data: {
-          node: {
-            messagingInbox: {
-              threads: {
-                edges: [{
-                  node: {
-                    id: 'thread-1',
-                    messageThreadType: 'RESERVATION',
-                    inboxTitle: { components: [{ text: 'Reservation' }] },
-                    inboxDescription: { components: [{ text: 'Latest message' }] },
-                    userThreadTags: [{ userThreadTagName: 'unread' }],
-                    mostRecentInboxActivityAtMsFromROS: '1782864000000',
-                    participants: { edges: [{ node: { enrichedParticipantInfo: { name: 'Host' } } }] },
-                    inboxListingImageUrl: 'https://a0.muscache.com/listing.jpg'
-                  }
-                }],
-                pageInfo: { hasNextPage: false }
-              }
-            }
-          }
-        } } };
+        return abnbThreadResult;
       }
     });
-    const threadVarsMatch = abnbThreadCalls[0] && abnbThreadCalls[0].spec.url.match(/[?&]variables=([^&]+)/);
-    const threadVars = threadVarsMatch ? JSON.parse(decodeURIComponent(threadVarsMatch[1])) : {};
-    check(abnbThreadPageCalls.length === 1
-      && abnbThreadPageCalls[0].request.action === 'get_user_attributes'
-      && abnbThreadCalls.length === 1
-      && threadVars.userId === Buffer.from('Viewer:123', 'utf8').toString('base64')
-      && threadVars.numRequestedThreads === 3
-      && threadVars.threadTagFilters[0] === 'traveling',
-      'airbnb.list_message_threads reads the viewer id through page-read then builds the inbox GraphQL query');
-    check(abnbThreadOut && abnbThreadOut.success === true
-      && abnbThreadOut.data.threads.length === 1
-      && abnbThreadOut.data.threads[0].title === 'Reservation'
-      && abnbThreadOut.data.threads[0].is_unread === true,
-      'airbnb.list_message_threads maps thread rows');
+    check(JSON.stringify(abnbThreadPageCalls) === JSON.stringify([{ request: {
+      origin: 'https://www.airbnb.com', namespace: 'airbnb', action: 'list_message_threads', args: { limit: 3, filter: 'traveling' }
+    }, tabId: 183 }]) && abnbThreadOut === abnbThreadResult,
+      'airbnb.list_message_threads runs its bound read once in the selected tab and returns the result unchanged');
 
     const abnbBadShapeCalls = [];
     const abnbBadShapeOut = await abnb['airbnb.is_host'].handle({}, {
@@ -7913,86 +6338,29 @@ const Schema = require(SCHEMA_PATH);
       && readSource(path.join(EXT_HANDLERS_DIR, 'expedia.js')) === exSrc,
       'extension/catalog/handlers/expedia.js matches catalog/handlers/expedia.js byte-for-byte');
 
-    const exFlights = makeCtx('https://www.expedia.com', 144);
-    const exFlightsOut = await ex['expedia.search_flights'].handle({
-      origin: 'SFO',
-      destination: 'JFK',
-      departure_date: '2026-08-20',
-      return_date: '2026-08-27',
-      adults: 2,
-      cabin_class: 'business'
-    }, exFlights.ctx);
-    check(exFlights.calls.length === 1
-      && exFlights.calls[0].spec.method === 'GET'
-      && exFlights.calls[0].spec.url === 'https://www.expedia.com/Flights-Search?trip=roundtrip&leg1=from:SFO,to:JFK,departure:08%2F20%2F2026&leg2=from:JFK,to:SFO,departure:08%2F27%2F2026&passengers=adults:2&class=business&mode=search'
-      && exFlights.calls[0].spec.origin === 'https://www.expedia.com'
-      && exFlights.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && exFlights.calls[0].spec.headers.Accept === 'text/html',
-      'expedia.search_flights builds one first-party flight search HTML GET spec');
-    check(exFlightsOut && exFlightsOut.success === true
-      && exFlightsOut.data.search_url === exFlights.calls[0].spec.url
-      && exFlightsOut.data.navigated === false,
-      'expedia.search_flights returns the proven search URL without navigating the page');
-
-    const exCars = makeCtx('https://www.expedia.com', 145);
-    await ex['expedia.search_car_rentals'].handle({
-      pickup_location: 'LAX',
-      pickup_date: '2026-09-01',
-      dropoff_date: '2026-09-05'
-    }, exCars.ctx);
-    check(exCars.calls.length === 1
-      && exCars.calls[0].spec.url === 'https://www.expedia.com/Cars-Search?loc=LAX&date1=09%2F01%2F2026&date2=09%2F05%2F2026&time1=10%3A00&time2=10%3A00',
-      'expedia.search_car_rentals defaults pickup/dropoff times and formats dates');
-
-    const exHotel = makeCtx('https://www.expedia.com', 146);
-    await ex['expedia.navigate_to_hotel'].handle({
-      hotel_name: 'Galt House',
-      region_id: '553248635976433193',
-      check_in_date: '2026-10-10',
-      check_out_date: '2026-10-12',
-      adults: 3
-    }, exHotel.ctx);
-    check(exHotel.calls.length === 1
-      && exHotel.calls[0].spec.url === 'https://www.expedia.com/Hotel-Search?destination=Galt%20House&regionId=553248635976433193&startDate=10%2F10%2F2026&endDate=10%2F12%2F2026&rooms=1&adults=3',
-      'expedia.navigate_to_hotel builds the first-party hotel search page URL');
-
-    const exPackages = makeCtx('https://www.expedia.com', 147);
-    await ex['expedia.search_packages'].handle({
-      origin: 'SFO',
-      destination: 'CUN',
-      departure_date: '2026-11-01',
-      return_date: '2026-11-08'
-    }, exPackages.ctx);
-    check(exPackages.calls.length === 1
-      && exPackages.calls[0].spec.url === 'https://www.expedia.com/Vacation-Packages-Search?origin=SFO&destination=CUN&d1=11%2F01%2F2026&d2=11%2F08%2F2026&adults=2',
-      'expedia.search_packages defaults adults and targets vacation package search');
-
-    const exActivities = makeCtx('https://www.expedia.com', 148);
-    await ex['expedia.search_activities'].handle({
-      destination: 'Louisville',
-      start_date: '2026-07-10',
-      end_date: '2026-07-11'
-    }, exActivities.ctx);
-    check(exActivities.calls.length === 1
-      && exActivities.calls[0].spec.url === 'https://www.expedia.com/Activities-Search?location=Louisville&startDate=07%2F10%2F2026&endDate=07%2F11%2F2026',
-      'expedia.search_activities targets the first-party activities search page');
-
-    const exCruises = makeCtx('https://www.expedia.com', 149);
-    await ex['expedia.search_cruises'].handle({ destination: 'Caribbean', departure_month: '2026-12' }, exCruises.ctx);
-    check(exCruises.calls.length === 1
-      && exCruises.calls[0].spec.url === 'https://www.expedia.com/Cruise-Search?destination=Caribbean&departureMonth=2026-12',
-      'expedia.search_cruises targets the first-party cruise search page');
-
-    const exBadShape = makeCtx('https://www.expedia.com', 150, { expediaText: '{"ok":true}' });
-    const exBadShapeOut = await ex['expedia.search_flights'].handle({
-      origin: 'SFO',
-      destination: 'JFK',
-      departure_date: '2026-08-20'
-    }, exBadShape.ctx);
-    check(exBadShapeOut && exBadShapeOut.success === false
-      && exBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && exBadShapeOut.reason === 'expedia-public-search-html-missing',
-      'expedia.search_flights rejects an unexpected non-HTML search response');
+    const { withDirectReads } = require('./helpers/bound-read-harness.js');
+    const exLinks = {
+      'expedia.search_flights': [{ origin: 'SFO', destination: 'JFK', departure_date: '2026-08-20', return_date: '2026-08-27', adults: 2, cabin_class: 'business' },
+        '/go/flight/search/roundtrip/2026-08-20/2026-08-27?FromAirport=SFO&ToAirport=JFK&NumAdult=2&Class=2'],
+      'expedia.search_car_rentals': [{ pickup_location: 'LAX', pickup_date: '2026-09-01', dropoff_date: '2026-09-05' },
+        '/go/car/search/Airport/2026-09-01/2026-09-05?PickUpLoc=LAX&DiffDropLoc=0&PickUpTime=10AM&DropTime=10AM'],
+      'expedia.navigate_to_hotel': [{ hotel_name: 'Galt House', region_id: '553248635976433193', check_in_date: '2026-10-10', check_out_date: '2026-10-12', adults: 3 },
+        '/Hotel-Search?destination=Galt%20House&regionId=553248635976433193&hotelName=Galt%20House&startDate=2026-10-10&endDate=2026-10-12&rooms=1&adults=3'],
+      'expedia.search_packages': [{ origin: 'SFO', destination: 'CUN', departure_date: '2026-11-01', return_date: '2026-11-08' },
+        '/go/package/search/FlightHotel/2026-11-01/2026-11-08?FromAirport=SFO&Destination=CUN&NumRoom=1&NumAdult=2'],
+      'expedia.search_activities': [{ destination: 'Louisville', start_date: '2026-07-10', end_date: '2026-07-11' },
+        '/go/activity/search?location=Louisville&startDate=2026-07-10&endDate=2026-07-11'],
+      'expedia.search_cruises': [{ destination: 'Caribbean', departure_month: '2026-12' },
+        '/swift/cruise?siid=1207601&destinations=9&startdate=12-01-2026&enddate=12-31-2026']
+    };
+    for (const [slug, [args, link]] of Object.entries(exLinks)) {
+      const exLink = makeCtx('https://www.expedia.com', 144);
+      const exLinkOut = await ex[slug].handle(args, withDirectReads({ ...exLink.ctx, runInPage: async func => func() }, ex));
+      check(exLink.calls.length === 0 && exLinkOut && exLinkOut.success === true
+        && exLinkOut.data.search_url === 'https://www.expedia.com' + link
+        && exLinkOut.data.navigated === false,
+        slug + ' returns the first-party search link without a request or a navigation');
+    }
 	  }
 
   // =========================================================================
@@ -8097,32 +6465,27 @@ const Schema = require(SCHEMA_PATH);
       && bookingReviewsOut.data.star_rating === 4,
       'booking.get_property_reviews returns review summary from the mapped public result');
 
-    const bookingNavigateSearch = makeCtx('https://www.booking.com', 155);
-    const bookingNavigateSearchOut = await booking['booking.navigate_to_search'].handle({
-      destination: 'Louisville',
-      checkin: '2026-08-20',
-      checkout: '2026-08-22',
-      adults: 3,
-      rooms: 2
-    }, bookingNavigateSearch.ctx);
-    check(bookingNavigateSearch.calls.length === 1
-      && bookingNavigateSearch.calls[0].spec.url === 'https://www.booking.com/searchresults.html?ss=Louisville&checkin=2026-08-20&checkout=2026-08-22&group_adults=3&group_children=0&no_rooms=2'
-      && bookingNavigateSearchOut.data.url === bookingNavigateSearch.calls[0].spec.url
-      && bookingNavigateSearchOut.data.navigated === false,
-      'booking.navigate_to_search returns the proven search URL without navigating the page');
-
-    const bookingNavigateProperty = makeCtx('https://www.booking.com', 156);
-    const bookingNavigatePropertyOut = await booking['booking.navigate_to_property'].handle({
-      page_name: 'galt-house-hotel',
-      country_code: 'US',
-      checkin: '2026-08-20',
-      checkout: '2026-08-22'
-    }, bookingNavigateProperty.ctx);
-    check(bookingNavigateProperty.calls.length === 1
-      && bookingNavigateProperty.calls[0].spec.url === 'https://www.booking.com/hotel/us/galt-house-hotel.html?checkin=2026-08-20&checkout=2026-08-22'
-      && bookingNavigatePropertyOut.data.url === bookingNavigateProperty.calls[0].spec.url
-      && bookingNavigatePropertyOut.data.navigated === false,
-      'booking.navigate_to_property returns the proven property URL without navigating the page');
+    // tests/bound-reads/booking.test.js covers the request, the page check and the refusals.
+    const bookingAddress = { success: true, status: 200, data: { url: 'https://www.booking.com/fixture', navigated: false } };
+    for (const [slug, args] of [
+      ['booking.navigate_to_search', { destination: 'Louisville', checkin: '2026-08-20', checkout: '2026-08-22', adults: 3, rooms: 2 }],
+      ['booking.navigate_to_property', { page_name: 'galt-house-hotel', country_code: 'US', checkin: '2026-08-20', checkout: '2026-08-22' }]
+    ]) {
+      const bookingNavigate = makeCtx('https://www.booking.com', 155);
+      const bookingPageReads = [];
+      const bookingNavigateOut = await booking[slug].handle(args, Object.assign({}, bookingNavigate.ctx, {
+        executeBoundPageRead: async function(request, tabId) {
+          bookingPageReads.push({ request: request, tabId: tabId });
+          return bookingAddress;
+        }
+      }));
+      check(bookingNavigateOut === bookingAddress && bookingNavigate.calls.length === 0
+        && JSON.stringify(bookingPageReads) === JSON.stringify([{
+          request: { origin: 'https://www.booking.com', namespace: 'booking', action: slug.slice('booking.'.length), args: args },
+          tabId: 155
+        }]),
+        slug + ' hands its arguments to the page-bound address check without navigating the page');
+    }
 
     const bookingBadShape = makeCtx('https://www.booking.com', 157, {
       bookingText: '<html><body>No Apollo cache</body></html>'
@@ -8139,7 +6502,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // StubHub same-origin JSON read head -- catalog/handlers/stubhub.js
+  // StubHub page reads -- catalog/handlers/stubhub.js (requests and results: tests/bound-reads/stubhub.test.js)
   // =========================================================================
   const stubhubPath = path.join(HANDLERS_DIR, 'stubhub.js');
   check(fs.existsSync(stubhubPath), 'catalog/handlers/stubhub.js exists');
@@ -8190,76 +6553,13 @@ const Schema = require(SCHEMA_PATH);
         'catalog/descriptors/' + name + ' keeps StubHub backing=' + stubhubDescriptorBacking[name]);
     });
 
-    const stubhubSearch = makeCtx('https://www.stubhub.com', 186);
-    const stubhubSearchOut = await stubhub['stubhub.search_events'].handle({
-      keyword: 'Louisville',
-      city: 'Louisville',
-      start_date: '2026-09-01',
-      end_date: '2026-09-30'
-    }, stubhubSearch.ctx);
-    check(stubhubSearch.calls.length === 1
-      && stubhubSearch.calls[0].spec.method === 'GET'
-      && stubhubSearch.calls[0].spec.url === 'https://www.stubhub.com/search/catalog/events?q=Louisville&city=Louisville&dateStart=2026-09-01&dateEnd=2026-09-30'
-      && stubhubSearch.calls[0].spec.origin === 'https://www.stubhub.com'
-      && stubhubSearch.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && stubhubSearch.calls[0].spec.headers.Accept === 'application/json',
-      'stubhub.search_events builds one first-party catalog event GET spec');
-    check(stubhubSearchOut && stubhubSearchOut.success === true
-      && stubhubSearchOut.data.events.length === 1
-      && stubhubSearchOut.data.events[0].id === 'event-1'
-      && stubhubSearchOut.data.events[0].venue === 'L and N Stadium'
-      && stubhubSearchOut.data.events[0].lowest_price === 'USD 42.50',
-      'stubhub.search_events maps StubHub event JSON into stable read output');
-
-    const stubhubListing = makeCtx('https://www.stubhub.com', 187);
-    const stubhubListingOut = await stubhub['stubhub.get_listing'].handle({
-      listing_id: 'listing-1'
-    }, stubhubListing.ctx);
-    check(stubhubListing.calls.length === 1
-      && stubhubListing.calls[0].spec.url === 'https://www.stubhub.com/inventory/listings/listing-1'
-      && stubhubListing.calls[0].spec.method === 'GET',
-      'stubhub.get_listing builds one first-party listing GET spec');
-    check(stubhubListingOut && stubhubListingOut.success === true
-      && stubhubListingOut.data.listing.id === 'listing-1'
-      && stubhubListingOut.data.listing.price === 'USD 42.50'
-      && stubhubListingOut.data.listing.section === '101'
-      && stubhubListingOut.data.listing.row === 'A'
-      && stubhubListingOut.data.listing.quantity === 2,
-      'stubhub.get_listing maps price, section, row, and quantity');
-
-    const stubhubOrders = makeCtx('https://www.stubhub.com', 188);
-    const stubhubOrdersOut = await stubhub['stubhub.list_orders'].handle({
-      status: 'upcoming',
-      limit: 2
-    }, stubhubOrders.ctx);
-    check(stubhubOrders.calls.length === 1
-      && stubhubOrders.calls[0].spec.url === 'https://www.stubhub.com/orders?status=upcoming&limit=2'
-      && stubhubOrders.calls[0].spec.method === 'GET',
-      'stubhub.list_orders builds one first-party orders GET spec');
-    check(stubhubOrdersOut && stubhubOrdersOut.success === true
-      && stubhubOrdersOut.data.orders.length === 1
-      && stubhubOrdersOut.data.orders[0].status === 'upcoming'
-      && stubhubOrdersOut.data.orders[0].listing_id === 'listing-1'
-      && stubhubOrdersOut.data.orders[0].total === 'USD 85.00',
-      'stubhub.list_orders maps order status, listing, and total');
-
-    const stubhubBadShape = makeCtx('https://www.stubhub.com', 189, { stubhubData: { ok: true } });
-    const stubhubBadShapeOut = await stubhub['stubhub.search_events'].handle({
-      keyword: 'Louisville'
-    }, stubhubBadShape.ctx);
-    check(stubhubBadShapeOut && stubhubBadShapeOut.success === false
-      && stubhubBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && stubhubBadShapeOut.reason === 'stubhub-json-items-missing',
-      'stubhub.search_events rejects JSON responses that lack event arrays');
-
-    const stubhubNoPrimitive = await stubhub['stubhub.list_orders'].handle({}, {
-      origin: 'https://www.stubhub.com',
-      tabId: 190
-    });
-    check(stubhubNoPrimitive && stubhubNoPrimitive.success === false
-      && stubhubNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && stubhubNoPrimitive.reason === 'stubhub-execute-bound-spec-unavailable',
-      'stubhub.list_orders fails closed when executeBoundSpec is unavailable');
+    check(['stubhub.search_events', 'stubhub.get_listing'].every(function(slug) {
+      return stubhub[slug].executionAvailable === undefined && stubhub[slug].boundRead.requests.length > 0
+        && stubhub[slug].boundRead.requests.every(function(rule) {
+          return rule.method === 'GET' && rule.origin === 'tab' && !rule.path.endsWith('/**');
+        });
+    }), 'StubHub search and listing reads may only GET named pages of the selected tab');
+    await checkUnavailableCommerceReads('stubhub', { 'stubhub.list_orders': stubhub['stubhub.list_orders'] });
   }
 
   // =========================================================================
@@ -8298,79 +6598,20 @@ const Schema = require(SCHEMA_PATH);
       && readSource(path.join(EXT_HANDLERS_DIR, 'kayak.js')) === kayakSrc,
       'extension/catalog/handlers/kayak.js matches catalog/handlers/kayak.js byte-for-byte');
 
-    function makeKayakCtx(data, tabId) {
-      const calls = [];
-      return {
-        calls: calls,
-        ctx: {
-          origin: 'https://www.kayak.com',
-          tabId: tabId,
-          async executeBoundSpec(spec, calledTabId) {
-            calls.push({ spec: spec, tabId: calledTabId });
-            return { success: true, status: 200, data: data };
-          }
-        }
-      };
+    await checkUnavailableCommerceReads('kayak', { 'kayak.get_price_alert': kayak['kayak.get_price_alert'] });
+    for (const action of ['search_flights', 'search_hotels']) {
+      const bound = { success: true };
+      const sent = [];
+      const args = { destination: 'JFK' };
+      const out = await kayak['kayak.' + action].handle(args, {
+        origin: 'https://www.kayak.com',
+        tabId: 190,
+        async executeBoundPageRead(request, tabId) { sent.push([request, tabId]); return bound; }
+      });
+      check(out === bound && kayak['kayak.' + action].executionAvailable === undefined && JSON.stringify(sent)
+        === JSON.stringify([[{ origin: 'https://www.kayak.com', namespace: 'kayak', action: action, args: args }, 190]]),
+        'kayak.' + action + ' runs only its declared page read');
     }
-
-    const kayakFlights = makeKayakCtx({
-      flights: [{ id: 'f1', carrier: 'Delta', fare: 321.5 }]
-    }, 186);
-    const kayakFlightsOut = await kayak['kayak.search_flights'].handle({
-      origin: 'SFO',
-      destination: 'JFK',
-      depart_date: '2026-08-20',
-      return_date: '2026-08-27',
-      passengers: 2
-    }, kayakFlights.ctx);
-    check(kayakFlights.calls.length === 1
-      && kayakFlights.calls[0].spec.method === 'GET'
-      && kayakFlights.calls[0].spec.url === 'https://www.kayak.com/v1/flights/search?origin=SFO&destination=JFK&depart_date=2026-08-20&return_date=2026-08-27&passengers=2'
-      && kayakFlights.calls[0].spec.origin === 'https://www.kayak.com'
-      && kayakFlights.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && kayakFlights.calls[0].spec.headers.Accept === 'application/json',
-      'kayak.search_flights builds one first-party flight search GET spec');
-    check(kayakFlightsOut && kayakFlightsOut.success === true
-      && kayakFlightsOut.data.flights.length === 1
-      && kayakFlightsOut.data.flights[0].carrier === 'Delta'
-      && kayakFlightsOut.data.flights[0].fare === 321.5,
-      'kayak.search_flights maps flight fare rows');
-
-    const kayakHotels = makeKayakCtx({
-      hotels: [{ id: 'h1', name: 'Galt House Hotel', price: 250 }]
-    }, 187);
-    const kayakHotelsOut = await kayak['kayak.search_hotels'].handle({
-      destination: 'Louisville',
-      check_in: '2026-08-20',
-      check_out: '2026-08-22',
-      guests: 2
-    }, kayakHotels.ctx);
-    check(kayakHotels.calls.length === 1
-      && kayakHotels.calls[0].spec.url === 'https://www.kayak.com/v1/hotels/search?destination=Louisville&check_in=2026-08-20&check_out=2026-08-22&guests=2'
-      && kayakHotelsOut && kayakHotelsOut.success === true
-      && kayakHotelsOut.data.hotels[0].name === 'Galt House Hotel',
-      'kayak.search_hotels targets the first-party hotel search endpoint and maps rows');
-
-    const kayakAlert = makeKayakCtx({
-      alert: { id: 'alert-1', route: 'SFO-JFK', current_price: 199 }
-    }, 188);
-    const kayakAlertOut = await kayak['kayak.get_price_alert'].handle({ alert_id: 'alert-1' }, kayakAlert.ctx);
-    check(kayakAlert.calls.length === 1
-      && kayakAlert.calls[0].spec.url === 'https://www.kayak.com/v1/price-alerts/alert-1'
-      && kayakAlertOut && kayakAlertOut.success === true
-      && kayakAlertOut.data.alert.current_price === 199,
-      'kayak.get_price_alert targets the first-party price alert endpoint and maps the alert');
-
-    const kayakBadShape = makeKayakCtx({ ok: true }, 189);
-    const kayakBadShapeOut = await kayak['kayak.search_flights'].handle({
-      origin: 'SFO',
-      destination: 'JFK',
-      depart_date: '2026-08-20'
-    }, kayakBadShape.ctx);
-    check(kayakBadShapeOut && kayakBadShapeOut.success === false
-      && kayakBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && kayakBadShapeOut.reason === 'kayak-flights-missing',
-      'kayak.search_flights rejects unexpected JSON shapes');
 
     const guardedCalls = [];
     const guardedOut = await kayak['kayak.create_price_alert'].handle({
@@ -8827,25 +7068,19 @@ const Schema = require(SCHEMA_PATH);
                 orgShortName: 'ACME'
               } };
             }
-            if (request.action === 'list_entities') {
+            if (request.action === 'get_session') {
               return { success: true, status: 200, data: {
-                entities: [
-                  {
-                    entityId: 'worksheet-1',
-                    entityType: request.args.types[0],
-                    info: {
-                      name: 'Revenue worksheet',
-                      created: '2026-06-30T00:00:00Z',
-                      modified: '2026-06-30T01:00:00Z',
-                      queryLanguage: 'sql',
-                      role: 'ACCOUNTADMIN',
-                      url: '/worksheets/worksheet-1',
-                      visibility: 'private',
-                      folderId: null
-                    }
-                  }
-                ],
-                next: 'cursor-next'
+                appServerUrl: 'https://acme.snowflakecomputing.com',
+                role: 'ACCOUNTADMIN',
+                userEmail: 'snow@example.invalid',
+                orgId: '42',
+                orgShortName: 'ACME'
+              } };
+            }
+            if (request.action === 'list_worksheets') {
+              return { success: true, status: 200, data: {
+                worksheets: [{ entityId: 'worksheet-1', name: 'Revenue worksheet' }],
+                cursor: 'cursor-next'
               } };
             }
             return { success: true, status: 200, data: {
@@ -8876,10 +7111,10 @@ const Schema = require(SCHEMA_PATH);
                   : [],
                 firstChunkData: isSelect
                   ? '[["1"]]'
-                  : '[["2026-06-30","ANALYTICS","","","","ACCOUNTADMIN","","0","","STANDARD"]]',
+                  : '[["REGION","VARCHAR(16)","COLUMN","N",null,"Y","N","sales region"]]',
                 firstChunkRowCount: 1,
                 chunkFileCount: 1,
-                statementType: isSelect ? 'SELECT' : 'SHOW'
+                statementType: isSelect ? 'SELECT' : 'DESCRIBE'
               }
             } };
           }
@@ -8891,27 +7126,43 @@ const Schema = require(SCHEMA_PATH);
     const sfSessionOut = await sf['snowflake.get_session'].handle({}, sfSession.ctx);
     check(sfSession.pageCalls.length === 1
       && sfSession.pageCalls[0].request.namespace === 'snowflake'
-      && sfSession.pageCalls[0].request.action === 'get_context'
+      && sfSession.pageCalls[0].request.action === 'get_session'
       && sfSession.pageCalls[0].request.origin === 'https://app.snowflake.com'
       && sfSessionOut.success === true
-      && sfSessionOut.data.userEmail === 'snow@example.invalid',
+      && sfSessionOut.data.userEmail === 'snow@example.invalid'
+      && sfSessionOut.data.decodedUserKey === undefined,
       'snowflake.get_session dispatches a bounded Snowflake page-context read');
 
-    const sfBrowse = makeSnowflakeCtx();
-    const sfBrowseOut = await sf['snowflake.browse_data'].handle({}, sfBrowse.ctx);
-    const sfBrowseBody = sfBrowse.specCalls.length ? parseSpecBody(sfBrowse.specCalls[0].spec) : {};
-    check(sfBrowse.pageCalls.length === 1
-      && sfBrowse.specCalls.length === 1
-      && sfBrowse.specCalls[0].spec.url === 'https://acme.snowflakecomputing.com/v1/queries'
-      && sfBrowse.specCalls[0].spec.origin === 'https://app.snowflake.com'
-      && sfBrowse.specCalls[0].spec.method === 'POST'
-      && sfBrowse.specCalls[0].spec.headers['x-snowflake-context'] === 'snowflake-context-key'
-      && sfBrowseBody.sqlText === 'SHOW DATABASES',
-      'snowflake.browse_data posts a same-origin-pinned Snowflake query spec');
-    check(sfBrowseOut && sfBrowseOut.success === true
-      && sfBrowseOut.data.databases[0].name === 'ANALYTICS'
-      && sfBrowseOut.data.databases[0].owner === 'ACCOUNTADMIN',
-      'snowflake.browse_data maps SHOW DATABASES rows');
+    const sfDescribe = makeSnowflakeCtx();
+    const sfDescribeOut = await sf['snowflake.get_object_details'].handle({ objectName: 'ANALYTICS.PUBLIC.ORDERS' }, sfDescribe.ctx);
+    const sfDescribeBody = sfDescribe.specCalls.length ? parseSpecBody(sfDescribe.specCalls[0].spec) : {};
+    check(sfDescribe.pageCalls.length === 1
+      && sfDescribe.specCalls.length === 1
+      && sfDescribe.specCalls[0].spec.url === 'https://acme.snowflakecomputing.com/v1/queries'
+      && sfDescribe.specCalls[0].spec.origin === 'https://app.snowflake.com'
+      && sfDescribe.specCalls[0].spec.method === 'POST'
+      && sfDescribe.specCalls[0].spec.headers['x-snowflake-context'] === 'snowflake-context-key'
+      && sfDescribeBody.sqlText === 'DESCRIBE TABLE "ANALYTICS"."PUBLIC"."ORDERS"',
+      'snowflake.get_object_details posts a same-origin-pinned Snowflake query spec');
+    check(sfDescribeOut && sfDescribeOut.success === true
+      && sfDescribeOut.data.columns[0].name === 'REGION'
+      && sfDescribeOut.data.columns[0].type === 'VARCHAR(16)'
+      && sfDescribeOut.data.columns[0].nullable === 'N',
+      'snowflake.get_object_details maps DESCRIBE TABLE rows');
+
+    for (const slug of ['snowflake.browse_data', 'snowflake.get_query', 'snowflake.list_schemas', 'snowflake.list_shared_objects',
+      'snowflake.list_tables', 'snowflake.list_warehouses', 'snowflake.search_data']) {
+      const sfBound = makeSnowflakeCtx();
+      const args = { database: 'ANALYTICS' };
+      const sfBoundOut = await sf[slug].handle(args, sfBound.ctx);
+      check(sfBound.specCalls.length === 0
+        && sfBound.pageCalls.length === 1
+        && sfBound.pageCalls[0].tabId === 180
+        && JSON.stringify(sfBound.pageCalls[0].request) === JSON.stringify({
+          origin: 'https://app.snowflake.com', namespace: 'snowflake', action: slug.slice('snowflake.'.length), args: args })
+        && sfBoundOut && sfBoundOut.success === true,
+        slug + ' sends its request from the selected page, so the worker never holds the account context');
+    }
 
     const sfRun = makeSnowflakeCtx();
     const sfRunOut = await sf['snowflake.run_query'].handle({ query: 'SELECT 1', maxRows: 5 }, sfRun.ctx);
@@ -8921,6 +7172,13 @@ const Schema = require(SCHEMA_PATH);
       && sfRunOut.data.columns[0].name === 'ONE'
       && sfRunOut.data.rows[0].ONE === '1',
       'snowflake.run_query allows read-only SELECT queries and maps named rows');
+
+    const sfShow = makeSnowflakeCtx();
+    const sfShowOut = await sf['snowflake.run_query'].handle({ query: 'SHOW TABLES' }, sfShow.ctx);
+    check(sfShow.specCalls.length === 1
+      && parseSpecBody(sfShow.specCalls[0].spec).sqlText === 'SHOW TABLES'
+      && sfShowOut && sfShowOut.success === true,
+      'snowflake.run_query sends a SHOW statement');
 
     const sfUnsafe = makeSnowflakeCtx();
     const sfUnsafeOut = await sf['snowflake.run_query'].handle({ query: 'DELETE FROM USERS' }, sfUnsafe.ctx);
@@ -8934,9 +7192,9 @@ const Schema = require(SCHEMA_PATH);
     const sfWorksheets = makeSnowflakeCtx();
     const sfWorksheetsOut = await sf['snowflake.list_worksheets'].handle({ limit: 10 }, sfWorksheets.ctx);
     check(sfWorksheets.pageCalls.length === 1
-      && sfWorksheets.pageCalls[0].request.action === 'list_entities'
-      && sfWorksheets.pageCalls[0].request.args.location === 'worksheets'
-      && sfWorksheets.pageCalls[0].request.args.types[0] === 'query'
+      && sfWorksheets.pageCalls[0].request.action === 'list_worksheets'
+      && sfWorksheets.pageCalls[0].request.args.limit === 10
+      && sfWorksheets.pageCalls[0].request.args.location === undefined
       && sfWorksheetsOut && sfWorksheetsOut.success === true
       && sfWorksheetsOut.data.worksheets[0].name === 'Revenue worksheet',
       'snowflake.list_worksheets uses bounded page-state entity reads');
@@ -9034,28 +7292,26 @@ const Schema = require(SCHEMA_PATH);
       && piSearchOut.data.bookmark === 'next-bookmark',
       'pinterest.search_pins maps resource results and bookmark');
 
-    const piCurrent = makeCtx('https://www.pinterest.com', 156);
-    const piCurrentOut = await pi['pinterest.get_current_user'].handle({}, piCurrent.ctx);
-    const piCurrentBody = new URLSearchParams(piCurrent.calls[0] && piCurrent.calls[0].spec
-      ? String(piCurrent.calls[0].spec.body || '')
-      : '');
-    const piCurrentData = JSON.parse(piCurrentBody.get('data') || '{}');
-    check(piCurrent.calls.length === 1
-      && piCurrent.calls[0].spec.method === 'POST'
-      && piCurrent.calls[0].spec.url === 'https://www.pinterest.com/resource/ApiSResource/create/'
-      && piCurrent.calls[0].spec.headers['Content-Type'] === 'application/x-www-form-urlencoded'
-      && piCurrent.calls[0].spec.origin === 'https://www.pinterest.com',
-      'pinterest.get_current_user builds one same-origin ApiSResource POST spec');
-    check(piCurrent.calls[0].spec.csrfSource
-      && piCurrent.calls[0].spec.csrfSource.selector === 'csrftoken'
-      && piCurrentData.options
-      && piCurrentData.options.source === 'browser'
-      && piCurrentData.options.keepAlive === false,
-      'pinterest.get_current_user uses cookie CSRF and the source-proven ApiSResource payload');
-    check(piCurrentOut && piCurrentOut.success === true
-      && piCurrentOut.data.user.id === 'user-test'
-      && piCurrentOut.data.user.email === 'fsb@example.invalid',
-      'pinterest.get_current_user maps client_context.user');
+    const piCurrent = [];
+    const piCurrentPage = { success: true, status: 200, data: { user: { id: 'user-test' } } };
+    const piCurrentOut = await pi['pinterest.get_current_user'].handle({}, {
+      origin: 'https://www.pinterest.com', tabId: 156,
+      executeBoundSpec: () => { throw new Error('worker-built request'); },
+      executeBoundPageRead: async (request, tabId) => { piCurrent.push({ request, tabId }); return piCurrentPage; }
+    });
+    check(piCurrentOut === piCurrentPage && piCurrent.length === 1 && piCurrent[0].tabId === 156
+      && JSON.stringify(piCurrent[0].request) === JSON.stringify({
+        origin: 'https://www.pinterest.com', namespace: 'pinterest', action: 'get_current_user', args: {}
+      }), 'pinterest.get_current_user delegates its reviewed read to the selected page');
+    const piCurrentRules = pi['pinterest.get_current_user'].boundRead.requests;
+    check(piCurrentRules.length === 1 && piCurrentRules[0].method === 'GET'
+      && piCurrentRules[0].path === '/resource/ApiResource/get/'
+      && piCurrentRules[0].query.data.length === 1
+      && JSON.parse(piCurrentRules[0].query.data[0]).options.url === '/v3/users/me/viewer/',
+      'pinterest.get_current_user can only send the signed-in profile GET');
+    const piCurrentFallback = await pi['pinterest.get_current_user'].handle({}, { origin: 'https://www.pinterest.com', tabId: 156 });
+    check(piCurrentFallback.success === false && piCurrentFallback.reason === 'pinterest-page-read-primitive-unavailable',
+      'pinterest.get_current_user fails closed when executeBoundPageRead is unavailable');
 
     const piBoardPins = makeCtx('https://www.pinterest.com', 157);
     await pi['pinterest.get_board_pins'].handle({
@@ -9139,7 +7395,8 @@ const Schema = require(SCHEMA_PATH);
     }), 'all 5 Starbucks write/destructive descriptors are guarded T1a entries');
     check(!/chrome\.(scripting|tabs)/.test(sbxSrc),
       'starbucks.js references NO chrome.scripting/chrome.tabs');
-    check(!/\bfetch\s*\(|XMLHttpRequest/.test(sbxSrc),
+    // The site marks its own requests with this header.
+    check(!/\bfetch\s*\(|XMLHttpRequest/.test(sbxSrc.replace("'X-Requested-With': 'XMLHttpRequest'", '')),
       'starbucks.js performs no direct network call');
     check(!/(browser|chrome)\.(cookies|storage)|Authorization|Bearer/.test(sbxSrc),
       'starbucks.js does not read cookies/storage or replay bearer credentials directly');
@@ -9174,24 +7431,18 @@ const Schema = require(SCHEMA_PATH);
       && sbxUserOut.data.user.star_balance === 125,
       'starbucks.get_current_user maps account profile bootstrap state');
 
-    const sbxPrice = makeCtx('https://www.starbucks.com', 162);
-    const sbxPriceOut = await sbx['starbucks.price_order'].handle({
-      store_number: '53646-283069',
-      items: [{ sku: 'sku-test', quantity: 1, child_skus: ['milk-test'] }]
-    }, sbxPrice.ctx);
-    const sbxPriceBody = parseSpecBody(sbxPrice.calls[0] && sbxPrice.calls[0].spec);
-    check(sbxPrice.calls.length === 1
-      && sbxPrice.calls[0].spec.method === 'POST'
-      && sbxPrice.calls[0].spec.url === 'https://www.starbucks.com/apiproxy/v1/orchestra/price-order'
-      && sbxPrice.calls[0].spec.headers['Content-Type'] === 'application/json'
-      && sbxPrice.calls[0].spec.origin === 'https://www.starbucks.com'
-      && sbxPriceBody.operationId === 'price-order'
-      && sbxPriceBody.variables.order.storeNumber === '53646-283069',
-      'starbucks.price_order builds one first-party orchestra pricing POST spec');
-    check(sbxPriceOut && sbxPriceOut.success === true
-      && sbxPriceOut.data.total === '$6.25'
-      && sbxPriceOut.data.order_id === 'price-order-test',
-      'starbucks.price_order maps pricing summary');
+    // tests/bound-reads/starbucks.test.js covers the requests and results of these three.
+    for (const [action, args] of [['get_cards', {}], ['navigate_to_checkout', {}],
+      ['price_order', { store_number: '53646-283069', items: [{ sku: 'sku-test', quantity: 1, child_skus: ['milk-test'] }] }]]) {
+      const sbxBound = makeCtx('https://www.starbucks.com', 162);
+      const sbxPageReads = [];
+      const sbxAnswer = { success: false, code: 'RECIPE_LOGGED_OUT' };
+      const sbxBoundOut = await sbx['starbucks.' + action].handle(args, { ...sbxBound.ctx,
+        async executeBoundPageRead(...call) { sbxPageReads.push(call); return sbxAnswer; } });
+      check(sbxBoundOut === sbxAnswer && sbxBound.calls.length === 0 && JSON.stringify(sbxPageReads) === JSON.stringify([
+        [{ origin: 'https://www.starbucks.com', namespace: 'starbucks', action, args }, 162]]),
+        'starbucks.' + action + ' delegates once to its page-bound read and returns the answer unchanged');
+    }
 
     const sbxBadShape = makeCtx('https://www.starbucks.com', 163, { starbucksData: { error: 'logged out' } });
     const sbxBadShapeOut = await sbx['starbucks.get_store_menu'].handle({ store_number: '53646-283069' }, sbxBadShape.ctx);
@@ -9253,7 +7504,7 @@ const Schema = require(SCHEMA_PATH);
     check(!/\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(/.test(dpzSrc),
       'dominos.js performs no direct network call');
     check(!/document\.cookie|getCookie|localStorage|sessionStorage|Authorization|Bearer|window\.location|location\.href/.test(dpzSrc),
-      'dominos.js does not read cookies/storage, inject bearer credentials, or navigate the page');
+      'dominos.js reads cookies only through the page kit, and does not read storage, inject bearer credentials, or navigate the page');
     check(!/mutation\s+(?:AddDealToCart|QuickAddProductMenu|CreateCart|RemoveDeal|UpdateProductQuantity)/.test(dpzSrc),
       'dominos.js does not include cart mutation or order-placement GraphQL operations');
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer)\b/i.test(dpzSrc),
@@ -9333,19 +7584,19 @@ const Schema = require(SCHEMA_PATH);
       && dpzProductOut.data.max_quantity === 10,
       'dominos.get_product maps product builder detail');
 
+    // The request, the cart binding and the mapping are covered by tests/bound-reads/dominos.test.js.
     const dpzDeal = makeCtx('https://www.dominos.com', 165);
-    const dpzDealOut = await dpz['dominos.get_deal'].handle({
-      deal_code: 'DEAL',
-      store_id: '8290',
-      cart_id: 'cart-test'
-    }, dpzDeal.ctx);
-    check(dpzDeal.calls.length === 1
-      && parseSpecBody(dpzDeal.calls[0].spec).operationName === 'Deal',
-      'dominos.get_deal posts Deal');
-    check(dpzDealOut && dpzDealOut.success === true
-      && dpzDealOut.data.deal.code === 'DEAL'
-      && dpzDealOut.data.deal.name === 'Mix & Match',
-      'dominos.get_deal maps deal detail');
+    const dpzDealArgs = { deal_code: 'DEAL', store_id: '8290', cart_id: 'cart-test' };
+    const dpzDealReads = [];
+    const dpzDealResult = { success: true, data: { deal: { code: 'DEAL' } } };
+    const dpzDealOut = await dpz['dominos.get_deal'].handle(dpzDealArgs, {
+      ...dpzDeal.ctx,
+      executeBoundPageRead: async (request, tabId) => { dpzDealReads.push([request, tabId]); return dpzDealResult; }
+    });
+    check(dpzDealOut === dpzDealResult && dpzDeal.calls.length === 0
+      && JSON.stringify(dpzDealReads) === JSON.stringify([[
+        { origin: 'https://www.dominos.com', namespace: 'dominos', action: 'get_deal', args: dpzDealArgs }, dpzDeal.ctx.tabId]]),
+      'dominos.get_deal goes only through the page-bound read');
 
     const dpzBadShape = makeCtx('https://www.dominos.com', 166, { dominosData: { data: { category: { name: 'Missing products' } } } });
     const dpzBadShapeOut = await dpz['dominos.get_category_products'].handle({ category_id: 'Specialty' }, dpzBadShape.ctx);
@@ -9412,66 +7663,23 @@ const Schema = require(SCHEMA_PATH);
     check(!/localStorage|sessionStorage|getLocalStorage|cmg-vuex|document\.cookie|csrfSource|Authorization|Bearer/.test(cmgSrc),
       'chipotle.js does not read page storage, cookies, or inject private credentials');
 
-    const cmgStatus = makeCtx('https://www.chipotle.com', 168);
-    const cmgStatusOut = await cmg['chipotle.get_ordering_status'].handle({ country: 'CA' }, cmgStatus.ctx);
-    check(cmgStatus.calls.length === 1
-      && cmgStatus.calls[0].spec.method === 'GET'
-      && cmgStatus.calls[0].spec.url === 'https://services.chipotle.com/onlineorderingstatus?country=CA'
-      && cmgStatus.calls[0].spec.origin === 'https://www.chipotle.com'
-      && cmgStatus.calls[0].spec.authStrategy === 'none'
-      && cmgStatus.calls[0].spec.credentials === 'omit'
-      && cmgStatus.calls[0].spec.headers['Ocp-Apim-Subscription-Key'],
-      'chipotle.get_ordering_status builds one credential-free public services GET spec');
-    check(cmgStatusOut && cmgStatusOut.success === true
-      && cmgStatusOut.data.online_ordering === true
-      && cmgStatusOut.data.delivery === true
-      && cmgStatusOut.data.group_order === false
-      && cmgStatusOut.data.catering === true,
-      'chipotle.get_ordering_status maps availability flags');
-
-    const cmgRestaurant = makeCtx('https://www.chipotle.com', 169);
-    const cmgRestaurantOut = await cmg['chipotle.get_restaurant'].handle({ restaurant_id: 1234 }, cmgRestaurant.ctx);
-    check(cmgRestaurant.calls.length === 1
-      && cmgRestaurant.calls[0].spec.url === 'https://services.chipotle.com/restaurant/v3/restaurant/1234?embed=addresses%2CrealHours%2ConlineOrdering%2Cchipotlane%2Csustainability'
-      && cmgRestaurant.calls[0].spec.authStrategy === 'none'
-      && cmgRestaurant.calls[0].spec.credentials === 'omit',
-      'chipotle.get_restaurant targets the public restaurant details endpoint');
-    check(cmgRestaurantOut && cmgRestaurantOut.success === true
-      && cmgRestaurantOut.data.restaurant.id === 1234
-      && cmgRestaurantOut.data.restaurant.name === 'Chipotle Louisville'
-      && cmgRestaurantOut.data.restaurant.addresses[0].city === 'Louisville'
-      && cmgRestaurantOut.data.hours[0].day_of_week === 'Monday',
-      'chipotle.get_restaurant maps restaurant details and hours');
-
-    const cmgMenu = makeCtx('https://www.chipotle.com', 170);
-    const cmgMenuOut = await cmg['chipotle.get_menu'].handle({ restaurant_id: 1234 }, cmgMenu.ctx);
-    check(cmgMenu.calls.length === 1
-      && cmgMenu.calls[0].spec.url === 'https://services.chipotle.com/menuinnovation/v1/restaurants/1234/onlinemenu?channelId=web&includeUnavailableItems=true'
-      && cmgMenu.calls[0].spec.authStrategy === 'none'
-      && cmgMenu.calls[0].spec.credentials === 'omit',
-      'chipotle.get_menu targets the public online menu endpoint');
-    check(cmgMenuOut && cmgMenuOut.success === true
-      && cmgMenuOut.data.restaurant_id === 1234
-      && cmgMenuOut.data.items[0].id === 'CMG-1'
-      && cmgMenuOut.data.items[0].calories === '430-750',
-      'chipotle.get_menu maps entree rows');
-
-    const cmgMeals = makeCtx('https://www.chipotle.com', 171);
-    const cmgMealsOut = await cmg['chipotle.get_preconfigured_meals'].handle({ restaurant_id: 1234 }, cmgMeals.ctx);
-    check(cmgMeals.calls.length === 1
-      && cmgMeals.calls[0].spec.url === 'https://services.chipotle.com/menuinnovation/v1/restaurants/1234/onlinemeals?includeUnavailableItems=true',
-      'chipotle.get_preconfigured_meals targets the public online meals endpoint');
-    check(cmgMealsOut && cmgMealsOut.success === true
-      && cmgMealsOut.data.meals[0].id === 'meal-1'
-      && cmgMealsOut.data.meals[0].type === 'BuildYourOwn',
-      'chipotle.get_preconfigured_meals maps meal options');
-
-    const cmgBadShape = makeCtx('https://www.chipotle.com', 172, { chipotleData: { restaurantId: 1234 } });
-    const cmgBadShapeOut = await cmg['chipotle.get_menu'].handle({ restaurant_id: 1234 }, cmgBadShape.ctx);
-    check(cmgBadShapeOut && cmgBadShapeOut.success === false
-      && cmgBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && cmgBadShapeOut.reason === 'chipotle-services-shape-mismatch',
-      'chipotle.get_menu rejects unexpected public services shapes');
+    // tests/bound-reads/chipotle.test.js proves the requests, the mapping and the refusals.
+    for (const slug of chipotleReadSlugs) {
+      const calls = [];
+      const answer = { success: true, data: { fixture: true } };
+      const args = slug === 'chipotle.get_ordering_status' ? { country: 'CA' } : { restaurant_id: 1234 };
+      const out = await cmg[slug].handle(args, {
+        origin: 'https://www.chipotle.com', tabId: 168,
+        executeBoundPageRead: async function(request, tabId) { calls.push({ request: request, tabId: tabId }); return answer; }
+      });
+      check(out === answer && calls.length === 1 && calls[0].tabId === 168
+        && JSON.stringify(calls[0].request) === JSON.stringify({
+          origin: 'https://www.chipotle.com', namespace: 'chipotle', action: slug.slice('chipotle.'.length), args: args
+        }), slug + ' hands its arguments to one bound page read');
+      check(cmg[slug].boundRead.requests.every(function(rule) {
+        return rule.method === 'GET' && rule.origin === 'https://services.chipotle.com' && rule.credentials === 'omit';
+      }), slug + ' declares only credential-free GETs to the public services host');
+    }
   }
 
   // =========================================================================
@@ -9606,7 +7814,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // Grubhub same-origin read + guarded paid-order head -- catalog/handlers/grubhub.js
+  // Grubhub page-bound reads + guarded paid-order head -- catalog/handlers/grubhub.js
   // =========================================================================
   const grubhubPath = path.join(HANDLERS_DIR, 'grubhub.js');
   const grubhubExtPath = path.join(EXT_HANDLERS_DIR, 'grubhub.js');
@@ -9642,63 +7850,32 @@ const Schema = require(SCHEMA_PATH);
       'grubhub.js references no extension credential/navigation APIs');
     check(!/\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(/.test(ghSrc),
       'grubhub.js performs no direct network call');
-    check(!/localStorage|sessionStorage|getLocalStorage|document\.cookie|csrfSource|Authorization|Bearer|window\.location|location\.href/.test(ghSrc),
-      'grubhub.js does not read page storage, cookies, navigation state, or inject private credentials');
+    check(!/sessionStorage|getLocalStorage|document\.cookie|csrfSource|Authorization|Bearer|access_token|accessToken|window\.location|location\.href/.test(ghSrc)
+      && (ghSrc.match(/localStorage[^;]*/g) || []).join() === "localStorage', 'ngStorage-account'))",
+      'grubhub.js reads only the shown account from page storage and no cookie or token');
     check(fs.existsSync(grubhubExtPath) ? readSource(grubhubExtPath) === ghSrc : true,
       'extension/catalog/handlers/grubhub.js matches catalog/handlers/grubhub.js when present');
 
-    const ghRestaurants = makeCtx('https://www.grubhub.com', 179);
-    const ghRestaurantsOut = await gh['grubhub.list_restaurants'].handle({
-      address: '123 Market St',
-      query: 'pizza',
-      limit: 3
-    }, ghRestaurants.ctx);
-    const ghRestaurantsUrl = ghRestaurants.calls.length ? new URL(ghRestaurants.calls[0].spec.url) : null;
-    check(ghRestaurants.calls.length === 1
-      && ghRestaurants.calls[0].spec.method === 'GET'
-      && ghRestaurants.calls[0].spec.url.indexOf('https://www.grubhub.com/v1/restaurants') === 0
-      && ghRestaurants.calls[0].spec.origin === 'https://www.grubhub.com'
-      && ghRestaurants.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && ghRestaurantsUrl.searchParams.get('address') === '123 Market St'
-      && ghRestaurantsUrl.searchParams.get('query') === 'pizza'
-      && ghRestaurantsUrl.searchParams.get('limit') === '3',
-      'grubhub.list_restaurants builds one same-origin restaurant GET spec');
-    check(ghRestaurantsOut && ghRestaurantsOut.success === true
-      && ghRestaurantsOut.data.restaurants[0].id === 'rest-test'
-      && ghRestaurantsOut.data.restaurants[0].name === 'Grubhub Fixture Kitchen'
-      && ghRestaurantsOut.data.restaurants[0].is_open === true,
-      'grubhub.list_restaurants maps restaurant rows');
-
-    const ghRestaurant = makeCtx('https://www.grubhub.com', 180);
-    const ghRestaurantOut = await gh['grubhub.get_restaurant'].handle({ restaurant_id: 'rest-test' }, ghRestaurant.ctx);
-    check(ghRestaurant.calls.length === 1
-      && ghRestaurant.calls[0].spec.url === 'https://www.grubhub.com/v1/restaurants/rest-test'
-      && ghRestaurant.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'grubhub.get_restaurant targets the requested restaurant');
-    check(ghRestaurantOut && ghRestaurantOut.success === true
-      && ghRestaurantOut.data.restaurant.menu[0].id === 'item-test'
-      && ghRestaurantOut.data.restaurant.menu[0].price === 12.5,
-      'grubhub.get_restaurant maps restaurant menu detail');
-
-    const ghOrders = makeCtx('https://www.grubhub.com', 181);
-    const ghOrdersOut = await gh['grubhub.list_orders'].handle({ status: 'active', limit: 5 }, ghOrders.ctx);
-    const ghOrdersUrl = ghOrders.calls.length ? new URL(ghOrders.calls[0].spec.url) : null;
-    check(ghOrders.calls.length === 1
-      && ghOrders.calls[0].spec.url.indexOf('https://www.grubhub.com/v1/orders') === 0
-      && ghOrdersUrl.searchParams.get('status') === 'active'
-      && ghOrdersUrl.searchParams.get('limit') === '5',
-      'grubhub.list_orders targets the orders endpoint with filters');
-    check(ghOrdersOut && ghOrdersOut.success === true
-      && ghOrdersOut.data.orders[0].id === 'order-test'
-      && ghOrdersOut.data.orders[0].total === 24.75,
-      'grubhub.list_orders maps order rows');
-
-    const ghBadShape = makeCtx('https://www.grubhub.com', 182, { grubhubData: { restaurants: null } });
-    const ghBadShapeOut = await gh['grubhub.list_restaurants'].handle({}, ghBadShape.ctx);
-    check(ghBadShapeOut && ghBadShapeOut.success === false
-      && ghBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ghBadShapeOut.reason === 'grubhub-shape-mismatch',
-      'grubhub.list_restaurants rejects unexpected response shapes');
+    // The reads run inside the page. tests/bound-reads/grubhub.test.js proves their requests and refusals.
+    for (const [action, args] of [['list_restaurants', { address: '123 Market St' }], ['get_restaurant', { restaurant_id: '101' }], ['list_orders', {}]]) {
+      const handler = gh['grubhub.' + action];
+      const ghRead = makeCtx('https://www.grubhub.com', 186);
+      const pageCalls = [];
+      const pageResult = { success: true, status: 200, data: {} };
+      ghRead.ctx.executeBoundPageRead = async function(request, tabId) {
+        pageCalls.push({ request: request, tabId: tabId });
+        return pageResult;
+      };
+      check(await handler.handle(args, ghRead.ctx) === pageResult && ghRead.calls.length === 0
+        && JSON.stringify(pageCalls) === JSON.stringify([{
+          request: { origin: 'https://www.grubhub.com', namespace: 'grubhub', action: action, args: args }, tabId: 186
+        }]), 'grubhub.' + action + ' delegates once to the selected tab');
+      check(handler.boundRead.requests.length > 0 && handler.boundRead.requests.every(function(rule) {
+        // Scheduled orders are in the cart list. No read names a single cart, a checkout or a payment.
+        return rule.method === 'GET' && rule.origin === 'https://api-gtm.grubhub.com'
+          && (!/cart|checkout|payment/.test(rule.path) || (action === 'list_orders' && rule.path === '/carts'));
+      }), 'grubhub.' + action + ' declares only GET requests to the Grubhub API');
+    }
 
     const ghGuardedPlace = makeCtx('https://www.grubhub.com', 183);
     const ghGuardedPlaceOut = await gh['grubhub.place_order'].handle({
@@ -9984,7 +8161,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // Target public same-origin HTML read head -- catalog/handlers/target.js
+  // Target product reads -- catalog/handlers/target.js
   // =========================================================================
   const targetPath = path.join(HANDLERS_DIR, 'target.js');
   check(fs.existsSync(targetPath), 'catalog/handlers/target.js exists');
@@ -10028,54 +8205,30 @@ const Schema = require(SCHEMA_PATH);
       'target.js references no extension credential/navigation APIs');
     check(!/\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(/.test(tgtSrc),
       'target.js performs no direct network call');
-    check(!/api\.target\.com|redsky\.target\.com|carts\.target\.com|typeahead\.target\.com|x-api-key|visitorId|getCookie|document\.cookie|localStorage|sessionStorage|Authorization|Bearer|csrfSource/i.test(tgtSrc),
-      'target.js does not use Target API hosts, page-token helpers, storage, or credential headers');
-
-    const tgtSearch = makeCtx('https://www.target.com', 173);
-    const tgtSearchOut = await tgt['target.search_products'].handle({ keyword: 'paper towels', count: 1 }, tgtSearch.ctx);
-    check(tgtSearch.calls.length === 1
-      && tgtSearch.calls[0].spec.method === 'GET'
-      && tgtSearch.calls[0].spec.url === 'https://www.target.com/s?searchTerm=paper%20towels&Nao=0'
-      && tgtSearch.calls[0].spec.origin === 'https://www.target.com'
-      && tgtSearch.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && tgtSearch.calls[0].spec.headers.Accept === 'text/html',
-      'target.search_products builds one same-origin public search page GET spec');
-    check(tgtSearchOut && tgtSearchOut.success === true
-      && tgtSearchOut.data.total_results === 2
-      && tgtSearchOut.data.products.length === 1
-      && tgtSearchOut.data.products[0].tcin === '85978618'
-      && tgtSearchOut.data.products[0].title === 'Target T1 Fixture Product'
-      && tgtSearchOut.data.products[0].price === '$19.99',
-      'target.search_products maps product summaries from page data');
-
-    const tgtProduct = makeCtx('https://www.target.com', 174);
-    const tgtProductOut = await tgt['target.get_product'].handle({ tcin: '85978618' }, tgtProduct.ctx);
-    check(tgtProduct.calls.length === 1
-      && tgtProduct.calls[0].spec.url === 'https://www.target.com/p/-/A-85978618'
-      && tgtProduct.calls[0].spec.origin === 'https://www.target.com'
-      && tgtProduct.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'target.get_product targets the first-party product page');
-    check(tgtProductOut && tgtProductOut.success === true
-      && tgtProductOut.data.product.tcin === '85978618'
-      && tgtProductOut.data.product.description === 'Fixture product description'
-      && tgtProductOut.data.product.bullet_descriptions[0] === 'Feature one',
-      'target.get_product maps product detail fields and strips HTML');
-
-    const tgtBadShape = makeCtx('https://www.target.com', 175, { targetText: '<html><body>No page data</body></html>' });
-    const tgtBadShapeOut = await tgt['target.search_products'].handle({ keyword: 'missing' }, tgtBadShape.ctx);
-    check(tgtBadShapeOut && tgtBadShapeOut.success === false
-      && tgtBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && tgtBadShapeOut.reason === 'target-public-html-shape-mismatch',
-      'target.search_products rejects unexpected public page shapes');
-
-    const tgtNoPrimitive = await tgt['target.get_product'].handle({ tcin: '85978618' }, {
-      origin: 'https://www.target.com',
-      tabId: 176
+    check(!/api\.target\.com|carts\.target\.com|typeahead\.target\.com|x-api-key|getCookie|document\.cookie|localStorage|sessionStorage|Authorization|Bearer|csrfSource/i.test(tgtSrc),
+      'target.js does not use Target account, cart or typeahead hosts, page-token helpers, storage, or credential headers');
+    // tests/bound-reads/target.test.js covers the requests, the results and the refusals.
+    [['target.search_products', 'plp_search_v2'], ['target.get_product', 'pdp_client_v1']].forEach(function(entry) {
+      const requests = tgt[entry[0]].boundRead && tgt[entry[0]].boundRead.requests;
+      check(JSON.stringify(requests) === JSON.stringify([{ method: 'GET', origin: 'https://redsky.target.com',
+        path: '/redsky_aggregations/v1/web/' + entry[1], credentials: 'include' }]),
+        entry[0] + ' may send only its one product catalog GET');
     });
-    check(tgtNoPrimitive && tgtNoPrimitive.success === false
-      && tgtNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && tgtNoPrimitive.reason === 'target-execute-bound-spec-unavailable',
-      'target.get_product fails closed when executeBoundSpec is unavailable');
+    check((tgtSrc.match(/redsky\.target\.com/g) || []).length === 1,
+      'target.js names the product catalog host once, for the declared requests');
+
+    const tgtCalls = [];
+    const tgtAnswer = { success: true, status: 200, data: { product: { tcin: '85978618' } } };
+    const tgtCtx = {
+      origin: 'https://www.target.com',
+      tabId: 173,
+      async executeBoundPageRead(request, tabId) { tgtCalls.push({ request: request, tabId: tabId }); return tgtAnswer; },
+      async executeBoundSpec() { throw new Error('unexpected direct request'); }
+    };
+    const tgtOut = await tgt['target.get_product'].handle({ tcin: '85978618' }, tgtCtx);
+    check(tgtOut === tgtAnswer && JSON.stringify(tgtCalls) === JSON.stringify([{
+      request: { origin: 'https://www.target.com', namespace: 'target', action: 'get_product', args: { tcin: '85978618' } }, tabId: 173
+    }]), 'Target reads use the shared page-bound dispatcher once and return its answer unchanged');
   }
 
   // =========================================================================
@@ -10133,7 +8286,7 @@ const Schema = require(SCHEMA_PATH);
     }, wmSearch.ctx);
     check(wmSearch.calls.length === 1
       && wmSearch.calls[0].spec.method === 'GET'
-      && wmSearch.calls[0].spec.url === 'https://www.walmart.com/search?q=paper%20towels&page=2&sort=price_asc'
+      && wmSearch.calls[0].spec.url === 'https://www.walmart.com/search?q=paper%20towels&page=2&sort=price_low'
       && wmSearch.calls[0].spec.origin === 'https://www.walmart.com'
       && wmSearch.calls[0].spec.authStrategy === 'same-origin-cookie'
       && wmSearch.calls[0].spec.headers.Accept === 'text/html',
@@ -10257,8 +8410,14 @@ const Schema = require(SCHEMA_PATH);
       'homedepot.js references no extension credential/navigation APIs');
     check(!/\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(/.test(hdSrc),
       'homedepot.js performs no direct network call');
-    check(!/getCookie|getPageGlobal|document\.cookie|localStorage|sessionStorage|Authorization|Bearer|window\.location|location\.href|document\.querySelector|THD_CUSTOMER|THD_PERSIST|csrfSource/i.test(hdSrc),
-      'homedepot.js does not use page globals, customer cookies, storage, credential headers, DOM APIs, or browser navigation');
+    const hdPageRead = /\n  async function queryGatewayInPage\([\s\S]*?\n  \}\n/;
+    // The one storage key says that the page shows another cart than the account's own.
+    const hdStorageRead = "kit.storage('localStorage', 'exchangeCartId')";
+    check(!/getCookie|getPageGlobal|document\.cookie|localStorage|sessionStorage|Authorization|Bearer|window\.location|location\.href|document\.querySelector|THD_CUSTOMER|THD_PERSIST|csrfSource/i.test(hdSrc.replace(hdPageRead, '')),
+      'homedepot.js does not use page globals, customer cookies, storage, credential headers, DOM APIs, or browser navigation outside its page function');
+    check(hdPageRead.test(hdSrc)
+      && !/getPageGlobal|localStorage|sessionStorage|Authorization|Bearer|window\.location|location\.href|document\.querySelector|THD_PERSIST|csrfSource|console\./i.test(hdSrc.match(hdPageRead)[0].replace(hdStorageRead, '')),
+      'the Home Depot page function reads session cookies and one cart marker, and does not use other storage, the DOM, logging, or browser navigation');
     check(fs.existsSync(homeDepotExtPath) ? readSource(homeDepotExtPath) === hdSrc : true,
       'extension/catalog/handlers/homedepot.js matches catalog/handlers/homedepot.js when present');
     check(homeDepotPromotedSlugs.every(function(slug) {
@@ -10266,99 +8425,55 @@ const Schema = require(SCHEMA_PATH);
       return readJson(path.join(DESCRIPTORS_DIR, descriptorName)).backing === 'handler';
     }), 'promoted Home Depot descriptors are handler-backed');
 
-    const hdSearch = makeCtx('https://www.homedepot.com', 189);
-    const hdSearchOut = await hd['homedepot.search_products'].handle({
-      keyword: 'cordless drill',
-      store_id: '121'
-    }, hdSearch.ctx);
-    const hdSearchBody = hdSearch.calls.length ? parseSpecBody(hdSearch.calls[0].spec) : {};
-    check(hdSearch.calls.length === 1
-      && hdSearch.calls[0].spec.method === 'POST'
-      && hdSearch.calls[0].spec.url.indexOf('https://apionline.homedepot.com/federation-gateway/graphql?opname=searchModel') === 0
-      && hdSearch.calls[0].spec.origin === 'https://www.homedepot.com'
-      && hdSearch.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && hdSearch.calls[0].spec.headers['x-experience-name'] === 'general-merchandise'
-      && hdSearchBody.operationName === 'searchModel'
-      && hdSearchBody.variables.keyword === 'cordless drill'
-      && hdSearchBody.variables.storeId === '121',
-      'homedepot.search_products builds one first-party GraphQL search spec');
-    check(hdSearchOut && hdSearchOut.success === true
-      && hdSearchOut.data.total_products === 2
-      && hdSearchOut.data.products[0].item_id === '312610058'
-      && hdSearchOut.data.products[0].price === 79.97
-      && hdSearchOut.data.products[0].brand === 'Fixture Brand',
-      'homedepot.search_products maps product summaries');
+    // The reads run inside the page. tests/bound-reads/homedepot.test.js proves their requests, results,
+    // account binding and refusals; this block proves the handler entry points.
+    const hdOperations = {
+      search_products: ['searchModel', { keyword: 'cordless drill', store_id: '121' }],
+      get_product: ['productClientOnlyProduct', { item_id: '312610058', store_id: '121' }],
+      search_stores: ['storeSearch', { zip_code: '40202', radius: 10 }],
+      get_cart: ['getCart', {}],
+      get_saved_items: ['getAllSaveForLaterItems', {}]
+    };
+    for (const [action, [operation, args]] of Object.entries(hdOperations)) {
+      const handler = hd['homedepot.' + action];
+      const [rule] = handler.boundRead.requests;
+      check(handler.boundRead.requests.length === 1 && rule.method === 'POST'
+        && rule.origin === 'https://apionline.homedepot.com' && rule.path === '/federation-gateway/graphql'
+        && JSON.stringify([rule.query, rule.graphql]) === JSON.stringify([{ opname: [operation] }, [operation]]),
+        'homedepot.' + action + ' may send only the ' + operation + ' query to the site gateway');
 
-    const hdProduct = makeCtx('https://www.homedepot.com', 190);
-    const hdProductOut = await hd['homedepot.get_product'].handle({
-      item_id: '312610058',
-      store_id: '121'
-    }, hdProduct.ctx);
-    const hdProductBody = hdProduct.calls.length ? parseSpecBody(hdProduct.calls[0].spec) : {};
-    check(hdProduct.calls.length === 1
-      && hdProductBody.operationName === 'productClientOnlyProduct'
-      && hdProductBody.variables.itemId === '312610058'
-      && hdProductBody.variables.storeId === '121',
-      'homedepot.get_product targets productClientOnlyProduct with item and store');
-    check(hdProductOut && hdProductOut.success === true
-      && hdProductOut.data.product.item_id === '312610058'
-      && hdProductOut.data.product.description === 'Cordless drill fixture description'
-      && hdProductOut.data.product.fulfillment_options[0] === 'pickup',
-      'homedepot.get_product maps product detail fields');
+      const hdCtx = makeCtx('https://www.homedepot.com', 189);
+      const withoutPage = await handler.handle(args, hdCtx.ctx);
+      check(withoutPage && withoutPage.success === false
+        && withoutPage.code === 'RECIPE_DOM_FALLBACK_PENDING' && withoutPage.fellBackToDom === true
+        && withoutPage.reason === 'homedepot-page-read-primitive-unavailable',
+        'homedepot.' + action + ' fails closed when executeBoundPageRead is unavailable');
+      const readCalls = [];
+      const readResult = { success: true, status: 200, data: {} };
+      hdCtx.ctx.executeBoundPageRead = async function(request, tabId) {
+        readCalls.push({ request: request, tabId: tabId });
+        return readResult;
+      };
+      check(await handler.handle(args, hdCtx.ctx) === readResult
+        && JSON.stringify(readCalls) === JSON.stringify([{
+          request: { origin: 'https://www.homedepot.com', namespace: 'homedepot', action: action, args: args }, tabId: 189
+        }]), 'homedepot.' + action + ' delegates once to the selected tab and returns its answer unchanged');
+      check(hdCtx.calls.length === 0, 'homedepot.' + action + ' sends no request from the worker');
+    }
 
-    const hdStores = makeCtx('https://www.homedepot.com', 191);
-    const hdStoresOut = await hd['homedepot.search_stores'].handle({ zip_code: '40202', radius: 10 }, hdStores.ctx);
-    const hdStoresBody = hdStores.calls.length ? parseSpecBody(hdStores.calls[0].spec) : {};
-    check(hdStores.calls.length === 1
-      && hdStoresBody.operationName === 'storeSearch'
-      && hdStoresBody.variables.zipCode === '40202'
-      && hdStoresBody.variables.radius === 10,
-      'homedepot.search_stores targets storeSearch with bounded inputs');
-    check(hdStoresOut && hdStoresOut.success === true
-      && hdStoresOut.data.stores[0].store_id === '121'
-      && hdStoresOut.data.stores[0].city === 'Louisville'
-      && hdStoresOut.data.stores[0].hours.monday === '06:00-22:00',
-      'homedepot.search_stores maps store fields');
-
-    const hdCart = makeCtx('https://www.homedepot.com', 192);
-    const hdCartOut = await hd['homedepot.get_cart'].handle({}, hdCart.ctx);
-    check(hdCart.calls.length === 2
-      && parseSpecBody(hdCart.calls[0].spec).operationName === 'getCart'
-      && parseSpecBody(hdCart.calls[1].spec).operationName === 'getCart'
-      && parseSpecBody(hdCart.calls[1].spec).query.indexOf('items {') !== -1,
-      'homedepot.get_cart reads summary then item details when cart has items');
-    check(hdCartOut && hdCartOut.success === true
-      && hdCartOut.data.cart_id === 'cart-test'
-      && hdCartOut.data.item_count === 1
-      && hdCartOut.data.items[0].item_id === '312610058'
-      && hdCartOut.data.totals.total === 159.94,
-      'homedepot.get_cart maps cart summary and item details');
-
-    const hdSaved = makeCtx('https://www.homedepot.com', 193);
-    const hdSavedOut = await hd['homedepot.get_saved_items'].handle({}, hdSaved.ctx);
-    check(hdSaved.calls.length === 1
-      && parseSpecBody(hdSaved.calls[0].spec).operationName === 'getAllSaveForLaterItems'
-      && hdSaved.calls[0].spec.headers['x-experience-name'] === 'my-cart',
-      'homedepot.get_saved_items targets save-for-later GraphQL with my-cart experience');
-    check(hdSavedOut && hdSavedOut.success === true
-      && hdSavedOut.data.item_count === 1
-      && hdSavedOut.data.items[0].item_id === '205440279'
-      && hdSavedOut.data.items[0].name === 'Saved Fixture Drill',
-      'homedepot.get_saved_items maps saved item fields');
-
-    const hdContext = makeCtx('https://www.homedepot.com', 194);
-    const hdContextOut = await hd['homedepot.get_store_context'].handle({}, hdContext.ctx);
-    check(hdContext.calls.length === 1
-      && hdContext.calls[0].spec.method === 'GET'
-      && hdContext.calls[0].spec.url === 'https://www.homedepot.com/'
-      && hdContext.calls[0].spec.origin === 'https://www.homedepot.com'
-      && hdContext.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'homedepot.get_store_context reads the first-party bootstrap page');
-    check(hdContextOut && hdContextOut.success === true
-      && hdContextOut.data.store_id === '121'
-      && hdContextOut.data.store_name === 'Fixture Home Depot'
-      && hdContextOut.data.delivery_zip === '40203',
-      'homedepot.get_store_context maps bootstrap store context');
+    const pageFixture = { success: true, data: { selected: true } };
+    const pageCalls = [];
+    const pageResult = await hd['homedepot.get_store_context'].handle({}, {
+      tabId: 194,
+      async executeBoundPageRead(request, tabId) {
+        pageCalls.push({ request, tabId });
+        return pageFixture;
+      }
+    });
+    check(pageResult === pageFixture && pageCalls.length === 1 && pageCalls[0].tabId === 194
+      && pageCalls[0].request.origin === 'https://www.homedepot.com'
+      && pageCalls[0].request.namespace === 'homedepot' && pageCalls[0].request.action === 'get_store_context',
+      'homedepot.get_store_context uses the selected page reader');
 
     const hdWrite = makeCtx('https://www.homedepot.com', 195);
     const hdWriteOut = await hd['homedepot.add_to_cart'].handle({ item_id: '312610058', quantity: 1 }, hdWrite.ctx);
@@ -10369,29 +8484,6 @@ const Schema = require(SCHEMA_PATH);
       && hdWriteOut.error === hdWriteOut.code
       && hdWriteOut.fellBackToDom === true,
       'homedepot.add_to_cart is guarded fail-closed and calls no execution primitive');
-
-    const hdInvalid = makeCtx('https://www.homedepot.com', 196);
-    const hdInvalidOut = await hd['homedepot.search_products'].handle({ keyword: '' }, hdInvalid.ctx);
-    check(hdInvalid.calls.length === 0
-      && hdInvalidOut && hdInvalidOut.success === false
-      && hdInvalidOut.reason === 'homedepot-invalid-keyword',
-      'homedepot.search_products fails closed without executing on invalid keyword');
-
-    const hdBadShape = makeCtx('https://www.homedepot.com', 197, { homedepotData: { data: { searchModel: {} } } });
-    const hdBadShapeOut = await hd['homedepot.search_products'].handle({ keyword: 'missing' }, hdBadShape.ctx);
-    check(hdBadShapeOut && hdBadShapeOut.success === false
-      && hdBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && hdBadShapeOut.reason === 'homedepot-graphql-shape-mismatch',
-      'homedepot.search_products rejects unexpected GraphQL shapes');
-
-    const hdNoPrimitive = await hd['homedepot.search_stores'].handle({ zip_code: '40202' }, {
-      origin: 'https://www.homedepot.com',
-      tabId: 198
-    });
-    check(hdNoPrimitive && hdNoPrimitive.success === false
-      && hdNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && hdNoPrimitive.reason === 'homedepot-execute-bound-spec-unavailable',
-      'homedepot.search_stores fails closed when executeBoundSpec is unavailable');
   }
 
   // =========================================================================
@@ -10628,8 +8720,8 @@ const Schema = require(SCHEMA_PATH);
     const icOrderVars = icOrder.calls.length ? instacartVariables(icOrder.calls[0].spec.url) : {};
     check(icOrder.calls.length === 1
       && icOrder.calls[0].spec.url.indexOf('operationName=OrderDelivery') !== -1
-      && icOrderVars.id === 'order-test',
-      'instacart.get_order targets OrderDelivery with the requested order ID');
+      && JSON.stringify(icOrderVars) === '{"id":"order-test"}',
+      'instacart.get_order binds the delivery ID to the pinned id variable');
     check(icOrderOut && icOrderOut.success === true
       && icOrderOut.data.order.total === '$42.17'
       && icOrderOut.data.order.item_count === 3,
@@ -10694,58 +8786,17 @@ const Schema = require(SCHEMA_PATH);
     check(fs.existsSync(ubereatsExtPath) ? readSource(ubereatsExtPath) === ueSrc : true,
       'extension/catalog/handlers/ubereats.js matches catalog/handlers/ubereats.js when present');
 
-    const ueRestaurants = makeCtx('https://www.ubereats.com', 190);
-    const ueRestaurantsOut = await ue['ubereats.list_restaurants'].handle({
-      address: '123 Main St',
-      query: 'burger',
-      limit: 5
-    }, ueRestaurants.ctx);
-    check(ueRestaurants.calls.length === 1
-      && ueRestaurants.calls[0].spec.method === 'GET'
-      && ueRestaurants.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/restaurants?address=123%20Main%20St&query=burger&limit=5'
-      && ueRestaurants.calls[0].spec.origin === 'https://www.ubereats.com'
-      && ueRestaurants.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'ubereats.list_restaurants builds one same-origin restaurants GET spec');
-    check(ueRestaurantsOut && ueRestaurantsOut.success === true
-      && ueRestaurantsOut.data.restaurants[0].id === 'restaurant-test'
-      && ueRestaurantsOut.data.restaurants[0].name === 'Uber Eats Fixture Kitchen',
-      'ubereats.list_restaurants maps restaurant summaries');
-
-    const ueMenu = makeCtx('https://www.ubereats.com', 191);
-    const ueMenuOut = await ue['ubereats.get_menu'].handle({ restaurant_id: 'restaurant-test' }, ueMenu.ctx);
-    check(ueMenu.calls.length === 1
-      && ueMenu.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/restaurants/restaurant-test/menu',
-      'ubereats.get_menu targets the first-party restaurant menu path');
-    check(ueMenuOut && ueMenuOut.success === true
-      && ueMenuOut.data.menu[0].item_id === 'item-test'
-      && ueMenuOut.data.menu[0].price === 12.5,
-      'ubereats.get_menu maps menu item fields');
-
-    const ueOrders = makeCtx('https://www.ubereats.com', 192);
-    const ueOrdersOut = await ue['ubereats.list_orders'].handle({ status: 'completed', limit: 3 }, ueOrders.ctx);
-    check(ueOrders.calls.length === 1
-      && ueOrders.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/orders?status=completed&limit=3',
-      'ubereats.list_orders targets the first-party orders path with filters');
-    check(ueOrdersOut && ueOrdersOut.success === true
-      && ueOrdersOut.data.orders[0].id === 'order-test'
-      && ueOrdersOut.data.orders[0].total === '$24.50',
-      'ubereats.list_orders maps order summaries');
-
-    const ueBadShape = makeCtx('https://www.ubereats.com', 193, { ubereatsData: { restaurants: [] } });
-    const ueBadShapeOut = await ue['ubereats.list_restaurants'].handle({ query: 'missing' }, ueBadShape.ctx);
-    check(ueBadShapeOut && ueBadShapeOut.success === false
-      && ueBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ueBadShapeOut.reason === 'ubereats-api-shape-mismatch',
-      'ubereats.list_restaurants rejects unexpected API shapes');
-
-    const ueNoPrimitive = await ue['ubereats.get_menu'].handle({ restaurant_id: 'restaurant-test' }, {
-      origin: 'https://www.ubereats.com',
-      tabId: 194
-    });
-    check(ueNoPrimitive && ueNoPrimitive.success === false
-      && ueNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ueNoPrimitive.reason === 'ubereats-execute-bound-spec-unavailable',
-      'ubereats.get_menu fails closed when executeBoundSpec is unavailable');
+    for (const slug of ubereatsReadSlugs) {
+      const read = makeCtx('https://www.ubereats.com', 194);
+      const bound = [];
+      read.ctx.executeBoundPageRead = async function(request, tabId) { bound.push([request, tabId]); return { success: true, data: {} }; };
+      const readOut = await ue[slug].handle({}, read.ctx);
+      check(readOut && readOut.success === true && read.calls.length === 0 && bound.length === 1
+        && JSON.stringify(bound[0]) === JSON.stringify([{
+          origin: 'https://www.ubereats.com', namespace: 'ubereats', action: slug.split('.')[1], args: {}
+        }, 194]),
+        slug + ' reads only through its reviewed page contract');
+    }
 
     const ueGuardCalls = [];
     const uePlaceOut = await ue['ubereats.place_order'].handle({
@@ -10821,108 +8872,38 @@ const Schema = require(SCHEMA_PATH);
       return readJson(path.join(DESCRIPTORS_DIR, descriptorName)).backing === 'handler';
     }), 'promoted DoorDash descriptors are handler-backed');
 
-    const ddUser = makeCtx('https://www.doordash.com', 190);
-    const ddUserOut = await dd['doordash.get_current_user'].handle({}, ddUser.ctx);
-    const ddUserBody = ddUser.calls.length ? parseSpecBody(ddUser.calls[0].spec) : {};
-    check(ddUser.calls.length === 1
-      && ddUser.calls[0].spec.method === 'POST'
-      && ddUser.calls[0].spec.url === 'https://www.doordash.com/graphql/consumer'
-      && ddUser.calls[0].spec.origin === 'https://www.doordash.com'
-      && ddUser.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && ddUser.calls[0].spec.csrfSource
-      && ddUser.calls[0].spec.csrfSource.selector === 'csrf_token'
-      && ddUser.calls[0].spec.csrfSource.header === 'x-csrftoken'
-      && ddUser.calls[0].spec.headers['x-channel-id'] === 'marketplace'
-      && ddUser.calls[0].spec.headers['x-experience-id'] === 'doordash'
-      && ddUserBody.operationName === 'consumer',
-      'doordash.get_current_user builds one same-origin GraphQL spec with CSRF metadata');
-    check(ddUserOut && ddUserOut.success === true
-      && ddUserOut.data.consumer.id === 'consumer-test'
-      && ddUserOut.data.consumer.email === 'doordash@example.invalid'
-      && ddUserOut.data.consumer.default_address.zip_code === '40202',
-      'doordash.get_current_user maps consumer profile fields');
-
-    const ddAddresses = makeCtx('https://www.doordash.com', 191);
-    const ddAddressesOut = await dd['doordash.list_addresses'].handle({}, ddAddresses.ctx);
-    const ddAddressBody = ddAddresses.calls.length ? parseSpecBody(ddAddresses.calls[0].spec) : {};
-    check(ddAddresses.calls.length === 1
-      && ddAddresses.calls[0].spec.url === 'https://www.doordash.com/graphql/getAvailableAddresses'
-      && ddAddressBody.operationName === 'getAvailableAddresses',
-      'doordash.list_addresses targets getAvailableAddresses');
-    check(ddAddressesOut && ddAddressesOut.success === true
-      && ddAddressesOut.data.addresses[0].address_id === 'address-id-test'
-      && ddAddressesOut.data.addresses[0].driver_instructions === 'Leave at door',
-      'doordash.list_addresses maps saved addresses');
-
-    const ddOrders = makeCtx('https://www.doordash.com', 192);
-    const ddOrdersOut = await dd['doordash.list_orders'].handle({
-      offset: 2,
-      limit: 5,
-      include_cancelled: false
-    }, ddOrders.ctx);
-    const ddOrdersBody = ddOrders.calls.length ? parseSpecBody(ddOrders.calls[0].spec) : {};
-    check(ddOrders.calls.length === 1
-      && ddOrders.calls[0].spec.url === 'https://www.doordash.com/graphql/getConsumerOrdersWithDetails'
-      && ddOrdersBody.operationName === 'getConsumerOrdersWithDetails'
-      && ddOrdersBody.variables.offset === 2
-      && ddOrdersBody.variables.limit === 5
-      && ddOrdersBody.variables.includeCancelled === false,
-      'doordash.list_orders targets getConsumerOrdersWithDetails with bounded pagination variables');
-    check(ddOrdersOut && ddOrdersOut.success === true
-      && ddOrdersOut.data.orders[0].id === 'order-test'
-      && ddOrdersOut.data.orders[0].items[0].name === 'Fixture Bowl'
-      && ddOrdersOut.data.orders[0].grand_total_display === '$27.88',
-      'doordash.list_orders maps order history fields');
-
-    const ddOrder = makeCtx('https://www.doordash.com', 193);
-    const ddOrderOut = await dd['doordash.get_order'].handle({ order_id: 'order-test' }, ddOrder.ctx);
-    const ddOrderBody = ddOrder.calls.length ? parseSpecBody(ddOrder.calls[0].spec) : {};
-    check(ddOrder.calls.length === 1
-      && ddOrder.calls[0].spec.url === 'https://www.doordash.com/graphql/getConsumerOrdersWithDetails'
-      && ddOrderBody.variables.offset === 0
-      && ddOrderBody.variables.limit === 20
-      && ddOrderBody.variables.includeCancelled === true,
-      'doordash.get_order searches recent order history through the same-origin GraphQL read');
-    check(ddOrderOut && ddOrderOut.success === true
-      && ddOrderOut.data.order.id === 'order-test'
-      && ddOrderOut.data.order.store_name === 'DoorDash Fixture Kitchen',
-      'doordash.get_order maps the matching order detail');
-
-    const ddPayments = makeCtx('https://www.doordash.com', 194);
-    const ddPaymentsOut = await dd['doordash.list_payment_methods'].handle({}, ddPayments.ctx);
-    check(ddPayments.calls.length === 1
-      && parseSpecBody(ddPayments.calls[0].spec).operationName === 'getPaymentMethodList',
-      'doordash.list_payment_methods targets getPaymentMethodList');
-    check(ddPaymentsOut && ddPaymentsOut.success === true
-      && ddPaymentsOut.data.payment_methods[0].id === 'payment-test'
-      && ddPaymentsOut.data.payment_methods[0].last4 === '4242',
-      'doordash.list_payment_methods maps saved payment methods');
-
-    const ddNotifications = makeCtx('https://www.doordash.com', 195);
-    const ddNotificationsOut = await dd['doordash.get_notifications'].handle({}, ddNotifications.ctx);
-    check(ddNotifications.calls.length === 1
-      && parseSpecBody(ddNotifications.calls[0].spec).operationName === 'getHasNewNotifications',
-      'doordash.get_notifications targets getHasNewNotifications');
-    check(ddNotificationsOut && ddNotificationsOut.success === true
-      && ddNotificationsOut.data.status.has_new_notifications === true
-      && ddNotificationsOut.data.status.num_unread_notifications === 3,
-      'doordash.get_notifications maps notification status');
-
-    const ddBadShape = makeCtx('https://www.doordash.com', 196, { doordashData: { data: { consumer: null } } });
-    const ddBadShapeOut = await dd['doordash.get_current_user'].handle({}, ddBadShape.ctx);
-    check(ddBadShapeOut && ddBadShapeOut.success === false
-      && ddBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ddBadShapeOut.reason === 'doordash-graphql-shape-mismatch',
-      'doordash.get_current_user rejects unexpected GraphQL shapes');
-
-    const ddNoPrimitive = await dd['doordash.get_order'].handle({ order_id: 'order-test' }, {
-      origin: 'https://www.doordash.com',
-      tabId: 197
-    });
-    check(ddNoPrimitive && ddNoPrimitive.success === false
-      && ddNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ddNoPrimitive.reason === 'doordash-execute-bound-spec-unavailable',
-      'doordash.get_order fails closed when executeBoundSpec is unavailable');
+    // tests/bound-reads/doordash.test.js covers the page requests, refusals and projections.
+    const ddOrigin = 'https://www.doordash.com';
+    const ddQueries = {
+      'doordash.get_current_user': ['consumer'],
+      'doordash.list_addresses': ['consumer', 'getAvailableAddresses'],
+      'doordash.list_orders': ['consumer', 'getConsumerOrdersWithDetails'],
+      'doordash.get_order': ['consumer', 'getConsumerOrdersWithDetails'],
+      'doordash.list_payment_methods': ['consumer', 'getPaymentMethodList'],
+      'doordash.get_notifications': ['consumer', 'getHasNewNotifications']
+    };
+    for (const slug of doordashReadSlugs) {
+      const ddCalls = [];
+      const ddArgs = { fixture: slug };
+      const ddResult = { success: true, status: 200, data: { fixture: true } };
+      const ddOut = await dd[slug].handle(ddArgs, {
+        origin: ddOrigin,
+        tabId: 190,
+        async executeBoundSpec() { ddCalls.push('spec'); },
+        async executeBoundPageRead(request, tabId) {
+          ddCalls.push({ request: request, tabId: tabId });
+          return ddResult;
+        }
+      });
+      check(ddOut === ddResult && JSON.stringify(ddCalls) === JSON.stringify([{
+        request: { origin: ddOrigin, namespace: 'doordash', action: slug.slice('doordash.'.length), args: ddArgs }, tabId: 190
+      }]), slug + ' delegates once to its page-bound read and returns the result unchanged');
+      const ddRoutes = dd[slug].boundRead.requests;
+      check(JSON.stringify(ddRoutes.map(function(rule) { return rule.graphql; })) === JSON.stringify(ddQueries[slug].map(function(name) { return [name]; }))
+        && ddRoutes.every(function(rule) {
+          return rule.method === 'POST' && rule.origin === ddOrigin && rule.path === '/graphql/' + rule.graphql[0];
+        }), slug + ' may send only its named GraphQL queries to www.doordash.com');
+    }
   }
 
   // =========================================================================
@@ -11087,65 +9068,20 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*(accessToken|Authorization|Bearer|token|secret|cookie)/i.test(cgptSrc),
       'chatgpt.js does not console-log token-bearing values');
 
-    const cgptList = makeCtx('https://chatgpt.com', 173);
-    const cgptListOut = await cgpt['chatgpt.list_conversations'].handle({
-      offset: 5,
-      limit: 3,
-      order: 'created'
-    }, cgptList.ctx);
-    check(cgptList.calls.length === 2
-      && cgptList.calls[0].spec.url === 'https://chatgpt.com/api/auth/session'
-      && cgptList.calls[0].spec.origin === 'https://chatgpt.com'
-      && cgptList.calls[1].spec.url === 'https://chatgpt.com/backend-api/conversations?offset=5&limit=3&order=created'
-      && cgptList.calls[1].spec.origin === 'https://chatgpt.com'
-      && cgptList.calls[1].spec.headers.Authorization === 'Bearer chatgpt-token-synthetic',
-      'chatgpt.list_conversations fetches same-origin session token then calls backend-api with a pinned spec');
-    check(cgptListOut && cgptListOut.success === true
-      && cgptListOut.data.total === 1
-      && cgptListOut.data.conversations[0].id === 'conversation-test'
-      && cgptListOut.data.conversations[0].is_starred === true,
-      'chatgpt.list_conversations maps conversation list rows');
-
-    const cgptConversation = makeCtx('https://chatgpt.com', 174);
-    const cgptConversationOut = await cgpt['chatgpt.get_conversation'].handle({
-      conversation_id: 'conversation-test'
-    }, cgptConversation.ctx);
-    check(cgptConversation.calls.length === 2
-      && cgptConversation.calls[1].spec.url === 'https://chatgpt.com/backend-api/conversation/conversation-test',
-      'chatgpt.get_conversation targets the backend conversation endpoint');
-    check(cgptConversationOut && cgptConversationOut.success === true
-      && cgptConversationOut.data.conversation.id === 'conversation-test'
-      && cgptConversationOut.data.conversation.messages.length === 2
-      && cgptConversationOut.data.conversation.messages[1].text === 'Hi from ChatGPT',
-      'chatgpt.get_conversation maps the active conversation branch');
-
-    const cgptSearch = makeCtx('https://chatgpt.com', 175);
-    const cgptSearchOut = await cgpt['chatgpt.search_conversations'].handle({
-      query: 'fixture',
-      limit: 2
-    }, cgptSearch.ctx);
-    check(cgptSearch.calls.length === 2
-      && cgptSearch.calls[1].spec.url === 'https://chatgpt.com/backend-api/conversations/search?query=fixture&limit=2',
-      'chatgpt.search_conversations builds a bounded search endpoint URL');
-    check(cgptSearchOut && cgptSearchOut.success === true
-      && cgptSearchOut.data.cursor === 'cursor-next'
-      && cgptSearchOut.data.conversations[0].snippet === 'Search snippet',
-      'chatgpt.search_conversations maps search result snippets');
-
-    const cgptNoSession = makeCtx('https://chatgpt.com', 176, { chatgptSessionData: {} });
-    const cgptNoSessionOut = await cgpt['chatgpt.list_models'].handle({}, cgptNoSession.ctx);
-    check(cgptNoSessionOut && cgptNoSessionOut.success === false
-      && cgptNoSessionOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && cgptNoSessionOut.reason === 'chatgpt-not-authenticated'
-      && cgptNoSession.calls.length === 1,
-      'chatgpt.list_models fails closed when the same-origin session endpoint lacks an access token');
-
-    const cgptBadShape = makeCtx('https://chatgpt.com', 177, { chatgptData: { models: null } });
-    const cgptBadShapeOut = await cgpt['chatgpt.list_models'].handle({}, cgptBadShape.ctx);
-    check(cgptBadShapeOut && cgptBadShapeOut.success === false
-      && cgptBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && cgptBadShapeOut.reason === 'chatgpt-backend-shape-mismatch',
-      'chatgpt.list_models rejects unexpected backend-api shapes');
+    // tests/bound-reads/chatgpt.test.js runs the page function and checks its requests, projections and refusals.
+    const cgptCalls = [];
+    const cgptResult = { success: true, status: 200, data: { models: [], default_model: '' } };
+    const cgptOut = await cgpt['chatgpt.list_models'].handle({}, { origin: 'https://chatgpt.com', tabId: 173,
+      executeBoundPageRead: async (request, tabId) => { cgptCalls.push([request, tabId]); return cgptResult; } });
+    check(cgptOut === cgptResult && JSON.stringify(cgptCalls) === JSON.stringify([
+      [{ origin: 'https://chatgpt.com', namespace: 'chatgpt', action: 'list_models', args: {} }, 173]]),
+      'chatgpt.list_models hands the read to the selected page and returns its result unchanged');
+    check(chatgptReadSlugs.every(function(slug) {
+      const rules = cgpt[slug].boundRead.requests;
+      // The GPT store also has a list for each category.
+      return rules.length === (slug === 'chatgpt.discover_gpts' ? 3 : 2) && rules[0].path === '/api/auth/session'
+        && rules.every(function(rule) { return rule.method === 'GET' && rule.origin === 'https://chatgpt.com'; });
+    }), 'every ChatGPT read declares the session request and its backend GETs on chatgpt.com');
   }
 
   // =========================================================================
@@ -11199,139 +9135,56 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer|user[-_]?id)/i.test(claudeSrc),
       'claude.js does not console-log token-bearing values');
 
-    function makeClaudeCtx(opts) {
-      const options = opts || {};
+    // tests/bound-reads/claude.test.js covers the reads that run in the selected page.
+    const claudeBoundReads = [
+      ['get_conversation', { conversation_uuid: '01900000-0000-7000-8000-00000000000a' }], ['get_current_user', {}],
+      ['get_project', { project_uuid: '01900000-0000-7000-8000-00000000000b' }], ['list_conversations', {}], ['list_models', {}], ['list_projects', {}]
+    ];
+    const claudeForwarded = [];
+    for (const [action, args] of claudeBoundReads) {
+      const answer = { success: false, code: 'RECIPE_LOGGED_OUT' };
       const calls = [];
-      return {
-        calls: calls,
-        ctx: {
-          origin: 'https://claude.ai',
-          tabId: options.tabId || 181,
-          async executeBoundSpec(spec, tabId) {
-            calls.push({ spec: spec, tabId: tabId });
-            if (spec.url === 'https://claude.ai/api/organizations') {
-              if (options.badOrganizations) {
-                return { success: true, status: 200, data: { organizations: [] } };
-              }
-              return {
-                success: true,
-                status: 200,
-                data: [{
-                  uuid: 'org-1',
-                  name: 'Acme',
-                  billing_type: 'team',
-                  capabilities: ['chat'],
-                  rate_limit_tier: 'standard',
-                  created_at: '2026-01-01T00:00:00Z'
-                }]
-              };
-            }
-            if (spec.url === 'https://claude.ai/api/bootstrap/org-1/app_start') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  account: {
-                    uuid: 'acct-1',
-                    email_address: 'ada@example.com',
-                    full_name: 'Ada Lovelace',
-                    display_name: 'Ada',
-                    created_at: '2026-01-02T00:00:00Z',
-                    is_verified: true,
-                    memberships: [{
-                      organization: {
-                        uuid: 'org-1',
-                        claude_ai_bootstrap_models_config: [
-                          { model: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', description: 'Fast model' }
-                        ]
-                      }
-                    }]
-                  }
-                }
-              };
-            }
-            if (spec.url === 'https://claude.ai/api/organizations/org-1/chat_conversations') {
-              return { success: true, status: 200, data: [{ uuid: 'convo-1', name: 'Launch', model: 'claude-sonnet-4-6', is_starred: true }] };
-            }
-            if (spec.url === 'https://claude.ai/api/organizations/org-1/chat_conversations/convo-1?tree=True&rendering_mode=messages') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  uuid: 'convo-1',
-                  name: 'Launch',
-                  model: 'claude-sonnet-4-6',
-                  chat_messages: [
-                    { uuid: 'msg-1', sender: 'human', index: 0, text: 'Hello' },
-                    { uuid: 'msg-2', sender: 'assistant', index: 1, content: [{ type: 'text', text: 'Hi from Claude' }] }
-                  ]
-                }
-              };
-            }
-            if (spec.url === 'https://claude.ai/api/organizations/org-1/projects') {
-              return { success: true, status: 200, data: [{ uuid: 'project-1', name: 'Research', docs_count: 2, files_count: 1 }] };
-            }
-            if (spec.url === 'https://claude.ai/api/organizations/org-1/projects/project-1') {
-              return { success: true, status: 200, data: { uuid: 'project-1', name: 'Research', description: 'Notes', docs_count: 2, files_count: 1 } };
-            }
-            return { success: true, status: 200, data: {} };
-          }
-        }
-      };
+      const out = await claude['claude.' + action].handle(args, {
+        origin: 'https://claude.ai', tabId: 182,
+        async executeBoundPageRead(request, tabId) { calls.push({ request, tabId }); return answer; }
+      });
+      claudeForwarded.push(out === answer && JSON.stringify(calls) === JSON.stringify([
+        { request: { origin: 'https://claude.ai', namespace: 'claude', action: action, args: args }, tabId: 182 }
+      ]));
     }
+    check(claudeForwarded.length === 6 && claudeForwarded.every(Boolean),
+      'claude organization reads run once in the selected page and return its answer unchanged');
 
-    const claudeList = makeClaudeCtx({ tabId: 182 });
-    const claudeListOut = await claude['claude.list_conversations'].handle({}, claudeList.ctx);
-    check(claudeList.calls.length === 2
+    function claudeOrganizations(data) {
+      const calls = [];
+      return claude['claude.list_organizations'].handle({}, {
+        origin: 'https://claude.ai', tabId: 183,
+        async executeBoundSpec(spec, tabId) { calls.push({ spec, tabId }); return { success: true, status: 200, data: data }; }
+      }).then(function(out) { return { out: out, calls: calls }; });
+    }
+    const claudeList = await claudeOrganizations([{ uuid: 'org-1', name: 'Acme', billing_type: 'team', capabilities: ['chat'],
+      rate_limit_tier: 'standard', created_at: '2026-01-01T00:00:00Z', join_token: 'internal' }]);
+    check(claudeList.calls.length === 1
       && claudeList.calls[0].spec.url === 'https://claude.ai/api/organizations'
       && claudeList.calls[0].spec.authStrategy === 'same-origin-cookie'
       && claudeList.calls[0].spec.origin === 'https://claude.ai'
-      && claudeList.calls[1].spec.url === 'https://claude.ai/api/organizations/org-1/chat_conversations'
-      && claudeList.calls[1].tabId === 182,
-      'claude.list_conversations resolves the organization and calls the first-party conversations endpoint');
-    check(claudeListOut && claudeListOut.success === true
-      && claudeListOut.data.conversations[0].uuid === 'convo-1'
-      && claudeListOut.data.conversations[0].is_starred === true,
-      'claude.list_conversations maps conversation list rows');
+      && claudeList.calls[0].tabId === 183,
+      'claude.list_organizations calls the first-party organizations endpoint');
+    check(JSON.stringify(claudeList.out.data) === JSON.stringify({ organizations: [{ uuid: 'org-1', name: 'Acme', billing_type: 'team',
+      capabilities: ['chat'], rate_limit_tier: 'standard', created_at: '2026-01-01T00:00:00Z' }] }),
+      'claude.list_organizations maps organization rows');
 
-    const claudeConversation = makeClaudeCtx({ tabId: 183 });
-    const claudeConversationOut = await claude['claude.get_conversation'].handle({ conversation_uuid: 'convo-1' }, claudeConversation.ctx);
-    check(claudeConversation.calls.length === 2
-      && claudeConversation.calls[1].spec.url === 'https://claude.ai/api/organizations/org-1/chat_conversations/convo-1?tree=True&rendering_mode=messages',
-      'claude.get_conversation targets the org-scoped conversation messages endpoint');
-    check(claudeConversationOut && claudeConversationOut.success === true
-      && claudeConversationOut.data.uuid === 'convo-1'
-      && claudeConversationOut.data.messages[1].text === 'Hi from Claude',
-      'claude.get_conversation maps conversation messages');
+    const claudeNoPrimitive = await Promise.all([claude['claude.list_projects'].handle({}, {}), claude['claude.list_organizations'].handle({}, {})]);
+    check(claudeNoPrimitive.every(function(out) { return out.success === false && out.code === 'RECIPE_DOM_FALLBACK_PENDING'; })
+      && claudeNoPrimitive[0].reason === 'claude-page-read-primitive-unavailable'
+      && claudeNoPrimitive[1].reason === 'claude-execute-bound-spec-unavailable',
+      'claude reads fail closed when their execution primitive is unavailable');
 
-    const claudeModels = makeClaudeCtx({ tabId: 184 });
-    const claudeModelsOut = await claude['claude.list_models'].handle({}, claudeModels.ctx);
-    check(claudeModels.calls.length === 2
-      && claudeModels.calls[1].spec.url === 'https://claude.ai/api/bootstrap/org-1/app_start'
-      && claudeModelsOut && claudeModelsOut.success === true
-      && claudeModelsOut.data.models[0].model === 'claude-sonnet-4-6',
-      'claude.list_models reads bootstrap model config for the selected organization');
-
-    const claudeProject = makeClaudeCtx({ tabId: 185 });
-    const claudeProjectOut = await claude['claude.get_project'].handle({ project_uuid: 'project-1' }, claudeProject.ctx);
-    check(claudeProject.calls.length === 2
-      && claudeProject.calls[1].spec.url === 'https://claude.ai/api/organizations/org-1/projects/project-1'
-      && claudeProjectOut && claudeProjectOut.success === true
-      && claudeProjectOut.data.project.uuid === 'project-1',
-      'claude.get_project maps the org-scoped project endpoint');
-
-    const claudeNoPrimitive = await claude['claude.list_projects'].handle({}, {});
-    check(claudeNoPrimitive && claudeNoPrimitive.success === false
-      && claudeNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && claudeNoPrimitive.reason === 'claude-execute-bound-spec-unavailable',
-      'claude.list_projects fails closed when executeBoundSpec is unavailable');
-
-    const claudeBadOrg = makeClaudeCtx({ badOrganizations: true });
-    const claudeBadOrgOut = await claude['claude.list_conversations'].handle({}, claudeBadOrg.ctx);
-    check(claudeBadOrgOut && claudeBadOrgOut.success === false
-      && claudeBadOrgOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && claudeBadOrgOut.reason === 'claude-organizations-shape-mismatch',
-      'claude org-scoped reads fail closed when organizations shape is unexpected');
+    const claudeBadOrg = await claudeOrganizations({ organizations: [] });
+    check(claudeBadOrg.out.success === false
+      && claudeBadOrg.out.code === 'RECIPE_DOM_FALLBACK_PENDING'
+      && claudeBadOrg.out.reason === 'claude-organizations-shape-mismatch',
+      'claude.list_organizations fails closed when the organizations shape is unexpected');
 
     const claudeGuardCalls = [];
     const claudeGuard = await claude['claude.send_message'].handle({ conversation_uuid: 'convo-1', message: 'Hello' }, {
@@ -11413,7 +9266,8 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer)\b/i.test(excelSrc),
       'excel.js does NOT console-log a secret-bearing variable');
 
-    function makeExcelCtx(origin, pageData) {
+    // tests/bound-reads/excel.test.js covers the requests, the account binding and the results of the reads.
+    function makeExcelCtx(origin) {
       const pageCalls = [];
       const specCalls = [];
       return {
@@ -11424,132 +9278,34 @@ const Schema = require(SCHEMA_PATH);
           tabId: 187,
           async executeBoundPageRead(request, tabId) {
             pageCalls.push({ request: request, tabId: tabId });
-            return { success: true, status: 200, data: pageData || {
-              graph_token: 'excel-token-TEST-SYNTHETIC',
-              drive_id: 'drive-TEST',
-              item_id: 'item-TEST'
-            } };
+            return { success: true, status: 200, data: { action: request.action } };
           },
           async executeBoundSpec(spec, tabId) {
             specCalls.push({ spec: spec, tabId: tabId });
-            const url = spec && typeof spec.url === 'string' ? spec.url : '';
-            if (url.indexOf('https://graph.microsoft.com/v1.0/me') === 0) {
-              return { success: true, status: 200, data: {
-                id: 'excel-user',
-                displayName: 'Excel User',
-                mail: 'excel@example.invalid',
-                userPrincipalName: 'fallback@example.invalid'
-              } };
-            }
-            if (url.indexOf('/range(') !== -1) {
-              return { success: true, status: 200, data: {
-                address: 'Sheet1!A1:B2',
-                rowCount: 2,
-                columnCount: 2,
-                values: [[1, 2], [3, 4]],
-                formulas: [['', ''], ['', '']],
-                text: [['1', '2'], ['3', '4']],
-                numberFormat: [['0', '0'], ['0', '0']]
-              } };
-            }
-            if (url.indexOf('/tables(') !== -1 && url.indexOf('/rows') !== -1) {
-              return { success: true, status: 200, data: { value: [{ index: 0, values: [['A', 'B']] }] } };
-            }
-            if (url.indexOf('/shares/') !== -1) {
-              return { success: true, status: 200, data: {
-                id: 'item-SP',
-                name: 'Shared.xlsx',
-                parentReference: { driveId: 'drive-SP' }
-              } };
-            }
-            if (url.indexOf('/worksheets') !== -1) {
-              return { success: true, status: 200, data: { value: [{
-                id: 'sheet-1',
-                name: 'Sheet1',
-                position: 0,
-                visibility: 'Visible'
-              }] } };
-            }
-            return { success: true, status: 200, data: { id: 'item-TEST', name: 'Book.xlsx', parentReference: { driveId: 'drive-TEST' } } };
+            return { success: true, status: 200, data: {} };
           }
         }
       };
     }
 
-    const excelUser = makeExcelCtx();
-    const excelUserOut = await excel['excel.get_current_user'].handle({}, excelUser.ctx);
-    check(excelUser.pageCalls.length === 1
-      && excelUser.pageCalls[0].request.origin === 'https://excel.cloud.microsoft'
-      && excelUser.pageCalls[0].request.namespace === 'excel'
-      && excelUser.pageCalls[0].request.action === 'auth_context',
-      'excel.get_current_user obtains auth only through bounded Excel page-read');
-    check(excelUser.specCalls.length === 1
-      && excelUser.specCalls[0].spec.method === 'GET'
-      && excelUser.specCalls[0].spec.origin === 'https://excel.cloud.microsoft'
-      && excelUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && excelUser.specCalls[0].spec.headers.Authorization === 'Bearer excel-token-TEST-SYNTHETIC'
-      && excelUser.specCalls[0].spec.authStrategy === 'none'
-      && excelUser.specCalls[0].spec.credentials === 'omit',
-      'excel.get_current_user builds a read-only Microsoft Graph GET spec pinned to the Excel page origin');
-    check(excelUserOut && excelUserOut.success === true
-      && excelUserOut.data.user.id === 'excel-user'
-      && excelUserOut.data.user.display_name === 'Excel User'
-      && excelUserOut.data.user.email === 'excel@example.invalid'
-      && JSON.stringify(excelUserOut).indexOf('excel-token-TEST-SYNTHETIC') === -1,
-      'excel.get_current_user maps user data without returning token material');
-
-    const excelRange = makeExcelCtx();
-    const excelRangeOut = await excel['excel.get_range'].handle({ worksheet: 'Sheet1', address: 'A1:B2' }, excelRange.ctx);
-    const excelRangeUrl = excelRange.specCalls.length ? new URL(excelRange.specCalls[0].spec.url) : null;
-    check(excelRange.specCalls.length === 1
-      && excelRangeUrl
-      && excelRangeUrl.pathname === "/v1.0/drives/drive-TEST/items/item-TEST/workbook/worksheets('Sheet1')/range(address='A1%3AB2')",
-      'excel.get_range targets the workbook range endpoint with encoded worksheet and A1 address');
-    check(excelRangeOut && excelRangeOut.success === true
-      && excelRangeOut.data.range.address === 'Sheet1!A1:B2'
-      && excelRangeOut.data.range.values[1][1] === 4
-      && excelRangeOut.data.range.number_format[0][0] === '0',
-      'excel.get_range maps range values, text, formulas, and number formats');
-
-    const excelRows = makeExcelCtx();
-    const excelRowsOut = await excel['excel.get_table_rows'].handle({ table: 'Table1' }, excelRows.ctx);
-    check(excelRows.specCalls.length === 1
-      && excelRows.specCalls[0].spec.url.indexOf("/workbook/tables('Table1')/rows") !== -1
-      && excelRowsOut && excelRowsOut.success === true
-      && excelRowsOut.data.rows[0].values[0][0] === 'A',
-      'excel.get_table_rows targets the table rows endpoint and maps rows');
-
-    const excelShare = makeExcelCtx('https://tenant.sharepoint.com', {
-      graph_token: 'excel-token-TEST-SYNTHETIC',
-      sharing_url: 'https://tenant.sharepoint.com/:x:/r/sites/team/Shared%20Documents/Book.xlsx'
-    });
-    const excelShareOut = await excel['excel.list_worksheets'].handle({}, excelShare.ctx);
-    check(excelShare.pageCalls.length === 1
-      && excelShare.pageCalls[0].request.origin === 'https://tenant.sharepoint.com'
-      && excelShare.specCalls.length === 2
-      && excelShare.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/shares/u!') === 0
-      && excelShare.specCalls[0].spec.origin === 'https://tenant.sharepoint.com'
-      && excelShare.specCalls[1].spec.url.indexOf('/drives/drive-SP/items/item-SP/workbook/worksheets') !== -1
-      && excelShare.specCalls[1].spec.origin === 'https://tenant.sharepoint.com',
-      'excel.list_worksheets resolves SharePoint workbook context then pins Graph GETs to the active SharePoint origin');
-    check(excelShareOut && excelShareOut.success === true
-      && excelShareOut.data.worksheets[0].name === 'Sheet1',
-      'excel.list_worksheets maps worksheet rows after SharePoint context resolution');
-
-    const excelBadShape = makeExcelCtx('https://excel.cloud.microsoft', {
-      graph_token: 'excel-token-TEST-SYNTHETIC',
-      drive_id: 'drive-TEST',
-      item_id: 'item-TEST'
-    });
-    excelBadShape.ctx.executeBoundSpec = async function(spec, tabId) {
-      excelBadShape.specCalls.push({ spec: spec, tabId: tabId });
-      return { success: true, status: 200, data: { error: { message: 'login required' } } };
-    };
-    const excelBadShapeOut = await excel['excel.list_worksheets'].handle({}, excelBadShape.ctx);
-    check(excelBadShapeOut && excelBadShapeOut.success === false
-      && excelBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && excelBadShapeOut.reason === 'excel-graph-shape-mismatch',
-      'excel.list_worksheets rejects Graph error envelopes');
+    for (const slug of excelReadSlugs) {
+      for (const origin of ['https://excel.cloud.microsoft', 'https://tenant.sharepoint.com']) {
+        const excelRead = makeExcelCtx(origin);
+        const args = { worksheet: 'Sheet1' };
+        const out = await excel[slug].handle(args, excelRead.ctx);
+        const action = slug.slice('excel.'.length);
+        check(excelRead.specCalls.length === 0
+          && JSON.stringify(excelRead.pageCalls) === JSON.stringify([{
+            request: { origin: origin, namespace: 'excel', action: action, args: args }, tabId: 187
+          }])
+          && out.success === true && out.data.action === action,
+          slug + ' hands its arguments to one bound page read on ' + origin + ' and returns the result unchanged');
+      }
+      const unavailable = await excel[slug].handle({}, { origin: 'https://excel.cloud.microsoft', tabId: 187 });
+      check(unavailable.success === false && unavailable.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && unavailable.reason === 'excel-page-read-primitive-unavailable',
+        slug + ' fails closed without the page-read primitive');
+    }
 
     const excelGuard = makeExcelCtx();
     const excelGuardOut = await excel['excel.update_range'].handle({
@@ -11634,86 +9390,68 @@ const Schema = require(SCHEMA_PATH);
     function makePowerpointCtx() {
       const pageCalls = [];
       const specCalls = [];
+      const pageResult = { success: true, status: 200, data: {
+        graph_token: 'powerpoint-token-TEST-SYNTHETIC',
+        drive_id: 'drive-TEST',
+        item_id: 'item-TEST'
+      } };
       return {
         pageCalls,
         specCalls,
+        pageResult,
         ctx: {
           origin: 'https://powerpoint.cloud.microsoft',
           tabId: 181,
           async executeBoundPageRead(request, tabId) {
             pageCalls.push({ request: request, tabId: tabId });
-            return { success: true, status: 200, data: {
-              graph_token: 'powerpoint-token-TEST-SYNTHETIC',
-              drive_id: 'drive-TEST',
-              item_id: 'item-TEST'
-            } };
+            return pageResult;
           },
           async executeBoundSpec(spec, tabId) {
             specCalls.push({ spec: spec, tabId: tabId });
-            const url = spec && typeof spec.url === 'string' ? spec.url : '';
-            if (url.indexOf('https://graph.microsoft.com/v1.0/me') === 0) {
-              return { success: true, status: 200, data: {
-                id: 'user-test',
-                displayName: 'PowerPoint User',
-                mail: 'powerpoint@example.invalid',
-                userPrincipalName: 'fallback@example.invalid'
-              } };
-            }
-            if (url.indexOf('/children') !== -1) {
-              return { success: true, status: 200, data: { value: [{
-                id: 'item-child',
-                name: 'Deck.pptx',
-                size: 2048,
-                webUrl: 'https://powerpoint.cloud.microsoft/deck',
-                file: { mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
-                createdBy: { user: { displayName: 'Creator' } },
-                lastModifiedBy: { user: { displayName: 'Editor' } },
-                createdDateTime: '2026-06-30T00:00:00Z',
-                lastModifiedDateTime: '2026-06-30T01:00:00Z'
-              }] } };
-            }
-            return { success: true, status: 200, data: { id: 'item-TEST', name: 'Deck.pptx' } };
+            return { success: true, status: 200, data: {
+              id: 'item-TEST', name: 'Deck.pptx', '@microsoft.graph.downloadUrl': 'https://download.example.invalid/deck'
+            } };
           }
         }
       };
     }
 
-    const pptUser = makePowerpointCtx();
-    const pptUserOut = await ppt['powerpoint.get_current_user'].handle({}, pptUser.ctx);
-    check(pptUser.pageCalls.length === 1
-      && pptUser.pageCalls[0].request.origin === 'https://powerpoint.cloud.microsoft'
-      && pptUser.pageCalls[0].request.namespace === 'powerpoint'
-      && pptUser.pageCalls[0].request.action === 'auth_context',
-      'powerpoint.get_current_user obtains auth only through bounded PowerPoint page-read');
-    check(pptUser.specCalls.length === 1
-      && pptUser.specCalls[0].spec.method === 'GET'
-      && pptUser.specCalls[0].spec.origin === 'https://powerpoint.cloud.microsoft'
-      && pptUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && pptUser.specCalls[0].spec.headers.Authorization === 'Bearer powerpoint-token-TEST-SYNTHETIC'
-      && pptUser.specCalls[0].spec.authStrategy === 'none'
-      && pptUser.specCalls[0].spec.credentials === 'omit',
-      'powerpoint.get_current_user builds a read-only Microsoft Graph GET spec pinned to the PowerPoint page origin');
-    check(pptUserOut && pptUserOut.success === true
-      && pptUserOut.data.user.id === 'user-test'
-      && pptUserOut.data.user.display_name === 'PowerPoint User'
-      && pptUserOut.data.user.email === 'powerpoint@example.invalid'
-      && JSON.stringify(pptUserOut).indexOf('powerpoint-token-TEST-SYNTHETIC') === -1,
-      'powerpoint.get_current_user maps user data without returning token material');
+    const pptBoundReads = powerpointReadSlugs.filter(function(slug) { return ppt[slug].boundRead; });
+    check(pptBoundReads.length === 10, 'ten PowerPoint reads declare a boundRead contract');
+    for (const slug of pptBoundReads) {
+      const pptBound = makePowerpointCtx();
+      const pptBoundArgs = { item_id: 'item-TEST' };
+      const pptBoundOut = await ppt[slug].handle(pptBoundArgs, pptBound.ctx);
+      check(pptBound.specCalls.length === 0
+        && pptBound.pageCalls.length === 1
+        && pptBound.pageCalls[0].tabId === 181
+        && JSON.stringify(pptBound.pageCalls[0].request) === JSON.stringify({
+          origin: 'https://powerpoint.cloud.microsoft', namespace: 'powerpoint', action: slug.split('.')[1], args: pptBoundArgs
+        })
+        && pptBoundOut === pptBound.pageResult,
+        slug + ' hands its arguments to one bounded page read and returns the result unchanged');
+    }
 
-    const pptChildren = makePowerpointCtx();
-    const pptChildrenOut = await ppt['powerpoint.list_children'].handle({ top: 2 }, pptChildren.ctx);
-    const pptChildrenUrl = pptChildren.specCalls.length ? new URL(pptChildren.specCalls[0].spec.url) : null;
-    check(pptChildren.specCalls.length === 1
-      && pptChildrenUrl
-      && pptChildrenUrl.pathname === '/v1.0/drives/drive-TEST/root/children'
-      && pptChildrenUrl.searchParams.get('$top') === '2'
-      && pptChildrenUrl.searchParams.get('$select'),
-      'powerpoint.list_children targets the drive root children endpoint with bounded top/select query');
-    check(pptChildrenOut && pptChildrenOut.success === true
-      && pptChildrenOut.data.items[0].id === 'item-child'
-      && pptChildrenOut.data.items[0].name === 'Deck.pptx'
-      && pptChildrenOut.data.items[0].created_by === 'Creator',
-      'powerpoint.list_children maps Graph drive item rows');
+    const pptDownload = makePowerpointCtx();
+    const pptDownloadOut = await ppt['powerpoint.get_download_url'].handle({ item_id: 'item-TEST' }, pptDownload.ctx);
+    check(pptDownload.pageCalls.length === 1
+      && pptDownload.pageCalls[0].request.origin === 'https://powerpoint.cloud.microsoft'
+      && pptDownload.pageCalls[0].request.namespace === 'powerpoint'
+      && pptDownload.pageCalls[0].request.action === 'auth_context',
+      'powerpoint.get_download_url obtains auth only through bounded PowerPoint page-read');
+    check(pptDownload.specCalls.length === 1
+      && pptDownload.specCalls[0].spec.method === 'GET'
+      && pptDownload.specCalls[0].spec.origin === 'https://powerpoint.cloud.microsoft'
+      && pptDownload.specCalls[0].spec.url === 'https://graph.microsoft.com/v1.0/drives/drive-TEST/items/item-TEST'
+      && pptDownload.specCalls[0].spec.headers.Authorization === 'Bearer powerpoint-token-TEST-SYNTHETIC'
+      && pptDownload.specCalls[0].spec.authStrategy === 'none'
+      && pptDownload.specCalls[0].spec.credentials === 'omit',
+      'powerpoint.get_download_url builds a read-only Microsoft Graph GET spec pinned to the PowerPoint page origin');
+    check(pptDownloadOut && pptDownloadOut.success === true
+      && pptDownloadOut.data.name === 'Deck.pptx'
+      && pptDownloadOut.data.download_url === 'https://download.example.invalid/deck'
+      && JSON.stringify(pptDownloadOut).indexOf('powerpoint-token-TEST-SYNTHETIC') === -1,
+      'powerpoint.get_download_url maps the file without returning token material');
 
     const pptSlides = makePowerpointCtx();
     const pptSlidesOut = await ppt['powerpoint.get_slides'].handle({ item_id: 'item-TEST' }, pptSlides.ctx);
@@ -11795,95 +9533,39 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer)\b/i.test(outlookSrc),
       'outlook.js does NOT console-log a secret-bearing variable');
 
-    function makeOutlookCtx(withPageRead) {
+    // tests/bound-reads/outlook.test.js covers the page requests, the account checks and the projections.
+    const outlookPageResult = { success: true, status: 200, data: { fixture: true } };
+    function makeOutlookCtx() {
       const pageCalls = [];
       const specCalls = [];
-      const ctx = {
+      return { pageCalls, specCalls, ctx: {
         origin: 'https://outlook.cloud.microsoft',
         tabId: 182,
-        async executeBoundSpec(spec, tabId) {
-          specCalls.push({ spec: spec, tabId: tabId });
-          const url = spec && typeof spec.url === 'string' ? spec.url : '';
-          if (url.indexOf('/mailFolders/Inbox/messages') !== -1) {
-            return { success: true, status: 200, data: { '@odata.count': 1, value: [{
-              id: 'message-test',
-              subject: 'Quarterly close',
-              from: { emailAddress: { name: 'Sender', address: 'sender@example.invalid' } },
-              toRecipients: [{ emailAddress: { name: 'Reader', address: 'reader@example.invalid' } }],
-              receivedDateTime: '2026-06-30T01:00:00Z',
-              isRead: false,
-              hasAttachments: true,
-              importance: 'normal',
-              bodyPreview: 'Preview text'
-            }] } };
-          }
-          if (url.indexOf('https://graph.microsoft.com/v1.0/me') === 0) {
-            return { success: true, status: 200, data: {
-              id: 'outlook-user-test',
-              displayName: 'Outlook User',
-              mail: 'outlook@example.invalid',
-              userPrincipalName: 'fallback@example.invalid'
-            } };
-          }
-          return { success: true, status: 200, data: { id: 'ok' } };
-        }
-      };
-      if (withPageRead !== false) {
-        ctx.executeBoundPageRead = async function(request, tabId) {
+        async executeBoundSpec(spec, tabId) { specCalls.push({ spec: spec, tabId: tabId }); },
+        async executeBoundPageRead(request, tabId) {
           pageCalls.push({ request: request, tabId: tabId });
-          return { success: true, status: 200, data: {
-            graph_tokens: ['outlook-token-TEST-SYNTHETIC']
-          } };
-        };
-      }
-      return { pageCalls, specCalls, ctx };
+          return outlookPageResult;
+        }
+      } };
     }
-
-    const outlookUser = makeOutlookCtx();
-    const outlookUserOut = await outlook['outlook.get_current_user'].handle({}, outlookUser.ctx);
-    check(outlookUser.pageCalls.length === 1
-      && outlookUser.pageCalls[0].request.origin === 'https://outlook.cloud.microsoft'
-      && outlookUser.pageCalls[0].request.namespace === 'outlook'
-      && outlookUser.pageCalls[0].request.action === 'auth_context',
-      'outlook.get_current_user obtains auth only through bounded Outlook page-read');
-    check(outlookUser.specCalls.length === 1
-      && outlookUser.specCalls[0].spec.method === 'GET'
-      && outlookUser.specCalls[0].spec.origin === 'https://outlook.cloud.microsoft'
-      && outlookUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && outlookUser.specCalls[0].spec.headers.Authorization === 'Bearer outlook-token-TEST-SYNTHETIC'
-      && outlookUser.specCalls[0].spec.authStrategy === 'none'
-      && outlookUser.specCalls[0].spec.credentials === 'omit',
-      'outlook.get_current_user builds a read-only Microsoft Graph GET spec pinned to the Outlook page origin');
-    check(outlookUserOut && outlookUserOut.success === true
-      && outlookUserOut.data.user.id === 'outlook-user-test'
-      && outlookUserOut.data.user.display_name === 'Outlook User'
-      && outlookUserOut.data.user.email === 'outlook@example.invalid'
-      && JSON.stringify(outlookUserOut).indexOf('outlook-token-TEST-SYNTHETIC') === -1,
-      'outlook.get_current_user maps user data without returning token material');
-
-    const outlookMessages = makeOutlookCtx();
-    const outlookMessagesOut = await outlook['outlook.list_messages'].handle({ limit: 2 }, outlookMessages.ctx);
-    const outlookMessagesUrl = outlookMessages.specCalls.length ? new URL(outlookMessages.specCalls[0].spec.url) : null;
-    check(outlookMessages.specCalls.length === 1
-      && outlookMessagesUrl
-      && outlookMessagesUrl.pathname === '/v1.0/me/mailFolders/Inbox/messages'
-      && outlookMessagesUrl.searchParams.get('$top') === '2'
-      && outlookMessagesUrl.searchParams.get('$select'),
-      'outlook.list_messages targets the Inbox messages endpoint with bounded top/select query');
-    check(outlookMessagesOut && outlookMessagesOut.success === true
-      && outlookMessagesOut.data.messages[0].id === 'message-test'
-      && outlookMessagesOut.data.messages[0].subject === 'Quarterly close'
-      && outlookMessagesOut.data.messages[0].from.address === 'sender@example.invalid'
-      && outlookMessagesOut.data.total_count === 1,
-      'outlook.list_messages maps Graph message rows');
-
-    const outlookNoPageRead = makeOutlookCtx(false);
-    const outlookNoPageReadOut = await outlook['outlook.get_current_user'].handle({}, outlookNoPageRead.ctx);
-    check(outlookNoPageRead.pageCalls.length === 0
-      && outlookNoPageRead.specCalls.length === 0
-      && outlookNoPageReadOut && outlookNoPageReadOut.success === false
-      && outlookNoPageReadOut.reason === 'outlook-page-read-primitive-unavailable',
-      'outlook.get_current_user fails closed when the page-read primitive is unavailable');
+    for (const slug of outlookReadSlugs.filter(function(slug) { return slug !== 'outlook.download_attachment'; })) {
+      const outlookRead = makeOutlookCtx();
+      const outlookArgs = { fixture: slug };
+      const outlookOut = await outlook[slug].handle(outlookArgs, outlookRead.ctx);
+      check(outlookOut === outlookPageResult && outlookRead.specCalls.length === 0
+        && JSON.stringify(outlookRead.pageCalls) === JSON.stringify([{
+          request: {
+            origin: 'https://outlook.cloud.microsoft', namespace: 'outlook',
+            action: slug.slice('outlook.'.length), args: outlookArgs
+          },
+          tabId: 182
+        }]), slug + ' delegates once to its page-bound read, builds no request of its own and returns the result unchanged');
+      check(outlook[slug].boundRead.requests.length > 0 && outlook[slug].boundRead.requests.every(function(rule) {
+        return rule.method === 'GET'
+          && ((rule.origin === 'https://graph.microsoft.com' && rule.path.indexOf('/v1.0/me') === 0)
+            || (rule.origin === 'https://outlook.office.com' && rule.path.indexOf('/api/v2.0/me/') === 0));
+      }), slug + ' declares only GET requests for the signed-in mailbox');
+    }
 
     const outlookGuard = makeOutlookCtx();
     const outlookGuardOut = await outlook['outlook.send_message'].handle({ to: ['a@example.invalid'], subject: 'Hi', body: 'Hello' }, outlookGuard.ctx);
@@ -11945,152 +9627,54 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer)\b/i.test(onenoteSrc),
       'onenote.js does NOT console-log a secret-bearing variable');
 
-    function makeOneNoteCtx(withPageRead) {
+    // The reads run inside the page. tests/bound-reads/onenote.test.js proves their requests,
+    // projection, account binding and refusals; this block proves the handler entry points.
+    function makeOneNoteCtx() {
       const pageCalls = [];
       const specCalls = [];
-      const ctx = {
+      const pageResult = { success: true, status: 200, data: {} };
+      return { pageCalls, specCalls, pageResult, ctx: {
         origin: 'https://onenote.cloud.microsoft',
         tabId: 183,
         async executeBoundSpec(spec, tabId) {
           specCalls.push({ spec: spec, tabId: tabId });
-          const url = spec && typeof spec.url === 'string' ? spec.url : '';
-          if (url.indexOf('https://graph.microsoft.com/v1.0/me?') === 0) {
-            return { success: true, status: 200, data: {
-              id: 'onenote-user-test',
-              displayName: 'OneNote User',
-              mail: 'onenote@example.invalid',
-              userPrincipalName: 'fallback@example.invalid',
-              givenName: 'One',
-              surname: 'Note',
-              preferredLanguage: 'en-US'
-            } };
-          }
-          if (url.indexOf('/onenote/notebooks/getRecentNotebooks') !== -1) {
-            return { success: true, status: 200, data: { value: [{
-              displayName: 'Recent Notebook',
-              lastAccessedTime: '2026-06-30T03:00:00Z',
-              sourceService: 'OneDriveForBusiness',
-              links: { oneNoteWebUrl: { href: 'https://onenote.cloud.microsoft/recent' } }
-            }] } };
-          }
-          if (url.indexOf('/onenote/sections') !== -1 || url.indexOf('/sections') !== -1) {
-            return { success: true, status: 200, data: { value: [{
-              id: 'section-test',
-              displayName: 'Planning',
-              createdDateTime: '2026-06-30T00:00:00Z',
-              lastModifiedDateTime: '2026-06-30T02:00:00Z',
-              isDefault: false,
-              pagesUrl: 'https://graph.microsoft.com/v1.0/me/onenote/sections/section-test/pages',
-              parentNotebook: { id: 'notebook-test', displayName: 'Engineering Notes' },
-              createdBy: { user: { id: 'creator-test', displayName: 'Creator' } },
-              lastModifiedBy: { user: { id: 'editor-test', displayName: 'Editor' } }
-            }] } };
-          }
-          if (url.indexOf('/onenote/notebooks') !== -1) {
-            return { success: true, status: 200, data: { value: [{
-              id: 'notebook-test',
-              displayName: 'Engineering Notes',
-              createdDateTime: '2026-06-30T00:00:00Z',
-              lastModifiedDateTime: '2026-06-30T02:00:00Z',
-              isDefault: true,
-              isShared: false,
-              userRole: 'Owner',
-              sectionsUrl: 'https://graph.microsoft.com/v1.0/me/onenote/notebooks/notebook-test/sections',
-              sectionGroupsUrl: 'https://graph.microsoft.com/v1.0/me/onenote/notebooks/notebook-test/sectionGroups',
-              createdBy: { user: { id: 'creator-test', displayName: 'Creator' } },
-              lastModifiedBy: { user: { id: 'editor-test', displayName: 'Editor' } },
-              links: { oneNoteWebUrl: { href: 'https://onenote.cloud.microsoft/notebook' } }
-            }] } };
-          }
-          return { success: true, status: 200, data: { id: 'ok' } };
-        }
-      };
-      if (withPageRead !== false) {
-        ctx.executeBoundPageRead = async function(request, tabId) {
+          return { success: true, status: 200, data: {} };
+        },
+        async executeBoundPageRead(request, tabId) {
           pageCalls.push({ request: request, tabId: tabId });
-          return { success: true, status: 200, data: {
-            graph_token: 'onenote-token-TEST-SYNTHETIC'
-          } };
-        };
-      }
-      return { pageCalls, specCalls, ctx };
+          return pageResult;
+        }
+      } };
     }
 
-    const onenoteUser = makeOneNoteCtx();
-    const onenoteUserOut = await onenote['onenote.get_current_user'].handle({}, onenoteUser.ctx);
-    check(onenoteUser.pageCalls.length === 1
-      && onenoteUser.pageCalls[0].request.origin === 'https://onenote.cloud.microsoft'
-      && onenoteUser.pageCalls[0].request.namespace === 'onenote'
-      && onenoteUser.pageCalls[0].request.action === 'auth_context',
-      'onenote.get_current_user obtains auth only through bounded OneNote page-read');
-    check(onenoteUser.specCalls.length === 1
-      && onenoteUser.specCalls[0].spec.method === 'GET'
-      && onenoteUser.specCalls[0].spec.origin === 'https://onenote.cloud.microsoft'
-      && onenoteUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && onenoteUser.specCalls[0].spec.headers.Authorization === 'Bearer onenote-token-TEST-SYNTHETIC'
-      && onenoteUser.specCalls[0].spec.authStrategy === 'none'
-      && onenoteUser.specCalls[0].spec.credentials === 'omit',
-      'onenote.get_current_user builds a read-only Microsoft Graph GET spec pinned to the OneNote page origin');
-    check(onenoteUserOut && onenoteUserOut.success === true
-      && onenoteUserOut.data.user.id === 'onenote-user-test'
-      && onenoteUserOut.data.user.display_name === 'OneNote User'
-      && onenoteUserOut.data.user.email === 'onenote@example.invalid'
-      && onenoteUserOut.data.user.preferred_language === 'en-US'
-      && JSON.stringify(onenoteUserOut).indexOf('onenote-token-TEST-SYNTHETIC') === -1,
-      'onenote.get_current_user maps user data without returning token material');
-
-    const onenoteNotebooks = makeOneNoteCtx();
-    const onenoteNotebooksOut = await onenote['onenote.list_notebooks'].handle({ top: 2 }, onenoteNotebooks.ctx);
-    const onenoteNotebooksUrl = onenoteNotebooks.specCalls.length ? new URL(onenoteNotebooks.specCalls[0].spec.url) : null;
-    check(onenoteNotebooks.specCalls.length === 1
-      && onenoteNotebooksUrl
-      && onenoteNotebooksUrl.pathname === '/v1.0/me/onenote/notebooks'
-      && onenoteNotebooksUrl.searchParams.get('$top') === '2'
-      && onenoteNotebooksUrl.searchParams.get('$orderby') === 'lastModifiedDateTime desc',
-      'onenote.list_notebooks targets the notebooks endpoint with bounded top/order query');
-    check(onenoteNotebooksOut && onenoteNotebooksOut.success === true
-      && onenoteNotebooksOut.data.notebooks[0].id === 'notebook-test'
-      && onenoteNotebooksOut.data.notebooks[0].display_name === 'Engineering Notes'
-      && onenoteNotebooksOut.data.notebooks[0].created_by.display_name === 'Creator',
-      'onenote.list_notebooks maps Graph notebook rows');
-
-    const onenoteSections = makeOneNoteCtx();
-    const onenoteSectionsOut = await onenote['onenote.list_sections'].handle({ notebook_id: 'notebook-test', top: 3 }, onenoteSections.ctx);
-    const onenoteSectionsUrl = onenoteSections.specCalls.length ? new URL(onenoteSections.specCalls[0].spec.url) : null;
-    check(onenoteSections.specCalls.length === 1
-      && onenoteSectionsUrl
-      && onenoteSectionsUrl.pathname === '/v1.0/me/onenote/notebooks/notebook-test/sections'
-      && onenoteSectionsUrl.searchParams.get('$top') === '3',
-      'onenote.list_sections targets notebook-scoped sections with bounded top query');
-    check(onenoteSectionsOut && onenoteSectionsOut.success === true
-      && onenoteSectionsOut.data.sections[0].id === 'section-test'
-      && onenoteSectionsOut.data.sections[0].parent_notebook_name === 'Engineering Notes',
-      'onenote.list_sections maps Graph section rows');
-
-    const onenoteRecent = makeOneNoteCtx();
-    await onenote['onenote.get_recent_notebooks'].handle({ include_personal: false }, onenoteRecent.ctx);
-    check(onenoteRecent.specCalls.length === 1
-      && onenoteRecent.specCalls[0].spec.url.indexOf('/getRecentNotebooks(includePersonalNotebooks=false)') !== -1,
-      'onenote.get_recent_notebooks carries include_personal=false in the Graph function path');
-
-    const onenoteBadShape = makeOneNoteCtx();
-    onenoteBadShape.ctx.executeBoundSpec = async function(spec, tabId) {
-      onenoteBadShape.specCalls.push({ spec: spec, tabId: tabId });
-      return { success: true, status: 200, data: { error: { message: 'login required' } } };
+    const onenoteReadArgs = {
+      get_notebook: { notebook_id: 'notebook-test' },
+      get_section: { section_id: 'section-test' },
+      get_section_group: { section_group_id: 'group-test' }
     };
-    const onenoteBadShapeOut = await onenote['onenote.list_notebooks'].handle({}, onenoteBadShape.ctx);
-    check(onenoteBadShapeOut && onenoteBadShapeOut.success === false
-      && onenoteBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && onenoteBadShapeOut.reason === 'onenote-graph-shape-mismatch',
-      'onenote.list_notebooks rejects Graph error envelopes');
+    for (const slug of onenoteReadSlugs) {
+      const action = slug.slice('onenote.'.length);
+      const args = onenoteReadArgs[action] || {};
+      const onenoteRead = makeOneNoteCtx();
+      check(await onenote[slug].handle(args, onenoteRead.ctx) === onenoteRead.pageResult,
+        slug + ' returns the page read result unchanged');
+      check(JSON.stringify(onenoteRead.pageCalls) === JSON.stringify([{
+        request: { origin: 'https://onenote.cloud.microsoft', namespace: 'onenote', action: action, args: args }, tabId: 183
+      }]), slug + ' delegates once to the selected tab');
+      check(onenoteRead.specCalls.length === 0, slug + ' builds no request outside the page');
+      check(onenote[slug].boundRead.requests.length > 0 && onenote[slug].boundRead.requests.every(function(rule) {
+        return rule.method === 'GET' && rule.origin === 'https://graph.microsoft.com' && rule.path.indexOf('/v1.0/me') === 0;
+      }), slug + ' declares only GET requests for the signed-in user on Microsoft Graph');
 
-    const onenoteNoPageRead = makeOneNoteCtx(false);
-    const onenoteNoPageReadOut = await onenote['onenote.get_current_user'].handle({}, onenoteNoPageRead.ctx);
-    check(onenoteNoPageRead.pageCalls.length === 0
-      && onenoteNoPageRead.specCalls.length === 0
-      && onenoteNoPageReadOut && onenoteNoPageReadOut.success === false
-      && onenoteNoPageReadOut.reason === 'onenote-page-read-primitive-unavailable',
-      'onenote.get_current_user fails closed when the page-read primitive is unavailable');
+      const onenoteNoPageRead = makeOneNoteCtx();
+      delete onenoteNoPageRead.ctx.executeBoundPageRead;
+      const onenoteNoPageReadOut = await onenote[slug].handle(args, onenoteNoPageRead.ctx);
+      check(onenoteNoPageRead.specCalls.length === 0
+        && onenoteNoPageReadOut && onenoteNoPageReadOut.success === false
+        && onenoteNoPageReadOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && onenoteNoPageReadOut.reason === 'onenote-page-read-primitive-unavailable',
+        slug + ' fails closed when the page-read primitive is unavailable');
+    }
 
     const onenoteGuard = makeOneNoteCtx();
     const onenoteGuardOut = await onenote['onenote.create_page'].handle({ section_id: 'section-test', html: '<html></html>' }, onenoteGuard.ctx);
@@ -12203,10 +9787,11 @@ const Schema = require(SCHEMA_PATH);
     check(mdReading.calls.length === 2
       && mdReadingFirstReq.operationName === 'ViewerIdQuery'
       && mdReadingSecondReq.operationName === 'ReadingListQuery'
+      && mdReadingSecondReq.query.endsWith(' viewer { id } }')
       && mdReadingSecondReq.variables.viewerId === 'medium-user'
       && mdReadingSecondReq.variables.limit === 3,
       'medium.get_reading_list resolves viewer ID then posts ReadingListQuery');
-    check(mdReadingOut && mdReadingOut.success === true
+    check(mdReadingOut && mdReadingOut.success === true && !Object.hasOwn(mdReadingOut.data, 'viewer')
       && mdReadingOut.data.getPredefinedCatalog.itemsConnection.items[0].entity.id === 'post-test',
       'medium.get_reading_list accepts expected reading-list shape');
 
@@ -12406,11 +9991,19 @@ const Schema = require(SCHEMA_PATH);
       && nrUser.calls[0].spec.headers['newrelic-requesting-services'] === 'platform|nr1-ui'
       && nrUser.calls[0].spec.headers['x-requested-with'] === 'XMLHttpRequest'
       && nrUserBody.operationName === 'NewRelicCurrentUser'
-      && String(nrUserBody.query || '').indexOf('mutation') === -1,
-      'newrelic.get_current_user builds one same-origin NerdGraph POST spec');
+      && nrUserBody.query.startsWith('query NewRelicCurrentUser {'),
+      'newrelic.get_current_user names the query selected by its same-origin NerdGraph POST');
     check(nrUserOut && nrUserOut.success === true
       && nrUserOut.data.actor.user.email === 'nr@example.invalid',
       'newrelic.get_current_user accepts the current-user GraphQL shape');
+    for (const [action, name] of [['get_organization', 'NewRelicOrganization'], ['list_accounts', 'NewRelicListAccounts']]) {
+      const scope = makeCtx('https://one.newrelic.com', 175);
+      const result = await nr['newrelic.' + action].handle({}, scope.ctx);
+      const body = scope.calls.length ? parseSpecBody(scope.calls[0].spec) : {};
+      check(scope.calls.length === 1 && body.operationName === name && body.query.startsWith('query ' + name + ' {')
+        && result && result.success === true,
+        'newrelic.' + action + ' names the query selected by its request');
+    }
 
     const nrPolicies = makeCtx('https://one.newrelic.com', 176);
     await nr['newrelic.list_alert_policies'].handle({ account_id: 123, cursor: 'cursor-1' }, nrPolicies.ctx);
@@ -12637,62 +10230,27 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer|apiKey)\b/i.test(grSrc),
       'grafana.js does NOT console-log secret-bearing values');
 
-    const grList = makeCtx('https://grafana.com', 182);
-    const grListOut = await gr['grafana.list_dashboards'].handle({
-      folder: 'Observability',
-      tag: 'platform',
-      limit: 10
-    }, grList.ctx);
-    check(grList.calls.length === 1
-      && grList.calls[0].spec.method === 'GET'
-      && grList.calls[0].spec.url === 'https://grafana.com/api/search?folder=Observability&tag=platform&limit=10'
-      && grList.calls[0].spec.origin === 'https://grafana.com'
-      && grList.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && grList.calls[0].spec.extract === '@'
-      && grListOut && grListOut.success === true
-      && grListOut.data.dashboards[0].uid === 'dash-test',
-      'grafana.list_dashboards builds one same-origin /api/search GET spec');
+    const stack = 'https://fixturestack.grafana.net';
+    for (const [action, args] of [
+      ['list_dashboards', { folder: 'Observability', tag: 'platform', limit: 10 }],
+      ['get_dashboard', { uid: 'dash-test' }],
+      ['query_metrics', { datasource: 'prometheus', query: 'rate(http_requests_total[5m])', from: 'now-1h', to: 'now' }]
+    ]) {
+      const bound = [];
+      const handler = gr['grafana.' + action];
+      const result = await handler.handle(args, { origin: stack, tabId: 182, async executeBoundPageRead(request, tabId) {
+        bound.push({ request: request, tabId: tabId });
+        return { success: true, data: { fixture: true } };
+      } });
+      check(result?.data?.fixture === true && bound.length === 1 && bound[0].tabId === 182
+        && bound[0].request.origin === stack && bound[0].request.namespace === 'grafana'
+        && bound[0].request.action === action && bound[0].request.args === args,
+        'Grafana ' + action + ' delegates its reviewed read to the selected Cloud stack');
+      const portal = await handler.handle(args, { origin: 'https://grafana.com', tabId: 182 });
+      check(portal.code === 'RECIPE_ORIGIN_MISMATCH',
+        'Grafana ' + action + ' requires a Cloud stack tab');
+    }
 
-    const grGet = makeCtx('https://grafana.com', 183);
-    const grGetOut = await gr['grafana.get_dashboard'].handle({ uid: 'dash/test' }, grGet.ctx);
-    check(grGet.calls.length === 1
-      && grGet.calls[0].spec.url === 'https://grafana.com/api/dashboards/uid/dash%2Ftest'
-      && grGetOut && grGetOut.success === true
-      && grGetOut.data.dashboard.panels.length === 1,
-      'grafana.get_dashboard path-encodes dashboard UID and accepts dashboard envelopes');
-
-    const grMetrics = makeCtx('https://grafana.com', 184);
-    const grMetricsOut = await gr['grafana.query_metrics'].handle({
-      datasource: 'prometheus',
-      query: 'rate(http_requests_total[5m])',
-      from: 'now-1h',
-      to: 'now'
-    }, grMetrics.ctx);
-    check(grMetrics.calls.length === 1
-      && grMetrics.calls[0].spec.url === 'https://grafana.com/api/ds/query?datasource=prometheus&query=rate(http_requests_total%5B5m%5D)&from=now-1h&to=now'
-      && grMetricsOut && grMetricsOut.success === true
-      && grMetricsOut.data.series[0].points === 12,
-      'grafana.query_metrics builds one same-origin metrics GET spec');
-
-    const grUnsafe = makeCtx('https://grafana.com', 185);
-    const grUnsafeOut = await gr['grafana.query_metrics'].handle({
-      datasource: 'sql',
-      query: 'DROP TABLE dashboards'
-    }, grUnsafe.ctx);
-    check(grUnsafe.calls.length === 0
-      && grUnsafeOut && grUnsafeOut.success === false
-      && grUnsafeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && grUnsafeOut.reason === 'grafana-read-only-query-required',
-      'grafana.query_metrics rejects mutation-shaped queries before any execution primitive call');
-
-    const grBadShape = makeCtx('https://grafana.com', 186, { grafanaData: { ok: true } });
-    const grBadShapeOut = await gr['grafana.get_dashboard'].handle({ uid: 'dash-test' }, grBadShape.ctx);
-    check(grBadShapeOut && grBadShapeOut.success === false
-      && grBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && grBadShapeOut.errorCode === grBadShapeOut.code
-      && grBadShapeOut.error === grBadShapeOut.code
-      && grBadShapeOut.reason === 'grafana-api-shape-mismatch',
-      'grafana.get_dashboard rejects missing dashboard envelopes');
   }
 
   // =========================================================================
@@ -12958,7 +10516,7 @@ const Schema = require(SCHEMA_PATH);
         && msw[slug].origin === 'https://word.cloud.microsoft'
         && msw[slug].params
         && typeof msw[slug].handle === 'function';
-    }), 'all 12 MSWord Microsoft Graph reads are T1a entries pinned to word.cloud.microsoft');
+    }), 'all 12 MSWord reads are T1a entries pinned to word.cloud.microsoft');
     check(!/chrome\.(scripting|tabs|cookies|webRequest)/.test(mswSrc),
       'msword.js references NO privileged chrome execution/cookie APIs');
     check(!/\bfetch\s*\(|\bXMLHttpRequest\s*\(/.test(mswSrc),
@@ -12968,112 +10526,34 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer)/i.test(mswSrc),
       'msword.js does NOT console-log a secret-bearing variable');
 
+    // The reads run inside the page. tests/bound-reads/msword.test.js proves their requests,
+    // projection, account binding and refusals; this block proves the handler entry points.
     function makeMswordCtx() {
       const pageCalls = [];
       const specCalls = [];
-      return {
-        pageCalls,
-        specCalls,
-        ctx: {
-          origin: 'https://word.cloud.microsoft',
-          tabId: 174,
-          async executeBoundPageRead(request, tabId) {
-            pageCalls.push({ request: request, tabId: tabId });
-            return {
-              success: true,
-              status: 200,
-              data: {
-                graph_token: 'msword-token-TEST-SYNTHETIC',
-                drive_id: 'drive-TEST',
-                item_id: 'item-TEST'
-              }
-            };
-          },
-          async executeBoundSpec(spec, tabId) {
-            specCalls.push({ spec: spec, tabId: tabId });
-            const url = new URL(spec.url);
-            if (url.pathname === '/v1.0/me') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  id: 'user-TEST',
-                  displayName: 'Word User',
-                  mail: 'word@example.invalid',
-                  userPrincipalName: 'word-upn@example.invalid'
-                }
-              };
-            }
-            if (url.pathname === '/v1.0/me/drive/root/children') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  value: [{
-                    id: 'item-child-TEST',
-                    name: 'Document.docx',
-                    size: 1234,
-                    file: { mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
-                    webUrl: 'https://word.cloud.microsoft/document',
-                    createdDateTime: '2026-07-01T00:00:00Z',
-                    lastModifiedDateTime: '2026-07-01T01:00:00Z',
-                    parentReference: { id: 'root', path: '/drive/root:' }
-                  }]
-                }
-              };
-            }
-            return {
-              success: true,
-              status: 200,
-              data: {
-                id: 'item-TEST',
-                name: 'Document.docx',
-                size: 1234,
-                file: { mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
-                webUrl: 'https://word.cloud.microsoft/document',
-                parentReference: { driveId: 'drive-TEST', id: 'root', path: '/drive/root:' }
-              }
-            };
-          }
+      const pageResult = { success: true, status: 200, data: {} };
+      return { pageCalls, specCalls, pageResult, ctx: {
+        origin: 'https://word.cloud.microsoft',
+        tabId: 174,
+        async executeBoundPageRead(request, tabId) {
+          pageCalls.push({ request: request, tabId: tabId });
+          return pageResult;
+        },
+        async executeBoundSpec(spec, tabId) {
+          specCalls.push({ spec: spec, tabId: tabId });
+          return { success: true, status: 200, data: {} };
         }
-      };
+      } };
     }
 
-    const mswUser = makeMswordCtx();
-    const mswUserOut = await msw['msword.get_current_user'].handle({}, mswUser.ctx);
-    check(mswUser.pageCalls.length === 1
-      && mswUser.pageCalls[0].tabId === 174
-      && mswUser.pageCalls[0].request.origin === 'https://word.cloud.microsoft'
-      && mswUser.pageCalls[0].request.namespace === 'microsoft-word'
-      && mswUser.pageCalls[0].request.action === 'auth_context',
-      'msword.get_current_user requests the bounded Microsoft Word auth_context page read');
-    check(mswUser.specCalls.length === 1
-      && mswUser.specCalls[0].spec.method === 'GET'
-      && mswUser.specCalls[0].spec.origin === 'https://word.cloud.microsoft'
-      && mswUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && mswUser.specCalls[0].spec.headers.Authorization === 'Bearer msword-token-TEST-SYNTHETIC'
-      && mswUser.specCalls[0].spec.authStrategy === 'none'
-      && mswUser.specCalls[0].spec.credentials === 'omit',
-      'msword.get_current_user builds one pinned Microsoft Graph GET using the page bearer token');
-    check(mswUserOut && mswUserOut.success === true
-      && mswUserOut.data && mswUserOut.data.user && mswUserOut.data.user.id === 'user-TEST'
-      && mswUserOut.data.user.display_name === 'Word User'
-      && JSON.stringify(mswUserOut).indexOf('msword-token-TEST-SYNTHETIC') === -1,
-      'msword.get_current_user maps the Graph user shape without echoing bearer material');
-
-    const mswChildren = makeMswordCtx();
-    const mswChildrenOut = await msw['msword.list_children'].handle({ top: 2 }, mswChildren.ctx);
-    const mswChildrenUrl = mswChildren.specCalls[0] ? new URL(mswChildren.specCalls[0].spec.url) : null;
-    check(mswChildren.specCalls.length === 1
-      && mswChildrenUrl && mswChildrenUrl.pathname === '/v1.0/me/drive/root/children'
-      && mswChildrenUrl.searchParams.get('$top') === '2'
-      && mswChildrenUrl.searchParams.get('$select'),
-      'msword.list_children builds the Microsoft Graph root children GET with top/select query params');
-    check(mswChildrenOut && mswChildrenOut.success === true
-      && mswChildrenOut.data && Array.isArray(mswChildrenOut.data.items)
-      && mswChildrenOut.data.items[0].id === 'item-child-TEST'
-      && mswChildrenOut.data.items[0].mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'msword.list_children maps Graph driveItem values into item summaries');
+    for (const slug of mswordReadSlugs.filter(function(name) { return name !== 'msword.get_document_text'; })) {
+      const mswRead = makeMswordCtx();
+      const mswReadOut = await msw[slug].handle({ item_id: 'item-TEST' }, mswRead.ctx);
+      check(mswReadOut === mswRead.pageResult && mswRead.specCalls.length === 0
+        && JSON.stringify(mswRead.pageCalls) === JSON.stringify([{ request: { origin: 'https://word.cloud.microsoft',
+          namespace: 'msword', action: slug.slice(7), args: { item_id: 'item-TEST' } }, tabId: 174 }]),
+        slug + ' runs only as its own bound page read and returns that result unchanged');
+    }
 
     const mswDocText = makeMswordCtx();
     const mswDocTextOut = await msw['msword.get_document_text'].handle({ item_id: 'item-TEST' }, mswDocText.ctx);
@@ -13175,8 +10655,15 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer)/i.test(dcSrc),
       'discord.js does NOT console-log a secret-bearing variable');
 
-    const dcGuilds = makeCtx('https://discord.com', 171);
-    const dcGuildsOut = await dc['discord.list_guilds'].handle({ limit: 5 }, dcGuilds.ctx);
+    // The reads ask the page for its session before they send a request.
+    const { withDirectReads } = require('./helpers/bound-read-harness.js');
+    const signedInDiscord = (ctx) => withDirectReads({
+      ...ctx,
+      runInPage: async () => ({ success: true, loaded: true, signedIn: true, userId: '1001' })
+    }, dc);
+
+    const dcGuilds = makeCtx('https://discord.com', 171, { discordData: [{ id: '2001', name: 'FSB Test Server' }] });
+    const dcGuildsOut = await dc['discord.list_guilds'].handle({ limit: 5 }, signedInDiscord(dcGuilds.ctx));
     check(dcGuilds.calls.length === 1
       && dcGuilds.calls[0].tabId === 171
       && dcGuilds.calls[0].spec.url === 'https://discord.com/api/v9/users/@me/guilds?limit=5'
@@ -13186,24 +10673,36 @@ const Schema = require(SCHEMA_PATH);
       && dcGuilds.calls[0].spec.authSource.header === 'Authorization',
       'discord.list_guilds builds one pinned Discord API GET spec with the Discord auth-source hook');
     check(dcGuildsOut && dcGuildsOut.success === true
-      && Array.isArray(dcGuildsOut.data) && dcGuildsOut.data[0].id === 'guild-test',
+      && Array.isArray(dcGuildsOut.data) && dcGuildsOut.data[0].id === '2001',
       'discord.list_guilds accepts expected guild-array response shape');
 
-    const dcMessage = makeCtx('https://discord.com', 172);
-    const dcMessageOut = await dc['discord.get_message'].handle({ channel: 'channel-test', message_id: 'message-test' }, dcMessage.ctx);
+    const dcMessage = makeCtx('https://discord.com', 172, {
+      discordData: [{ id: '4001', channel_id: '3001', content: 'hello from discord', author: { id: '1002' } }]
+    });
+    const dcMessageOut = await dc['discord.get_message'].handle({ channel: '3001', message_id: '4001' }, signedInDiscord(dcMessage.ctx));
     check(dcMessage.calls.length === 1
-      && dcMessage.calls[0].spec.url === 'https://discord.com/api/v9/channels/channel-test/messages?around=message-test&limit=3',
+      && dcMessage.calls[0].spec.url === 'https://discord.com/api/v9/channels/3001/messages?around=4001&limit=3',
       'discord.get_message uses the around+limit messages endpoint');
     check(dcMessageOut && dcMessageOut.success === true
-      && dcMessageOut.data && dcMessageOut.data.message && dcMessageOut.data.message.id === 'message-test',
+      && dcMessageOut.data && dcMessageOut.data.message && dcMessageOut.data.message.id === '4001',
       'discord.get_message selects the requested message from the around response');
 
     const dcBadShape = makeCtx('https://discord.com', 173, { discordData: { message: '401: Unauthorized', code: 0 } });
-    const dcBadShapeOut = await dc['discord.read_messages'].handle({ channel: 'channel-test' }, dcBadShape.ctx);
+    const dcBadShapeOut = await dc['discord.read_messages'].handle({ channel: '3001' }, signedInDiscord(dcBadShape.ctx));
     check(dcBadShapeOut && dcBadShapeOut.success === false
       && dcBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
       && dcBadShapeOut.reason === 'discord-api-auth-or-rot',
       'discord.read_messages fails closed on Discord error envelopes');
+
+    const dcMembers = makeCtx('https://discord.com', 175, { discordData: [{ user: { id: '1002' } }] });
+    const dcMembersOut = await dc['discord.list_members'].handle({ guild_id: '2001' }, dcMembers.ctx);
+    check(dcMembers.calls.length === 1
+      && dcMembers.calls[0].spec.url === 'https://discord.com/api/v9/guilds/2001/members?limit=100'
+      && dcMembersOut.success === true && dcMembersOut.data[0].user.id === '1002',
+      'discord.list_members sends the default page size and returns the member array');
+    const dcMembersError = await dc['discord.list_members'].handle({ guild_id: '2001' }, dcBadShape.ctx);
+    check(dcMembersError.success === false && dcMembersError.reason === 'discord-api-auth-or-rot',
+      'discord.list_members fails closed on Discord error envelopes');
 
     const dcGuardCalls = [];
     const dcGuardOut = await dc['discord.send_message'].handle({
@@ -13515,9 +11014,6 @@ const Schema = require(SCHEMA_PATH);
                 }
               };
             }
-            if (spec.url === 'https://calendly.com/api/users/me/event_types/123') {
-              return { success: true, status: 200, data: calendlyEventType(123) };
-            }
             if (spec.url.indexOf('https://calendly.com/api/scheduled_events/events') === 0) {
               return {
                 success: true,
@@ -13541,15 +11037,6 @@ const Schema = require(SCHEMA_PATH);
                   pagination: { total_count: 1, current_page: 1, total_pages: 1, next_page: null }
                 }
               };
-            }
-            if (spec.url === 'https://calendly.com/api/policy') {
-              return { success: true, status: 200, data: { can_create_team: true, can_manage_sso: false } };
-            }
-            if (spec.url === 'https://calendly.com/api/calendar_accounts') {
-              return { success: true, status: 200, data: [{ uuid: 'cal-uuid', kind: 'google', name: 'Work', email: 'cal@example.invalid', pull_enabled: true, push_enabled: false, calendars: [] }] };
-            }
-            if (spec.url.indexOf('https://calendly.com/api/user_busy_times') === 0) {
-              return { success: true, status: 200, data: [{ type: 'busy', start_time: '2026-07-02T15:00:00.000Z', end_time: '2026-07-02T15:30:00.000Z' }] };
             }
             return { success: false, status: 404, data: { error: 'unexpected fixture URL ' + spec.url } };
           }
@@ -13673,93 +11160,6 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer)/i.test(ynabSrc),
       'ynab.js does NOT console-log a secret-bearing variable');
 
-    function ynabEntities() {
-      return {
-        be_accounts: [{
-          id: 'account-1',
-          account_name: 'Checking',
-          account_type: 'checking',
-          on_budget: true,
-          is_closed: false,
-          note: 'Primary'
-        }],
-        be_account_calculations: [{
-          entities_account_id: 'account-1',
-          cleared_balance: 123450,
-          uncleared_balance: 550
-        }],
-        be_master_categories: [{ id: 'group-1', name: 'Everyday', is_hidden: false }],
-        be_subcategories: [{
-          id: 'cat-1',
-          entities_master_category_id: 'group-1',
-          name: 'Groceries',
-          is_hidden: false,
-          budgeted: 100000,
-          activity: -25000,
-          balance: 75000,
-          goal_type: 'MF',
-          monthly_funding: 200000,
-          goal_percentage_complete: 50
-        }],
-        be_monthly_budgets: [{ id: 'budget/2026-06', month: '2026-06-01' }],
-        be_monthly_budget_calculations: [{
-          entities_monthly_budget_id: 'budget/2026-06',
-          immediate_income: 5000000,
-          budgeted: 100000,
-          cash_outflows: -25000,
-          credit_outflows: 0,
-          available_to_budget: 4900000,
-          age_of_money: 20
-        }],
-        be_monthly_subcategory_budgets: [{ id: 'budget/2026-06/cat-1', budgeted: 100000 }],
-        be_monthly_subcategory_budget_calculations: [{
-          entities_monthly_subcategory_budget_id: 'budget/2026-06/cat-1',
-          cash_outflows: -25000,
-          credit_outflows: 0,
-          balance: 75000,
-          goal_percentage_complete: 50
-        }],
-        be_payees: [{ id: 'payee-1', name: 'Grocery Store', entities_account_id: '' }],
-        be_transactions: [{
-          id: 'tx-1',
-          date: '2026-06-30',
-          amount: -25000,
-          memo: 'fixture transaction',
-          cleared: 'Cleared',
-          accepted: true,
-          flag: 'Blue',
-          entities_account_id: 'account-1',
-          entities_payee_id: 'payee-1',
-          entities_subcategory_id: 'cat-1',
-          imported_payee: '',
-          original_imported_payee: '',
-          imported_date: '2026-06-30',
-          ynab_id: 'ynab-tx-1',
-          source: 'manual'
-        }],
-        be_subtransactions: [{
-          id: 'sub-1',
-          entities_transaction_id: 'tx-1',
-          amount: -5000,
-          memo: 'split',
-          entities_payee_id: 'payee-1',
-          entities_subcategory_id: 'cat-1'
-        }],
-        be_scheduled_transactions: [{
-          id: 'scheduled-1',
-          date: '2026-07-01',
-          upcoming_instances: ['2026-07-01'],
-          frequency: 'monthly',
-          amount: -10000,
-          memo: 'scheduled',
-          flag: 'Green',
-          entities_account_id: 'account-1',
-          entities_payee_id: 'payee-1',
-          entities_subcategory_id: 'cat-1'
-        }]
-      };
-    }
-
     function makeYnabCtx(options) {
       const opts = options || {};
       const calls = [];
@@ -13784,52 +11184,33 @@ const Schema = require(SCHEMA_PATH);
               data: { id: 'user-1', first_name: 'Ada', email: 'ada@example.invalid' }
             };
           }
-          if (spec.url === ynabOrigin + '/api/v1/catalog') {
-            const body = new URLSearchParams(spec.body || '');
-            const operation = body.get('operation_name');
-            if (operation === 'syncBudgetData') {
-              return { success: true, status: 200, data: { changed_entities: ynabEntities() } };
-            }
-            if (operation === 'getInitialUserData') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  budget_version: {
-                    id: ynabPlanId,
-                    budget_id: 'budget-id',
-                    budget_name: 'FSB Budget',
-                    date_format: JSON.stringify({ format: 'MM/DD/YYYY' }),
-                    currency_format: JSON.stringify({ currency_symbol: '$', iso_code: 'USD' })
-                  }
-                }
-              };
-            }
-          }
           return { success: true, status: 200, data: { unexpected: true } };
         }
       };
     }
 
-    const ynabAccountsCtx = makeYnabCtx();
-    const ynabAccounts = await ynab['ynab.list_accounts'].handle({}, ynabAccountsCtx);
-    const ynabBudgetBody = new URLSearchParams(ynabAccountsCtx.calls[1] && ynabAccountsCtx.calls[1].spec.body || '');
-    const ynabBudgetRequest = JSON.parse(ynabBudgetBody.get('request_data') || '{}');
-    check(ynabAccountsCtx.calls.length === 2
-      && ynabAccountsCtx.calls[0].tabId === 181
-      && ynabAccountsCtx.calls[0].spec.url === ynabOrigin + '/' + ynabPlanId + '/budget'
-      && ynabAccountsCtx.calls[0].spec.method === 'GET'
-      && ynabAccountsCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && ynabAccountsCtx.calls[1].spec.url === ynabOrigin + '/api/v1/catalog'
-      && ynabAccountsCtx.calls[1].spec.method === 'POST'
-      && ynabAccountsCtx.calls[1].spec.headers['X-Session-Token'] === 'session-token-fixture'
-      && ynabBudgetBody.get('operation_name') === 'syncBudgetData'
-      && ynabBudgetRequest.budget_version_id === ynabPlanId,
-      'ynab.list_accounts bootstraps auth and builds one pinned syncBudgetData POST spec');
-    check(ynabAccounts && ynabAccounts.success === true
-      && ynabAccounts.data.accounts[0].id === 'account-1'
-      && ynabAccounts.data.accounts[0].balance === '124.00',
-      'ynab.list_accounts maps account and balance response data');
+    // tests/bound-reads/ynab.test.js covers the page requests and the projections.
+    const ynabPageResult = { success: true, status: 200, data: { fixture: true } };
+    for (const slug of ynabReadSlugs.filter(function(slug) { return slug !== 'ynab.get_current_user'; })) {
+      const ynabPageCalls = [];
+      const ynabPageArgs = { fixture: slug };
+      const ynabPageOut = await ynab[slug].handle(ynabPageArgs, {
+        origin: ynabOrigin,
+        tabId: 181,
+        async executeBoundSpec() { ynabPageCalls.push('spec'); },
+        async executeBoundPageRead(request, tabId) {
+          ynabPageCalls.push({ request: request, tabId: tabId });
+          return ynabPageResult;
+        }
+      });
+      check(ynabPageOut === ynabPageResult && JSON.stringify(ynabPageCalls) === JSON.stringify([{
+        request: { origin: ynabOrigin, namespace: 'ynab', action: slug.slice('ynab.'.length), args: ynabPageArgs }, tabId: 181
+      }]), slug + ' delegates once to its page-bound read and returns the result unchanged');
+      const ynabRoute = ynab[slug].boundRead.requests;
+      check(ynabRoute.length === 1 && ynabRoute[0].method === 'POST' && ynabRoute[0].origin === ynabOrigin
+        && ynabRoute[0].path === '/api/v1/catalog' && /empty change set/.test(ynabRoute[0].purpose),
+        slug + ' may send only the plan sync request');
+    }
 
     const ynabUserCtx = makeYnabCtx({ tabId: 182 });
     const ynabUser = await ynab['ynab.get_current_user'].handle({}, ynabUserCtx);
@@ -13843,30 +11224,13 @@ const Schema = require(SCHEMA_PATH);
       && ynabUser.data.user.email === 'ada@example.invalid',
       'ynab.get_current_user maps user response data');
 
-    const ynabTxCtx = makeYnabCtx({ tabId: 183 });
-    const ynabTx = await ynab['ynab.get_transaction'].handle({ transaction_id: 'tx-1' }, ynabTxCtx);
-    check(ynabTx && ynabTx.success === true
-      && ynabTx.data.transaction.id === 'tx-1'
-      && ynabTx.data.transaction.account_name === 'Checking'
-      && ynabTx.data.transaction.amount === '-25.00'
-      && ynabTx.data.subtransactions[0].amount === '-5.00',
-      'ynab.get_transaction maps transaction, lookups, and split response data');
-
-    const ynabPlanCtx = makeYnabCtx({ tabId: 184 });
-    const ynabPlan = await ynab['ynab.get_plan'].handle({}, ynabPlanCtx);
-    const ynabPlanBody = new URLSearchParams(ynabPlanCtx.calls[1] && ynabPlanCtx.calls[1].spec.body || '');
-    check(ynabPlanBody.get('operation_name') === 'getInitialUserData'
-      && ynabPlan && ynabPlan.success === true
-      && ynabPlan.data.plan.name === 'FSB Budget',
-      'ynab.get_plan uses getInitialUserData and maps plan metadata');
-
     const ynabBadCtx = makeYnabCtx({ missingSessionToken: true, tabId: 185 });
-    const ynabBad = await ynab['ynab.list_accounts'].handle({}, ynabBadCtx);
+    const ynabBad = await ynab['ynab.get_current_user'].handle({}, ynabBadCtx);
     check(ynabBad && ynabBad.success === false
       && ynabBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
       && ynabBad.reason === 'ynab-bootstrap-auth-incomplete'
       && ynabBadCtx.calls.length === 1,
-      'ynab.list_accounts fails closed when the session token bootstrap is incomplete');
+      'ynab.get_current_user fails closed when the session token bootstrap is incomplete');
 
     const ynabGuardCalls = [];
     const ynabGuard = await ynab['ynab.snooze_category_goal'].handle({ category_id: 'cat-1', month: '2026-06' }, {
@@ -14043,6 +11407,9 @@ const Schema = require(SCHEMA_PATH);
     check(cbCompareBody.operationName === 'CompareAssetPrices'
       && cbCompareBody.variables.uuid0 === 'asset-btc'
       && cbCompareBody.variables.uuid1 === 'asset-eth'
+      && cbCompareBody.variables.include0 === true
+      && cbCompareBody.variables.include1 === true
+      && cbCompareBody.variables.include2 === false
       && cbCompare && cbCompare.success === true
       && cbCompare.data.assets.length === 2
       && cbCompare.data.assets[1].symbol === 'ETH',
@@ -14081,7 +11448,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // Docker Hub T1a handler -- same-origin /auth/profile + /v2 reads
+  // Docker Hub T1a handler delegates both GETs to the selected tab
   // =========================================================================
   const dockerhubPath = path.join(HANDLERS_DIR, 'dockerhub.js');
   check(fs.existsSync(dockerhubPath), 'catalog/handlers/dockerhub.js exists');
@@ -14113,78 +11480,38 @@ const Schema = require(SCHEMA_PATH);
     check(dockerhubSrc.indexOf('registry-1.docker.io') === -1 && dockerhubSrc.indexOf('api.docker.com') === -1,
       'dockerhub.js stays on hub.docker.com and avoids separate Docker API origins');
 
-    function makeDockerhubCtx(opts) {
-      const options = opts || {};
-      const calls = [];
-      return {
-        calls: calls,
-        tabId: options.tabId || 261,
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          if (options.badProfile && spec.url.indexOf('/auth/profile') !== -1) {
-            return { success: true, status: 200, data: { profile: {} } };
-          }
-          if (spec.url.indexOf('/auth/profile') !== -1) {
-            return { success: true, status: 200, data: { token: 'dh-token', profile: { username: 'octo' } } };
-          }
-          if (spec.url.indexOf('/v2/users/octo') !== -1) {
-            return { success: true, status: 200, data: { id: 'u1', username: 'octo', full_name: 'Octo User' } };
-          }
-          if (spec.url.indexOf('/v2/users/docker') !== -1) {
-            return { success: true, status: 200, data: { uuid: 'u2', username: 'docker', type: 'Organization' } };
-          }
-          if (spec.url.indexOf('/v2/namespaces/octo/repositories') !== -1) {
-            return { success: true, status: 200, data: { count: 1, results: [{ name: 'fsb', namespace: 'octo', pull_count: 42, content_types: ['image'] }] } };
-          }
-          if (spec.url.indexOf('/v2/namespaces/library/repositories/nginx/tags/latest') !== -1) {
-            return { success: true, status: 200, data: { name: 'latest', digest: 'sha256:abc', full_size: 123, images: [{ architecture: 'amd64', os: 'linux', size: 100, status: 'active' }] } };
-          }
-          if (spec.url.indexOf('/api/search/v3/catalog/search') !== -1) {
-            return { success: true, status: 200, data: { total: 1, results: [{ name: 'nginx', slug: 'library/nginx', type: 'image', source: 'official', categories: [{ name: 'web' }] }] } };
-          }
-          if (spec.url.indexOf('/v2/search/repositories') !== -1) {
-            return { success: true, status: 200, data: { count: 1, results: [{ repo_name: 'library/nginx', pull_count: 99, is_official: true }] } };
-          }
-          return { success: true, status: 200, data: {} };
-        }
-      };
-    }
+    const dockerhubInvocations = [];
+    const dockerhubArgs = { namespace: 'library', repository: 'nginx', tag: 'latest' };
+    const dockerhubResult = { success: true, data: { tag: { digest: 'sha256:abc' } } };
+    const dockerhubOut = await dockerhub['dockerhub.get_tag'].handle(dockerhubArgs, {
+      tabId: 263,
+      async executeBoundPageRead(request, tabId) {
+        dockerhubInvocations.push({ request, tabId });
+        return dockerhubResult;
+      }
+    });
+    check(dockerhubOut === dockerhubResult
+      && dockerhubInvocations.length === 1 && dockerhubInvocations[0].tabId === 263
+      && dockerhubInvocations[0].request.origin === 'https://hub.docker.com'
+      && dockerhubInvocations[0].request.namespace === 'dockerhub'
+      && dockerhubInvocations[0].request.action === 'get_tag'
+      && dockerhubInvocations[0].request.args === dockerhubArgs,
+      'dockerhub.get_tag preserves the read arguments and the requested tab in the page primitive');
 
-    const dhListCtx = makeDockerhubCtx({ tabId: 262 });
-    const dhList = await dockerhub['dockerhub.list_repositories'].handle({}, dhListCtx);
-    check(dhList && dhList.success === true
-      && dhList.data.repositories[0].name === 'fsb'
-      && dhListCtx.calls.length === 2
-      && dhListCtx.calls[1].spec.origin === 'https://hub.docker.com'
-      && dhListCtx.calls[1].spec.headers.Authorization === 'Bearer dh-token'
-      && dhListCtx.calls[1].spec.url.indexOf('/v2/namespaces/octo/repositories') !== -1,
-      'dockerhub.list_repositories bootstraps auth and uses the authenticated username default');
-
-    const dhTagCtx = makeDockerhubCtx({ tabId: 263 });
-    const dhTag = await dockerhub['dockerhub.get_tag'].handle({ namespace: 'library', repository: 'nginx', tag: 'latest' }, dhTagCtx);
-    check(dhTag && dhTag.success === true
-      && dhTag.data.tag.digest === 'sha256:abc'
-      && dhTag.data.tag.images[0].architecture === 'amd64',
-      'dockerhub.get_tag maps Docker Hub tag details and platform images');
-
-    const dhCatalogCtx = makeDockerhubCtx({ tabId: 264 });
-    const dhCatalog = await dockerhub['dockerhub.search_catalog'].handle({ query: 'nginx', source: 'official' }, dhCatalogCtx);
-    check(dhCatalog && dhCatalog.success === true
-      && dhCatalog.data.total === 1
-      && dhCatalog.data.results[0].slug === 'library/nginx'
-      && dhCatalogCtx.calls[1].spec.url.indexOf('source=official') !== -1,
-      'dockerhub.search_catalog maps catalog results and preserves filters');
-
-    const dhBad = await dockerhub['dockerhub.get_current_user'].handle({}, makeDockerhubCtx({ badProfile: true }));
+    const dhBad = await dockerhub['dockerhub.get_current_user'].handle({}, {
+      tabId: 264,
+      async executeBoundSpec() { throw new Error('Docker Hub read should not cross the worker transport'); }
+    });
     check(dhBad && dhBad.success === false
       && dhBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && dhBad.reason === 'dockerhub-profile-auth-incomplete',
-      'dockerhub.get_current_user fails closed when /auth/profile lacks session material');
+      && dhBad.reason === 'dockerhub-page-read-unavailable',
+      'dockerhub.get_current_user fails closed without its page primitive');
 
     const dhGuardCalls = [];
     const dhGuard = await dockerhub['dockerhub.create_repository'].handle({ name: 'fsb' }, {
       tabId: 265,
-      async executeBoundSpec() { dhGuardCalls.push('spec'); }
+      async executeBoundSpec() { dhGuardCalls.push('spec'); },
+      async executeBoundPageRead() { dhGuardCalls.push('page'); }
     });
     check(dhGuard && dhGuard.success === false
       && dhGuard.code === 'RECIPE_DOM_FALLBACK_PENDING'
@@ -14309,14 +11636,40 @@ const Schema = require(SCHEMA_PATH);
               tags: [{ key: 'environment', value: 'production' }]
             } };
           }
-          if (pathAndSearch === '/api/0/organizations/') {
-            return { success: true, status: 200, data: [{ id: '1', name: 'Acme', slug: 'acme' }] };
-          }
-          if (pathAndSearch === '/api/0/organizations/acme/issues/issue-1/comments/') {
-            return { success: true, status: 200, data: [{ id: 'comment-1', text: 'Looks bad', user: { name: 'Dana' } }] };
-          }
-          if (pathAndSearch.indexOf('/api/0/organizations/acme/replays/') === 0) {
-            return { success: true, status: 200, data: { data: [{ id: 'replay-1', title: 'Checkout replay', duration: 12 }] } };
+          if (pathAndSearch.indexOf('/api/0/organizations/acme/workflows/') === 0) {
+            return { success: true, status: 200, headers: pageHeaders, data: [{
+              id: '123',
+              name: 'Send a notification for high priority issues',
+              type: 'alert',
+              organizationId: '1',
+              createdBy: null,
+              dateCreated: '2025-03-18T20:48:55.495059Z',
+              dateUpdated: '2025-03-18T20:48:55.579094Z',
+              triggers: { id: '12345', organizationId: '1', logicType: 'any-short', conditions: [], actions: [] },
+              actionFilters: [],
+              environment: 'production',
+              config: { frequency: 30 },
+              detectorIds: ['901', '902'],
+              enabled: true,
+              lastTriggered: '2026-11-30T12:00:00Z',
+              owner: 'user:123456'
+            }, {
+              id: '456',
+              name: 'Notify team #example-team',
+              type: 'alert',
+              organizationId: '1',
+              createdBy: '34567',
+              dateCreated: '2026-01-15T23:46:39.594915Z',
+              dateUpdated: '2026-01-15T23:46:39.594903Z',
+              triggers: { id: '12346', organizationId: '1', logicType: 'any-short', conditions: [], actions: [] },
+              actionFilters: [],
+              environment: null,
+              config: { frequency: 1440 },
+              detectorIds: null,
+              enabled: false,
+              lastTriggered: null,
+              owner: 'team:456789'
+            }] };
           }
           return { success: true, status: 404, data: { detail: 'not found' } };
         }
@@ -14367,6 +11720,44 @@ const Schema = require(SCHEMA_PATH);
       && sentryMissingOrg.reason === 'sentry-org-slug-unavailable'
       && sentryMissingOrgCtx.calls.length === 0,
       'sentry.get_organization fails closed before execution when no org slug is available');
+
+    const sentryAlertsCtx = makeSentryCtx({ tabId: 277 });
+    const sentryAlerts = await sentry['sentry.list_alerts'].handle({ cursor: 'c1' }, sentryAlertsCtx);
+    const sentryAlertRows = sentryAlerts && sentryAlerts.data && sentryAlerts.data.alerts;
+    const sentryAlertOn = sentryAlertRows && sentryAlertRows[0];
+    const sentryAlertOff = sentryAlertRows && sentryAlertRows[1];
+    check(sentryAlerts && sentryAlerts.success === true
+      && sentryAlertsCtx.calls.length === 1
+      && sentryAlertsCtx.calls[0].tabId === 277
+      && sentryAlertsCtx.calls[0].spec.url === 'https://sentry.io/api/0/organizations/acme/workflows/?cursor=c1'
+      && sentryAlertsCtx.calls[0].spec.method === 'GET'
+      && sentryAlertsCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
+      && sentryAlerts.data.cursor === 'next-cursor'
+      && sentryAlertRows.length === 2,
+      'sentry.list_alerts reads /organizations/{org}/workflows/ with the cursor and keeps Link-header paging');
+    check(sentryAlertOn
+      && sentryAlertOn.id === '123'
+      && sentryAlertOn.name === 'Send a notification for high priority issues'
+      && sentryAlertOn.type === 'alert'
+      && sentryAlertOn.enabled === true
+      && sentryAlertOn.status === 'active'
+      && sentryAlertOn.environment === 'production'
+      && JSON.stringify(sentryAlertOn.detector_ids) === JSON.stringify(['901', '902'])
+      && sentryAlertOn.date_created === '2025-03-18T20:48:55.495059Z'
+      && sentryAlertOn.date_updated === '2025-03-18T20:48:55.579094Z'
+      && sentryAlertOn.last_triggered === '2026-11-30T12:00:00Z'
+      && !Object.prototype.hasOwnProperty.call(sentryAlertOn, 'project_slug')
+      && !Object.prototype.hasOwnProperty.call(sentryAlertOn, 'owner'),
+      'sentry.list_alerts maps documented workflow fields onto alerts[] and drops project_slug');
+    check(sentryAlertOff
+      && sentryAlertOff.enabled === false
+      && sentryAlertOff.status === 'disabled'
+      && sentryAlertOff.environment === null
+      && Array.isArray(sentryAlertOff.detector_ids) && sentryAlertOff.detector_ids.length === 0
+      && sentryAlertOff.last_triggered === null,
+      'sentry.list_alerts derives disabled status and keeps null environment/last_triggered for a disabled workflow');
+    check(sentrySrc.indexOf('combined-rules') === -1,
+      'sentry.js no longer calls the retired combined-rules route');
 
     const sentryGuardCalls = [];
     const sentryCommentGuard = await sentry['sentry.create_comment'].handle({ issue_id: 'issue-1', text: 'hi' }, {
@@ -14462,9 +11853,6 @@ const Schema = require(SCHEMA_PATH);
             if (spec.url.indexOf('/api/v2/tickets.json') !== -1) {
               return { success: true, status: 200, data: { tickets: [{ id: 42, subject: 'T1', status: 'open', tags: ['fsb'] }], count: 1 } };
             }
-            if (spec.url.indexOf('/api/v2/tickets/42/comments.json') !== -1) {
-              return { success: true, status: 200, data: { comments: [{ id: 9, body: 'ok', author_id: 7, public: false }] } };
-            }
             return { success: true, status: 200, data: {} };
           }
         }
@@ -14513,7 +11901,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // Eventbrite T1a handler -- same-origin /v3 reads + guarded paid registration
+  // Eventbrite T1a handler -- page-bound /api/v3 reads + guarded paid registration
   // =========================================================================
   const eventbritePath = path.join(HANDLERS_DIR, 'eventbrite.js');
   const eventbriteExtPath = path.join(EXT_HANDLERS_DIR, 'eventbrite.js');
@@ -14551,98 +11939,28 @@ const Schema = require(SCHEMA_PATH);
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer|session)/i.test(eventbriteSrc),
       'eventbrite.js does not console-log potentially credential-bearing state');
 
-    function eventbriteEvent(id) {
-      return {
-        id: id || 'evt-1',
-        name: { text: 'Indie Night' },
-        description: { text: 'Live music' },
-        summary: 'A local show',
-        url: 'https://www.eventbrite.com/e/evt-1',
-        status: 'live',
-        currency: 'USD',
-        online_event: false,
-        listed: true,
-        start: { utc: '2026-07-10T01:00:00Z', local: '2026-07-09T20:00:00', timezone: 'America/Chicago' },
-        end: { utc: '2026-07-10T03:00:00Z', local: '2026-07-09T22:00:00', timezone: 'America/Chicago' },
-        logo: { id: 'logo-1', url: 'https://img.evbuc.com/logo.jpg', width: 640, height: 320 },
-        venue: { id: 'venue-1', name: 'Mercury Ballroom', address: { city: 'Louisville', region: 'KY', country: 'US' } },
-        organizer: { id: 'org-1', name: 'FSB Presents', description: { text: 'Shows' }, url: 'https://www.eventbrite.com/o/fsb' },
-        ticket_classes: [{ id: 'tc-1', name: 'General Admission', free: false, cost: { display: '$20.00', value: 2000, currency: 'USD' } }]
-      };
-    }
-
-    function makeEventbriteCtx(options) {
-      const opts = options || {};
-      const calls = [];
-      return {
-        calls: calls,
-        tabId: opts.tabId || 291,
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          if (opts.badShape) {
-            return { success: true, status: 200, data: { unexpected: true } };
-          }
-          if (spec.url.indexOf('/v3/events/search/') !== -1) {
-            return { success: true, status: 200, data: { events: [eventbriteEvent('evt-1')], pagination: { object_count: 1, page_number: 1, page_size: 50 } } };
-          }
-          if (spec.url.indexOf('/v3/events/evt-1/') !== -1) {
-            return { success: true, status: 200, data: eventbriteEvent('evt-1') };
-          }
-          if (spec.url.indexOf('/v3/users/me/orders/') !== -1) {
-            return {
-              success: true,
-              status: 200,
-              data: {
-                orders: [{ id: 'order-1', status: 'placed', event_id: 'evt-1', event: eventbriteEvent('evt-1'), quantity: 2, costs: { gross: { display: '$40.00', value: 4000, currency: 'USD' } } }],
-                pagination: { object_count: 1, page_number: 1, page_size: 2 }
-              }
-            };
-          }
-          return { success: true, status: 200, data: {} };
+    // tests/bound-reads/eventbrite.test.js covers the requests, the projections and the refusals.
+    for (const [slug, args] of [
+      ['eventbrite.search_events', { keyword: 'indie night', city: 'Louisville' }],
+      ['eventbrite.get_event', { event_id: '1000000000001' }],
+      ['eventbrite.list_orders', { status: 'past', limit: 5 }]
+    ]) {
+      const eventbriteRead = makeCtx('https://www.eventbrite.com', 186);
+      const eventbritePageReads = [];
+      const eventbriteFailure = { success: false, code: 'RECIPE_LOGGED_OUT' };
+      const eventbriteOut = await eventbrite[slug].handle(args, Object.assign({}, eventbriteRead.ctx, {
+        executeBoundPageRead: async function(request, tabId) {
+          eventbritePageReads.push({ request: request, tabId: tabId });
+          return eventbriteFailure;
         }
-      };
+      }));
+      check(eventbriteOut === eventbriteFailure && eventbriteRead.calls.length === 0
+        && JSON.stringify(eventbritePageReads) === JSON.stringify([{
+          request: { origin: 'https://www.eventbrite.com', namespace: 'eventbrite', action: slug.slice('eventbrite.'.length), args: args },
+          tabId: 186
+        }]),
+        slug + ' reads once through the selected Eventbrite page and passes its failure on');
     }
-
-    const ebSearchCtx = makeEventbriteCtx({ tabId: 292 });
-    const ebSearch = await eventbrite['eventbrite.search_events'].handle({ keyword: 'music', city: 'Louisville' }, ebSearchCtx);
-    check(ebSearch && ebSearch.success === true
-      && ebSearch.data.events[0].id === 'evt-1'
-      && ebSearch.data.events[0].venue.city === 'Louisville'
-      && ebSearchCtx.calls.length === 1
-      && ebSearchCtx.calls[0].tabId === 292
-      && ebSearchCtx.calls[0].spec.url === 'https://www.eventbrite.com/v3/events/search/?q=music&location.address=Louisville&expand=venue%2Corganizer%2Cticket_classes'
-      && ebSearchCtx.calls[0].spec.method === 'GET'
-      && ebSearchCtx.calls[0].spec.origin === 'https://www.eventbrite.com'
-      && ebSearchCtx.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'eventbrite.search_events builds one pinned first-party /v3 events search GET and maps events');
-
-    const ebEventCtx = makeEventbriteCtx({ tabId: 293 });
-    const ebEvent = await eventbrite['eventbrite.get_event'].handle({ event_id: 'evt-1' }, ebEventCtx);
-    check(ebEvent && ebEvent.success === true
-      && ebEvent.data.event.id === 'evt-1'
-      && ebEvent.data.event.ticket_classes[0].id === 'tc-1'
-      && ebEventCtx.calls[0].spec.url === 'https://www.eventbrite.com/v3/events/evt-1/?expand=venue%2Corganizer%2Cticket_classes',
-      'eventbrite.get_event maps event details and expanded ticket classes');
-
-    const ebOrdersCtx = makeEventbriteCtx({ tabId: 294 });
-    const ebOrders = await eventbrite['eventbrite.list_orders'].handle({ status: 'upcoming', limit: 2 }, ebOrdersCtx);
-    check(ebOrders && ebOrders.success === true
-      && ebOrders.data.orders[0].id === 'order-1'
-      && ebOrders.data.orders[0].status === 'placed'
-      && ebOrdersCtx.calls[0].spec.url === 'https://www.eventbrite.com/v3/users/me/orders/?status=upcoming&page_size=2&expand=event',
-      'eventbrite.list_orders maps authenticated user orders and preserves filters');
-
-    const ebBad = await eventbrite['eventbrite.search_events'].handle({ keyword: 'music' }, makeEventbriteCtx({ badShape: true }));
-    check(ebBad && ebBad.success === false
-      && ebBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ebBad.reason === 'eventbrite-api-shape-mismatch',
-      'eventbrite.search_events fails closed on unexpected API shape');
-
-    const ebNoPrimitive = await eventbrite['eventbrite.get_event'].handle({ event_id: 'evt-1' }, { tabId: 295 });
-    check(ebNoPrimitive && ebNoPrimitive.success === false
-      && ebNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ebNoPrimitive.reason === 'eventbrite-execute-bound-spec-unavailable',
-      'eventbrite.get_event fails closed when executeBoundSpec is unavailable');
 
     const ebGuardCalls = [];
     const ebGuard = await eventbrite['eventbrite.register_for_event'].handle({ event_id: 'evt-1', ticket_type_id: 'tc-1', quantity: 1 }, {
@@ -14661,7 +11979,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // NotebookLM T1a handler -- same-origin batchexecute reads + guarded mutations
+  // NotebookLM T1a handler -- bound batchexecute reads + guarded mutations
   // =========================================================================
   const notebooklmPath = path.join(HANDLERS_DIR, 'notebooklm.js');
   const notebooklmExtPath = path.join(EXT_HANDLERS_DIR, 'notebooklm.js');
@@ -14720,81 +12038,23 @@ const Schema = require(SCHEMA_PATH);
     check(fs.existsSync(notebooklmExtPath) && readSource(notebooklmExtPath) === notebooklmSrc,
       'extension/catalog/handlers/notebooklm.js is byte-for-byte identical to catalog handler');
 
-    const nlmListRec = makeCtx('https://notebooklm.google.com', 281);
-    const nlmList = await notebooklm['notebooklm.list_notebooks'].handle({}, nlmListRec.ctx);
-    const nlmListRpc = nlmListRec.calls[1] && nlmListRec.calls[1].spec;
-    const nlmListBody = new URLSearchParams((nlmListRpc && nlmListRpc.body) || '');
-    check(nlmList && nlmList.success === true
-      && nlmList.data.notebooks[0].id === 'notebook-1'
-      && nlmList.data.notebooks[0].title === 'Launch Notes'
-      && nlmListRec.calls.length === 2
-      && nlmListRec.calls[0].spec.url === 'https://notebooklm.google.com/'
-      && nlmListRpc.method === 'POST'
-      && nlmListRpc.origin === 'https://notebooklm.google.com'
-      && nlmListRpc.authStrategy === 'same-origin-cookie'
-      && new URL(nlmListRpc.url).searchParams.get('rpcids') === 'wXbhsf'
-      && nlmListBody.get('at') === 'notebook-at'
-      && nlmListBody.get('f.req').indexOf('wXbhsf') !== -1,
-      'notebooklm.list_notebooks bootstraps WIZ auth and posts same-origin wXbhsf batchexecute');
-
-    const nlmSourcesRec = makeCtx('https://notebooklm.google.com', 282);
-    const nlmSources = await notebooklm['notebooklm.list_sources'].handle({ notebook_id: 'notebook-1' }, nlmSourcesRec.ctx);
-    check(nlmSources && nlmSources.success === true
-      && nlmSources.data.sources[0].id === 'source-1'
-      && nlmSources.data.sources[0].type === 'website'
-      && new URL(nlmSourcesRec.calls[1].spec.url).searchParams.get('rpcids') === 'rLM1Ne'
-      && new URL(nlmSourcesRec.calls[1].spec.url).searchParams.get('source-path') === '/notebook/notebook-1',
-      'notebooklm.list_sources maps same-origin rLM1Ne source payloads');
-
-    const nlmNotesRec = makeCtx('https://notebooklm.google.com', 283);
-    const nlmNotes = await notebooklm['notebooklm.get_notes'].handle({ notebook_id: 'notebook-1' }, nlmNotesRec.ctx);
-    check(nlmNotes && nlmNotes.success === true
-      && nlmNotes.data.notes[0].id === 'note-1'
-      && nlmNotes.data.sync_token_seconds === 1782864000
-      && new URL(nlmNotesRec.calls[1].spec.url).searchParams.get('rpcids') === 'cFji9',
-      'notebooklm.get_notes maps cFji9 notes and sync token');
-
-    const nlmGuide = await notebooklm['notebooklm.get_notebook_guide'].handle(
-      { notebook_id: 'notebook-1' },
-      makeCtx('https://notebooklm.google.com', 284).ctx
-    );
-    check(nlmGuide && nlmGuide.success === true
-      && nlmGuide.data.summary === 'Fixture summary'
-      && nlmGuide.data.suggested_questions[0].question === 'What is covered?'
-      && nlmGuide.data.guide_id === 'guide-1',
-      'notebooklm.get_notebook_guide maps summary, questions, and guide id');
-
-    const nlmUser = await notebooklm['notebooklm.get_current_user'].handle({}, makeCtx('https://notebooklm.google.com', 285).ctx);
-    check(nlmUser && nlmUser.success === true
-      && nlmUser.data.user.user_id === 'user-1'
-      && nlmUser.data.user.email === 'notebook@example.invalid',
-      'notebooklm.get_current_user maps WIZ bootstrap identity fields');
-
-    const nlmNavRec = makeCtx('https://notebooklm.google.com', 286);
-    const nlmNav = await notebooklm['notebooklm.navigate_to_notebook'].handle({ notebook_id: 'notebook-1' }, nlmNavRec.ctx);
-    check(nlmNav && nlmNav.success === true
-      && nlmNav.data.url === 'https://notebooklm.google.com/notebook/notebook-1'
-      && nlmNav.data.navigated === false
-      && nlmNavRec.calls.length === 1
-      && nlmNavRec.calls[0].spec.url === 'https://notebooklm.google.com/notebook/notebook-1',
-      'notebooklm.navigate_to_notebook proves target URL without direct navigation side effects');
-
-    const nlmNoAuthRec = makeCtx('https://notebooklm.google.com', 287, { notebooklmBootstrapText: '<html></html>' });
-    const nlmNoAuth = await notebooklm['notebooklm.list_notebooks'].handle({}, nlmNoAuthRec.ctx);
-    check(nlmNoAuth && nlmNoAuth.success === false
-      && nlmNoAuth.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && nlmNoAuth.reason === 'notebooklm-bootstrap-auth-missing'
-      && nlmNoAuthRec.calls.length === 1,
-      'notebooklm.list_notebooks fails closed when bootstrap auth fields are absent');
-
-    const nlmBadRpc = await notebooklm['notebooklm.get_notes'].handle(
-      { notebook_id: 'notebook-1' },
-      makeCtx('https://notebooklm.google.com', 288, { notebooklmRpcText: ")]}'\n\n[]\n" }).ctx
-    );
-    check(nlmBadRpc && nlmBadRpc.success === false
-      && nlmBadRpc.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && nlmBadRpc.reason === 'notebooklm-rpc-response-parse-failed',
-      'notebooklm.get_notes fails closed on unparseable batch response envelopes');
+    for (const slug of notebooklmReadSlugs) {
+      const bound = [];
+      const args = slug === 'notebooklm.get_current_user' || slug === 'notebooklm.list_notebooks' ? {}
+        : { notebook_id: '11111111-1111-4111-8111-111111111111' };
+      const nlmResult = await notebooklm[slug].handle(args, {
+        origin: 'https://notebook.google.com', tabId: 281,
+        async executeBoundSpec() { throw new Error('unexpected request'); },
+        async executeBoundPageRead(request, tabId) {
+          bound.push({ request: request, tabId: tabId });
+          return { success: true, data: { fixture: true } };
+        }
+      });
+      check(nlmResult?.data?.fixture === true && bound.length === 1 && bound[0].tabId === 281
+        && bound[0].request.origin === 'https://notebook.google.com' && bound[0].request.namespace === 'notebooklm'
+        && 'notebooklm.' + bound[0].request.action === slug && bound[0].request.args === args,
+        slug + ' delegates its reviewed read to the selected page');
+    }
 
     const nlmGuardCalls = [];
     const nlmGuard = await notebooklm['notebooklm.create_notebook'].handle({ title: 'Draft' }, {
@@ -14859,101 +12119,15 @@ const Schema = require(SCHEMA_PATH);
     check(fs.existsSync(shopifyExtPath) ? readSource(shopifyExtPath) === shopifySrc : true,
       'extension/catalog/handlers/shopify.js matches catalog/handlers/shopify.js when present');
 
-    function makeShopifyCtx(options) {
-      const opts = options || {};
+    for (const slug of shopifyReadSlugs) {
       const calls = [];
-      return {
-        calls: calls,
-        ctx: {
-          tabId: opts.tabId || 281,
-          async executeBoundSpec(spec, tabId) {
-            calls.push({ spec: spec, tabId: tabId });
-            if (opts.badShape) {
-              return { success: true, status: 200, data: { unexpected: true } };
-            }
-            if (spec.url.indexOf('/admin/api/products?') !== -1) {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  products: [{
-                    id: 'p1',
-                    title: 'Sneaker',
-                    handle: 'sneaker',
-                    vendor: 'Acme',
-                    product_type: 'Shoes',
-                    status: 'active',
-                    tags: 'featured, shoes',
-                    variants: [{ id: 'v1', title: 'Default', sku: 'SKU-1', price: '19.99', inventory_quantity: 3, available: true }]
-                  }]
-                }
-              };
-            }
-            if (spec.url.indexOf('/admin/api/products/p1') !== -1) {
-              return {
-                success: true,
-                status: 200,
-                data: { product: { id: 'p1', title: 'Sneaker', variants: [{ id: 'v1', price: '19.99', inventory_quantity: 3 }] } }
-              };
-            }
-            if (spec.url.indexOf('/admin/api/orders?') !== -1) {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  orders: [{
-                    id: 'o1',
-                    name: '#1001',
-                    order_number: 1001,
-                    financial_status: 'paid',
-                    fulfillment_status: 'unfulfilled',
-                    total_price: '42.50',
-                    currency: 'USD',
-                    email: 'customer@example.invalid',
-                    line_items: [{ id: 'li1' }]
-                  }]
-                }
-              };
-            }
-            return { success: true, status: 200, data: {} };
-          }
-        }
-      };
+      const answer = { success: true };
+      const out = await shopify[slug].handle({ fixture: true }, { origin: 'https://admin.shopify.com', tabId: 285,
+        async executeBoundPageRead(...call) { calls.push(call); return answer; } });
+      check(shopify[slug].executionAvailable === undefined && out === answer && JSON.stringify(calls) === JSON.stringify([[
+        { origin: 'https://admin.shopify.com', namespace: 'shopify', action: slug.slice(8), args: { fixture: true } }, 285]]),
+        slug + ' sends its request through the bound-read dispatcher');
     }
-
-    const shopifyProductsCtx = makeShopifyCtx({ tabId: 282 });
-    const shopifyProducts = await shopify['shopify.list_products'].handle({ query: 'shoe', limit: 2 }, shopifyProductsCtx.ctx);
-    check(shopifyProducts && shopifyProducts.success === true
-      && shopifyProducts.data.products[0].id === 'p1'
-      && shopifyProducts.data.products[0].price === 19.99
-      && shopifyProducts.data.products[0].in_stock === true
-      && shopifyProductsCtx.calls.length === 1
-      && shopifyProductsCtx.calls[0].spec.url === 'https://admin.shopify.com/admin/api/products?query=shoe&limit=2'
-      && shopifyProductsCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && shopifyProductsCtx.calls[0].spec.origin === 'https://admin.shopify.com',
-      'shopify.list_products builds a pinned Shopify Admin product GET and maps products');
-
-    const shopifyProductCtx = makeShopifyCtx({ tabId: 283 });
-    const shopifyProduct = await shopify['shopify.get_product'].handle({ product_id: 'p1' }, shopifyProductCtx.ctx);
-    check(shopifyProduct && shopifyProduct.success === true
-      && shopifyProduct.data.product.id === 'p1'
-      && shopifyProductCtx.calls[0].spec.url === 'https://admin.shopify.com/admin/api/products/p1',
-      'shopify.get_product builds product detail path and maps product data');
-
-    const shopifyOrdersCtx = makeShopifyCtx({ tabId: 284 });
-    const shopifyOrders = await shopify['shopify.list_orders'].handle({ status: 'open', limit: 1 }, shopifyOrdersCtx.ctx);
-    check(shopifyOrders && shopifyOrders.success === true
-      && shopifyOrders.data.orders[0].id === 'o1'
-      && shopifyOrders.data.orders[0].total_price === 42.5
-      && shopifyOrders.data.orders[0].line_item_count === 1
-      && shopifyOrdersCtx.calls[0].spec.url === 'https://admin.shopify.com/admin/api/orders?status=open&limit=1',
-      'shopify.list_orders builds status/limit query and maps order data');
-
-    const shopifyBad = await shopify['shopify.list_products'].handle({}, makeShopifyCtx({ badShape: true }).ctx);
-    check(shopifyBad && shopifyBad.success === false
-      && shopifyBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && shopifyBad.reason === 'shopify-api-shape-mismatch',
-      'shopify.list_products fails closed on unexpected response shape');
 
     const shopifyGuardCalls = [];
     const shopifyGuard = await shopify['shopify.create_order'].handle({ line_items: [{ variant_id: 'v1', quantity: 1 }], shipping_address: 'redacted' }, {
@@ -15021,19 +12195,6 @@ const Schema = require(SCHEMA_PATH);
         tabId: options.tabId || 266,
         async executeBoundSpec(spec, tabId) {
           calls.push({ spec: spec, tabId: tabId });
-          if (spec.url === 'https://airtable.com/') {
-            return { success: true, status: 200, text: '{"sessionUserId":"usrTest"}' };
-          }
-          if (spec.url.indexOf('/v0.3/user/usrTest/listApplicationsAndPageBundlesForDisplay') !== -1) {
-            return {
-              success: true,
-              status: 200,
-              data: {
-                workspaceRecordById: { wsp1: { name: 'Workspace', visibleApplicationOrder: ['app1'] } },
-                applicationRecordById: { app1: { name: 'Base', color: 'blue' } }
-              }
-            };
-          }
           if (spec.url.indexOf('/v0.3/application/app1/read') !== -1) {
             return {
               success: true,
@@ -15053,6 +12214,10 @@ const Schema = require(SCHEMA_PATH);
             };
           }
           return { success: true, status: 200, data: {} };
+        },
+        async executeBoundPageRead(request, tabId) {
+          calls.push({ request: request, tabId: tabId });
+          return { success: true, data: { workspaces: [{ id: 'wsp1' }], bases: [{ id: 'app1' }] } };
         }
       };
     }
@@ -15073,10 +12238,12 @@ const Schema = require(SCHEMA_PATH);
     check(atWorkspaces && atWorkspaces.success === true
       && atWorkspaces.data.workspaces[0].id === 'wsp1'
       && atWorkspaces.data.bases[0].id === 'app1'
-      && atWorkspacesCtx.calls.length === 2
-      && atWorkspacesCtx.calls[0].spec.url === 'https://airtable.com/'
-      && atWorkspacesCtx.calls[1].spec.url.indexOf('/v0.3/user/usrTest/listApplicationsAndPageBundlesForDisplay') !== -1,
-      'airtable.list_workspaces bootstraps the page user id then reads workspace/base metadata');
+      && atWorkspacesCtx.calls.length === 1
+      && atWorkspacesCtx.calls[0].request.origin === 'https://airtable.com'
+      && atWorkspacesCtx.calls[0].request.namespace === 'airtable'
+      && atWorkspacesCtx.calls[0].request.action === 'list_workspaces'
+      && atWorkspacesCtx.calls[0].tabId === 268,
+      'airtable.list_workspaces delegates to the selected-tab account reader');
 
     const atGuardCalls = [];
     const atGuard = await airtable['airtable.update_cell'].handle({ base_id: 'app1', table_id: 'tbl1', record_id: 'rec1', field_id: 'fld1', value: 'Beta' }, {
@@ -15145,40 +12312,42 @@ const Schema = require(SCHEMA_PATH);
         tabId: options.tabId || 281,
         async executeBoundSpec(spec, tabId) {
           calls.push({ spec: spec, tabId: tabId });
-          if (options.badShape) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [] } };
-          }
-          if (spec.url.indexOf('/user/info') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { userId: 'user-1', userEmail: 'ada@example.com', defaultAreaId: 42 } } };
-          }
-          if (spec.url.indexOf('/savesearch/counts') !== -1) {
-            return { success: true, status: 200, data: [{ id: 7, count: 3 }] };
-          }
-          if (spec.url.indexOf('/postings/bulk-action/renew/list') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { ids: [11], uuids: ['post-uuid'] } } };
-          }
-          if (spec.url.indexOf('/user/billing/payment-cards') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { items: [{ id: 'card-1', card_vendor_name: 'Visa', card_number_last_four: '4242', is_default: true }], can_bulk_post: true } } };
-          }
-          if (spec.url.indexOf('/chat/123') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { items: [{ messageId: 9, conversationId: 123, senderName: 'Ada', text: 'hello', isFromMe: true }] } } };
-          }
-          if (spec.url.indexOf('/chat') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { items: [{ conversationId: 123, postingId: 456, postingTitle: 'Desk', unreadCount: 2 }], postingCount: 1 } } };
-          }
-          return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: {} } };
+          return { success: true, status: options.status || 200, data: [{ id: 7, count: 3 }] };
         }
       };
     }
 
-    const clUserCtx = makeCraigslistCtx({ tabId: 282 });
-    const clUser = await craigslist['craigslist.get_current_user'].handle({}, clUserCtx);
-    check(clUser && clUser.success === true
-      && clUser.data.email === 'ada@example.com'
-      && clUser.data.defaultAreaId === 42
-      && clUserCtx.calls[0].spec.origin === 'https://accounts.craigslist.org'
-      && clUserCtx.calls[0].spec.url.indexOf('https://wapi.craigslist.org/web/v8/user/info?lang=en') === 0,
-      'craigslist.get_current_user reads the first-party WAPI profile through executeBoundSpec');
+    // tests/bound-reads/craigslist.test.js covers the page requests and the projections.
+    const clPageResult = { success: true, status: 200, data: { fixture: true } };
+    for (const slug of craigslistReadSlugs.filter(function(slug) { return slug !== 'craigslist.get_saved_search_counts'; })) {
+      const clPageCalls = [];
+      const clPageArgs = { fixture: slug };
+      const clPageOut = await craigslist[slug].handle(clPageArgs, {
+        origin: 'https://accounts.craigslist.org',
+        tabId: 282,
+        async executeBoundSpec() { clPageCalls.push('spec'); },
+        async executeBoundPageRead(request, tabId) {
+          clPageCalls.push({ request: request, tabId: tabId });
+          return clPageResult;
+        }
+      });
+      check(clPageOut === clPageResult && JSON.stringify(clPageCalls) === JSON.stringify([{
+        request: { origin: 'https://accounts.craigslist.org', namespace: 'craigslist', action: slug.slice('craigslist.'.length), args: clPageArgs },
+        tabId: 282
+      }]), slug + ' delegates once to its page-bound read and returns the result unchanged');
+    }
+    const clRoutes = craigslistReadSlugs.filter(function(slug) { return craigslist[slug].boundRead; }).map(function(slug) {
+      return slug.slice('craigslist.'.length) + ' ' + craigslist[slug].boundRead.requests.map(function(rule) {
+        return rule.method + ' ' + rule.origin + rule.path + '?lang=' + rule.query.lang.join('|');
+      }).join(' ');
+    });
+    check(JSON.stringify(clRoutes) === JSON.stringify([
+      'get_current_user GET https://wapi.craigslist.org/web/v8/user/info?lang=en',
+      'list_renewable_postings GET https://wapi.craigslist.org/web/v8/postings/bulk-action/renew/list?lang=en',
+      'list_payment_cards GET https://wapi.craigslist.org/web/v8/user/billing/payment-cards?lang=en',
+      'list_chat_conversations GET https://capi.craigslist.org/web/v8/chat?lang=en',
+      'get_chat_messages GET https://capi.craigslist.org/web/v8/chat?lang=en GET https://capi.craigslist.org/web/v8/chat/*?lang=en'
+    ]), 'craigslist page-bound reads may send only their own first-party GET routes');
 
     const clSearch = await craigslist['craigslist.get_saved_search_counts'].handle({}, makeCraigslistCtx({ tabId: 283 }));
     check(clSearch && clSearch.success === true
@@ -15186,24 +12355,11 @@ const Schema = require(SCHEMA_PATH);
       && clSearch.data.searches[0].count === 3,
       'craigslist.get_saved_search_counts maps accounts saved-search counts');
 
-    const clCards = await craigslist['craigslist.list_payment_cards'].handle({}, makeCraigslistCtx({ tabId: 284 }));
-    check(clCards && clCards.success === true
-      && clCards.data.cards[0].id === 'card-1'
-      && clCards.data.cards[0].cardNumberLastFour === '4242'
-      && clCards.data.canBulkPost === true,
-      'craigslist.list_payment_cards maps billing card metadata');
-
-    const clMessages = await craigslist['craigslist.get_chat_messages'].handle({ conversation_id: 123 }, makeCraigslistCtx({ tabId: 285 }));
-    check(clMessages && clMessages.success === true
-      && clMessages.data.messages[0].messageId === 9
-      && clMessages.data.messages[0].isFromMe === true,
-      'craigslist.get_chat_messages maps chat messages from CAPI');
-
-    const clBad = await craigslist['craigslist.get_current_user'].handle({}, makeCraigslistCtx({ badShape: true }));
+    const clBad = await craigslist['craigslist.get_saved_search_counts'].handle({}, makeCraigslistCtx({ status: 401 }));
     check(clBad && clBad.success === false
       && clBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && clBad.reason === 'craigslist-api-data-missing',
-      'craigslist.get_current_user fails closed on unexpected API envelope');
+      && clBad.reason === 'craigslist-logged-out-or-http-error',
+      'craigslist.get_saved_search_counts fails closed on an HTTP error');
 
     const clGuardCalls = [];
     const clGuard = await craigslist['craigslist.set_default_payment_card'].handle({ card_id: 'card-1' }, {
@@ -15268,99 +12424,38 @@ const Schema = require(SCHEMA_PATH);
     check(fs.existsSync(geminiExtPath) ? readSource(geminiExtPath) === geminiSrc : true,
       'extension/catalog/handlers/gemini.js matches catalog/handlers/gemini.js');
 
-    function geminiBootstrapHtml() {
-      return [
-        '<html><head><script>',
-        'window.WIZ_global_data={"SNlM0e":"at-token","cfb2h":"boq-gemini-web","FdrFJe":"fsid-1","oPEP7c":"ada@example.com","S06Grb":"user-1"};',
-        '</script></head><body>',
-        '<a data-test-id="conversation" href="/app/c_ab3da395ea4fb30b">Launch plan</a>',
-        '<div data-test-id="user-message">Hello Gemini</div>',
-        '<div data-test-id="model-response">Hi from Gemini</div>',
-        '</body></html>'
-      ].join('');
-    }
+    const pageFixture = { success: true, data: { selected: true } };
+    const pageCalls = [];
+    const pageResult = await gemini['gemini.get_current_user'].handle({}, {
+      tabId: 276,
+      async executeBoundPageRead(request, tabId) {
+        pageCalls.push({ request, tabId });
+        return pageFixture;
+      }
+    });
+    check(pageResult === pageFixture && pageCalls.length === 1 && pageCalls[0].tabId === 276
+      && pageCalls[0].request.origin === 'https://gemini.google.com'
+      && pageCalls[0].request.namespace === 'gemini' && pageCalls[0].request.action === 'get_current_user',
+      'gemini.get_current_user uses the selected page reader');
 
-    function geminiModelsText() {
-      var payload = [];
-      payload[15] = [
-        ['fbb127bbb056c959', 'Fast', 'Fast everyday model'],
-        ['model-pro', 'Pro', 'Reasoning model']
-      ];
-      return ")]}'\n\n" + JSON.stringify([[null, 'otAQ7b', JSON.stringify(payload)]]) + '\n';
-    }
-
-    function makeGeminiCtx(opts) {
-      const options = opts || {};
-      const calls = [];
-      return {
-        calls: calls,
-        tabId: options.tabId || 276,
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          if (options.missingBootstrap) {
-            return { success: true, status: 200, text: '<html></html>' };
-          }
-          if (spec.url.indexOf('https://gemini.google.com/_/BardChatUi/data/batchexecute') === 0) {
-            return { success: true, status: 200, text: geminiModelsText() };
-          }
-          return {
-            success: true,
-            status: 200,
-            finalUrl: spec.url,
-            text: geminiBootstrapHtml()
-          };
+    for (const [action, args] of [
+      ['list_models', {}], ['list_conversations', {}], ['get_conversation', { conversation_id: 'current' }]
+    ]) {
+      const fixture = { success: true, data: { selected: true } };
+      const reads = [];
+      const result = await gemini['gemini.' + action].handle(args, {
+        tabId: 279,
+        origin: 'https://gemini.google.com',
+        async executeBoundPageRead(request, tabId) {
+          reads.push({ request, tabId });
+          return fixture;
         }
-      };
+      });
+      check(result === fixture && reads.length === 1 && reads[0].tabId === 279
+        && reads[0].request.origin === 'https://gemini.google.com' && reads[0].request.action === action
+        && reads[0].request.args === args,
+        'Gemini ' + action + ' delegates to the selected page reader');
     }
-
-    const geminiUserCtx = makeGeminiCtx({ tabId: 276 });
-    const geminiUser = await gemini['gemini.get_current_user'].handle({}, geminiUserCtx);
-    check(geminiUser && geminiUser.success === true
-      && geminiUser.data.user.email === 'ada@example.com'
-      && geminiUser.data.user.user_id === 'user-1'
-      && geminiUserCtx.calls.length === 1
-      && geminiUserCtx.calls[0].spec.url === 'https://gemini.google.com/app'
-      && geminiUserCtx.calls[0].spec.method === 'GET'
-      && geminiUserCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && geminiUserCtx.calls[0].spec.origin === 'https://gemini.google.com',
-      'gemini.get_current_user reads same-origin bootstrap state and maps the user identity');
-
-    const geminiModelsCtx = makeGeminiCtx({ tabId: 277 });
-    const geminiModels = await gemini['gemini.list_models'].handle({}, geminiModelsCtx);
-    check(geminiModels && geminiModels.success === true
-      && geminiModels.data.models.length === 2
-      && geminiModels.data.models[0].id === 'fbb127bbb056c959'
-      && geminiModels.data.models[0].is_default === true
-      && geminiModelsCtx.calls.length === 2
-      && geminiModelsCtx.calls[1].spec.method === 'POST'
-      && geminiModelsCtx.calls[1].spec.url.indexOf('https://gemini.google.com/_/BardChatUi/data/batchexecute?') === 0
-      && geminiModelsCtx.calls[1].spec.body.indexOf('at=at-token') !== -1
-      && geminiModelsCtx.calls[1].spec.origin === 'https://gemini.google.com',
-      'gemini.list_models bootstraps Wiz tokens and calls the first-party read RPC');
-
-    const geminiListCtx = makeGeminiCtx({ tabId: 278 });
-    const geminiList = await gemini['gemini.list_conversations'].handle({}, geminiListCtx);
-    check(geminiList && geminiList.success === true
-      && geminiList.data.conversations[0].id === 'c_ab3da395ea4fb30b'
-      && geminiList.data.conversations[0].title === 'Launch plan'
-      && geminiListCtx.calls.length === 1
-      && geminiListCtx.calls[0].spec.url === 'https://gemini.google.com/app',
-      'gemini.list_conversations parses conversation links from the same-origin app page');
-
-    const geminiConversationCtx = makeGeminiCtx({ tabId: 279 });
-    const geminiConversation = await gemini['gemini.get_conversation'].handle({ conversation_id: 'c_ab3da395ea4fb30b' }, geminiConversationCtx);
-    check(geminiConversation && geminiConversation.success === true
-      && geminiConversation.data.conversation_id === 'c_ab3da395ea4fb30b'
-      && geminiConversation.data.messages[0].prompt === 'Hello Gemini'
-      && geminiConversation.data.messages[0].response === 'Hi from Gemini'
-      && geminiConversationCtx.calls[0].spec.url === 'https://gemini.google.com/app/c_ab3da395ea4fb30b',
-      'gemini.get_conversation reads the first-party conversation page and maps visible turns');
-
-    const geminiMissing = await gemini['gemini.list_models'].handle({}, makeGeminiCtx({ missingBootstrap: true }));
-    check(geminiMissing && geminiMissing.success === false
-      && geminiMissing.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && geminiMissing.reason === 'gemini-rpc-bootstrap-missing',
-      'gemini.list_models fails closed when bootstrap tokens are absent');
 
     const geminiGuardCalls = [];
     const geminiGuard = await gemini['gemini.send_message'].handle({ text: 'Hello' }, {
@@ -15440,65 +12535,38 @@ const Schema = require(SCHEMA_PATH);
           if (options.badShape && spec.url.indexOf('/files/file-1/meta') !== -1) {
             return { success: true, status: 200, data: { message: 'not allowed' } };
           }
-          if (spec.url.indexOf('/api/session/state') !== -1) {
-            return {
-              success: true,
-              status: 200,
-              data: {
-                meta: {
-                  users: [{ id: 'user-1', name: 'Ada', handle: 'ada', email: 'ada@example.com' }],
-                  teams: [{ id: 'team-1', name: 'Design', editors: 3, is_paid: true }]
-                }
-              }
-            };
-          }
-          if (spec.url.indexOf('/api/user/state') !== -1) {
-            return { success: true, status: 200, data: { meta: { teams: [{ id: 'team-1', name: 'Design', is_paid: true }] } } };
-          }
-          if (spec.url.indexOf('/api/teams/team-1/projects') !== -1) {
-            return { success: true, status: 200, data: { meta: { projects: [{ id: 'folder-1', name: 'Product' }] } } };
-          }
-          if (spec.url.indexOf('/api/folders/folder-1/files') !== -1) {
-            return { success: true, status: 200, data: { meta: { files: [{ key: 'file-1', name: 'Launch', editor_type: 'design', team_id: 'team-1' }] } } };
-          }
-          if (spec.url.indexOf('/api/files/file-1/meta') !== -1) {
-            return { success: true, status: 200, data: { meta: { key: 'file-1', name: 'Launch', editor_type: 'design', team_id: 'team-1' } } };
-          }
-          if (spec.url.indexOf('/api/files/file-1/components') !== -1) {
-            return { success: true, status: 200, data: { meta: { components: [{ key: 'cmp-1', name: 'Button', node_id: '1:2' }] } } };
-          }
-          if (spec.url.indexOf('/api/files/file-1/versions') !== -1) {
-            return { success: true, status: 200, data: { meta: { versions: [{ id: 'ver-1', label: 'Initial', user: { handle: 'ada' } }] } } };
-          }
           if (spec.url.indexOf('/api/file/file-1/comments') !== -1) {
             return { success: true, status: 200, data: [{ id: 'comment-1', message: 'Looks good', user: { id: 'user-1', handle: 'ada' } }] };
           }
-          if (spec.url.indexOf('/api/recent_prototypes') !== -1) {
-            return { success: true, status: 200, data: { meta: { recent_prototypes: [{ id: 'recent-1', name: 'Prototype', fig_file: { key: 'file-1', name: 'Launch' } }] } } };
-          }
           return { success: true, status: 200, data: { meta: {} } };
+        },
+        async executeBoundPageRead(request, tabId) {
+          calls.push({ request: request, tabId: tabId });
+          return { success: true, status: 200, data: options.pageData };
         }
       };
     }
 
-    const figmaUserCtx = makeFigmaCtx({ tabId: 272 });
+    const figmaUserCtx = makeFigmaCtx({ tabId: 272, pageData: { user: { id: 'user-1' } } });
     const figmaUser = await figma['figma.get_current_user'].handle({}, figmaUserCtx);
     check(figmaUser && figmaUser.success === true
       && figmaUser.data.user.id === 'user-1'
       && figmaUserCtx.calls.length === 1
-      && figmaUserCtx.calls[0].spec.url === 'https://www.figma.com/api/session/state'
-      && figmaUserCtx.calls[0].spec.method === 'GET'
-      && figmaUserCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && figmaUserCtx.calls[0].spec.origin === 'https://www.figma.com',
-      'figma.get_current_user uses same-origin session state and maps the authenticated user');
+      && figmaUserCtx.calls[0].request.origin === 'https://www.figma.com'
+      && figmaUserCtx.calls[0].request.namespace === 'figma'
+      && figmaUserCtx.calls[0].request.action === 'get_current_user'
+      && figmaUserCtx.calls[0].tabId === 272,
+      'figma.get_current_user uses the selected-tab account reader');
 
-    const figmaFilesCtx = makeFigmaCtx({ tabId: 273 });
+    const figmaFilesCtx = makeFigmaCtx({ tabId: 273, pageData: { files: [{ key: 'file-1' }] } });
     const figmaFiles = await figma['figma.list_files'].handle({ folder_id: 'folder-1' }, figmaFilesCtx);
     check(figmaFiles && figmaFiles.success === true
       && figmaFiles.data.files[0].key === 'file-1'
-      && figmaFilesCtx.calls.length === 2
-      && figmaFilesCtx.calls[1].spec.url === 'https://www.figma.com/api/folders/folder-1/files?fuid=user-1',
-      'figma.list_files bootstraps fuid and calls the first-party folder files endpoint');
+      && figmaFilesCtx.calls.length === 1
+      && figmaFilesCtx.calls[0].request.action === 'list_files'
+      && figmaFilesCtx.calls[0].request.args.folder_id === 'folder-1'
+      && figmaFilesCtx.calls[0].tabId === 273,
+      'figma.list_files forwards the requested folder to the selected-tab account reader');
 
     const figmaCommentsCtx = makeFigmaCtx({ tabId: 274 });
     const figmaComments = await figma['figma.list_comments'].handle({ file_key: 'file-1' }, figmaCommentsCtx);
@@ -15517,8 +12585,8 @@ const Schema = require(SCHEMA_PATH);
     const figmaNoPrimitive = await figma['figma.list_teams'].handle({}, {});
     check(figmaNoPrimitive && figmaNoPrimitive.success === false
       && figmaNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && figmaNoPrimitive.reason === 'figma-execute-bound-spec-unavailable',
-      'figma.list_teams fails closed when executeBoundSpec is unavailable');
+      && figmaNoPrimitive.reason === 'figma-page-read-primitive-unavailable',
+      'figma.list_teams fails closed when the selected-tab reader is unavailable');
 
     const figmaGuardCalls = [];
     const figmaGuard = await figma['figma.post_comment'].handle({ file_key: 'file-1', message: 'Ship it' }, {
@@ -15833,46 +12901,25 @@ const Schema = require(SCHEMA_PATH);
     check(fs.existsSync(awsExtPath) ? readSource(awsExtPath) === awsSrc : true,
       'extension/catalog/handlers/aws.js matches catalog/handlers/aws.js when present');
 
-    const awsHtml = '<!doctype html>'
-      + '<meta name="awsc-session-data" content="{&quot;accountId&quot;:&quot;123456789012&quot;,&quot;displayName&quot;:&quot;FSB Role&quot;,&quot;sessionARN&quot;:&quot;arn:aws:sts::123456789012:assumed-role/Fsb/Test&quot;,&quot;infrastructureRegion&quot;:&quot;us-east-1&quot;}">'
-      + '<meta name="awsc-mezz-region" content="us-west-2">'
-      + '<meta name="awsc-mezz-data" content="{&quot;regions&quot;:[{&quot;id&quot;:&quot;us-east-1&quot;,&quot;name&quot;:&quot;United States&quot;,&quot;location&quot;:&quot;N. Virginia&quot;,&quot;optIn&quot;:true}]}">';
-    function makeAwsCtx(options) {
-      const opts = options || {};
+    for (const [action, origin, tabId] of [
+      ['get_current_user', 'https://console.aws.amazon.com', 292],
+      ['list_regions', 'https://us-west-2.console.aws.amazon.com', 293]
+    ]) {
       const calls = [];
-      return {
-        calls: calls,
-        tabId: opts.tabId || 291,
-        currentUrl: opts.currentUrl || 'https://console.aws.amazon.com/ec2/home?region=us-west-2#Instances:',
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          return { success: true, status: 200, data: opts.html || awsHtml };
+      const fixture = { success: true, data: { example: action } };
+      const out = await aws['aws.' + action].handle({}, {
+        origin,
+        tabId,
+        async executeBoundPageRead(request, target) {
+          calls.push({ request, target });
+          return fixture;
         }
-      };
+      });
+      check(out === fixture && calls.length === 1 && calls[0].target === tabId
+        && calls[0].request.origin === origin && calls[0].request.namespace === 'aws'
+        && calls[0].request.action === action && Object.keys(calls[0].request.args).length === 0,
+        'aws.' + action + ' uses the selected console document read');
     }
-
-    const awsUserCtx = makeAwsCtx({ tabId: 292 });
-    const awsUser = await aws['aws.get_current_user'].handle({}, awsUserCtx);
-    check(awsUser && awsUser.success === true
-      && awsUser.data.user.account_id === '123456789012'
-      && awsUser.data.user.username === 'FSB Role'
-      && awsUser.data.user.session_arn.indexOf('assumed-role/Fsb/Test') !== -1
-      && awsUserCtx.calls.length === 1
-      && awsUserCtx.calls[0].tabId === 292
-      && awsUserCtx.calls[0].spec.url === awsUserCtx.currentUrl
-      && awsUserCtx.calls[0].spec.origin === 'https://console.aws.amazon.com'
-      && awsUserCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && awsUserCtx.calls[0].spec.extract === '@',
-      'aws.get_current_user reads same-origin console metadata and maps identity fields');
-
-    const awsRegionsCtx = makeAwsCtx({ tabId: 293 });
-    const awsRegions = await aws['aws.list_regions'].handle({}, awsRegionsCtx);
-    check(awsRegions && awsRegions.success === true
-      && awsRegions.data.current_region === 'us-west-2'
-      && awsRegions.data.regions[0].id === 'us-east-1'
-      && awsRegions.data.regions[0].opt_in === true
-      && awsRegionsCtx.calls.length === 1,
-      'aws.list_regions maps console region metadata from the same-origin page');
 
     const awsReadCalls = [];
     const awsReadFallback = await aws['aws.list_instances'].handle({}, {
@@ -15902,7 +12949,7 @@ const Schema = require(SCHEMA_PATH);
   }
 
   // =========================================================================
-  // Google Docs same-origin Drive API read + guarded mutation head -- catalog/handlers/gdocs.js
+  // Google Docs page-bound Drive API read + guarded mutation head -- catalog/handlers/gdocs.js
   // =========================================================================
   const gdocsPath = path.join(HANDLERS_DIR, 'gdocs.js');
   check(fs.existsSync(gdocsPath), 'catalog/handlers/gdocs.js exists');
@@ -15954,122 +13001,43 @@ const Schema = require(SCHEMA_PATH);
       'gdocs.js performs no direct fetch/XMLHttpRequest calls');
     check(gdocsSrc.indexOf('document.cookie') === -1 && gdocsSrc.indexOf('localStorage') === -1
       && gdocsSrc.indexOf('sessionStorage') === -1,
-      'gdocs.js reads no document.cookie/localStorage/sessionStorage material');
+      'gdocs.js reaches cookies and storage only through the page kit');
     check(gdocsSrc.indexOf('gapi.client') === -1 && gdocsSrc.indexOf('content.googleapis.com') === -1,
-      'gdocs.js avoids the unapproved client-side GAPI bridge and separate Google API origin');
+      'gdocs.js does not call gapi.client or content.googleapis.com');
 
-    function makeGdocsCtx(options) {
-      const opts = options || {};
-      const calls = [];
-      return {
-        calls: calls,
-        tabId: opts.tabId || 291,
-        url: opts.url || 'https://docs.google.com/document/d/doc-1/edit?tab=t.1',
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          if (spec.url.indexOf('/drive/v3/about') !== -1) {
-            return { success: true, status: 200, data: {
-              user: {
-                displayName: 'Docs User',
-                emailAddress: 'docs@example.invalid',
-                permissionId: 'perm-1',
-                photoLink: 'https://example.invalid/photo.png'
-              },
-              storageQuota: {
-                limit: '100',
-                usage: '20',
-                usageInDrive: '10',
-                usageInDriveTrash: '1'
-              }
-            } };
-          }
-          if (spec.url.indexOf('/drive/v3/files/doc-1/comments') !== -1) {
-            return { success: true, status: 200, data: {
-              comments: [
-                { id: 'c-open', content: 'Open', resolved: false, author: { displayName: 'Ada', emailAddress: 'ada@example.invalid' }, replies: [] },
-                { id: 'c-resolved', content: 'Done', resolved: true, author: { displayName: 'Grace', emailAddress: 'grace@example.invalid' }, replies: [{ id: 'r-1', content: 'Resolved', action: 'resolve' }] }
-              ],
-              nextPageToken: 'next-1'
-            } };
-          }
-          if (spec.url.indexOf('/document/d/doc-1/export?format=txt') !== -1) {
-            return { success: true, status: 200, text: 'Line 1\nLine 2', data: null };
-          }
-          if (spec.url.indexOf('/drive/v3/files/doc-1') !== -1) {
-            return { success: true, status: 200, data: {
-              id: 'doc-1',
-              name: 'Launch Notes',
-              mimeType: 'application/vnd.google-apps.document',
-              createdTime: '2026-01-01T00:00:00Z',
-              modifiedTime: '2026-01-02T00:00:00Z',
-              trashed: false,
-              starred: true,
-              shared: true,
-              ownedByMe: true,
-              webViewLink: 'https://docs.google.com/document/d/doc-1/edit',
-              owners: [{ displayName: 'Docs User', emailAddress: 'docs@example.invalid' }],
-              lastModifyingUser: { displayName: 'Ada' }
-            } };
-          }
-          if (spec.url.indexOf('/drive/v3/files?') !== -1) {
-            return { success: true, status: 200, data: {
-              files: [{ id: 'doc-1', name: 'Launch Notes', mimeType: 'application/vnd.google-apps.document' }],
-              nextPageToken: ''
-            } };
-          }
-          return { success: true, status: 200, data: {} };
-        }
+    // The reads run inside the page. tests/bound-reads/gdocs.test.js proves their requests, account
+    // binding and results; this block proves the handler entry points.
+    for (const slug of gdocsReadSlugs) {
+      const handler = gdocs[slug];
+      const args = slug === 'gdocs.search_documents' ? { query: 'launch' } : {};
+      const specCalls = [];
+      const ctx = {
+        origin: 'https://docs.google.com', tabId: 291,
+        async executeBoundSpec(spec) { specCalls.push(spec); }
       };
+      const withoutPage = await handler.handle(args, ctx);
+      check(withoutPage && withoutPage.success === false
+        && withoutPage.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && withoutPage.errorCode === withoutPage.code
+        && withoutPage.reason === 'gdocs-page-read-unavailable'
+        && withoutPage.fellBackToDom === true,
+        slug + ' fails closed when executeBoundPageRead is unavailable');
+      const pageCalls = [];
+      const pageResult = { success: true, status: 200, data: {} };
+      ctx.executeBoundPageRead = async function(request, tabId) {
+        pageCalls.push({ request: request, tabId: tabId });
+        return pageResult;
+      };
+      check(await handler.handle(args, ctx) === pageResult, slug + ' returns the page read result unchanged');
+      check(JSON.stringify(pageCalls) === JSON.stringify([{
+        request: { origin: 'https://docs.google.com', namespace: 'gdocs', action: slug.slice(6), args: args }, tabId: 291
+      }]), slug + ' delegates once to the selected tab');
+      check(specCalls.length === 0, slug + ' sends no request from the worker');
+      check(handler.boundRead.requests.every(function(rule) {
+        return rule.method === 'GET' && ((rule.origin === 'https://clients6.google.com' && rule.path.indexOf('/drive/v3/') === 0)
+          || (['gdocs.get_document_text', 'gdocs.list_comments'].includes(slug) && rule.origin === 'tab' && rule.path === '/document/u/*/d/*/edit'));
+      }), slug + ' declares only Drive v3 GET requests and the document page');
     }
-
-    const gdocsUserCtx = makeGdocsCtx({ tabId: 292 });
-    const gdocsUser = await gdocs['gdocs.get_current_user'].handle({}, gdocsUserCtx);
-    check(gdocsUser && gdocsUser.success === true
-      && gdocsUser.data.user.email === 'docs@example.invalid'
-      && gdocsUser.data.storage_quota.usage_bytes === '20'
-      && gdocsUserCtx.calls.length === 1
-      && gdocsUserCtx.calls[0].spec.url.indexOf('https://docs.google.com/drive/v3/about?') === 0
-      && gdocsUserCtx.calls[0].spec.origin === 'https://docs.google.com'
-      && gdocsUserCtx.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'gdocs.get_current_user uses same-origin Drive about and maps user/quota data');
-
-    const gdocsCurrentCtx = makeGdocsCtx({ tabId: 293 });
-    const gdocsCurrent = await gdocs['gdocs.get_current_document'].handle({}, gdocsCurrentCtx);
-    check(gdocsCurrent && gdocsCurrent.success === true
-      && gdocsCurrent.data.document.title === 'Launch Notes'
-      && gdocsCurrent.data.active_tab.id === 't.1'
-      && gdocsCurrentCtx.calls[0].spec.url.indexOf('/drive/v3/files/doc-1?') !== -1,
-      'gdocs.get_current_document derives the active document ID from ctx.url and reads Drive metadata');
-
-    const gdocsTextCtx = makeGdocsCtx({ tabId: 294 });
-    const gdocsText = await gdocs['gdocs.get_document_text'].handle({ document_id: 'doc-1' }, gdocsTextCtx);
-    check(gdocsText && gdocsText.success === true
-      && gdocsText.data.title === 'Launch Notes'
-      && gdocsText.data.text === 'Line 1\nLine 2'
-      && gdocsTextCtx.calls.length === 2
-      && gdocsTextCtx.calls[1].spec.url === 'https://docs.google.com/document/d/doc-1/export?format=txt',
-      'gdocs.get_document_text reads metadata then same-origin text export');
-
-    const gdocsCommentsCtx = makeGdocsCtx({ tabId: 295 });
-    const gdocsComments = await gdocs['gdocs.list_comments'].handle({ document_id: 'doc-1', status: 'open', page_size: 25 }, gdocsCommentsCtx);
-    check(gdocsComments && gdocsComments.success === true
-      && gdocsComments.data.comments.length === 1
-      && gdocsComments.data.comments[0].id === 'c-open'
-      && gdocsCommentsCtx.calls[0].spec.url.indexOf('/drive/v3/files/doc-1/comments?') !== -1,
-      'gdocs.list_comments uses Drive comments and filters open threads');
-
-    const gdocsSearchCtx = makeGdocsCtx({ tabId: 296 });
-    const gdocsSearch = await gdocs['gdocs.search_documents'].handle({ query: 'launch', page_size: 5 }, gdocsSearchCtx);
-    check(gdocsSearch && gdocsSearch.success === true
-      && gdocsSearch.data.documents[0].id === 'doc-1'
-      && decodeURIComponent(gdocsSearchCtx.calls[0].spec.url).indexOf("fullText contains 'launch'") !== -1,
-      'gdocs.search_documents builds a constrained Drive files search query');
-
-    const gdocsNoPrimitive = await gdocs['gdocs.get_current_user'].handle({}, {});
-    check(gdocsNoPrimitive && gdocsNoPrimitive.success === false
-      && gdocsNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && gdocsNoPrimitive.reason === 'gdocs-execute-bound-spec-unavailable',
-      'gdocs.get_current_user fails closed when executeBoundSpec is unavailable');
 
     const gdocsGuardCalls = [];
     const gdocsGuard = await gdocs['gdocs.update_document_title'].handle({ document_id: 'doc-1', title: 'New' }, {
@@ -16236,11 +13204,108 @@ const Schema = require(SCHEMA_PATH);
       && ddMetrics.calls[0].spec.url.indexOf('query=avg%3Asystem.cpu.user%7B*%7D') !== -1,
       'datadog.query_metrics maps metric query and time range to /api/v1/query');
 
-    const ddTrace = makeDatadogCtx({ data: { trace: {}, orphaned: [], is_truncated: false } });
-    await datadog['datadog.get_trace'].handle({ trace_id: '000000000000000f' }, ddTrace.ctx);
+    // tests/bound-reads/datadog.test.js covers the trace request, its ID check and its refusals.
+    const ddTracePage = [];
+    const ddTracePageResult = { success: true, status: 200, data: { fixture: true } };
+    const ddTraceOut = await datadog['datadog.get_trace'].handle({ trace_id: '000000000000000f' }, {
+      origin: 'https://app.datadoghq.com',
+      tabId: 303,
+      executeBoundSpec: async function() { throw new Error('the trace read goes through its contract'); },
+      executeBoundPageRead: async function(request, tabId) {
+        ddTracePage.push({ request, tabId });
+        return ddTracePageResult;
+      }
+    });
+    check(ddTraceOut === ddTracePageResult
+      && JSON.stringify(ddTracePage) === JSON.stringify([{ request: { origin: 'https://app.datadoghq.com',
+        namespace: 'datadog', action: 'get_trace', args: { trace_id: '000000000000000f' } }, tabId: 303 }]),
+      'datadog.get_trace sends exactly one bound page read');
+    const ddTrace = makeDatadogCtx();
+    await datadog['datadog.get_trace'].boundRead.execute({ trace_id: '000000000000000f' }, ddTrace.ctx);
     check(ddTrace.calls.length === 1
+      && ddTrace.calls[0].tabId === 301
+      && ddTrace.calls[0].spec.method === 'GET'
       && ddTrace.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/trace/15',
       'datadog.get_trace converts hex trace IDs to decimal path IDs');
+
+    const ddSlos = makeDatadogCtx({ data: { data: [] } });
+    await datadog['datadog.list_slos'].handle({ tags: 'env:prod', limit: 10, offset: 5 }, ddSlos.ctx);
+    check(ddSlos.calls.length === 1
+      && ddSlos.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/slo?limit=10&offset=5&tags_query=env%3Aprod'
+      && ddSlos.calls[0].spec.url.indexOf('tags_filter') === -1,
+      'datadog.list_slos sends tags as tags_query');
+
+    const ddMonitors = makeDatadogCtx({ data: [] });
+    await datadog['datadog.list_monitors'].handle({ tags: 'env:prod', page: 2, per_page: 10 }, ddMonitors.ctx);
+    check(ddMonitors.calls.length === 1
+      && ddMonitors.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/monitor?page=2&page_size=10&tags=env%3Aprod'
+      && ddMonitors.calls[0].spec.url.indexOf('per_page') === -1,
+      'datadog.list_monitors sends per_page as page_size with page');
+    const ddMonitorsDefault = makeDatadogCtx({ data: [] });
+    await datadog['datadog.list_monitors'].handle({}, ddMonitorsDefault.ctx);
+    check(ddMonitorsDefault.calls.length === 1
+      && ddMonitorsDefault.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/monitor?page=0&page_size=50',
+      'datadog.list_monitors defaults to page 0 with page_size 50');
+
+    const ddMetricList = makeDatadogCtx({ data: { from: '1700000000', metrics: ['system.cpu.user', 'aws.ec2.cpu', 'system.mem.free'] } });
+    const ddMetricListOut = await datadog['datadog.list_metrics'].handle({ query: 'system.cpu', from: 1700000000 }, ddMetricList.ctx);
+    check(ddMetricList.calls.length === 1
+      && ddMetricList.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/metrics?from=1700000000'
+      && ddMetricList.calls[0].spec.url.indexOf('q=') === -1,
+      'datadog.list_metrics sends only from to /api/v1/metrics');
+    check(ddMetricListOut && ddMetricListOut.success === true
+      && JSON.stringify(ddMetricListOut.data.metrics) === JSON.stringify(['system.cpu.user'])
+      && ddMetricListOut.data.from === '1700000000',
+      'datadog.list_metrics keeps only metric names starting with the query prefix');
+    const ddMetricPrefixStar = makeDatadogCtx({ data: { metrics: ['system.cpu.user', 'aws.ec2.cpu'] } });
+    const ddMetricPrefixStarOut = await datadog['datadog.list_metrics'].handle({ query: 'aws.*' }, ddMetricPrefixStar.ctx);
+    check(ddMetricPrefixStarOut && ddMetricPrefixStarOut.success === true
+      && JSON.stringify(ddMetricPrefixStarOut.data.metrics) === JSON.stringify(['aws.ec2.cpu'])
+      && /^https:\/\/app\.datadoghq\.com\/api\/v1\/metrics\?from=\d+$/.test(ddMetricPrefixStar.calls[0].spec.url),
+      'datadog.list_metrics ignores a trailing * and defaults from');
+    const ddMetricAll = makeDatadogCtx({ data: { metrics: ['system.cpu.user', 'aws.ec2.cpu'] } });
+    const ddMetricAllOut = await datadog['datadog.list_metrics'].handle({ query: '*' }, ddMetricAll.ctx);
+    check(ddMetricAllOut && ddMetricAllOut.success === true
+      && JSON.stringify(ddMetricAllOut.data.metrics) === JSON.stringify(['system.cpu.user', 'aws.ec2.cpu']),
+      'datadog.list_metrics returns every metric name for query "*"');
+
+    const ddServiceDefs = [
+      { id: 's1', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2.2', 'dd-service': 'web-store' } } },
+      { id: 's2', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2.1', 'dd-service': 'billing' } } },
+      { id: 's3', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2', 'dd-service': 'Payments-WEB' } } },
+      { id: 's4', type: 'service-definition', attributes: { schema: { 'schema-version': 'v1', info: { 'dd-service': 'legacy-webhooks' } } } },
+      { id: 's5', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2.2' } } },
+      { id: 's6', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2.2', 'dd-service': 'webapp' } } }
+    ];
+    const ddServices = makeDatadogCtx({ data: { data: ddServiceDefs } });
+    const ddServicesOut = await datadog['datadog.search_services'].handle({ query: 'Web' }, ddServices.ctx);
+    check(ddServices.calls.length === 1
+      && ddServices.calls[0].spec.url === 'https://app.datadoghq.com/api/v2/services/definitions?page%5Bsize%5D=100&page%5Bnumber%5D=0'
+      && ddServices.calls[0].spec.url.indexOf('filter') === -1,
+      'datadog.search_services requests one 100-entry page and sends no filter param');
+    check(ddServicesOut && ddServicesOut.success === true
+      && JSON.stringify(ddServicesOut.data.data.map(function(entry) { return entry.id; })) === JSON.stringify(['s1', 's3', 's4', 's6']),
+      'datadog.search_services keeps services whose dd-service contains the query, case-insensitively');
+    const ddServicesPaged = makeDatadogCtx({ data: { data: ddServiceDefs } });
+    const ddServicesPagedOut = await datadog['datadog.search_services'].handle({ query: 'web', page_size: 2 }, ddServicesPaged.ctx);
+    check(ddServicesPagedOut && ddServicesPagedOut.success === true
+      && JSON.stringify(ddServicesPagedOut.data.data.map(function(entry) { return entry.id; })) === JSON.stringify(['s1', 's3'])
+      && ddServicesPagedOut.data.truncated === true && ddServicesPagedOut.data.next_page_number === null
+      && ddServicesPaged.calls[0].spec.url.indexOf('page%5Bsize%5D=100') !== -1,
+      'datadog.search_services caps filtered matches at page_size and says so');
+    const ddDashboards = makeDatadogCtx({ data: { dashboards: new Array(100).fill({ id: 'd', title: 'Fixture' }) } });
+    const ddDashboardsOut = await datadog['datadog.search_dashboards'].handle({ query: 'web', start: 100 }, ddDashboards.ctx);
+    check(ddDashboards.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/dashboard?count=100&start=100'
+      && ddDashboardsOut.success === true && ddDashboardsOut.data.dashboards.length === 0
+      && ddDashboardsOut.data.truncated === false && ddDashboardsOut.data.next_start === 200,
+      'datadog.search_dashboards points to the next 100 dashboards when the page came back full');
+    const ddServicesError = makeDatadogCtx({ result: { success: true, status: 200, data: { errors: ['Forbidden'] } } });
+    const ddServicesErrorOut = await datadog['datadog.search_services'].handle({ query: 'web' }, ddServicesError.ctx);
+    check(ddServicesErrorOut && ddServicesErrorOut.success === false
+      && ddServicesErrorOut.reason === 'datadog-api-error-envelope',
+      'datadog.search_services leaves error fallbacks untouched by the name filter');
+    check(datadogSrc.indexOf("'filter[query]'") === -1 && datadogSrc.indexOf('q: a.query') === -1,
+      'datadog.js no longer sends the ignored metric and service filters');
 
     const ddNoPrimitive = await datadog['datadog.list_dashboards'].handle({}, { tabId: 303 });
     check(ddNoPrimitive && ddNoPrimitive.success === false
@@ -16421,16 +13486,13 @@ const Schema = require(SCHEMA_PATH);
         if (spec.url.indexOf('/api/appdetails') !== -1) {
           return { success: true, status: 200, data: { '620': { success: true, data: { steam_appid: 620, name: 'Portal 2', type: 'game', is_free: false, platforms: { windows: true, mac: true, linux: true } } } } };
         }
-        if (spec.url.indexOf('/appreviews/') !== -1) {
-          return { success: true, status: 200, data: { query_summary: { total_reviews: 10, total_positive: 9, total_negative: 1, review_score_desc: 'Very Positive' }, reviews: [{ recommendationid: '1', review: 'ok', voted_up: true, author: { steamid: '76561197960265851' } }], cursor: '*' } };
-        }
-        if (spec.url.indexOf('/dynamicstore/userdata/') !== -1) {
-          return { success: true, status: 200, data: { rgWishlist: [620], rgOwnedApps: [400], rgOwnedPackages: [1], rgFollowedApps: [620], rgIgnoredApps: { '10': 1 }, rgRecommendedTags: [{ tagid: 19, name: 'Action', count: 2 }], nCartLineItemCount: 0 } };
-        }
         return { success: true, status: 200, data: {} };
       },
       async executeBoundPageRead(request, tabId) {
         steamCalls.push({ pageRead: request, tabId: tabId });
+        if (request.action === 'get_app_reviews') {
+          return { success: true, data: { summary: { total_reviews: 10 }, reviews: [{ voted_up: true }] } };
+        }
         return { success: true, status: 200, data: { account_id: 123, steam_id64: '76561197960265851' } };
       }
     };
@@ -16452,8 +13514,9 @@ const Schema = require(SCHEMA_PATH);
     const steamReviewsOut = await steam['steam.get_app_reviews'].handle({ appid: 620 }, steamCtx);
     check(steamReviewsOut && steamReviewsOut.success === true
       && steamReviewsOut.data && steamReviewsOut.data.summary.total_reviews === 10
-      && steamReviewsOut.data.reviews && steamReviewsOut.data.reviews[0].voted_up === true,
-      'steam.get_app_reviews maps review summary and review rows');
+      && steamCalls[2].pageRead?.origin === 'https://store.steampowered.com'
+      && steamCalls[2].pageRead.action === 'get_app_reviews' && steamCalls[2].pageRead.args.appid === 620,
+      'steam.get_app_reviews uses the bounded reviews action for the selected tab');
 
     const steamCurrentUserOut = await steam['steam.get_current_user'].handle({}, steamCtx);
     check(steamCurrentUserOut && steamCurrentUserOut.success === true

@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 3,
+  "id": "redfin.search_properties",
+  "origin": "https://www.redfin.com",
+  "endpoint": "/stingray/api/gis",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "region_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Region ID from search_locations"
+      },
+      "region_type": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Region type from search_locations"
+      },
+      "num_homes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of results",
+        "default": 20
+      },
+      "status": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Listing status filter",
+        "default": 9
+      },
+      "min_price": {
+        "type": "number",
+        "description": "Minimum listing price in dollars"
+      },
+      "max_price": {
+        "type": "number",
+        "description": "Maximum listing price in dollars"
+      },
+      "min_beds": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Minimum bedrooms"
+      },
+      "max_beds": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Maximum bedrooms"
+      },
+      "min_baths": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Minimum bathrooms"
+      },
+      "min_sqft": {
+        "type": "number",
+        "description": "Minimum square footage"
+      },
+      "max_sqft": {
+        "type": "number",
+        "description": "Maximum square footage"
+      },
+      "property_type": {
+        "type": "string",
+        "description": "Property type filter codes, comma-separated",
+        "default": "1,2,3,4,5,6,7"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "region_id",
+      "region_type"
+    ]
+  },
+  "request": {
+    "query": {
+      "al": "1",
+      "region_id": "{{region_id}}",
+      "region_type": "{{region_type}}",
+      "num_homes": "{{num_homes}}",
+      "status": "{{status}}",
+      "sf": "{{property_type}}",
+      "min_price": "{{min_price?}}",
+      "max_price": "{{max_price?}}",
+      "min_beds": "{{min_beds?}}",
+      "max_beds": "{{max_beds?}}",
+      "min_baths": "{{min_baths?}}",
+      "min_sqft": "{{min_sqft?}}",
+      "max_sqft": "{{max_sqft?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "csrf": "redfin-cookie"
+  },
+  "emptyAsMissing": [
+    "property_type"
+  ],
+  "responseDecoder": "redfin-stingray"
+}

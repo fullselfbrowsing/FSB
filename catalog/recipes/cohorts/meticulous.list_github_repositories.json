@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.list_github_repositories",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetGitHubRepositories",
+      "query": "query GetGitHubRepositories { gitHubRepositories { id name owner url fullName } }",
+      "variables": {}
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'gitHubRepositories') && type(gitHubRepositories) == 'array')"
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "figma.list_team_projects",
+  "origin": "https://www.figma.com",
+  "endpoint": "/api/teams/{{team_id}}/projects",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "team_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Figma team ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "team_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {projects: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), name: to_string(not_null(name, ''))}), (type(projects) == 'array' && projects || `[]`))})",
+  "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+}

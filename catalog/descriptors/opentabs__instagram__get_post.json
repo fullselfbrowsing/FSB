@@ -9,7 +9,7 @@
     "get post in instagram",
     "get a post by media id in instagram"
   ],
-  "description": "Get detailed information about a single Instagram post by its media ID. Returns caption, like/comment counts, author, and image URL.",
+  "description": "Get a single Instagram post by its media ID. Returns its caption, author, image URL, and link, but not its like or comment counts.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

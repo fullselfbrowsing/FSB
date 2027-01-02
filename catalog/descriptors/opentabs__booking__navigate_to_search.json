@@ -6,7 +6,7 @@
     "navigate to search in booking",
     "open search results in the browser in booking"
   ],
-  "description": "Navigate the browser to the Booking.com search results page for a given destination and dates. The user can then browse, filter, and book properties visually.",
+  "description": "Check that Booking.com applies a search for a given destination and dates, and return the URL of its results page. The tab does not move, so open the URL to browse, filter, and book, or use search_properties to read the results.",
   "actionVerb": "navigate",
   "sideEffectClass": "read",
   "params": {

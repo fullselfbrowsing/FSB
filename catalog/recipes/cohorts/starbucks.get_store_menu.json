@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.get_store_menu",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/apiproxy/v1/ordering/menu",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "store_number": {
+        "type": "string",
+        "description": "Starbucks store number"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "store_number"
+    ]
+  },
+  "request": {
+    "query": {
+      "storeNumber": "{{store_number}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "omitEmptyQuery": [
+      "storeNumber"
+    ]
+  },
+  "responseDecoder": "starbucks-json"
+}

@@ -8,7 +8,7 @@
     "view one specific table columns in excel",
     "get column definitions of a table in excel"
   ],
-  "description": "Get the column definitions of a table. Returns column names, IDs, and indices. Useful for understanding the table structure before reading or writing data.",
+  "description": "Get the column definitions of a table in the workbook open in the selected tab. Returns column names, IDs, and indices. Useful for understanding the table structure before reading or writing data.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

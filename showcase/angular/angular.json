@@ -26,6 +26,7 @@
           "es":    { "translation": "src/locale/messages.es.xlf",    "subPath": "es" },
           "de":    { "translation": "src/locale/messages.de.xlf",    "subPath": "de" },
           "fr":    { "translation": "src/locale/messages.fr.xlf",    "subPath": "fr" },
+          "nb":    { "translation": "src/locale/messages.nb.xlf",    "subPath": "nb" },
           "pt-BR": { "translation": "src/locale/messages.pt-BR.xlf", "subPath": "pt-BR" },
           "id":    { "translation": "src/locale/messages.id.xlf",    "subPath": "id" },
           "vi":    { "translation": "src/locale/messages.vi.xlf",    "subPath": "vi" },
@@ -62,7 +63,8 @@
               {
                 "glob": "**/*",
                 "input": "../assets",
-                "output": "assets"
+                "output": "assets",
+                "ignore": ["android/**"]
               },
               {
                 "glob": "knowledge-graph.js",
@@ -112,6 +114,22 @@
               "outputHashing": "all"
             },
             "development": {
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "../assets",
+                  "output": "assets"
+                },
+                {
+                  "glob": "knowledge-graph.js",
+                  "input": "../js",
+                  "output": "assets"
+                }
+              ],
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true

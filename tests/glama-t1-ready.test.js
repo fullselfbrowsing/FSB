@@ -321,19 +321,18 @@ async function testReadiness() {
   if (typeof Catalog.seedHeadHandlers === 'function') Catalog.seedHeadHandlers();
 
   const resolved = Catalog.resolve('glama.search_servers', 'https://glama.ai');
-  check(resolved && resolved.tier === 'T1a'
-      && resolved.handler
-      && typeof resolved.handler.handle === 'function',
-    'resolver upgrades glama.search_servers to T1a handler');
+  check(resolved && resolved.tier === 'T1b' && resolved.recipe.pageRead.action === 'search_servers'
+      && typeof resolved.legacyHandler.handler.handle === 'function',
+    'resolver selects the Glama page-read recipe and keeps its rollback handler');
 
   const reportMod = await import(pathToFileURL(REPORT_PATH).href);
   const report = reportMod.reportReadiness(catalog);
   const offenders = GLAMA_READ_SLUGS.filter((slug) => {
     const row = bySlug(report.rows, slug);
-    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1a' || row.hasHandlerProof !== true;
+    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1b' || row.hasRecipeProof !== true;
   });
   check(offenders.length === 0,
-    'all Glama descriptors are t1-ready with handler proof' +
+    'all Glama descriptors are t1-ready with recipe proof' +
     (offenders.length ? ': ' + offenders.join(', ') : ''));
 }
 

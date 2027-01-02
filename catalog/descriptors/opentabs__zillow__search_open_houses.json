@@ -6,7 +6,7 @@
     "find properties with open houses in zillow",
     "search for properties with upcoming open houses in a given area in zillow"
   ],
-  "description": "Search for properties with upcoming open houses in a given area. Requires either a region_id (from search_locations) or map_bounds.",
+  "description": "Search for properties with upcoming open houses in a given area on Zillow. Returns the listings without the dates and times of the open houses, which are on each detail_url page. Requires map_bounds, or a region_id that you already know.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

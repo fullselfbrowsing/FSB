@@ -9,7 +9,7 @@
     "get file content in msword",
     "read text content of a file in msword"
   ],
-  "description": "Read text content of a file by its ID. Works with text-based files (.txt, .md, .csv, .html, .json, .xml, .yaml, .log, etc.). For Word documents (.docx), use get_document_text instead.",
+  "description": "Read the text of a file in the user's OneDrive by its ID. Works with UTF-8 text files up to 4 MB (.txt, .md, .csv, .html, .json, .xml, .yaml, .log, etc.). Word documents (.docx) and other binary files are refused.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

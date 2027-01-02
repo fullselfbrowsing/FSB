@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "gmaps.get_directions_info",
+  "origin": "https://www.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gmaps",
+    "action": "get_directions_info"
+  }
+}

@@ -14,9 +14,8 @@
 
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -25,7 +24,7 @@ function passAssert(cond, msg) {
   else { failed++; console.error('  FAIL:', msg); }
 }
 
-const background = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+const background = readWorkerSource();
 const start = background.indexOf('async function requireForegroundNativeInput(');
 const end = background.indexOf('\n}\n', start) + 2;
 const SOURCE = background.slice(start, end);

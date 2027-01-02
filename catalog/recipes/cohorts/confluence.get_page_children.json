@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "confluence.get_page_children",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/wiki/api/v2/pages/{{page_id}}/children",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page_id": {
+        "type": "string",
+        "description": "Confluence page ID"
+      },
+      "limit": {
+        "type": "number",
+        "description": "Maximum number of results",
+        "default": 25
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "page_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit}}",
+      "cursor": "{{cursor?}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "emptyAsMissing": [
+    "cursor"
+  ],
+  "responseShape": "type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array'"
+}

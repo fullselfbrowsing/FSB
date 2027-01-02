@@ -53,6 +53,10 @@ function serve(request, response) {
     response.end(ICON);
     return;
   }
+  if (pathname === '/slow') {   // a page that takes as long to come as most do
+    setTimeout(() => { response.writeHead(200, { 'content-type': 'text/html' }); response.end('<!doctype html><title>/slow</title>'); }, 600);
+    return;
+  }
   const head = {
     '/sized': '<link rel="icon" type="image/svg+xml" sizes="any" href="/blue.svg"><link rel="icon" sizes="16x16" href="/fsb.png">',
     '/none': '',
@@ -111,8 +115,9 @@ async function launch() {
       }
     }
   };
-  const icon = async (targetId) => ((await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((tab) => tab.id === targetId) || {}).faviconUrl || '';
-  return { send, close, icon };
+  const shown = async (targetId) => { const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((one) => one.id === targetId) || {}; return { url: tab.url || '', icon: tab.faviconUrl || '' }; };
+  const icon = async (targetId) => (await shown(targetId)).icon;
+  return { send, close, icon, shown };
 }
 
 async function until(what, ask) {
@@ -146,6 +151,7 @@ async function behind(path) {
     run,
     page: (expression) => run(expression, true),
     icon: () => browser.icon(targetId),
+    shown: () => browser.shown(targetId),
     front: () => browser.send('Target.activateTarget', { targetId }),
     links: () => run(`Array.from(document.querySelectorAll('link')).map((el) => el.getAttribute('rel') + ' ' + el.getAttribute('href').slice(0, 14))`),
     // What the visibility lease does to a tab an agent works in (utils/visibility-lease.js).
@@ -188,10 +194,85 @@ test('the tab shows the site\'s icon in orange with its glow, over icons that na
   assert.ok(bright.corner[3] < a / 2, `and gone by the picture's corner: ${JSON.stringify(bright)}`);
   const dim = await tab.look('dim');
   assert.deepEqual([dim.middle, dim.inside, dim.margin[3]], [[0, 0, 255, 255], [0, 0, 255, 255], 0], 'the low one is the site\'s own icon, the same size, with no glow');
-  await tab.front();
-  await until('the mark goes when the user comes', () => tab.run('!FSB.tabGlow.shown()'));
+  await tab.glow(null);
   await until('the site\'s icon is back', async () => /blue\.svg$/.test(await tab.icon()));
   assert.deepEqual(await tab.links(), ['icon /blue.svg', 'icon /fsb.png']);
+});
+
+test('the tab in front is marked too, and has its own icon again when the work is over', { skip }, async () => {
+  const tab = await behind('/sized');
+  await tab.front();
+  await until('the page is before the user', () => tab.run(`document.visibilityState === 'visible'`));
+  await tab.glow('working');
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  const first = await tab.icon();
+  await until('and the other one', async () => (await tab.icon()).startsWith('data:image/png') && (await tab.icon()) !== first);
+  await tab.run(`FSB.tabGlow.set('answer', 'one', false)`);   // the user is here to see it
+  await until('the site\'s icon is back', async () => /blue\.svg$/.test(await tab.icon()));
+  assert.deepEqual(await tab.links(), ['icon /blue.svg', 'icon /fsb.png']);
+});
+
+test('tabs that are marked at different times change their icons together', { skip }, async () => {
+  const tabs = [];
+  for (const path of ['/sized', '/open', '/none']) {
+    const tab = await behind(path);
+    await tab.lease(true);   // as a tab an agent works in
+    await until('Chrome tells the page that it is visible', () => tab.run(`document.visibilityState === 'visible'`));
+    tabs.push(tab);
+  }
+  const ahead = tabs[1];
+  await ahead.front();
+  for (const tab of tabs) {
+    await tab.glow('working', '', tab !== ahead);
+    await tab.run(`window.beats = []; new MutationObserver(() => {
+      const href = document.querySelector('[data-fsb-overlay]').getAttribute('href');
+      beats.push([Date.now(), href === FSB.tabGlow.frames().bright]);
+    }).observe(document.querySelector('[data-fsb-overlay]'), { attributes: true, attributeFilter: ['href'] }); true`);
+    await sleep(430);
+  }
+  await sleep(4000);
+  const all = (await Promise.all(tabs.map((tab) => tab.run('beats')))).map((beats) => beats.map(([at, bright]) => ({ beat: Math.round(at / 1200), off: at - Math.round(at / 1200) * 1200, bright })));
+  for (const beats of all) assert.ok(beats.length >= 3, `each takes turns: ${JSON.stringify(all)}`);
+  for (const { beat, off, bright } of all.flat()) {
+    assert.equal(bright, beat % 2 === 0, `the time of day says which picture is due: ${JSON.stringify(all)}`);
+    // macOS holds the timers of a tab behind back by up to 200 ms, and a loaded machine may add to
+    // that. Tabs that each count from their own start would be 430 ms apart.
+    assert.ok(off >= 0 && off < 400, `and when: ${JSON.stringify(all)}`);
+  }
+  for (const { off } of all[1]) assert.ok(off >= 100, `the tab in front leaves the others time for the same redraw: ${JSON.stringify(all)}`);
+});
+
+// A tab that Chrome wakes once a minute has the same picture due each time, and gets the other one first (tick).
+test('a hidden tab whose due picture is up already changes its icon, and never shows the other one', { skip }, async () => {
+  const tab = await behind('/sized');
+  await tab.run(`Date.now = () => 1800000001100; true`);   // the time stands still, 100 ms before a beat: one comes every 100 ms
+  await tab.glow('working');
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  await tab.run(`window.writes = 0; new MutationObserver((records) => { writes += records.length; }).observe(document.querySelector('[data-fsb-overlay]'), { attributes: true, attributeFilter: ['href'] }); true`);
+  const due = await tab.run('FSB.tabGlow.frames().bright');
+  await until('the other one and back, at three beats', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      assert.equal(await tab.icon(), due);
+      await sleep(20);
+    }
+    return await tab.run('writes') >= 6;
+  });
+});
+
+test('Chrome shows the page\'s own icon again before the next page comes, for the history to keep', { skip }, async () => {
+  const tab = await behind('/sized');
+  await tab.front();
+  await tab.glow('working');
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  await tab.page(`location.href = '/slow'; true`);
+  let last = '';
+  for (let i = 0; i < 40; i += 1) {
+    const now = await tab.shown();
+    if (now.url.endsWith('/slow')) break;
+    last = now.icon;
+    await sleep(20);
+  }
+  assert.match(last, /blue\.svg$/, 'the last icon Chrome had for the page that was left');
 });
 
 test('a page that swaps its icon links behind the user\'s back shows its new icon after', { skip }, async () => {
@@ -213,11 +294,10 @@ test('a tab the agent keeps rendering shows the mark behind another tab', { skip
   const tab = await behind('/sized');
   await tab.lease(true);
   await until('Chrome tells the page that it is visible', () => tab.run(`document.visibilityState === 'visible'`));
-  await tab.run(`FSB.tabGlow.set('working', '')`);
-  assert.equal(await tab.run('FSB.tabGlow.shown()'), false, 'so the page alone cannot tell');
   await tab.glow('working', '', true);
   await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
   await tab.glow('answer', 'one', true);
+  assert.equal(await tab.run('FSB.tabGlow.shown()'), true, 'the page alone would take the answer for seen');
   await tab.lease(false);
   await until('the page is let go', () => tab.run(`document.visibilityState === 'hidden'`));
   assert.equal(await tab.run('FSB.tabGlow.shown()'), true, 'the answer is still marked');

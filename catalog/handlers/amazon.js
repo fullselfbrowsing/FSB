@@ -12,6 +12,7 @@
 
   var AMAZON_ORIGIN = 'https://www.amazon.com';
   var AMAZON_SERVICE = 'www.amazon.com';
+  var ORDER_HISTORY_PATH = '/gp/your-account/order-history';
   var INT_LIMIT = 9007199254740991;
 
   var SORT_MAP = {
@@ -258,12 +259,17 @@
       lower.indexOf('enter the characters you see below') !== -1;
   }
 
-  function authRequired(payload) {
-    var lower = str(payload).toLowerCase();
-    return lower.indexOf('/ap/signin') !== -1 ||
-      lower.indexOf('authportal') !== -1 ||
-      lower.indexOf('sign in to view') !== -1 ||
-      lower.indexOf('signin-container') !== -1;
+  // An unclosed comment or element runs to the end of the page, as in a browser.
+  function withoutHiddenMarkup(payload) {
+    return str(payload).replace(
+      /<!--[\s\S]*?(?:-->|$)|<(script|style|template|textarea)\b[^>]*(?:>[\s\S]*?(?:<\/\1\s*>|$)|$)/gi, ' ');
+  }
+
+  // Ordinary pages link to /ap/signin and name it in scripts, so only a real sign-in page counts.
+  function authRequired(html) {
+    return /<form\b[^<>]*\baction=["'][^"']*\/ap\/signin\b/i.test(html)
+      || /\bid=["'](?:authportal[^"']*|signin-container)["']/i.test(html)
+      || /<title\b[^<>]*>\s*Amazon Sign-In\s*<\/title>/i.test(html);
   }
 
   function responseText(result, slug) {
@@ -283,7 +289,7 @@
   function guardedPageText(payload, slug) {
     if (!payload || payload.success === false) { return payload; }
     if (robotCheck(payload)) { return fallback(slug, 'amazon-robot-check'); }
-    if (authRequired(payload)) { return fallback(slug, 'amazon-auth-required'); }
+    if (authRequired(withoutHiddenMarkup(payload))) { return fallback(slug, 'amazon-auth-required'); }
     return payload;
   }
 
@@ -305,16 +311,19 @@
   }
 
   function reviewCount(block) {
+    // The label has the whole number, as '1,214 ratings'. The text a reader sees may be short: '(1.2K)'.
     var value = firstMatch(block, [
-      /<a\b[^>]*href=["'][^"']*customerReviews[^"']*["'][\s\S]*?<span\b[^>]*>([\s\S]*?)<\/span>/i,
-      /aria-label=["']([0-9][0-9,]*)["']/i
+      /aria-label=["']([0-9][0-9,]*)(?:\s+ratings?)?["']/i,
+      /<a\b[^>]*href=["'][^"']*customerReviews[^"']*["'][\s\S]*?<span\b[^>]*>([\s\S]*?)<\/span>/i
     ]);
     return num(textOnly(value));
   }
 
   function mapSearchBlock(block) {
     var asin = cleanAsin(attrValue(block, 'data-asin'));
+    // A result can open with a heading that holds only the brand. The one in the product link is the title.
     var title = textOnly(firstMatch(block, [
+      /<a\b[^<>]*>\s*<h2\b[^<>]*>([\s\S]*?)<\/h2>/i,
       /<h2\b[\s\S]*?<span\b[^>]*>([\s\S]*?)<\/span>[\s\S]*?<\/h2>/i,
       /<span\b[^>]*class=["'][^"']*a-size-(?:medium|base-plus)[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
     ]));
@@ -379,6 +388,27 @@
     return out.slice(0, 12);
   }
 
+  // Amazon marks the price a buyer pays with a priceToPay class. List prices, unit prices and the
+  // prices of related products are also a-price spans, but they do not carry that class.
+  function priceToPay(payload) {
+    var html = withoutHiddenMarkup(payload);
+    var start = html.search(/<span\b[^<>]*\bclass=["'](?=[^"'<>]*\ba-price\b)[^"'<>]*pricetopay/i);
+    if (start < 0) { return ''; }
+    var tag = /<(\/?)span\b[^<>]*>/gi;
+    var depth = 0;
+    var match;
+    tag.lastIndex = start;
+    while ((match = tag.exec(html))) {
+      depth += match[1] ? -1 : 1;
+      if (depth === 0) { break; }
+    }
+    if (!match) { return ''; }
+    var price = html.slice(start, match.index);
+    // The screen-reader copy can be blank. The visible copy splits the symbol, whole and fraction.
+    return textOnly(firstMatch(price, [/<span\b[^<>]*\ba-offscreen\b[^<>]*>([^<]*)<\/span>/i]))
+      || textOnly(price).replace(/\s+/g, '');
+  }
+
   function productFromHtml(payload, id) {
     var title = textOnly(firstMatch(payload, [
       /<span\b[^>]*id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i,
@@ -386,10 +416,8 @@
     ]));
     if (title.indexOf(': Amazon') !== -1) { title = title.replace(/\s*:\s*Amazon\..*$/i, ''); }
     var price = textOnly(firstMatch(payload, [
-      /<span\b[^>]*id=["']priceblock_(?:ourprice|dealprice|saleprice)["'][^>]*>([\s\S]*?)<\/span>/i,
-      /<span\b[^>]*class=["'][^"']*a-price[^"']*["'][\s\S]*?<span\b[^>]*class=["'][^"']*a-offscreen[^"']*["'][^>]*>([\s\S]*?)<\/span>/i,
-      /<span\b[^>]*class=["'][^"']*a-offscreen[^"']*["'][^>]*>(\$[\s\S]*?)<\/span>/i
-    ]));
+      /<span\b[^>]*id=["']priceblock_(?:ourprice|dealprice|saleprice)["'][^>]*>([\s\S]*?)<\/span>/i
+    ])) || priceToPay(payload);
     var availability = textOnly(firstMatch(payload, [
       /<div\b[^>]*id=["']availability["'][^>]*>[\s\S]*?<span\b[^>]*>([\s\S]*?)<\/span>/i
     ]));
@@ -426,20 +454,6 @@
     };
   }
 
-  function orderIds(payload) {
-    var out = [];
-    var seen = {};
-    var re = /\b\d{3}-\d{7}-\d{7}\b/g;
-    var match;
-    while ((match = re.exec(str(payload)))) {
-      if (!seen[match[0]]) {
-        seen[match[0]] = true;
-        out.push({ id: match[0], index: match.index });
-      }
-    }
-    return out;
-  }
-
   function contextAround(payload, index) {
     var html = str(payload);
     var start = Math.max(0, index - 3500);
@@ -449,7 +463,7 @@
 
   function orderStatus(context) {
     var text = textOnly(context);
-    var m = /(Delivered(?:\s+[A-Za-z]+day,\s+[A-Za-z]+\s+\d{1,2})?|Arriving(?:\s+[A-Za-z]+day,\s+[A-Za-z]+\s+\d{1,2})?|Out for delivery|Shipped|Not yet shipped|Ordered|Canceled|Cancelled|Returned)/i.exec(text);
+    var m = /\b(Delivered(?:\s+[A-Za-z]+day,\s+[A-Za-z]+\s+\d{1,2})?|Arriving(?:\s+[A-Za-z]+day,\s+[A-Za-z]+\s+\d{1,2})?|Out for delivery|Shipped|Not yet shipped|Ordered|Canceled|Cancelled|Returned)\b/i.exec(text);
     return m ? m[1] : '';
   }
 
@@ -457,7 +471,7 @@
     var lower = str(value).toLowerCase();
     if (lower.indexOf('cancel') !== -1) { return 'cancelled'; }
     if (lower.indexOf('delivered') !== -1 || lower.indexOf('returned') !== -1) { return 'delivered'; }
-    if (lower.indexOf('shipped') !== -1 || lower.indexOf('out for delivery') !== -1) { return 'shipped'; }
+    if (lower === 'shipped' || lower === 'out for delivery') { return 'shipped'; }
     return 'open';
   }
 
@@ -469,11 +483,9 @@
   }
 
   function orderTotal(context) {
-    var total = textOnly(firstMatch(context, [
-      /Total[\s\S]{0,500}?<span\b[^>]*>([\s\S]*?\$[\s\S]*?)<\/span>/i,
-      /TOTAL[\s\S]{0,300}?(\$[0-9,]+(?:\.[0-9]{2})?)/i
-    ]));
-    return total || textOnly(firstMatch(context, [/(\$[0-9,]+(?:\.[0-9]{2})?)/i]));
+    return firstMatch(context, [
+      />\s*Total\s*<\/[a-z][a-z0-9]*>[\s\S]{0,300}?<span\b[^>]*>\s*(\$[0-9,]+(?:\.[0-9]{2})?)\s*<\/span>/i
+    ]);
   }
 
   function orderTitles(context) {
@@ -487,17 +499,46 @@
     return out.slice(0, 10);
   }
 
-  function mapOrder(payload, hit) {
-    var context = contextAround(payload, hit.index);
-    var status = orderStatus(context);
+  function orderCards(html) {
+    var cards = [];
+    var tags = /<(\/?)([a-z][a-z0-9:-]*)(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
+    var depth = 0;
+    var start;
+    var match;
+    while ((match = tags.exec(html))) {
+      if (match[2].toLowerCase() !== 'div') { continue; }
+      if (depth === 0) {
+        if (match[1]) { continue; }
+        var classes = attrValue(match[0], '\\sclass').split(/\s+/);
+        if (classes.includes('order-card') || classes.includes('js-order-card')) {
+          start = match.index;
+          depth = 1;
+        }
+      } else if (!match[1]) {
+        depth++;
+      } else if (--depth === 0) {
+        cards.push(html.slice(start, tags.lastIndex));
+      }
+    }
+    return depth === 0 ? cards : null;
+  }
+
+  function mapOrder(card) {
+    var ids = new Set(card.match(/\b\d{3}-\d{7}-\d{7}\b/g));
+    if (ids.size !== 1) { return null; }
+    var id = ids.values().next().value;
+    var status = orderStatus(card);
+    var date = orderDate(card);
+    var items = orderTitles(card);
+    if (!status && !date && !items.length) { return null; }
     return {
-      order_id: hit.id,
-      status: status || '',
-      status_bucket: statusBucket(status),
-      order_date: orderDate(context),
-      total: orderTotal(context),
-      items: orderTitles(context),
-      url: AMAZON_ORIGIN + '/gp/your-account/order-details?orderID=' + encodeURIComponent(hit.id)
+      order_id: id,
+      status: status,
+      status_bucket: status ? statusBucket(status) : '',
+      order_date: date,
+      total: orderTotal(card),
+      items: items,
+      url: AMAZON_ORIGIN + '/gp/your-account/order-details?orderID=' + encodeURIComponent(id)
     };
   }
 
@@ -553,58 +594,110 @@
     };
   }
 
+  function bindProductPage(args) {
+    var id = cleanAsin(args.product_id);
+    return id ? htmlSpec('/dp/' + encodeURIComponent(id), []) : null;
+  }
+
+  function decodeProductPage(payload, args) {
+    var slug = 'amazon.get_product';
+    payload = guardedPageText(payload, slug);
+    if (!payload || payload.success === false) { return payload; }
+    var id = cleanAsin(args.product_id);
+    var product = productFromJsonLd(firstProductJsonLd(payload), id) || productFromHtml(payload, id);
+    if (!product || !product.title) { return fallback(slug, 'amazon-product-shape-mismatch'); }
+    return { success: true, data: { product: product } };
+  }
+
+  function bindSearchPage(args) {
+    var query = str(args.query).trim();
+    return query ? htmlSpec('/s', [
+      ['k', query], ['i', args.category], ['s', SORT_MAP[args.sort] || '']
+    ]) : null;
+  }
+
+  function decodeSearchPage(payload, args) {
+    var slug = 'amazon.search_products';
+    payload = guardedPageText(payload, slug);
+    if (!payload || payload.success === false) { return payload; }
+    var limit = Math.min(50, Math.max(1, num(args.limit) || 10));
+    var products = searchBlocks(payload).map(mapSearchBlock).filter(Boolean).slice(0, limit);
+    if (!products.length) { return fallback(slug, 'amazon-search-shape-mismatch'); }
+    return { success: true, data: { products: products, total_results: products.length } };
+  }
+
+  function bindOrdersPage() {
+    return htmlSpec(ORDER_HISTORY_PATH, []);
+  }
+
+  function emptyOrderHistory(html) {
+    var heading = textOnly(firstMatch(html, [/<h1\b[^>]*>([\s\S]*?)<\/h1>/i]));
+    if (!/^your orders$/i.test(heading)) { return false; }
+    var count = textOnly(firstMatch(html, [/<span\b[^>]*\bclass=["'][^"']*\bnum-orders\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i]));
+    return /^0 orders?$/i.test(count) || /(?:no orders found|you have not placed any orders)/i.test(textOnly(html));
+  }
+
+  function decodeOrdersPage(result, args) {
+    var slug = 'amazon.list_orders';
+    if (result && (result.redirected || result.truncated || result.bodyLimitExceeded
+        || (result.finalUrl && result.finalUrl !== AMAZON_ORIGIN + ORDER_HISTORY_PATH))) {
+      return fallback(slug, 'amazon-order-history-response-rejected');
+    }
+    var payload = responseText(result, slug);
+    if (payload.success === false) { return payload; }
+    if (typeof payload !== 'string') { return fallback(slug, 'amazon-orders-shape-mismatch'); }
+    var html = withoutHiddenMarkup(payload);
+    if (robotCheck(html)) { return fallback(slug, 'amazon-robot-check'); }
+    if (authRequired(html)) { return fallback(slug, 'amazon-auth-required'); }
+
+    var cards = orderCards(html);
+    if (!cards || (!cards.length && !emptyOrderHistory(html))) {
+      return fallback(slug, 'amazon-orders-shape-mismatch');
+    }
+    // One card without an order number, such as a gift card, must not hide the orders around it.
+    var orders = cards.map(mapOrder).filter(Boolean);
+    if (cards.length && !orders.length) { return fallback(slug, 'amazon-orders-shape-mismatch'); }
+    var unreadable = cards.length - orders.length;
+    var unclassified = 0;
+    var seen = new Set();
+    orders = orders.filter(function (order) {
+      if (seen.has(order.order_id)) { return false; }
+      seen.add(order.order_id);
+      if (!args.status || order.status_bucket === args.status) { return true; }
+      // The page can word a status in a way orderStatus does not know. Such an order may belong to the asked group.
+      if (!order.status_bucket) { unclassified++; }
+      return false;
+    });
+    var limit = Math.min(50, Math.max(1, num(args.limit) || 10));
+    orders = orders.slice(0, limit);
+    return { success: true, data: { orders: orders, total_results: orders.length,
+      unreadable_orders: unreadable, unclassified_orders: unclassified } };
+  }
+
   var handlers = {
     'amazon.search_products': readHandler(
       SEARCH_PARAMS,
       async function (args, ctx) {
-        var query = str(args.query).trim();
-        if (!query) { return fallback('amazon.search_products', 'amazon-invalid-query'); }
-        var limit = Math.min(50, Math.max(1, num(args.limit) || 10));
-        var sort = SORT_MAP[args.sort] || '';
-        var payload = await readPage('amazon.search_products', htmlSpec('/s', [
-          ['k', query],
-          ['i', args.category],
-          ['s', sort]
-        ]), ctx);
-        payload = guardedPageText(payload, 'amazon.search_products');
-        if (!payload || payload.success === false) { return payload; }
-        var products = searchBlocks(payload).map(mapSearchBlock).filter(Boolean).slice(0, limit);
-        if (!products.length) { return fallback('amazon.search_products', 'amazon-search-shape-mismatch'); }
-        return { success: true, data: { products: products, total_results: products.length } };
+        var spec = bindSearchPage(args);
+        if (!spec) { return fallback('amazon.search_products', 'amazon-invalid-query'); }
+        return decodeSearchPage(await readPage('amazon.search_products', spec, ctx), args);
       }
     ),
     'amazon.get_product': readHandler(
       PRODUCT_PARAMS,
       async function (args, ctx) {
-        var id = cleanAsin(args.product_id);
-        if (!id) { return fallback('amazon.get_product', 'amazon-invalid-product-id'); }
-        var payload = await readPage('amazon.get_product', htmlSpec('/dp/' + encodeURIComponent(id), []), ctx);
-        payload = guardedPageText(payload, 'amazon.get_product');
-        if (!payload || payload.success === false) { return payload; }
-        var product = productFromJsonLd(firstProductJsonLd(payload), id) || productFromHtml(payload, id);
-        if (!product || !product.title) { return fallback('amazon.get_product', 'amazon-product-shape-mismatch'); }
-        return { success: true, data: { product: product } };
+        var spec = bindProductPage(args);
+        if (!spec) { return fallback('amazon.get_product', 'amazon-invalid-product-id'); }
+        return decodeProductPage(await readPage('amazon.get_product', spec, ctx), args);
       }
     ),
     'amazon.list_orders': readHandler(
       ORDER_LIST_PARAMS,
       async function (args, ctx) {
-        var limit = Math.min(50, Math.max(1, num(args.limit) || 10));
-        var payload = await readPage('amazon.list_orders', htmlSpec('/gp/your-account/order-history', []), ctx);
-        payload = guardedPageText(payload, 'amazon.list_orders');
-        if (!payload || payload.success === false) { return payload; }
-        var hits = orderIds(payload);
-        var noOrders = /(?:no orders found|you have not placed any orders)/i.test(textOnly(payload));
-        if (!hits.length && noOrders) {
-          return { success: true, data: { orders: [], total_results: 0 } };
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback('amazon.list_orders', 'amazon-execute-bound-spec-unavailable');
         }
-        var orders = hits.map(function (hit) { return mapOrder(payload, hit); });
-        if (args.status) {
-          orders = orders.filter(function (order) { return order.status_bucket === args.status; });
-        }
-        orders = orders.slice(0, limit);
-        if (!orders.length && !noOrders) { return fallback('amazon.list_orders', 'amazon-orders-shape-mismatch'); }
-        return { success: true, data: { orders: orders, total_results: orders.length } };
+        return decodeOrdersPage(await ctx.executeBoundSpec(bindOrdersPage(), ctx.tabId), args);
       }
     ),
     'amazon.track_order': readHandler(
@@ -625,6 +718,38 @@
     ),
     'amazon.place_order': guardedHandler('write', PLACE_ORDER_PARAMS, 'amazon-place-order-live-uat-required'),
     'amazon.cancel_order': guardedHandler('destructive', CANCEL_ORDER_PARAMS, 'amazon-cancel-order-live-uat-required')
+  };
+
+  handlers['amazon.search_products'].storefrontRead = {
+    endpoint: '/s',
+    headers: { Accept: 'text/html' },
+    query: { k: '{{query}}', i: '{{category}}', s: '{{sort}}' },
+    emptyAsMissing: ['category'],
+    maxBytes: 4194304,
+    bind: bindSearchPage,
+    decode: function (result, args) {
+      return decodeSearchPage(responseText(result, 'amazon.search_products'), args);
+    }
+  };
+
+  handlers['amazon.get_product'].storefrontRead = {
+    endpoint: '/dp/{{product_id}}',
+    headers: { Accept: 'text/html' },
+    query: {},
+    maxBytes: 4194304,
+    bind: bindProductPage,
+    decode: function (result, args) {
+      return decodeProductPage(responseText(result, 'amazon.get_product'), args);
+    }
+  };
+
+  handlers['amazon.list_orders'].storefrontRead = {
+    endpoint: ORDER_HISTORY_PATH,
+    headers: { Accept: 'text/html' },
+    query: {},
+    maxBytes: 4194304,
+    bind: bindOrdersPage,
+    decode: decodeOrdersPage
   };
 
   handlers['amazon.place_order'].slug = 'amazon.place_order';

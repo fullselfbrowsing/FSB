@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "bsky.get_posts",
+  "origin": "https://bsky.app",
+  "endpoint": "/xrpc/app.bsky.feed.getPosts",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "uris": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 25,
+        "items": {
+          "type": "string"
+        },
+        "description": "AT URIs of posts to fetch"
+      }
+    },
+    "required": [
+      "uris"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "uris": "{{uris}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "publicAppView": true,
+    "repeatQuery": [
+      "uris"
+    ]
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(posts) == 'array') || `null`"
+}

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 3,
+  "id": "ganalytics.run_realtime_report",
+  "origin": "https://analytics.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "property_id": {
+        "type": "string",
+        "description": "GA4 property ID (numeric string)"
+      },
+      "dimensions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Realtime dimension API names"
+      },
+      "metrics": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Realtime metric API names"
+      },
+      "dimension_filter": {
+        "type": "string",
+        "description": "JSON string dimension filter"
+      },
+      "metric_filter": {
+        "type": "string",
+        "description": "JSON string metric filter"
+      },
+      "limit": {
+        "type": "integer",
+        "description": "Max rows to return",
+        "minimum": 1,
+        "maximum": 10000
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "property_id",
+      "metrics"
+    ]
+  },
+  "pageRead": {
+    "namespace": "ganalytics",
+    "action": "run_realtime_report"
+  }
+}

@@ -132,18 +132,23 @@ if (/\bconst\s+ip\s*=\s*(req\.ip|clientIp\()/.test(telemetrySrc)) {
   process.exit(1);
 }
 
-// The voice transcription route reads the client IP EXACTLY ONCE, inline,
-// straight into the daily-salted hash that keys its rate limit and its
-// new-voice-ID count; it never geolocates and never keeps the plaintext.
+// The free trial's route reads the client IP EXACTLY TWICE, each time inline,
+// straight into a daily-salted hash: of the /56 network that its rate limit and
+// its new-trial count go by, and of the /48 network whose room in memory a
+// request body takes. It never geolocates and never keeps the plaintext.
 const TRIAL_ROUTE = path.join(ROOT, 'routes', 'trial.js');
 const trialSrc = stripComments(fs.readFileSync(TRIAL_ROUTE, 'utf8'));
 const trialClientIpCount = (trialSrc.match(/clientIp\(\s*req\s*\)/g) || []).length;
-if (trialClientIpCount !== 1) {
-  console.error(`FAIL: routes/trial.js must call clientIp(req) EXACTLY ONCE (the daily-salted hash); found ${trialClientIpCount}.`);
+if (trialClientIpCount !== 2) {
+  console.error(`FAIL: routes/trial.js must call clientIp(req) EXACTLY TWICE (the two daily-salted hashes); found ${trialClientIpCount}.`);
   process.exit(1);
 }
 if (!/hashIp\(\s*ipKeyGenerator\(\s*clientIp\(\s*req\s*\)\s*\)\s*,\s*db\s*\)/.test(trialSrc)) {
   console.error('FAIL: routes/trial.js -- expected inline hashIp(ipKeyGenerator(clientIp(req)), db) call site missing.');
+  process.exit(1);
+}
+if (!/hashIp\(\s*ipKeyGenerator\(\s*clientIp\(\s*req\s*\)\s*,\s*ROOM_IPV6_PREFIX\s*\)\s*,\s*db\s*\)/.test(trialSrc)) {
+  console.error('FAIL: routes/trial.js -- expected inline hashIp(ipKeyGenerator(clientIp(req), ROOM_IPV6_PREFIX), db) call site missing.');
   process.exit(1);
 }
 if (/\b(const|let|var)\s+\w*ip\w*\s*=\s*(req\.ip|clientIp\()/i.test(trialSrc) || /req\.ip\b/.test(trialSrc)
@@ -177,6 +182,6 @@ console.log(`PASS: scanned ${allFiles.length} .js files under showcase/server/sr
 console.log(`  - 6 banned middleware patterns: morgan, winston, express-winston, express-logger, pino-http, express-pino-logger`);
 console.log(`  - 3 leak-pattern checks: fs.write/append + req.ip, fs.write/appendSync + req.ip, container.{push|set|add}(req.ip)`);
 console.log(`  - Positive assertion: routes/telemetry.js calls clientIp(req) EXACTLY THREE times, inline to hashIp(ipKeyGenerator(...)) + deriveRegion() + classifyIp(); no /56-into-geo; no escaping local`);
-console.log(`  - Positive assertion: routes/trial.js calls clientIp(req) EXACTLY ONCE, inline to hashIp(ipKeyGenerator(...), db); no req.ip, no geo, no escaping local`);
+console.log(`  - Positive assertion: routes/trial.js calls clientIp(req) EXACTLY TWICE, each inline to hashIp(ipKeyGenerator(...), db); no req.ip, no geo, no escaping local`);
 console.log(`  - Files scanned: ${allFiles.map(f => path.relative(path.join(__dirname, '..'), f)).join(', ')}`);
 process.exit(0);

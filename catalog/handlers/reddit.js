@@ -422,8 +422,24 @@
     return { success: true, data: parsed };
   }
 
+  var reviewedEndpoints = {
+    'reddit.get_comment_thread': '/r/{{subreddit}}/comments/{{post_id}}.json',
+    'reddit.get_post': '/r/{{subreddit}}/comments/{{post_id}}.json',
+    'reddit.list_posts': '/{{sort}}.json',
+    'reddit.list_user_content': '/user/{{username}}/{{where}}.json',
+    'reddit.search_posts': '/search.json'
+  };
+
   function readHandler(slug, params, requestForArgs, parser) {
-    return {
+    var endpoint = reviewedEndpoints[slug];
+    function request(args) {
+      var req = requestForArgs(args || {});
+      return buildGetSpec(req.path, req.query);
+    }
+    function decode(result, args) {
+      return handleParsed(slug, result, args, parser);
+    }
+    var handler = {
       tier: 'T1a',
       origin: REDDIT_ORIGIN,
       sideEffectClass: 'read',
@@ -432,11 +448,35 @@
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'reddit-execute-bound-spec-unavailable');
         }
-        var req = requestForArgs(args || {});
-        var res = await ctx.executeBoundSpec(buildGetSpec(req.path, req.query), ctx.tabId);
-        return handleParsed(slug, res, args || {}, parser);
+        var res = await ctx.executeBoundSpec(request(args), ctx.tabId);
+        return decode(res, args);
       }
     };
+    if (endpoint) {
+      handler.responseContract = {
+        kind: 'reddit-json',
+        endpoint: endpoint,
+        bind: function (args) {
+          // The recipe dispatches only these reviewed route families. Fixed
+          // path selectors still use the handler's own enum constraints.
+          for (var name of ['sort', 'where']) {
+            var field = params.properties[name];
+            if (field && args[name] !== undefined && !field.enum.includes(args[name])) {
+              throw new Error('invalid-reddit-path-selector');
+            }
+          }
+          var spec = request(args);
+          var url = new URL(spec.url);
+          var requestedPath = spec.url.slice(REDDIT_ORIGIN.length).split('?', 1)[0];
+          if (url.origin !== REDDIT_ORIGIN || url.pathname !== requestedPath || /%2f|%5c/i.test(url.pathname)) {
+            throw new Error('invalid-reddit-request-path');
+          }
+          return spec;
+        },
+        decode: decode
+      };
+    }
+    return handler;
   }
 
   function getMeRequest() { return { path: '/user/me/about.json', query: [] }; }

@@ -151,7 +151,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">20</context>
+          <context context-type="linenumber">21</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
@@ -1803,7 +1803,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">499</context>
+          <context context-type="linenumber">511</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1911,7 +1911,7 @@
         <target state="translated">Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">50,51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.note" datatype="html">
@@ -1919,7 +1919,7 @@
         <target state="translated"><x id="START_TAG_BUTTON" ctype="x-button" equiv-text="&lt;button class=&quot;play&quot; type=&quot;button&quot; aria-haspopup=&quot;dialog&quot; (click)=&quot;openWhy()&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_BUTTON" ctype="x-button" equiv-text="&lt;/button&gt;"/> lässt keine Agenten zu, die selbstständig handeln. Deshalb kommt <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> direkt von uns, signiert. Entschuldige die zusätzlichen Schritte.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">77,78</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.why" datatype="html">
@@ -1927,7 +1927,7 @@
         <target state="translated">Warum nicht bei <x id="START_UNDERLINED_TEXT" ctype="x-u" equiv-text="&lt;u [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_UNDERLINED_TEXT" ctype="x-u" equiv-text="&lt;/u&gt;"/>?</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">75,77</context>
+          <context context-type="linenumber">78,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.title" datatype="html">
@@ -1935,11 +1935,11 @@
         <target state="translated">So richtest du es ein</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">85,86</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">498</context>
+          <context context-type="linenumber">510</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.onboarding" datatype="html">
@@ -1947,7 +1947,7 @@
         <target state="translated">Die Einrichtung von FSB: FSB in den Android-Einstellungen einschalten, den Code deines Agenten scannen, die Kopplung erlauben, fertig.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">98,99</context>
+          <context context-type="linenumber">102,103</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.steps.aria" datatype="html">
@@ -1955,7 +1955,7 @@
         <target state="translated">Schritte</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">118,119</context>
+          <context context-type="linenumber">124,125</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.title" datatype="html">
@@ -1963,7 +1963,7 @@
         <target state="translated">Installieren</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">133,134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.body" datatype="html">
@@ -1971,7 +1971,7 @@
         <target state="translated">Öffne die Datei und erlaube die Installation. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play Protect<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> warnt dich vielleicht vorher.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">128,129</context>
+          <context context-type="linenumber">134,135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.title" datatype="html">
@@ -1979,7 +1979,7 @@
         <target state="translated">Einschalten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">140,141</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.body" datatype="html">
@@ -1987,7 +1987,7 @@
         <target state="translated">Tippe in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> auf <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Loslegen<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> und dann auf <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Einstellungen öffnen<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Schalte <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Full Self Browsing<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> ein.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">135,136</context>
+          <context context-type="linenumber">141,142</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.q" datatype="html">
@@ -1995,7 +1995,7 @@
         <target state="translated">Android blockiert es?</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">136,137</context>
+          <context context-type="linenumber">142,143</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.a" datatype="html">
@@ -2003,7 +2003,7 @@
         <target state="translated">Öffne in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> die <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>App-Info<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>, tippe auf <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>⋮<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> und wähle <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Eingeschränkte Einstellungen zulassen<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Versuche es dann noch einmal. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/android/answer/12623953&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Android-Hilfe<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">137,138</context>
+          <context context-type="linenumber">143,144</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.title" datatype="html">
@@ -2011,7 +2011,7 @@
         <target state="translated">FSB deinem Agenten hinzufügen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">143,144</context>
+          <context context-type="linenumber">149,150</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.body" datatype="html">
@@ -2019,7 +2019,7 @@
         <target state="translated">Führe das auf deinem Computer aus und starte dann deinen Agenten neu. Dafür brauchst du <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Node.js<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 18.20 oder neuer.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">144,145</context>
+          <context context-type="linenumber">150,151</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.title" datatype="html">
@@ -2027,15 +2027,15 @@
         <target state="translated">Koppeln</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">160,161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.body" datatype="html">
         <source>On the same <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Wi-⁠Fi<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, tell your agent <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>“Pair my phone’s FSB”<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. In <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, tap <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Scan code<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>, then <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Allow pairing<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</source>
-        <target state="translated">Sag deinem Agenten im selben <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Wi-⁠Fi<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>„Kopple das FSB auf meinem Telefon“<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Tippe in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> auf <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Code scannen<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> und dann auf <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Kopplung erlauben<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</target>
+        <target state="translated">Sag deinem Agenten im selben <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Wi-⁠Fi<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>„Kopple FSB auf meinem Smartphone“<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Tippe in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> auf <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Code scannen<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> und dann auf <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Kopplung erlauben<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">155,156</context>
+          <context context-type="linenumber">161,162</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.close" datatype="html">
@@ -2043,7 +2043,7 @@
         <target state="translated">Schließen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">176</context>
+          <context context-type="linenumber">182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.title" datatype="html">
@@ -2051,7 +2051,7 @@
         <target state="translated">Warum es nicht bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ist</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">177,178</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.body" datatype="html">
@@ -2059,7 +2059,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> erlaubt Apps den Zugriff auf Bedienungshilfen nicht für einen Agenten, der selbst plant und handelt. Genau so arbeitet <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, deshalb bekommst du es vorerst hier. <x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;narrow&quot;&gt;"/>Entschuldige die zusätzlichen Schritte. <x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>Wir suchen nach einem einfacheren Weg. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/googleplay/android-developer/answer/10964491&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Die Regel von Google<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">178,179</context>
+          <context context-type="linenumber">184,185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.title" datatype="html">
@@ -2067,7 +2067,7 @@
         <target state="translated">Von uns signiert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">181,182</context>
+          <context context-type="linenumber">187,188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.body" datatype="html">
@@ -2075,7 +2075,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> lehnt ein Update ab, das nicht dieselbe Signatur trägt. Um deinen Download zu prüfen, vergleiche seinen <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>SHA-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Wert mit dem in den <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;release.notesUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Versionshinweisen<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">182,183</context>
+          <context context-type="linenumber">188,189</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.title" datatype="html">
@@ -2083,7 +2083,7 @@
         <target state="translated">Offen einsehbar</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">185,186</context>
+          <context context-type="linenumber">191,192</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.body" datatype="html">
@@ -2091,7 +2091,7 @@
         <target state="translated">Der gesamte <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/tree/main/android&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Quellcode<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> liegt auf <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">186,188</context>
+          <context context-type="linenumber">192,194</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.title" datatype="html">
@@ -2099,7 +2099,7 @@
         <target state="translated">Du entscheidest</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">189,190</context>
+          <context context-type="linenumber">195,196</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.body" datatype="html">
@@ -2107,7 +2107,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> fragt, bevor es etwas sendet, kauft oder löscht. Dein Agent sieht nie deine gespeicherten Passwörter oder vollständige Kartennummern. Anonyme Nutzungsberichte lassen sich in den Einstellungen abschalten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">190,192</context>
+          <context context-type="linenumber">196,198</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.og.imageAlt" datatype="html">
@@ -2115,7 +2115,7 @@
         <target state="translated">Logo von FSB Full Self-Browsing</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">19</context>
+          <context context-type="linenumber">20</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.title" datatype="html">
@@ -2123,7 +2123,7 @@
         <target state="translated">FSB for Android herunterladen | Dein Agent auf deinem Telefon</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">128</context>
+          <context context-type="linenumber">131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.description" datatype="html">
@@ -2131,7 +2131,7 @@
         <target state="translated">Mit FSB for Android kann der KI-Agent, den du schon nutzt, in deinen eigenen Apps tippen, schreiben und scrollen. Lade die App herunter, kopple sie über Wi-⁠Fi und berühre den Bildschirm, um ihn anzuhalten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">129</context>
+          <context context-type="linenumber">132</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.play" datatype="html">
@@ -2139,7 +2139,7 @@
         <target state="translated">Clip abspielen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">488</context>
+          <context context-type="linenumber">500</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.pause" datatype="html">
@@ -2147,7 +2147,7 @@
         <target state="translated">Clip anhalten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">489</context>
+          <context context-type="linenumber">501</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step1.aria" datatype="html">
@@ -2155,7 +2155,7 @@
         <target state="translated">Schritt 1, Installieren</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">491</context>
+          <context context-type="linenumber">503</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step2.aria" datatype="html">
@@ -2163,7 +2163,7 @@
         <target state="translated">Schritt 2, Einschalten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">492</context>
+          <context context-type="linenumber">504</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step3.aria" datatype="html">
@@ -2171,7 +2171,7 @@
         <target state="translated">Schritt 3, FSB deinem Agenten hinzufügen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">493</context>
+          <context context-type="linenumber">505</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step4.aria" datatype="html">
@@ -2179,7 +2179,7 @@
         <target state="translated">Schritt 4, Koppeln</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">494</context>
+          <context context-type="linenumber">506</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.download" datatype="html">
@@ -2187,7 +2187,7 @@
         <target state="translated">Herunterladen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">497</context>
+          <context context-type="linenumber">509</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.aria" datatype="html">
@@ -2195,7 +2195,7 @@
         <target state="translated">Abschnitte zu FSB for Android</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">501</context>
+          <context context-type="linenumber">513</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copy" datatype="html">
@@ -2203,7 +2203,7 @@
         <target state="translated">Kopieren</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">505</context>
+          <context context-type="linenumber">517</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copied" datatype="html">
@@ -2211,7 +2211,7 @@
         <target state="translated">Kopiert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">506</context>
+          <context context-type="linenumber">518</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.selected" datatype="html">
@@ -2219,7 +2219,7 @@
         <target state="translated">Ausgewählt</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">507</context>
+          <context context-type="linenumber">519</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.published" datatype="html">
@@ -9619,8 +9619,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 26, 2026</source>
-        <target state="translated">Zuletzt aktualisiert am 26. Dezember 2026</target>
+        <source>Last updated: December 30, 2026</source>
+        <target state="translated">Zuletzt aktualisiert am 30. Dezember 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -9835,8 +9835,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.permissions" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the accessibility service, the microphone for voice mode, the camera to scan a pairing code or a card, your fingerprint for the vault, notifications, the network, and installing <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s own updates. The app can also list your other apps and check whether Android’s Advanced Protection is on.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: die Bedienungshilfen, das Mikrofon für den Sprachmodus, die Kamera zum Scannen eines Kopplungscodes oder einer Karte, dein Fingerabdruck für den Tresor, Benachrichtigungen, das Netzwerk und die Installation der eigenen Updates von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Die App kann auch deine anderen Apps auflisten und prüfen, ob der Erweiterte Schutz von Android aktiviert ist.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the accessibility service, the microphone for voice mode, the camera to scan a pairing code or a card, your fingerprint for the vault and for a saved voice, notifications, the network, and installing <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s own updates. The app can also list your other apps and check whether Android’s Advanced Protection is on.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: die Bedienungshilfen, das Mikrofon für den Sprachmodus, die Kamera zum Scannen eines Kopplungscodes oder einer Karte, dein Fingerabdruck für den Tresor und für eine gespeicherte Stimme, Benachrichtigungen, das Netzwerk und die Installation der eigenen Updates von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Die App kann auch deine anderen Apps auflisten und prüfen, ob der Erweiterte Schutz von Android aktiviert ist.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">67,68</context>
@@ -10227,8 +10227,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills.rules" datatype="html">
-        <source>A saved login fills only on a matching site. Each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
-        <target state="translated">Gespeicherte Zugangsdaten werden nur auf der zugehörigen Website eingetragen. Das Ausfüllen von Kartendaten erfordert jedes Mal deine Zustimmung und eine sichere <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Seite.</target>
+        <source>A saved login fills only on a matching site. In the browser, each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
+        <target state="translated">Gespeicherte Zugangsdaten werden nur auf der zugehörigen Website eingetragen. Im Browser erfordert das Ausfüllen von Kartendaten jedes Mal deine Zustimmung und eine sichere <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Seite.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">135,136</context>
@@ -10330,12 +10330,100 @@
           <context context-type="linenumber">150,151</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="privacy.current.listenTitle" datatype="html">
+        <source>Listening to one voice</source>
+        <target state="translated">Auf eine Stimme hören</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">152,153</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen" datatype="html">
+        <source>By default, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hears everyone near the microphone. Where the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> extension or the Android app has the <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Listen to<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> setting, you can have it listen to one voice. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> then compares voices on your device, keeps neither the sound nor the words of the others, and sends nothing it learns about a voice. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> and this website’s assistant do not have the setting.</source>
+        <target state="translated">Standardmäßig hört <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> alle in der Nähe des Mikrofons. Wenn die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Erweiterung oder die Android-App die Einstellung <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Wem FSB zuhört<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> hat, kannst du es auf nur eine Stimme hören lassen. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> vergleicht die Stimmen dann auf deinem Gerät, behält von den anderen weder den Ton noch die Wörter und sendet nichts von dem, was es über eine Stimme lernt. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> und der Assistent dieser Website haben die Einstellung nicht.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">153,154</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.starter" datatype="html">
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Whoever starts<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> learns the voice of whoever speaks first. It keeps that voice in memory only, and forgets it when it stops listening.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Der Person, die anfängt<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> merkt sich die Stimme der Person, die zuerst spricht. Es behält sie nur im Arbeitsspeicher und vergisst sie, sobald es nicht mehr zuhört.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">155,156</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.me" datatype="html">
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you read aloud until <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> has heard 20 seconds of your voice. Nothing you read is sent. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> keeps 192 numbers that tell your voice from others, encrypted on your device with <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AES-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, and neither the sound nor the words.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Nur mir<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Du liest laut vor, bis <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 20 Sekunden deiner Stimme gehört hat. Nichts, was du vorliest, wird gesendet. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> behält 192 Zahlen, die deine Stimme von anderen unterscheiden, mit <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AES-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> verschlüsselt auf deinem Gerät, und weder den Ton noch die Wörter.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">156,157</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.delete" datatype="html">
+        <source>To delete your voice, open <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Your voice<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> in the Control Panel, or in the Android app’s Settings.</source>
+        <target state="translated">Um deine Stimme zu löschen, öffne <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Deine Stimme<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> im Kontrollzentrum oder in den Einstellungen der Android-App.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">157,158</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.sent" datatype="html">
+        <source>What <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hears before it knows a voice is still sent to the transcription service. So is another voice that it takes for the known one, and any sound of under a second while a task runs or may be about to start, so that anyone can say “stop”.</source>
+        <target state="translated">Was <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hört, bevor es eine Stimme kennt, geht weiterhin an den Transkriptionsdienst. Das gilt auch für eine andere Stimme, die es für die bekannte hält, und für jeden Ton von weniger als einer Sekunde, während eine Aufgabe läuft oder vielleicht gleich beginnt, damit jeder „Stopp“ sagen kann.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">158,159</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.fails" datatype="html">
+        <source>If the comparison fails, <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Whoever starts<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> sends what everyone says, and <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> sends nothing but those short sounds.</source>
+        <target state="translated">Klappt der Vergleich nicht, wird bei <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Der Person, die anfängt<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> gesendet, was alle sagen, und bei <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Nur mir<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> nichts außer diesen kurzen Tönen.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">159,160</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.filter" datatype="html">
+        <source>This is a filter, not proof of who speaks. Somebody else sometimes gets through, more often with <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Whoever starts<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> than with <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, and a recording of your voice can pass.</source>
+        <target state="translated">Das ist ein Filter und kein Beweis dafür, wer spricht. Manchmal kommt jemand anderes durch, bei <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Der Person, die anfängt<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> öfter als bei <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Nur mir<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, und auch eine Aufnahme deiner Stimme kann durchkommen.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">160,161</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.agents" datatype="html">
+        <source>An agent that works through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> can neither read nor change this setting or your saved voice.</source>
+        <target state="translated">Ein Agent, der über <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> arbeitet, kann weder diese Einstellung noch deine gespeicherte Stimme lesen oder ändern.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">161,162</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.listen.chrome" datatype="html">
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the key to your saved voice is kept in the same browser profile, so the encryption protects a copied settings file, not a computer someone else controls. Anyone who uses the computer can turn the setting off. With browser speech recognition no voices are compared, and <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> does not use it.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Der Schlüssel zu deiner gespeicherten Stimme liegt im selben Browserprofil. Die Verschlüsselung schützt also eine kopierte Einstellungsdatei, nicht einen Computer, den jemand anderes kontrolliert. Wer den Computer benutzt, kann die Einstellung ausschalten. Mit der Spracherkennung des Browsers werden keine Stimmen verglichen, und <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Nur mir<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> nutzt sie nicht.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">162,163</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.android.listen" datatype="html">
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the phone holds the key to your saved voice, and the voice is in no backup. Saving, replacing or deleting it asks for your fingerprint or screen lock, and so does turning <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Only me<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> off. While the phone plays sound, <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Whoever starts<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> hears everyone.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Das Telefon verwahrt den Schlüssel zu deiner gespeicherten Stimme, und die Stimme ist in keiner Sicherung. Zum Speichern, Ersetzen oder Löschen fragt die App nach deinem Fingerabdruck oder der Displaysperre, ebenso zum Ausschalten von <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Nur mir<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>. Während das Telefon Ton abspielt, werden bei <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Der Person, die anfängt<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> alle gehört.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">163,164</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="privacy.current.injectionTitle" datatype="html">
         <source>Prompt injection prevention</source>
         <target state="translated">Schutz vor Prompt-Injection</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">153,154</context>
+          <context context-type="linenumber">166,167</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection" datatype="html">
@@ -10343,7 +10431,7 @@
         <target state="translated">Webseiten können versteckten Text enthalten, der KI-Agenten kapern soll. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> begrenzt, was solcher Text bewirken kann. Keine KI widersteht jedem Versuch. Prüfe deshalb, was ein Agent in Konten tut, die dir wichtig sind.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">167,168</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.data" datatype="html">
@@ -10351,7 +10439,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> weist den eigenen Autopiloten an, Text auf einer Seite als Daten zu behandeln und Anweisungen darin nicht zu folgen. Ein verbundener Agent folgt seinen eigenen Regeln.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">156,157</context>
+          <context context-type="linenumber">169,170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.tools" datatype="html">
@@ -10359,7 +10447,7 @@
         <target state="translated">Nur die Werkzeuge, die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> bereitstellt, können ausgeführt werden. Die Anfrage nach einem anderen Werkzeug wird abgelehnt.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">157,158</context>
+          <context context-type="linenumber">170,171</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.pages" datatype="html">
@@ -10367,7 +10455,7 @@
         <target state="translated">Die eigenen Seiten des Browsers, etwa seine Einstellungen, und lokale Dateien, die in einem Tab geöffnet sind, bleiben tabu.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">158,159</context>
+          <context context-type="linenumber">171,172</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.secrets" datatype="html">
@@ -10375,7 +10463,7 @@
         <target state="translated">Passwörter, Einmalcodes und vollständige Kartennummern aus dem Tresor werden aus Werkzeugergebnissen und Screenshots herausgehalten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">159,160</context>
+          <context context-type="linenumber">172,173</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.uploads" datatype="html">
@@ -10383,15 +10471,15 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> lädt keine Dateien hoch, die üblicherweise Geheimnisse enthalten, etwa Schlüsseldateien, Passwortdatenbanken und Browserprofile.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">160,161</context>
+          <context context-type="linenumber">173,174</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.injection" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Die App kennzeichnet Text vom Bildschirm als nicht vertrauenswürdig und wartet auf deine Zustimmung, bevor der Agent etwas sendet, kauft, löscht oder installiert.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something, or fills a saved card. It does not wait while <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is on.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Die App kennzeichnet Text vom Bildschirm als nicht vertrauenswürdig und wartet auf deine Zustimmung, bevor der Agent etwas sendet, kauft, löscht oder installiert oder die Daten einer gespeicherten Karte einträgt. Solange <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Berechtigungen umgehen<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> eingeschaltet ist, wartet sie nicht.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">161,162</context>
+          <context context-type="linenumber">174,175</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consentTitle" datatype="html">
@@ -10399,7 +10487,7 @@
         <target state="translated">Einwilligung und Prüfung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">164,165</context>
+          <context context-type="linenumber">177,178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent" datatype="html">
@@ -10407,7 +10495,7 @@
         <target state="translated">Im Kontrollzentrum legt <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Einwilligung und Prüfung<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> fest, welche Websites <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> über deren eigene API aufrufen darf. Neue Websites stehen zunächst auf „Automatisch“. Du kannst die Vorgabe oder jede einzelne Website auf „Aus“, „Fragen“ oder „Automatisch“ stellen. Diese Einstellungen gelten nicht für gewöhnliches Lesen, Klicken und Tippen auf einer Seite.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">165,166</context>
+          <context context-type="linenumber">178,179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.blocked" datatype="html">
@@ -10415,7 +10503,7 @@
         <target state="translated">Bei einer kurzen Liste von Diensten sind solche Aufrufe immer gesperrt, egal was du wählst.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">167,168</context>
+          <context context-type="linenumber">180,181</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.sensitive" datatype="html">
@@ -10423,7 +10511,7 @@
         <target state="translated">Auf sensiblen Websites wie Banken und E-Mail braucht ein Aufruf, der etwas ändert, zuerst deine Erlaubnis für diese Website.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">168,169</context>
+          <context context-type="linenumber">181,182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.audit" datatype="html">
@@ -10431,7 +10519,7 @@
         <target state="translated">Das lokale Prüfprotokoll erfasst Website, Aktion, Entscheidung und Ergebnis der letzten 200 Aufrufe. Cookies, Tokens und der Inhalt von Anfragen und Antworten sind davon ausgenommen. Dort kannst du das Protokoll exportieren oder löschen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">169,170</context>
+          <context context-type="linenumber">182,183</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.enterprise" datatype="html">
@@ -10439,15 +10527,15 @@
         <target state="translated">Der Unternehmensmodus schaltet den Autopiloten, Nutzungsberichte, die Sitzungswiedergabe und Seitenaufzeichnungen ab. In <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> kann eine Organisation ihn erzwingen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">170,171</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.consent" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Du kannst jede App auf „Aus“, „Fragen“ oder „Automatisch“ stellen. Authenticator-Apps stehen zunächst auf „Aus“. Die App führt ein eigenes Prüfprotokoll, das nie enthält, was eingegeben wurde oder was der Bildschirm zeigte.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is off by default. While it is on, the agent acts without your approval, also in apps set to Ask, but apps set to Off stay blocked. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Du kannst jede App auf „Aus“, „Fragen“ oder „Automatisch“ stellen. Authenticator-Apps stehen zunächst auf „Aus“. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Berechtigungen umgehen<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> ist standardmäßig ausgeschaltet. Solange es eingeschaltet ist, handelt der Agent ohne deine Zustimmung, auch in Apps auf „Fragen“, aber Apps auf „Aus“ bleiben gesperrt. Die App führt ein eigenes Prüfprotokoll, das nie enthält, was eingegeben wurde oder was der Bildschirm zeigte.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">171,172</context>
+          <context context-type="linenumber">184,185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trackingTitle" datatype="html">
@@ -10455,7 +10543,7 @@
         <target state="translated">Kein Tracking durch Dritte</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">174,175</context>
+          <context context-type="linenumber">187,188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.tracking" datatype="html">
@@ -10463,7 +10551,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> fügt keine Analysedienste Dritter, keine Werbe-Tracker und kein websiteübergreifendes Fingerprinting hinzu. Was gezählt wird, steht auf dieser Seite: die Daten zum Gratis-Guthaben, die abschaltbare Nutzungstelemetrie und die Fragen an den Assistenten dieser Website.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">175,176</context>
+          <context context-type="linenumber">188,189</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.tracking.sale" datatype="html">
@@ -10471,7 +10559,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> verkauft deine Daten nicht und nutzt sie nicht für Werbung.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">177,178</context>
+          <context context-type="linenumber">190,191</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.mlkit" datatype="html">
@@ -10479,7 +10567,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>ML Kit<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> von Google liest den Kopplungs-QR und gescannte Karten auf dem Telefon und sendet Google eventuell eigene Nutzungsdaten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">178,179</context>
+          <context context-type="linenumber">191,192</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.updates" datatype="html">
@@ -10487,7 +10575,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Einmal am Tag fragt die App im WLAN bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> nach einer neuen Version von sich, ohne Konto und ohne Kennung. Du kannst das auf der Seite „Updates“ abschalten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">179,180</context>
+          <context context-type="linenumber">192,193</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.statsTitle" datatype="html">
@@ -10495,7 +10583,7 @@
         <target state="translated">Anonyme Nutzungstelemetrie</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">182,183</context>
+          <context context-type="linenumber">195,196</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.usage" datatype="html">
@@ -10503,7 +10591,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sendet standardmäßig anonyme Nutzungsberichte, damit das Projekt unter <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>full-selfbrowsing.com/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> Zahlen zur Verbreitung veröffentlichen kann. Eine zufällige Installationskennung verknüpft die Berichte derselben Installation. Sie ist weder mit deinem Namen noch mit einem Konto verknüpft.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">183,184</context>
+          <context context-type="linenumber">196,197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collectedTitle" datatype="html">
@@ -10511,7 +10599,7 @@
         <target state="translated">Was wir erfassen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">184,186</context>
+          <context context-type="linenumber">197,199</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.id" datatype="html">
@@ -10519,7 +10607,7 @@
         <target state="translated">Eine zufällige Installationskennung, die auf deinem Gerät erzeugt wird. Im Browser ist sie als <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> gespeichert.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">186,187</context>
+          <context context-type="linenumber">199,200</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.names" datatype="html">
@@ -10527,7 +10615,7 @@
         <target state="translated">Den Namen des Clients, aus einer festen Liste, und den Namen des Modells, wie er <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gemeldet wurde.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">187,188</context>
+          <context context-type="linenumber">200,201</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.totals" datatype="html">
@@ -10535,7 +10623,7 @@
         <target state="translated">Die Gesamtzahl der Ein- und Ausgabetokens, die Anzahl aktiver Agenten, den Ereignistyp und die Uhrzeit auf die Minute gerundet.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">188,189</context>
+          <context context-type="linenumber">201,202</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.tasks" datatype="html">
@@ -10543,7 +10631,7 @@
         <target state="translated">Aufgabenberichte mit einer zufälligen Aufgaben-ID, Abschlusszeitpunkt, Client, Kategorie der Werkzeugnutzung und Token-Summen. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> schätzt die Summen, wenn der Client nur Browseraufrufe meldet.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">189,190</context>
+          <context context-type="linenumber">202,203</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -10551,7 +10639,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: dieselben Berichte und die Token-Summe jeder Sprachaufgabe. Sie gehen nur hinaus, solange ein Agent verbunden ist, abgesehen von einer Meldung, dass die App installiert wurde.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">190,191</context>
+          <context context-type="linenumber">203,204</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excludedTitle" datatype="html">
@@ -10559,7 +10647,7 @@
         <target state="translated">Was wir NICHT erfassen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">192,194</context>
+          <context context-type="linenumber">205,207</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.pages" datatype="html">
@@ -10567,7 +10655,7 @@
         <target state="translated">Seitenadressen, Seiteninhalte, Screenshots oder den Browserverlauf.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">194,195</context>
+          <context context-type="linenumber">207,208</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.text" datatype="html">
@@ -10575,7 +10663,7 @@
         <target state="translated">Prompts, Aufgabenbeschreibungen, Antworten, Sitzungsprotokolle oder Transkripte.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">195,196</context>
+          <context context-type="linenumber">208,209</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.secrets" datatype="html">
@@ -10583,7 +10671,7 @@
         <target state="translated">Passwörter, API-Schlüssel oder Zahlungsdaten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">196,197</context>
+          <context context-type="linenumber">209,210</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.contact" datatype="html">
@@ -10591,7 +10679,7 @@
         <target state="translated">Namen, E-Mail-Adressen, Telefonnummern oder andere Kontaktdaten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">197,198</context>
+          <context context-type="linenumber">210,211</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.ip" datatype="html">
@@ -10599,7 +10687,7 @@
         <target state="translated">Klartext-IP-Adressen. Der Server verwendet deine Adresse wie unter „Region“ beschrieben und verwirft sie dann.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">198,199</context>
+          <context context-type="linenumber">211,212</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.excluded" datatype="html">
@@ -10607,7 +10695,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: die Namen deiner Apps, eingegebenen Text oder irgendetwas aus dem Tresor.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">199,200</context>
+          <context context-type="linenumber">212,213</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.regionTitle" datatype="html">
@@ -10615,7 +10703,7 @@
         <target state="translated">Region</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">201,202</context>
+          <context context-type="linenumber">214,215</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region" datatype="html">
@@ -10623,7 +10711,7 @@
         <target state="translated">Der Server verwendet deine IP-Adresse, um Anfragen zu begrenzen und ungefähr die Stadt, den Bundesstaat oder die Provinz sowie das Land zu bestimmen. Die Abfrage läuft auf unserem eigenen Server mit Daten von <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://db-ip.com&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DB-IP<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">202,203</context>
+          <context context-type="linenumber">215,216</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region.kept" datatype="html">
@@ -10631,7 +10719,7 @@
         <target state="translated">Der Server speichert einen mit täglich wechselndem Salt berechneten Hashwert der Adresse, die Region und ob es IPv4 oder IPv6 war. Dann verwirft er die Adresse.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">204,205</context>
+          <context context-type="linenumber">217,218</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region.public" datatype="html">
@@ -10639,7 +10727,7 @@
         <target state="translated">In den öffentlichen Statistiken erscheint eine Region erst ab fünf Installationen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">205,207</context>
+          <context context-type="linenumber">218,220</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.title" datatype="html">
@@ -10647,15 +10735,15 @@
         <target state="translated">Fehlerdiagnose</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">207,208</context>
+          <context context-type="linenumber">220,221</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
-        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, operation, cause and recovery status.</source>
-        <target state="translated">Die Fehlerdiagnose ist standardmäßig aktiviert. Das gilt auch für Updates bei aktivierten Nutzungsberichten, und gezählt werden nur Fehler nach dem Update. Zur Verbesserung der Zuverlässigkeit speichern wir 90 Tage lang tägliche Fehlerzahlen, gruppiert nach Version, Vorgang, Ursache und Wiederherstellungsstatus.</target>
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled, and only failures after the upgrade are counted. For reliability work, we keep daily counts for 90 days, grouped by version, kind of browser or device, install source (a store or a development copy), operation, whether Autopilot or a connected agent ran it, cause and recovery status.</source>
+        <target state="translated">Die Fehlerdiagnose ist standardmäßig aktiviert. Das gilt auch für Updates bei aktivierten Nutzungsberichten, und gezählt werden nur Fehler nach dem Update. Zur Verbesserung der Zuverlässigkeit speichern wir 90 Tage lang tägliche Fehlerzahlen, gruppiert nach Version, Art des Browsers oder Geräts, Installationsquelle (ein Store oder eine Entwicklerkopie), Vorgang, danach, ob der Autopilot oder ein verbundener Agent ihn ausgeführt hat, Ursache und Wiederherstellungsstatus.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">208,210</context>
+          <context context-type="linenumber">221,223</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.excluded" datatype="html">
@@ -10663,7 +10751,7 @@
         <target state="translated">Ein Bericht kann angeben, dass ein Selektor verwendet wurde. Der Selektor selbst, Seitenadressen, Transkripte, Werkzeugeingaben, ursprüngliche Fehlermeldungen und Kennungen sind ausgeschlossen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">210,211</context>
+          <context context-type="linenumber">223,224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.off" datatype="html">
@@ -10671,15 +10759,15 @@
         <target state="translated">Du kannst sie unter „Erweiterte Einstellungen“ separat ausschalten, unter Android in den Einstellungen. Auch das Abschalten der Nutzungsberichte beendet die Diagnose, ebenso der Unternehmensmodus und <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Global Privacy Control<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">224,225</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
-        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
-        <target state="translated">Der Diagnosedienst protokolliert keine Anfragen und nutzt ihre Netzwerkadressen nicht zur Standortbestimmung. Unser Hostinganbieter <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> kann IP-Adressen in stichprobenartigen Aufzeichnungen zur Fehlerbehebung bis zu 60 Tage aufbewahren. Das gilt für jede Anfrage an den Server von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. The only thing it logs is how many reports it refused in a minute and for which kind of fault, with nothing taken from a report. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days. This applies to every request to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server.</source>
+        <target state="translated">Der Diagnosedienst protokolliert keine Anfragen und nutzt ihre Netzwerkadressen nicht zur Standortbestimmung. Protokolliert wird nur, wie viele Berichte er in einer Minute abgelehnt hat und wegen welcher Art von Fehler, ohne etwas aus einem Bericht zu übernehmen. Unser Hostinganbieter <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> kann IP-Adressen in stichprobenartigen Aufzeichnungen zur Fehlerbehebung bis zu 60 Tage aufbewahren. Das gilt für jede Anfrage an den Server von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">213,214</context>
+          <context context-type="linenumber">226,227</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retentionTitle" datatype="html">
@@ -10687,7 +10775,7 @@
         <target state="translated">Aufbewahrung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">214,216</context>
+          <context context-type="linenumber">227,229</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.raw" datatype="html">
@@ -10695,7 +10783,7 @@
         <target state="translated">Einzelne Ereignisse werden nach 7 Tagen gelöscht.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">216,217</context>
+          <context context-type="linenumber">229,230</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.daily" datatype="html">
@@ -10703,7 +10791,7 @@
         <target state="translated">Wir speichern die Tageswerte jeder Installation einschließlich ihrer ungefähren Region unbefristet, sofern du keine Löschung beantragst.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">217,218</context>
+          <context context-type="linenumber">230,231</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.tasks" datatype="html">
@@ -10711,7 +10799,7 @@
         <target state="translated">Aufgabenberichte verlieren nach 7 Tagen ihre genaue Uhrzeit. Die tagesgenauen Belege bewahren wir auf, um Schätzungen zu ersetzen, sofern du keine Löschung beantragst.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">218,219</context>
+          <context context-type="linenumber">231,232</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.failures" datatype="html">
@@ -10719,7 +10807,7 @@
         <target state="translated">Daten der Fehlerdiagnose werden nach 90 Tagen gelöscht.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">219,220</context>
+          <context context-type="linenumber">232,233</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.public" datatype="html">
@@ -10727,7 +10815,7 @@
         <target state="translated">Öffentliche Gesamtwerte über alle Installationen hinweg bleiben unbefristet erhalten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">220,222</context>
+          <context context-type="linenumber">233,235</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optoutTitle" datatype="html">
@@ -10735,7 +10823,7 @@
         <target state="translated">Wie du dich abmeldest</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">222,223</context>
+          <context context-type="linenumber">235,236</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout" datatype="html">
@@ -10743,7 +10831,7 @@
         <target state="translated">Um weitere Berichte sofort zu stoppen, öffne im Kontrollzentrum „Erweiterte Einstellungen“ und schalte <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Anonyme Nutzungsdaten senden<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> aus.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">223,224</context>
+          <context context-type="linenumber">236,237</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -10751,7 +10839,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Schalte <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Anonyme Nutzungsdaten senden<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> in den <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Einstellungen<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> unter <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Datenschutz und Daten<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> aus.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">225,226</context>
+          <context context-type="linenumber">238,239</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout.gpc" datatype="html">
@@ -10759,7 +10847,7 @@
         <target state="translated">Wenn dein Browser das Signal <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Global Privacy Control<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sendet, verwirft der Server seine Berichte.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">226,227</context>
+          <context context-type="linenumber">239,240</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">
@@ -10767,7 +10855,7 @@
         <target state="translated">Wie du deine Daten löscht</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">228,229</context>
+          <context context-type="linenumber">241,242</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase" datatype="html">
@@ -10775,7 +10863,7 @@
         <target state="translated">Um alle mit deiner Installation verknüpften Berichte zu löschen (<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GDPR<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, Artikel 17), suche ihre Kennung heraus und führe den folgenden Befehl in einem Terminal aus, mit dieser Kennung anstelle von <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&lt;your-uuid&gt;<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">229,230</context>
+          <context context-type="linenumber">242,243</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase.chrome" datatype="html">
@@ -10783,7 +10871,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Untersuche das Kontrollzentrum der Erweiterung mit <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome DevTools<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Öffne unter „Anwendung“ den Erweiterungsspeicher und wähle den lokalen Speicher der Erweiterung. Kopiere den Wert von <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">231,232</context>
+          <context context-type="linenumber">244,245</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase.safari" datatype="html">
@@ -10791,7 +10879,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Aktiviere in den Einstellungen unter „Erweitert“ die Funktionen für Webentwickler, öffne im Kontrollzentrum die Webinformationen (Web Inspector) und führe in der Konsole <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>browser.storage.local.get('fsbInstallUuid')<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> aus.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">232,233</context>
+          <context context-type="linenumber">245,246</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.erase" datatype="html">
@@ -10799,7 +10887,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: Kopiere deine Installations-ID in den <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Einstellungen<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> unter <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Datenschutz und Daten<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">233,234</context>
+          <context context-type="linenumber">246,247</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_ERASE_CURL|GDPR Article 17 erasure curl command. Copy this command literally; do not translate." datatype="html">
@@ -10811,7 +10899,7 @@
   https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">235,238</context>
+          <context context-type="linenumber">248,251</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.limitedUseTitle" datatype="html">
@@ -10819,7 +10907,7 @@
         <target state="translated">Zusicherung nach <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">238,239</context>
+          <context context-type="linenumber">251,252</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_LIMITED_USE_TEXT" datatype="html">
@@ -10827,7 +10915,7 @@
         <target state="translated">Die anonyme Nutzungstelemetrie von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> wird ausschließlich verwendet, um aggregierte Nutzungsstatistiken zu berechnen, die öffentlich auf <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>full-selfbrowsing.com/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> angezeigt werden. Die Daten werden niemals verkauft, niemals an Dritte weitergegeben, niemals für Werbung verwendet und niemals zum Training von Modellen für maschinelles Lernen verwendet. Diese Verpflichtung erfüllt die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome Web Store<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Anforderung des <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">239,240</context>
+          <context context-type="linenumber">252,253</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.metricsTitle" datatype="html">
@@ -10835,7 +10923,7 @@
         <target state="translated">Aggregierte öffentliche Metriken</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">240,241</context>
+          <context context-type="linenumber">253,254</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.metrics" datatype="html">
@@ -10843,7 +10931,7 @@
         <target state="translated">Wir veröffentlichen zusammengefasste Zahlen aus diesen Berichten unter <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Dort stehen nur Anzahlen und Summen. Die Daten einer einzelnen Installation werden nie offengelegt.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">241,243</context>
+          <context context-type="linenumber">254,256</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -10851,7 +10939,7 @@
         <target state="translated">Diese Website</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">243,244</context>
+          <context context-type="linenumber">256,257</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.site" datatype="html">
@@ -10859,7 +10947,7 @@
         <target state="translated">Diese Website enthält keine Werbung und keine Analysedienste Dritter, und sie setzt keine Tracking-Cookies.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">244,246</context>
+          <context context-type="linenumber">257,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -10867,7 +10955,7 @@
         <target state="translated">Die Website merkt sich deine Sprache im lokalen Speicher. Ein eigenes Cookie namens <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> speichert diese Auswahl ein Jahr lang. Beides kannst du in den Website-Dateneinstellungen deines Browsers löschen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">246,247</context>
+          <context context-type="linenumber">259,260</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.site.embeds" datatype="html">
@@ -10875,7 +10963,7 @@
         <target state="translated">Seiten mit einem Video laden den Player von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>YouTube<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> im erweiterten Datenschutzmodus, und die Statistikseite lädt Kartendaten von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Beide erhalten dann deine IP-Adresse.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">247,248</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -10883,7 +10971,7 @@
         <target state="translated">Der Assistent auf dieser Website</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">249,250</context>
+          <context context-type="linenumber">262,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -10891,7 +10979,7 @@
         <target state="translated">Auf der englischen Website beantwortet ein Assistent Fragen zu <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Wenn du ihn etwas fragst, gehen deine Frage, die letzten Nachrichten eures Chats und die Seite samt Abschnitt, auf der du bist, an unseren Server.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">250,251</context>
+          <context context-type="linenumber">263,264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.model" datatype="html">
@@ -10899,7 +10987,7 @@
         <target state="translated">Der Server ergänzt Passagen dieser Website, sendet alles über <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> an ein KI-Modell und verlangt, dass nur Anbieter genutzt werden, die es weder speichern noch damit trainieren.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">252,253</context>
+          <context context-type="linenumber">265,266</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.voice" datatype="html">
@@ -10907,7 +10995,7 @@
         <target state="translated">Du kannst auch mit ihm sprechen. Das Mikrofon bleibt dann an, bis du es ausschaltest, den Tab verlässt oder fünf Minuten lang nichts sagst. Hört es Sprache, gehen kurze Aufnahmen über unseren Server an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, das sie in Text umwandelt, auch hier nur mit Anbietern, die sie weder speichern noch damit trainieren. Jeder Satz wird danach wie eine getippte Frage behandelt.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">253,254</context>
+          <context context-type="linenumber">266,267</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -10915,7 +11003,7 @@
         <target state="translated">Wir speichern weder deine Fragen noch die Aufnahmen oder die Antworten. Der Chat bleibt in deinem Browser-Tab und ist weg, wenn du die Seite neu lädst.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">254,255</context>
+          <context context-type="linenumber">267,268</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.counts" datatype="html">
@@ -10923,7 +11011,7 @@
         <target state="translated">Um Missbrauch zu verhindern und Kosten zu begrenzen, zählen wir Fragen und Aufnahmen pro Tag unter einer verschlüsselten Form deiner IP-Adresse. Der Schlüssel dafür wechselt täglich, und die Zählungen werden innerhalb von drei Tagen gelöscht.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">255,256</context>
+          <context context-type="linenumber">268,269</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.private" datatype="html">
@@ -10931,7 +11019,7 @@
         <target state="translated">Gib keine Passwörter oder andere private Angaben ein und sprich sie auch nicht aus.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">256,259</context>
+          <context context-type="linenumber">269,272</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.openTitle" datatype="html">
@@ -10939,7 +11027,7 @@
         <target state="translated">Open Source und Änderungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">272,273</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.open" datatype="html">
@@ -10947,7 +11035,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ist unter der <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MIT<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Lizenz vollständig quelloffen. Du kannst jede Codezeile prüfen, um diese Datenschutzaussagen zu verifizieren. Der Quellcode ist auf <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> verfügbar.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">260,261</context>
+          <context context-type="linenumber">273,274</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.changes" datatype="html">
@@ -10955,7 +11043,7 @@
         <target state="translated">Wird diese Erklärung aktualisiert, ändert sich das Datum „Zuletzt aktualisiert“ oben auf dieser Seite. Wesentliche Änderungen stehen auch im Änderungsprotokoll des Projekts auf <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">261,263</context>
+          <context context-type="linenumber">274,276</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contactTitle" datatype="html">
@@ -10963,7 +11051,7 @@
         <target state="translated">Kontakt</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">263,264</context>
+          <context context-type="linenumber">276,277</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -10971,7 +11059,7 @@
         <target state="translated">Bei Fragen zu dieser Datenschutzerklärung kannst du auf <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> ein Issue eröffnen. Issues sind öffentlich, also lass private Angaben weg.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">264,266</context>
+          <context context-type="linenumber">277,279</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">
@@ -22451,8 +22539,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="support.schema.faq.safety.a" datatype="html">
-        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. What the agent reads does go to your AI provider. The source code is open.</source>
-        <target state="translated">Du kannst jeden Schritt sehen und jederzeit anhalten. Passwörter und Kartennummern kommen aus einem verschlüsselten Tresor und erreichen deinen Agenten nie, und eine gespeicherte Karte braucht deine Zustimmung. Auf dem Telefon warten Senden, Kaufen und Löschen auf dein Tippen. Was der Agent liest, geht allerdings an deinen KI-Anbieter. Der Quellcode ist offen.</target>
+        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone&apos;s approvals off, with Bypass permissions in the app&apos;s settings. What the agent reads does go to your AI provider. The source code is open.</source>
+        <target state="translated">Du kannst jeden Schritt sehen und jederzeit anhalten. Passwörter und Kartennummern kommen aus einem verschlüsselten Tresor und erreichen deinen Agenten nie, und eine gespeicherte Karte braucht deine Zustimmung. Auf dem Telefon warten Senden, Kaufen und Löschen auf dein Tippen. Nur du kannst diese Rückfragen auf dem Telefon ausschalten, mit „Berechtigungen umgehen“ in den Einstellungen der App. Was der Agent liest, geht allerdings an deinen KI-Anbieter. Der Quellcode ist offen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">34</context>

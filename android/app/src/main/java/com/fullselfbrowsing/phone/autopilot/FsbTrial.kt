@@ -20,7 +20,8 @@ import org.json.JSONObject
  *
  * The phone's credential is a random id, made with the first talk on the trial and kept beside the OpenRouter account, in
  * the file that no backup takes. It is not the id of the anonymous reports, and it is never logged. How much a trial is
- * and how long it lasts are the server's to say; [LIMIT_USD] and [DAYS] are shown until it has.
+ * is the server's to say; [LIMIT_USD] is shown until it has. A trial has no last day: it ends when it is used up
+ * (decision 0086).
  *
  * It is the part of `extension/utils/fsb-trial.js` that a phone needs, and speaks the contract of
  * `showcase/server/src/trial/contract.js`, which `FsbTrialTest` reads.
@@ -40,9 +41,6 @@ internal class FsbTrial(
         val reason: String? = null,
         val leftUsd: Double = LIMIT_USD,
         val limitUsd: Double = LIMIT_USD,
-        val days: Int = DAYS,
-        /** Whole days left, counted up, or null before the first request. */
-        val daysLeft: Int? = null,
     ) {
         /**
          * The whole percent of the trial that is left, and the only figure of its use that is shown (owner, 2026-12-26): no
@@ -57,8 +55,6 @@ internal class FsbTrial(
         val state: String = "",
         val usedUsd: Double = 0.0,
         val limitUsd: Double = LIMIT_USD,
-        val days: Int = DAYS,
-        val endsAt: Long = 0,
         val blocked: String = "",
         val blockedUntil: Long = 0,
     )
@@ -80,11 +76,8 @@ internal class FsbTrial(
             phase = if (kept.state == "active") Phase.ACTIVE else Phase.NEW,
             leftUsd = (kept.limitUsd - kept.usedUsd).coerceAtLeast(0.0),
             limitUsd = kept.limitUsd,
-            days = kept.days,
-            daysLeft = if (kept.endsAt <= 0) null else ((kept.endsAt - now + DAY_MS - 1) / DAY_MS).coerceAtLeast(0).toInt(),
         )
         return when {
-            kept.state == "expired" || (kept.endsAt in 1..now) -> view.copy(phase = Phase.OVER, reason = EXPIRED)
             kept.state == "spent" || (kept.state.isNotEmpty() && kept.usedUsd >= kept.limitUsd) -> view.copy(phase = Phase.OVER, reason = SPENT)
             kept.blockedUntil <= now -> view
             kept.blocked == PAUSED -> view.copy(phase = Phase.PAUSED, reason = PAUSED)
@@ -123,8 +116,6 @@ internal class FsbTrial(
             state = body.text("state"),
             usedUsd = body.optDouble("usedUsd").takeIf { it.isFinite() && it >= 0 } ?: kept.usedUsd,
             limitUsd = limit,
-            days = body.optInt("days").takeIf { it > 0 } ?: kept.days,
-            endsAt = time(body.text("endsAt")) ?: 0,
             blocked = if (paused) PAUSED else if (stays) NEW_LIMIT else "",
             blockedUntil = if (paused) time(body.text("pausedUntil")) ?: nextMonth() else if (stays) kept.blockedUntil else 0,
         )
@@ -134,7 +125,6 @@ internal class FsbTrial(
     fun refused(code: String) {
         when (word(code)) {
             SPENT -> change { it.copy(state = "spent") }
-            EXPIRED -> change { it.copy(state = "expired") }
             PAUSED -> change { it.copy(blocked = PAUSED, blockedUntil = nextMonth()) }
             NEW_LIMIT -> change { it.copy(blocked = NEW_LIMIT, blockedUntil = nextDay()) }
             UNAVAILABLE -> change { it.copy(blocked = UNAVAILABLE, blockedUntil = clock() + COOLDOWN_MS) }
@@ -153,12 +143,12 @@ internal class FsbTrial(
     }
 
     private fun write(kept: Kept) = JSONObject().put("state", kept.state).put("usedUsd", kept.usedUsd).put("limitUsd", kept.limitUsd)
-        .put("days", kept.days).put("endsAt", kept.endsAt).put("blocked", kept.blocked).put("blockedUntil", kept.blockedUntil).toString()
+        .put("blocked", kept.blocked).put("blockedUntil", kept.blockedUntil).toString()
 
     private fun read(): Kept = runCatching {
         val json = JSONObject(prefs.getString(STATE, null).orEmpty())
-        Kept(json.getString("state"), json.getDouble("usedUsd"), json.getDouble("limitUsd"), json.getInt("days"), json.getLong("endsAt"),
-            json.getString("blocked"), json.getLong("blockedUntil"))
+        Kept(json.getString("state"), json.getDouble("usedUsd"), json.getDouble("limitUsd"), json.getString("blocked"),
+            json.getLong("blockedUntil"))
     }.getOrDefault(Kept())
 
     companion object {
@@ -179,22 +169,19 @@ internal class FsbTrial(
         const val OUTPUT_TOKENS = 8192
 
         const val LIMIT_USD = 1.0
-        const val DAYS = 30
 
-        // Words for the pill, beside those of [Ending]. The first four are the server's own.
+        // Words for the pill, beside those of [Ending]. The first three are the server's own.
         const val SPENT = "trial_spent"
-        const val EXPIRED = "trial_expired"
         const val PAUSED = "trial_paused"
         const val NEW_LIMIT = "new_id_limit"
         const val UNAVAILABLE = "trial_unavailable"
         const val BUSY = "trial_busy"
         const val NO_ANSWER = "trial_no_answer"
-        val WORDS = setOf(SPENT, EXPIRED, PAUSED, NEW_LIMIT, UNAVAILABLE, BUSY, NO_ANSWER)
+        val WORDS = setOf(SPENT, PAUSED, NEW_LIMIT, UNAVAILABLE, BUSY, NO_ANSWER)
 
         /** Each reason the server can give for a refusal, and what it means to whoever waits. */
         private val MEANS = mapOf(
             SPENT to listOf(SPENT),
-            EXPIRED to listOf(EXPIRED),
             PAUSED to listOf(PAUSED),
             NEW_LIMIT to listOf(NEW_LIMIT),
             UNAVAILABLE to listOf("disabled", "not_configured", "not_found", "upstream_auth", "upstream_billing", "unavailable_model"),
@@ -204,7 +191,7 @@ internal class FsbTrial(
             Ending.INTERNAL to listOf("invalid_request", "unsupported_media_type", "payload_too_large", "upstream_rejected"),
         )
         val REASONS = MEANS.values.flatten().toSet()
-        val STATES = setOf("new", "active", "spent", "expired", "paused")
+        val STATES = setOf("new", "active", "spent", "paused")
 
         /**
          * What a failure means: one of [WORDS], or [Ending.INTERNAL]. [code] is the server's own reason or already a word. One
@@ -225,7 +212,6 @@ internal class FsbTrial(
 
         private const val ID = "trialId"
         private const val STATE = "trialState"
-        private const val DAY_MS = 86_400_000L
         private const val COOLDOWN_MS = 3_600_000L
         private const val STATUS_MS = 10_000L
         private val LOCK = Any()

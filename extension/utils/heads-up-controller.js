@@ -41,7 +41,8 @@
  * end. A task may start on the first words of its sentence: it is `open` until
  * the whole of it is known (`heard`), and ends without a trace when the words
  * were not meant for FSB (`drop`). Tasks of voice mode have an engine of their
- * own. The words reach the page only for the pill's line, and are not kept.
+ * own. The words reach the page only for the pill's line, and are not kept. For
+ * a voice FSB is told to ignore nothing of this moves, as if nobody had spoken.
  *
  * Typing hold. While the user types in the steer box, a call of the run that
  * needs the keyboard waits (`hold`): FSB's keys and the user's would mix. It
@@ -57,8 +58,8 @@
  *   deliver(tabId, message, { inject })  sends to the tab's top frame;
  *   status(tabId, data)                  the status pill's line;
  *   missingKey()             the AI provider that still needs a key, or '';
- *   trialOver()              'trial_spent' or 'trial_expired' once the free
- *                            trial the tasks run on is over, else '';
+ *   trialOver()              'trial_spent' once the free trial the tasks run
+ *                            on is used up, else '';
  *   restricted(url), openPanel(tab, section), openTab(url);
  *   searchHome(tabId)        the homepage of the browser's search engine, asked
  *                            for through that tab, or ''. Null where the browser
@@ -182,11 +183,11 @@
 
   // The reasons FSB's server gives for refusing a task on the free trial that
   // a key of the user's own gets around (utils/fsb-trial.js): the trial is
-  // used up, past its last day, paused for the month, or this network began
-  // too many trials today. ui/heads-up.js has a line for each.
-  const TRIAL_ENDS = ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit'];
-  // The two that are for good, which a start knows before it asks the server.
-  const TRIAL_OVER = ['trial_spent', 'trial_expired'];
+  // used up, paused for a while, or this network began too many trials today.
+  // ui/heads-up.js has a line for each.
+  const TRIAL_ENDS = ['trial_spent', 'trial_paused', 'new_id_limit'];
+  // The one that is for good, which a start knows before it asks the server.
+  const TRIAL_OVER = 'trial_spent';
 
   function addToQueue(st, words, spoken) {
     st.spokenQueue = !!spoken && (!st.queue || st.spokenQueue);
@@ -207,6 +208,7 @@
     const tabs = new Map();      // tabId -> state
     const ports = new Map();     // tabId -> { field, card }
     const typing = new Map();    // tabId -> { openedAt, keyAt }
+    const sent = new Map();      // tabId -> { card, text }: the card that stands in it, as it was last sent
     let loading = null;
     let restored = false;        // the worker knows its sessions again
     let writes = Promise.resolve();
@@ -227,16 +229,22 @@
           let stored = null;
           try { stored = (await chromeApi.storage.session.get(KEY))[KEY]; } catch (_error) { /* starts empty */ }
           const entries = stored && stored.v === 1 && stored.tabs && typeof stored.tabs === 'object' ? stored.tabs : {};
+          const undone = [];
           for (const id of Object.keys(entries)) {
             const tabId = Number(id);
             if (!Number.isInteger(tabId) || tabs.has(tabId)) continue;
             // A start that was cut off by a restart is over: its text comes back.
             const st = Object.assign(blank(), entries[id]);
-            if (st.starting) st.draft = joinText(undoStart(st), st.draft);
+            if (st.starting) {
+              st.draft = joinText(undoStart(st), st.draft);
+              undone.push(tabId);
+            }
             tabs.set(tabId, st);
           }
           Promise.resolve(deps.restored && deps.restored()).then(() => { restored = true; });
           if (voice()) await voice().ready();   // a text box shows its mic from the start
+          // Their pages still show a task at work, in the tab's icon too.
+          for (const tabId of undone) push(tabId).catch(() => { /* no page there */ });
         })();
       }
       return loading;
@@ -296,8 +304,8 @@
       // A task that starts takes messages too. A coding agent's run takes none,
       // but a box with unsent text stays: the next keys would go to the page.
       const takesText = steerable || !!st.starting || (!!st.run && !!st.draft.trim());
-      // The mark on the tab while the user is on another one (content/tab-glow.js):
-      // whoever works here, then the answer of a task sent from the bar. An
+      // The mark on the tab (content/tab-glow.js): whoever works here, then, while
+      // the user is on another tab, the answer of a task sent from the bar. An
       // outside agent has none to show, and a stop gets no mark.
       const answered = !!st.result && st.result.tone !== 'stopped';
       return {
@@ -314,6 +322,7 @@
         list: card && st.card.view === 'list',
         waits: card && !!st.card.asks && !st.open && !running && !st.result,   // the pill has nothing else to say
         voice: voice() ? voice().live(tabId) : null,
+        unlocked: !!voice() && voice().unlocked(tabId),   // FSB could not tell who spoke
         result: st.result && !running
           ? { tone: st.result.tone, ms: st.result.ms || 0, id: st.result.id || st.result.sessionId || '' }
           : null
@@ -328,7 +337,11 @@
       else if (st.result || (st.card && st.card.view === 'conversation')) hint = 'follow';
       const mic = voice() && !st.locked ? voice().mic(tabId) : null;
       if (mic && mic.state === 'on') hint = 'listening';
-      return { type: 'state', open: st.open, hint, agent: st.locked ? st.locked.label : '', mic };
+      return {
+        type: 'state', open: st.open, hint, agent: st.locked ? st.locked.label : '', mic,
+        unlocked: !!mic && voice().unlocked(tabId),
+        opens: !!mic && voice().opens(tabId)   // "Listen to everyone" would let more people be heard
+      };
     }
 
     // A run can have a thousand entries, and the card is sent again for each new
@@ -385,10 +398,11 @@
       save();
       if (!st.open && voice()) voice().closed(tabId);   // dictation goes with the box
       post(tabId, 'field', fieldState(tabId));
+      if (!cardUp(st)) sent.delete(tabId);   // the page hides it, and it is drawn when it comes back
       if (st.card) {
         const pending = ++cardSequence;
         cardState(tabId).then((state) => {
-          if (pending === cardSequence || state.view === (at(tabId).card && at(tabId).card.view)) post(tabId, 'card', state);
+          if (pending === cardSequence || state.view === (at(tabId).card && at(tabId).card.view)) postCard(tabId, state);
         }).catch(() => {});
       }
       const inject = !!(options && options.inject);
@@ -397,6 +411,16 @@
       return deps.deliver(tabId, { action: 'headsUp', state }, { inject });
     }
     let cardSequence = 0;
+
+    // In voice mode a push comes whenever somebody speaks near the microphone. A card that stands
+    // as it was is not sent again: it would be drawn anew, with its charts, and read out once more.
+    function postCard(tabId, state) {
+      const st = at(tabId);
+      const text = JSON.stringify(state);
+      const last = sent.get(tabId);
+      if (last && last.card === st.card && last.text === text) return;
+      if (post(tabId, 'card', state) && cardUp(st)) sent.set(tabId, { card: st.card, text });
+    }
 
     // Sends the tab what its icon is to say, and nothing else: the pill on the
     // page may be an outside agent's, or show how a task ended.
@@ -957,7 +981,7 @@
       // The free trial is over: the task would only be refused by FSB's server.
       const over = spoken || typeof deps.trialOver !== 'function' ? '' : await deps.trialOver().catch(() => '');
       if (!current()) return false;
-      if (TRIAL_OVER.indexOf(over) !== -1) return failStart(tabId, { view: 'error', trial: over });
+      if (over === TRIAL_OVER) return failStart(tabId, { view: 'error', trial: over });
 
       const conversationId = await conversationFor(tabId);
       const agent = await deps.dispatch({ action: 'ensureLegacyAgent', surface: 'headsup' }).catch(() => null);
@@ -1644,7 +1668,13 @@
         if (voice()) voice().edited(tabId, st.draft);
         save();
       } else if (message.type === 'mic') {
-        if (voice() && st.open && !st.locked) await voice().press(tabId);
+        if (!voice() || !st.open || st.locked) return;
+        // What the last press came to no longer stands. This one says anew what is wrong.
+        if (st.card && st.card.view === 'voice') st.card = resultCard(st);
+        await voice().press(tabId);
+      } else if (message.type === 'everyone') {
+        // Never where the user chose their own voice: only the Control Panel changes that.
+        if (voice() && st.open && !st.locked && voice().opens(tabId)) await voice().everyone(tabId);
       } else if (message.type === 'key') {
         const held = typing.get(tabId);
         if (held) held.keyAt = now();
@@ -1827,7 +1857,8 @@
           port.postMessage({ type: 'draft', text: st.draft });
           port.postMessage(fieldState(tabId));
         } else {
-          port.postMessage(await cardState(tabId));
+          sent.delete(tabId);
+          postCard(tabId, await cardState(tabId));
         }
       });
       port.onDisconnect.addListener(() => {
@@ -1868,6 +1899,7 @@
       tabs.delete(tabId);
       ports.delete(tabId);
       typing.delete(tabId);
+      sent.delete(tabId);
       save();
       await withTabStore((envelope) => { tabStore.dropTabConversation(envelope, tabId); }).catch(() => {});
     }

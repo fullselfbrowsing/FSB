@@ -3,9 +3,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const root = path.resolve(__dirname, '..');
-const background = fs.readFileSync(path.join(root, 'extension', 'background.js'), 'utf8');
+const background = readWorkerSource();
 const controller = fs.readFileSync(path.join(root, 'extension', 'utils', 'heads-up-controller.js'), 'utf8');
 const card = fs.readFileSync(path.join(root, 'extension', 'ui', 'heads-up.js'), 'utf8');
 const visualFeedback = fs.readFileSync(path.join(root, 'extension', 'content', 'visual-feedback.js'), 'utf8');
@@ -103,14 +104,8 @@ const openReplay = functionBody(controller, 'openReplay');
 const approveReplay = functionBody(controller, 'approveReplay');
 const offerReplay = functionBody(controller, 'offerReplay');
 const drawReplay = functionBody(card, 'drawReplay');
-const approveReplayCase = background.slice(
-  background.indexOf("case 'approveMcpReplay':"),
-  background.indexOf("case 'cancelMcpReplay':")
-);
-const cancelReplayCase = background.slice(
-  background.indexOf("case 'cancelMcpReplay':"),
-  background.indexOf("case 'replaySession':")
-);
+const approveReplayCase = functionBody(background, 'fsbOnApproveMcpReplay');
+const cancelReplayCase = functionBody(background, 'fsbOnCancelMcpReplay');
 const replayData = logger.slice(
   logger.indexOf('async getReplayData('),
   logger.indexOf('async exportHumanReadable(')

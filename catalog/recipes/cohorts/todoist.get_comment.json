@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "todoist.get_comment",
+  "origin": "https://app.todoist.com",
+  "endpoint": "/api/v1/comments/{{comment_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "comment_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Comment ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "comment_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "todoist"
+  }
+}

@@ -9,7 +9,7 @@ package com.fullselfbrowsing.phone.session
  *   replay then answers refStale against the cleared refs, which tells the agent the phone is awake.
  * - [REF_ACTION]: an action on a ref, which never wakes the phone: its refs went stale with the screen.
  * - [TASK_END]: complete_task, partial_task or fail_task, which ends a session cleanly.
- * - [OWNER]: a call that needs the owner on the phone, so a session never runs it.
+ * - [OWNER]: a call that needs the owner on the phone, so a session runs it only while Bypass permissions is on.
  * - [OTHER]: everything else: discovery, listings, triggers, memory, site guides and visual sessions.
  */
 internal enum class CallClass {

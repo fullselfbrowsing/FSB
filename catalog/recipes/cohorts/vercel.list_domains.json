@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "vercel.list_domains",
+  "origin": "https://vercel.com",
+  "endpoint": "/api/v9/projects/{{project}}/domains",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "project"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && type(domains) == 'array') || `null`"
+}

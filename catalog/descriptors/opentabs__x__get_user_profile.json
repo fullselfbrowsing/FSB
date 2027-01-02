@@ -9,7 +9,7 @@
     "get user profile in x",
     "get user profile by username in x"
   ],
-  "description": "Get a user's profile by their screen name (username). Returns profile details including bio, follower counts, and verification status.",
+  "description": "Get the X profile that is open in the selected tab. Open https://x.com/<screen_name> first, then pass the same username. Returns name, bio, avatar, verification status, and follower and following counts as text as the page shows them (for example \"7.1M\").",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

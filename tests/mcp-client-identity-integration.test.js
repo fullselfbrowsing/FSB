@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const agentScopeBuildPath = path.join(repoRoot, 'mcp', 'build', 'agent-scope.js');
@@ -21,7 +22,6 @@ const providersPath = path.join(repoRoot, 'extension', 'utils', 'mcp-agent-provi
 const registryPath = path.join(repoRoot, 'extension', 'utils', 'agent-registry.js');
 const dispatcherPath = path.join(repoRoot, 'extension', 'ws', 'mcp-tool-dispatcher.js');
 const bridgeClientPath = path.join(repoRoot, 'extension', 'ws', 'mcp-bridge-client.js');
-const backgroundPath = path.join(repoRoot, 'extension', 'background.js');
 
 function clone(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -201,12 +201,13 @@ async function readCachedMcpClientsOffline(providers, registry) {
 }
 
 function loadRuntimeQueryHarness(providers, registry) {
-  const source = fs.readFileSync(backgroundPath, 'utf8');
+  const source = readWorkerSource();
   const handler = extractBetween(
     source,
     'const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {',
     '\nchrome.runtime.onMessage.addListener(fsbHandleRuntimeMessage);'
   );
+  const inventoryHandler = extractBetween(source, 'function fsbOnGetMcpClients(', '\nfunction ');
   const dispatcher = extractBetween(
     source,
     'function fsbDispatchInternalMessage(request) {',
@@ -227,7 +228,7 @@ function loadRuntimeQueryHarness(providers, registry) {
   };
   context.globalThis = context;
   vm.runInNewContext(
-    `${handler}\nconst FSB_INTERNAL_DISPATCH_TIMEOUT_MS = 20000;\n${dispatcher}\n` +
+    `${inventoryHandler}\n${handler}\nconst FSB_INTERNAL_DISPATCH_TIMEOUT_MS = 20000;\n${dispatcher}\n` +
       'this.__dispatch = fsbDispatchInternalMessage;',
     context,
     { filename: 'background.js#phase57-integration' }

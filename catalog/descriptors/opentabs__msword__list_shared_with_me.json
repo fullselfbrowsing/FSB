@@ -9,7 +9,7 @@
     "list shared with me in msword",
     "list a shared with me in microsoft word"
   ],
-  "description": "List files and folders shared with the current user.",
+  "description": "List Word, Excel, PowerPoint, OneNote, Visio, and PDF files shared with the current user. Folders and other file types are not included. The files are usually in other people's drives, so open a file by its web_url; get_item and the other file reads cover only the user's own OneDrive.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createSession, SESSION_FIELDS } = require('../extension/ai/session-schema.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'extension', file), 'utf8');
 
@@ -43,7 +44,7 @@ test('nothing the first loop kept for itself comes back', () => {
   const gone = ['stateHistory', 'failedAttempts', 'failedActionDetails', 'lastDOMHash', 'lastDOMSignals', 'stuckCounter',
     'consecutiveNoProgressCount', 'urlHistory', 'actionSequences', 'sequenceRepeatCount', 'agentResumeState', 'resumeSummary',
     'safetyConfig', '_nextIterationTimer', 'conversationSessions'];
-  const sources = ['background.js', 'ai/session-schema.js', 'ai/agent-loop-pi.js', 'ws/mcp-bridge-client.js'].map(read);
+  const sources = [readWorkerSource(), ...['ai/session-schema.js', 'ai/agent-loop-pi.js', 'ws/mcp-bridge-client.js'].map(read)];
   for (const name of gone) {
     assert.deepEqual(sources.map((source) => source.includes(name)), [false, false, false, false], name);
   }

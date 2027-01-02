@@ -6,7 +6,7 @@
     "find stores near a zip code in homedepot",
     "find home depot stores near a zip code in homedepot"
   ],
-  "description": "Find Home Depot stores near a ZIP code. Returns store name, address, phone number, and operating hours.",
+  "description": "Find Home Depot stores near a five-digit ZIP code. Returns store name, address, phone number, and operating hours for at most the 20 nearest stores within the radius (default 25 miles). When truncated is true, more stores can be in range.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "medium.get_post",
+  "origin": "https://medium.com",
+  "endpoint": "/_/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "post_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Medium post ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "post_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "PostQuery",
+      "query": "query PostQuery($id: ID!) { post(id: $id) { id title uniqueSlug mediumUrl firstPublishedAt latestPublishedAt readingTime clapCount voterCount responsesCount isLocked visibility creator { id name username imageId } collection { id name slug } tags { id displayTitle normalizedTagSlug } extendedPreviewContent { subtitle } } }",
+      "variables": {
+        "id": "{{post_id}}"
+      },
+      "singleElementBatch": true
+    }
+  },
+  "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+  "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.post) == 'object' && type(data.post.id) == 'string' && length(data.post.id) > `0`)"
+}

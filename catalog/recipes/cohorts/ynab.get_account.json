@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "ynab.get_account",
+  "origin": "https://app.ynab.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "account_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "ynab",
+    "action": "get_account"
+  }
+}

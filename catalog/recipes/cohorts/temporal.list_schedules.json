@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "temporal.list_schedules",
+  "origin": "https://cloud.temporal.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200,
+        "description": "Results per page"
+      },
+      "next_page_token": {
+        "type": "string",
+        "description": "Pagination token from a previous response"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "temporal",
+    "action": "list_schedules"
+  }
+}

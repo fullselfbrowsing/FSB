@@ -26,6 +26,7 @@ const EXPECTED_BY_LOCALE = {
   de: ['/de', '/de/about', '/de/privacy', '/de/support'],
   'pt-BR': ['/pt-BR', '/pt-BR/about', '/pt-BR/privacy', '/pt-BR/support'],
   id: ['/id', '/id/about', '/id/privacy', '/id/support'],
+  nb: ['/nb', '/nb/about', '/nb/privacy', '/nb/support'],
   vi: ['/vi', '/vi/about', '/vi/privacy', '/vi/support'],
   fr: ['/fr', '/fr/about', '/fr/privacy', '/fr/support'],
   ar: ['/ar', '/ar/about', '/ar/privacy', '/ar/support'],

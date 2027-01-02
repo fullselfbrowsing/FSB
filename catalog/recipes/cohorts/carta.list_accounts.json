@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "carta.list_accounts",
+  "origin": "https://app.carta.com",
+  "endpoint": "/api/fe-platform/account-switcher/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "{accounts: map(&(not_null(@, `{}`) | {name: to_string(not_null(name, '')), id: to_string(not_null(id, '')), account_type: to_string(not_null(accountType, '')), is_favorite: isFavorite == `true`}), accounts)}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && type(accounts) == 'array'"
+}

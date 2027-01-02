@@ -27,6 +27,7 @@ internal object Languages {
         Language("es", "Español"),
         Language("de", "Deutsch"),
         Language("fr", "Français"),
+        Language("nb", "Norsk bokmål"),
         Language("pt-BR", "Português (Brasil)"),
         Language("id", "Bahasa Indonesia"),
         Language("vi", "Tiếng Việt"),
@@ -66,6 +67,8 @@ internal object Languages {
             val traditional = locale.script == "Hant" || locale.script.isEmpty() && locale.country in setOf("TW", "HK", "MO")
             return if (traditional) "zh-TW" else "zh-CN"
         }
+        // Norwegian without a written form, and Nynorsk, which the app has no words in.
+        if (language == "no" || language == "nn") return "nb"
         return all.firstOrNull { it.tag.substringBefore('-') == language }?.tag ?: PHONE
     }
 

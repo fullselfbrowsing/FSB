@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 3,
+  "id": "confluence.search",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/wiki/rest/api/search",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "cql": {
+        "type": "string",
+        "description": "Confluence Query Language query"
+      },
+      "limit": {
+        "type": "number",
+        "description": "Maximum number of results",
+        "default": 25
+      },
+      "start": {
+        "type": "number",
+        "description": "Start index for pagination",
+        "default": 0
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "cql"
+    ]
+  },
+  "request": {
+    "query": {
+      "cql": "{{cql}}",
+      "limit": "{{limit}}",
+      "start": "{{start}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+}

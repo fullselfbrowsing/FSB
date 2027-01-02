@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 3,
+  "id": "bitbucket.get_pipeline",
+  "origin": "https://bitbucket.org",
+  "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/{{pipeline_uuid}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace": {
+        "type": "string",
+        "description": "Workspace slug or UUID"
+      },
+      "repo_slug": {
+        "type": "string",
+        "description": "Repository slug"
+      },
+      "pipeline_uuid": {
+        "type": "string",
+        "description": "Pipeline UUID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workspace",
+      "repo_slug",
+      "pipeline_uuid"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && (contains(keys(@), 'uuid') || contains(keys(@), 'slug') || contains(keys(@), 'name') || contains(keys(@), 'id') || contains(keys(@), 'hash') || contains(keys(@), 'type'))) || `null`"
+}

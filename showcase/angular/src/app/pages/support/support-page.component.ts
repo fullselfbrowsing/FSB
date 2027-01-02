@@ -31,7 +31,7 @@ const SUPPORT_FAQ = {
   },
   safety: {
     q: $localize`:@@support.schema.faq.safety.q:Is FSB safe to use?`,
-    a: $localize`:@@support.schema.faq.safety.a:You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. What the agent reads does go to your AI provider. The source code is open.`,
+    a: $localize`:@@support.schema.faq.safety.a:You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone's approvals off, with Bypass permissions in the app's settings. What the agent reads does go to your AI provider. The source code is open.`,
   },
   costs: {
     q: $localize`:@@support.schema.faq.costs.q:Is FSB free, and what does AI usage cost?`,

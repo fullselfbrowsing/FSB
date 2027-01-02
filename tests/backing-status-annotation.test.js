@@ -156,7 +156,23 @@ global.FsbRecipeIndex = {
     YTMUSIC_DESCRIPTOR,
     BLOCKED_NETFLIX_DESCRIPTOR
   ],
-  recipes: []
+  recipes: [],
+  executionPolicy: { guardedSlugs: [GUARDED_DESCRIPTOR.slug], activeWriteSlugs: [] },
+  verification: {
+    build: 'a'.repeat(64),
+    reads: [
+      { slug: HANDLER_DESCRIPTOR.slug, tier: 'T1a' },
+      { slug: GUARDED_DESCRIPTOR.slug, tier: 'T1a' },
+      { slug: BLOCKED_NETFLIX_DESCRIPTOR.slug, tier: 'T1a' }
+    ]
+  }
+};
+const mockDirectRoute = { tier: 'T1a', handler: { handle() {} } };
+global.FsbCapabilityCatalog = {
+  resolve(slug) {
+    return [HANDLER_DESCRIPTOR.slug, GUARDED_DESCRIPTOR.slug, BLOCKED_NETFLIX_DESCRIPTOR.slug].includes(slug)
+      ? mockDirectRoute : { tier: 'T3' };
+  }
 };
 
 const CapabilitySearch = require(path.join(REPO_ROOT, 'extension', 'utils', 'capability-search.js'));
@@ -180,13 +196,15 @@ const { search, buildOrRestore } = CapabilitySearch;
     "the handler-backed hit's backingStatus === 't1-ready'");
   check(handlerHit && handlerHit.readinessStatus === 't1-ready',
     "the handler-backed hit's readinessStatus === 't1-ready'");
+  check(handlerHit && handlerHit.executionStatus === 'verified',
+    'an invocable read with matching packaged evidence is verified');
 
   // ---- The guarded handler-backed hit: searchable but NOT invocable yet -----
   const guardedHits = search('create a github issue', null, 5);
   const guardedHit = guardedHits.find(function (h) { return h.slug === 'github.issues.create'; });
   check(!!guardedHit, 'the guarded github write slug returns from search');
-  check(guardedHit && guardedHit.invocable === false,
-    'the guarded write is NOT a confident invocable hit until live mutation-body UAT');
+  check(guardedHit && guardedHit.invocable === false && guardedHit.executionStatus === 'not-invocable',
+    'guarded policy takes precedence over a direct route and packaged evidence');
   check(guardedHit && guardedHit.backing === 'handler',
     "the guarded write keeps canonical backing === 'handler'");
   check(guardedHit && guardedHit.backingStatus === 't1-guarded-fail-closed',
@@ -236,8 +254,9 @@ const { search, buildOrRestore } = CapabilitySearch;
   const blockedNetflixHits = search('search netflix titles', null, 5);
   const blockedNetflixHit = blockedNetflixHits.find(function (h) { return h.slug === 'netflix.search_titles'; });
   check(!!blockedNetflixHit, 'the blocked Netflix descriptor returns from search');
-  check(blockedNetflixHit && blockedNetflixHit.invocable === false,
-    'the blocked Netflix hit is NOT a confident invocable hit');
+  check(blockedNetflixHit && blockedNetflixHit.invocable === false
+      && blockedNetflixHit.executionStatus === 'not-invocable',
+    'origin denial takes precedence over a direct route and packaged evidence');
   check(blockedNetflixHit && blockedNetflixHit.backing === 'dom',
     "the blocked Netflix hit keeps canonical backing === 'dom'");
   check(blockedNetflixHit && blockedNetflixHit.backingStatus === 'blocked',

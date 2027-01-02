@@ -6,7 +6,7 @@
     "find flights on kayak in kayak",
     "search kayak across providers for flights between an origin and destination on given dates in kayak"
   ],
-  "description": "Search KAYAK across providers for flights between an origin and destination on given dates. Returns matching fares from multiple airlines and agencies.",
+  "description": "Search KAYAK for economy flights between an origin and destination on given dates, for up to 9 adults. Returns the first page of itineraries, cheapest first, each with its lowest fare and the provider that offers it; fare_basis says whether a fare is per person or total. complete is false when some providers had not answered yet, and has_more is true when KAYAK lists more flights.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {
@@ -47,10 +47,8 @@
   },
   "backing": "dom",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/kayak/src/tools/search-flights.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/kayak.js",
     "signals": {
       "transportHelper": "api",
       "httpMethod": "GET",

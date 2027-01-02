@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_workflow_states",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "team_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "team_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListWorkflowStates",
+        "query": "query ListWorkflowStates($id: String!) { team(id: $id) { states { nodes { id name type color position } } } }"
+      }
+    ]
+  }
+}

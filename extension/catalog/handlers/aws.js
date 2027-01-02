@@ -4,7 +4,7 @@
   /**
    * AWS Console head.
    *
-   * Console metadata reads are same-origin on console.aws.amazon.com. AWS service
+   * Console metadata reads use the selected AWS Management Console document. AWS service
    * APIs need a separate SigV4 bridge, so those rows stay fail-closed until that
    * bridge is explicitly reviewed.
    */
@@ -97,125 +97,27 @@
     });
   }
 
-  function activeUrlFromContext(ctx) {
-    if (!ctx || typeof ctx !== 'object') { return ''; }
-    var fields = ['url', 'currentUrl', 'pageUrl', 'activeUrl', 'tabUrl'];
-    for (var i = 0; i < fields.length; i++) {
-      var value = ctx[fields[i]];
-      if (typeof value === 'string' && value) { return value; }
-    }
-    return '';
+  function matchesConsoleOrigin(origin) {
+    return typeof origin === 'string'
+      && /^https:\/\/(?:(?:global|[a-z]{2}(?:-[a-z][a-z0-9]*)+-\d+)\.)?console\.aws\.amazon\.com$/.test(origin);
   }
 
-  function consoleUrl(ctx) {
-    var activeUrl = activeUrlFromContext(ctx);
-    try {
-      if (activeUrl && new URL(activeUrl).origin === AWS_ORIGIN) { return activeUrl; }
-    } catch (e) {
-      // Fall back to the console home page below.
-    }
-    return AWS_ORIGIN + '/';
-  }
-
-  function pageSpec(ctx) {
-    return {
-      url: consoleUrl(ctx),
-      method: 'GET',
-      headers: { 'Accept': 'text/html' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: AWS_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function htmlText(result) {
-    if (!result || result.success !== true) { return ''; }
-    if (typeof result.data === 'string') { return result.data; }
-    if (typeof result.text === 'string') { return result.text; }
-    if (typeof result.body === 'string') { return result.body; }
-    var data = result.data;
-    if (data && typeof data === 'object' && !Array.isArray(data)) {
-      if (typeof data.html === 'string') { return data.html; }
-      if (typeof data.text === 'string') { return data.text; }
-      if (typeof data.body === 'string') { return data.body; }
-    }
-    return '';
-  }
-
-  function attrValue(tag, attr) {
-    var re = new RegExp("\\s" + attr + "\\s*=\\s*([\"'])(.*?)\\1", 'i');
-    var match = re.exec(tag);
-    return match ? match[2] : '';
-  }
-
-  function decodeHtml(value) {
-    return String(value || '')
-      .replace(/&quot;/g, '"')
-      .replace(/&#34;/g, '"')
-      .replace(/&#x22;/gi, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&#x27;/gi, "'")
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>');
-  }
-
-  function metaContent(text, name) {
-    var re = /<meta\b[^>]*>/ig;
-    var match;
-    while ((match = re.exec(text))) {
-      var tag = match[0];
-      if (attrValue(tag, 'name') === name) {
-        return decodeHtml(attrValue(tag, 'content'));
-      }
-    }
-    return '';
-  }
-
-  function parseMetaJson(text, name) {
-    var raw = metaContent(text, name);
-    if (!raw) { return null; }
-    try {
-      var parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function mapRegion(region) {
-    var r = region && typeof region === 'object' ? region : {};
-    return {
-      id: String(r.id || r.region || ''),
-      name: String(r.name || ''),
-      location: String(r.location || r.geography || ''),
-      opt_in: r.optIn === true || r.optInStatus === 'opted-in'
-    };
-  }
-
-  async function readConsolePage(ctx, slug) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'aws-execute-bound-spec-unavailable');
-    }
-    var result = await ctx.executeBoundSpec(pageSpec(ctx), ctx.tabId);
-    if (!result || result.success !== true) { return result; }
-    var text = htmlText(result);
-    if (!text) { return fallback(slug, 'aws-console-metadata-unavailable'); }
-    return { success: true, status: result.status, text: text };
-  }
-
-  function consoleMetadataRead(slug, params, mapper) {
+  function consoleMetadataRead(action) {
     return {
       tier: 'T1a',
       origin: AWS_ORIGIN,
       sideEffectClass: 'read',
-      params: params,
+      params: EMPTY_PARAMS,
+      matchesConsoleOrigin: matchesConsoleOrigin,
       async handle(args, ctx) {
-        var page = await readConsolePage(ctx, slug);
-        if (!page || page.success !== true) { return page; }
-        return mapper(page.text, page.status, slug);
+        if (typeof ctx?.executeBoundPageRead !== 'function') {
+          return fallback('aws.' + action, 'aws-page-read-primitive-unavailable');
+        }
+        var origin = ctx.origin ?? AWS_ORIGIN;
+        if (!matchesConsoleOrigin(origin)) {
+          return typedRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'aws-console-origin' });
+        }
+        return ctx.executeBoundPageRead({ origin: origin, namespace: 'aws', action: action, args: args }, ctx.tabId);
       }
     };
   }
@@ -244,44 +146,9 @@
     };
   }
 
-  function mapCurrentUser(text, status, slug) {
-    var session = parseMetaJson(text, 'awsc-session-data') || {};
-    var region = metaContent(text, 'awsc-mezz-region') || session.infrastructureRegion || '';
-    var hasIdentity = session.accountId || session.displayName || session.sessionARN;
-    if (!hasIdentity) { return fallback(slug, 'aws-console-session-metadata-unavailable'); }
-    return {
-      success: true,
-      status: status,
-      data: {
-        user: {
-          account_id: String(session.accountId || ''),
-          username: String(session.displayName || ''),
-          arn: '',
-          session_arn: String(session.sessionARN || ''),
-          region: String(region || ''),
-          signin_type: String(session.signinType || '')
-        }
-      }
-    };
-  }
-
-  function mapRegions(text, status, slug) {
-    var mezz = parseMetaJson(text, 'awsc-mezz-data') || {};
-    var regions = Array.isArray(mezz.regions) ? mezz.regions : [];
-    if (!regions.length) { return fallback(slug, 'aws-console-region-metadata-unavailable'); }
-    return {
-      success: true,
-      status: status,
-      data: {
-        current_region: String(metaContent(text, 'awsc-mezz-region') || ''),
-        regions: regions.map(mapRegion)
-      }
-    };
-  }
-
   var handlers = {
     'aws.describe_instance': sigv4BridgePending('aws.describe_instance', INSTANCE_ID_PARAMS),
-    'aws.get_current_user': consoleMetadataRead('aws.get_current_user', EMPTY_PARAMS, mapCurrentUser),
+    'aws.get_current_user': consoleMetadataRead('get_current_user'),
     'aws.get_function': sigv4BridgePending('aws.get_function', FUNCTION_NAME_PARAMS),
     'aws.invoke_function': guarded('aws.invoke_function', INVOKE_FUNCTION_PARAMS, 'unverified-aws-lambda-invoke-mutation'),
     'aws.list_alarms': sigv4BridgePending('aws.list_alarms', LIST_ALARMS_PARAMS),
@@ -290,7 +157,7 @@
     'aws.list_iam_users': sigv4BridgePending('aws.list_iam_users', IAM_LIST_PARAMS),
     'aws.list_instances': sigv4BridgePending('aws.list_instances', LIST_INSTANCES_PARAMS),
     'aws.list_log_groups': sigv4BridgePending('aws.list_log_groups', LIST_LOG_GROUPS_PARAMS),
-    'aws.list_regions': consoleMetadataRead('aws.list_regions', EMPTY_PARAMS, mapRegions),
+    'aws.list_regions': consoleMetadataRead('list_regions'),
     'aws.list_security_groups': sigv4BridgePending('aws.list_security_groups', LIST_SECURITY_GROUPS_PARAMS),
     'aws.list_subnets': sigv4BridgePending('aws.list_subnets', LIST_SUBNETS_PARAMS),
     'aws.list_vpcs': sigv4BridgePending('aws.list_vpcs', EMPTY_PARAMS),

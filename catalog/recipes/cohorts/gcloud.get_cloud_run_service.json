@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.get_cloud_run_service",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "type": "string"
+      },
+      "service_name": {
+        "type": "string"
+      },
+      "project_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "location",
+      "service_name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "get_cloud_run_service"
+  }
+}

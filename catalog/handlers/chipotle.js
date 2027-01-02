@@ -4,18 +4,29 @@
   /**
    * Chipotle public services READ head.
    *
-   * Ports only public restaurant/menu/status reads over services.chipotle.com.
-   * Customer, payment, rewards, order-history, page-state, and restaurant-search
-   * rows stay in the discovery tail until their auth/runtime shape is reviewed.
+   * chipotle.com loads restaurants, menus and the ordering status from its public gateway, also for
+   * signed-out visitors. These reads send the site's own web key and no cookies. The page also sets up
+   * bot protection for its own requests to this host. These reads run outside the page's scripts and
+   * carry nothing from it. The answers hold no account data. Customer, payment, rewards, order-history,
+   * page-state and restaurant-search rows stay in the discovery tail.
    */
 
   var CHIPOTLE_ORIGIN = 'https://www.chipotle.com';
   var CHIPOTLE_SERVICE = 'chipotle.com';
   var SERVICES_BASE = 'https://services.chipotle.com';
+  // The public web key in the site's script (orderweb-cdn.chipotle.com/js/app.js).
   var SUBSCRIPTION_KEY = 'b4d9f36380184a3788857063bce25d6a';
   var INT_LIMIT = 9007199254740991;
 
-  var EMPTY_PARAMS = schema({});
+  var STATUS_PATH = '/onlineorderingstatus';
+  var RESTAURANT_PATH = '/restaurant/v3/restaurant/*';
+  var MENU_PATH = '/menuinnovation/v1/restaurants/*/onlinemenu';
+  var MEALS_PATH = '/menuinnovation/v1/restaurants/*/onlinemeals';
+  var MENU_DETAILS_PATH = '/menu-metadata/v1/menu-metadata';
+
+  // The gateway answers an unknown country with the US status. The UK site has its own gateway.
+  var COUNTRIES = ['US', 'CA'];
+
   var COUNTRY_PARAMS = schema({
     country: { type: 'string', description: 'Country code (default "US")' }
   });
@@ -38,110 +49,20 @@
     return out;
   }
 
-  function typedRecipeError(code, extra) {
-    var out = { success: false, code: code, errorCode: code, error: code };
-    if (extra) {
-      for (var k in extra) {
-        if (Object.prototype.hasOwnProperty.call(extra, k)) { out[k] = extra[k]; }
-      }
-    }
-    return out;
-  }
-
-  function fallback(slug, reason) {
-    return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-      slug: slug,
-      reason: reason || 'chipotle-services-shape-mismatch',
-      fellBackToDom: true
-    });
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function servicesSpec(path, pairs) {
-    return {
-      url: SERVICES_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Ocp-Apim-Subscription-Key': SUBSCRIPTION_KEY
-      },
-      body: null,
-      query: {},
-      authStrategy: 'none',
-      credentials: 'omit',
-      origin: CHIPOTLE_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function looksLikeServiceError(value) {
-    return isObject(value) && (
-      typeof value.error === 'string' ||
-      typeof value.message === 'string' ||
-      Array.isArray(value.errors) ||
-      isObject(value.error)
-    );
-  }
-
-  function responseData(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'chipotle-services-request-failed');
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'chipotle-services-http-error');
-    }
-    if (result.data === undefined || result.data === null || looksLikeServiceError(result.data)) {
-      return fallback(slug, 'chipotle-services-shape-mismatch');
-    }
-    return result.data;
-  }
-
+  // Text that Chipotle leaves out reads as '', a number as null.
   function str(value) {
     return value === undefined || value === null ? '' : String(value);
   }
 
   function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function bool(value) {
-    return value === true;
+    return Number.isFinite(value) ? value : null;
   }
 
   function list(value) {
     return Array.isArray(value) ? value : [];
   }
 
-  function calories(item) {
-    if (item && item.baseCalories !== undefined && item.baseCalories !== null &&
-        item.maxCalories !== undefined && item.maxCalories !== null) {
-      return str(item.baseCalories) + '-' + str(item.maxCalories);
-    }
-    return str(item && item.baseCalories !== undefined && item.baseCalories !== null
-      ? item.baseCalories
-      : 0);
-  }
-
-  function mapAddress(raw) {
-    var a = raw || {};
+  function mapAddress(a) {
     return {
       type: str(a.addressType),
       line1: str(a.addressLine1),
@@ -155,22 +76,20 @@
     };
   }
 
-  function mapRestaurant(raw) {
-    var r = raw || {};
+  function mapRestaurant(r) {
     return {
-      id: num(r.restaurantNumber),
+      id: r.restaurantNumber,
       name: str(r.restaurantName),
       status: str(r.restaurantStatus),
       distance: num(r.distance),
       addresses: list(r.addresses).map(mapAddress),
       phone: str(r.phoneNumber),
-      online_ordering: bool(r.onlineOrdering && r.onlineOrdering.onlineOrderingEnabled),
-      has_chipotlane: bool(r.chipotlane && r.chipotlane.chipotlanePickupEnabled)
+      online_ordering: r.onlineOrdering?.onlineOrderingEnabled === true,
+      has_chipotlane: r.chipotlane?.chipotlanePickupEnabled === true
     };
   }
 
-  function mapHour(raw) {
-    var h = raw || {};
+  function mapHour(h) {
     return {
       day_of_week: str(h.dayOfWeek),
       open_time: str(h.openDateTime),
@@ -178,119 +97,135 @@
     };
   }
 
-  function mapMenuItem(raw) {
-    var item = raw || {};
+  function mapPreconfiguredMeal(meal) {
     return {
-      id: str(item.itemId),
-      name: str(item.itemName),
-      description: str(item.itemType),
-      price: num(item.unitPrice),
-      calories: calories(item),
-      image_url: str(item.thumbnailUrl),
-      is_available: item.isItemAvailable === undefined ? true : bool(item.isItemAvailable)
-    };
-  }
-
-  function mapPreconfiguredMeal(raw) {
-    var meal = raw || {};
-    return {
-      id: str(meal.mealId),
-      name: str(meal.mealName),
+      id: meal.mealId,
+      name: meal.mealName,
       type: str(meal.mealType),
       description: str(meal.description)
     };
   }
 
-  async function callServices(slug, spec, args, ctx, parser) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'chipotle-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(spec, ctx.tabId);
-    var data = responseData(res, slug);
-    if (!data || data.success === false) { return data; }
-    var parsed = parser(data, args || {});
-    if (!parsed) { return fallback(slug, 'chipotle-services-shape-mismatch'); }
-    return { success: true, data: parsed };
+  // Runs in the selected tab, so it cannot use anything declared outside it.
+  function fetchServicesInPage(request) {
+    return FsbPageKit.open(request).fetchJson(request.url, {
+      headers: { 'Ocp-Apim-Subscription-Key': request.subscriptionKey }
+    });
   }
 
-  function readHandler(slug, params, specFn, parser) {
+  async function readServices(ctx, path, query) {
+    var result = await ctx.runInPage(fetchServicesInPage, {
+      url: SERVICES_BASE + path + '?' + new URLSearchParams(query),
+      subscriptionKey: SUBSCRIPTION_KEY
+    });
+    // No sign-in is involved, so neither answer means that the user is signed out.
+    return result.redirected || result.status === 401 ? ctx.failure('chipotle-services-refused') : result;
+  }
+
+  async function readRestaurantRoute(ctx, path, restaurantId, query) {
+    if (restaurantId < 1) { return ctx.failure('chipotle-invalid-restaurant-id', 'RECIPE_SCHEMA_INVALID'); }
+    var result = await readServices(ctx, path.replace('*', restaurantId), query);
+    return result.status === 404 || result.status === 410 ? ctx.failure('chipotle-restaurant-not-found') : result;
+  }
+
+  async function getOrderingStatus(args, ctx) {
+    var country = (args.country || 'US').trim().toUpperCase();
+    if (!COUNTRIES.includes(country)) { return ctx.failure('chipotle-unsupported-country', 'RECIPE_SCHEMA_INVALID'); }
+    var result = await readServices(ctx, STATUS_PATH, { country: country });
+    if (!result.success) { return result; }
+    // The gateway mixes IsOnline and isWebOrderingOnline. The site ignores the case of the first letter.
+    var flags = ['isOnline', 'isWebOrderingOnline', 'deliveryOnline', 'isWebDeliveryOnline'].map(function (name) {
+      return result.data?.[name] ?? result.data?.[name[0].toUpperCase() + name.slice(1)];
+    });
+    if (flags.some(function (flag) { return typeof flag !== 'boolean'; })) {
+      return ctx.failure('chipotle-services-shape-mismatch');
+    }
+    return { success: true, status: result.status, data: {
+      online_ordering: flags[0] && flags[1],
+      delivery: flags[2] && flags[3],
+      // The status has no flag for these two.
+      group_order: null,
+      catering: null
+    } };
+  }
+
+  async function getRestaurant(args, ctx) {
+    var result = await readRestaurantRoute(ctx, RESTAURANT_PATH, args.restaurant_id,
+      { embed: 'addresses,realHours,onlineOrdering,chipotlane,sustainability' });
+    if (!result.success) { return result; }
+    if (result.data?.restaurantNumber !== args.restaurant_id) { return ctx.failure('chipotle-services-shape-mismatch'); }
+    return { success: true, status: result.status, data: {
+      restaurant: mapRestaurant(result.data),
+      hours: list(result.data.realHours).map(mapHour)
+    } };
+  }
+
+  async function getMenu(args, ctx) {
+    var result = await readRestaurantRoute(ctx, MENU_PATH, args.restaurant_id,
+      { channelId: 'web', includeUnavailableItems: 'true' });
+    if (!result.success) { return result; }
+    var entrees = result.data?.entrees;
+    if (result.data?.restaurantId !== args.restaurant_id || !Array.isArray(entrees) || entrees.some(function (item) {
+      return !item?.itemId || !item.itemName || !Number.isFinite(item.unitPrice) || typeof item.isItemAvailable !== 'boolean';
+    })) { return ctx.failure('chipotle-services-shape-mismatch'); }
+    // The site takes the images from this second document. Without it the prices still stand.
+    var details = await readServices(ctx, MENU_DETAILS_PATH, { channel: 'web', region: 'US' });
+    return { success: true, status: result.status, data: {
+      restaurant_id: args.restaurant_id,
+      items: entrees.map(function (item) {
+        return {
+          id: item.itemId,
+          name: item.itemName,
+          description: str(item.itemType),
+          price: item.unitPrice,
+          // The details count only the filling: 180 for a chicken burrito and 0 for a veggie one.
+          calories: '',
+          image_url: str(details.data?.items?.[item.itemId]?.thumbnailUrl),
+          is_available: item.isItemAvailable
+        };
+      })
+    } };
+  }
+
+  async function getPreconfiguredMeals(args, ctx) {
+    var result = await readRestaurantRoute(ctx, MEALS_PATH, args.restaurant_id, { includeUnavailableItems: 'true' });
+    if (!result.success) { return result; }
+    if (!Array.isArray(result.data) || result.data.some(function (meal) { return !meal?.mealId || !meal.mealName; })) {
+      return ctx.failure('chipotle-services-shape-mismatch');
+    }
+    return { success: true, status: result.status, data: { meals: result.data.map(mapPreconfiguredMeal) } };
+  }
+
+  function servicesRequest(path, query) {
+    return { method: 'GET', origin: SERVICES_BASE, path: path, credentials: 'omit', query: query };
+  }
+
+  function readHandler(action, params, requests, execute) {
     return {
       tier: 'T1a',
       origin: CHIPOTLE_ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        return callServices(slug, specFn(a), a, ctx, parser);
+      params: params,
+      boundRead: { requests: requests, execute: execute },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'chipotle', action: action, args: args || {}
+        }, ctx.tabId);
       }
     };
   }
 
   var handlers = {
-    'chipotle.get_ordering_status': readHandler(
-      'chipotle.get_ordering_status',
-      COUNTRY_PARAMS,
-      function (a) {
-        return servicesSpec('/onlineorderingstatus', [['country', a.country || 'US']]);
-      },
-      function (data) {
-        if (!isObject(data)) { return null; }
-        return {
-          online_ordering: bool(data.isOnlineOrderingAvailable),
-          delivery: bool(data.isDeliveryAvailable),
-          group_order: bool(data.isGroupOrderAvailable),
-          catering: bool(data.isCateringAvailable)
-        };
-      }
-    ),
-    'chipotle.get_restaurant': readHandler(
-      'chipotle.get_restaurant',
-      RESTAURANT_PARAMS,
-      function (a) {
-        return servicesSpec('/restaurant/v3/restaurant/' + encodeURIComponent(String(a.restaurant_id)), [
-          ['embed', 'addresses,realHours,onlineOrdering,chipotlane,sustainability']
-        ]);
-      },
-      function (data) {
-        if (!isObject(data) || (data.restaurantNumber === undefined && data.restaurantName === undefined)) {
-          return null;
-        }
-        return {
-          restaurant: mapRestaurant(data),
-          hours: list(data.realHours).map(mapHour)
-        };
-      }
-    ),
-    'chipotle.get_menu': readHandler(
-      'chipotle.get_menu',
-      RESTAURANT_PARAMS,
-      function (a) {
-        return servicesSpec('/menuinnovation/v1/restaurants/' + encodeURIComponent(String(a.restaurant_id)) + '/onlinemenu', [
-          ['channelId', 'web'],
-          ['includeUnavailableItems', true]
-        ]);
-      },
-      function (data, args) {
-        if (!isObject(data) || !Array.isArray(data.entrees)) { return null; }
-        return {
-          restaurant_id: num(data.restaurantId || args.restaurant_id),
-          items: data.entrees.map(mapMenuItem)
-        };
-      }
-    ),
-    'chipotle.get_preconfigured_meals': readHandler(
-      'chipotle.get_preconfigured_meals',
-      RESTAURANT_PARAMS,
-      function (a) {
-        return servicesSpec('/menuinnovation/v1/restaurants/' + encodeURIComponent(String(a.restaurant_id)) + '/onlinemeals', [
-          ['includeUnavailableItems', true]
-        ]);
-      },
-      function (data) {
-        if (!Array.isArray(data)) { return null; }
-        return { meals: data.map(mapPreconfiguredMeal) };
-      }
-    )
+    'chipotle.get_ordering_status': readHandler('get_ordering_status', COUNTRY_PARAMS,
+      [servicesRequest(STATUS_PATH, { country: COUNTRIES })], getOrderingStatus),
+    'chipotle.get_restaurant': readHandler('get_restaurant', RESTAURANT_PARAMS,
+      [servicesRequest(RESTAURANT_PATH)], getRestaurant),
+    'chipotle.get_menu': readHandler('get_menu', RESTAURANT_PARAMS, [
+      servicesRequest(MENU_PATH, { channelId: ['web'] }),
+      servicesRequest(MENU_DETAILS_PATH, { channel: ['web'], region: ['US'] })
+    ], getMenu),
+    'chipotle.get_preconfigured_meals': readHandler('get_preconfigured_meals', RESTAURANT_PARAMS,
+      [servicesRequest(MEALS_PATH)], getPreconfiguredMeals)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

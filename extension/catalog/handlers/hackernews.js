@@ -128,10 +128,18 @@
 
   function parseRows(html) {
     var rows = [];
-    var re = /<tr\b([^>]*)>([\s\S]*?)<\/tr>/gi;
+    var source = String(html || '');
+    // Two searches instead of one: a row without a closing tag must not be searched again and again to the
+    // end of a page of several megabytes.
+    var opening = /<tr\b([^>]*)>/gi;
+    var closing = /<\/tr>/gi;
     var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
-      rows.push({ attrs: m[1] || '', html: m[2] || '' });
+    while ((m = opening.exec(source)) !== null) {
+      closing.lastIndex = opening.lastIndex;
+      var end = closing.exec(source);
+      if (!end) { break; }
+      rows.push({ attrs: m[1] || '', html: source.slice(opening.lastIndex, end.index) });
+      opening.lastIndex = closing.lastIndex;
     }
     return rows;
   }
@@ -268,29 +276,61 @@
     return Math.floor(width / 40);
   }
 
+  // The author link may carry no hnuser class, so fall back to the first
+  // user?id= link in the comment header. Returns null when there is no author.
+  function commentAuthor(segment) {
+    var node = classInner(segment, 'hnuser');
+    if (node) { return stripTags(node.html); }
+    var head = classInner(segment, 'comhead');
+    if (!head) { return null; }
+    var re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+    var m;
+    while ((m = re.exec(head.html)) !== null) {
+      if (attrValue(m[1] || '', 'href').indexOf('user?id=') === 0) { return stripTags(m[2] || ''); }
+    }
+    return null;
+  }
+
+  // An item page nests the story row inside an outer layout row and gives each
+  // comment row its own nested table, so a non-greedy <tr>...</tr> match loses
+  // the story row. Rows are split by their opening tags instead: each segment
+  // runs from a <tr class="athing ..."> start tag to the next one, and the last
+  // runs to the end of the page.
   function parseComments(html) {
-    var rows = parseRows(html);
+    var source = String(html || '');
+    var starts = [];
+    var tagRe = /<tr\b([^>]*)>/gi;
+    var m;
+    while ((m = tagRe.exec(source)) !== null) {
+      if (classHas(m[1] || '', 'athing')) {
+        starts.push({ start: m.index, bodyStart: tagRe.lastIndex, attrs: m[1] || '' });
+      }
+    }
     var total = 0;
     var sawStory = false;
     var comments = [];
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      if (!classHas(row.attrs, 'athing')) { continue; }
+    for (var i = 0; i < starts.length; i++) {
+      var row = starts[i];
+      var end = i + 1 < starts.length ? starts[i + 1].start : source.length;
+      var segment = source.slice(row.bodyStart, end);
       if (!classHas(row.attrs, 'comtr')) {
         sawStory = true;
-        total = extractCommentCount(rows[i + 1] ? rows[i + 1].html : '');
+        // The story segment includes its subtext row. Count from the subtext so a
+        // title that mentions "comment" is not read as the count.
+        var sub = /\bclass\s*=\s*(['"])[^'"]*\b(subtext|subline)\b/i.exec(segment);
+        total = extractCommentCount(sub ? segment.slice(sub.index) : segment);
         continue;
       }
       var id = positiveInt(attrValue(row.attrs, 'id'), 0);
-      var byNode = classInner(row.html, 'hnuser');
-      var textNode = classInner(row.html, 'commtext');
+      var textNode = classInner(segment, 'commtext');
       if (!id || !textNode) { continue; }
+      var by = commentAuthor(segment);
       comments.push({
         id: id,
-        by: byNode ? stripTags(byNode.html) : '[deleted]',
+        by: by === null ? '[deleted]' : by,
         text: textNode.html,
-        time: extractAgeTime(row.html),
-        indent: parseIndent(row.html)
+        time: extractAgeTime(segment),
+        indent: parseIndent(segment)
       });
     }
     if (!sawStory) { return null; }
@@ -372,12 +412,26 @@
     return { success: true, text: result.text, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
   }
 
-  function htmlHandler(slug, params, pathForArgs, parseResult) {
+  function htmlHandler(slug, params, endpoint, query, pathForArgs, parseResult) {
+    function decode(result, args) {
+      var html = guardHtml(result, slug);
+      if (!html || html.success !== true) { return html; }
+      var data = parseResult(html.text, args || {});
+      if (!data) { return fallback(slug, 'hackernews-html-shape-mismatch'); }
+      return {
+        success: true,
+        status: html.status,
+        finalUrl: html.finalUrl,
+        redirected: html.redirected,
+        data: data
+      };
+    }
     return {
       tier: 'T1a',
       origin: HACKERNEWS_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      htmlContract: Object.freeze({ endpoint: endpoint, query: Object.freeze(query), decode: decode }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'hackernews-execute-bound-spec-unavailable');
@@ -385,33 +439,24 @@
         var path = pathForArgs(args || {});
         if (!path) { return fallback(slug, 'hackernews-invalid-args'); }
         var res = await ctx.executeBoundSpec(buildGetSpec(path), ctx.tabId);
-        var html = guardHtml(res, slug);
-        if (!html || html.success !== true) { return html; }
-        var data = parseResult(html.text, args || {});
-        if (!data) { return fallback(slug, 'hackernews-html-shape-mismatch'); }
-        return {
-          success: true,
-          status: html.status,
-          finalUrl: html.finalUrl,
-          redirected: html.redirected,
-          data: data
-        };
+        return decode(res, args);
       }
     };
   }
 
   function listHandler(slug, basePath) {
-    return htmlHandler(slug, PAGE_PARAMS, function(args) {
+    return htmlHandler(slug, PAGE_PARAMS, basePath, { p: '{{page?}}' }, function(args) {
       return pagePath(basePath, args);
     }, parseStoryList);
   }
 
   var handlers = {
-    'hackernews.get_item': htmlHandler('hackernews.get_item', ITEM_PARAMS, itemPath, function(html, args) {
+    'hackernews.get_item': htmlHandler('hackernews.get_item', ITEM_PARAMS, '/item', { id: '{{id}}' }, itemPath, function(html, args) {
       return parseItem(html, positiveInt(args && args.id, 0));
     }),
-    'hackernews.get_story_comments': htmlHandler('hackernews.get_story_comments', COMMENTS_PARAMS, commentsPath, parseComments),
-    'hackernews.get_user': htmlHandler('hackernews.get_user', USER_PARAMS, userPath, function(html, args) {
+    'hackernews.get_story_comments': htmlHandler('hackernews.get_story_comments', COMMENTS_PARAMS, '/item',
+      { id: '{{story_id}}', p: '{{page?}}' }, commentsPath, parseComments),
+    'hackernews.get_user': htmlHandler('hackernews.get_user', USER_PARAMS, '/user', { id: '{{username}}' }, userPath, function(html, args) {
       return parseUser(html, args && args.username);
     }),
     'hackernews.list_ask_stories': listHandler('hackernews.list_ask_stories', '/ask'),

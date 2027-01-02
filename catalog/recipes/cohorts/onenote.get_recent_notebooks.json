@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "onenote.get_recent_notebooks",
+  "origin": "https://onenote.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "include_personal": {
+        "type": "boolean",
+        "description": "Include personal notebooks in addition to business notebooks"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "onenote",
+    "action": "get_recent_notebooks"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_user",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v2/users/{{user_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "user_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "User ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "user_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+}

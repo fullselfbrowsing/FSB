@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 3,
+  "id": "stackoverflow.get_similar_questions",
+  "origin": "https://stackoverflow.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Title text to find similar questions for"
+      },
+      "tagged": {
+        "description": "Semicolon-delimited tags to filter by",
+        "type": "string"
+      },
+      "nottagged": {
+        "description": "Semicolon-delimited tags to exclude",
+        "type": "string"
+      },
+      "sort": {
+        "description": "Sort order (default: relevance)",
+        "type": "string",
+        "enum": [
+          "activity",
+          "creation",
+          "votes",
+          "relevance"
+        ]
+      },
+      "order": {
+        "description": "Sort direction (default: desc)",
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number (default 1)"
+      },
+      "pagesize": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page (default 30, max 100)"
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "stackoverflow",
+    "action": "get_similar_questions"
+  }
+}

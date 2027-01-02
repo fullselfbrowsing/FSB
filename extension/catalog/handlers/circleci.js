@@ -255,7 +255,9 @@
       && !looksLikeCircleciError(data)
       && (Object.prototype.hasOwnProperty.call(data, 'id')
         || Object.prototype.hasOwnProperty.call(data, 'login')
-        || Object.prototype.hasOwnProperty.call(data, 'slug'));
+        || Object.prototype.hasOwnProperty.call(data, 'slug')
+        || (slug === 'circleci.get_job' && typeof data.number === 'number'
+          && data.project && typeof data.project.slug === 'string'));
     if (!ok) {
       return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
         slug: slug,
@@ -297,6 +299,15 @@
     return result;
   }
 
+  function filterPipelinePage(data, branch) {
+    return {
+      ...data,
+      items: data.items.filter(function (item) {
+        return !!item && typeof item === 'object' && !!item.vcs && item.vcs.branch === branch;
+      })
+    };
+  }
+
   function guardedWrite(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
@@ -330,16 +341,23 @@
       origin: CIRCLECI_ORIGIN,
       sideEffectClass: 'read',
       params: LIST_PIPELINES_PARAMS,
+      filterPageByBranch: filterPipelinePage,
       async handle(args, ctx) {
         var a = args || {};
         var project = encodePathPreservingSlash(a.project_slug);
-        var url = CIRCLECI_API_BASE + '/project/' + project + '/pipeline' + buildQuery([
-          ['branch', a.branch],
-          ['mine', a.mine],
-          ['page-token', a.page_token]
-        ]);
+        var base = CIRCLECI_API_BASE + '/project/' + project + '/pipeline';
+        // "My pipelines" is a separate route that documents only page-token, so
+        // a branch given with mine is applied to the returned page instead.
+        var mine = a.mine === true;
+        var url = mine
+          ? base + '/mine' + buildQuery([['page-token', a.page_token]])
+          : base + buildQuery([['branch', a.branch], ['page-token', a.page_token]]);
         var res = await ctx.executeBoundSpec(buildGetSpec(url), ctx.tabId);
-        return guardItems(res, 'circleci.list_pipelines');
+        var out = guardItems(res, 'circleci.list_pipelines');
+        if (!mine || typeof a.branch !== 'string' || a.branch === '' || !out || out.success !== true) {
+          return out;
+        }
+        return Object.assign({}, out, { data: filterPipelinePage(out.data, a.branch) });
       }
     },
 

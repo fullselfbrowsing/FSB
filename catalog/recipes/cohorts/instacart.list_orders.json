@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 3,
+  "id": "instacart.list_orders",
+  "origin": "https://www.instacart.com",
+  "endpoint": "/graphql",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "first": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Number of orders to return",
+        "default": 10
+      },
+      "after": {
+        "type": "string",
+        "description": "Pagination cursor from a previous response"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "operationName": "OrderDeliveriesConnection",
+      "variables": "{{variables}}",
+      "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3a607c6dd2f24ed259549a32fb83378178ad88625db1a25b8377e7ab14fdfcd1\"}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "x-client-identifier": "web"
+    }
+  },
+  "responseDecoder": "storefront-get",
+  "emptyAsMissing": [
+    "after"
+  ]
+}

@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.act
 
+import android.graphics.Rect
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
@@ -36,6 +37,7 @@ class ActionReviewTest {
                 pressedAt.add(x to y)
                 under
             },
+            targetLookup = { OverlayBadge.Target(Rect(), editable = false) },
         )
 
         fun seed() = repeat(5) { index ->

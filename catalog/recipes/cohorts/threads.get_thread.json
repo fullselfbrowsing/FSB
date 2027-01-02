@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "threads.get_thread",
+  "origin": "https://www.threads.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "thread_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Thread ID to retrieve"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "thread_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "threads",
+    "action": "get_thread"
+  }
+}

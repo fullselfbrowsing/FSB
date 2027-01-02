@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_milestones",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListMilestones",
+        "query": "query ListMilestones($id: String!) { project(id: $id) { projectMilestones { nodes { id name description targetDate sortOrder } } } }"
+      }
+    ]
+  }
+}

@@ -13,6 +13,10 @@
  * browser's speech recognition. Nothing is sent while nobody speaks.
  * What the words mean is the worker's business (utils/voice-session.js).
  *
+ * In Chrome it can listen to one voice (voice-lock.js, handed in): whoever starts
+ * the talk, or the user's own, which it learns here too (voice-learner.js). What
+ * another voice says is then not written down, and the bar does not move for it.
+ *
  * A voice is told from a noise by its pitch. Breath, keys and fans have none,
  * however loud they are, and neither has a whisper, which is not heard.
  *
@@ -21,20 +25,32 @@
  * it. The key comes with the start message and stays in memory for that
  * session. The free trial's key is its trial ID.
  *
- *   from the worker: start { id, mode, engine, languages }, finish { id }, cancel { id }, still { id }
+ *   from the worker: start { id, mode, engine, languages, lock }, finish { id }, cancel { id }, still { id },
+ *                    and with a lock { to, print }, print being the user's saved voice or null:
+ *                    lock { id, to, print }    whom the user wants heard now
+ *                    everyone { id }           everybody is heard until this session ends
+ *                    sorted { id, n, ignored } what sentence n came to
+ *                    working { id, on }        whether a task works, or is about to
+ *                    learn { id }              hears the user read, to save their voice; cancel ends it
  *   to the worker, each with the session's id:
  *     asking                        the microphone's owner asks the user first (macOS, in Safari)
  *     open                          the microphone is on
  *     failed { why, state }         it could not be opened
- *     speech { on, n }              the user began sentence n, or stopped speaking
+ *     speech { on, n, unknown }     the user began sentence n, or stopped speaking; unknown: it is not known to be the
+ *                                   voice that is to be heard, so nothing shows of it. It comes again when that changes
  *     words { n, text, count }      sentence n so far, as two transcripts agree
- *     final { n, text, failed, sound }   sentence n, finished; sound: its numbers, for the log
+ *     final { n, text, failed, sound, stopOnly }   sentence n, finished; sound: its numbers, for the log;
+ *                                   stopOnly: too short to tell whose it is, so it can stop a task and nothing else
+ *     unlocked { off }              the lock could not tell whose a sentence was; off: it does not try again
  *     noise { count, ms, ... }      what was heard since the last message and was no speech
  *     refused { service, model, reason }   the key or the model is no good; from the free
  *                                   trial also { trial, resetsAt }: its server's own reason
  *     idle                          nobody has spoken for five minutes
  *     here                          the answer to still
  *     closed { why, reason }        the microphone is off
+ *     learning { ms, of }           so much of the user's voice is learnt
+ *     learnt { print }              all of it: the voice to save
+ *     unlearnt { why, state }       nothing came of it: 'mixed', 'broken', or why the microphone was not there
  *
  *   final and closed also carry used { service, model, input, output, usd }: what
  *   the clips sent since the last one used, where the replies said so.
@@ -64,6 +80,10 @@
     silenceMs: 8000,         // dictation ends by itself
     dictationMs: 300000,
     idleMs: 300000,          // continuous mode asks whether to go on
+    shutEveryMs: 500,        // so often it is asked whether whoever speaks may still be heard
+    sortedMs: 10000,         // a sentence the worker says nothing about counts as sorted after this
+    toldMs: 250,             // how much of a voice is learnt is told when it grew by this much,
+    stillMs: 5000,           // or after this long, so that the worker does not sleep meanwhile
     failures: 3
   });
 
@@ -151,6 +171,15 @@
     return out;
   }
 
+  // What of a sound is in `ranges`, as [from, to) in samples, or all of it without any.
+  function only(samples, ranges) {
+    if (!ranges) return samples;
+    return join(ranges.map(([from, to]) => samples.subarray(from, to)));
+  }
+  const lengthOf = (ranges) => (ranges || []).reduce((sum, [from, to]) => sum + to - from, 0);
+  // What of `ranges`, or of all `length` samples without any, comes after the first `from` samples.
+  const past = (ranges, from, length) => (ranges || [[0, length]]).map(([a, b]) => [Math.max(a, from), b]).filter(([a, b]) => b > a);
+
   const hundredths = (value) => Math.round(value * 100) / 100;
   const PASSING = ['timeout', 'network', 'unavailable'];
 
@@ -163,10 +192,18 @@
    *   recognize(on)            the browser's recognition: { stop(), abort() }, or null without one
    *   transcribe(request)      FsbVoiceTranscribe.transcribe
    *   setTimer, clearTimer
+   *   lock                     what listening to one voice needs, or nothing where that is not offered:
+   *                            { createEar, drops, piece, createLearner, savedMs, speaker(), clock() }.
+   *                            speaker() makes the speaker model: { warm(), ask(piece, done), close() }
    */
   function createHost(deps) {
     let session = null;
+    let lesson = null;       // the user reads aloud, and their voice is learnt
 
+    const later = (ms, then) => {
+      const id = deps.setTimer(then, ms);
+      return () => deps.clearTimer(id);
+    };
     const say = (s, type, detail) => { if (s === session) deps.send(Object.assign({ type, id: s.id }, detail)); };
 
     function release(s) {
@@ -176,6 +213,65 @@
       if (s.recognition) { s.recognition.abort(); s.recognition = null; }
       if (s.sentence && s.sentence.call) s.sentence.call.abort();
       s.sentence = null;
+      if (s.ear) { s.ear.close(); s.ear = null; }
+      if (s.speaker) { s.speaker.close(); s.speaker = null; }
+    }
+
+    // --- Listening to one voice ---
+
+    /** Whom the user wants heard: `lock` is { to, print }, or nothing for everybody. */
+    function heed(s, lock) {
+      s.to = lock && (lock.to === 'me' || lock.to === 'starter') ? lock.to : 'everyone';
+      // With nothing here to tell voices apart, the user's own is not heard either, before everybody is.
+      if (s.to === 'me' && (!deps.lock || s.engine.engine === 'browser')) { fail(s, 'failed'); return; }
+      if (!deps.lock) return;
+      const print = s.to === 'me' && lock.print && lock.print.length ? Float32Array.from(lock.print) : null;
+      s.saved = print ? { print, ms: deps.lock.savedMs, saved: true } : null;
+      if (s.to === 'everyone' || s.engine.engine === 'browser') return;
+      if (!s.speaker) s.speaker = deps.lock.speaker();
+      if (!s.ear) s.ear = createEar(s);
+      s.speaker.warm();
+    }
+
+    const createEar = (s) => deps.lock.createEar({
+      whom: () => s.to,
+      saved: () => s.saved,
+      ask: (piece, done) => s.speaker.ask(piece, done),
+      later,
+      // The command before a "stop" may still be on its way to being a task.
+      working: () => s.working || Array.from(s.unsorted.values()).some((at) => deps.lock.clock() - at < LIMITS.sortedMs),
+      clock: deps.lock.clock,
+      tailMs: LIMITS.tailMs,
+      show: {
+        unknown(on) {
+          s.unknown = on;
+          if (s.sentence) tellSpeech(s);
+        },
+        failed: () => say(s, 'unlocked', { off: s.to !== 'me' && !s.ear.opens() })
+      }
+    });
+
+    const tellSpeech = (s) => say(s, 'speech', Object.assign({ on: true, n: s.sentence.n }, s.unknown ? { unknown: true } : {}));
+
+    /** What sentence n came to, once it is known. */
+    function sorted(s, n, ignored) {
+      s.unsorted.delete(n);
+      if (s.ear) s.ear.sorted(n, ignored);
+    }
+
+    // Tells the worker of a finished sentence. One without a word came to nothing, and
+    // dictation takes every other. What the rest came to only the worker can say.
+    function sayFinal(s, detail) {
+      const { n, text, failed } = detail;
+      say(s, 'final', Object.assign(detail, takeUsed(s)));
+      if (!s.ear) return;
+      if (s.mode !== 'continuous' || (!text && !failed)) sorted(s, n, !text);
+      else s.unsorted.set(n, deps.lock.clock());
+    }
+
+    /** For `ms` nobody spoke whom the user wants heard. The next sentence may have begun before that was known. */
+    function quiet(s, ms) {
+      if (s.sentence) s.sentence.quietMs += ms; else s.quietMs += ms;
     }
 
     function clearTimer(s) {
@@ -221,19 +317,32 @@
     function begin(s) {
       reportNoise(s);
       s.sound = silence();
+      s.count += 1;
+      const frames = s.before.slice();
+      // After a sentence that somebody else talked over, more is held than what comes before a voice, and that is voice too.
+      const ear = s.ear ? s.ear.begin(s.count, frames, Math.min(frames.length * FRAME_MS, LIMITS.prerollMs)) : null;
       s.sentence = {
-        n: (s.count += 1), pieces: [], heard: '', frames: s.before.slice(), fresh: s.onset, silentMs: 0,
+        n: s.count, pieces: [], heard: '', frames, fresh: s.onset, silentMs: 0,
+        // With a lock: how much of the piece being spoken was in its last transcript, in samples; whether something of it
+        // was heard; whether of a part of it nobody can say whose it was, which drops all of it: what is left could say
+        // something else, without a "but don't send it" at its end; and what the lock made of it, for the log.
+        ear, sent: 0, known: false, unsure: false, heed: '', quietMs: s.quietMs,
+        // Whether it was written down to its very end; and the same of the sentence before, where this one begins with the
+        // last `shared` samples of that (see endUnder).
+        end: { written: false }, follows: s.shared ? s.under : null, shared: s.shared * frames[0].length,
         ms: s.onset, loudMs: s.onset, loudSinceMs: 0, pitchedMs: s.onset, voicedMs: s.onset,
         sinceMs: 0, peak: 0, agreement: T.createAgreement(), call: null
       };
       s.before = [];
+      s.spare = 0;
+      s.shared = 0;
       s.onset = 0;
-      say(s, 'speech', { on: true, n: s.count });
+      tellSpeech(s);
     }
 
-    async function request(s, frames, timeoutMs, signal) {
+    async function request(s, samples, timeoutMs, signal) {
       const reply = await deps.transcribe({
-        service: s.engine.engine, model: s.engine.model, key: s.engine.key, samples: join(frames), rate: T.SAMPLE_RATE, timeoutMs, signal
+        service: s.engine.engine, model: s.engine.model, key: s.engine.key, samples, rate: T.SAMPLE_RATE, timeoutMs, signal
       });
       if (reply.used) for (const key of Object.keys(s.used)) s.used[key] += reply.used[key] || 0;
       return reply;
@@ -260,13 +369,21 @@
     const silent = (s, reply, clip) => T.silenceReason(reply.text, Object.assign({}, clip, {
       noSpeech: reply.noSpeech, logprob: reply.logprob, language: reply.language, languages: Array.from(s.languages)
     }));
-    const soFar = (sentence) => sentence.pieces.reduce(T.join, '');
+    const soFar = (sentence) => (sentence.unsure ? '' : sentence.pieces.reduce(T.join, ''));
     const clipOf = (sentence) => ({ seconds: sentence.voicedMs / 1000, quiet: sentence.peak < 15 });
     const hasVoice = ({ pitchedMs, loudMs }) => pitchedMs >= LIMITS.minVoiceMs && pitchedMs >= loudMs * LIMITS.minVoiceShare;
     // The numbers of a sentence, for the log. No word is among them.
     const soundOf = (s, sentence) => ({
       ms: sentence.ms, loudMs: sentence.loudMs, pitchedMs: sentence.pitchedMs, peak: Math.round(sentence.peak), room: Math.round(s.room)
     });
+    const heedOf = (sentence) => (sentence.heed ? { lock: sentence.heed } : {});
+
+    // Whether there is more to write down than last time. With a lock that is more of the voice it knows, not more sound.
+    function more(sentence) {
+      if (sentence.unsure) return false;
+      if (!sentence.ear || !sentence.ear.acts()) return sentence.fresh >= LIMITS.minVoiceMs;
+      return lengthOf(sentence.ear.passed()) > sentence.sent;
+    }
 
     // The sentence so far, sent again.
     function partial(s, sentence) {
@@ -274,8 +391,9 @@
       sentence.call = call;
       sentence.sinceMs = 0;
       sentence.fresh = 0;
-      const frames = sentence.frames;
-      request(s, frames, T.PARTIAL_TIMEOUT_MS, call.signal).then((reply) => {
+      const passed = sentence.ear && sentence.ear.acts() ? sentence.ear.passed() : null;
+      sentence.sent = lengthOf(passed);
+      request(s, only(join(sentence.frames), passed), T.PARTIAL_TIMEOUT_MS, call.signal).then((reply) => {
         if (sentence.call !== call) return;   // finished, cut or closed meanwhile
         sentence.call = null;
         if (refused(s, reply) || !reply.ok) return;
@@ -289,9 +407,9 @@
       });
     }
 
-    async function settle(s, heard, frames, clip) {
-      let reply = await request(s, frames, T.FINAL_TIMEOUT_MS, s.stop.signal);
-      if (!reply.ok && PASSING.includes(reply.reason)) reply = await request(s, frames, T.FINAL_TIMEOUT_MS, s.stop.signal);
+    async function settle(s, heard, samples, clip) {
+      let reply = await request(s, samples, T.FINAL_TIMEOUT_MS, s.stop.signal);
+      if (!reply.ok && PASSING.includes(reply.reason)) reply = await request(s, samples, T.FINAL_TIMEOUT_MS, s.stop.signal);
       if (s !== session || refused(s, reply)) return null;
       s.failures = reply.ok ? 0 : s.failures + 1;
       if (!reply.ok) return { text: heard, failed: reply.reason };   // the last words heard are better than none
@@ -308,23 +426,61 @@
       if (sentence.call) sentence.call.abort();
       sentence.call = null;
       const extra = Math.max(0, Math.floor((sentence.silentMs - LIMITS.tailMs) / FRAME_MS));
-      const frames = extra && last ? sentence.frames.slice(0, -extra) : sentence.frames;
+      const samples = join(extra && last ? sentence.frames.slice(0, -extra) : sentence.frames);
       const { heard } = sentence;
       const clip = clipOf(sentence);
       const sound = soundOf(s, sentence);
       const place = sentence.pieces.push(heard) - 1;   // until its own transcript is there
       sentence.frames = [];
+      sentence.sent = 0;
       sentence.heard = '';
       sentence.agreement = T.createAgreement();
+      const over = !sentence.ear ? null : last ? sentence.ear.last(samples.length) : sentence.ear.next(samples.length, sentence.frames);
       s.tail = s.tail.then(async () => {
         if (s !== session) return;
-        const done = await settle(s, heard, frames, clip);
-        if (!done) return;
+        // A sentence that began while everybody was heard has no ear, and is lost too when the user then chose Only me.
+        const told = over || sentence.unsure ? await verdict(s, sentence, over, last) : { keep: null };
+        if (s !== session) return;
+        let done = { text: '', scores: { dropped: 'other_voice' } };
+        if (told) {
+          // If the one before was heard to its end after all, what both of them hold is not written down twice.
+          const twice = place === 0 && sentence.follows && sentence.follows.written;
+          const mine = only(samples, twice ? past(told.keep, sentence.shared, samples.length) : told.keep);
+          const voice = mine.length === samples.length ? clip : Object.assign({}, clip, { seconds: clip.seconds * mine.length / samples.length });
+          done = mine.length ? await settle(s, heard, mine, voice) : { text: '', scores: {} };
+          if (!done) return;
+        } else if (sentence.known && !sentence.unsure) done.scores = {};   // somebody else only talked on
         sentence.pieces[place] = done.text;
         if (!last) return;
-        say(s, 'final', Object.assign({ n: sentence.n, text: soFar(sentence), sound: Object.assign(sound, done.scores) }, done.failed ? { failed: done.failed } : {}, takeUsed(s)));
+        sentence.end.written = !!told && !!done.text && !done.failed && (!told.keep || told.keep[told.keep.length - 1][1] === samples.length);
+        sayFinal(s, Object.assign({ n: sentence.n, text: soFar(sentence), sound: Object.assign(sound, done.scores, heedOf(sentence)) },
+          done.failed ? { failed: done.failed } : {}, told && told.heed === 'short' ? { stopOnly: true } : {}));
         if (s.failures >= LIMITS.failures) close(s, 'failing', done.failed);
       });
+    }
+
+    /** What the lock makes of a finished part: its verdict, or null when nothing of it is to be written down. */
+    async function verdict(s, sentence, over, last) {
+      // Somebody else's sentence is silence: a video does not keep the microphone open.
+      const nobody = () => { if (last && !sentence.known) quiet(s, sentence.quietMs + sentence.ms); };
+      if (!sentence.unsure) {
+        const told = await new Promise((resolve) => { over.verdict(resolve); });
+        const dropped = deps.lock.drops(told.heed);
+        if (told.heed === 'unsure') sentence.unsure = true;
+        if (!dropped && told.heed !== 'short') sentence.known = true;
+        if (!sentence.heed || !dropped || sentence.unsure) sentence.heed = told.heed;
+        if (!dropped) {
+          nobody();
+          return told;
+        }
+      } else if (last) explain(sentence);
+      nobody();
+      return null;
+    }
+
+    // Nothing comes of all that was said because a part of it could not be judged, and the bar says so now that it is over.
+    function explain(sentence) {
+      if (sentence.unsure && sentence.heed === 'unsure') sentence.ear.dropped();
     }
 
     function end(s) {
@@ -335,12 +491,43 @@
       if (!hasVoice(sentence)) {
         if (sentence.call) sentence.call.abort();
         sentence.call = null;
+        if (sentence.ear) sentence.ear.drop();
         const sound = Object.assign(soundOf(s, sentence), { dropped: 'no_voice' });
         // What was agreed on, if anything, is still a sentence.
-        s.tail = s.tail.then(() => say(s, 'final', Object.assign({ n: sentence.n, text: soFar(sentence), sound }, takeUsed(s))));
+        s.tail = s.tail.then(() => {
+          if (s !== session) return;
+          if (sentence.ear) {
+            // A cough in front of a video does not keep the microphone open either.
+            if (!sentence.known) quiet(s, sentence.quietMs + sentence.ms);
+            explain(sentence);
+          }
+          sayFinal(s, { n: sentence.n, text: soFar(sentence), sound: Object.assign(sound, heedOf(sentence)) });
+        });
         return;
       }
       finishPiece(s, sentence, true);
+    }
+
+    /**
+     * Ends a sentence that somebody else talks over, `judged` samples into the
+     * piece at hand: up to there it is known who spoke. The user may just have
+     * begun the next one, so the last of the sound is kept for it, and what is not
+     * judged yet is that one's alone. The rest of what is kept is in both, and is
+     * cut out of this one, unless the voice it is compared with is taken back.
+     */
+    function endUnder(s, judged) {
+      const done = s.sentence;
+      const { frames } = done;
+      const length = frames[0].length;
+      const kept = frames.slice(-deps.lock.piece / length);
+      const unjudged = frames.length - Math.floor(judged / length);
+      frames.length -= unjudged;
+      done.silentMs = 0;
+      end(s);
+      s.before = s.before.concat(kept);
+      s.shared = Math.max(0, kept.length - unjudged);
+      s.under = done.end;
+      s.spare = Math.max(0, s.before.length - LIMITS.prerollMs / FRAME_MS);
     }
 
     // --- Listening ---
@@ -354,7 +541,11 @@
       const sentence = s.sentence;
       if (!sentence) {
         s.before.push(frame);
-        if (s.before.length > LIMITS.prerollMs / FRAME_MS) s.before.shift();
+        while (s.before.length > LIMITS.prerollMs / FRAME_MS + s.spare) {
+          s.before.shift();
+          s.shared = Math.max(0, s.shared - 1);
+        }
+        s.spare = Math.max(0, s.spare - 1);
         s.onset = pitched ? s.onset + FRAME_MS : Math.max(0, s.onset - FRAME_MS);
         s.quietMs += FRAME_MS;
         countNoise(s, heard);
@@ -381,10 +572,26 @@
         sentence.silentMs += FRAME_MS;   // a breath after the last word is silence too
       }
       sentence.frames.push(frame);
+      const { ear } = sentence;
+      if (ear) ear.grown(sentence.silentMs);
+      if (s.ear && sentence.ms % LIMITS.shutEveryMs === 0 && s.ear.shuts(ear)) {
+        sentence.unsure = true;
+        sentence.known = true;   // it was heard until now, so it was no silence
+        end(s);
+        return;
+      }
       const endMs = sentence.heard && T.endsSentence(sentence.heard) ? LIMITS.endAfterStopMs : LIMITS.endMs;
       if (sentence.silentMs >= endMs) { end(s); return; }
-      if (sentence.frames.length * FRAME_MS >= LIMITS.cutMs) { finishPiece(s, sentence, false); sentence.sinceMs = 0; return; }
-      if (!sentence.call && sentence.sinceMs >= LIMITS.partialEveryMs && sentence.fresh >= LIMITS.minVoiceMs && hasVoice(sentence)) partial(s, sentence);
+      // A video that never pauses would hold the user's command back.
+      if (ear && ear.over()) { endUnder(s, ear.judgedTo()); return; }
+      if (sentence.frames.length * FRAME_MS >= LIMITS.cutMs) {
+        // All of a sentence that is lost is dropped at its end, and that of a video has none.
+        if (ear && (ear.nobody() || (sentence.unsure && sentence.ms >= LIMITS.idleMs))) { endUnder(s, ear.judgedTo()); return; }
+        finishPiece(s, sentence, false);
+        sentence.sinceMs = 0;
+        return;
+      }
+      if (!sentence.call && sentence.sinceMs >= LIMITS.partialEveryMs && more(sentence) && hasVoice(sentence)) partial(s, sentence);
       if (s.mode !== 'continuous' && s.openMs >= LIMITS.dictationMs) finish(s, 'limit');
     }
 
@@ -445,13 +652,21 @@
 
     async function start(message) {
       if (session) { const old = session; session = null; release(old); }
+      if (lesson) unlearn('ended');
       const s = session = {
         id: message.id, mode: message.mode, engine: message.engine, languages: new Set(message.languages),
         detector: createDetector(), mic: null, recognition: null, stop: new AbortController(), timer: null, closing: false, why: '',
         before: [], onset: 0, count: 0, sentence: null, tail: Promise.resolve(), failures: 0, openMs: 0, quietMs: 0,
-        room: 0, sound: silence(), noise: silence(), gapMs: 0, used: nothingUsed()
+        room: 0, sound: silence(), noise: silence(), gapMs: 0, used: nothingUsed(),
+        ear: null, speaker: null, to: 'everyone', saved: null, working: false, unsorted: new Map(), unknown: false,
+        // Of `before`: how many frames it may hold beyond the usual, and how many of its first are also in the sentence
+        // before, whose end is `under`.
+        spare: 0, shared: 0, under: null
       };
       try {
+        // Before anything is waited for, so that a newer choice, which may come any moment, is not undone. The speaker
+        // model loads while the microphone opens.
+        heed(s, message.lock);
         // Nothing here can show Chrome's prompt, so a missing grant is the worker's to get.
         // A microphone outside the browser asks by itself as it opens, however long the user takes.
         const state = await deps.permission();
@@ -468,17 +683,79 @@
       }
     }
 
+    // --- Learning the user's voice ---
+
+    function unlearn(why, detail) {
+      const l = lesson;
+      if (!l) return;
+      lesson = null;
+      if (l.cancelStill) l.cancelStill();
+      if (l.mic) l.mic.close();
+      if (l.learner) l.learner.close();
+      if (l.speaker) l.speaker.close();
+      if (why) deps.send(Object.assign({ type: 'unlearnt', id: l.id, why }, detail));
+    }
+
+    async function learn(message) {
+      if (session) { const old = session; session = null; release(old); }
+      unlearn('ended');
+      const l = lesson = { id: message.id, mic: null, learner: null, speaker: null, ms: 0, told: 0, cancelStill: null };
+      if (!deps.lock) { unlearn('broken'); return; }
+      // The worker sleeps when nothing is said to it for half a minute.
+      const tell = () => {
+        if (l !== lesson) return;
+        if (l.cancelStill) l.cancelStill();
+        l.told = l.ms;
+        deps.send({ type: 'learning', id: l.id, ms: l.ms, of: deps.lock.savedMs });
+        l.cancelStill = later(LIMITS.stillMs, tell);
+      };
+      try {
+        const state = await deps.permission();
+        if (l !== lesson) return;
+        if (state !== 'granted') { unlearn('denied', { state }); return; }
+        l.speaker = deps.lock.speaker();
+        l.speaker.warm();
+        const mic = await deps.openMic((frame) => { if (l === lesson && l.learner) l.learner.frame(frame); }, () => { if (l === lesson) unlearn('mic_lost'); });
+        if (l !== lesson) { mic.close(); return; }
+        l.mic = mic;
+        tell();
+        l.learner = deps.lock.createLearner({
+          detector: createDetector(), ear: LIMITS, ask: l.speaker.ask, later,
+          show: {
+            learnt(ms) {
+              l.ms = ms;
+              if (ms - l.told >= LIMITS.toldMs || (ms >= deps.lock.savedMs && l.told < ms)) tell();
+            },
+            done(print) {
+              if (l !== lesson) return;
+              if (print) deps.send({ type: 'learnt', id: l.id, print: Array.from(print) });
+              unlearn(print ? '' : 'mixed');
+            },
+            broken: () => unlearn('broken')
+          }
+        });
+      } catch (error) {
+        if (l === lesson) unlearn(WHY[error && error.name] || 'failed');
+      }
+    }
+
     function handle(message) {
       if (!message || typeof message !== 'object') return;
       if (message.type === 'start') { start(message); return; }
+      if (message.type === 'learn') { learn(message); return; }
+      if (lesson && lesson.id === message.id) { if (message.type === 'cancel') unlearn(''); return; }
       const mine = session && session.id === message.id ? session : null;
       if (message.type === 'still') { deps.send({ type: mine ? 'here' : 'closed', id: message.id, ...(mine ? {} : { why: 'gone' }) }); return; }
       if (!mine) return;
       if (message.type === 'finish') finish(mine, 'done');
       else if (message.type === 'cancel') { release(mine); session = null; }
+      else if (message.type === 'lock') heed(mine, message);
+      else if (message.type === 'everyone') { if (mine.ear) mine.ear.open(); }
+      else if (message.type === 'sorted') sorted(mine, message.n, message.ignored === true);
+      else if (message.type === 'working') mine.working = message.on === true;
     }
 
-    return { handle, busy: () => !!session };
+    return { handle, busy: () => !!(session || lesson) };
   }
 
   // ---------------------------------------------------------------------------
@@ -543,6 +820,15 @@
     try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch (_error) { return 'granted'; }   // the call itself will tell
   }
 
+  /** What tells voices apart in this page, or null. Safari's worker and the website's assistant load none of it. */
+  function lockOf({ FsbVoiceLock: Lock, FsbVoiceLearner: Learner, FsbVoiceSpeaker: Speaker }) {
+    return Lock && Learner && Speaker ? {
+      createEar: Lock.createEar, drops: Lock.drops, piece: Lock.LIMITS.piece,
+      createLearner: Learner.createLearner, savedMs: Learner.LIMITS.savedMs,
+      speaker: () => Speaker.createSpeaker(), clock: () => performance.now()
+    } : null;
+  }
+
   /** Answers the worker's port, and opens one of its own when that has gone. */
   function install(runtime) {
     let port = null;
@@ -566,6 +852,7 @@
     host = createHost({
       send, permission, openMic, recognize,
       transcribe: T.transcribe,
+      lock: lockOf(root),
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: (id) => clearTimeout(id)
     });
@@ -629,7 +916,7 @@
     return { link, busy: host.busy };
   }
 
-  const api = Object.freeze({ PORT, FRAME_MS, LIMITS, createDetector, createHost, install, inWorker });
+  const api = Object.freeze({ PORT, FRAME_MS, LIMITS, createDetector, createHost, lockOf, install, inWorker });
   root.FsbVoiceHost = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   // Only the offscreen document answers a runtime port. Safari's worker loads

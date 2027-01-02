@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "snowflake.list_folders",
+  "origin": "https://app.snowflake.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum entities to return"
+      },
+      "cursor": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "snowflake",
+    "action": "list_folders"
+  }
+}

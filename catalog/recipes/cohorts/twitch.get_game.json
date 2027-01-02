@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "twitch.get_game",
+  "origin": "https://www.twitch.tv",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "description": "Game or category name"
+      },
+      "id": {
+        "type": "string",
+        "description": "Game or category ID"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "twitch",
+    "action": "get_game"
+  }
+}

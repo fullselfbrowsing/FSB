@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.get_sql_instance",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "instance_name": {
+        "type": "string"
+      },
+      "project_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "instance_name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "get_sql_instance"
+  }
+}

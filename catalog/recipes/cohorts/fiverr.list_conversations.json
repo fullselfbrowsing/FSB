@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "fiverr.list_conversations",
+  "origin": "https://www.fiverr.com",
+  "endpoint": "/inbox/contacts",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "responseDecoder": "storefront-get"
+}

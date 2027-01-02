@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.voice
 
+import kotlin.math.roundToInt
+
 /** What works on the phone now, or worked last, as the session needs to know it to sort a sentence. */
 internal data class Working(
     val running: Boolean,
@@ -50,6 +52,9 @@ internal fun interface Later {
  * or a change, so nothing said to FSB is lost. A sentence of nothing but "okay" or "thank you" is not even sorted, unless
  * FSB has just asked something.
  *
+ * A sentence that may be somebody else's ([Heard.Final.stopOnly]) can stop the task at work, since anybody may, and does
+ * nothing else.
+ *
  * What the microphone took for speech, and what became of it, goes to [log] as numbers and verdicts. The words never do,
  * and they are kept nowhere once their sentence is over.
  *
@@ -65,6 +70,8 @@ internal class VoiceSession(
     private val log: (String) -> Unit = {},
     /** The user began or stopped speaking. */
     private val hearing: (Boolean) -> Unit = {},
+    /** What a sentence came to. [ignored]: it was not meant for FSB, or no word of it was written down. */
+    private val settled: (sentence: Heard.Final, ignored: Boolean) -> Unit = { _, _ -> },
     /** The session ended by itself, and why: [BYE], [IDLE], or what [Heard.Closed] says. */
     private val ended: (why: String, reason: String?) -> Unit,
 ) {
@@ -73,6 +80,8 @@ internal class VoiceSession(
     private class Early(val n: Int, var text: String, var given: Int, val on: Boolean)
 
     private var speaking: Speaking? = null
+    /** The last sentence that waits to be sorted. Its words show until it is, whatever is heard meanwhile. */
+    private var waiting: Speaking? = null
     private var early: Early? = null
     private val sorting = Turns()
     private var unsorted = 0
@@ -84,6 +93,9 @@ internal class VoiceSession(
     private val open = mutableSetOf<Pending>()
 
     val active: Boolean get() = !over
+
+    /** What a sentence means is being asked, so a task may be about to begin or to change. */
+    val sortingNow: Boolean get() = unsorted > 0
 
     fun heard(message: Heard) {
         if (over) return
@@ -163,14 +175,16 @@ internal class VoiceSession(
         val mine = early?.takeIf { it.n == message.n }
         if (mine != null) early = null
         val words = message.text.ifEmpty { if (message.failed != null) last else "" }.trim()
-        work.said(words)
+        if (!message.stopOnly && words.isNotEmpty()) waiting = Speaking(message.n, words, 0)
+        work.said((waiting ?: speaking)?.text.orEmpty())
         if (words.isEmpty() && mine == null) return record(message, "ignore", "rule") // a noise
         unsorted += 1
         sorting.add { done ->
             settle(message, words, mine) {
                 unsorted -= 1
+                if (waiting?.n == message.n) waiting = null
                 if (!over) {
-                    work.said(speaking?.text.orEmpty())
+                    work.said((speaking ?: waiting)?.text.orEmpty())
                     beginEarly() // the next one may have begun meanwhile
                 }
                 done()
@@ -182,7 +196,7 @@ internal class VoiceSession(
         val on = mine?.on == true // the task began on the first words
         val working = !on && work.now().running
         val from = clock()
-        sort(words, working) { sorted, by ->
+        fun became(sorted: Sorted, by: String) {
             val gone = message.n <= cut // the user pressed Stop meanwhile
             record(message, if (gone) "cut" else sorted.what, if (gone) "rule" else by, clock() - from)
             if (!gone) when (sorted.what) {
@@ -193,6 +207,10 @@ internal class VoiceSession(
                 else -> if (!on || !work.whole(words)) work.say(words, later = sorted.what == "next", note = sorted.note)
             }
             done()
+        }
+        if (message.stopOnly && !working) return became(Sorted("ignore"), "rule")
+        sort(words, working) { sorted, by ->
+            became(if (message.stopOnly && sorted.what != "stop") Sorted("ignore") else sorted, by)
         }
     }
 
@@ -223,7 +241,17 @@ internal class VoiceSession(
     /** [sortedMs] is how long the sorting took, and the sound says how long the words before it did. */
     private fun record(message: Heard.Final, became: String, by: String, sortedMs: Long = 0) = with(message.sound) {
         log("sentence n=${message.n} ms=$ms loud=$loudMs pitched=$pitchedMs peak=$peak room=$room noSpeech=$noSpeech logprob=$logprob " +
-            "language=$language playing=${playing()} dropped=$dropped failed=${message.failed} written=$writtenMs sorted=$sortedMs became=$became by=$by")
+            "language=$language playing=${playing()} dropped=$dropped${verdict?.let(::told).orEmpty()} failed=${message.failed} " +
+            "written=$writtenMs sorted=$sortedMs became=$became by=$by")
+        settled(message, became == "ignore")
+    }
+
+    /** What the voice lock made of a sentence, in numbers. */
+    private fun told(verdict: Verdict): String {
+        val score = verdict.score?.let { (it * 100).roundToInt() / 100.0 }
+        val kept = verdict.keep?.let { keep -> " kept=" + keep.sumOf { it.last - it.first + 1 } / (SAMPLE_RATE / 1000) }.orEmpty()
+        val known = verdict.knownMs?.let { " known=$it" }.orEmpty()
+        return " lock=${verdict.heed.code} score=$score$known$kept"
     }
 
     internal data class Sorted(val what: String, val note: String = "")

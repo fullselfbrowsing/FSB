@@ -8,7 +8,7 @@
     "see all my shared objects in snowflake",
     "list data shares in snowflake"
   ],
-  "description": "List data shares in the Snowflake account. Shows both inbound (shared with you) and outbound (shared by you) data shares.",
+  "description": "List the data shares that the active Snowflake role can see, both inbound (shared with you) and outbound (shared by you). A role without the IMPORT SHARE privilege gets an empty list, and roles other than ACCOUNTADMIN see only the outbound shares they own.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

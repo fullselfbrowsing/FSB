@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "claude.get_current_user",
+  "origin": "https://claude.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "claude",
+    "action": "get_current_user"
+  }
+}

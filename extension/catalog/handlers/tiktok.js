@@ -94,8 +94,12 @@
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
+  function normalizeUsername(value) {
+    return String(value || '').replace(/^@+/, '').replace(/^\/+|\/+$/g, '').trim();
+  }
+
   function usernameSegment(value) {
-    return encodeURIComponent(String(value || '').replace(/^@+/, '').replace(/^\/+|\/+$/g, '').trim());
+    return encodeURIComponent(normalizeUsername(value));
   }
 
   function videoIdSegment(value) {
@@ -178,11 +182,13 @@
   function parseProfile(scope) {
     var detail = scope && scope['webapp.user-detail'];
     var info = detail && detail.userInfo;
-    if (!info || !info.user || !info.user.id) return null;
-    return {
-      user: mapUser(info.user),
-      stats: mapStats(info.stats)
-    };
+    var user = info && info.user;
+    if (!user || !['string', 'number'].includes(typeof user.id) || !user.id ||
+        (detail.statusCode != null && detail.statusCode !== 0)) return null;
+    var textFields = [user.uniqueId, user.nickname, user.signature, user.avatarLarger,
+      user.avatarMedium, user.secUid, user.bioLink && user.bioLink.link];
+    if (textFields.some(function (value) { return value != null && typeof value !== 'string'; })) return null;
+    return { user: mapUser(user), stats: mapStats(info.stats) };
   }
 
   function parseVideo(scope) {
@@ -205,8 +211,19 @@
     return { success: true, text: result.text, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
   }
 
-  function htmlHandler(slug, params, pathForArgs, parser) {
+  function htmlHandler(slug, params, pathForArgs, parser, contract) {
+    function decode(result) {
+      if (contract && result && (result.truncated || result.bodyLimitExceeded)) {
+        return fallback(slug, 'tiktok-public-html-too-large');
+      }
+      var checked = guardHtml(result, slug);
+      if (!checked || checked.success !== true) return checked;
+      var data = parser(parseUniversalScope(checked.text));
+      if (!data) return fallback(slug, 'tiktok-public-ssr-shape-mismatch');
+      return { success: true, status: checked.status, finalUrl: checked.finalUrl, redirected: checked.redirected, data: data };
+    }
     return {
+      ...(contract ? { responseContract: Object.freeze({ ...contract, decode: decode }) } : {}),
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
@@ -215,12 +232,7 @@
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') return fallback(slug, 'tiktok-execute-bound-spec-unavailable');
         var path = pathForArgs(args || {});
         if (!path) return fallback(slug, 'tiktok-invalid-args');
-        var checked = guardHtml(await ctx.executeBoundSpec(getSpec(path), ctx.tabId), slug);
-        if (!checked || checked.success !== true) return checked;
-        var scope = parseUniversalScope(checked.text);
-        var data = parser(scope);
-        if (!data) return fallback(slug, 'tiktok-public-ssr-shape-mismatch');
-        return { success: true, status: checked.status, finalUrl: checked.finalUrl, redirected: checked.redirected, data: data };
+        return decode(await ctx.executeBoundSpec(getSpec(path), ctx.tabId));
       }
     };
   }
@@ -241,7 +253,7 @@
     'tiktok.get_user_profile': htmlHandler('tiktok.get_user_profile', USERNAME_PARAMS, function (args) {
       var username = usernameSegment(args && args.username);
       return username ? '/@' + username : '';
-    }, parseProfile),
+    }, parseProfile, { kind: 'tiktok-profile-html', endpoint: '/@{{username}}', normalizeUsername: normalizeUsername }),
     'tiktok.get_video': htmlHandler('tiktok.get_video', VIDEO_PARAMS, function (args) {
       var username = usernameSegment(args && args.username);
       var videoId = videoIdSegment(args && args.video_id);

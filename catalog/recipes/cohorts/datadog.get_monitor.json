@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_monitor",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/monitor/{{monitor_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "monitor_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Monitor ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "monitor_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+}

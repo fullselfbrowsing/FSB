@@ -34,6 +34,8 @@
  *       lattice-host.js.map
  *     content/
  *       page-recorder-capture.js   // IIFE; no sourcemap (D-04 lean payload)
+ *     voice/             // the voice lock's engine, only where its model is
+ *                        // (scripts/voice-engine.cjs)
  *
  * What this config DOES NOT bundle in Phase 5:
  *   - extension/background.js (classic SW; importScripts chain is load-order
@@ -250,6 +252,7 @@ async function buildAll() {
     const { name, optional, ...buildOpts } = entry;
     await esbuild.build(buildOpts);
   }
+  console.log('[esbuild]  -', await require('./scripts/voice-engine.cjs').build());
   console.log('[esbuild] done');
 }
 

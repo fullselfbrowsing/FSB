@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 3,
+  "id": "powerpoint.list_recent",
+  "origin": "https://powerpoint.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "top": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "powerpoint",
+    "action": "list_recent"
+  }
+}

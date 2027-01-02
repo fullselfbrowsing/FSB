@@ -23,14 +23,16 @@ import kotlinx.coroutines.withContext
  * (`SettingsReplay.html`). Each choice saves when it is tapped, through `settingsWrite` and `SettingsWrites` (D-28), and
  * each page reads the stores back through their listeners, so a write by the agent's `settings` tool shows at once. The
  * design's two left-out rows stay out (D-03): neither page adds a row the HTML does not draw, except Screenshot detail
- * (D-02).
+ * (D-02) and Bypass permissions, which the owner asked for on 2026-12-27 (quick task 261228-03e).
  */
 
 /**
  * Agent and safety, in the order D-20 and the HTML give, after API and Voice mode ([VoiceSettings], Phase 14):
  * 1. Kill: Volume down x3 and its note, which names the notification's Kill only while it can show, and is in the
  *    warning colour when nothing but Overview's Kill is left (`SettingsAgentMuted.html`);
- * 2. Approvals: the Approval timeout menu and its note;
+ * 2. Approvals: Bypass permissions, whose note names what it leaves blocked, then the Approval timeout menu, which waits
+ *    for it to be off, and the timeout's note. Turning it on asks first, every time, and while it is on the note says in
+ *    the warning colour what runs unasked;
  * 3. Locked phone: Allow agent to wake phone, the Privacy screen under it, which waits for it, and the waking note
  *    (`SettingsAgentLocked.html` draws both on). Waking is drawn on only while FSB can also unlock the phone, with why
  *    not under it, and turning it on asks for the lock screen PIN, which [addPin] opens the Vault tab for (quick task
@@ -54,6 +56,7 @@ internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, ad
     // Whether FSB would wake the phone, not only what is stored, and whether its question is open.
     val waking = wakeState(phone)
     var asking by rememberSaveable { mutableStateOf(false) }
+    var askingBypass by rememberSaveable { mutableStateOf(false) }
 
     SettingsPage(status, SettingsCopy.AGENT, back, scroll) {
         VoiceSettings(open)
@@ -71,12 +74,19 @@ internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, ad
         SettingsSection {
             GroupHeading(SettingsCopy.APPROVALS)
             SettingsCard {
+                // Off at once. On only from the question below.
+                SwitchRow(SettingsCopy.BYPASS, phone.bypassPermissions, note = SettingsCopy.BYPASS_NOTE) { on ->
+                    if (on) askingBypass = true
+                    else scope.settingsWrite { SettingsWrites.phone(app) { it.copy(bypassPermissions = false) } }
+                }
+                CardDivider()
+                // With nothing to approve there is nothing to time.
                 MenuRow(SettingsCopy.APPROVAL, phone.approvalSeconds, PhoneSettings.APPROVAL_CHOICES, SettingsCopy::approvalLabel,
-                    note = { null }) { seconds ->
+                    note = { null }, enabled = !phone.bypassPermissions, waits = true) { seconds ->
                     scope.settingsWrite { SettingsWrites.phone(app) { it.copy(approvalSeconds = seconds) } }
                 }
             }
-            CardNote(SettingsCopy.APPROVAL_HINT)
+            if (phone.bypassPermissions) CardNote(SettingsCopy.BYPASS_HINT, killWarning()) else CardNote(SettingsCopy.APPROVAL_HINT)
         }
         SettingsSection {
             GroupHeading(SettingsCopy.LOCKED_PHONE)
@@ -144,14 +154,22 @@ internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, ad
             addPin()
         }
     }
+
+    if (askingBypass) {
+        ConfirmPanel(SettingsCopy.BYPASS_ASK, SettingsCopy.BYPASS_HINT, SettingsCopy.BYPASS_ON, cancel = { askingBypass = false }) {
+            askingBypass = false
+            scope.settingsWrite { SettingsWrites.phone(app) { it.copy(bypassPermissions = true) } }
+        }
+    }
 }
 
 /**
  * The muted Kill note's colour (`SettingsAgentMuted.html` and its light twin): [warningHue] in dark, and in light the
- * HTML's own `#a14f04`, not the warning hue's `#d97706`.
+ * HTML's own `#a14f04`, not the warning hue's `#d97706`. What Bypass permissions lets through is said in it too, here and
+ * on the Safeguard tab.
  */
 @Composable
-private fun killWarning(): Color = if (settingsPalette() === SettingsPalette.Dark) warningHue() else SettingsPalette.KILL_WARN_LIGHT
+internal fun killWarning(): Color = if (settingsPalette() === SettingsPalette.Dark) warningHue() else SettingsPalette.KILL_WARN_LIGHT
 
 /**
  * Session replay (D-22, `SettingsReplay.html`):

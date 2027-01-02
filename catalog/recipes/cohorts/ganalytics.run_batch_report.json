@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 3,
+  "id": "ganalytics.run_batch_report",
+  "origin": "https://analytics.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "property_id": {
+        "type": "string",
+        "description": "GA4 property ID (numeric string)"
+      },
+      "reports": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 5,
+        "description": "Array of report requests",
+        "items": {
+          "type": "object",
+          "properties": {
+            "dimensions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Dimension API names"
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Metric API names"
+            },
+            "start_date": {
+              "type": "string",
+              "description": "Start date"
+            },
+            "end_date": {
+              "type": "string",
+              "description": "End date"
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Max rows per report",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "metrics",
+            "start_date",
+            "end_date"
+          ]
+        }
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "property_id",
+      "reports"
+    ]
+  },
+  "pageRead": {
+    "namespace": "ganalytics",
+    "action": "run_batch_report"
+  }
+}

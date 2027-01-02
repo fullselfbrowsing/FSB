@@ -207,6 +207,7 @@
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
+      sessionContext: need ? (need === 'team' ? 'posthog-project' : 'posthog-organization') : undefined,
       params: params || EMPTY_PARAMS,
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
@@ -459,6 +460,8 @@
     'posthog.delete_insight': guarded('posthog.delete_insight', 'destructive', params.insightId)
   };
 
+  handlers['posthog.get_organization'].sessionContext = 'posthog-account-organization';
+
   if (global.FsbCapabilityCatalog && typeof global.FsbCapabilityCatalog.registerHandler === 'function') {
     Object.keys(handlers).forEach(function(slug) {
       global.FsbCapabilityCatalog.registerHandler(slug, {
@@ -477,6 +480,13 @@
   }
 
   global.FsbHandlerPosthog = handlers;
+  global.FsbPosthogContext = Object.freeze({
+    fromResult: function(result, kind) {
+      if (failedHttp(result)) { return ''; }
+      var context = parseBootstrap(textFromResult(result));
+      return kind === 'posthog-project' ? context.teamId : context.orgId;
+    }
+  });
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = handlers;

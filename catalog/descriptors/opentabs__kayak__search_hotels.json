@@ -6,7 +6,7 @@
     "find hotels on kayak in kayak",
     "search kayak across providers for hotels in a destination for a set of dates and number of guests in kayak"
   ],
-  "description": "Search KAYAK across providers for hotels in a destination for a set of dates and number of guests. Returns matching nightly prices from multiple agencies.",
+  "description": "Search KAYAK for hotels in a destination for given dates and guests, in one room (two adults by default). Returns the first page of hotels in KAYAK's recommended order, each with its lowest price and the provider that offers it; price_basis is KAYAK's code for what the price covers, normally one night before taxes. complete is false when some providers had not answered yet, and has_more is true when KAYAK lists more hotels.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {
@@ -43,10 +43,8 @@
   },
   "backing": "dom",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/kayak/src/tools/search-hotels.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/kayak.js",
     "signals": {
       "transportHelper": "api",
       "httpMethod": "GET",

@@ -4,6 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'extension/ui/control_panel.html'), 'utf8');
@@ -259,6 +260,24 @@ test('the switch of continuous voice mode: off by default, saved with the form, 
   assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);\s*void renderVoiceMode\(\);/);
 });
 
+test('whom voice input listens to: a row of its own, hidden until it is known to work, and no part of Save', () => {
+  const at = (id) => html.indexOf(`id="${id}"`);
+  assert.ok(at('voiceContinuousWhy') < at('voiceWho') && at('voiceWho') < at('voiceInputPermissionStatus'));
+  assert.match(html, /<div class="setting-item voice-who" id="voiceWho" hidden>/);
+  assert.match(html, /<label for="voiceListenTo" data-i18n="panel_listen_to">Listen to<\/label>/);
+  assert.ok(at('voiceInputSettings') < at('voiceWho') && at('your-voice') > html.indexOf('</section>', at('voiceWho')), 'the page Your voice is outside the card, which can be locked');
+  // The choice and the voice are kept as they are made (utils/voice-print-store.js):
+  // a Save of the form, which another panel can hold open for days, must not write them.
+  const save = optionsSource.slice(optionsSource.indexOf('function saveSettings() {'), optionsSource.indexOf('function discardChanges() {'));
+  assert.ok(save.length > 1000);
+  for (const name of ['voiceListenTo', 'voicePrint']) assert.ok(!save.includes(name), name);
+  assert.ok(!/elements\.voiceListenTo|voiceListenTo:/.test(optionsSource), 'nor does the form know the select');
+  // The store and the page's own script are there before the panel starts them.
+  const script = (src) => html.indexOf(`<script src="${src}"></script>`);
+  assert.ok(script('../utils/voice-print-store.js') > 0);
+  assert.ok(script('../utils/voice-print-store.js') < script('your-voice.js') && script('your-voice.js') < script('options.js'));
+});
+
 test('permission states expose the correct setup and recovery actions', async () => {
   const h = makeHarness('prompt');
   await h.controller.init();
@@ -322,7 +341,7 @@ test('only a saved off-to-on transition automatically opens permission setup', a
 });
 
 test('an update resets the old saved default to off once, then keeps the user\'s choice', async () => {
-  const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf("const VOICE_INPUT_DEFAULT_OFF_MARKER = 'voiceInputDefaultOffApplied';");
   const end = background.indexOf('\n}', background.indexOf('async function applyVoiceInputDefaultOff() {', start)) + 2;
   assert.ok(start !== -1 && end > start, 'applyVoiceInputDefaultOff is defined after its marker key');
@@ -374,7 +393,7 @@ test('an update resets the old saved default to off once, then keeps the user\'s
 });
 
 test('an update switches a saved browser transcription to FSB once, keeps Whisper, then keeps the user\'s choice', async () => {
-  const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf("const FSB_TRANSCRIPTION_DEFAULT_MARKER = 'fsbTranscriptionDefaultApplied';");
   const end = background.indexOf('\n}', background.indexOf('async function applyFsbTranscriptionDefault() {', start)) + 2;
   assert.ok(start !== -1 && end > start, 'applyFsbTranscriptionDefault is defined after its marker key');
@@ -432,7 +451,7 @@ test('an update switches a saved browser transcription to FSB once, keeps Whispe
 });
 
 test('an update switches a saved FSB transcription to Automatic once, and keeps a chosen browser or key', async () => {
-  const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const background = readWorkerSource();
   const start = background.indexOf("const VOICE_AUTO_DEFAULT_MARKER = 'voiceAutoDefaultApplied';");
   const end = background.indexOf('\n}', background.indexOf('async function applyVoiceAutoDefault() {', start)) + 2;
   assert.ok(start !== -1 && end > start, 'applyVoiceAutoDefault is defined after its marker key');
@@ -486,12 +505,8 @@ test('what the free trial has left shows while it does the mic\'s work, picked o
     assert.ok(start !== -1 && end > start, from);
     return optionsSource.slice(start, end);
   };
-  const DAY = 86400000;
-  // As FSB's server gives the two days: in ISO time.
-  const started = Date.now() - 6 * DAY;
-  const days = { startedAt: new Date(started).toISOString(), endsAt: new Date(started + 30 * DAY).toISOString() };
-  const active = { state: 'active', usedUsd: 0.071, limitUsd: 1, days: 30, ...days };
-  const spent = { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30, ...days };
+  const active = { state: 'active', usedUsd: 0.071, limitUsd: 1 };
+  const spent = { state: 'spent', usedUsd: 1, limitUsd: 1 };
   // What the card shows for a choice of engine and what is stored: null when the line is hidden.
   const shows = async (provider, store, platform) => {
     const line = { hidden: true, textContent: '' };
@@ -502,20 +517,19 @@ test('what the free trial has left shows while it does the mic\'s work, picked o
       document: { getElementById: (id) => (id === 'sttQuotaLine' ? line : null) },
       fsbUiSet: (node, english, subs) => { node.textContent = english.replace(/\$([A-Z]+)\$/g, (_all, name) => subs[name.toLowerCase()]); },
       fsbTrialPercent: (view) => view.leftPercent + '%',
-      fsbTrialDate: (ms) => new Date(ms).toISOString().slice(0, 10),
       FsbTrial: Trial, FsbVoiceModels: models, FsbPlatform: platform, Date, Object, Math
     });
     ctx.globalThis = ctx;
-    vm.runInContext([slice('function fsbTrialLeft(view) {'), slice('async function fsbTrialForVoice() {'), slice('async function renderSttQuota() {')].join('\n')
+    vm.runInContext([slice('async function fsbTrialForVoice() {'), slice('async function renderSttQuota() {')].join('\n')
       + '\nthis.__render = renderSttQuota;', ctx);
     await ctx.__render();
     return line.hidden ? null : line.textContent;
   };
-  const fresh = 'The mic uses your Complimentary Credits now. They start the first time you use them.';
+  const fresh = 'The mic uses your Complimentary Credits now: 100% left.';
   assert.strictEqual(await shows('fsb', { openrouterApiKey: 'k' }), fresh, 'picked: the trial, also beside a key');
   assert.strictEqual(await shows('auto', {}), fresh, 'no key of the user');
   assert.strictEqual(await shows('auto', { fsbTrialState: active }),
-    'The mic uses your Complimentary Credits now: 92% left, until ' + days.endsAt.slice(0, 10) + '.', 'rounded down, never more than is left');
+    'The mic uses your Complimentary Credits now: 92% left.', 'rounded down, never more than is left');
   assert.strictEqual(await shows('auto', { openrouterApiKey: 'k' }), null, 'a key of the user comes first');
   assert.strictEqual(await shows('auto', { openaiApiKey: 'k' }), null);
   assert.strictEqual(await shows('browser', {}), null);
@@ -524,10 +538,9 @@ test('what the free trial has left shows while it does the mic\'s work, picked o
   assert.strictEqual(await shows('fsb', { fsbTrialState: spent }), null);
   // Safari's mic feeds the trial as it feeds a key.
   assert.strictEqual(await shows('auto', {}, { caps: { micHost: 'native' } }), fresh);
-  // Both lines are in the catalogue, where the panel finds them by their English.
+  // The line is in the catalogue, where the panel finds it by its English.
   const exact = fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8');
-  assert.ok(exact.includes(JSON.stringify(fresh) + ':"panel_voice_trial_new"'));
-  assert.ok(exact.includes(JSON.stringify('The mic uses your Complimentary Credits now: $LEFT$ left, until $DATE$.') + ':"panel_voice_trial_active"'));
+  assert.ok(exact.includes(JSON.stringify('The mic uses your Complimentary Credits now: $LEFT$ left.') + ':"panel_voice_trial_active"'));
   assert.ok(!optionsSource.includes('usesHostedVoice'), 'the free hour and its minutes are gone');
   assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);/, 'the card asks which models are listed as it opens');
   // The line follows the trial and the keys as they change.

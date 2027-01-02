@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_host_totals",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/hosts/totals",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+}

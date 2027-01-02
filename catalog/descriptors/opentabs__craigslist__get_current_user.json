@@ -9,7 +9,7 @@
     "get current user in craigslist",
     "get the current user profile in craigslist"
   ],
-  "description": "Get the currently authenticated Craigslist user profile including email, user ID, and default area.",
+  "description": "Get the currently authenticated Craigslist user profile including email, user ID, and default area. Needs a signed-in accounts.craigslist.org tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

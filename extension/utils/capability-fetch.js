@@ -119,23 +119,1010 @@
   //
   // D-03 / Wall-1: this function is stringified by chrome.scripting.executeScript
   // and re-parsed in the page realm. It MUST reference ONLY Web APIs (document,
-  // fetch, JSON, URL, Object) and args[0] (spec). It captures NOTHING from this
+  // location, fetch, JSON, URL, Object) and args[0] (spec). It captures NOTHING from this
   // module: no _getChrome, no _getTaskStore, no jmespath, no sibling helper. Any
   // free identifier that is not a Web API or a spec field would throw a
   // ReferenceError against a real page (CI's stubbed executeScript never runs the
   // body, which is why a static toString() guard asserts the prohibition).
   //
   // It returns ONLY non-secret response data { ok, status, finalUrl, redirected,
-  // json, text }; it NEVER reads or returns cookies or auth material. The
+  // json, text, truncated }; it NEVER reads or returns cookies or auth material. The
   // read-only extract is NOT run here -- it runs service-worker-side (D-07).
 
   function capabilityFetchInPage(spec) {
     return (async function () {
+      var controller;
+      var timer;
+      var linearWebRead = spec && spec.schemaVersion === 3 && spec.linearWebRead === true;
+      var dashboardRead = spec && spec.dashboardRead;
+      var pinterestRead = spec && spec.pinterestRead === true;
+      var ynabRead = dashboardRead === 'ynab';
+      var retoolPage = spec && spec.schemaVersion === 3 && spec.retoolPage === true;
+      var bitbucketCodeSearch = spec && spec.bitbucketCodeSearch === true;
+      var storefrontGet = spec && spec.schemaVersion === 3 && spec.storefrontGet === true;
+      var dominosRead = spec && spec.schemaVersion === 3 && spec.dominosRead === true;
+      var documentRead = spec && spec.schemaVersion === 3 && spec.documentRead === true;
+      var fullText = spec && spec.schemaVersion === 3 && spec.fullText === true;
+      var plainTextDocument = documentRead && spec.plainTextDocument === true;
+      var airbnbRead = spec && spec.schemaVersion === 3 && spec.airbnbRead === true;
+      var pinnedRead = (documentRead && spec.followRedirects !== true) || airbnbRead;
+
+      async function readBody(response, maxBytes) {
+        var text = '';
+        var exceeded = false;
+        if (response.body) {
+          var reader = response.body.getReader();
+          var decoder = new TextDecoder();
+          var remaining = maxBytes;
+          try {
+            while (true) {
+              var chunk = await reader.read();
+              if (chunk.done) { break; }
+              if (chunk.value.byteLength > remaining) {
+                text += decoder.decode(chunk.value.subarray(0, remaining), { stream: true });
+                exceeded = true;
+                reader.cancel().catch(function () {});
+                break;
+              }
+              remaining -= chunk.value.byteLength;
+              text += decoder.decode(chunk.value, { stream: true });
+            }
+            if (!exceeded) { text += decoder.decode(); }
+          } finally {
+            reader.releaseLock();
+          }
+        } else if (response.body === undefined) {
+          // Lightweight fetch adapters may return only a text accessor.
+          var bytes = new TextEncoder().encode(await response.text());
+          exceeded = bytes.byteLength > maxBytes;
+          text = new TextDecoder().decode(bytes.subarray(0, maxBytes), { stream: exceeded });
+        }
+        return { text: text, exceeded: exceeded };
+      }
+
+      function isRedirect(response) {
+        return response.redirected === true || response.type === 'opaqueredirect'
+          || (response.status >= 300 && response.status < 400);
+      }
+
+      function dashboardUrl(value) {
+        var url = new URL(value);
+        if (url.username || url.password) { throw new Error('invalid-dashboard-url'); }
+        url.hash = '';
+        return url;
+      }
+
+      async function bitbucketFileRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+
+        function filePart(value) {
+          return typeof value === 'string' && value.length > 0 && value !== '.' && value !== '..'
+            && !/[\/\\\x00-\x1f\x7f]|%(?:2f|5c)/i.test(value);
+        }
+
+        function get(url, accept) {
+          return fetch(url, { method: 'GET', credentials: 'include', mode: 'same-origin', redirect: 'manual',
+            cache: 'no-store', signal: controller.signal, headers: { Accept: accept } });
+        }
+
+        function responseFailure(response, url) {
+          var redirected = isRedirect(response);
+          if (!redirected && response.ok && response.url === url) { return null; }
+          if (response.body) { response.body.cancel().catch(function() {}); }
+          if (redirected || (response.url === url && response.status >= 400)) {
+            var result = { success: false, status: response.status, redirected: redirected };
+            var retryAfter = response.headers.get('retry-after');
+            if (retryAfter && retryAfter.length <= 128) { result.headers = { 'retry-after': retryAfter }; }
+            return result;
+          }
+          return failure('bitbucket-file-response-url');
+        }
+
+        var origin = 'https://bitbucket.org';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('bitbucket-file-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        var args = request.args || {};
+        var path = typeof args.path === 'string' ? args.path.replace(/^\//, '').split('/') : [];
+        var ref = args.ref === undefined || args.ref === '' ? 'HEAD' : args.ref;
+        var refParts = typeof ref === 'string' ? ref.split('/') : [];
+        if (request.action !== 'get_file_content' || !filePart(args.workspace) || !filePart(args.repo_slug)
+            || !path.length || !path.every(filePart) || !refParts.length || !refParts.every(filePart)
+            || Object.keys(args).some(function(key) { return !['workspace', 'repo_slug', 'ref', 'path'].includes(key); })) {
+          return failure('invalid-bitbucket-file-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+
+        try {
+          var repo = origin + '/!api/2.0/repositories/' + encodeURIComponent(args.workspace)
+            + '/' + encodeURIComponent(args.repo_slug);
+          var sourcePath = path.map(encodeURIComponent).join('/');
+          var encodedRef = encodeURIComponent(ref);
+          if (repo.length + sourcePath.length + encodedRef.length > 16000) {
+            return failure('bitbucket-file-url-too-long', 'RECIPE_SCHEMA_INVALID');
+          }
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var maxBytes = 4 * 1024 * 1024;
+          if (refParts.length > 1) {
+            // The source route treats a slash in the ref as part of the file path.
+            var refUrl = repo + '/refs/branches/' + encodedRef;
+            var refResponse = await get(refUrl, 'application/json');
+            var refFailure = responseFailure(refResponse, refUrl);
+            if (refFailure?.status === 404) {
+              refUrl = repo + '/refs/tags/' + encodedRef;
+              refResponse = await get(refUrl, 'application/json');
+              refFailure = responseFailure(refResponse, refUrl);
+            }
+            if (refFailure) { return refFailure; }
+            var refBody = await readBody(refResponse, maxBytes);
+            if (refBody.exceeded) { return failure('bitbucket-file-ref-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+            var foundRef = JSON.parse(refBody.text);
+            var hash = foundRef?.target?.hash;
+            if (foundRef?.name !== ref || foundRef.type === 'error' || foundRef.error
+                || typeof hash !== 'string' || !/^[a-f0-9]{40}$/i.test(hash)) {
+              return failure('bitbucket-file-ref-mismatch');
+            }
+            encodedRef = hash;
+          }
+          var url = repo + '/src/' + encodedRef + '/' + sourcePath;
+          var response = await get(url, 'text/plain,*/*');
+          var failed = responseFailure(response, url);
+          if (failed) { return failed; }
+          // A folder answers at this address too, with its entries as JSON. Files come as plain text, JSON and
+          // HTML files included, or as an attachment, so these two types without one are no file.
+          if (!/^attachment(?:\s*;|\s*$)/i.test(response.headers.get('content-disposition') || '')
+              && /^(?:application\/json|text\/html)(?:\s*;|\s*$)/i.test(response.headers.get('content-type') || '')) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            return failure('bitbucket-path-not-a-file');
+          }
+          var body = await readBody(response, maxBytes);
+          if (body.exceeded) { return failure('bitbucket-file-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          var data = null;
+          try { data = JSON.parse(body.text); } catch (_err) { /* Text files remain readable. */ }
+          var textLimit = 256 * 1024;
+          return { success: true, status: response.status, finalUrl: url, redirected: false, data: data,
+            text: body.text.slice(0, textLimit), truncated: body.text.length > textLimit };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('bitbucket-file-timeout', 'RECIPE_TIMEOUT') : failure('bitbucket-file-read-failed');
+        }
+      }
+
+      async function terraformStateVersionRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+
+        function namedResource(value) {
+          return typeof value === 'string' && value.length > 0 && value.length <= 256;
+        }
+
+        async function readJson(url) {
+          var response = await fetch(url, { method: 'GET', credentials: 'include', mode: 'same-origin',
+            redirect: 'manual', cache: 'no-store', signal: controller.signal,
+            headers: { Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' } });
+          var redirected = isRedirect(response);
+          if (!response.ok || redirected || response.url !== url) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            if (redirected || (response.status >= 400 && response.url === url)) {
+              return { success: false, status: response.status, redirected: redirected,
+                headers: { 'retry-after': response.headers.get('retry-after') } };
+            }
+            return failure('terraform-state-response-url');
+          }
+          var body = await readBody(response, 4 * 1024 * 1024);
+          if (body.exceeded) { return failure('terraform-state-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          var payload = JSON.parse(body.text);
+          if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.errors
+              || payload.error || typeof payload.message === 'string') {
+            return failure('terraform-state-response-shape');
+          }
+          return { success: true, status: response.status, payload: payload };
+        }
+
+        function versionMetadata(version, workspaceId) {
+          var workspace = version?.relationships?.workspace?.data;
+          var source = version?.attributes;
+          if (version?.type !== 'state-versions' || typeof version.id !== 'string' || !/^sv-[a-z0-9]{1,64}$/i.test(version.id)
+              || workspace?.type !== 'workspaces' || workspace.id !== workspaceId
+              || !Number.isSafeInteger(source?.serial) || source.serial < 0 || !namedResource(source.status)) {
+            return null;
+          }
+          var attributes = { serial: source.serial, status: source.status };
+          ['created-at', 'terraform-version'].forEach(function(key) {
+            if (typeof source[key] === 'string') { attributes[key] = source[key]; }
+          });
+          ['intermediate', 'resources-processed'].forEach(function(key) {
+            if (typeof source[key] === 'boolean') { attributes[key] = source[key]; }
+          });
+          if (Number.isSafeInteger(source['state-version'])) { attributes['state-version'] = source['state-version']; }
+          return { id: version.id, type: version.type, attributes: attributes,
+            relationships: { workspace: { data: { id: workspaceId, type: 'workspaces' } } } };
+        }
+
+        var origin = 'https://app.terraform.io';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('terraform-state-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        var args = request.args || {};
+        var workspaceId = args.workspace_id;
+        var page = args.page ?? 1;
+        var pageSize = args.page_size ?? 20;
+        if (request.action !== 'list_state_versions' || typeof workspaceId !== 'string' || !/^ws-[a-z0-9]{1,64}$/i.test(workspaceId)
+            || !Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100
+            || Object.keys(args).some(function(key) { return !['workspace_id', 'page', 'page_size'].includes(key); })) {
+          return failure('invalid-terraform-state-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+
+        try {
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var workspace = await readJson(origin + '/api/v2/workspaces/' + workspaceId);
+          if (workspace.success !== true) { return workspace; }
+          var item = workspace.payload.data;
+          var organization = item?.relationships?.organization?.data;
+          if (item?.id !== workspaceId || item.type !== 'workspaces' || !namedResource(item.attributes?.name)
+              || organization?.type !== 'organizations' || !namedResource(organization.id)) {
+            return failure('terraform-state-workspace-mismatch');
+          }
+          var url = new URL('/api/v2/state-versions', origin);
+          url.searchParams.set('filter[workspace][name]', item.attributes.name);
+          url.searchParams.set('filter[organization][name]', organization.id);
+          url.searchParams.set('page[number]', String(page));
+          url.searchParams.set('page[size]', String(pageSize));
+          var result = await readJson(url.href);
+          if (result.success !== true) { return result; }
+          var rows = result.payload.data;
+          var pagination = result.payload.meta?.pagination;
+          if (!Array.isArray(rows) || rows.length > pageSize
+              || pagination?.['current-page'] !== page || pagination['page-size'] !== pageSize) {
+            return failure('terraform-state-page-mismatch');
+          }
+          var versions = rows.map(function(row) { return versionMetadata(row, workspaceId); });
+          if (versions.includes(null)) { return failure('terraform-state-version-scope-mismatch'); }
+          var pageMetadata = { 'current-page': page, 'page-size': pageSize };
+          ['next-page', 'prev-page', 'total-pages', 'total-count'].forEach(function(key) {
+            if (pagination[key] === null || (Number.isSafeInteger(pagination[key]) && pagination[key] >= 0)) {
+              pageMetadata[key] = pagination[key];
+            }
+          });
+          return { success: true, status: result.status, data: { data: versions, meta: { pagination: pageMetadata } } };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('terraform-state-timeout', 'RECIPE_TIMEOUT') : failure('terraform-state-read-failed');
+        }
+      }
+
+      async function stackExchangeSearchRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+
+        function tagList(value) {
+          return (value || '').split(';').map(function(tag) { return tag.trim().toLowerCase(); }).filter(Boolean);
+        }
+
+        function numberOrZero(value) {
+          return Number.isSafeInteger(value) ? value : 0;
+        }
+
+        function stringOrEmpty(value) {
+          return typeof value === 'string' ? value : '';
+        }
+
+        function dateOrEmpty(value) {
+          return Number.isSafeInteger(value) && value > 0 && value <= 8640000000000 ? new Date(value * 1000).toISOString() : '';
+        }
+
+        // Stack Exchange HTML-encodes its plain-text fields once. The body is HTML and stays as it is.
+        function plainText(value) {
+          var named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+          return stringOrEmpty(value).replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, function(match, decimal, hex, name) {
+            if (name) { return Object.hasOwn(named, name) ? named[name] : match; }
+            var code = decimal ? parseInt(decimal, 10) : parseInt(hex, 16);
+            return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+          });
+        }
+
+        function question(row) {
+          if (!Number.isSafeInteger(row?.question_id) || row.question_id < 1 || !stringOrEmpty(row.title)
+              || typeof row.body !== 'string' || !Array.isArray(row.tags)
+              || row.tags.some(function(tag) { return typeof tag !== 'string'; }) || typeof row.link !== 'string') {
+            return null;
+          }
+          var link;
+          try { link = new URL(row.link); } catch (_err) { return null; }
+          var path = /^\/questions\/(\d+)(?:\/[^/]+)?\/?$/.exec(link.pathname);
+          if (link.origin !== 'https://stackoverflow.com' || link.username || link.password || link.search || link.hash
+              || !path || path[1] !== String(row.question_id)) { return null; }
+          return {
+            question_id: row.question_id, title: plainText(row.title), body: row.body, tags: row.tags,
+            score: numberOrZero(row.score), answer_count: numberOrZero(row.answer_count),
+            view_count: numberOrZero(row.view_count), is_answered: row.is_answered === true,
+            accepted_answer_id: numberOrZero(row.accepted_answer_id),
+            creation_date: dateOrEmpty(row.creation_date), last_activity_date: dateOrEmpty(row.last_activity_date),
+            link: link.href, owner_display_name: plainText(row.owner?.display_name),
+            owner_reputation: numberOrZero(row.owner?.reputation), owner_user_id: numberOrZero(row.owner?.user_id),
+            bounty_amount: numberOrZero(row.bounty_amount), closed_reason: plainText(row.closed_reason)
+          };
+        }
+
+        var origin = 'https://stackoverflow.com';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('stackexchange-search-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        var args = request.args || {};
+        var similar = request.action === 'get_similar_questions';
+        var textKey = similar ? 'title' : 'q';
+        var text = stringOrEmpty(args[textKey]).trim();
+        var page = args.page ?? 1;
+        var pageSize = args.pagesize ?? 30;
+        var sort = args.sort ?? (similar || text ? 'relevance' : 'activity');
+        var order = args.order ?? 'desc';
+        var keys = [textKey, 'tagged', 'nottagged', 'sort', 'order', 'page', 'pagesize'];
+        if (!similar) { keys.push('accepted', 'answers'); }
+        if ((!similar && request.action !== 'search_questions') || (similar && !text)
+            || Object.keys(args).some(function(key) { return !keys.includes(key); })
+            || [textKey, 'tagged', 'nottagged'].some(function(key) { return args[key] !== undefined && typeof args[key] !== 'string'; })
+            || !['activity', 'creation', 'votes', 'relevance'].includes(sort) || !['asc', 'desc'].includes(order)
+            || !Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100
+            || (args.accepted !== undefined && typeof args.accepted !== 'boolean')
+            || (args.answers !== undefined && !Number.isSafeInteger(args.answers))) {
+          return failure('invalid-stackexchange-search-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+
+        var included = tagList(args.tagged);
+        var excluded = tagList(args.nottagged);
+        var url = new URL(similar ? '/2.3/similar' : '/2.3/search/advanced', 'https://api.stackexchange.com');
+        url.search = new URLSearchParams({ site: 'stackoverflow', filter: 'withbody', page: page,
+          pagesize: pageSize, sort: sort, order: order });
+        if (text) { url.searchParams.set(textKey, text); }
+        if (included.length) { url.searchParams.set('tagged', included.join(';')); }
+        if (args.accepted !== undefined) { url.searchParams.set('accepted', String(args.accepted)); }
+        if (args.answers !== undefined) { url.searchParams.set('answers', String(args.answers)); }
+        // Send the exclusion filter alongside a positive search constraint.
+        if (excluded.length && (text || included.length || args.accepted !== undefined || args.answers !== undefined)) {
+          url.searchParams.set('nottagged', excluded.join(';'));
+        }
+
+        try {
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var response = await fetch(url.href, { method: 'GET', mode: 'cors', credentials: 'omit', redirect: 'manual',
+            referrerPolicy: 'no-referrer', signal: controller.signal, headers: { Accept: 'application/json' } });
+          if (isRedirect(response) || response.url !== url.href) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            return failure('stackexchange-search-response-url');
+          }
+          var body = await readBody(response, 4 * 1024 * 1024);
+          if (body.exceeded) { return failure('stackexchange-search-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          var payload;
+          try { payload = JSON.parse(body.text); } catch (_err) { payload = null; }
+          var backoff = Number.isSafeInteger(payload?.backoff) && payload.backoff > 0 ? payload.backoff : 0;
+          if (!response.ok || payload?.error_id === 502) {
+            var status = payload?.error_id === 502 ? 429 : response.status;
+            var retryAfter = backoff ? String(backoff) : response.headers.get('retry-after');
+            return { success: false, status: status, backoff: backoff, headers: { 'retry-after': retryAfter } };
+          }
+          if (payload?.error_id !== undefined || !Array.isArray(payload?.items)
+              || payload.items.length > pageSize || typeof payload.has_more !== 'boolean'
+              || !Number.isSafeInteger(payload.quota_remaining) || payload.quota_remaining < 0) {
+            return Object.assign(failure('stackexchange-search-response-shape'), { backoff: backoff });
+          }
+          var questions = payload.items.map(question);
+          if (questions.includes(null)) {
+            return Object.assign(failure('stackexchange-search-question-shape'), { backoff: backoff });
+          }
+          // Preserve all-tag matching and the provider's page boundaries.
+          questions = questions.filter(function(item) {
+            return included.every(function(tag) { return item.tags.includes(tag); })
+              && !excluded.some(function(tag) { return item.tags.includes(tag); });
+          });
+          return { success: true, status: response.status, backoff: backoff,
+            data: { questions: questions, has_more: payload.has_more, quota_remaining: payload.quota_remaining } };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('stackexchange-search-timeout', 'RECIPE_TIMEOUT') : failure('stackexchange-search-read-failed');
+        }
+      }
+
+      async function netlifyEnvironmentRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+
+        function segment(value) {
+          return typeof value === 'string' && value.length > 0 && value.length <= 1024
+            && value !== '.' && value !== '..' && !/[\/\\\x00-\x1f\x7f]|%(?:2f|5c)/i.test(value);
+        }
+
+        function metadata(variable) {
+          if (!variable || typeof variable !== 'object' || Array.isArray(variable)
+              || typeof variable.key !== 'string' || !variable.key || variable.error
+              || typeof variable.message === 'string' || Array.isArray(variable.errors) || variable.success === false) {
+            return null;
+          }
+          // Netlify can return development values even for variables marked secret.
+          var contexts = (Array.isArray(variable.values) ? variable.values : [])
+            .filter(function(entry) { return typeof entry?.context === 'string'; })
+            .map(function(entry) {
+              return typeof entry.context_parameter === 'string' && entry.context_parameter
+                ? { context: entry.context, context_parameter: entry.context_parameter }
+                : { context: entry.context };
+            });
+          var result = { key: variable.key,
+            scopes: (Array.isArray(variable.scopes) ? variable.scopes : []).filter(function(scope) { return typeof scope === 'string'; }),
+            contexts: contexts };
+          if (typeof variable.is_secret === 'boolean') { result.is_secret = variable.is_secret; }
+          if (typeof variable.updated_at === 'string') { result.updated_at = variable.updated_at; }
+          return result;
+        }
+
+        var origin = 'https://app.netlify.com';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('netlify-environment-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        var byKey = request.action === 'get_env_var';
+        var args = request.args || {};
+        var keys = byKey ? ['account_id', 'site_id', 'key'] : ['account_id', 'site_id'];
+        if ((!byKey && request.action !== 'list_env_vars') || !segment(args.account_id)
+            || (byKey && !segment(args.key)) || (args.site_id !== undefined && !segment(args.site_id))
+            || Object.keys(args).some(function(key) { return !keys.includes(key); })) {
+          return failure('invalid-netlify-environment-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+        try {
+          var path = '/access-control/bb-api/api/v1/accounts/' + encodeURIComponent(args.account_id) + '/env';
+          if (byKey) { path += '/' + encodeURIComponent(args.key); }
+          var target = new URL(path, origin);
+          if (args.site_id !== undefined) { target.searchParams.set('site_id', args.site_id); }
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var response = await fetch(target.href, { method: 'GET', credentials: 'include', mode: 'same-origin',
+            redirect: 'manual', cache: 'no-store', signal: controller.signal, headers: { Accept: 'application/json' } });
+          var redirected = isRedirect(response);
+          if (!response.ok || redirected || response.url !== target.href) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            if (redirected || (response.status >= 400 && response.url === target.href)) {
+              return { success: false, status: response.status, redirected: redirected,
+                headers: { 'retry-after': response.headers.get('retry-after') } };
+            }
+            return failure('netlify-environment-response-url');
+          }
+          var maxBytes = 4 * 1024 * 1024;
+          var body = await readBody(response, maxBytes);
+          if (body.exceeded) { return failure('netlify-environment-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          var payload = JSON.parse(body.text);
+          var data = byKey ? metadata(payload) : Array.isArray(payload) ? payload.map(metadata) : null;
+          if (!data || (byKey ? data.key !== args.key : data.includes(null))) {
+            return failure('netlify-environment-response-shape');
+          }
+          if (new TextEncoder().encode(JSON.stringify(data)).byteLength > maxBytes) {
+            return failure('netlify-environment-result-limit', 'RECIPE_RESPONSE_TOO_LARGE');
+          }
+          return { success: true, status: response.status, finalUrl: target.href, data: data };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('netlify-environment-timeout', 'RECIPE_TIMEOUT') : failure('netlify-environment-read-failed');
+        }
+      }
+
+      async function airtableWorkspaceRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+        function object(value) {
+          return !!value && typeof value === 'object' && !Array.isArray(value);
+        }
+        function text(value) {
+          return typeof value === 'string' || Number.isFinite(value) || typeof value === 'boolean' ? String(value) : '';
+        }
+        function records(value) {
+          return object(value) ? Object.entries(value) : [];
+        }
+
+        var origin = 'https://airtable.com';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('airtable-workspace-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        if (request.action !== 'list_workspaces' || Object.keys(request.args || {}).length) {
+          return failure('unreviewed-airtable-workspace-read', 'RECIPE_SCHEMA_INVALID');
+        }
+        try {
+          if (dashboardUrl(globalThis.location.href).href !== request.tabUrl) {
+            return failure('airtable-workspace-tab-changed');
+          }
+          var userId = globalThis.initData?.sessionUserId;
+          if (typeof userId !== 'string' || !/^usr[A-Za-z0-9]{1,125}$/.test(userId) || userId.startsWith('usrPAGESHARE')) {
+            return failure('airtable-workspace-user-missing', 'RECIPE_LOGGED_OUT');
+          }
+          var timezone = 'UTC';
+          try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || timezone; } catch (_err) { /* Use UTC. */ }
+          var target = new URL('/v0.3/user/' + userId + '/listApplicationsAndPageBundlesForDisplay', origin);
+          target.searchParams.set('stringifiedObjectParams', '{}');
+          target.searchParams.set('requestId', 'req' + Math.random().toString(36).slice(2, 10));
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var response = await fetch(target.href, {
+            method: 'GET', credentials: 'include', mode: 'same-origin', redirect: 'manual',
+            cache: 'no-store', signal: controller.signal,
+            headers: { Accept: 'application/json', 'x-airtable-inter-service-client': 'webClient',
+              'x-requested-with': 'XMLHttpRequest', 'x-time-zone': timezone }
+          });
+          var redirected = isRedirect(response);
+          if (!response.ok || redirected || response.url !== target.href) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            if (redirected || response.status >= 400) {
+              return { success: false, status: response.status, redirected: redirected,
+                headers: { 'retry-after': response.headers.get('retry-after') } };
+            }
+            return failure('airtable-workspace-response-url');
+          }
+          var maxBytes = 4 * 1024 * 1024;
+          var body = await readBody(response, maxBytes);
+          if (body.exceeded) { return failure('airtable-workspace-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          if (dashboardUrl(globalThis.location.href).href !== request.tabUrl || globalThis.initData?.sessionUserId !== userId) {
+            return failure('airtable-workspace-account-changed');
+          }
+          var payload = JSON.parse(body.text);
+          if (!object(payload) || payload.error || Array.isArray(payload.errors) || typeof payload.message === 'string') {
+            return failure('airtable-workspace-response-shape');
+          }
+          var data = Object.hasOwn(payload, 'data') ? payload.data : payload;
+          if (!object(data) || data.error || Array.isArray(data.errors) || typeof data.message === 'string') {
+            return failure('airtable-workspace-response-shape');
+          }
+          var summary = {
+            workspaces: records(data.workspaceRecordById).map(function([id, workspace]) {
+              return { id: text(workspace?.id) || id, name: text(workspace?.name),
+                permission_level: text(workspace?.sharedWithCurrentUser?.directPermissionLevel),
+                base_ids: Array.isArray(workspace?.visibleApplicationOrder) ? workspace.visibleApplicationOrder.map(text) : [] };
+            }),
+            bases: records(data.applicationRecordById).map(function([id, base]) {
+              return { id: text(base?.id) || id, name: text(base?.name), color: text(base?.color),
+                permission_level: text(base?.currentUserEffectivePermissionLevel) };
+            })
+          };
+          if (new TextEncoder().encode(JSON.stringify(summary)).byteLength > maxBytes) {
+            return failure('airtable-workspace-result-limit', 'RECIPE_RESPONSE_TOO_LARGE');
+          }
+          return { success: true, status: response.status, data: summary };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('airtable-workspace-timeout', 'RECIPE_TIMEOUT')
+            : failure('airtable-workspace-read-failed');
+        }
+      }
+
+      function safePathSegment(value) {
+        var decoded = decodeURIComponent(value);
+        return !/%(?:25|2e|2f|5c)/i.test(decoded)
+          && !decoded.split(/[\/\\]/).some(function (part) { return part === '.' || part === '..'; });
+      }
+
+      function dashboardQuery(path) {
+        if (ynabRead) { return path === '/api/v2/user' ? [] : null; }
+        if (dashboardRead === 'calendly') {
+          if (path === '/api/user_busy_times') { return ['start_time', 'end_time']; }
+          if (path === '/api/users/me/event_types') { return ['scope', 'page']; }
+          if (path === '/api/scheduled_events/events') { return ['status', 'page']; }
+          if (/^\/api\/(?:user|organization(?:\/statistics)?|policy|calendar_accounts|users\/me\/event_types\/-?\d+)$/.test(path)) {
+            return [];
+          }
+          return null;
+        }
+        if (dashboardRead === 'tumblr') {
+          var userQueries = {
+            '/api/v2/user/info': [],
+            '/api/v2/user/dashboard': ['npf', 'limit', 'offset', 'type', 'since_id'],
+            '/api/v2/user/filtered_tags': [],
+            '/api/v2/user/following': ['limit', 'offset'],
+            '/api/v2/user/likes': ['npf', 'limit', 'offset'],
+            '/api/v2/user/limits': [],
+            '/api/v2/recommended/blogs': ['limit'],
+            '/api/v2/tagged': ['tag', 'limit', 'before', 'npf']
+          };
+          if (Object.hasOwn(userQueries, path)) { return userQueries[path]; }
+
+          var blog = /^\/api\/v2\/blog\/([^/]+)\/(blocks|followers|following|info|likes|notifications|notes|posts)(?:\/([^/]+))?$/.exec(path);
+          if (!blog || (blog[3] && blog[2] !== 'posts')) { return null; }
+          if (!safePathSegment(blog[1]) || (blog[3] && !safePathSegment(blog[3]))) { return null; }
+          if (blog[3]) {
+            if (blog[3] === 'draft') { return ['npf', 'before_id']; }
+            if (blog[3] === 'queue') { return ['limit', 'offset', 'npf']; }
+            if (blog[3] === 'submission') { return ['offset', 'npf']; }
+            return ['npf'];
+          }
+          return {
+            blocks: ['limit', 'offset'], followers: ['limit', 'offset'], following: ['limit', 'offset'],
+            info: [], likes: ['npf', 'limit', 'offset'], notifications: ['before'], notes: ['id', 'mode'],
+            posts: ['npf', 'limit', 'offset', 'type', 'tag']
+          }[blog[2]];
+        }
+        if (dashboardRead === 'cloudflare') {
+          if (path === '/api/v4/user') { return []; }
+          if (path === '/api/v4/zones') { return ['name', 'status', 'page', 'per_page']; }
+          if (/^\/api\/v4\/zones\/[a-f0-9]{32}\/dns_records$/i.test(path)) { return ['type', 'name', 'page', 'per_page']; }
+          if (/^\/api\/v4\/zones\/[a-f0-9]{32}(?:\/(?:settings|email\/routing\/rules|pagerules|rulesets(?:\/[a-f0-9]{32})?|ssl\/certificate_packs|waiting_rooms|workers\/routes))?$/i.test(path)) {
+            return [];
+          }
+          return null;
+        }
+        if (path === '/v1/account' || path === '/v1/balance') { return []; }
+        var match = /^\/v1\/(balance_transactions|customers|events|invoices|payment_intents|prices|products|subscriptions)(?:\/([^/]+))?$/.exec(path);
+        // Accounts choose their own product and plan IDs, such as gold-plan.
+        if (!match || (match[2] && !safePathSegment(match[2]))) { return null; }
+        if (match[2] === 'search') {
+          return ['customers', 'invoices', 'payment_intents', 'subscriptions'].includes(match[1]) ? ['limit', 'query'] : null;
+        }
+        if (match[2]) { return match[1] === 'balance_transactions' ? null : []; }
+        var filters = {
+          balance_transactions: ['type'], customers: ['email'], events: ['type'], invoices: ['customer', 'status'],
+          payment_intents: ['customer'], prices: ['product', 'active', 'type'], products: ['active'],
+          subscriptions: ['customer', 'status']
+        };
+        return ['limit', 'starting_after'].concat(filters[match[1]]);
+      }
+
+      function firstDashboardValue(text, patterns) {
+        for (var i = 0; i < patterns.length; i++) {
+          var match = patterns[i].exec(text);
+          if (match && match[1]) { return match[1]; }
+        }
+        return '';
+      }
+
+      function containsDashboardCarrier(text, auth) {
+        return auth && auth.carriers.some(function (value) {
+          return text.includes(value) || text.includes(JSON.stringify(value).slice(1, -1));
+        });
+      }
+
+      async function dashboardHeaders(headers, requestUrl) {
+        var stripe = dashboardRead === 'stripe';
+        var tumblr = dashboardRead === 'tumblr';
+        var calendly = dashboardRead === 'calendly';
+        var origin = ynabRead ? 'https://app.ynab.com'
+          : calendly ? 'https://calendly.com' : tumblr ? 'https://www.tumblr.com' : stripe ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
+        var accept = ynabRead ? 'application/json, text/javascript, */*; q=0.01'
+          : tumblr ? 'application/json;format=camelcase' : 'application/json';
+        var page = dashboardUrl(location.href);
+        var target = new URL(requestUrl);
+        var account = stripe && /^\/(acct_[A-Za-z0-9]+)(?:\/|$)/.exec(page.pathname);
+        var query = dashboardQuery(target.pathname);
+        if ((!stripe && !tumblr && !calendly && !ynabRead && dashboardRead !== 'cloudflare') || spec.schemaVersion !== 3 || spec.method !== 'GET'
+            || spec.origin !== origin || page.origin !== origin || target.origin !== origin
+            || page.href !== dashboardUrl(spec.dashboardPageUrl).href || target.username || target.password || target.hash
+            || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
+            || spec.body != null || spec.followRedirects || spec.csrfSource || spec.authSource || spec._authNeed
+            || Object.keys(headers).length !== 1 || headers.Accept !== accept
+            || !query || Array.from(target.searchParams.keys()).some(function (name) {
+              return !query.includes(name) || target.searchParams.getAll(name).length !== 1;
+            }) || (calendly && target.pathname === '/api/users/me/event_types' && target.searchParams.get('scope') !== 'my_calendly')
+            || (stripe ? !account : /^\/api(?:\/|$)/.test(page.pathname))
+            || (ynabRead && (!Number.isSafeInteger(spec.dashboardTabId) || spec.dashboardTabId < 0 || page.search
+              || !/^\/(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(?:\/[a-z0-9_-]+)*\/?)?$/i.test(page.pathname)))) {
+          return { failure: { error: 'dashboard-context-mismatch', failureKind: 'origin' } };
+        }
+
+        var bootstrapUrl = calendly ? origin + '/' : page.href;
+        var bootstrap = await fetch(bootstrapUrl, {
+          method: 'GET', mode: 'same-origin', credentials: 'include', redirect: 'manual',
+          headers: { Accept: ynabRead ? 'text/html,application/xhtml+xml,application/json'
+            : stripe || tumblr ? 'text/html,application/json' : 'text/html' }, signal: controller.signal
+        });
+        var redirected = isRedirect(bootstrap);
+        if (redirected || !bootstrap.ok || bootstrap.url !== bootstrapUrl) {
+          if (bootstrap.body) { bootstrap.body.cancel().catch(function () {}); }
+          var retryAfter = bootstrap.headers && bootstrap.headers.get('retry-after');
+          var failure = { status: bootstrap.status, redirected: redirected || bootstrap.url !== bootstrapUrl, json: null, text: null };
+          if (!ynabRead && retryAfter && retryAfter.length <= 128 && (!(tumblr || calendly) || /^\d{1,8}$/.test(retryAfter))) {
+            failure.headers = { 'retry-after': retryAfter };
+          }
+          return { failure: failure };
+        }
+        var pageBody = await readBody(bootstrap, 4 * 1024 * 1024);
+        if (pageBody.exceeded) {
+          return { failure: { status: bootstrap.status, bodyLimitExceeded: true, truncated: true } };
+        }
+        if (page.href !== dashboardUrl(location.href).href) {
+          return { failure: { error: 'dashboard-context-changed', failureKind: 'origin' } };
+        }
+
+        // Session carriers stay inside this isolated-world invocation.
+        var text = pageBody.text;
+        var validCarrier = /^[!-~]{1,4096}$/;
+        var authFailure = { failure: { error: 'dashboard-session-unavailable', failureKind: 'auth' } };
+        if (calendly) {
+          var calendlyCsrf = firstDashboardValue(text, [
+            /<meta\s+[^>]*name=["']csrf-token["'][^>]*content=["']([^"']+)["'][^>]*>/i,
+            /<meta\s+[^>]*content=["']([^"']+)["'][^>]*name=["']csrf-token["'][^>]*>/i
+          ]);
+          if (!validCarrier.test(calendlyCsrf)) { return authFailure; }
+          headers['X-CSRF-Token'] = calendlyCsrf;
+          headers['X-Requested-With'] = 'XMLHttpRequest';
+          return { carriers: [calendlyCsrf] };
+        }
+        if (ynabRead) {
+          var tags = text.match(/<meta\b[^>]*>/gi) || [];
+          var sessionTag = tags.find(function (tag) {
+            var name = /\sname\s*=\s*(["'])([^"']+)\1/i.exec(tag);
+            return name && name[2] === 'session-token';
+          });
+          var tokenMatch = /\scontent\s*=\s*(["'])([^"']+)\1/i.exec(sessionTag || '');
+          var sessionToken = tokenMatch && tokenMatch[2];
+          var appVersion = firstDashboardValue(text, [/YNAB_APP_VERSION["']?\s*[:=]\s*["']([^"']+)["']/]);
+          if (!sessionToken || !validCarrier.test(sessionToken) || (appVersion && !validCarrier.test(appVersion))) {
+            return authFailure;
+          }
+          headers['X-Session-Token'] = sessionToken;
+          headers['X-YNAB-Device-Id'] = '00000000-0000-4000-8000-' + String(spec.dashboardTabId).slice(-12).padStart(12, '0');
+          headers['X-YNAB-Device-OS'] = 'web';
+          headers['X-Requested-With'] = 'XMLHttpRequest';
+          if (appVersion) { headers['X-YNAB-Device-App-Version'] = appVersion; }
+          return { carriers: [sessionToken] };
+        }
+        if (tumblr) {
+          var stateText = firstDashboardValue(text, [
+            /<script\b[^>]*\sid\s*=\s*["']___INITIAL_STATE___["'][^>]*>([\s\S]*?)<\/script>/i
+          ]);
+          var state;
+          try { state = JSON.parse(stateText); } catch (ignored) { return authFailure; }
+          var apiToken = state && (state.apiFetchStore?.API_TOKEN ?? state.API_TOKEN);
+          if (typeof apiToken !== 'string' || !validCarrier.test(apiToken)) { return authFailure; }
+          headers.Authorization = 'Bearer ' + apiToken;
+          headers['X-Version'] = 'redpop/3/0//redpop/';
+          var csrfToken = state.csrfToken;
+          return { carriers: typeof csrfToken === 'string' && csrfToken ? [apiToken, csrfToken] : [apiToken] };
+        }
+        if (!stripe) {
+          var atok = firstDashboardValue(text, [
+            /"atok"\s*:\s*"([^"]+)"/, /\batok\b\s*:\s*"([^"]+)"/, /bootstrap\.atok\s*=\s*"([^"]+)"/
+          ]);
+          if (!validCarrier.test(atok)) { return authFailure; }
+          headers['x-atok'] = atok;
+          return { carriers: [atok] };
+        }
+        var session = firstDashboardValue(text, [
+          /["']session_api_key["']\s*:\s*["']([^"']+)["']/,
+          /["']sessionApiKey["']\s*:\s*["']([^"']+)["']/,
+          /PRELOADED\.session_api_key\s*=\s*["']([^"']+)["']/
+        ]);
+        var csrf = firstDashboardValue(text, [
+          /["']csrf_token["']\s*:\s*["']([^"']+)["']/,
+          /["']csrfToken["']\s*:\s*["']([^"']+)["']/,
+          /PRELOADED\.csrf_token\s*=\s*["']([^"']+)["']/
+        ]);
+        var merchant = firstDashboardValue(text, [
+          /["']merchant["']\s*:\s*\{[\s\S]{0,800}?["']id["']\s*:\s*["']([^"']+)["']/,
+          /["']merchant_id["']\s*:\s*["']([^"']+)["']/,
+          /["']account_id["']\s*:\s*["']([^"']+)["']/,
+          /["']stripe_account["']\s*:\s*["']([^"']+)["']/
+        ]);
+        var version = firstDashboardValue(text, [
+          /["']STRIPE_VERSION["']\s*:\s*["']([^"']+)["']/,
+          /STRIPE_VERSION\s*=\s*["']([^"']+)["']/
+        ]) || '2025-06-30.basil';
+        if (!validCarrier.test(session) || !validCarrier.test(csrf) || merchant !== account[1]
+            || !/^\d{4}-\d{2}-\d{2}(?:\.[a-z0-9.-]+)?$/.test(version)) {
+          return authFailure;
+        }
+        headers.Authorization = 'Bearer ' + session;
+        headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        headers['X-Requested-With'] = 'XMLHttpRequest';
+        headers['Stripe-Account'] = merchant;
+        headers['Stripe-Livemode'] = String(!page.pathname.split('/').includes('test'));
+        headers['Stripe-Version'] = version;
+        headers['x-stripe-csrf-token'] = csrf;
+        return { carriers: [session, csrf] };
+      }
+
       try {
+        if (spec?.namespace === 'airtable') { return await airtableWorkspaceRead(spec); }
+        if (spec?.namespace === 'bitbucket') { return await bitbucketFileRead(spec); }
+        if (spec?.namespace === 'netlify') { return await netlifyEnvironmentRead(spec); }
+        if (spec?.namespace === 'stackoverflow') { return await stackExchangeSearchRead(spec); }
+        if (spec?.namespace === 'terraform') { return await terraformStateVersionRead(spec); }
         var headers = Object.assign({}, (spec && spec.headers) || {});
+        var storageRead = spec && spec.storageRead;
+        var storageNeed;
+        var storageTarget;
+        var storageCarrier;
+        if (storageRead) {
+          var storageRoutes = {
+            'hack2hire.get_comment': ['/comment/([^/]+)'],
+            'hack2hire.get_company_question_stats': ['/post/company-statistics', 'company'],
+            'hack2hire.get_completed_question_count': ['/user/completed-post-count', 'company type selectedCollectionKey'],
+            'hack2hire.get_current_user': ['/user/profile'],
+            'hack2hire.get_question': ['/post/(?!filter$|company-statistics$)([^/]+)'],
+            'hack2hire.get_question_neighbors': ['/post/([^/]+)/previous-next', 'company type sortedBy'],
+            'hack2hire.get_subscription': ['/user/subscription-detail'],
+            'hack2hire.list_comment_replies': ['/comment/reply/filter', 'commentId page perPage'],
+            'hack2hire.list_companies': ['/company-directory'],
+            'hack2hire.list_my_bookmarks': ['/user/filter-bookmark-post-records', 'page perPage postId'],
+            'hack2hire.list_my_visits': ['/user/filter-visit-post-records', 'page perPage postId'],
+            'hack2hire.list_question_coding_problems': ['/coding/filter', 'postId'],
+            'hack2hire.list_question_comments': ['/comment/filter', 'page perPage postId codingQuestionId'],
+            'hack2hire.list_questions': ['/post/filter', 'page perPage companyTags type algorithmTags stages difficulty selectedCollectionKey sortBy'],
+            'todoist.get_comment': ['/comments/([^/]+)'],
+            'todoist.get_label': ['/labels/(?!shared$|search$)([^/]+)'],
+            'todoist.get_project': ['/projects/(?!archived$|search$)([^/]+)'],
+            'todoist.get_section': ['/sections/(?!search$)([^/]+)'],
+            'todoist.get_task': ['/tasks/(?!filter$|completed$)([^/]+)'],
+            'todoist.list_collaborators': ['/projects/([^/]+)/collaborators'],
+            'todoist.list_comments': ['/comments', 'task_id project_id'],
+            'todoist.list_labels': ['/labels'],
+            'todoist.list_projects': ['/projects'],
+            'todoist.list_sections': ['/sections', 'project_id'],
+            'todoist.list_shared_labels': ['/labels/shared', 'omit_personal'],
+            'todoist.list_tasks': ['/tasks', 'project_id section_id label']
+          };
+          var storageRoute = typeof storageRead === 'string' && Object.hasOwn(storageRoutes, storageRead) && storageRoutes[storageRead];
+          var todoistStorage = storageRoute && storageRead.startsWith('todoist.');
+          var storageOrigin = todoistStorage ? 'https://app.todoist.com' : 'https://www.hack2hire.com';
+          var storagePrefix = todoistStorage ? '/api/v1' : '/algro/v1';
+          var storageAuth = todoistStorage ? 'same-origin-cookie' : 'none';
+          var storageCredentials = todoistStorage ? 'include' : 'omit';
+          storageTarget = todoistStorage ? storageOrigin : 'https://api.hack2hire.com';
+          var storageUrl = new URL(spec.url);
+          var storageMatch = storageRoute && new RegExp('^' + storagePrefix + storageRoute[0] + '$').exec(storageUrl.pathname);
+          var storageQueryKeys = storageRoute && storageRoute[1] ? storageRoute[1].split(' ') : [];
+          if (spec.schemaVersion !== 3 || spec.method !== 'GET' || spec.authStrategy !== storageAuth
+              || spec.origin !== storageOrigin || typeof location === 'undefined' || location.origin !== storageOrigin
+              || storageUrl.origin !== storageTarget
+              || storageUrl.username || storageUrl.password || storageUrl.hash || !storageMatch
+              || storageMatch.slice(1).some(function (part) { return /[\\/]|%[a-f0-9]{2}/i.test(decodeURIComponent(part)); })
+              || (spec.credentials && spec.credentials !== storageCredentials)
+              || spec.csrfSource || spec.authSource || spec._authNeed || spec.body != null || spec.followRedirects
+              || spec.publicAppView || Object.keys(headers).length !== 1 || headers.Accept !== 'application/json'
+              || Array.from(storageUrl.searchParams).some(function (pair) {
+                return !storageQueryKeys.includes(pair[0]) || !pair[1] || storageUrl.searchParams.getAll(pair[0]).length !== 1;
+              })
+              || (storageRead === 'hack2hire.list_question_comments'
+                && !storageUrl.searchParams.has('postId') && !storageUrl.searchParams.has('codingQuestionId'))) {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+          storageNeed = todoistStorage ? { tokenKey: 'User', tokenField: 'token', strictJson: true } : {
+            tokenKey: 'ALGRO_TOKEN',
+            strictJson: true,
+            extraHeaders: [{ header: 'x-user-id', storageKey: 'USER_ID', parseJson: true }]
+          };
+        }
+        if (linearWebRead) {
+          if (spec.origin !== 'https://linear.app' || typeof location === 'undefined' || location.origin !== spec.origin
+              || spec.url !== 'https://client-api.linear.app/graphql' || spec.method !== 'POST'
+              || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
+              || spec.csrfSource || spec.authSource || spec._authNeed || spec.followRedirects || spec.publicAppView
+              || Object.keys(headers).length !== 2 || headers.Accept !== 'application/json'
+              || headers['Content-Type'] !== 'application/json') {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+          var request = JSON.parse(spec.body);
+          var operation = request && /^query ([A-Za-z_]\w*)\b/.exec(request.query || '');
+          if (!operation || request.operationName !== operation[1]
+              || Object.keys(request).length !== 3 || !request.variables || typeof request.variables !== 'object'
+              || Array.isArray(request.variables)) {
+            return { error: 'linear-query-invalid', failureKind: 'network' };
+          }
+          var linearStore;
+          try { linearStore = JSON.parse(localStorage.getItem('ApplicationStore') || 'null'); }
+          catch (_err) { return { error: 'linear-account-context-unavailable', failureKind: 'auth' }; }
+          var account = linearStore && linearStore.currentUserAccountId;
+          var user = linearStore && linearStore.currentUserId;
+          var validId = /^[A-Za-z0-9_-]{1,128}$/;
+          if (typeof account !== 'string' || typeof user !== 'string' || !validId.test(account) || !validId.test(user)) {
+            return { error: 'linear-account-context-unavailable', failureKind: 'auth' };
+          }
+          var accounts = linearStore.userAccounts;
+          var current = accounts && Object.prototype.hasOwnProperty.call(accounts, account) && accounts[account];
+          var firstUser = current && Array.isArray(current.users) && current.users[0];
+          var organization = firstUser && firstUser.organization && firstUser.organization.id;
+          var client = localStorage.getItem('clientId');
+          headers.useraccount = account;
+          headers.user = user;
+          if (typeof organization === 'string' && validId.test(organization)) { headers.organization = organization; }
+          if (typeof client === 'string' && /^[A-Za-z0-9._-]{1,256}$/.test(client)) { headers['linear-client-id'] = client; }
+        }
+        var publicAppView = spec && spec.schemaVersion === 3 && spec.publicAppView === true;
+        if (publicAppView) {
+          var appViewUrl = new URL(spec.url);
+          if (spec.origin !== 'https://bsky.app' || appViewUrl.origin !== 'https://public.api.bsky.app'
+              || appViewUrl.username || appViewUrl.password || appViewUrl.hash
+              || !/^\/xrpc\/app\.bsky\.[a-z]+\.[A-Za-z]+$/.test(appViewUrl.pathname)
+              || spec.method !== 'GET' || spec.authStrategy !== 'none' || (spec.credentials && spec.credentials !== 'omit')
+              || spec.csrfSource || spec.authSource || spec._authNeed || spec.body != null || spec.followRedirects
+              || Object.keys(headers).some(function (name) { return name !== 'Accept' || headers[name] !== 'application/json'; })) {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+        }
+        var lucidCors = spec && spec.schemaVersion === 3 && typeof spec.lucidHost === 'string';
+        if (lucidCors) {
+          var lucidRoutes = {
+            'users.lucid.app': /^\/(?:accounts\/[^/]+(?:\/userList)?|users\/[^/]+(?:\/permissions)?|groups)$/,
+            'documents.lucid.app': /^\/(?:documents\/[^/]+(?:\/(?:pages|role|status))?|users\/[^/]+\/(?:documents\/(?:chart|press|spark)(?:\/count)?|folderEntries\/[^/]+))$/,
+            'userdocslist.lucid.app': /^\/users\/[^/]+\/documentList$/
+          };
+          var lucidUrl = new URL(spec.url);
+          var lucidRoute = Object.prototype.hasOwnProperty.call(lucidRoutes, spec.lucidHost) && lucidRoutes[spec.lucidHost];
+          var lucidQuery = lucidUrl.pathname === '/groups' ? ['userId']
+            : lucidUrl.pathname.endsWith('/documentList') ? ['search', 'count', 'product']
+            : lucidUrl.pathname.endsWith('/folderEntries/chart') ? ['parent']
+            : /^\/users\/[^/]+\/documents\/(?:chart|press|spark)$/.test(lucidUrl.pathname) ? ['search'] : [];
+          var lucidAccept = spec.lucidRole === true && lucidUrl.pathname.endsWith('/role')
+            ? 'text/html,application/json,text/plain,*/*' : 'application/json';
+          if (!lucidRoute || spec.origin !== 'https://lucid.app' || lucidUrl.origin !== 'https://' + spec.lucidHost
+              || lucidUrl.username || lucidUrl.password || lucidUrl.hash || !lucidRoute.test(lucidUrl.pathname)
+              || Array.from(lucidUrl.searchParams.keys()).some(function(name) {
+                return !lucidQuery.includes(name) || lucidUrl.searchParams.getAll(name).length !== 1;
+              })
+              || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.credentials !== 'include'
+              || spec.csrfSource || spec.authSource || spec._authNeed || spec.body != null || spec.followRedirects
+              || Object.keys(headers).length !== 1 || headers.Accept !== lucidAccept) {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+        }
+
+        if (pinterestRead) {
+          var pinTarget = new URL(spec.url);
+          if (spec.schemaVersion !== 3 || spec.origin !== 'https://www.pinterest.com' || location.origin !== spec.origin
+              || pinTarget.origin !== spec.origin || pinTarget.username || pinTarget.password || pinTarget.hash
+              || !/^\/resource\/(?:BoardFeed|BoardSections|UserHomefeed|NewsHubBadge|Pin|RelatedPinFeed|UserPins|User|Boards|UserFollowers|UserFollowing|BaseSearch)Resource\/get\/$/.test(pinTarget.pathname)
+              || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
+              || spec.body != null || spec.followRedirects || dashboardRead || spec._authNeed || spec.authSource
+              || !spec.csrfSource || spec.csrfSource.from !== 'cookie' || spec.csrfSource.selector !== 'csrftoken'
+              || spec.csrfSource.header !== 'X-CSRFToken' || Object.keys(headers).length !== 6
+              || [...pinTarget.searchParams.keys()].length !== 2 || !pinTarget.searchParams.has('data')
+              || headers['X-Pinterest-Source-Url'] !== pinTarget.searchParams.get('source_url')
+              || headers['X-Pinterest-AppState'] !== 'active' || headers['X-Pinterest-PWS-Handler'] !== 'www/index.js'
+              || headers.Accept !== 'application/json, text/javascript, */*, q=0.01'
+              || headers['X-Requested-With'] !== 'XMLHttpRequest' || headers['X-APP-VERSION'] !== '') {
+            return { error: 'invalid-pinterest-resource-request', failureKind: 'origin' };
+          }
+        }
+
+        if (bitbucketCodeSearch) {
+          var bitbucketTarget = new URL(spec.url);
+          if (spec.schemaVersion !== 3 || spec.origin !== 'https://bitbucket.org' || location.origin !== spec.origin
+              || bitbucketTarget.origin !== spec.origin || bitbucketTarget.username || bitbucketTarget.password
+              || bitbucketTarget.hash || bitbucketTarget.search
+              || !/^\/!api\/2\.0\/workspaces\/(?:[a-z0-9_-]+|%7B[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}%7D)\/codesearch$/i.test(bitbucketTarget.pathname)
+              || spec.method !== 'POST' || typeof spec.body !== 'string' || spec.followRedirects
+              || spec.authStrategy !== 'same-origin-cookie' || spec.credentials !== 'include' || spec._authNeed || spec.authSource
+              || !spec.csrfSource || spec.csrfSource.from !== 'cookie' || spec.csrfSource.selector !== 'csrftoken'
+              || spec.csrfSource.header !== 'X-CSRFToken' || Object.keys(headers).length !== 2
+              || headers.Accept !== 'application/json' || headers['Content-Type'] !== 'application/json') {
+            return { error: 'invalid-bitbucket-code-search-request', failureKind: 'origin' };
+          }
+        }
 
         // FETCH-02 (D-05): live CSRF scrape, in-page, BEFORE the request.
-        if (spec && spec.csrfSource && spec.csrfSource.header) {
+        if (retoolPage) {
+          var retoolUrl = new URL(spec.url);
+          var retoolXsrf = spec.csrfSource;
+          if (typeof location === 'undefined' || location.origin !== spec.origin || retoolUrl.origin !== spec.origin
+              || !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
+              || (spec.retoolResource === true ? retoolUrl.pathname !== '/api/resources'
+                : !/^\/api\/pages\/uuids\/[^/]+(?:\/documentation)?$/.test(retoolUrl.pathname))
+              || retoolUrl.username || retoolUrl.password || retoolUrl.search || retoolUrl.hash
+              || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.followRedirects
+              || spec.authSource || spec._authNeed || !retoolXsrf || retoolXsrf.from !== 'cookie'
+              || retoolXsrf.selector !== 'xsrfToken' || retoolXsrf.header !== 'X-Xsrf-Token') {
+            return { error: 'retool-request-scope-mismatch', failureKind: 'origin' };
+          }
+        }
+
+        if (!dashboardRead && spec && spec.csrfSource && spec.csrfSource.header) {
           var token = null;
           var src = spec.csrfSource;
           if (src.from === 'meta' && src.selector) {
@@ -158,15 +1145,18 @@
             if (parts.length === 2) {
               var tail = parts.pop().split(';').shift();
               try { token = decodeURIComponent(tail); } catch (decErr) { token = tail; }
-              if (src.stripQuotes === true) { token = String(token || '').replace(/^"+|"+$/g, ''); }
             }
           }
           // from:'response' is deferred to Phase 29 (D-06): no in-page handling.
           if (token) { headers[src.header] = token; }
         }
 
-        if (spec && spec._authNeed && spec._authNeed.kind === 'bearer') {
-          var need = spec._authNeed;
+        if (retoolPage && !token) {
+          return { error: 'retool-session-unavailable', failureKind: 'auth' };
+        }
+
+        if (storageNeed || (!dashboardRead && spec && spec._authNeed && spec._authNeed.kind === 'bearer')) {
+          var need = storageNeed || spec._authNeed;
           var storage = need.storage === 'sessionStorage' ? sessionStorage : localStorage;
           function readJsonPath(root, jsonPath) {
             if (!jsonPath) { return root; }
@@ -194,13 +1184,13 @@
             try {
               var parsed = JSON.parse(raw);
               var path = resolveJsonPathTemplate(jsonPathTemplate || jsonPath, parsed);
-              if (path && parsed && typeof parsed === 'object') {
+              if (path && (need.strictJson || (parsed && typeof parsed === 'object'))) {
                 var current = readJsonPath(parsed, path);
                 return typeof current === 'string' && current.length > 0 ? current : null;
               }
               return typeof parsed === 'string' && parsed.length > 0 ? parsed : null;
             } catch (jsonErr) {
-              return String(raw);
+              return need.strictJson ? null : String(raw);
             }
           }
           var bearer = readStoredString(
@@ -209,9 +1199,10 @@
             need.tokenPath || need.jsonPath || need.field || need.tokenField,
             need.tokenPathTemplate || need.jsonPathTemplate
           );
-          if (!bearer) {
-            return { error: 'auth-storage-missing' };
+          if (!bearer || (storageNeed && !/^[!-~]{1,8192}$/.test(bearer))) {
+            return { error: 'auth-storage-missing', failureKind: 'auth' };
           }
+          if (storageNeed) { storageCarrier = bearer; }
           headers[need.header || 'Authorization'] = (need.prefix === undefined ? 'Bearer ' : String(need.prefix)) + bearer;
           var extra = Array.isArray(need.extraHeaders) ? need.extraHeaders : [];
           for (var eh = 0; eh < extra.length; eh++) {
@@ -225,15 +1216,15 @@
                 item.tokenPath || item.jsonPath || item.field || item.tokenField,
                 item.tokenPathTemplate || item.jsonPathTemplate
               );
-            if (!name || !value) {
+            if (!name || !value || (storageNeed && !/^[!-~]{1,1024}$/.test(value))) {
               if (item.optional === true) { continue; }
-              return { error: 'auth-storage-missing' };
+              return { error: 'auth-storage-missing', failureKind: 'auth' };
             }
             headers[name] = value;
           }
         }
 
-        if (spec && spec.authSource && spec.authSource.from === 'discord-webpack-token'
+        if (!dashboardRead && spec && spec.authSource && spec.authSource.from === 'discord-webpack-token'
             && spec.authSource.header) {
           var discordToken = null;
           try {
@@ -272,7 +1263,7 @@
             discordToken = null;
           }
           if (!discordToken) {
-            return { error: 'missing discord auth token' };
+            return { error: 'missing discord auth token', failureKind: 'auth' };
           }
           headers[spec.authSource.header] = discordToken;
         }
@@ -281,6 +1272,30 @@
         var credentials = (spec && spec.credentials)
           ? spec.credentials
           : ((spec && spec.authStrategy === 'none') ? 'omit' : 'include');
+        var followRedirects = !!(spec && spec.followRedirects === true);
+        var enforceOrigin = followRedirects || (spec && spec.schemaVersion === 3);
+        var requestUrl = (spec && spec.url) || '';
+        if (enforceOrigin) {
+          var activeOrigin = typeof location !== 'undefined' ? location.origin : null;
+          var expectedTarget = publicAppView ? 'https://public.api.bsky.app'
+            : linearWebRead ? 'https://client-api.linear.app'
+            : lucidCors ? 'https://' + spec.lucidHost : storageTarget || activeOrigin;
+          if (!activeOrigin || activeOrigin !== spec.origin || new URL(requestUrl, activeOrigin).origin !== expectedTarget) {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+        }
+        // Chrome can hold this script back while a tab reloads or sleeps. By then the caller may have
+        // given up on a write, so a late one is not sent.
+        if (spec && spec.sendBefore && Date.now() > spec.sendBefore) {
+          return { error: 'request-held-back', failureKind: 'timeout' };
+        }
+        var timeoutMs = spec && Number.isInteger(spec.timeoutMs)
+          ? Math.min(15000, Math.max(100, spec.timeoutMs))
+          : 15000;
+        controller = new AbortController();
+        timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+        var dashboardAuth = dashboardRead && await dashboardHeaders(headers, requestUrl);
+        if (dashboardAuth && dashboardAuth.failure) { return dashboardAuth.failure; }
         var init = {
           method: method,
           headers: headers,
@@ -288,58 +1303,185 @@
           // cookies. Explicit anonymous specs use credentials:'omit' so public CORS
           // endpoints with wildcard ACAO are not rejected as credentialed requests.
           credentials: credentials,
-          // redirect:'manual' keeps a 302 -> /login observable as the logged-out
-          // signal (D-14) instead of being silently followed.
-          redirect: 'manual'
+          // Manual mode preserves login redirects. Same-origin mode lets the
+          // browser enforce the origin of each request when following share links.
+          redirect: followRedirects ? 'follow' : 'manual',
+          signal: controller.signal
         };
+        if (enforceOrigin) {
+          init.mode = publicAppView || lucidCors || linearWebRead || (storageTarget && storageTarget !== activeOrigin) ? 'cors' : 'same-origin';
+        }
         // Only attach a body for non-GET/HEAD methods.
         if (spec && spec.body != null && method !== 'GET' && method !== 'HEAD') {
           init.body = (typeof spec.body === 'string') ? spec.body : JSON.stringify(spec.body);
         }
 
-        var resp = await fetch((spec && spec.url) || '', init);
+        if (ynabRead && dashboardUrl(location.href).href !== dashboardUrl(spec.dashboardPageUrl).href) {
+          return { error: 'dashboard-context-changed', failureKind: 'origin' };
+        }
+        var resp = await fetch(requestUrl, init);
 
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var finalUrl = resp.url;
-        // IN-01: under redirect:'manual' (init above) a 3xx is surfaced as an
-        // opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
-        // opaqueredirect disjunct is what actually fires for a login redirect and the
-        // numeric (status >= 300 && status < 400) range is effectively unreachable on
-        // THIS path. The numeric disjunct is kept as a belt-and-suspenders guard so the
-        // logged-out signal stays correct if this init is ever changed to a redirect
-        // mode that surfaces a live 3xx status; it does NOT mean the fetcher follows
-        // redirects.
-        var redirected = resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var pinnedResponse = dashboardRead === 'tumblr' || dashboardRead === 'calendly' || ynabRead || pinterestRead
+          || storefrontGet || dominosRead || pinnedRead || retoolPage || bitbucketCodeSearch;
+        var expectedFinalUrl = pinnedResponse ? new URL(requestUrl).href : null;
+        var finalUrl = documentRead ? resp.url : expectedFinalUrl || (dashboardRead ? requestUrl : resp.url);
+        // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
+        // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
+        // opaqueredirect disjunct is what actually fires for a login redirect. The
+        // numeric (status >= 300 && status < 400) range is kept as a
+        // belt-and-suspenders guard so any response that still carries a live 3xx
+        // status is reported as redirected too.
+        var redirected = dashboardRead || storageRead || pinnedResponse ? isRedirect(resp)
+          : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        if (storageRead && !redirected && finalUrl !== storageUrl.href) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { error: 'request-origin-mismatch', failureKind: 'origin' };
+        }
+        if (pinnedResponse && (redirected || resp.url !== expectedFinalUrl)) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { status: status, redirected: true, json: null, text: null };
+        }
+        // A followed response must also have a valid final URL on the tab origin.
+        if (followRedirects) {
+          var landedOrigin = null;
+          try {
+            landedOrigin = new URL(finalUrl).origin;
+          } catch (landedErr) {
+            landedOrigin = null;
+          }
+          var pageOrigin = (typeof location !== 'undefined' && location) ? location.origin : null;
+          if (!landedOrigin || !pageOrigin || landedOrigin !== pageOrigin) {
+            redirected = true;
+          }
+        }
+
+        if (retoolPage && resp.ok && /^text\/html(?:\s*;|$)/i.test(resp.headers.get('content-type') || '')) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { error: 'retool-document-instead-of-api-response', failureKind: 'auth' };
+        }
+        if (dashboardRead === 'calendly' && dashboardUrl(location.href).href !== dashboardUrl(spec.dashboardPageUrl).href) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { error: 'dashboard-context-changed', failureKind: 'origin' };
+        }
 
         var CAP = 256 * 1024;
-        var text = '';
-        try {
-          text = await resp.text();
-        } catch (bodyErr) {
-          text = '';
+        var PARSE_LIMIT = 4 * 1024 * 1024;
+        if (plainTextDocument && resp.ok && !/^text\/plain(?:\s*;|$)/i.test(resp.headers.get('content-type') || '')) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { status: status, finalUrl: finalUrl, json: null, text: null };
         }
-        if (text && text.length > CAP) { text = text.slice(0, CAP); }
+        if (documentRead && followRedirects && resp.ok && !/^text\/html(?:\s*;|$)/i.test(resp.headers.get('content-type') || '')) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { status: status, finalUrl: finalUrl, redirected: redirected, json: null, text: null };
+        }
+        var maxBytes = spec && Number.isInteger(spec.maxBytes)
+          ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
+          : PARSE_LIMIT;
+        var payload = { text: '', exceeded: false };
+        if (!(storageRead || dominosRead || documentRead || airbnbRead || retoolPage) || (!redirected && resp.ok)) {
+          payload = await readBody(resp, maxBytes);
+        } else if (resp.body) {
+          resp.body.cancel().catch(function () {});
+        }
+        if (ynabRead && dashboardUrl(location.href).href !== dashboardUrl(spec.dashboardPageUrl).href) {
+          return { error: 'dashboard-context-changed', failureKind: 'origin' };
+        }
+        var text = payload.text;
+        var bodyLimitExceeded = payload.exceeded;
+        if (plainTextDocument) {
+          return {
+            ok: resp.ok, status: status, finalUrl: finalUrl, redirected: redirected,
+            json: null, text: text.slice(0, CAP), truncated: text.length > CAP, bodyLimitExceeded: bodyLimitExceeded
+          };
+        }
+        var protectedAuth = dashboardAuth || ((pinterestRead || retoolPage || bitbucketCodeSearch) && token ? { carriers: [token] } : null)
+          || (airbnbRead ? { carriers: [headers['X-Airbnb-API-Key']] } : null);
+        var rejectedResponse = dashboardRead ? 'dashboard-response-rejected'
+          : retoolPage ? 'retool-response-rejected'
+            : bitbucketCodeSearch ? 'bitbucket-response-rejected'
+              : airbnbRead ? 'airbnb-response-rejected' : 'pinterest-response-rejected';
+        if (containsDashboardCarrier(text, protectedAuth)
+            || (dashboardRead === 'calendly' && containsDashboardCarrier(finalUrl, protectedAuth))) {
+          return { error: rejectedResponse, failureKind: 'network' };
+        }
 
         var json = null;
-        try {
-          json = JSON.parse(text);
-        } catch (parseErr) {
-          json = null;
+        var parsed = false;
+        if (text && !bodyLimitExceeded) {
+          try {
+            json = JSON.parse(text);
+            parsed = true;
+          } catch (parseErr) {
+            json = null;
+          }
+        }
+        if (protectedAuth && parsed && text.includes('\\') && containsDashboardCarrier(JSON.stringify(json), protectedAuth)) {
+          return { error: rejectedResponse, failureKind: 'network' };
+        }
+        var truncated = bodyLimitExceeded;
+        if (!storefrontGet && !documentRead && !fullText && !parsed && text && text.length > CAP) {
+          text = text.slice(0, CAP);
+          truncated = true;
+        }
+
+        if (ynabRead && parsed) {
+          // Do not send unprojected profile fields or vendor error payloads out of the tab.
+          var profileFields = ['id', 'first_name', 'email'];
+          if (!resp.ok || !json || Array.isArray(json) || typeof json !== 'object'
+              || json.error || Array.isArray(json.errors) || json.success === false || profileFields.some(function (key) { return json[key] != null && typeof json[key] !== 'string'; })) {
+            json = null;
+          } else {
+            json = { id: json.id, first_name: json.first_name, email: json.email };
+          }
         }
 
         // Return ONLY non-secret response data. No cookies, no auth material.
-        return {
+        var result = {
           ok: resp.ok,
           status: status,
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json ? null : text
+          text: json || dashboardRead || pinterestRead || linearWebRead || bitbucketCodeSearch || dominosRead || airbnbRead ? null : text,
+          truncated: truncated
         };
+        if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
+        if (resp.headers && typeof resp.headers.get === 'function') {
+          var link = dashboardRead || pinterestRead || linearWebRead || storageRead
+            || dominosRead || documentRead || airbnbRead || retoolPage || bitbucketCodeSearch ? null : resp.headers.get('link');
+          var retryAfter = resp.headers.get('retry-after');
+          if (retryAfter && (containsDashboardCarrier(retryAfter, protectedAuth)
+              || (ynabRead && !/^\d{1,8}$/.test(retryAfter)))) { retryAfter = null; }
+          if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
+            result.headers = {};
+            if (link && link.length <= 8192) { result.headers.link = link; }
+            if (retryAfter && retryAfter.length <= 128) { result.headers['retry-after'] = retryAfter; }
+          }
+        }
+        if (storageRead) {
+          delete result.text;
+          if (redirected) { delete result.finalUrl; }
+          if (text.includes(storageCarrier)
+              || JSON.stringify(result).includes(JSON.stringify(storageCarrier).slice(1, -1))) {
+            return { error: 'request-auth-echo', failureKind: 'auth' };
+          }
+        }
+        return result;
       } catch (err) {
-        return { error: (err && err.message) ? err.message : String(err) };
+        if (controller && controller.signal.aborted) {
+          return { error: 'request-timeout', failureKind: 'timeout' };
+        }
+        var errorMessage = storefrontGet ? 'storefront-request-failed'
+          : dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
+          : bitbucketCodeSearch ? 'bitbucket-request-failed' : linearWebRead ? 'linear-request-failed'
+          : storageRead || retoolPage || dominosRead || documentRead || airbnbRead ? 'request-failed'
+          : ((err && err.message) ? err.message : String(err));
+        return { error: errorMessage, failureKind: 'network' };
+      } finally {
+        clearTimeout(timer);
       }
     })();
   }
@@ -352,6 +1494,165 @@
   // that are only available in the app's MAIN-world context. This fixed primitive
   // is intentionally narrow: it supports only hardcoded read operations and returns
   // typed fallbacks for unsupported actions or missing app modules.
+
+  function readSelectedPageMetadataInPage(request) {
+    function failure(code, reason) {
+      return { success: false, code: code, errorCode: code, error: code, reason: reason,
+        fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+    }
+
+    function unavailable(reason) {
+      return failure('RECIPE_DOM_FALLBACK_PENDING', reason);
+    }
+
+    function success(data) {
+      return { success: true, status: 200, data: data };
+    }
+
+    function text(value, limit) {
+      return typeof value === 'string' && value.length <= limit ? value : '';
+    }
+
+    function meta(name, limit) {
+      return text(document.head?.querySelector('meta[name="' + name + '"]')?.content, limit);
+    }
+
+    function metaJson(name, limit) {
+      var value = meta(name, limit);
+      if (!value) { return null; }
+      try { return JSON.parse(value); } catch (_err) { return null; }
+    }
+
+    function awsRead(action) {
+      if (action === 'get_current_user') {
+        var session = metaJson('awsc-session-data', 64 * 1024);
+        var account = session?.accountId;
+        var accountId = typeof account === 'number' ? String(account) : text(account, 12);
+        if (!/^\d{12}$/.test(accountId)) { return unavailable('aws-console-session-metadata-unavailable'); }
+        var sessionArn = text(session.sessionARN, 2048);
+        if (sessionArn && /^arn:aws(?:-[a-z]+)*:(?:iam|sts)::(\d{12}):\S+$/.exec(sessionArn)?.[1] !== accountId) {
+          return unavailable('aws-console-session-account-mismatch');
+        }
+        return success({ user: {
+          account_id: accountId,
+          username: text(session.displayName, 512),
+          arn: '',
+          session_arn: sessionArn,
+          region: meta('awsc-mezz-region', 64) || text(session.infrastructureRegion, 64),
+          signin_type: text(session.signinType, 64)
+        } });
+      }
+
+      if (action === 'list_regions') {
+        var rows = metaJson('awsc-mezz-data', 2 * 1024 * 1024)?.regions;
+        if (!Array.isArray(rows) || !rows.length || rows.length > 500) {
+          return unavailable('aws-console-region-metadata-unavailable');
+        }
+        var regions = [];
+        var seen = new Set();
+        for (var row of rows) {
+          var regionId = text(row?.id, 64) || text(row?.region, 64);
+          if (!/^[a-z][a-z0-9-]*$/.test(regionId) || seen.has(regionId)) {
+            return unavailable('aws-console-region-shape-mismatch');
+          }
+          seen.add(regionId);
+          regions.push({ id: regionId, name: text(row.name, 256),
+            location: text(row.location, 256) || text(row.geography, 256),
+            opt_in: row.optIn === true || row.optInStatus === 'opted-in' });
+        }
+        return success({ current_region: meta('awsc-mezz-region', 64), regions: regions });
+      }
+      return failure('RECIPE_SCHEMA_INVALID', 'unreviewed-aws-console-read');
+    }
+
+    function fiverrRead(action, pageUrl) {
+      if (action !== 'get_current_page_context' && action !== 'draft_message') {
+        return failure('RECIPE_SCHEMA_INVALID', 'unreviewed-fiverr-page-read');
+      }
+      var initial = globalThis.initialData;
+      var account = initial?.FiverrContext;
+      var userId = account?.userId;
+      if (typeof userId === 'string' && /^\d{1,16}$/.test(userId)) { userId = Number(userId); }
+      if (!Number.isSafeInteger(userId) || userId < 1) { return unavailable('fiverr-auth-context-missing'); }
+      var username = text(initial.UserActivationMessage?.username, 256).trim()
+        || text(initial.FloatingChat?.currentUsername, 256).trim() || text(account.username, 256).trim();
+      if (action === 'draft_message') {
+        return username ? success({ username: username }) : unavailable('fiverr-draft-sender-unavailable');
+      }
+      return success({
+        username: username, user_id: userId, currency: text(account.currency, 16) || 'USD',
+        country_code: text(account.countryCode, 16) || text(account.country_code, 16),
+        locale: text(account.locale, 64), is_pro: account.isPro === true,
+        current_url: pageUrl.origin + pageUrl.pathname, page_title: text(document.title, 1024)
+      });
+    }
+
+    function accountRead(namespace, action) {
+      if (action !== 'get_current_user') { return failure('RECIPE_SCHEMA_INVALID', 'unreviewed-account-read'); }
+      if (namespace === 'ebay') {
+        var profile = globalThis.GHpre;
+        var userId = text(profile?.userId, 256).trim();
+        return userId ? success({ user: { user_id: userId, first_name: text(profile.fn, 256) } })
+          : unavailable('ebay-auth-shape-missing');
+      }
+      if (namespace === 'gemini') {
+        var info = globalThis.WIZ_global_data;
+        var email = text(info?.oPEP7c, 320).trim();
+        var googleId = text(info?.S06Grb, 128).trim();
+        return email || googleId ? success({ user: { email: email, user_id: googleId } })
+          : unavailable('gemini-current-user-missing');
+      }
+
+      var identity;
+      try {
+        identity = globalThis.require?.('CurrentUserInitialData');
+      } catch (_err) {
+        return unavailable('facebook-current-user-unavailable');
+      }
+      var id = text(identity?.USER_ID, 32);
+      var name = text(identity?.NAME, 512).trim();
+      if (!/^[1-9]\d*$/.test(id) || !name) { return unavailable('facebook-current-user-unavailable'); }
+      return success({ user: { id: id, name: name,
+        short_name: text(identity.SHORT_NAME, 256).trim() || name.split(/\s+/, 1)[0] } });
+    }
+
+    function homeDepotRead(action) {
+      if (action !== 'get_store_context') { return failure('RECIPE_SCHEMA_INVALID', 'unreviewed-store-context-read'); }
+      var context = globalThis.__EXPERIENCE_CONTEXT__;
+      var store = context?.store;
+      var id = store?.storeId;
+      var storeId = Number.isSafeInteger(id) && id > 0 ? String(id) : text(id, 32).trim();
+      var deliveryZip = text(context?.deliveryZip, 16).trim();
+      if (!storeId && !deliveryZip) { return unavailable('homedepot-store-context-shape-mismatch'); }
+      return success({ store_id: storeId, store_name: text(store?.storeName, 256),
+        delivery_zip: deliveryZip, store_zip: text(store?.storeZip, 16).trim() });
+    }
+
+    var aws = request.namespace === 'aws';
+    var origin = request.origin;
+    var pageOrigins = { ebay: 'https://www.ebay.com', facebook: 'https://www.facebook.com',
+      fiverr: 'https://www.fiverr.com', gemini: 'https://gemini.google.com', homedepot: 'https://www.homedepot.com' };
+    var allowed = aws ? /^https:\/\/(?:(?:global|[a-z]{2}(?:-[a-z][a-z0-9]*)+-\d+)\.)?console\.aws\.amazon\.com$/.test(origin)
+      : Object.hasOwn(pageOrigins, request.namespace) && origin === pageOrigins[request.namespace];
+    if (!allowed || globalThis.location?.origin !== origin) {
+      return failure('RECIPE_ORIGIN_MISMATCH', 'selected-page-origin');
+    }
+    var pageUrl = new URL(globalThis.location.href);
+    pageUrl.hash = '';
+    if (pageUrl.href !== request.tabUrl || pageUrl.username || pageUrl.password) {
+      return failure('RECIPE_ORIGIN_MISMATCH', 'selected-page-document-changed');
+    }
+    if (Object.keys(request.args || {}).length) {
+      return failure('RECIPE_SCHEMA_INVALID', 'unexpected-page-metadata-arguments');
+    }
+    if (request.namespace === 'gemini' && !/^\/(?:u\/\d+\/)?app(?:\/[\w-]+)?\/?$/.test(pageUrl.pathname)) {
+      return unavailable('gemini-open-app-page');
+    }
+    if (aws) { return awsRead(request.action); }
+    if (request.namespace === 'fiverr') { return fiverrRead(request.action, pageUrl); }
+    if (request.namespace === 'homedepot') { return homeDepotRead(request.action); }
+    return accountRead(request.namespace, request.action);
+  }
 
   function capabilityPageReadInPage(request) {
     return (async function () {
@@ -369,6 +1670,108 @@
           reason: reason,
           fellBackToDom: true
         });
+      }
+      function readGeminiConversationPage(action, args) {
+        var origin = 'https://gemini.google.com';
+        if (request.origin !== origin || !globalThis.location || globalThis.location.origin !== origin) {
+          return typedError('RECIPE_ORIGIN_MISMATCH', { origin: origin });
+        }
+        var href = new URL(globalThis.location.href);
+        href.hash = '';
+        if (href.href !== request.tabUrl) {
+          return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'selected-page-document-changed' });
+        }
+        var appRoute = /^(\/u\/\d+)?\/app(?:\/([\w-]{1,128}))?\/?$/;
+        var active = appRoute.exec(href.pathname);
+        if (!active) {
+          return fallback('gemini-open-conversation-page');
+        }
+
+        function visibleText(node) {
+          if (!node || node.closest('[hidden], [aria-hidden="true"], [inert]') || !node.getClientRects().length) {
+            return '';
+          }
+          var style = globalThis.getComputedStyle(node);
+          if (style.visibility === 'hidden' || style.visibility === 'collapse') {
+            return '';
+          }
+          var element = node;
+          for (var depth = 0; element && depth < 128; depth++) {
+            var ancestorStyle = depth === 0 ? style : globalThis.getComputedStyle(element);
+            if (ancestorStyle.opacity === '0' || ancestorStyle.contentVisibility === 'hidden') { return ''; }
+            element = element.parentElement;
+          }
+          if (element) { return ''; }
+          return String(node.innerText || '').trim();
+        }
+
+        if (action === 'list_conversations') {
+          var account = href.searchParams.get('authuser');
+          var links = document.querySelectorAll('a[data-test-id="conversation"][href]');
+          var conversations = [];
+          var seen = new Set();
+          var moreChats = false;
+          for (var i = 0; i < links.length; i++) {
+            var title = visibleText(links[i]).slice(0, 256);
+            if (!title) { continue; }
+            var url;
+            try { url = new URL(links[i].getAttribute('href'), origin); } catch (_err) { continue; }
+            var route = appRoute.exec(url.pathname);
+            if (url.origin !== origin || url.username || url.password || !route?.[2]
+                || (route[1] && route[1] !== active[1])
+                || url.searchParams.getAll('authuser').some(function(value) { return value !== account; })
+                || seen.has(route[2])) { continue; }
+            var chatUrl = new URL((active[1] || '') + '/app/' + route[2], origin);
+            if (account) { chatUrl.searchParams.set('authuser', account); }
+            if (conversations.length === 200) { moreChats = true; break; }
+            seen.add(route[2]);
+            conversations.push({ id: route[2], title: title, url: chatUrl.href });
+          }
+          return conversations.length
+            ? { success: true, status: 200, data: { conversations: conversations, truncated: moreChats } }
+            : fallback('gemini-visible-conversations-unavailable');
+        }
+
+        if (action === 'get_conversation') {
+          if (!active[2] || (args.conversation_id && args.conversation_id !== active[2])) {
+            return fallback('gemini-open-requested-conversation');
+          }
+          var history = document.querySelector('[data-test-id="chat-history-container"]');
+          if (!history) { return fallback('gemini-visible-conversation-unavailable'); }
+          var userSelector = '.query-text, .user-query, [data-test-id="user-message"]';
+          var modelSelector = '.model-response-text, .response-container-content, [data-test-id="model-response"]';
+          var nodes = history.querySelectorAll(userSelector + ', ' + modelSelector);
+          // Read from the newest turn back, so the limits drop the oldest turns.
+          var messages = [];
+          var response = '';
+          var room = 200000;
+          var truncated = false;
+          for (var j = nodes.length - 1; j >= 0; j--) {
+            var node = nodes[j];
+            var isUser = node.matches(userSelector);
+            if (node.querySelector(isUser ? userSelector : modelSelector)) { continue; }
+            var message = visibleText(node);
+            if (!message) { continue; }
+            // A prompt completes the turn of a waiting answer. Anything else starts a new turn.
+            if (!(isUser && response) && messages.length + (response ? 1 : 0) === 50) { truncated = true; break; }
+            var kept = message.slice(0, 20000);
+            if (kept.length > room) { truncated = true; break; }
+            if (kept.length < message.length) { truncated = true; }
+            room -= kept.length;
+            if (isUser) {
+              messages.unshift({ prompt: kept, response: response });
+              response = '';
+            } else {
+              if (response) { messages.unshift({ prompt: '', response: response }); }
+              response = kept;
+            }
+          }
+          if (response) { messages.unshift({ prompt: '', response: response }); }
+          return messages.length
+            ? { success: true, status: 200, data: { conversation_id: active[2], messages: messages, truncated: truncated } }
+            : fallback('gemini-visible-conversation-unavailable');
+        }
+        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gemini-page-read-action' });
       }
       function telegramString(value) {
         return value === undefined || value === null ? '' : String(value);
@@ -1421,17 +2824,18 @@
         return supabaseList(data.lints);
       }
       function supabaseLogsQuery(source) {
-        var tableMap = {
+        var sourceMap = {
           postgres: 'postgres_logs',
           auth: 'auth_logs',
           realtime: 'realtime_logs',
           storage: 'storage_logs',
-          'edge-functions': 'edge_logs',
+          'edge-functions': 'function_logs',
           postgrest: 'postgrest_logs'
         };
-        var table = tableMap[supabaseStr(source)];
-        if (!table) { return null; }
-        return 'select id, timestamp, event_message from ' + table + ' order by timestamp desc limit 100';
+        var logSource = sourceMap[supabaseStr(source)];
+        if (!logSource) { return null; }
+        // The filter column follows the Management API logs reference (`source`).
+        return "select id, timestamp, event_message from logs where source = '" + logSource + "' order by timestamp desc limit 100";
       }
       async function supabaseRead(action, args) {
         args = args || {};
@@ -1525,14 +2929,17 @@
           if (!sql) { return fallback('supabase-log-source-unsupported'); }
           var end = new Date().toISOString();
           var start = new Date(Date.now() - 3600000).toISOString();
-          out = await supabaseApi('/projects/' + supabaseSegment(args.ref) + '/analytics/endpoints/logs.all', {
+          out = await supabaseApi('/projects/' + supabaseSegment(args.ref) + '/analytics/endpoints/logs', {
             iso_timestamp_start: start,
             iso_timestamp_end: end,
             sql: sql
           });
           if (!out || out.success !== true) { return out; }
           data = supabaseObject(out.data);
-          return { success: true, status: out.status, data: { logs: supabaseList(data.result) } };
+          if (!Array.isArray(data.result) || data.error != null || (Array.isArray(data.errors) && data.errors.length)) {
+            return typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'supabase-log-response-shape' });
+          }
+          return { success: true, status: out.status, data: { logs: data.result } };
         }
         if (action === 'get_performance_advisors') {
           out = await supabaseApi('/projects/' + supabaseSegment(args.ref) + '/advisors/performance');
@@ -1921,71 +3328,6 @@
         }
         return '';
       }
-      function getWordPreScriptValue(key) {
-        try {
-          var ns = globalThis.__openTabs
-            && globalThis.__openTabs.preScript
-            && globalThis.__openTabs.preScript['microsoft-word'];
-          return ns ? ns[key] : undefined;
-        } catch (err) {
-          return undefined;
-        }
-      }
-      function readWordGraphToken() {
-        var fromNamespace = usablePowerpointToken(getWordPreScriptValue('graph'));
-        if (fromNamespace) { return fromNamespace; }
-
-        var mirrored = usablePowerpointToken(parseJson(storageGet('__opentabs_word_graph_token')));
-        if (mirrored) { return mirrored; }
-
-        for (var i = 0; i < storageLength(); i++) {
-          var key = storageKeyAt(i);
-          if (!key || key.indexOf('accesstoken') === -1
-              || key.indexOf('graph.microsoft.com') === -1
-              || key.indexOf('2821b473-fe24-4c86-ba16-62834d6e80c3') === -1) {
-            continue;
-          }
-          var data = parseJson(storageGet(key));
-          var secret = data && typeof data.secret === 'string' ? data.secret : '';
-          var expiresOn = data ? Number.parseInt(String(data.expiresOn || '0'), 10) : 0;
-          if (secret && secret.length >= 16 && expiresOn > Math.floor(Date.now() / 1000) + 30) {
-            return secret;
-          }
-        }
-        return '';
-      }
-      function readWordDocumentContext() {
-        var href = '';
-        try {
-          href = globalThis.location && globalThis.location.href ? String(globalThis.location.href) : '';
-          var url = new URL(href);
-          var driveId = url.searchParams.get('driveId') || '';
-          var itemId = url.searchParams.get('docId') || url.searchParams.get('itemId') || '';
-          var isSharePointDocument = url.hostname.toLowerCase().slice(-15) === '.sharepoint.com'
-            && url.pathname.indexOf('/:w:/') !== -1;
-          return {
-            drive_id: driveId,
-            item_id: itemId,
-            sharing_url: (!driveId || !itemId) && isSharePointDocument ? href : ''
-          };
-        } catch (err) {
-          return { drive_id: '', item_id: '', sharing_url: '' };
-        }
-      }
-      function wordRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-microsoft-word-page-read-action' });
-        }
-        var graphToken = readWordGraphToken();
-        if (!graphToken) { return fallback('msword-graph-token-unavailable'); }
-        var doc = readWordDocumentContext();
-        return { success: true, status: 200, data: {
-          graph_token: graphToken,
-          drive_id: doc.drive_id,
-          item_id: doc.item_id,
-          sharing_url: doc.sharing_url
-        } };
-      }
       function pageGlobalPath(path) {
         try {
           var cur = globalThis;
@@ -2025,7 +3367,16 @@
         if (status === 429) { return fallback('ganalytics-gapi-rate-limited'); }
         return fallback('ganalytics-gapi-request-failed');
       }
-      function gaGapiRequest(path, body) {
+      function gaGapiRequest(path, body, context) {
+        if (!context.selected()) {
+          return Promise.resolve(fallback('ganalytics-page-scope-changed'));
+        }
+        var payload = body ? JSON.stringify(body) : undefined;
+        if (payload && new TextEncoder().encode(payload).length > 65536) {
+          return Promise.resolve(fallback('ganalytics-request-too-large'));
+        }
+        var timeout = context.deadline - Date.now();
+        if (timeout <= 0) { return Promise.resolve(fallback('ganalytics-gapi-timeout')); }
         var client = gaGapiClient();
         if (!client || typeof client.request !== 'function') {
           return Promise.resolve(fallback('ganalytics-gapi-client-unavailable'));
@@ -2043,13 +3394,13 @@
           }
           var timer = setTimeout(function() {
             done(fallback('ganalytics-gapi-timeout'));
-          }, 30000);
+          }, timeout);
           try {
             var req = client.request({
               path: path,
               method: body ? 'POST' : 'GET',
               params: params,
-              body: body ? JSON.stringify(body) : undefined,
+              body: payload,
               headers: body ? { 'Content-Type': 'application/json' } : {}
             });
             if (!req || typeof req.then !== 'function') {
@@ -2057,11 +3408,14 @@
               return;
             }
             req.then(function(resp) {
-              done({
-                success: true,
-                status: Number((resp && resp.status) || 200),
-                data: (resp && resp.result) || {}
-              });
+              var status = Number((resp && resp.status) || 200);
+              var data = (resp && resp.result) || {};
+              if (!context.selected()) { return done(fallback('ganalytics-page-scope-changed')); }
+              if (!(status >= 200 && status < 300) || data.error) { return done(gaGapiFailure(resp)); }
+              if (typeof data !== 'object' || Array.isArray(data) || !context.bounded(data)) {
+                return done(fallback('ganalytics-response-rejected'));
+              }
+              done({ success: true, status: status, data: data });
             }, function(err) {
               done(gaGapiFailure(err));
             });
@@ -2070,17 +3424,52 @@
           }
         });
       }
-      function gaSuiteApi(endpoint, body) {
-        return gaGapiRequest(GA_SUITE_BASE + endpoint, body || {});
+      function gaSuiteApi(endpoint, body, context) {
+        return gaGapiRequest(GA_SUITE_BASE + endpoint, body, context);
       }
-      function gaDataApi(endpoint, body) {
-        return gaGapiRequest(GA_DATA_BASE + endpoint, body);
+      function gaDataApi(endpoint, body, context) {
+        return gaGapiRequest(GA_DATA_BASE + endpoint, body, context);
       }
-      function gaActivePropertyId() {
-        var hash = '';
-        try { hash = globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : ''; } catch (_hashErr) { hash = ''; }
+      function gaPageHash() {
+        return globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : '';
+      }
+      function gaActivePropertyId(hash) {
         var match = hash.match(/p(\d+)/);
         return match && match[1] && match[1] !== '0' ? match[1] : '';
+      }
+      function gaReviewedContext() {
+        var href = globalThis.location && globalThis.location.href;
+        var hash = gaPageHash();
+        var userId = pageGlobalPath('preload.obfuscatedUserId');
+        var client = gaGapiClient();
+        var key = pageGlobalPath('preload.globals.gmsSuiteApiKey');
+        return {
+          hash: hash,
+          deadline: Date.now() + 30000,
+          selected: function () {
+            return href === (globalThis.location && globalThis.location.href) && hash === gaPageHash()
+              && userId === pageGlobalPath('preload.obfuscatedUserId') && client === gaGapiClient()
+              && key === pageGlobalPath('preload.globals.gmsSuiteApiKey');
+          },
+          bounded: function (data) {
+            try {
+              var json = JSON.stringify(data);
+              return typeof json === 'string' && json.length <= 2 * 1024 * 1024
+                && new TextEncoder().encode(json).length <= 2 * 1024 * 1024
+                && (typeof key !== 'string' || !key
+                  || (!json.includes(JSON.stringify(key).slice(1, -1)) && !json.includes(encodeURIComponent(key))));
+            } catch (_shapeErr) {
+              return false;
+            }
+          }
+        };
+      }
+      function gaSafeHash(hash) {
+        if (hash.length > 8192) { return false; }
+        try {
+          return !/(?:^|[/#?&;])(?:access[_-]?token|id[_-]?token|refresh[_-]?token|token|authorization|api[_-]?key|client[_-]?secret|credential|code|session)=/i
+            .test(decodeURIComponent(hash));
+        } catch (_hashErr) { return false; }
       }
       function gaCurrentUser() {
         var tree = gaObject(pageGlobalPath('preload.accountTree'));
@@ -2117,19 +3506,26 @@
           service_level: gaString(meta.serviceLevel)
         };
       }
-      async function gaListAccounts() {
+      async function gaListAccounts(context) {
         var accounts = [];
-        var propertyMap = {};
+        var propertyMap = Object.create(null);
+        var tokens = new Set();
+        var entryCount = 0;
         var pageToken = '';
         var guard = 0;
         do {
           var out = await gaSuiteApi('/v1/search/gaEntityHeadersPaged', {
             personalOnly: false,
             pageOptions: { pageToken: { token: pageToken } }
-          });
+          }, context);
           if (!out || out.success !== true) { return out; }
           var data = gaObject(out.data);
+          if (data.header !== undefined && !Array.isArray(data.header)) {
+            return fallback('ganalytics-account-list-shape-mismatch');
+          }
           var headers = gaArray(data.header);
+          entryCount += headers.length;
+          if (entryCount > 10000) { return fallback('ganalytics-response-rejected'); }
           for (var i = 0; i < headers.length; i++) {
             var header = gaObject(headers[i]);
             if (header.type === 'GA_ACCOUNT') {
@@ -2144,6 +3540,10 @@
             }
           }
           pageToken = gaString(data.nextPageToken);
+          if (pageToken.length > 8192 || (pageToken && tokens.has(pageToken))) {
+            return fallback('ganalytics-invalid-account-page-token');
+          }
+          tokens.add(pageToken);
           guard++;
         } while (pageToken && guard < 20);
         for (var a = 0; a < accounts.length; a++) {
@@ -2170,8 +3570,8 @@
           type: gaString(m.type)
         };
       }
-      async function gaGetMetadata(args) {
-        var out = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + '/metadata');
+      async function gaGetMetadata(args, context) {
+        var out = await gaDataApi('/properties/' + args.property_id + '/metadata', undefined, context);
         if (!out || out.success !== true) { return out; }
         var data = gaObject(out.data);
         var dimensions = gaArray(data.dimensions).map(gaMapDimensionMetadata);
@@ -2212,18 +3612,109 @@
         }
         return result;
       }
-      function gaParseJsonField(value, reason) {
+      function gaIsString(value) {
+        return typeof value === 'string';
+      }
+      function gaIsBoolean(value) {
+        return typeof value === 'boolean';
+      }
+      function gaIsEnum(value) {
+        return gaIsString(value) || Number.isSafeInteger(value);
+      }
+      function gaHasTypedFields(value, fields, required) {
+        return gaObject(value) === value
+          && (required || []).every(function(key) { return Object.hasOwn(value, key); })
+          && Object.keys(value).every(function(key) {
+            return Object.hasOwn(fields, key) && fields[key](value[key]);
+          });
+      }
+      function gaNumericValue(value) {
+        return gaHasTypedFields(value, {
+          int64Value: function(n) { return Number.isSafeInteger(n) || (gaIsString(n) && /^-?\d+$/.test(n)); },
+          doubleValue: Number.isFinite
+        }) && Object.keys(value).length === 1;
+      }
+      function gaReportFilter(filter) {
+        if (gaObject(filter) !== filter || !Object.hasOwn(filter, 'fieldName')
+            || !gaIsString(filter.fieldName) || Object.keys(filter).length !== 2) {
+          return false;
+        }
+        var kind = Object.keys(filter).find(function(key) { return key !== 'fieldName'; });
+        switch (kind) {
+          case 'stringFilter':
+            return gaHasTypedFields(filter.stringFilter, { matchType: gaIsEnum, value: gaIsString, caseSensitive: gaIsBoolean });
+          case 'inListFilter':
+            return gaHasTypedFields(filter.inListFilter, {
+              values: function(items) { return Array.isArray(items) && items.length > 0 && items.every(gaIsString); },
+              caseSensitive: gaIsBoolean
+            }, ['values']);
+          case 'numericFilter':
+            return gaHasTypedFields(filter.numericFilter, { operation: gaIsEnum, value: gaNumericValue }, ['value']);
+          case 'betweenFilter':
+            return gaHasTypedFields(filter.betweenFilter, { fromValue: gaNumericValue, toValue: gaNumericValue }, ['fromValue', 'toValue']);
+          case 'emptyFilter':
+            return gaHasTypedFields(filter.emptyFilter, {});
+          default:
+            return false;
+        }
+      }
+      function gaFilterExpression(expression, depth) {
+        if (depth >= 64 || gaObject(expression) !== expression) { return false; }
+        var keys = Object.keys(expression);
+        if (keys.length !== 1) { return false; }
+        var kind = keys[0];
+        var value = expression[kind];
+        if (kind === 'filter') { return gaReportFilter(value); }
+        if (kind === 'notExpression') { return gaFilterExpression(value, depth + 1); }
+        if (kind !== 'andGroup' && kind !== 'orGroup') { return false; }
+        return gaHasTypedFields(value, {
+          expressions: function(items) {
+            return Array.isArray(items) && items.every(function(item) { return gaFilterExpression(item, depth + 1); });
+          }
+        }, ['expressions']);
+      }
+      function gaOrderBys(value) {
+        return Array.isArray(value) && value.every(function(order) {
+          if (gaObject(order) !== order) { return false; }
+          if (Object.hasOwn(order, 'desc') && !gaIsBoolean(order.desc)) { return false; }
+          var keys = Object.keys(order).filter(function(key) { return key !== 'desc'; });
+          if (keys.length !== 1) { return false; }
+          switch (keys[0]) {
+            case 'metric':
+              return gaHasTypedFields(order.metric, { metricName: gaIsString }, ['metricName']);
+            case 'dimension':
+              return gaHasTypedFields(order.dimension, { dimensionName: gaIsString, orderType: gaIsEnum }, ['dimensionName']);
+            case 'pivot':
+              return gaHasTypedFields(order.pivot, {
+                metricName: gaIsString,
+                pivotSelections: function(items) {
+                  return Array.isArray(items) && items.every(function(item) {
+                    return gaHasTypedFields(item, { dimensionName: gaIsString, dimensionValue: gaIsString }, ['dimensionName', 'dimensionValue']);
+                  });
+                }
+              }, ['metricName']);
+            default:
+              return false;
+          }
+        });
+      }
+      function gaParseJsonField(value, reason, validator) {
         if (value === undefined || value === null || value === '') {
           return { ok: true, present: false, value: undefined };
         }
+        if (!gaIsString(value)) { return { ok: false, error: fallback(reason + '-invalid-shape') }; }
+        if (value.length > 65536) {
+          return { ok: false, error: fallback('ganalytics-request-too-large') };
+        }
         try {
-          return { ok: true, present: true, value: JSON.parse(String(value)) };
+          var parsed = JSON.parse(value);
+          if (!validator(parsed, 0)) { return { ok: false, error: fallback(reason + '-invalid-shape') }; }
+          return { ok: true, present: true, value: parsed };
         } catch (_jsonErr) {
-          return { ok: false, error: fallback(reason) };
+          return { ok: false, error: fallback(reason + '-invalid-json') };
         }
       }
       function gaReportBody(args, realtime) {
-        args = args || {};
         var body = {
           metrics: gaArray(args.metrics).map(function(name) { return { name: gaString(name) }; }),
           limit: String(positiveInt(args.limit, 100, 10000))
@@ -2235,14 +3726,14 @@
           body.dimensions = gaArray(args.dimensions).map(function(name) { return { name: gaString(name) }; });
         }
         if (args.offset !== undefined && !realtime) { body.offset = String(args.offset); }
-        var dimensionFilter = gaParseJsonField(args.dimension_filter, 'ganalytics-dimension-filter-invalid-json');
+        var dimensionFilter = gaParseJsonField(args.dimension_filter, 'ganalytics-dimension-filter', gaFilterExpression);
         if (!dimensionFilter.ok) { return dimensionFilter; }
         if (dimensionFilter.present) { body.dimensionFilter = dimensionFilter.value; }
-        var metricFilter = gaParseJsonField(args.metric_filter, 'ganalytics-metric-filter-invalid-json');
+        var metricFilter = gaParseJsonField(args.metric_filter, 'ganalytics-metric-filter', gaFilterExpression);
         if (!metricFilter.ok) { return metricFilter; }
         if (metricFilter.present) { body.metricFilter = metricFilter.value; }
         if (!realtime) {
-          var orderBy = gaParseJsonField(args.order_by, 'ganalytics-order-by-invalid-json');
+          var orderBy = gaParseJsonField(args.order_by, 'ganalytics-order-by', gaOrderBys);
           if (!orderBy.ok) { return orderBy; }
           if (orderBy.present) { body.orderBys = orderBy.value; }
         }
@@ -2256,7 +3747,7 @@
           api_name: gaString(meta.apiName)
         };
       }
-      async function gaCheckCompatibility(args) {
+      async function gaCheckCompatibility(args, context) {
         var body = {};
         if (gaArray(args.dimensions).length) {
           body.dimensions = gaArray(args.dimensions).map(function(name) { return { name: gaString(name) }; });
@@ -2264,7 +3755,7 @@
         if (gaArray(args.metrics).length) {
           body.metrics = gaArray(args.metrics).map(function(name) { return { name: gaString(name) }; });
         }
-        var out = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':checkCompatibility', body);
+        var out = await gaDataApi('/properties/' + args.property_id + ':checkCompatibility', body, context);
         if (!out || out.success !== true) { return out; }
         var data = gaObject(out.data);
         return { success: true, status: out.status, data: {
@@ -2276,55 +3767,72 @@
           })
         } };
       }
+      async function gaBatchReport(args, context) {
+        if (!Array.isArray(args.reports) || !args.reports.length || args.reports.length > 5) {
+          return fallback('ganalytics-invalid-report-batch');
+        }
+        var requests = gaArray(args.reports).map(function(reportRequest) {
+          reportRequest = gaObject(reportRequest);
+          var request = {
+            dateRanges: [{ startDate: gaString(reportRequest.start_date), endDate: gaString(reportRequest.end_date) }],
+            metrics: gaArray(reportRequest.metrics).map(function(name) { return { name: gaString(name) }; }),
+            limit: String(positiveInt(reportRequest.limit, 100, 10000))
+          };
+          if (gaArray(reportRequest.dimensions).length) {
+            request.dimensions = gaArray(reportRequest.dimensions).map(function(name) { return { name: gaString(name) }; });
+          }
+          return request;
+        });
+        var batch = await gaDataApi('/properties/' + args.property_id + ':batchRunReports', {
+          requests: requests
+        }, context);
+        if (!batch || batch.success !== true) { return batch; }
+        return { success: true, status: batch.status, data: {
+          reports: gaArray(gaObject(batch.data).reports).map(function(item) { return gaReportResult(item, false); })
+        } };
+      }
       async function gaRead(action, args) {
         args = args || {};
-        if (action === 'get_current_user') { return gaCurrentUser(); }
-        if (action === 'get_active_property') {
-          var hash = '';
-          try { hash = globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : ''; } catch (_hashErr) { hash = ''; }
-          return { success: true, status: 200, data: { property_id: gaActivePropertyId(), url_hash: hash } };
+        if (!['get_current_user', 'get_active_property', 'list_accounts', 'get_metadata',
+          'check_compatibility', 'run_batch_report', 'run_report', 'run_realtime_report'].includes(action)) {
+          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-ganalytics-page-read-action' });
         }
-        if (action === 'list_accounts') { return gaListAccounts(); }
-        if (action === 'get_metadata') { return gaGetMetadata(args); }
-        if (action === 'check_compatibility') { return gaCheckCompatibility(args); }
-        if (action === 'run_report') {
-          var reportBody = gaReportBody(args, false);
-          if (!reportBody.ok) { return reportBody.error; }
-          var report = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':runReport', reportBody.body);
-          return report && report.success === true
-            ? { success: true, status: report.status, data: gaReportResult(report.data, true) }
-            : report;
-        }
-        if (action === 'run_realtime_report') {
-          var realtimeBody = gaReportBody(args, true);
-          if (!realtimeBody.ok) { return realtimeBody.error; }
-          var realtime = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':runRealtimeReport', realtimeBody.body);
-          return realtime && realtime.success === true
-            ? { success: true, status: realtime.status, data: gaReportResult(realtime.data, false) }
-            : realtime;
-        }
-        if (action === 'run_batch_report') {
-          var requests = gaArray(args.reports).map(function(reportRequest) {
-            reportRequest = gaObject(reportRequest);
-            var request = {
-              dateRanges: [{ startDate: gaString(reportRequest.start_date), endDate: gaString(reportRequest.end_date) }],
-              metrics: gaArray(reportRequest.metrics).map(function(name) { return { name: gaString(name) }; }),
-              limit: String(positiveInt(reportRequest.limit, 100, 10000))
-            };
-            if (gaArray(reportRequest.dimensions).length) {
-              request.dimensions = gaArray(reportRequest.dimensions).map(function(name) { return { name: gaString(name) }; });
-            }
-            return request;
-          });
-          var batch = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':batchRunReports', {
-            requests: requests
-          });
-          if (!batch || batch.success !== true) { return batch; }
-          return { success: true, status: batch.status, data: {
-            reports: gaArray(gaObject(batch.data).reports).map(function(item) { return gaReportResult(item, false); })
+        var context = gaReviewedContext();
+        var result;
+        if (action === 'get_current_user') {
+          result = gaCurrentUser();
+        } else if (action === 'get_active_property') {
+          if (!gaSafeHash(context.hash)) { return fallback('ganalytics-page-fragment-rejected'); }
+          result = { success: true, status: 200, data: {
+            property_id: gaActivePropertyId(context.hash), url_hash: context.hash
           } };
+        } else if (action === 'list_accounts') {
+          result = await gaListAccounts(context);
+        } else {
+          var selected = /^#\/(?:a[0-9]{1,19})?p([1-9][0-9]{0,18})(?:[/?#]|$)/.exec(context.hash);
+          var universalMetadata = action === 'get_metadata' && args.property_id === '0';
+          if (!universalMetadata && (!selected || args.property_id !== selected[1])) {
+            return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'ganalytics-property-scope' });
+          }
+          if (action === 'get_metadata') {
+            result = await gaGetMetadata(args, context);
+          } else if (action === 'check_compatibility') {
+            result = await gaCheckCompatibility(args, context);
+          } else if (action === 'run_batch_report') {
+            result = await gaBatchReport(args, context);
+          } else {
+            var realtime = action === 'run_realtime_report';
+            var reportBody = gaReportBody(args, realtime);
+            if (!reportBody.ok) { return reportBody.error; }
+            var method = realtime ? ':runRealtimeReport' : ':runReport';
+            var report = await gaDataApi('/properties/' + args.property_id + method, reportBody.body, context);
+            result = report.success === true
+              ? { success: true, status: report.status, data: gaReportResult(report.data, !realtime) }
+              : report;
+          }
         }
-        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-ganalytics-page-read-action' });
+        if (!context.selected()) { return fallback('ganalytics-page-scope-changed'); }
+        return result.success && !context.bounded(result.data) ? fallback('ganalytics-response-rejected') : result;
       }
       function readPowerpointDriveId() {
         try {
@@ -2360,216 +3868,6 @@
           graph_token: graphToken,
           drive_id: driveId,
           item_id: readPowerpointItemId()
-        } };
-      }
-      function scopeClaimHasHost(target, host) {
-        var scopes = String(target || '').split(/\s+/);
-        for (var i = 0; i < scopes.length; i++) {
-          if (!scopes[i]) { continue; }
-          try {
-            if (new URL(scopes[i]).hostname.toLowerCase() === host) { return true; }
-          } catch (err) {
-            // Non-URL scopes such as openid/profile/email are not API grants.
-          }
-        }
-        return false;
-      }
-      function pushOutlookToken(out, seen, token, expiresOn) {
-        var exp = Number(expiresOn || 0);
-        if (!token || typeof token !== 'string' || token.length < 16) { return; }
-        if (!isFinite(exp) || exp <= Math.floor(Date.now() / 1000) + 30) { return; }
-        if (seen[token]) { return; }
-        seen[token] = true;
-        out.push(token);
-      }
-      function collectOutlookModernTokens(version, clientId, out, seen) {
-        var tokenKeysRaw = storageGet('msal.' + version + '.token.keys.' + clientId);
-        var tokenKeys = parseJson(tokenKeysRaw);
-        var keys = tokenKeys && Array.isArray(tokenKeys.accessToken) ? tokenKeys.accessToken : [];
-        for (var i = 0; i < keys.length; i++) {
-          var raw = parseJson(storageGet(keys[i]));
-          if (!raw || typeof raw.secret !== 'string') { continue; }
-          if (!scopeClaimHasHost(raw.target || '', 'graph.microsoft.com')) { continue; }
-          pushOutlookToken(out, seen, raw.secret, raw.expiresOn);
-        }
-      }
-      function collectOutlookV1Tokens(clientId, out, seen) {
-        var tokenKeysRaw = storageGet('msal.token.keys.' + clientId);
-        var tokenKeys = parseJson(tokenKeysRaw);
-        var keys = tokenKeys && Array.isArray(tokenKeys.accessToken) ? tokenKeys.accessToken : [];
-        for (var i = 0; i < keys.length; i++) {
-          if (String(keys[i] || '').indexOf('graph.microsoft.com') === -1) { continue; }
-          var raw = parseJson(storageGet(keys[i]));
-          if (!raw || typeof raw.secret !== 'string') { continue; }
-          pushOutlookToken(out, seen, raw.secret, raw.expiresOn);
-        }
-      }
-      function findAllMsalClientIds(prefix) {
-        var ids = [];
-        for (var i = 0; i < storageLength(); i++) {
-          var key = storageKeyAt(i);
-          if (key && key.indexOf(prefix) === 0) { ids.push(key.slice(prefix.length)); }
-        }
-        return ids;
-      }
-      function findOutlookGraphTokens() {
-        var out = [];
-        var seen = {};
-        var enterprise = '9199bf20-a13f-4107-85dc-02114787ef48';
-        var consumer = '2821b473-fe24-4c86-ba16-62834d6e80c3';
-        collectOutlookModernTokens('3', enterprise, out, seen);
-        collectOutlookModernTokens('2', enterprise, out, seen);
-        collectOutlookV1Tokens(consumer, out, seen);
-        var versions = ['3', '2'];
-        for (var v = 0; v < versions.length; v++) {
-          var ids = findAllMsalClientIds('msal.' + versions[v] + '.token.keys.');
-          for (var j = 0; j < ids.length; j++) {
-            if (ids[j] !== enterprise) {
-              collectOutlookModernTokens(versions[v], ids[j], out, seen);
-            }
-          }
-        }
-        var v1Ids = findAllMsalClientIds('msal.token.keys.');
-        for (var k = 0; k < v1Ids.length; k++) {
-          if (v1Ids[k] !== consumer) { collectOutlookV1Tokens(v1Ids[k], out, seen); }
-        }
-        return out;
-      }
-      function outlookRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-outlook-page-read-action' });
-        }
-        var graphTokens = findOutlookGraphTokens();
-        if (!graphTokens.length) { return fallback('outlook-graph-token-unavailable'); }
-        return { success: true, status: 200, data: {
-          graph_tokens: graphTokens
-        } };
-      }
-      function teamsRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-teams-page-read-action' });
-        }
-        var graphTokens = findOutlookGraphTokens();
-        if (!graphTokens.length) { return fallback('teams-graph-token-unavailable'); }
-        return { success: true, status: 200, data: {
-          graph_tokens: graphTokens
-        } };
-      }
-      function findOneNoteGraphToken() {
-        var out = [];
-        var seen = {};
-        var clientId = '2821b473-fe24-4c86-ba16-62834d6e80c3';
-        collectOutlookV1Tokens(clientId, out, seen);
-        if (out.length) { return out[0]; }
-
-        var tokenKeys = parseJson(storageGet('msal.token.keys.' + clientId));
-        var keys = tokenKeys && Array.isArray(tokenKeys.accessToken) ? tokenKeys.accessToken : [];
-        for (var i = 0; i < keys.length; i++) {
-          var key = String(keys[i] || '');
-          if (key.indexOf('graph.microsoft.com') === -1 && key.indexOf('notes.') === -1) { continue; }
-          var raw = parseJson(storageGet(key));
-          if (!raw || typeof raw.secret !== 'string') { continue; }
-          pushOutlookToken(out, seen, raw.secret, raw.expiresOn);
-          if (out.length) { return out[0]; }
-        }
-
-        for (var j = 0; j < storageLength(); j++) {
-          var storageKey = storageKeyAt(j);
-          if (!storageKey || storageKey.indexOf('accesstoken') === -1
-              || storageKey.indexOf(clientId) === -1
-              || (storageKey.indexOf('graph.microsoft.com') === -1 && storageKey.indexOf('notes.') === -1)) {
-            continue;
-          }
-          var data = parseJson(storageGet(storageKey));
-          if (!data || typeof data.secret !== 'string') { continue; }
-          pushOutlookToken(out, seen, data.secret, data.expiresOn);
-          if (out.length) { return out[0]; }
-        }
-        return '';
-      }
-      function onenoteRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-onenote-page-read-action' });
-        }
-        var graphToken = findOneNoteGraphToken();
-        if (!graphToken) { return fallback('onenote-graph-token-unavailable'); }
-        return { success: true, status: 200, data: {
-          graph_token: graphToken
-        } };
-      }
-      function usableExcelToken(value) {
-        if (!value || typeof value !== 'object') { return ''; }
-        var token = typeof value.token === 'string' ? value.token : '';
-        var exp = typeof value.exp === 'number' ? value.exp : Number(value.exp || 0);
-        if (!token || token.length < 16) { return ''; }
-        if (!isFinite(exp) || exp <= Math.floor(Date.now() / 1000) + 30) { return ''; }
-        return token;
-      }
-      function getExcelPreScriptValue(key) {
-        try {
-          var ns = globalThis.__openTabs
-            && globalThis.__openTabs.preScript
-            && globalThis.__openTabs.preScript['excel-online'];
-          return ns ? ns[key] : undefined;
-        } catch (err) {
-          return undefined;
-        }
-      }
-      function readExcelGraphToken() {
-        var fromNamespace = usableExcelToken(getExcelPreScriptValue('graph'));
-        if (fromNamespace) { return fromNamespace; }
-
-        var mirrored = usableExcelToken(parseJson(storageGet('__opentabs_excel_graph_token')));
-        if (mirrored) { return mirrored; }
-
-        for (var i = 0; i < storageLength(); i++) {
-          var key = storageKeyAt(i);
-          if (!key || key.indexOf('accesstoken') === -1
-              || key.indexOf('graph.microsoft.com') === -1) {
-            continue;
-          }
-          var data = parseJson(storageGet(key));
-          var secret = data && typeof data.secret === 'string' ? data.secret : '';
-          var expiresOn = data ? Number.parseInt(String(data.expiresOn || '0'), 10) : 0;
-          if (secret && secret.length >= 16 && expiresOn > Math.floor(Date.now() / 1000) + 30) {
-            return secret;
-          }
-        }
-        return '';
-      }
-      function readExcelWorkbookContext() {
-        var href = '';
-        try {
-          href = globalThis.location && globalThis.location.href ? String(globalThis.location.href) : '';
-          var url = new URL(href);
-          var driveId = url.searchParams.get('driveId') || '';
-          var itemId = url.searchParams.get('docId') || url.searchParams.get('itemId') || '';
-          var isSharePointWorkbook = url.hostname.toLowerCase().slice(-15) === '.sharepoint.com'
-            && url.pathname.indexOf('/:x:/') !== -1;
-          return {
-            drive_id: driveId,
-            item_id: itemId,
-            sharing_url: (!driveId || !itemId) && isSharePointWorkbook ? href : ''
-          };
-        } catch (err) {
-          return { drive_id: '', item_id: '', sharing_url: '' };
-        }
-      }
-      function excelRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-excel-page-read-action' });
-        }
-        var graphToken = readExcelGraphToken();
-        if (!graphToken) { return fallback('excel-graph-token-unavailable'); }
-        var workbook = readExcelWorkbookContext();
-        if ((!workbook.drive_id || !workbook.item_id) && !workbook.sharing_url) {
-          return fallback('excel-workbook-context-unavailable');
-        }
-        return { success: true, status: 200, data: {
-          graph_token: graphToken,
-          drive_id: workbook.drive_id,
-          item_id: workbook.item_id,
-          sharing_url: workbook.sharing_url
         } };
       }
       function azureSessionStorageGet(key) {
@@ -2974,137 +4272,6 @@
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gcal-page-read-action' });
       }
-      var GDRIVE_API_KEY = 'AIzaSyD_InbmSFufIEps5UAt2NmB_3LvBH3Sz_8';
-      var GDRIVE_FILE_FIELDS = 'id,name,mimeType,modifiedTime,createdTime,size,parents,trashed,starred,shared,webViewLink,iconLink,description,owners(displayName,emailAddress),lastModifyingUser(displayName,emailAddress)';
-      var GDRIVE_FILE_LIST_FIELDS = 'nextPageToken,files(' + GDRIVE_FILE_FIELDS + ')';
-      function gdriveClient() {
-        try {
-          var gapi = globalThis.gapi;
-          var client = gapi && gapi.client;
-          return client && typeof client.request === 'function' ? client : null;
-        } catch (err) {
-          return null;
-        }
-      }
-      function gdriveCleanParams(params) {
-        var out = {};
-        var has = false;
-        params = params || {};
-        for (var key in params) {
-          if (!Object.prototype.hasOwnProperty.call(params, key)) { continue; }
-          var value = params[key];
-          if (value === undefined || value === null || value === '') { continue; }
-          out[key] = value;
-          has = true;
-        }
-        return has ? out : {};
-      }
-      function gdriveSegment(value) {
-        return encodeURIComponent(String(value || ''));
-      }
-      function gdriveQueryValue(value) {
-        return String(value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      }
-      function gdrivePositiveInt(value, fallbackValue, max) {
-        var n = Number(value);
-        if (!isFinite(n) || n < 1) { n = fallbackValue; }
-        n = Math.floor(n);
-        return n > max ? max : n;
-      }
-      async function gdriveRequest(path, params) {
-        var client = gdriveClient();
-        if (!client) { return fallback('gdrive-gapi-request-unavailable'); }
-        try {
-          if (typeof client.setApiKey === 'function') {
-            client.setApiKey(GDRIVE_API_KEY);
-          }
-        } catch (apiKeyErr) {
-          // gapi can still succeed when the key is already set by the page.
-        }
-        try {
-          var pending = client.request({
-            path: path,
-            method: 'GET',
-            params: gdriveCleanParams(params)
-          });
-          if (!pending || typeof pending.then !== 'function') {
-            return fallback('gdrive-gapi-request-unavailable');
-          }
-          var resp = await new Promise(function(resolve, reject) {
-            pending.then(resolve, reject);
-          });
-          var status = Number((resp && resp.status) || 200);
-          var data = resp && resp.result !== undefined ? resp.result : {};
-          if (status === 401 || status === 403 || status >= 400) {
-            return fallback('gdrive-gapi-http-error');
-          }
-          if (!data || typeof data !== 'object' || data.error) {
-            return fallback('gdrive-gapi-error-envelope');
-          }
-          return { success: true, status: status, data: data };
-        } catch (err) {
-          var errStatus = Number((err && err.status) || 0);
-          if (errStatus === 401 || errStatus === 403 || errStatus >= 400) {
-            return fallback('gdrive-gapi-http-error');
-          }
-          return fallback('gdrive-gapi-request-failed');
-        }
-      }
-      async function gdriveRead(action, args) {
-        args = args || {};
-        if (action === 'get_current_user') {
-          return gdriveRequest('/drive/v3/about', {
-            fields: 'user(displayName,emailAddress,permissionId,photoLink),storageQuota'
-          });
-        }
-        if (action === 'get_file') {
-          var fileId = String(args.file_id || '');
-          if (!fileId) { return fallback('gdrive-file-id-required'); }
-          return gdriveRequest('/drive/v3/files/' + gdriveSegment(fileId), {
-            fields: GDRIVE_FILE_FIELDS
-          });
-        }
-        if (action === 'get_storage_quota') {
-          return gdriveRequest('/drive/v3/about', {
-            fields: 'storageQuota'
-          });
-        }
-        if (action === 'list_files') {
-          var parentId = String(args.parent_id || 'root');
-          var q = "'" + gdriveQueryValue(parentId) + "' in parents";
-          if (args.include_trashed !== true) { q += ' and trashed = false'; }
-          return gdriveRequest('/drive/v3/files', {
-            q: q,
-            pageSize: gdrivePositiveInt(args.page_size, 50, 1000),
-            pageToken: args.page_token,
-            orderBy: args.order_by || 'modifiedTime desc',
-            fields: GDRIVE_FILE_LIST_FIELDS
-          });
-        }
-        if (action === 'list_permissions') {
-          var permissionsFileId = String(args.file_id || '');
-          if (!permissionsFileId) { return fallback('gdrive-file-id-required'); }
-          return gdriveRequest('/drive/v3/files/' + gdriveSegment(permissionsFileId) + '/permissions', {
-            fields: 'permissions(id,type,role,emailAddress,displayName,domain)'
-          });
-        }
-        if (action === 'search_files') {
-          var query = String(args.query || '');
-          if (!query) { return fallback('gdrive-query-required'); }
-          var searchQ = "fullText contains '" + gdriveQueryValue(query) + "'";
-          if (args.mime_type) {
-            searchQ += " and mimeType = '" + gdriveQueryValue(args.mime_type) + "'";
-          }
-          if (args.include_trashed !== true) { searchQ += ' and trashed = false'; }
-          return gdriveRequest('/drive/v3/files', {
-            q: searchQ,
-            pageSize: gdrivePositiveInt(args.page_size, 20, 1000),
-            pageToken: args.page_token,
-            fields: GDRIVE_FILE_LIST_FIELDS
-          });
-        }
-        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gdrive-page-read-action' });
-      }
       function crdbProtoClass(proto, className) {
         if (!proto || !className) { return null; }
         if (proto.console && proto.console[className]) { return proto.console[className]; }
@@ -3145,21 +4312,11 @@
         }
         return frames;
       }
-      function crdbParseTrailer(data) {
+      function crdbParseTrailerStatus(data) {
         var text = '';
         try { text = new TextDecoder().decode(data); } catch (err) { text = ''; }
-        var status = 0;
-        var message = '';
-        var lines = text.split('\r\n');
-        for (var i = 0; i < lines.length; i++) {
-          var statusMatch = /^grpc-status:\s*(\d+)/.exec(lines[i]);
-          if (statusMatch && statusMatch[1]) { status = Number(statusMatch[1]); }
-          var messageMatch = /^grpc-message:\s*(.*)/.exec(lines[i]);
-          if (messageMatch && messageMatch[1]) {
-            try { message = decodeURIComponent(messageMatch[1]); } catch (err2) { message = messageMatch[1]; }
-          }
-        }
-        return { status: status, message: message };
+        var match = /^grpc-status:[ \t]*(\d+)[ \t]*\r?$/im.exec(text);
+        return match ? Number(match[1]) : null;
       }
       async function crdbGrpc(method, responseClassName, setup) {
         if (typeof globalThis.initData !== 'string' || !globalThis.initData) {
@@ -3205,17 +4362,21 @@
           }
 
           var frames = crdbDecodeGrpcFrames(await response.arrayBuffer());
-          var trailer = null;
+          var grpcStatus = null;
           var dataFrame = null;
           for (var i = 0; i < frames.length; i++) {
-            if (frames[i].flag === 128) { trailer = crdbParseTrailer(frames[i].data); }
+            if (frames[i].flag === 128) { grpcStatus = crdbParseTrailerStatus(frames[i].data); }
             if (frames[i].flag === 0 && !dataFrame) { dataFrame = frames[i]; }
           }
-          if (trailer && trailer.status !== 0) {
-            return fallback('cockroachdb-grpc-status-' + trailer.status);
+          if (grpcStatus === null && response.headers && typeof response.headers.get === 'function') {
+            var headerStatus = response.headers.get('grpc-status');
+            if (headerStatus !== null && /^\d+$/.test(headerStatus)) { grpcStatus = Number(headerStatus); }
+          }
+          if (grpcStatus !== null && grpcStatus !== 0) {
+            return fallback('cockroachdb-grpc-status-' + grpcStatus);
           }
           if (!dataFrame) {
-            return { success: true, status: response.status, data: {} };
+            return fallback('cockroachdb-response-shape-mismatch');
           }
           return {
             success: true,
@@ -3357,7 +4518,8 @@
           var prefix = '@@auth0spajs@@::' + TEMPORAL_AUTH0_CLIENT_ID + '::';
           for (var i = 0; i < localStorage.length; i++) {
             var key = localStorage.key(i);
-            if (!key || key.indexOf(prefix) !== 0 || key.indexOf(TEMPORAL_AUTH0_AUDIENCE) === -1) { continue; }
+            if (!key || !key.startsWith(prefix)
+                || !key.slice(prefix.length).split('::').includes(TEMPORAL_AUTH0_AUDIENCE)) { continue; }
             var entry = temporalJson(temporalLocalStorageGet(key));
             var token = entry && entry.body && entry.body.access_token;
             var expiresAt = temporalNum(entry && entry.expiresAt);
@@ -3381,19 +4543,6 @@
       function temporalCurrentUrl() {
         try { return String(globalThis.location && globalThis.location.href || ''); } catch (_urlErr) { return ''; }
       }
-      function temporalValidNamespace(value) {
-        var ns = temporalStr(value);
-        return /^[a-z0-9][a-z0-9.-]{0,252}$/i.test(ns) && ns.indexOf('..') === -1 ? ns : '';
-      }
-      function temporalResolveNamespace(args) {
-        var explicit = temporalValidNamespace(args && args.namespace);
-        if (explicit) { return explicit; }
-        var url = temporalCurrentUrl();
-        var match = url.match(/\/namespaces\/([^/]+)/);
-        if (match && match[1]) { return temporalValidNamespace(decodeURIComponent(match[1])); }
-        var hostMatch = url.match(/^https?:\/\/([^.]+)\.web\.tmprl\.cloud/i);
-        return hostMatch && hostMatch[1] ? temporalValidNamespace(hostMatch[1]) : '';
-      }
       function temporalAppendQuery(parts, key, value) {
         if (value === undefined || value === null || value === '') { return; }
         parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
@@ -3405,26 +4554,108 @@
         }
         return parts.length ? '?' + parts.join('&') : '';
       }
-      async function temporalApi(namespace, path, pairs) {
+      function temporalNamespaceOnPage(href, origin) {
+        try {
+          var page = new URL(href);
+          if (page.origin !== origin || page.protocol !== 'https:' || page.port || page.username || page.password) { return ''; }
+          var pathMatch = /^\/namespaces\/([a-z0-9.-]+)(?:\/|$)/.exec(page.pathname);
+          var pathNamespace = pathMatch ? pathMatch[1] : '';
+          var hostNamespace = page.hostname.endsWith('.web.tmprl.cloud')
+            ? page.hostname.slice(0, -'.web.tmprl.cloud'.length) : '';
+          if (page.hostname !== 'cloud.temporal.io' && !hostNamespace) { return ''; }
+          if (hostNamespace && pathNamespace && hostNamespace !== pathNamespace) { return ''; }
+          if (page.pathname.startsWith('/namespaces/') && !pathMatch) { return ''; }
+          var namespace = hostNamespace || pathNamespace;
+          return namespace.length <= 236 && namespace.split('.').every(function (part) {
+            return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part);
+          }) ? namespace : '';
+        } catch (_err) {
+          return '';
+        }
+      }
+      // Temporal IDs often hold colons and slashes, and the caller encodes them. Refuse only text
+      // that could still change the path after a server decodes it.
+      function temporalSafeResource(value) {
+        return typeof value === 'string' && value.length > 0
+          && !/[\u0000-\u001f\u007f]|%(?:25|2e|2f|5c)/i.test(value)
+          && !value.split(/[\/\\]/).some(function (part) { return part === '.' || part === '..'; });
+      }
+      async function temporalScopedApi(namespace, path, pairs, project) {
+        var origin = 'https://' + namespace + '.web.tmprl.cloud';
+        var pathname = path === '/settings'
+          ? '/api/v1/settings' : '/api/v1/namespaces/' + encodeURIComponent(namespace) + path;
+        var target = new URL(origin + pathname + temporalBuildQuery(pairs));
+        if (target.origin !== origin || target.pathname !== pathname || target.href.length > 16384) {
+          return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-temporal-request-target' });
+        }
         var auth = temporalAuth();
         if (!auth) { return fallback('temporal-auth-unavailable'); }
+        if (decodeURIComponent(target.href).includes(auth.accessToken)) { return fallback('temporal-auth-echo'); }
+        var reader;
+        var controller = new AbortController();
+        // Leave time for the extension to return a history timeout through the MCP bridge.
+        var timeoutMs = /^\/workflows\/[^/]+\/history$/.test(path) ? 25000 : 30000;
+        var timer = setTimeout(function () { controller.abort(); }, timeoutMs);
         try {
-          var response = await fetch('https://' + namespace + '.web.tmprl.cloud/api/v1' + path + temporalBuildQuery(pairs), {
+          var response = await fetch(target.href, {
             method: 'GET',
-            headers: {
-              'Accept': 'application/json',
-              'Authorization': 'Bearer ' + auth.accessToken
-            },
+            headers: { Accept: 'application/json', Authorization: 'Bearer ' + auth.accessToken },
             credentials: 'include',
-            redirect: 'manual'
+            mode: origin === location.origin ? 'same-origin' : 'cors',
+            redirect: 'manual',
+            signal: controller.signal
           });
-          if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) {
+          if (response.type === 'opaqueredirect' || response.redirected || response.url !== target.href
+              || (response.status >= 300 && response.status < 400) || response.status === 401 || response.status === 403) {
             return fallback('temporal-auth-failed');
           }
           if (!response.ok) { return fallback('temporal-http-status-' + response.status); }
-          return { success: true, status: response.status, data: response.status === 204 ? {} : await response.json() };
+
+          var maxBytes = 4 * 1024 * 1024;
+          var data = {};
+          if (response.status !== 204) {
+            reader = response.body && response.body.getReader();
+            if (!reader) { return fallback('temporal-response-shape'); }
+            var decoder = new TextDecoder();
+            var text = '';
+            var size = 0;
+            for (;;) {
+              var chunk = await reader.read();
+              if (chunk.done) { break; }
+              size += chunk.value.byteLength;
+              if (size > maxBytes) {
+                return typedError('RECIPE_RESPONSE_TOO_LARGE', { reason: 'temporal-response-too-large' });
+              }
+              text += decoder.decode(chunk.value, { stream: true });
+            }
+            text += decoder.decode();
+            if (text.includes(auth.accessToken)) { return fallback('temporal-auth-echo'); }
+            data = temporalJson(text);
+            if (!data || typeof data !== 'object' || Array.isArray(data)
+                || Object.hasOwn(data, 'error') || typeof data.message === 'string' || Array.isArray(data.errors)) {
+              return fallback('temporal-response-shape');
+            }
+          }
+          var result = project(data);
+          var serialized = JSON.stringify(result);
+          if (serialized.includes(JSON.stringify(auth.accessToken).slice(1, -1))) {
+            return fallback('temporal-auth-echo');
+          }
+          if (new TextEncoder().encode(serialized).length > maxBytes) {
+            return typedError('RECIPE_RESPONSE_TOO_LARGE', { reason: 'temporal-result-too-large' });
+          }
+          return { success: true, status: response.status, data: result };
         } catch (_fetchErr) {
-          return fallback('temporal-network-error');
+          return controller.signal.aborted
+            ? typedError('RECIPE_TIMEOUT', { reason: 'temporal-request-timeout' })
+            : fallback('temporal-network-error');
+        } finally {
+          clearTimeout(timer);
+          controller.abort();
+          if (reader) {
+            reader.cancel().catch(function () {});
+            reader.releaseLock();
+          }
         }
       }
       function temporalDecodeBase64(value) {
@@ -3568,412 +4799,99 @@
           worker_version_capabilities_build_id: temporalStr(p.workerVersionCapabilities && p.workerVersionCapabilities.buildId)
         };
       }
-      async function temporalRead(requestOrigin, action, args) {
+      async function temporalRead(requestOrigin, action, args, tabUrl) {
         args = args || {};
         if (!temporalAllowedOrigin(requestOrigin)) { return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-temporal-origin' }); }
-        var ns = temporalResolveNamespace(args);
+        var ns = temporalNamespaceOnPage(temporalCurrentUrl(), requestOrigin);
         if (!ns) { return fallback('temporal-namespace-unavailable'); }
-        var encodedNs = encodeURIComponent(ns);
-        var data;
+        if (ns !== temporalNamespaceOnPage(tabUrl, requestOrigin) || (args.namespace && args.namespace !== ns)) {
+          return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'temporal-namespace-mismatch' });
+        }
+        var resource = action === 'get_schedule' ? 'schedule_id'
+          : ['get_workflow', 'get_workflow_history'].includes(action) ? 'workflow_id'
+          : action === 'get_task_queue' ? 'task_queue' : null;
+        if (resource && !temporalSafeResource(args[resource])) {
+          return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-temporal-resource-id' });
+        }
         if (action === 'count_workflows') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflow-count', [
+          return temporalScopedApi(ns, '/workflow-count', [
             ['query', args.query]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: { count: temporalStr(data.data && data.data.count || '0') } };
+          ], function (data) {
+            return { count: temporalStr(data.count || '0') };
+          });
         }
         if (action === 'list_workflows') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflows', [
+          return temporalScopedApi(ns, '/workflows', [
             ['query', args.query],
             ['maximumPageSize', args.page_size || 100],
             ['nextPageToken', args.next_page_token]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: {
-            workflows: (Array.isArray(data.data && data.data.executions) ? data.data.executions : []).map(temporalMapWorkflowExecution),
-            next_page_token: temporalStr(data.data && data.data.nextPageToken)
-          } };
+          ], function (data) {
+            return {
+              workflows: (Array.isArray(data.executions) ? data.executions : []).map(temporalMapWorkflowExecution),
+              next_page_token: temporalStr(data.nextPageToken)
+            };
+          });
         }
         if (action === 'get_workflow') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflows/' + encodeURIComponent(temporalStr(args.workflow_id)), [
+          return temporalScopedApi(ns, '/workflows/' + encodeURIComponent(temporalStr(args.workflow_id)), [
             ['execution.runId', args.run_id]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: temporalMapWorkflowDetail(data.data) };
+          ], temporalMapWorkflowDetail);
         }
         if (action === 'get_workflow_history') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflows/' + encodeURIComponent(temporalStr(args.workflow_id)) + '/history', [
+          return temporalScopedApi(ns, '/workflows/' + encodeURIComponent(args.workflow_id) + '/history', [
             ['execution.runId', args.run_id],
             ['maximumPageSize', args.page_size || 100],
             ['nextPageToken', args.next_page_token],
             ['waitNewEvent', args.wait_new_event]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: {
-            events: (Array.isArray(data.data && data.data.history && data.data.history.events) ? data.data.history.events : []).map(temporalMapHistoryEvent),
-            next_page_token: temporalStr(data.data && data.data.nextPageToken)
-          } };
+          ], function (data) {
+            return {
+              events: (Array.isArray(data.history && data.history.events) ? data.history.events : []).map(temporalMapHistoryEvent),
+              next_page_token: temporalStr(data.nextPageToken)
+            };
+          });
         }
         if (action === 'list_schedules') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/schedules', [
+          return temporalScopedApi(ns, '/schedules', [
             ['maximumPageSize', args.page_size || 100],
             ['nextPageToken', args.next_page_token]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: {
-            schedules: (Array.isArray(data.data && data.data.schedules) ? data.data.schedules : []).map(temporalMapScheduleListEntry),
-            next_page_token: temporalStr(data.data && data.data.nextPageToken)
-          } };
+          ], function (page) {
+            return {
+              schedules: (Array.isArray(page.schedules) ? page.schedules : []).map(temporalMapScheduleListEntry),
+              next_page_token: temporalStr(page.nextPageToken)
+            };
+          });
         }
         if (action === 'get_schedule') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/schedules/' + encodeURIComponent(temporalStr(args.schedule_id)), []);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: temporalMapScheduleDetail(data.data, args.schedule_id) };
+          return temporalScopedApi(ns, '/schedules/' + encodeURIComponent(temporalStr(args.schedule_id)), [], function (schedule) {
+            return temporalMapScheduleDetail(schedule, args.schedule_id);
+          });
         }
         if (action === 'get_task_queue') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/task-queues/' + encodeURIComponent(temporalStr(args.task_queue)), []);
-          if (!data || data.success !== true) { return data; }
-          var rate = data.data && data.data.effectiveRateLimit || {};
-          return { success: true, status: data.status, data: {
-            pollers: (Array.isArray(data.data && data.data.pollers) ? data.data.pollers : []).map(temporalMapPoller),
-            rate_limit_per_second: temporalNum(rate.requestsPerSecond),
-            rate_limit_source: temporalStr(rate.rateLimitSource)
-          } };
+          return temporalScopedApi(ns, '/task-queues/' + encodeURIComponent(temporalStr(args.task_queue)), [], function (queue) {
+            var rate = queue.effectiveRateLimit || {};
+            return {
+              pollers: (Array.isArray(queue.pollers) ? queue.pollers : []).map(temporalMapPoller),
+              rate_limit_per_second: temporalNum(rate.requestsPerSecond),
+              rate_limit_source: temporalStr(rate.rateLimitSource)
+            };
+          });
         }
         if (action === 'get_settings') {
-          data = await temporalApi(ns, '/settings', []);
-          if (!data || data.success !== true) { return data; }
-          var settings = data.data || {};
-          return { success: true, status: data.status, data: {
-            version: temporalStr(settings.Version),
-            disable_write_actions: temporalBool(settings.DisableWriteActions),
-            workflow_terminate_disabled: temporalBool(settings.WorkflowTerminateDisabled),
-            workflow_cancel_disabled: temporalBool(settings.WorkflowCancelDisabled),
-            workflow_signal_disabled: temporalBool(settings.WorkflowSignalDisabled),
-            workflow_reset_disabled: temporalBool(settings.WorkflowResetDisabled),
-            workflow_pause_disabled: temporalBool(settings.WorkflowPauseDisabled),
-            start_workflow_disabled: temporalBool(settings.StartWorkflowDisabled),
-            batch_actions_disabled: temporalBool(settings.BatchActionsDisabled)
-          } };
+          return temporalScopedApi(ns, '/settings', [], function (settings) {
+            return {
+              version: temporalStr(settings.Version),
+              disable_write_actions: temporalBool(settings.DisableWriteActions),
+              workflow_terminate_disabled: temporalBool(settings.WorkflowTerminateDisabled),
+              workflow_cancel_disabled: temporalBool(settings.WorkflowCancelDisabled),
+              workflow_signal_disabled: temporalBool(settings.WorkflowSignalDisabled),
+              workflow_reset_disabled: temporalBool(settings.WorkflowResetDisabled),
+              workflow_pause_disabled: temporalBool(settings.WorkflowPauseDisabled),
+              start_workflow_disabled: temporalBool(settings.StartWorkflowDisabled),
+              batch_actions_disabled: temporalBool(settings.BatchActionsDisabled)
+            };
+          });
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-temporal-page-read-action' });
-      }
-
-      var CLICKUP_REPRESENTATIVE_API_BASE = 'https://api.clickup.com';
-      function cuStr(value) {
-        return value === undefined || value === null ? '' : String(value);
-      }
-      function cuNum(value) {
-        var n = Number(value);
-        return Number.isFinite(n) ? n : 0;
-      }
-      function cuBool(value) {
-        return value === true;
-      }
-      function cuList(value) {
-        return Array.isArray(value) ? value : [];
-      }
-      function cuObject(value) {
-        return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-      }
-      function cuNullableString(value) {
-        return value === undefined || value === null ? null : String(value);
-      }
-      function cuJson(raw) {
-        if (!raw || typeof raw !== 'string') { return null; }
-        try { return JSON.parse(raw); } catch (_jsonErr) { return null; }
-      }
-      function cuLocalStorageGet(key) {
-        try {
-          return (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function')
-            ? localStorage.getItem(key)
-            : null;
-        } catch (_storageErr) {
-          return null;
-        }
-      }
-      function cuAllowedApiBase(value) {
-        try {
-          var parsed = new URL(String(value || ''));
-          var host = parsed.hostname.toLowerCase();
-          if (parsed.protocol !== 'https:') { return ''; }
-          if (host !== 'clickup.com' && host.slice(-12) !== '.clickup.com') { return ''; }
-          return parsed.origin + parsed.pathname.replace(/\/$/, '');
-        } catch (_urlErr) {
-          return '';
-        }
-      }
-      function cuHandshake() {
-        var parsed = cuJson(cuLocalStorageGet('cuHandshake'));
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
-      }
-      function cuAuth(args) {
-        var token = '';
-        try {
-          token = typeof globalThis.__cu_captured_jwt === 'string' ? globalThis.__cu_captured_jwt : '';
-        } catch (_tokenErr) {
-          token = '';
-        }
-        if (!token) { return null; }
-        var handshake = cuHandshake();
-        if (!handshake) { return null; }
-        var capturedWorkspace = '';
-        try {
-          capturedWorkspace = typeof globalThis.__cu_captured_team_id === 'string'
-            ? globalThis.__cu_captured_team_id
-            : '';
-        } catch (_teamErr) {
-          capturedWorkspace = '';
-        }
-        var keys = Object.keys(handshake);
-        var workspaceId = cuStr(args && args.workspace_id) || capturedWorkspace || cuStr(keys[0]);
-        if (!workspaceId) { return null; }
-        var entry = cuObject(handshake[workspaceId] || handshake[keys[0]]);
-        var env = cuObject(entry.appEnvironment);
-        var apiBase = cuAllowedApiBase(env.apiUrlBase);
-        if (!apiBase) { return null; }
-        return {
-          token: token,
-          apiBase: apiBase,
-          workspaceId: workspaceId
-        };
-      }
-      function cuQuery(pairs) {
-        var parts = [];
-        pairs = Array.isArray(pairs) ? pairs : [];
-        for (var i = 0; i < pairs.length; i++) {
-          var pair = pairs[i] || [];
-          if (pair[1] === undefined || pair[1] === null || pair[1] === '') { continue; }
-          parts.push(encodeURIComponent(pair[0]) + '=' + encodeURIComponent(String(pair[1])));
-        }
-        return parts.length ? '?' + parts.join('&') : '';
-      }
-      async function cuApi(endpoint, pairs, args) {
-        var auth = cuAuth(args || {});
-        if (!auth) { return fallback('clickup-auth-unavailable'); }
-        try {
-          var response = await fetch(auth.apiBase + endpoint + cuQuery(pairs), {
-            method: 'GET',
-            headers: {
-              'Accept': 'application/json',
-              'Authorization': 'Bearer ' + auth.token
-            },
-            credentials: 'include',
-            redirect: 'manual'
-          });
-          if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) {
-            return fallback('clickup-auth-failed');
-          }
-          if (!response.ok) { return fallback('clickup-http-status-' + response.status); }
-          var data = await response.json();
-          return { success: true, status: response.status, data: data, auth: auth };
-        } catch (_fetchErr) {
-          return fallback('clickup-network-or-json-error');
-        }
-      }
-      function cuMapUser(u) {
-        u = cuObject(u);
-        return {
-          id: cuNum(u.id),
-          username: cuStr(u.username),
-          email: cuStr(u.email),
-          color: cuStr(u.color),
-          initials: cuStr(u.initials),
-          profile_picture: cuNullableString(u.profilePicture !== undefined ? u.profilePicture : u.profile_picture),
-          timezone: cuStr(u.timezone)
-        };
-      }
-      function cuMapMember(m) {
-        m = cuObject(m);
-        var user = cuObject(m.user);
-        return {
-          id: cuNum(user.id),
-          username: cuStr(user.username),
-          email: cuStr(user.email),
-          color: cuStr(user.color),
-          initials: cuStr(user.initials),
-          profile_picture: cuNullableString(user.profilePicture !== undefined ? user.profilePicture : user.profile_picture),
-          role: cuNum(m.role)
-        };
-      }
-      function cuMapWorkspace(w) {
-        w = cuObject(w);
-        var owner = cuObject(w.owner);
-        return {
-          id: cuStr(w.id),
-          name: cuStr(w.name),
-          color: cuStr(w.color),
-          plan_id: cuStr(w.plan_id),
-          member_count: cuNum(w.billed_users_this_cycle),
-          date_created: cuStr(w.date_created),
-          owner: {
-            id: cuNum(owner.id),
-            username: cuStr(owner.username),
-            email: cuStr(owner.email),
-            color: cuStr(owner.color),
-            initials: cuStr(owner.initials),
-            profile_picture: cuNullableString(owner.profilePicture !== undefined ? owner.profilePicture : owner.profile_picture)
-          }
-        };
-      }
-      function cuMapSpace(s) {
-        s = cuObject(s);
-        return {
-          id: cuStr(s.id),
-          name: cuStr(s.name),
-          color: cuStr(s.color),
-          private: cuBool(s.private),
-          archived: cuBool(s.archived),
-          date_created: cuStr(s.date_created),
-          multiple_assignees: cuBool(s.multiple_assignees)
-        };
-      }
-      function cuMapFolder(f) {
-        f = cuObject(f);
-        return {
-          id: cuStr(f.id),
-          name: cuStr(f.name),
-          orderindex: cuNum(f.orderindex),
-          archived: cuBool(f.archived),
-          hidden: cuBool(f.hidden),
-          space_id: cuStr(f.project_id),
-          date_updated: cuStr(f.date_updated)
-        };
-      }
-      function cuMapList(l) {
-        l = cuObject(l);
-        return {
-          id: cuStr(l.id),
-          name: cuStr(l.name),
-          orderindex: cuNum(l.orderindex),
-          archived: cuBool(l.archived),
-          due_date: cuNullableString(l.due_date),
-          start_date: cuNullableString(l.start_date),
-          folder_id: cuStr(cuObject(l.category).id),
-          space_id: cuStr(cuObject(l.project).id),
-          date_updated: cuStr(l.date_updated),
-          task_count: cuNum(l.task_count)
-        };
-      }
-      function cuMapGoal(g) {
-        g = cuObject(g);
-        return {
-          id: cuStr(g.id),
-          name: cuStr(g.name),
-          description: cuStr(g.description),
-          color: cuStr(g.color),
-          date_created: cuStr(g.date_created),
-          due_date: cuNullableString(g.due_date),
-          percent_completed: cuNum(g.percent_completed),
-          owner_id: cuNum(g.creator),
-          folder_id: cuNullableString(g.folder_id),
-          multiple_owners: cuBool(g.multiple_owners),
-          key_result_count: cuList(g.key_results).length
-        };
-      }
-      function cuMapCustomField(f) {
-        f = cuObject(f);
-        return {
-          id: cuStr(f.id),
-          name: cuStr(f.name),
-          type: cuStr(f.type),
-          required: cuBool(f.required)
-        };
-      }
-      function cuSuccess(data) {
-        return { success: true, status: 200, data: data };
-      }
-      function cuWorkspaceId(args) {
-        var auth = cuAuth(args || {});
-        return auth ? auth.workspaceId : '';
-      }
-      function cuRequireObject(result, reason) {
-        if (!result || result.success === false) { return result; }
-        return result.data && typeof result.data === 'object' && !Array.isArray(result.data)
-          ? result
-          : fallback(reason);
-      }
-      function cuRequireArray(result, reason) {
-        if (!result || result.success === false) { return result; }
-        return Array.isArray(result.data) ? result : fallback(reason);
-      }
-      async function clickupRead(action, args) {
-        args = args || {};
-        var result;
-        var workspaceId;
-        if (action === 'get_current_user') {
-          result = cuRequireObject(await cuApi('/user/v1/user/me', [], args), 'clickup-user-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ user: cuMapUser(result.data) });
-        }
-        if (action === 'get_workspace') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireObject(await cuApi('/team/v1/team/' + encodeURIComponent(workspaceId), [], args), 'clickup-workspace-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ workspace: cuMapWorkspace(result.data) });
-        }
-        if (action === 'get_workspace_members') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireObject(await cuApi('/v1/team/' + encodeURIComponent(workspaceId) + '/member', [], args), 'clickup-members-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ members: cuList(result.data.members).map(cuMapMember) });
-        }
-        if (action === 'get_spaces') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireArray(await cuApi('/hierarchy/v1/project', [
-            ['team', workspaceId],
-            ['include_archived', args.include_archived === true]
-          ], args), 'clickup-spaces-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ spaces: cuList(result.data).map(cuMapSpace) });
-        }
-        if (action === 'get_space') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/project/' + encodeURIComponent(cuStr(args.space_id)), [], args), 'clickup-space-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ space: cuMapSpace(result.data) });
-        }
-        if (action === 'get_folders') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/project/' + encodeURIComponent(cuStr(args.space_id)) + '/category', [
-            ['include_archived', args.include_archived === true]
-          ], args), 'clickup-folders-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ folders: cuList(result.data.categories).map(cuMapFolder) });
-        }
-        if (action === 'get_folder') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/category/' + encodeURIComponent(cuStr(args.folder_id)), [], args), 'clickup-folder-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ folder: cuMapFolder(result.data) });
-        }
-        if (action === 'get_lists') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/category/' + encodeURIComponent(cuStr(args.folder_id)) + '/subcategory', [
-            ['include_archived', args.include_archived === true]
-          ], args), 'clickup-lists-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ lists: cuList(result.data.subcategories).map(cuMapList) });
-        }
-        if (action === 'get_list') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/subcategory/' + encodeURIComponent(cuStr(args.list_id)), [], args), 'clickup-list-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ list: cuMapList(result.data) });
-        }
-        if (action === 'get_goals') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireObject(await cuApi('/v1/team/' + encodeURIComponent(workspaceId) + '/goal', [], args), 'clickup-goals-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ goals: cuList(result.data.goals).map(cuMapGoal) });
-        }
-        if (action === 'get_custom_fields') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireObject(await cuApi('/customFields/v1/team/' + encodeURIComponent(workspaceId) + '/fields', [], args), 'clickup-fields-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ fields: cuList(result.data.fields).map(cuMapCustomField) });
-        }
-        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-clickup-page-read-action' });
       }
 
       var CLICKHOUSE_AUTH_KEY = '@@auth0spajs@@::IPpH4RND0qNXHVayepffgsGpbXQmFikr::control-plane-web::openid profile email';
@@ -4291,12 +5209,8 @@
           return null;
         }
       }
-      function sfSessionData() {
-        var numeracy = sfNumeracy();
-        var ctx = sfRequestContext();
-        if (!numeracy || !ctx) { return null; }
-        var user = numeracy.pageState && numeracy.pageState.user;
-        var org = numeracy.stores && numeracy.stores.organization && numeracy.stores.organization.activeOrg;
+      function sfSessionData(ctx, user, org) {
+        if (!ctx) { return null; }
         return {
           appServerUrl: String(ctx.appServerUrl || ''),
           decodedUserKey: String(ctx.decodedUserKey || ''),
@@ -4308,53 +5222,95 @@
           orgShortName: String((org && org.shortName) || '')
         };
       }
-      async function sfListEntities(args) {
-        var numeracy = sfNumeracy();
-        var session = sfSessionData();
-        if (!numeracy || !session || !session.orgId) {
+      function sfPublicUrl(value, includePath) {
+        try {
+          var url = new URL(value);
+          return url.protocol === 'https:' ? url.origin + (includePath ? url.pathname : '') : '';
+        } catch (_err) {
+          return '';
+        }
+      }
+      function sfNullableString(value) {
+        return value === undefined || value === null ? '' : String(value);
+      }
+      function sfMapEntity(entity, worksheet) {
+        var info = entity.info;
+        var projected = {
+          entityId: sfNullableString(entity.entityId),
+          name: sfNullableString(info.name),
+          created: sfNullableString(info.created),
+          modified: sfNullableString(info.modified),
+          url: sfNullableString(info.url),
+          visibility: sfNullableString(info.visibility)
+        };
+        if (worksheet) {
+          projected.queryLanguage = sfNullableString(info.queryLanguage) || 'sql';
+          projected.role = sfNullableString(info.role);
+          projected.folderId = typeof info.folderId === 'string' ? info.folderId : null;
+        }
+        return projected;
+      }
+      async function sfListEntities(action, args, numeracy, ctx, org) {
+        if (Object.keys(args).some(function (key) { return key !== 'limit' && key !== 'cursor'; })
+            || args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 100)
+            || args.cursor !== undefined && (typeof args.cursor !== 'string' || args.cursor.length > 65536)) {
+          return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-snowflake-entity-arguments' });
+        }
+        var orgId = String((org && org.id) || '');
+        if (!ctx || !/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
           return fallback('snowflake-auth-or-org-unavailable');
         }
         var entityApi = numeracy.stores && numeracy.stores.entity && numeracy.stores.entity.api;
         if (!entityApi || typeof entityApi.post !== 'function') {
           return fallback('snowflake-entity-api-unavailable');
         }
+        var worksheet = action === 'list_worksheets';
+        var dashboards = action === 'list_dashboards';
+        var type = worksheet ? 'query' : dashboards ? 'dashboard' : 'folder';
         var options = {
           sort: { col: 'modified', dir: 'desc' },
-          limit: positiveInt(args.limit, 50, 100),
-          owner: args.owner === undefined ? null : args.owner,
-          types: Array.isArray(args.types) ? args.types : ['query', 'folder'],
+          limit: args.limit ?? 50,
+          owner: null,
+          types: [type],
           showNeverViewed: 'if-invited',
           excludeModels: true
         };
-        if (args.cursor) { options.from = String(args.cursor); }
+        if (args.cursor) { options.from = args.cursor; }
         try {
           var result = await entityApi.post({
-            path: '/organizations/' + encodeURIComponent(session.orgId) + '/entities/list',
+            path: '/organizations/' + orgId + '/entities/list',
             data: {
               options: JSON.stringify(options),
-              location: String(args.location || 'worksheets')
+              location: dashboards ? 'dashboards' : 'worksheets'
             }
           });
-          return { success: true, status: 200, data: {
-            entities: Array.isArray(result && result.entities) ? result.entities : [],
-            next: String((result && result.next) || '')
-          } };
-        } catch (entityErr) {
+          var entities = Array.isArray(result && result.entities) ? result.entities : [];
+          var projected = entities.filter(function (entity) {
+            return entity && entity.info && (dashboards || entity.entityType === type);
+          }).map(function (entity) {
+            return sfMapEntity(entity, worksheet);
+          });
+          return {
+            success: true,
+            status: 200,
+            data: { [action.slice(5)]: projected, cursor: String((result && result.next) || '') }
+          };
+        } catch (_err) {
           return fallback('snowflake-entity-api-error');
         }
       }
       function sfRead(action, args) {
         var numeracy = sfNumeracy();
+        var ctx = sfRequestContext();
+        var user = numeracy && numeracy.pageState && numeracy.pageState.user;
+        var stores = numeracy && numeracy.stores;
+        var org = stores && stores.organization && stores.organization.activeOrg;
         if (action === 'diagnose') {
-          var ctx = sfRequestContext();
-          var user = numeracy && numeracy.pageState && numeracy.pageState.user;
-          var stores = numeracy && numeracy.stores;
-          var org = stores && stores.organization && stores.organization.activeOrg;
           return { success: true, status: 200, data: {
             available: !!numeracy,
-            url: (typeof globalThis !== 'undefined' && globalThis.location) ? String(globalThis.location.href || '') : '',
+            url: sfPublicUrl(globalThis.location && globalThis.location.href, true),
             hasRequestContext: !!ctx,
-            appServerUrl: String((ctx && ctx.appServerUrl) || ''),
+            appServerUrl: sfPublicUrl(ctx && ctx.appServerUrl, false),
             role: String((ctx && ctx.role) || ''),
             hasUser: !!(user && user.id),
             orgId: String((org && org.id) || ''),
@@ -4362,15 +5318,27 @@
             hasNufetch: !!(numeracy && typeof numeracy.nufetch === 'function')
           } };
         }
+        if (action === 'get_session') {
+          var appServerUrl = sfPublicUrl(ctx && ctx.appServerUrl, false);
+          if (!ctx || !appServerUrl || !ctx.decodedUserKey) { return fallback('snowflake-context-unavailable'); }
+          return { success: true, status: 200, data: {
+            userEmail: String((user && user.email) || ''),
+            role: String(ctx.role || ''),
+            orgId: String((org && org.id) || ''),
+            orgShortName: String((org && org.shortName) || ''),
+            appServerUrl: appServerUrl
+          } };
+        }
         if (action === 'get_context') {
-          var session = sfSessionData();
+          var session = sfSessionData(ctx, user, org);
           if (!session || !session.appServerUrl || !session.decodedUserKey) {
             return fallback('snowflake-context-unavailable');
           }
           return { success: true, status: 200, data: session };
         }
-        if (action === 'list_entities') {
-          return sfListEntities(args);
+        if (action === 'list_worksheets' || action === 'list_folders' || action === 'list_dashboards') {
+          if (!user || !user.id) { return fallback('snowflake-auth-or-org-unavailable'); }
+          return sfListEntities(action, args, numeracy, ctx, org);
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-snowflake-page-read-action' });
       }
@@ -4541,27 +5509,7 @@
         var match = href.match(/\/rooms\/(\d+)/);
         return match && match[1] ? match[1] : '';
       }
-      function airbnbCookieValue(name) {
-        var raw = '';
-        try { raw = String(document.cookie || ''); } catch (err) { raw = ''; }
-        var prefix = '; ' + String(name || '') + '=';
-        var parts = ('; ' + raw).split(prefix);
-        if (parts.length !== 2) { return ''; }
-        var tail = parts.pop().split(';').shift();
-        try { return decodeURIComponent(tail); } catch (decodeErr) { return tail; }
-      }
-      function airbnbUserAttributes() {
-        var parsed = parseJson(airbnbCookieValue('_user_attributes'));
-        return parsed && typeof parsed === 'object' ? parsed : {};
-      }
       function airbnbRead(action) {
-        if (action === 'get_user_attributes') {
-          var attrs = airbnbUserAttributes();
-          return { success: true, status: 200, data: {
-            id: airbnbStr(attrs.id_str || attrs.id),
-            currency: airbnbStr(attrs.curr || 'USD')
-          } };
-        }
         if (action === 'get_search_results') {
           var searchData = airbnbPageData();
           var pageUrl = airbnbPageUrl();
@@ -4633,179 +5581,6 @@
           } };
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-airbnb-page-read-action' });
-      }
-      var SPOTIFY_PUBLIC_API = 'https://api.spotify.com/v1';
-      var SPOTIFY_GRAPHQL_API = 'https://api-partner.spotify.com/pathfinder/v2/query';
-      var SPOTIFY_OPERATION_HASHES = {
-        profileAttributes: '53bcb064f6cd18c23f752bc324a791194d20df612d8e1239c735144ab0399ced',
-        accountAttributes: '24aaa3057b69fa91492de26841ad199bd0b330ca95817b7a4d6715150de01827',
-        searchDesktop: '3c9d3f60dac5dea3876b6db3f534192b1c1d90032c4233c1bbaba526db41eb31',
-        queryArtistOverview: 'dd14c6043d8127b56c5acbe534f6b3c58714f0c26bc6ad41776079ed52833a8f',
-        getAlbum: 'b9bfabef66ed756e5e13f68a942deb60bd4125ec1f1be8cc42769dc0259b4b10',
-        fetchPlaylist: '9c53fb83f35c6a177be88bf1b67cb080b853e86b576ed174216faa8f9164fc8f',
-        fetchLibraryTracks: '087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240'
-      };
-      function spotifyString(value) {
-        return value === undefined || value === null ? '' : String(value);
-      }
-      function spotifyInt(value, fallbackValue, min, max) {
-        var n = Number(value);
-        if (!isFinite(n)) { n = fallbackValue; }
-        n = Math.floor(n);
-        if (min !== undefined && n < min) { n = min; }
-        if (max !== undefined && n > max) { n = max; }
-        return n;
-      }
-      function spotifyQuery(pairs) {
-        var parts = [];
-        for (var i = 0; i < (pairs || []).length; i++) {
-          var key = pairs[i][0];
-          var value = pairs[i][1];
-          if (value === undefined || value === null || value === '') { continue; }
-          parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-        }
-        return parts.length ? '?' + parts.join('&') : '';
-      }
-      async function spotifyToken() {
-        var response;
-        try {
-          response = await fetch('/api/token', {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' },
-            credentials: 'same-origin',
-            redirect: 'manual'
-          });
-        } catch (_tokenErr) {
-          return '';
-        }
-        if (!response || !response.ok) { return ''; }
-        var data = null;
-        try { data = await response.json(); } catch (_jsonErr) { data = null; }
-        var token = data && (data.accessToken || data.access_token || data.token);
-        return typeof token === 'string' && token.length > 16 ? token : '';
-      }
-      async function spotifyFetchJson(url, options, reason) {
-        var response;
-        try {
-          response = await fetch(url, options || {});
-        } catch (_fetchErr) {
-          return fallback(reason + '-request-failed');
-        }
-        if (!response) { return fallback(reason + '-request-failed'); }
-        if (response.status === 202 || response.status === 204) {
-          return { success: true, status: response.status, data: {} };
-        }
-        var data = null;
-        try { data = await response.json(); } catch (_jsonErr) { data = null; }
-        if (!response.ok) { return fallback(reason + '-http-' + response.status); }
-        if (data === null || data === undefined) { return fallback(reason + '-shape-mismatch'); }
-        if (data && (data.error || data.errors)) { return fallback(reason + '-error-envelope'); }
-        return { success: true, status: response.status, data: data };
-      }
-      async function spotifyApi(endpoint, pairs, reason) {
-        var token = await spotifyToken();
-        if (!token) { return fallback('spotify-auth-unavailable'); }
-        return spotifyFetchJson(SPOTIFY_PUBLIC_API + endpoint + spotifyQuery(pairs || []), {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-            'Authorization': 'Bearer ' + token
-          },
-          credentials: 'omit',
-          redirect: 'manual'
-        }, reason);
-      }
-      async function spotifyGraphql(operationName, variables, reason) {
-        var token = await spotifyToken();
-        if (!token) { return fallback('spotify-auth-unavailable'); }
-        var hash = SPOTIFY_OPERATION_HASHES[operationName];
-        if (!hash) { return fallback('spotify-unknown-graphql-operation'); }
-        return spotifyFetchJson(SPOTIFY_GRAPHQL_API, {
-          method: 'POST',
-          headers: {
-            'Accept': 'application/json',
-            'Authorization': 'Bearer ' + token,
-            'Content-Type': 'application/json;charset=UTF-8',
-            'app-platform': 'WebPlayer'
-          },
-          body: JSON.stringify({
-            variables: variables || {},
-            operationName: operationName,
-            extensions: { persistedQuery: { version: 1, sha256Hash: hash } }
-          }),
-          credentials: 'omit',
-          redirect: 'manual'
-        }, reason);
-      }
-      async function spotifyRead(action, args) {
-        args = args || {};
-        if (action === 'get_current_user') {
-          var profile = await spotifyGraphql('profileAttributes', {}, 'spotify-profile-attributes');
-          if (!profile || profile.success !== true) { return profile; }
-          var account = await spotifyGraphql('accountAttributes', {}, 'spotify-account-attributes');
-          if (!account || account.success !== true) { return account; }
-          return { success: true, status: 200, data: { profile: profile.data, account: account.data } };
-        }
-        if (action === 'search') {
-          return spotifyGraphql('searchDesktop', {
-            searchTerm: spotifyString(args.query),
-            offset: spotifyInt(args.offset, 0, 0),
-            limit: spotifyInt(args.limit, 10, 1, 50),
-            numberOfTopResults: 5,
-            includeAudiobooks: false,
-            includeArtistHasConcertsField: false,
-            includePreReleases: false,
-            includeAuthors: false
-          }, 'spotify-search');
-        }
-        if (action === 'get_album') {
-          return spotifyGraphql('getAlbum', {
-            uri: spotifyString(args.uri),
-            locale: '',
-            offset: spotifyInt(args.offset, 0, 0),
-            limit: spotifyInt(args.limit, 50, 1, 50)
-          }, 'spotify-album');
-        }
-        if (action === 'get_artist') {
-          return spotifyGraphql('queryArtistOverview', {
-            uri: spotifyString(args.uri),
-            locale: ''
-          }, 'spotify-artist');
-        }
-        if (action === 'get_playlist') {
-          return spotifyGraphql('fetchPlaylist', {
-            uri: spotifyString(args.uri),
-            offset: spotifyInt(args.offset, 0, 0),
-            limit: spotifyInt(args.limit, 50, 1, 100),
-            enableWatchFeedEntrypoint: false
-          }, 'spotify-playlist');
-        }
-        if (action === 'get_saved_tracks') {
-          return spotifyGraphql('fetchLibraryTracks', {
-            offset: spotifyInt(args.offset, 0, 0),
-            limit: spotifyInt(args.limit, 20, 1, 50)
-          }, 'spotify-saved-tracks');
-        }
-        if (action === 'get_available_devices') {
-          return spotifyApi('/me/player/devices', [], 'spotify-devices');
-        }
-        if (action === 'get_currently_playing') {
-          return spotifyApi('/me/player/currently-playing', [], 'spotify-currently-playing');
-        }
-        if (action === 'get_playback_state') {
-          return spotifyApi('/me/player', [], 'spotify-playback-state');
-        }
-        if (action === 'get_queue') {
-          return spotifyApi('/me/player/queue', [], 'spotify-queue');
-        }
-        if (action === 'get_recently_played') {
-          return spotifyApi('/me/player/recently-played', [
-            ['limit', spotifyInt(args.limit, 20, 1, 50)],
-            ['before', args.before],
-            ['after', args.after]
-          ], 'spotify-recently-played');
-        }
-        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-spotify-page-read-action' });
       }
       var TWITCH_GQL_URL = 'https://gql.twitch.tv/gql';
       var TWITCH_CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko';
@@ -5123,40 +5898,8 @@
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-twitch-page-read-action' });
       }
-      function gmapsString(value) {
-        return value === undefined || value === null ? '' : String(value);
-      }
-      function gmapsFinite(value, fallbackValue) {
-        var n = Number(value);
-        return isFinite(n) ? n : fallbackValue;
-      }
-      function gmapsInt(value, fallbackValue, min, max) {
-        var n = Number(value);
-        if (!isFinite(n)) { n = fallbackValue; }
-        n = Math.floor(n);
-        if (min !== undefined && n < min) { n = min; }
-        if (max !== undefined && n > max) { n = max; }
-        return n;
-      }
       function gmapsCurrentUrl() {
         return globalThis.location && globalThis.location.href ? String(globalThis.location.href) : '';
-      }
-      function gmapsBuildLocationUrl(lat, lng, zoom) {
-        return 'https://www.google.com/maps/@' + gmapsFinite(lat, 0) + ',' +
-          gmapsFinite(lng, 0) + ',' + gmapsInt(zoom, 15, 1, 21) + 'z';
-      }
-      function gmapsBuildSearchUrl(query, lat, lng, zoom) {
-        var path = 'https://www.google.com/maps/search/' + encodeURIComponent(gmapsString(query));
-        if (isFinite(Number(lat)) && isFinite(Number(lng))) {
-          path += '/@' + Number(lat) + ',' + Number(lng) + ',' + gmapsInt(zoom, 15, 1, 21) + 'z';
-        }
-        return path;
-      }
-      function gmapsBuildDirectionsUrl(origin, destination, mode) {
-        var modeMap = { driving: '0', transit: '1', walking: '2', bicycling: '3' };
-        var travelMode = /^(driving|transit|walking|bicycling)$/.test(gmapsString(mode)) ? gmapsString(mode) : 'driving';
-        return 'https://www.google.com/maps/dir/' + encodeURIComponent(gmapsString(origin)) + '/' +
-          encodeURIComponent(gmapsString(destination)) + '/data=!4m2!4m1!3e' + modeMap[travelMode];
       }
       function gmapsMapCenter() {
         var url = gmapsCurrentUrl();
@@ -5216,8 +5959,7 @@
           }
         };
       }
-      function gmapsRead(action, args) {
-        args = args || {};
+      function gmapsRead(action) {
         if (action === 'get_current_view') {
           return { success: true, status: 200, data: gmapsCurrentView() };
         }
@@ -5237,75 +5979,6 @@
                 url: gmapsCurrentUrl()
               } : null
             }
-          };
-        }
-        if (action === 'navigate_to_search') {
-          var searchCenter = gmapsMapCenter();
-          var searchLat = args.lat !== undefined ? args.lat : searchCenter && searchCenter.lat;
-          var searchLng = args.lng !== undefined ? args.lng : searchCenter && searchCenter.lng;
-          var searchZoom = args.zoom !== undefined ? args.zoom : searchCenter && searchCenter.zoom;
-          return {
-            success: true,
-            status: 200,
-            data: { url: gmapsBuildSearchUrl(args.query, searchLat, searchLng, searchZoom), success: true, navigated: false }
-          };
-        }
-        if (action === 'search_nearby') {
-          var nearbyCenter = gmapsMapCenter();
-          var nearbyLat = args.lat !== undefined ? args.lat : nearbyCenter && nearbyCenter.lat;
-          var nearbyLng = args.lng !== undefined ? args.lng : nearbyCenter && nearbyCenter.lng;
-          var nearbyZoom = args.zoom !== undefined ? args.zoom : nearbyCenter && nearbyCenter.zoom;
-          return {
-            success: true,
-            status: 200,
-            data: { url: gmapsBuildSearchUrl(gmapsString(args.category) + ' nearby', nearbyLat, nearbyLng, nearbyZoom), success: true, navigated: false }
-          };
-        }
-        if (action === 'share_location') {
-          var shareCenter = gmapsMapCenter();
-          var lat = args.lat !== undefined ? args.lat : shareCenter && shareCenter.lat;
-          var lng = args.lng !== undefined ? args.lng : shareCenter && shareCenter.lng;
-          var zoom = args.zoom !== undefined ? args.zoom : shareCenter && shareCenter.zoom;
-          lat = gmapsFinite(lat, 0);
-          lng = gmapsFinite(lng, 0);
-          zoom = gmapsInt(zoom, 15, 1, 21);
-          var shareUrl = (lat === 0 && lng === 0 && args.lat === undefined && args.lng === undefined)
-            ? gmapsCurrentUrl()
-            : gmapsBuildLocationUrl(lat, lng, zoom);
-          return { success: true, status: 200, data: { url: shareUrl, lat: lat, lng: lng, zoom: zoom } };
-        }
-        if (action === 'toggle_layer') {
-          var layerMap = { traffic: '!5m1!1e1', transit: '!5m1!1e2', bicycling: '!5m1!1e3', terrain: '!5m1!1e4' };
-          var layerCode = layerMap[gmapsString(args.layer)] || layerMap.traffic;
-          var currentUrl = gmapsCurrentUrl();
-          var coordMatch = currentUrl.match(/@(-?\d+\.?\d*),(-?\d+\.?\d*),(\d+\.?\d*)z/);
-          var layerUrl = '';
-          if (coordMatch && coordMatch[1] && coordMatch[2] && coordMatch[3]) {
-            layerUrl = 'https://www.google.com/maps/@' + coordMatch[1] + ',' + coordMatch[2] + ',' + coordMatch[3] + 'z/data=' + layerCode;
-          } else {
-            layerUrl = currentUrl + (currentUrl.indexOf('data=') !== -1 ? '' : '/data=') + layerCode;
-          }
-          return { success: true, status: 200, data: { url: layerUrl, success: true, navigated: false } };
-        }
-        if (action === 'zoom_map') {
-          var zoomCenter = gmapsMapCenter();
-          var zoomLevel = gmapsInt(args.zoom, 15, 1, 21);
-          return {
-            success: true,
-            status: 200,
-            data: zoomCenter
-              ? { url: gmapsBuildLocationUrl(zoomCenter.lat, zoomCenter.lng, zoomLevel), success: true, navigated: false }
-              : { url: '', success: false, navigated: false }
-          };
-        }
-        if (action === 'set_travel_mode') {
-          var currentDirections = gmapsDirectionsFromUrl();
-          return {
-            success: true,
-            status: 200,
-            data: currentDirections
-              ? { url: gmapsBuildDirectionsUrl(currentDirections.origin, currentDirections.destination, args.travel_mode), success: true, navigated: false }
-              : { url: gmapsCurrentUrl(), success: false, navigated: false }
           };
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gmaps-page-read-action' });
@@ -5349,25 +6022,18 @@
         if (!request || (request.namespace !== 'whatsapp'
             && request.namespace !== 'cockroachdb'
             && request.namespace !== 'clickhouse'
-            && request.namespace !== 'clickup'
             && request.namespace !== 'temporal'
-            && request.namespace !== 'excel'
             && request.namespace !== 'azure'
             && request.namespace !== 'gcloud'
             && request.namespace !== 'ganalytics'
             && request.namespace !== 'airbnb'
             && request.namespace !== 'powerpoint'
-            && request.namespace !== 'microsoft-word'
-            && request.namespace !== 'outlook'
-            && request.namespace !== 'teams'
-            && request.namespace !== 'gdrive'
             && request.namespace !== 'gcal'
-            && request.namespace !== 'onenote'
             && request.namespace !== 'minimax'
             && request.namespace !== 'glama'
+            && request.namespace !== 'gemini'
             && request.namespace !== 'supabase'
             && request.namespace !== 'telegram'
-            && request.namespace !== 'spotify'
             && request.namespace !== 'twitch'
             && request.namespace !== 'gmaps'
             && request.namespace !== 'snowflake'
@@ -5383,41 +6049,30 @@
 
         var action = String(request.action || '');
         var args = request.args && typeof request.args === 'object' ? request.args : {};
+        if (request.namespace === 'gemini') {
+          return readGeminiConversationPage(action, args);
+        }
         if (request.namespace === 'airbnb') {
           return airbnbRead(action);
         }
         if (request.namespace === 'ganalytics') {
+          if (request.origin !== 'https://analytics.google.com'
+              || globalThis.location?.origin !== request.origin) {
+            return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'ganalytics-page-origin' });
+          }
           return await gaRead(action, args);
         }
         if (request.namespace === 'powerpoint') {
           return powerpointRead(action);
         }
-        if (request.namespace === 'microsoft-word') {
-          return wordRead(action);
-        }
-        if (request.namespace === 'outlook') {
-          return outlookRead(action);
-        }
-        if (request.namespace === 'teams') {
-          return teamsRead(action);
-        }
         if (request.namespace === 'telegram') {
           return await telegramRead(action, args);
-        }
-        if (request.namespace === 'onenote') {
-          return onenoteRead(action);
-        }
-        if (request.namespace === 'excel') {
-          return excelRead(action);
         }
         if (request.namespace === 'azure') {
           return await azureRead(action, args);
         }
         if (request.namespace === 'gcloud') {
           return await gcloudRead(action, args);
-        }
-        if (request.namespace === 'gdrive') {
-          return await gdriveRead(action, args);
         }
         if (request.namespace === 'gcal') {
           return await gcalRead(action, args);
@@ -5426,15 +6081,15 @@
           return await crdbRead(action, args);
         }
         if (request.namespace === 'temporal') {
-          return await temporalRead(request.origin, action, args);
+          return await temporalRead(request.origin, action, args, request.tabUrl);
         }
         if (request.namespace === 'clickhouse') {
           return await chRead(action, args);
         }
-        if (request.namespace === 'clickup') {
-          return await clickupRead(action, args);
-        }
         if (request.namespace === 'snowflake') {
+          if (request.origin !== 'https://app.snowflake.com' || globalThis.location?.origin !== request.origin) {
+            return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'snowflake-page-read-origin' });
+          }
           return await sfRead(action, args);
         }
         if (request.namespace === 'minimax') {
@@ -5446,14 +6101,11 @@
         if (request.namespace === 'supabase') {
           return await supabaseRead(action, args);
         }
-        if (request.namespace === 'spotify') {
-          return await spotifyRead(action, args);
-        }
         if (request.namespace === 'twitch') {
           return await twitchRead(action, args);
         }
         if (request.namespace === 'gmaps') {
-          return gmapsRead(action, args);
+          return gmapsRead(action);
         }
         if (request.namespace === 'steam') {
           return await steamRead(action, args);
@@ -5590,6 +6242,40 @@
     }
   }
 
+  function ownedContextDocument(tab, origin) {
+    try {
+      var url = new URL(tab && tab.url);
+      if (url.origin !== origin || url.username || url.password) { return ''; }
+      url.hash = '';
+      return url.href;
+    } catch (_err) {
+      return '';
+    }
+  }
+
+  function matchesReviewedDocumentRequest(spec, contract, args, followRedirects) {
+    var fields = ['schemaVersion', 'url', 'origin', 'method', 'authStrategy', 'credentials', 'headers',
+      'body', 'extract', 'expectedShape', 'reviewedDecoder', 'followRedirects', 'timeoutMs'];
+    var authStrategy = contract?.authStrategy || 'same-origin-cookie';
+    if (!contract || spec.method !== 'GET' || spec.authStrategy !== authStrategy
+        || spec.credentials !== (authStrategy === 'none' ? 'omit' : 'include')
+        || spec.body !== null || spec.extract !== null || spec.expectedShape !== null
+        || (spec.followRedirects === true) !== followRedirects
+        || Object.keys(spec.headers || {}).length !== 1 || spec.headers.Accept !== contract.accept
+        || Object.keys(spec).some(function (field) { return !fields.includes(field); })) {
+      return false;
+    }
+    try {
+      var path = contract.buildPath(args);
+      if (typeof path !== 'string' || !path.startsWith('/') || /[#\\]/.test(path)
+          || spec.url !== spec.origin + path || spec.url.length > 16384) { return false; }
+      var target = new URL(spec.url);
+      return target.origin === spec.origin && target.pathname === path.split('?', 1)[0];
+    } catch (_err) {
+      return false;
+    }
+  }
+
   // ===========================================================================
   // executeBoundSpec -- the service-worker wrapper.
   // ===========================================================================
@@ -5603,7 +6289,7 @@
   //      "right URL, wrong tab session" is rejected here).
   //   2. FETCH-04 (D-10): write a BEFORE_API_REQUEST in_progress snapshot (with
   //      method + origin for the D-11 classifier) BEFORE executeScript.
-  //   3. Inject the FIXED capabilityFetchInPage into the page MAIN world.
+  //   3. Inject capabilityFetchInPage into the tab.
   //   4. Write a terminal snapshot then delete it (best-effort).
   //   5. D-07: run the read-only JMESPath extract service-worker-side after the
   //      body returns (the engine is not in page scope).
@@ -5622,18 +6308,117 @@
       }
     }
     var tabOrigin = null;
+    var tabUrl = null;
     try {
-      tabOrigin = (tab && tab.url) ? new URL(tab.url).origin : null;
+      tabUrl = (tab && tab.url) ? new URL(tab.url) : null;
+      tabOrigin = tabUrl && tabUrl.origin;
     } catch (originErr) {
       tabOrigin = null;
     }
-    if (!tabOrigin || tabOrigin !== (spec && spec.origin)) {
+    var reviewedDocument = spec && spec.reviewedDocument;
+    var reviewedDecoder = spec && spec.reviewedDecoder;
+    var airbnbDecoder = reviewedDecoder && reviewedDecoder.kind === 'airbnb-persisted' && reviewedDecoder;
+    if (!tabOrigin || tabOrigin !== (spec && spec.origin)
+        || ((reviewedDocument || airbnbDecoder) && (tabUrl.username || tabUrl.password))) {
+      if (reviewedDocument || airbnbDecoder) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'reviewed-read-tab-origin' });
+      }
       // Dual-field typed error BEFORE any executeScript side effect.
       return _typedError('RECIPE_ORIGIN_MISMATCH', {
         url: spec && spec.url,
         origin: spec && spec.origin,
         tabOrigin: tabOrigin
       });
+    }
+
+    var documentHandler = null;
+    if (reviewedDocument) {
+      var interpreter = global.FsbCapabilityInterpreter;
+      try {
+        documentHandler = interpreter && interpreter.reviewedDocumentHandler(reviewedDocument.id);
+        if (!documentHandler || documentHandler.origin !== tabOrigin
+            || spec.schemaVersion !== 3 || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie'
+            || spec.credentials !== 'include' || spec.followRedirects || spec.csrfSource || spec.authSource
+            || spec._authNeed || spec.body != null || !spec.headers || Object.keys(spec.headers).length !== 1
+            || spec.headers.Accept !== documentHandler.documentRead.accept
+            || spec.url !== interpreter.reviewedDocumentUrl(documentHandler, reviewedDocument.args)) {
+          throw new Error('invalid-reviewed-document-spec');
+        }
+      } catch (_err) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-reviewed-document-spec' });
+      }
+    }
+
+    var airbnbContract;
+    var airbnbSpec;
+    if (airbnbDecoder) {
+      var airbnbHandlers = global.FsbHandlerAirbnb;
+      var airbnbHandler = airbnbHandlers && Object.hasOwn(airbnbHandlers, airbnbDecoder.id) && airbnbHandlers[airbnbDecoder.id];
+      airbnbContract = airbnbHandler && airbnbHandler.sideEffectClass === 'read' && airbnbHandler.persistedRead;
+      if (airbnbContract) {
+        try { airbnbSpec = airbnbContract.bind(airbnbDecoder.args); } catch (_err) { /* Invalid input. */ }
+      }
+      if (!airbnbSpec || spec.schemaVersion !== 3 || spec.url !== airbnbSpec.url || spec.origin !== airbnbSpec.origin
+          || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.followRedirects) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-airbnb-persisted-request' });
+      }
+    }
+
+    var documentRead = spec.schemaVersion === 3 && spec.reviewedDecoder?.kind === 'reviewed-document';
+    var documentDecoder = documentRead && spec.reviewedDecoder;
+    var htmlHandler = documentRead && global.FsbCapabilityInterpreter?.reviewedHtmlHandler(documentDecoder.id, spec.origin);
+    var documentContract = htmlHandler && htmlHandler.htmlContract;
+    var followDocumentRedirects = typeof documentContract?.matchesFinalUrl === 'function';
+    if (documentRead && !matchesReviewedDocumentRequest(spec, documentContract, documentDecoder.args, followDocumentRedirects)) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-document-request' });
+    }
+
+    var mongoProfile = spec.schemaVersion === 3 && spec.mongodbProfile === true;
+    var profileUrl = mongoProfile ? ownedContextDocument(tab, 'https://cloud.mongodb.com') : '';
+    if (mongoProfile && (!profileUrl || spec.method !== 'GET' || spec.followRedirects
+        || spec.authStrategy !== 'same-origin-cookie' || spec.csrfSource || spec.authSource || spec._authNeed
+        || spec.body != null || !spec.headers || Object.keys(spec.headers).length !== 1
+        || spec.headers.Accept !== 'text/html,application/xhtml+xml')) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-mongodb-profile-request' });
+    }
+
+    var storefrontGet = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'storefront-get';
+    var storefrontContract = storefrontGet && global.FsbCapabilityInterpreter
+      && global.FsbCapabilityInterpreter.validateStorefrontGetSpec(spec);
+    if (storefrontGet && !storefrontContract) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-storefront-read-request' });
+    }
+
+    var dominosRead = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'dominos-graphql';
+    var dominosContract = null;
+    if (dominosRead) {
+      var dominosHandlers = global.FsbHandlerDominos;
+      var dominosId = spec.reviewedDecoder.id;
+      var dominos = dominosHandlers && Object.prototype.hasOwnProperty.call(dominosHandlers, dominosId) && dominosHandlers[dominosId];
+      dominosContract = dominos && dominos.queryContract;
+      if (!dominosContract || !dominosContract.matchesBound(spec)) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-dominos-read-request' });
+      }
+    }
+
+    var mediumDecoder = reviewedDecoder && reviewedDecoder.kind === 'medium-viewer' && reviewedDecoder;
+    var mediumContract;
+    if (mediumDecoder) {
+      var mediumHandlers = global.FsbHandlerMedium;
+      var medium = mediumHandlers && Object.hasOwn(mediumHandlers, mediumDecoder.id) && mediumHandlers[mediumDecoder.id];
+      mediumContract = medium && medium.viewerRead;
+      if (!mediumContract || medium.sideEffectClass !== 'read' || !mediumContract.matchesBound(spec)) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-medium-viewer-request' });
+      }
+    }
+
+    var starbucksDocument = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'starbucks-html';
+    var starbucksWallet = starbucksDocument && spec.reviewedDecoder.id === 'starbucks.get_payment_methods';
+    if (starbucksDocument && (spec.schemaVersion !== 3 || spec.origin !== 'https://www.starbucks.com'
+        || spec.method !== 'GET' || tabUrl.username || tabUrl.password || tabUrl.search
+        || (starbucksWallet ? !/^\/account\/payment-method\/?$/.test(tabUrl.pathname)
+          : !/^\/(?:account\/for-you|menu\/cart|rewards)\/?$/.test(tabUrl.pathname)))) {
+      return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'starbucks-account-document-unavailable', fellBackToDom: true });
     }
 
     // ---- 2. BEFORE_API_REQUEST resume-sidecar write (FETCH-04, D-10). -------
@@ -5653,14 +6438,58 @@
       origin: spec && spec.origin
     });
 
-    // ---- 3. Inject the FIXED func into the page MAIN world. -----------------
+    // Keep redirected requests in an isolated world with the browser's fetch.
     var results;
+    var fetchSpec = spec;
+    if (spec.dashboardRead) {
+      fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
+      if (spec.dashboardRead === 'ynab') { fetchSpec.dashboardTabId = tabId; }
+    }
+    if (spec.htmlDecode || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode
+        || spec.circleciPipelineBranch) {
+      fetchSpec = Object.assign({}, fetchSpec);
+      delete fetchSpec.htmlDecode;
+      if (spec.reviewedDecoder && spec.reviewedDecoder.kind === 'retool-page') {
+        fetchSpec.retoolPage = true;
+        fetchSpec.retoolResource = ['retool.get_resource', 'retool.list_resources'].includes(spec.reviewedDecoder.id);
+      }
+      delete fetchSpec.reviewedDecoder;
+      delete fetchSpec.pinterestDecoder;
+      delete fetchSpec.linearDecode;
+      delete fetchSpec.circleciPipelineBranch;
+    }
+    if (mongoProfile) {
+      fetchSpec = Object.assign({}, spec, { url: profileUrl });
+      delete fetchSpec.mongodbProfile;
+    }
+    // These decoders run in the worker and return a projection, so they get the whole page. A Retool read can
+    // return the text itself, so its text keeps the 256 KB limit.
+    if (spec.htmlDecode || mongoProfile || (spec.reviewedDecoder && spec.reviewedDecoder.kind !== 'retool-page')) {
+      fetchSpec.fullText = true;
+    }
+    if (storefrontGet) { fetchSpec.storefrontGet = true; }
+    if (dominosRead) { fetchSpec.dominosRead = true; }
+    if (starbucksDocument) { fetchSpec.url = tabOrigin + tabUrl.pathname; }
+    if (followDocumentRedirects && documentContract.authStrategy === 'none') { fetchSpec.documentRead = true; }
+    if (documentHandler) {
+      fetchSpec = {
+        schemaVersion: 3, documentRead: true,
+        url: spec.url, origin: spec.origin, method: 'GET', credentials: 'include',
+        headers: { Accept: documentHandler.documentRead.accept },
+        plainTextDocument: documentHandler.documentRead.plainText === true
+      };
+    }
+    if (airbnbSpec) {
+      fetchSpec = Object.assign(airbnbSpec, {
+        schemaVersion: 3, airbnbRead: true, maxBytes: spec.maxBytes, timeoutMs: spec.timeoutMs
+      });
+    }
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
-        world: 'MAIN',
+        world: spec.followRedirects === true || spec.schemaVersion === 3 ? 'ISOLATED' : 'MAIN',
         func: capabilityFetchInPage,
-        args: [spec]
+        args: [fetchSpec]
       });
     } catch (execErr) {
       // executeScript itself threw (restricted page, tab gone). Terminal + delete.
@@ -5674,7 +6503,9 @@
       await _deleteSnapshotBestEffort(store, taskId);
       return {
         success: false,
-        error: 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr))
+        error: documentHandler || airbnbDecoder ? 'request-failed'
+          : 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr)),
+        failureKind: 'network'
       };
     }
 
@@ -5692,35 +6523,1080 @@
     await _deleteSnapshotBestEffort(store, taskId);
 
     if (!r) {
-      return { success: false, error: 'no result from page fetch' };
+      return { success: false, error: 'no result from page fetch', failureKind: 'network' };
     }
     if (r.error) {
-      return { success: false, error: r.error };
+      return Object.assign({ success: false, error: documentHandler && r.failureKind === 'network' ? 'request-failed' : r.error },
+        r.failureKind ? { failureKind: r.failureKind } : {});
+    }
+
+    if (documentHandler) {
+      var documentRedirect = r.redirected === true || r.finalUrl !== new URL(spec.url).href;
+      var plainTextDocument = documentHandler.documentRead.plainText === true;
+      if (documentRedirect || !Number.isInteger(r.status) || r.status < 200 || r.status >= 300
+          || (!plainTextDocument && r.truncated) || r.bodyLimitExceeded) {
+        return { success: false, status: r.status, redirected: documentRedirect,
+          bodyLimitExceeded: r.bodyLimitExceeded === true || (!plainTextDocument && r.truncated === true) };
+      }
+      try {
+        var documentResult = {
+          success: true, status: r.status, text: r.text, data: r.json
+        };
+        if (plainTextDocument) {
+          documentResult.finalUrl = r.finalUrl;
+          documentResult.redirected = false;
+          documentResult.truncated = r.truncated === true;
+        }
+        return documentHandler.documentRead.decode(documentResult, reviewedDocument.args, spec.url);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-document' });
+      }
+    }
+
+    if (spec.schemaVersion === 3 && spec.linearWebRead) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
+          bodyLimitExceeded: r.truncated === true };
+      }
+      var linearDecode = spec.linearDecode;
+      var linearHandlers = global.FsbHandlerLinear;
+      var linear = linearDecode && linearHandlers && Object.prototype.hasOwnProperty.call(linearHandlers, linearDecode.id)
+        && linearHandlers[linearDecode.id];
+      var linearContract = linear && linear.linearQueryContract;
+      if (!linearContract || linear.sideEffectClass !== 'read' || spec.origin !== linear.origin || spec.method !== 'POST') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-linear-response-decoder' });
+      }
+      return linearContract.decode({ success: true, status: r.status, data: r.json }, linearDecode.args);
+    }
+
+    if (spec.schemaVersion === 3 && spec.htmlDecode) {
+      var html = spec.htmlDecode;
+      var facebookMarketplace = html.kind === 'facebook-marketplace-html';
+      var unexpectedUrl = facebookMarketplace && r.status < 400 && r.finalUrl !== new URL(spec.url).href;
+      if (r.redirected || r.status >= 400 || r.truncated || unexpectedUrl) {
+        return { success: false, status: r.status, redirected: r.redirected || unexpectedUrl, headers: r.headers,
+          bodyLimitExceeded: r.truncated === true };
+      }
+      var handlers = facebookMarketplace ? global.FsbHandlerFacebook
+        : html.kind === 'hackernews-html' ? global.FsbHandlerHackernews : null;
+      var handler = handlers && Object.prototype.hasOwnProperty.call(handlers, html.id) && handlers[html.id];
+      if (!handler || !handler.htmlContract || spec.origin !== handler.origin || spec.method !== 'GET') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
+      }
+      return handler.htmlContract.decode({
+        success: true, status: r.status, finalUrl: r.finalUrl, redirected: r.redirected, text: r.text
+      }, html.args);
+    }
+
+    if (mongoProfile) {
+      if (r.redirected || r.status >= 400 || r.truncated) { return contextReadFailure(r); }
+      var atlasContext = global.FsbMongodbContext;
+      var profile = atlasContext && atlasContext.currentUser({ data: r.json, text: r.text });
+      return profile ? { success: true, data: profile }
+        : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'mongodb-user-context-unavailable', fellBackToDom: true });
+    }
+
+    if (storefrontContract) {
+      if (r.redirected || r.status < 200 || r.status >= 300 || r.truncated || r.finalUrl !== new URL(spec.url).href) {
+        return contextReadFailure(r);
+      }
+      try {
+        return storefrontContract.decode({ success: true, status: r.status, data: r.json, text: r.text },
+          spec.reviewedDecoder.args);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-storefront-response' });
+      }
+    }
+
+    if (dominosContract) {
+      if (r.redirected || r.status < 200 || r.status >= 300 || r.truncated || r.bodyLimitExceeded
+          || r.finalUrl !== spec.url) {
+        return contextReadFailure(r);
+      }
+      try {
+        return dominosContract.decode({ success: true, status: r.status, data: r.json });
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-dominos-response' });
+      }
+    }
+
+    if (mediumContract) {
+      if (r.redirected || r.status < 200 || r.status >= 300 || r.truncated || r.bodyLimitExceeded
+          || r.finalUrl !== spec.url) {
+        return contextReadFailure(r);
+      }
+      return mediumContract.decode({ success: true, status: r.status, data: r.json }, mediumDecoder.viewerId);
+    }
+
+    if (airbnbContract) {
+      if (r.redirected || r.ok !== true || !Number.isInteger(r.status) || r.status < 200 || r.status >= 300 || r.truncated) {
+        return contextReadFailure(r);
+      }
+      try {
+        return airbnbContract.decode({ success: true, status: r.status, data: r.json }, airbnbDecoder.args);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-airbnb-response-envelope' });
+      }
+    }
+
+    if (spec.schemaVersion === 3 && spec.dashboardRead === 'calendly') {
+      if (r.redirected || r.status >= 400 || r.truncated) { return contextReadFailure(r); }
+      var calendlyHandlers = global.FsbHandlerCalendly;
+      var calendly = calendlyHandlers && Object.hasOwn(calendlyHandlers, spec.calendlyDecoder) && calendlyHandlers[spec.calendlyDecoder];
+      if (!calendly || !calendly.decodeReadResponse || spec.origin !== calendly.origin || spec.method !== 'GET') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-calendly-read' });
+      }
+      var decodedCalendly = calendly.decodeReadResponse({
+        success: true, status: r.status, finalUrl: r.finalUrl, redirected: r.redirected, data: r.json
+      });
+      return decodedCalendly.success ? decodedCalendly
+        : { success: false, status: r.status, responseShapeMismatch: true, responseJsonMissing: r.json == null };
+    }
+
+    if (spec.schemaVersion === 3 && spec.reviewedDecoder) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return contextReadFailure(r);
+      }
+      var decoder = spec.reviewedDecoder;
+      if (decoder.kind === 'reviewed-document') {
+        try {
+          var matchesUrl = followDocumentRedirects ? documentContract.matchesFinalUrl(r.finalUrl, decoder.args, spec.url)
+            : r.finalUrl === new URL(spec.url).href;
+          if (!matchesUrl) {
+            return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'unexpected-document-url', fellBackToDom: true });
+          }
+          return documentContract.decode({
+            success: true, status: r.status, finalUrl: r.finalUrl, redirected: r.redirected, data: r.json, text: r.text
+          }, decoder.args, spec.url);
+        } catch (_err) {
+          return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-document-envelope' });
+        }
+      }
+      var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
+      var retool = decoder.kind === 'retool-page';
+      var bitbucketSearch = decoder.kind === 'bitbucket-code-search' && spec.bitbucketCodeSearch === true;
+      var coinbaseGraphql = decoder.kind === 'coinbase-graphql';
+      var vercelRead = decoder.kind === 'vercel-web';
+      var candidates = decoder.kind === 'mastodon-status' ? global.FsbHandlerMastodon
+        : retool ? global.FsbHandlerRetool
+        : bitbucketSearch ? global.FsbHandlerBitbucket
+        : coinbaseGraphql ? global.FsbHandlerCoinbase
+        : decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
+        : decoder.kind === 'airtable-json' ? global.FsbHandlerAirtable
+        : decoder.kind === 'reddit-json' ? global.FsbHandlerReddit
+        : decoder.kind === 'yelp-read' ? global.FsbHandlerYelp
+        : decoder.kind === 'pandaexpress-olo' ? global.FsbHandlerPandaexpress
+        : decoder.kind === 'steam-store' ? global.FsbHandlerSteam
+        : decoder.kind === 'webflow-dashboard' ? global.FsbHandlerWebflow
+        : decoder.kind === 'asana-workspace-users' ? global.FsbHandlerAsana
+        : decoder.kind === 'datadog-web' ? global.FsbHandlerDatadog
+        : vercelRead ? global.FsbHandlerVercel
+        : decoder.kind === 'tiktok-profile-html' ? global.FsbHandlerTiktok
+        : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
+      var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
+      var decoderContract = candidate && candidate.responseContract;
+      var expectedOrigin = retool ? /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
+        : candidate && spec.origin === candidate.origin;
+      if (!decoderContract || decoderContract.kind !== decoder.kind || candidate.sideEffectClass !== 'read' || !expectedOrigin
+          || spec.method !== (starbucksOrchestra || bitbucketSearch || coinbaseGraphql ? 'POST' : 'GET')) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
+      }
+      if ((coinbaseGraphql || vercelRead) && r.finalUrl !== new URL(spec.url).href) {
+        return contextReadFailure({ status: r.status, redirected: true });
+      }
+      try {
+        var response = { success: true, status: r.status, data: r.json, text: r.text };
+        // Keep the final URL for handlers that include it in the projected result.
+        if (decoder.kind === 'webflow-dashboard' || decoder.kind === 'datadog-web'
+            || decoder.kind === 'asana-workspace-users' || vercelRead) { response.finalUrl = r.finalUrl; }
+        if (retool) {
+          response.finalUrl = r.finalUrl;
+          response.redirected = false;
+          response.truncated = false;
+          if (r.headers) { response.headers = r.headers; }
+        }
+        if (decoder.kind === 'mastodon-status' || decoder.kind === 'tiktok-profile-html') {
+          response.finalUrl = r.finalUrl;
+          response.redirected = r.redirected;
+        }
+        var decodedResponse = decoderContract.decode(response, decoder.args);
+        if (bitbucketSearch && decodedResponse.success) { decodedResponse.finalUrl = r.finalUrl; }
+        return decodedResponse;
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-response-envelope' });
+      }
+    }
+
+    if (spec.schemaVersion === 3 && spec.lucidRole) {
+      if (r.redirected || r.status >= 400 || r.truncated) { return contextReadFailure(r); }
+      var lucidContext = global.FsbLucidContext;
+      var role = lucidContext && lucidContext.roleFromResult({ success: true, status: r.status, data: r.json, text: r.text });
+      return role ? { success: true, status: r.status, data: role }
+        : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'lucid-api-shape-mismatch', fellBackToDom: true });
+    }
+
+    if (spec.schemaVersion === 3 && spec.pinterestRead) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
+          bodyLimitExceeded: r.bodyLimitExceeded === true || r.truncated === true };
+      }
+      var pinterest = global.FsbHandlerPinterest;
+      var pinHandler = pinterest && Object.prototype.hasOwnProperty.call(pinterest, spec.pinterestDecoder)
+        && pinterest[spec.pinterestDecoder];
+      var pinContract = pinHandler && pinHandler.responseContract;
+      if (!pinContract || pinHandler.origin !== spec.origin || spec.method !== 'GET') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-pinterest-response' });
+      }
+      return pinContract.decode({ success: true, status: r.status, data: r.json });
+    }
+
+    if (spec.schemaVersion === 3 && spec.storageRead) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
+          bodyLimitExceeded: r.truncated === true };
+      }
+      var storageHandlers = typeof spec.storageRead === 'string' && spec.storageRead.startsWith('todoist.')
+        ? global.FsbHandlerTodoist : global.FsbHandlerHack2hire;
+      var storageHandler = storageHandlers && Object.hasOwn(storageHandlers, spec.storageRead) && storageHandlers[spec.storageRead];
+      if (!storageHandler || !storageHandler.decodeReadResponse || spec.origin !== storageHandler.origin || spec.method !== 'GET') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-storage-read' });
+      }
+      var decoded = storageHandler.decodeReadResponse({ success: true, status: r.status, data: r.json });
+      return decoded.success
+        ? Object.assign(decoded, { finalUrl: r.finalUrl })
+        : { success: false, status: r.status, responseShapeMismatch: true, responseJsonMissing: r.json == null };
     }
 
     // ---- 5. Service-worker-side read-only extract (D-07). -------------------
     // The JMESPath engine is NOT in page scope; run it here AFTER the body
     // crosses back. Leave data as the raw json on a throw or a missing engine.
     var data = r.json;
-    if (spec && spec.extract && data != null) {
-      var jp = _getJmespathEngine();
-      if (jp && typeof jp.search === 'function') {
+    var projectionMiss = false;
+    var responseShape = spec.schemaVersion === 3 && spec.responseShape;
+    var shapeMismatch = false;
+    var jp = (spec.extract || spec.pagination || responseShape) ? _getJmespathEngine() : null;
+    if (responseShape) {
+      // Normalized reads expose only their projection, including on failure.
+      data = undefined;
+      if (!(r.status >= 400 || r.redirected || r.bodyLimitExceeded)) {
         try {
-          data = jp.search(r.json, spec.extract);
-        } catch (extractErr) {
-          data = r.json;
+          if (r.json != null && jp.search(r.json, responseShape) === true) {
+            var selected = jp.search(r.json, spec.extract);
+            if (spec.circleciPipelineBranch) {
+              var pipelines = global.FsbHandlerCircleci && global.FsbHandlerCircleci['circleci.list_pipelines'];
+              if (pipelines && selected && Array.isArray(selected.items)) {
+                data = pipelines.filterPageByBranch(selected, spec.circleciPipelineBranch);
+              }
+            } else {
+              data = selected;
+            }
+          }
+        } catch (shapeErr) { /* A failed guard or extract leaves no projected data. */ }
+        shapeMismatch = data == null;
+      }
+    } else if (spec.extract && data != null) {
+      try {
+        var projected = jp && typeof jp.search === 'function' ? jp.search(data, spec.extract) : null;
+        if (projected == null && spec.schemaVersion === 3) {
+          projectionMiss = true;
+        } else if (jp && typeof jp.search === 'function') {
+          data = projected;
         }
+      } catch (extractErr) {
+        projectionMiss = spec.schemaVersion === 3;
       }
     }
 
-    return {
-      success: true,
+    var out = {
+      success: !shapeMismatch,
       status: r.status,
       finalUrl: r.finalUrl,
       redirected: r.redirected,
       data: data,
-      text: r.text
+      truncated: r.truncated === true
     };
+    if (!responseShape) { out.text = r.text; }
+    if (shapeMismatch) {
+      out.responseShapeMismatch = true;
+      if (r.json == null) { out.responseJsonMissing = true; }
+    }
+    if (r.headers) { out.headers = r.headers; }
+    if (r.bodyLimitExceeded) { out.bodyLimitExceeded = true; }
+    if (projectionMiss) { out.projectionMiss = true; }
+    if (spec.schemaVersion === 3 && spec.pagination && (!responseShape || data != null)) {
+      out.nextCursor = null;
+      if (jp && typeof jp.search === 'function' && r.json != null) {
+        try {
+          var cursor = jp.search(r.json, spec.pagination.next);
+          if (typeof cursor === 'string' && cursor.length > 0 && cursor.length <= spec.pagination.maxLength) {
+            out.nextCursor = cursor;
+          }
+        } catch (cursorErr) { /* An invalid projection leaves pagination unavailable. */ }
+      }
+    }
+    return out;
+  }
+
+  async function resolveAmplitudeContext(tabId) {
+    var origin = 'https://app.amplitude.com';
+    var context = global.FsbAmplitudeContext;
+    if (!context) { return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-session-context' }); }
+    var tab;
+    try { tab = await _getChrome().tabs.get(tabId); } catch (_err) { tab = null; }
+    var url = ownedContextDocument(tab, origin);
+    if (!url) { return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' }); }
+    var result = await executeBoundSpec({
+      schemaVersion: 3, origin: origin, url: url, method: 'GET', authStrategy: 'same-origin-cookie',
+      headers: { Accept: 'text/html,application/json' }, fullText: true
+    }, tabId);
+    if (result.success !== true || result.redirected || result.status >= 400 || result.truncated || result.bodyLimitExceeded) {
+      return contextReadFailure(result);
+    }
+    var id = context.fromResult(result);
+    return id ? { success: true, id: id }
+      : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
+  }
+
+  async function resolvePosthogContext(kind, tabId) {
+    var context = global.FsbPosthogContext;
+    var account = kind === 'posthog-account-organization';
+    if (!context || (!account && kind !== 'posthog-project' && kind !== 'posthog-organization')) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-session-context' });
+    }
+    var origin = 'https://us.posthog.com';
+    var spec = { schemaVersion: 3, origin: origin, method: 'GET', authStrategy: 'same-origin-cookie' };
+    if (account) {
+      spec.url = origin + '/api/users/@me/';
+      spec.headers = { Accept: 'application/json' };
+      spec.responseShape = "type(organization.id) == 'string' && type(detail) != 'string' && type(error) != 'string'"
+        + " && type(message) != 'string' && type(errors) != 'array' && success != `false`";
+      spec.extract = 'organization.id';
+    } else {
+      var url;
+      try {
+        var tab = await _getChrome().tabs.get(tabId);
+        url = new URL(tab.url);
+      } catch (_err) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' });
+      }
+      if (url.origin !== origin || url.username || url.password) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' });
+      }
+      url.hash = '';
+      spec.url = url.href;
+      spec.headers = { Accept: 'text/html,application/json' };
+      spec.fullText = true;
+    }
+    var result = await executeBoundSpec(spec, tabId);
+    if (result.responseShapeMismatch && !result.truncated && !result.bodyLimitExceeded) {
+      return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
+    }
+    if (result.success !== true || result.redirected || result.status >= 400 || result.truncated) {
+      return {
+        success: false, status: result.status, redirected: result.redirected, headers: result.headers,
+        bodyLimitExceeded: result.truncated === true, failureKind: result.failureKind, code: result.code
+      };
+    }
+    var id = account ? result.data : context.fromResult(result, kind);
+    return id ? { success: true, id: id }
+      : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
+  }
+
+  function contextReadFailure(result) {
+    return {
+      success: false, status: result.status, redirected: result.redirected, headers: result.headers,
+      bodyLimitExceeded: result.bodyLimitExceeded === true || result.truncated === true,
+      failureKind: result.failureKind, code: result.code
+    };
+  }
+
+  async function resolveRecipeContext(kind, tabId) {
+    if (kind === 'amplitude-organization') { return resolveAmplitudeContext(tabId); }
+    if (kind === 'medium-viewer') {
+      var context = global.FsbMediumViewerContext;
+      if (!context) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-medium-viewer-context' });
+      }
+      var spec = Object.assign(context.spec(), { schemaVersion: 3, credentials: 'include' });
+      var viewer = await executeBoundSpec(spec, tabId);
+      if (!viewer.success || viewer.status < 200 || viewer.status >= 300 || viewer.redirected
+          || viewer.truncated || viewer.bodyLimitExceeded || viewer.finalUrl !== spec.url) {
+        return contextReadFailure(viewer);
+      }
+      var viewerId = context.fromResult(viewer);
+      return viewerId ? { success: true, id: viewerId }
+        : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'medium-viewer-missing', fellBackToDom: true });
+    }
+    if (kind === 'posthog-project' || kind === 'posthog-organization' || kind === 'posthog-account-organization') {
+      return resolvePosthogContext(kind, tabId);
+    }
+    var atlas = global.FsbMongodbContext;
+    var lucid = global.FsbLucidContext;
+    var atlasKind = atlas && (kind === 'mongodb-project' || kind === 'mongodb-organization');
+    var lucidKind = lucid && (kind === 'lucid-account' || kind === 'lucid-user');
+    if (!atlasKind && !lucidKind) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-session-context' });
+    }
+    var origin = atlasKind ? 'https://cloud.mongodb.com' : 'https://lucid.app';
+    var accept = atlasKind ? 'text/html,application/xhtml+xml' : 'text/html,application/json,text/plain,*/*';
+    var url = origin + '/documents';
+    if (atlasKind) {
+      var tab;
+      try { tab = await _getChrome().tabs.get(tabId); } catch (_err) { tab = null; }
+      url = ownedContextDocument(tab, origin);
+      if (!url) { return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' }); }
+    }
+    var result = await executeBoundSpec({
+      schemaVersion: 3, url: url, origin: origin, method: 'GET',
+      authStrategy: 'same-origin-cookie', headers: { Accept: accept }, fullText: true
+    }, tabId);
+    if (result.success !== true || result.redirected || result.status >= 400 || result.truncated) {
+      return contextReadFailure(result);
+    }
+    var auth = lucidKind && lucid.fromResult(result);
+    var id = atlasKind ? atlas.fromResult(result, kind) : auth && (kind === 'lucid-account' ? auth.accountId : auth.userId);
+    var idPattern = atlasKind ? /^[a-f0-9]{24}$/i : /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+    return typeof id === 'string' && idPattern.test(id) ? { success: true, id: id }
+      : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
+  }
+
+  // Run the fixed Hub profile/read sequence in one isolated injection. Only
+  // projected results cross back into the worker.
+  async function capabilityDockerhubReadInPage(request) {
+    var origin = 'https://hub.docker.com';
+    function failure(reason) {
+      var code = 'RECIPE_DOM_FALLBACK_PENDING';
+      return { success: false, code: code, errorCode: code, error: code, fellBackToDom: true, reason: reason };
+    }
+
+    if (!request || request.origin !== origin || globalThis.location?.origin !== origin) {
+      var mismatch = 'RECIPE_ORIGIN_MISMATCH';
+      return { success: false, code: mismatch, errorCode: mismatch, error: mismatch };
+    }
+
+    function isObject(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function list(value) {
+      return Array.isArray(value) ? value : [];
+    }
+
+    function str(value) {
+      return value === undefined || value === null ? '' : String(value);
+    }
+
+    function num(value) {
+      var n = Number(value);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function bool(value) {
+      return value === true;
+    }
+
+    function mapRepository(r) {
+      return {
+        name: str(r && r.name),
+        namespace: str(r && (r.namespace || r.user)),
+        description: str(r && r.description),
+        is_private: bool(r && r.is_private),
+        star_count: num(r && r.star_count),
+        pull_count: num(r && r.pull_count),
+        last_updated: str(r && r.last_updated),
+        repository_type: str(r && r.repository_type) || 'image',
+        status_description: str(r && r.status_description),
+        content_types: list(r && r.content_types).map(str)
+      };
+    }
+
+    function mapRepositoryDetail(r) {
+      var categories = list(r && r.categories).map(function(c) {
+        return str(c && (c.slug || c.name));
+      }).filter(Boolean);
+      var permissions = isObject(r && r.permissions) ? r.permissions : {};
+      var out = mapRepository(r);
+      out.full_description = str(r && r.full_description);
+      out.date_registered = str(r && r.date_registered);
+      out.hub_user = str(r && r.hub_user);
+      out.is_automated = bool(r && r.is_automated);
+      out.categories = categories;
+      out.permissions = {
+        admin: bool(permissions.admin),
+        read: bool(permissions.read),
+        write: bool(permissions.write)
+      };
+      return out;
+    }
+
+    function mapImage(i) {
+      return {
+        architecture: str(i && i.architecture) || 'unknown',
+        os: str(i && i.os) || 'unknown',
+        size: num(i && i.size),
+        status: str(i && i.status)
+      };
+    }
+
+    function mapTag(t) {
+      return {
+        name: str(t && t.name),
+        digest: str(t && t.digest),
+        full_size: num(t && t.full_size),
+        last_updated: str(t && t.last_updated),
+        tag_status: str(t && t.tag_status),
+        content_type: str(t && t.content_type),
+        media_type: str(t && t.media_type),
+        images: list(t && t.images).filter(function(i) {
+          return str(i && i.architecture) !== 'unknown';
+        }).map(mapImage)
+      };
+    }
+
+    function mapUser(u) {
+      return {
+        id: str(u && (u.id || u.uuid)),
+        username: str(u && u.username),
+        full_name: str(u && u.full_name),
+        location: str(u && u.location),
+        company: str(u && u.company),
+        date_joined: str(u && u.date_joined),
+        type: str(u && u.type),
+        gravatar_url: str(u && u.gravatar_url)
+      };
+    }
+
+    function mapOrganization(o) {
+      return {
+        id: str(o && o.id),
+        orgname: str(o && o.orgname),
+        full_name: str(o && o.full_name),
+        location: str(o && o.location),
+        company: str(o && o.company),
+        date_joined: str(o && o.date_joined)
+      };
+    }
+
+    function mapSearchResult(r) {
+      return {
+        repo_name: str(r && r.repo_name),
+        short_description: str(r && r.short_description),
+        star_count: num(r && r.star_count),
+        pull_count: num(r && r.pull_count),
+        is_official: bool(r && r.is_official),
+        is_automated: bool(r && r.is_automated)
+      };
+    }
+
+    function mapCatalogResult(r) {
+      return {
+        name: str(r && r.name),
+        slug: str(r && r.slug),
+        type: str(r && r.type),
+        source: str(r && r.source),
+        short_description: str(r && r.short_description),
+        star_count: num(r && r.star_count),
+        categories: list(r && r.categories).map(function(c) { return str(c && c.name); }).filter(Boolean),
+        updated_at: str(r && r.updated_at)
+      };
+    }
+
+    function paginated(data, itemKey, mapper) {
+      if (!Array.isArray(data.results) || data.results.length > 100) { return null; }
+      var out = { count: num(data.count) };
+      out[itemKey] = data.results.map(mapper);
+      return out;
+    }
+
+    function isResourceSegment(value) {
+      return typeof value === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}$/.test(value);
+    }
+
+    var args = request.args || {};
+    var action = request.action;
+    var routes = {
+      get_current_user: function (username) { return '/v2/users/' + username; },
+      get_user_profile: function () { return '/v2/users/' + args.username; },
+      list_organizations: function () { return '/v2/user/orgs'; },
+      list_repositories: function (username) { return '/v2/namespaces/' + (args.namespace || username) + '/repositories'; },
+      get_repository: function () { return repositoryPath; },
+      list_tags: function () { return repositoryPath + '/tags'; },
+      get_tag: function () { return repositoryPath + '/tags/' + args.tag; },
+      search_catalog: function () { return '/api/search/v3/catalog/search'; },
+      search_repositories: function () { return '/v2/search/repositories'; }
+    };
+    if (!Object.hasOwn(routes, action)) { return failure('dockerhub-unreviewed-read'); }
+    var repositoryAction = ['get_repository', 'get_tag', 'list_tags'].includes(action);
+    if ((repositoryAction && (!isResourceSegment(args.namespace) || !isResourceSegment(args.repository)))
+        || (action === 'get_tag' && !isResourceSegment(args.tag))
+        || (action === 'get_user_profile' && !isResourceSegment(args.username))
+        || (action === 'list_repositories' && args.namespace && !isResourceSegment(args.namespace))) {
+      return failure('dockerhub-invalid-resource');
+    }
+    var repositoryPath = repositoryAction
+      ? '/v2/namespaces/' + args.namespace + '/repositories/' + args.repository : '';
+
+    var query = '';
+    function append(key, value) {
+      if (value !== undefined && value !== null && value !== '') {
+        query += (query ? '&' : '?') + key + '=' + encodeURIComponent(String(value));
+      }
+    }
+
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    var apiLimit = 4 * 1024 * 1024;
+    var phase = 'profile';
+
+    async function readJson(url, token, maxBytes) {
+      var headers = { Accept: 'application/json' };
+      if (token) { headers.Authorization = 'Bearer ' + token; }
+      var response = await fetch(url, {
+        method: 'GET', headers: headers, credentials: 'include', mode: 'same-origin',
+        redirect: 'manual', cache: 'no-store', signal: controller.signal
+      });
+      if (!response.ok || response.redirected || response.type === 'opaqueredirect' || response.url !== url) {
+        if (response.body) { response.body.cancel().catch(function () {}); }
+        return failure('dockerhub-' + phase + '-http-error');
+      }
+      if (!response.body) { return failure('dockerhub-' + phase + '-shape-mismatch'); }
+      var reader = response.body.getReader();
+      var decoder = new TextDecoder();
+      var text = '';
+      var remaining = maxBytes;
+      try {
+        while (true) {
+          var chunk = await reader.read();
+          if (chunk.done) { break; }
+          remaining -= chunk.value.byteLength;
+          if (remaining < 0) {
+            reader.cancel().catch(function () {});
+            return failure('dockerhub-' + phase + '-response-limit');
+          }
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        var data = JSON.parse(text + decoder.decode());
+        if (!isObject(data) || data.success === false || typeof data.error === 'string'
+            || typeof data.message === 'string' || Array.isArray(data.errors) || isObject(data.detail)) {
+          return failure('dockerhub-' + phase + '-shape-mismatch');
+        }
+        return { success: true, data: data };
+      } catch (_err) {
+        return failure('dockerhub-' + phase + '-shape-mismatch');
+      } finally {
+        reader.releaseLock();
+      }
+    }
+
+    try {
+      if (action === 'search_catalog') {
+        append('query', args.query);
+        append('from', args.from === undefined ? 0 : args.from);
+        append('size', args.size === undefined ? 25 : args.size);
+        append('type', args.type);
+        append('source', args.source);
+      } else if (['list_organizations', 'list_repositories', 'list_tags', 'search_repositories'].includes(action)) {
+        if (action === 'search_repositories') { append('query', args.query); }
+        append('page', args.page);
+        append('page_size', args.page_size === undefined ? 25 : args.page_size);
+        if (action === 'list_repositories') { append('ordering', args.ordering); }
+      }
+      if (query.length > 8192) { return failure('dockerhub-query-limit'); }
+
+      var profile = await readJson(origin + '/auth/profile', null, 64 * 1024);
+      if (!profile.success) { return profile; }
+      var username = profile.data.profile?.username || profile.data.username;
+      var token = profile.data.token;
+      if (!isResourceSegment(username) || typeof token !== 'string'
+          || token.length > 8192 || !/^[A-Za-z0-9_.~+/-]+={0,2}$/.test(token)) {
+        return failure('dockerhub-profile-auth-incomplete');
+      }
+
+      phase = 'api';
+      var path = routes[action](username);
+      var url = new URL(origin + path + query);
+      if (globalThis.location?.origin !== origin || url.origin !== origin || url.pathname !== path) {
+        return failure('dockerhub-request-target-mismatch');
+      }
+      var encodedToken = encodeURIComponent(token);
+      if ((path + query).includes(token) || (path + query).includes(encodedToken)) {
+        return failure('dockerhub-api-session-material');
+      }
+      var result = await readJson(url.href, token, apiLimit);
+      if (!result.success) { return result; }
+      var data = result.data;
+      var projected;
+      if (action === 'get_current_user' || action === 'get_user_profile') {
+        projected = { user: mapUser(data) };
+      } else if (action === 'get_repository') {
+        projected = { repository: mapRepositoryDetail(data) };
+      } else if (action === 'get_tag') {
+        projected = { tag: mapTag(data) };
+      } else if (action === 'list_organizations') {
+        projected = paginated(data, 'organizations', mapOrganization);
+      } else if (action === 'list_repositories') {
+        projected = paginated(data, 'repositories', mapRepository);
+      } else if (action === 'list_tags') {
+        projected = paginated(data, 'tags', mapTag);
+      } else if (action === 'search_catalog') {
+        projected = paginated(data, 'results', mapCatalogResult);
+        if (projected) { projected = { total: num(data.total), results: projected.results }; }
+      } else {
+        projected = paginated(data, 'results', mapSearchResult);
+      }
+      if (!projected) { return failure('dockerhub-api-shape-mismatch'); }
+      var output = JSON.stringify(projected);
+      if (new TextEncoder().encode(output).byteLength > apiLimit) {
+        return failure('dockerhub-api-response-limit');
+      }
+      if (output.includes(token) || output.includes(encodedToken)) {
+        return failure('dockerhub-api-session-material');
+      }
+      return { success: true, data: projected };
+    } catch (_err) {
+      return failure('dockerhub-' + phase + '-request-failed');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function capabilityFigmaReadInPage(request) {
+    function failure(reason, code) {
+      code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+      return { success: false, code: code, errorCode: code, error: code, reason: reason,
+        fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+    }
+
+    function object(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function cookie(name) {
+      var prefix = name + '=';
+      var values = document.cookie.split(';').map(function(part) { return part.trimStart(); })
+        .filter(function(part) { return part.startsWith(prefix); });
+      if (values.length !== 1) { return ''; }
+      try { return decodeURIComponent(values[0].slice(prefix.length)); } catch (_err) { return ''; }
+    }
+
+    function browserUserId() {
+      try {
+        var encoded = JSON.parse(cookie('recent_user_data'));
+        if (typeof encoded !== 'string') { return ''; }
+        var state;
+        try { state = JSON.parse(atob(encoded)); } catch (_err) { state = JSON.parse(encoded); }
+        return identity(state?.fileBrowserUserId);
+      } catch (_err) {
+        return '';
+      }
+    }
+
+    function selectedUser() {
+      var page = new URL(globalThis.location.href);
+      var expected = new URL(request.tabUrl);
+      var selectors = page.searchParams.getAll('fuid');
+      if (page.origin !== expected.origin || page.pathname !== expected.pathname || selectors.length > 1
+          || JSON.stringify(selectors) !== JSON.stringify(expected.searchParams.getAll('fuid'))) { return ''; }
+      var scripts = document.querySelectorAll('script:not([src])');
+      if (scripts.length > 128) { return ''; }
+      var fuid = '';
+      for (var script of scripts) {
+        var source = script.textContent || '';
+        if (!source.includes('INITIAL_OPTIONS')) { continue; }
+        if (source.length > 2 * 1024 * 1024) { return ''; }
+        for (var match of source.matchAll(/"fuid"\s*:\s*(?:"([1-9]\d{0,23})"|([1-9]\d{0,23}))\s*(?=[,}])/g)) {
+          var id = match[1] || match[2];
+          if (fuid && fuid !== id) { return ''; }
+          fuid = id;
+        }
+      }
+      // The browser-wide preference corroborates a page without an explicit account selector.
+      var selected = selectors.length ? selectors[0] : browserUserId();
+      return selected === fuid ? fuid : '';
+    }
+
+    function identity(value) {
+      return typeof value === 'string' || Number.isSafeInteger(value) ? String(value) : '';
+    }
+
+    function text(value) {
+      return typeof value === 'string' || Number.isFinite(value) || typeof value === 'boolean' ? String(value) : '';
+    }
+
+    function nullableText(value) {
+      return typeof value === 'string' ? value : null;
+    }
+
+    function strings(row, fields) {
+      return Object.fromEntries(fields.map(function(name) { return [name, text(row[name])]; }));
+    }
+
+    function teamSummary(team) {
+      var editors = Number(text(team.editors));
+      return Object.assign(strings(team, ['id', 'name', 'created_at']), {
+        description: nullableText(team.description), img_url: nullableText(team.img_url),
+        editors: Number.isFinite(editors) ? editors : 0, is_paid: team.is_paid === true
+      });
+    }
+
+    function fileSummary(file) {
+      return Object.assign(strings(file, ['key', 'name', 'team_id', 'folder_id', 'creator_id',
+        'created_at', 'updated_at', 'link_access']), {
+        description: nullableText(file.description), thumbnail_url: nullableText(file.thumbnail_url),
+        trashed_at: nullableText(file.trashed_at), editor_type: text(file.editor_type) || 'design',
+        url: text(file.url || file.edit_url)
+      });
+    }
+
+    function recentSummary(recent) {
+      return Object.assign(strings(recent, ['id', 'url', 'accessed_at']), {
+        file_key: text(recent.file_key || recent.fig_file?.key), file_name: text(recent.fig_file?.name),
+        page_name: text(recent.name), thumbnail_url: nullableText(recent.thumbnail_url)
+      });
+    }
+
+    function rows(value) {
+      return Array.isArray(value) ? value.filter(object) : [];
+    }
+
+    function summarize(action, account, args, meta) {
+      if (action === 'get_current_user') {
+        var user = rows(meta.users).find(function(item) { return identity(item.id) === account; });
+        return user && { user: strings(user, ['id', 'name', 'handle', 'email', 'img_url', 'created_at']) };
+      }
+      if (action === 'get_team_info') {
+        var team = rows(meta.teams).find(function(item) { return identity(item.id) === args.team_id; });
+        return team && { team: teamSummary(team) };
+      }
+      if (action === 'list_teams') { return { teams: rows(meta.teams).map(teamSummary) }; }
+      if (action === 'list_files') { return { files: rows(meta.files).map(fileSummary) }; }
+      return { recent_files: rows(meta.recent_prototypes).map(recentSummary) };
+    }
+
+    var origin = 'https://www.figma.com';
+    if (request?.origin !== origin || globalThis.location?.origin !== origin) {
+      return failure('figma-page-origin', 'RECIPE_ORIGIN_MISMATCH');
+    }
+    var action = request.action;
+    var paths = {
+      get_current_user: '/api/session/state',
+      list_teams: '/api/session/state',
+      get_team_info: '/api/user/state',
+      list_files: '/api/folders/',
+      list_recent_files: '/api/recent_prototypes'
+    };
+    if (!Object.hasOwn(paths, action)) { return failure('figma-unreviewed-read', 'RECIPE_NOT_FOUND'); }
+    var args = request.args || {};
+    var resource = action === 'get_team_info' ? args.team_id : args.folder_id;
+    if ((action === 'get_team_info' || action === 'list_files')
+        && (typeof resource !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(resource))) {
+      return failure('figma-invalid-resource', 'RECIPE_SCHEMA_INVALID');
+    }
+    if (cookie('__Host-figma.authn-state') !== '1') {
+      return failure('figma-signed-out', 'RECIPE_LOGGED_OUT');
+    }
+    var account = selectedUser();
+    if (!account) { return failure('figma-tab-account-unavailable'); }
+
+    var path = paths[action] + (action === 'list_files' ? resource + '/files' : '');
+    var target = new URL(path, origin);
+    if (action === 'get_team_info') { target.searchParams.set('team_id', resource); }
+    if (action === 'list_recent_files') {
+      target.searchParams.set('is_global', 'true');
+      target.searchParams.set('include_repo', 'true');
+    }
+    target.searchParams.set('fuid', account);
+    var controller = new AbortController();
+    var timer = setTimeout(function() { controller.abort(); }, 15000);
+    var maxBytes = 4 * 1024 * 1024;
+    try {
+      var response = await fetch(target.href, {
+        method: 'GET', headers: { Accept: 'application/json' }, credentials: 'include',
+        mode: 'same-origin', redirect: 'manual', cache: 'no-store', signal: controller.signal
+      });
+      var redirected = response.redirected || response.type === 'opaqueredirect';
+      if (!response.ok || redirected || response.url !== target.href || !response.body) {
+        if (response.body) { response.body.cancel().catch(function() {}); }
+        if (redirected) { return { success: false, redirected: true }; }
+        if (response.status >= 400) {
+          return { success: false, status: response.status, headers: { 'retry-after': response.headers.get('retry-after') } };
+        }
+        return failure('figma-http-error');
+      }
+      var reader = response.body.getReader();
+      var decoder = new TextDecoder();
+      var body = '';
+      var remaining = maxBytes;
+      try {
+        while (true) {
+          var chunk = await reader.read();
+          if (chunk.done) { break; }
+          remaining -= chunk.value.byteLength;
+          if (remaining < 0) {
+            reader.cancel().catch(function() {});
+            return failure('figma-response-too-large', 'RECIPE_RESPONSE_TOO_LARGE');
+          }
+          body += decoder.decode(chunk.value, { stream: true });
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      if (cookie('__Host-figma.authn-state') !== '1' || selectedUser() !== account) {
+        return failure('figma-tab-account-changed');
+      }
+      var payload = JSON.parse(body + decoder.decode());
+      if (!object(payload) || payload.error || payload.success === false
+          || typeof payload.message === 'string' || Array.isArray(payload.errors)) {
+        return failure('figma-api-error-envelope');
+      }
+      var meta = Object.hasOwn(payload, 'meta') ? payload.meta : payload;
+      if (!object(meta) || (meta.fuid != null && identity(meta.fuid) !== account)
+          || (action === 'list_teams' && Array.isArray(meta.users)
+            && !rows(meta.users).some(function(user) { return identity(user.id) === account; }))) {
+        return failure('figma-response-account-mismatch');
+      }
+      var projected = summarize(action, account, args, meta);
+      if (!projected) { return failure('figma-requested-resource-missing'); }
+      if (new TextEncoder().encode(JSON.stringify(projected)).byteLength > maxBytes) {
+        return failure('figma-result-too-large', 'RECIPE_RESPONSE_TOO_LARGE');
+      }
+      return { success: true, status: response.status, data: projected };
+    } catch (_err) {
+      return controller.signal.aborted
+        ? failure('figma-request-timeout', 'RECIPE_TIMEOUT')
+        : failure('figma-api-response-unavailable');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  var stackExchangeBackoffUntil = new Map();
+  var stackExchangeInFlight = new Set();
+
+  async function executeStackExchangeSearch(c, request, tabId) {
+    var action = request.action;
+    if (request.origin !== 'https://stackoverflow.com' || !['get_similar_questions', 'search_questions'].includes(action)) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-stackexchange-search' });
+    }
+    if (stackExchangeInFlight.has(action)) {
+      return _typedError('RECIPE_RATE_LIMITED', { reason: 'stackexchange-method-in-flight' });
+    }
+    stackExchangeInFlight.add(action);
+    var key = 'fsb.stackexchange.backoff.' + action;
+    try {
+      var until = stackExchangeBackoffUntil.get(action) || 0;
+      try {
+        var stored = (await c.storage?.session?.get(key))?.[key];
+        if (Number.isSafeInteger(stored)) { until = Math.max(until, stored); }
+      } catch (_err) { /* Keep the in-memory backoff when session storage is unavailable. */ }
+      if (until > Date.now()) {
+        return _typedError('RECIPE_RATE_LIMITED', { reason: 'stackexchange-method-backoff', retryAfterMs: until - Date.now() });
+      }
+      var result = await executePageReadScript(c, request, tabId, 'ISOLATED', capabilityFetchInPage);
+      var next = Date.now() + result.backoff * 1000;
+      if (result.backoff > 0 && Number.isSafeInteger(next)) {
+        stackExchangeBackoffUntil.set(action, next);
+        try { await c.storage?.session?.set({ [key]: next }); } catch (_err) { /* The worker still honors the backoff. */ }
+      }
+      delete result.backoff;
+      return result;
+    } finally {
+      stackExchangeInFlight.delete(action);
+    }
+  }
+
+  async function executeSelectedPageRead(c, request, tab, tabId) {
+    var tabUrl = ownedContextDocument(tab, request.origin);
+    if (!tabUrl) {
+      return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'selected-page-document-unavailable' });
+    }
+    var draft = request.namespace === 'fiverr' && request.action === 'draft_message';
+    var recipient;
+    var body;
+    if (draft) {
+      var args = request.args || {};
+      if (typeof args.recipient_username !== 'string' || typeof args.body !== 'string'
+          || Object.keys(args).some(function(key) { return key !== 'recipient_username' && key !== 'body'; })) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-fiverr-draft-arguments' });
+      }
+      recipient = args.recipient_username.trim().replace(/^[@/]+/, '');
+      body = args.body.trim();
+      if (!recipient || recipient.includes('/') || !body) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-fiverr-draft-arguments' });
+      }
+    }
+
+    var world = request.namespace === 'aws' ? 'ISOLATED' : 'MAIN';
+    // Only the sender lookup runs in the page. The draft is composed in the worker.
+    var bound = { origin: request.origin, namespace: request.namespace, action: request.action,
+      tabUrl: tabUrl, args: draft ? {} : request.args };
+    var result = await executePageReadScript(c, bound, tabId, world, readSelectedPageMetadataInPage);
+    if (!draft || result.success !== true) { return result; }
+    return { success: true, status: result.status, data: {
+      from: result.data.username, recipient_username: recipient, body: body,
+      char_count: body.length, ready_to_send: true
+    } };
+  }
+
+  async function executeSteamReviews(c, request, tab, tabId) {
+    var handler = global.FsbHandlerSteam?.['steam.get_app_reviews'];
+    var contract = handler?.publicReviews;
+    if (!contract || request.origin !== handler.origin
+        || Object.keys(request).some(function (name) { return !['origin', 'namespace', 'action', 'args'].includes(name); })) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-steam-reviews' });
+    }
+    if (!ownedContextDocument(tab, handler.origin)) {
+      return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'steam-store-tab-required' });
+    }
+    var url = contract.bind(request.args);
+    if (!url) { return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-steam-review-arguments' }); }
+
+    var exceeded = false;
+    var bytes = 0;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    try {
+      // The extension worker uses its host permission for this anonymous GET.
+      var response = await fetch(url.href, { method: 'GET', credentials: 'omit', redirect: 'manual',
+        referrerPolicy: 'no-referrer', signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (response.redirected || response.type === 'opaqueredirect' || response.url !== url.href
+          || (response.status >= 300 && response.status < 400)) {
+        controller.abort();
+        return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'steam-reviews-response-url', fellBackToDom: true });
+      }
+      if (!response.ok) {
+        var retryAfter = response.headers.get('Retry-After');
+        controller.abort();
+        var failure = { success: false, status: response.status };
+        if (retryAfter && retryAfter.length <= 128) { failure.headers = { 'retry-after': retryAfter }; }
+        return failure;
+      }
+      if (response.status !== 200 || !response.body || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '')) {
+        controller.abort();
+        return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'steam-reviews-expected-json', fellBackToDom: true });
+      }
+      var body = response.body.pipeThrough(new TransformStream({ transform(chunk, stream) {
+        bytes += chunk.byteLength;
+        if (bytes > contract.maxBytes) {
+          exceeded = true;
+          stream.error(new RangeError('Steam reviews response limit'));
+          return;
+        }
+        stream.enqueue(chunk);
+      } }));
+      var text = await new Response(body).text();
+      var current = await c.tabs.get(tabId).catch(function () { return null; });
+      if (!ownedContextDocument(current, handler.origin)) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'steam-store-tab-changed' });
+      }
+      return contract.decode(text, request.args);
+    } catch (_err) {
+      if (exceeded) { return _typedError('RECIPE_RESPONSE_TOO_LARGE', { reason: 'steam-reviews-response-limit' }); }
+      return controller.signal.aborted ? _typedError('RECIPE_TIMEOUT', { reason: 'steam-reviews-timeout' })
+        : _typedError('RECIPE_NETWORK_ERROR', { reason: 'steam-reviews-request-failed' });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function executeBoundPageRead(request, tabId) {
@@ -5745,6 +7621,9 @@
         tabOrigin: tabOrigin
       });
     }
+    if (request.namespace === 'steam' && request.action === 'get_app_reviews') {
+      return executeSteamReviews(c, request, tab, tabId);
+    }
     if (!c || !c.scripting || typeof c.scripting.executeScript !== 'function') {
       return _typedError('RECIPE_DOM_FALLBACK_PENDING', {
         reason: 'page-read-execute-script-unavailable',
@@ -5752,12 +7631,48 @@
       });
     }
 
+    var boundRead = global.FsbCapabilityBoundRead;
+    if (boundRead && boundRead.handlerFor(request.namespace + '.' + request.action)) {
+      return boundRead.execute(c, request, tabId, executeBoundSpec);
+    }
+    if (['aws', 'ebay', 'facebook', 'fiverr', 'homedepot'].includes(request.namespace)
+        || (request.namespace === 'gemini' && request.action === 'get_current_user')) {
+      return executeSelectedPageRead(c, request, tab, tabId);
+    }
+    if (request.namespace === 'stackoverflow') { return executeStackExchangeSearch(c, request, tabId); }
+
+    var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'netlify', 'temporal', 'terraform'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
+    var pageReader = capabilityPageReadInPage;
+    if (request.namespace === 'dockerhub') { pageReader = capabilityDockerhubReadInPage; }
+    if (request.namespace === 'gemini') {
+      request = Object.assign({}, request, { tabUrl: ownedContextDocument(tab, tabOrigin) });
+    }
+    if (['bitbucket', 'netlify', 'terraform'].includes(request.namespace)) { pageReader = capabilityFetchInPage; }
+    if (request.namespace === 'airtable') {
+      request = Object.assign({}, request, { tabUrl: ownedContextDocument(tab, tabOrigin) });
+      pageReader = capabilityFetchInPage;
+    }
+    if (request.namespace === 'temporal' || request.namespace === 'figma') {
+      var selectedTab = new URL(tab.url);
+      var tabUrl = tabOrigin + selectedTab.pathname;
+      if (request.namespace === 'figma') {
+        var accountUrl = new URL(tabUrl);
+        for (var selector of selectedTab.searchParams.getAll('fuid')) { accountUrl.searchParams.append('fuid', selector); }
+        tabUrl = accountUrl.href;
+        pageReader = capabilityFigmaReadInPage;
+      }
+      request = Object.assign({}, request, { tabUrl: tabUrl });
+    }
+    return executePageReadScript(c, request, tabId, world, pageReader);
+  }
+
+  async function executePageReadScript(c, request, tabId, world, pageReader) {
     var results;
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
-        world: 'MAIN',
-        func: capabilityPageReadInPage,
+        world: world,
+        func: pageReader,
         args: [request]
       });
     } catch (execErr) {
@@ -5824,6 +7739,7 @@
     capabilityFetchInPage: capabilityFetchInPage,
     capabilityPageReadInPage: capabilityPageReadInPage,
     executeBoundSpec: executeBoundSpec,
+    resolveRecipeContext: resolveRecipeContext,
     executeBoundPageRead: executeBoundPageRead,
     classifyOnWake: classifyOnWake
   };

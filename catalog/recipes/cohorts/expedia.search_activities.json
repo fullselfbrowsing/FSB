@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "expedia.search_activities",
+  "origin": "https://www.expedia.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "destination": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Destination name"
+      },
+      "region_id": {
+        "type": "string",
+        "description": "Gaia region ID for the destination"
+      },
+      "start_date": {
+        "type": "string",
+        "description": "Start date in YYYY-MM-DD format"
+      },
+      "end_date": {
+        "type": "string",
+        "description": "End date in YYYY-MM-DD format"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "destination"
+    ]
+  },
+  "pageRead": {
+    "namespace": "expedia",
+    "action": "search_activities"
+  }
+}

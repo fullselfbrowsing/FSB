@@ -15,7 +15,8 @@ import java.util.Locale
 class LanguagesTest {
     /** Each language's own `values` folder. Android's names for Indonesian and Hebrew are the old ones. */
     private val folders = mapOf(
-        "en" to "values", "es" to "values-es", "de" to "values-de", "fr" to "values-fr", "pt-BR" to "values-pt-rBR",
+        "en" to "values", "es" to "values-es", "de" to "values-de", "fr" to "values-fr", "nb" to "values-nb",
+        "pt-BR" to "values-pt-rBR",
         "id" to "values-in", "vi" to "values-vi", "ru" to "values-ru", "he" to "values-iw", "ar" to "values-ar",
         "ja" to "values-ja", "ko" to "values-ko", "zh-CN" to "values-zh-rCN", "zh-TW" to "values-zh-rTW",
     )
@@ -25,7 +26,7 @@ class LanguagesTest {
 
     /** The plural forms each language counts with (CLDR 47). */
     private val quantities = mapOf(
-        "en" to "one other", "es" to "one many other", "de" to "one other", "fr" to "one many other", "pt-BR" to "one many other",
+        "en" to "one other", "es" to "one many other", "de" to "one other", "fr" to "one many other", "nb" to "one other", "pt-BR" to "one many other",
         "id" to "other", "vi" to "other", "ru" to "one few many other", "he" to "one two other",
         "ar" to "zero one two few many other", "ja" to "other", "ko" to "other", "zh-CN" to "other", "zh-TW" to "other",
     ).mapValues { it.value.split(" ").toSet() }
@@ -110,7 +111,7 @@ class LanguagesTest {
     @Test fun `a tag from the system is one of the app's languages, or the phone's own`() {
         for (language in Languages.all) assertEquals(language.tag, Languages.of(language.tag))
         val said = mapOf(
-            "es-MX" to "es", "en-GB" to "en", "de-AT" to "de", "fr-CA" to "fr", "pt" to "pt-BR", "pt-PT" to "pt-BR",
+            "es-MX" to "es", "en-GB" to "en", "de-AT" to "de", "fr-CA" to "fr", "nb-NO" to "nb", "no" to "nb", "nn-NO" to "nb", "pt" to "pt-BR", "pt-PT" to "pt-BR",
             "in" to "id", "iw" to "he", "iw-IL" to "he", "ar-EG" to "ar", "ja-JP" to "ja", "ko-KR" to "ko",
             "zh" to "zh-CN", "zh-Hans-SG" to "zh-CN", "zh-Hans-HK" to "zh-CN", "zh-HK" to "zh-TW", "zh-Hant-HK" to "zh-TW",
             "it" to "", "nl-NL" to "", "" to "",
@@ -155,6 +156,31 @@ class LanguagesTest {
             for (status in listOf("Bound", "Paused", "Reconnecting", "Away", "Disconnected", "Not paired", "FSB off", "Stopped"))
                 assertNotEquals(status, ShellCopy.status(status))
             for (theme in listOf("System", "Dark", "Light")) assertNotEquals(theme, ShellCopy.theme(theme))
+        }
+    }
+
+    /** Quick task 261228-03e: a recording made while every capability was approved says so, and still has its words. */
+    @Test fun `a capability has the same words in an old recording and a new one`() {
+        inLanguage("ko") {
+            val said = PlaybackCopy.did("Invoked app capability")
+            assertNotEquals("Invoked app capability", said)
+            assertEquals(said, PlaybackCopy.did("Invoked approved app capability"))
+        }
+    }
+
+    /** Quick task 261228-03e: what it lets through and what it leaves blocked is said in the words the owner taps. */
+    @Test fun `Bypass permissions names each app setting, each tab and itself as the screen does`() {
+        for ((tag, file) in files) {
+            fun names(sentence: String, vararg shown: String) {
+                for (name in shown) {
+                    val said = file.text.getValue(name)
+                    assertTrue("$tag $sentence: $said", file.text.getValue(sentence).contains(said))
+                }
+            }
+            names("settings_bypass_note", "safeguard_off")
+            names("settings_bypass_hint", "safeguard_off", "safeguard_ask", "safeguard_auto", "shell_tab_safeguard")
+            names("safeguard_bypass", "settings_bypass", "shell_tab_settings", "safeguard_off", "safeguard_ask", "safeguard_auto")
+            names("safeguard_system_asks", "safeguard_auto")
         }
     }
 

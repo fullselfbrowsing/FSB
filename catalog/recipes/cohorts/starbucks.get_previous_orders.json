@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.get_previous_orders",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/apiproxy/v1/orchestra/get-previous-orders",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "store_number": {
+        "type": "string",
+        "description": "Starbucks store number"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of orders to return",
+        "default": 10
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "orchestra": {
+      "operationId": "get-previous-orders",
+      "variables": {
+        "storeNumber": "{{store_number?}}",
+        "locale": "en-US",
+        "limit": "{{limit}}"
+      }
+    }
+  },
+  "responseDecoder": "starbucks-orchestra",
+  "emptyAsMissing": [
+    "store_number"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "tripadvisor.get_restaurant_awards",
+  "origin": "https://www.tripadvisor.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "location_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "TripAdvisor location ID"
+      }
+    },
+    "required": [
+      "location_id"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "tripadvisor",
+    "action": "get_restaurant_awards"
+  }
+}

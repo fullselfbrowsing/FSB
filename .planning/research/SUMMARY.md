@@ -1,92 +1,32 @@
-# Project Research Summary
+# Verified App APIs research summary
 
-**Project:** FSB (Full Self-Browsing)
-**Milestone:** v1.3.0 Extension multilingual UI
-**Domain:** Brownfield MV3 `chrome.i18n` plus a runtime locale override
-**Researched:** 2026-10-11
-**Confidence:** HIGH
+**Milestone** v1.4.0
 
-## Executive Summary
+**Audit date** 2026-12-01
 
-The extension is English-only. The showcase already ships `en`, `es`, `de`, `ja`, `ko`, `zh-CN`, and `zh-TW`. This milestone reuses that list and does not reuse the Angular toolchain. The extension is a classic-script Manifest V3 package: `chrome.i18n` message catalogs are the source of truth, and a small `globalThis` helper applies an explicit `chrome.storage.local` override because `chrome.i18n.getMessage` cannot switch locale at runtime.
+**Planning baseline** `origin/main` at `1a9abc52d`
 
-No new dependency is required. The CI gate follows the showcase verifier style: same keys, non-empty messages, identical placeholders, and no copied English prose unless the English source hash is on an allowlist. Brand rules stay in `DO-NOT-TRANSLATE.md`.
+## Findings relevant to the roadmap
 
-The work is large because the copy is inline. Options alone is 9,330 lines, the side panel script is 7,022, and the page overlay is 3,580. The safe order is plumbing and the gate first, then one surface at a time with all six translations in the same change, then a leftover-prose audit, then the language control.
+- The audit covered 129 services. Offline trace compilation produced 675 schema-valid candidates from 1,166 call-making reads. Those counts describe the December 1 snapshot. Phase 72 refreshes and pins the eligible baseline before any migration.
+- The public smoke recorded 41 successes in 61 cases using Node with real handlers and a simulated fetch context. The hotfix also exercised the real fetch primitive against public Hacker News and Wikipedia endpoints in Node. Browser execution, CORS, and account-backed behavior need their own evidence.
+- The original smoke mirrored an earlier response-size limit and collapsed multiple failure modes. The Chrome harness should call the same production path as MCP and record enough context to distinguish authentication, vendor conditions, routing, and parsing failures.
+- Handler presence and compilation can both preserve mistakes. The audit found advertised reads that never call an endpoint, unverified endpoints with incorrect provenance, and login pages reported as empty successes. Search and readiness need one source of truth with policy precedence.
+- The repository already has a versioned schema, bundled interpreter, fetch primitive, capability router, and code-path guard. Extend those components while keeping the existing recipe versions and handler rollback available.
+- The current base includes the revised search snapshot loader from the v0.9.99 release. Test readiness labels against that implementation and regenerate or invalidate stale snapshots when the index shape changes.
 
-v0.9.91 is paused with human UAT still pending. It was archived and was not marked shipped. This milestone does not change the MCP wire.
+## Phase 72 handoff
 
-## Key Findings
+The A–K hotfix is available on the local branch `LakshmanTurlapati/fsb-api-hotfix-batch` at `b3785ba99`. Its quick-task summary is `.planning/quick/261201-jq6-fsb-api-hotfix-batch-items-a-k-from-cont/261201-jq6-SUMMARY.md` on that branch.
 
-### Recommended stack
+Review the commits separately from the milestone planning changes. On the hotfix branch, Stack Overflow's opt-in redirect follows the chain before validating the response origin. Enforce the restriction before redirected requests are sent or keep the operation unavailable. Confirm the hotfix in the installed extension. Use public reads to pin the baseline and authorized sessions for account-backed checks.
 
-`chrome.i18n` messages in `extension/_locales/`, a classic-script resolver at `extension/utils/ui-locale.js`, and a zero-dependency Node verifier. Public codes keep the hyphen (`zh-CN`). Chrome folders use the underscore (`zh_CN`). Storage key is `fsbUiLocale`, not the website cookie.
+## Independent Phase 75 audit repairs
 
-**Core technologies:**
-- `chrome.i18n` messages — catalogs and browser-locale manifest strings
-- `ui-locale.js` — alias map, override, English fallback, DOM applicator
-- Node verifier — the permanent gate
+- Word and PowerPoint's recent and shared-file reads report `RECIPE_ENDPOINT_RETIRED` before executing any request. Fixtures confirm search readiness cannot advertise those operations as directly invocable. [Recent files](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/api/drive_recent?view=odsp-graph-online) · [Shared files](https://learn.microsoft.com/en-us/graph/api/drive-sharedwithme?view=graph-rest-1.0)
+- The retired Cloudflare firewall rules list has the same typed outcome. The existing ruleset capabilities remain available. [Cloudflare firewall rules upgrade](https://developers.cloudflare.com/waf/reference/legacy/firewall-rules-upgrade/)
+- New Relic's current-user, organization, and account queries now declare the operation names the request selects. The handler suite checks the outgoing documents. Live New Relic verification remains pending.
 
-### Expected features
+## Source material
 
-**Must have:**
-- Seven locales, browser language by default, stored override on top
-- English fallback instead of blank UI
-- Manifest name and description, side panel, popup, options, onboarding, unlock, microphone permission, and FSB-authored overlay labels
-- CI gate for missing keys, empty messages, placeholder drift, and copied English
-- Language control using native autonyms
-
-**Should have:**
-- Transcreation pass on the shortest labels and the manifest description
-- Toolbar tooltip via `chrome.action.setTitle` following the override
-
-**Explicitly out:**
-- Showcase re-translation, page DOM, prompts, model output, secrets, logs, site maps
-- MCP names, methods, error codes, storage keys, message types, and tool descriptions
-- The website cookie, extra locales, RTL, and new context menus or notifications
-
-### Architecture
-
-Manifest fields use `__MSG_`. Everything the user sees inside the extension uses `t()` so the override works. The helper loads through `importScripts` immediately after `install-identity.js`, and through a script tag on extension pages. Content overlay chrome uses the same helper. Payload text passed into the overlay does not.
-
-### Watch out for
-
-- `__MSG_` will not follow the picker.
-- `zh-CN` as a folder name will silently fail.
-- A missing key becomes an empty string if it goes through raw `getMessage`.
-- Adding English keys before the six translations makes the gate red, or trains people to skip it.
-- Source-pin tests will fail when UI literals move. Update them in the same commit.
-- Do not translate protocol strings while extracting UI strings.
-- Do not clear or ship the paused v0.9.91 phase directories.
-
-## Implications for Roadmap
-
-Continue numbering at Phase 66.
-
-1. **Phase 66 — Locale plumbing and CI gate.** Resolver, seed catalogs, manifest `default_locale`, alias map, English fallback, structural and prose gates proven on fixtures. No surface extraction.
-2. **Phase 67 — Manifest, side panel, and popup.** Those keys ship in all seven catalogs together.
-3. **Phase 68 — Options and control panel.** Largest surface, same rule.
-4. **Phase 69 — Onboarding, unlock, microphone permission, overlay chrome.** Payload text stays raw.
-5. **Phase 70 — Coverage audit.** In-scope files no longer contain leftover package-owned English prose.
-6. **Phase 71 — Language control.** Native autonyms, persistence, live switch across the surfaces above.
-
-Phases 67 through 71 depend on 66. They are sequential because they share the English catalog. Translation agents, if used, start only after a phase freezes its keys, and each agent may touch only one locale file.
-
-## Confidence
-
-| Area | Confidence | Notes |
-|------|------------|-------|
-| Stack | HIGH | Confirmed against `manifest.json`, Chrome's i18n contract, and the showcase registry |
-| Features | HIGH | Surfaces confirmed by file reads and line counts on 2026-10-11 |
-| Architecture | HIGH | `importScripts` order and classic script tags confirmed in source |
-| Pitfalls | HIGH | Missing-key behavior is Chrome-documented. The gate-order pitfall already happened on the showcase |
-
-Research was written in this session from the repository and Chrome's i18n contract. The host could not spawn the four `gsd-project-researcher` subagents, so the four research files and this summary were produced inline.
-
-## Sources
-
-- `extension/manifest.json`, `extension/background.js`, `extension/ui/sidepanel.html`, `extension/ui/popup.html`, `extension/content/visual-feedback.js`
-- `showcase/angular/src/app/core/i18n/locale-constants.ts`
-- `showcase/server/src/middleware/accept-language.js`
-- `showcase/angular/src/locale/DO-NOT-TRANSLATE.md`
-- [chrome.i18n](https://developer.chrome.com/docs/extensions/reference/api/i18n)
+The workspace audit is under `.context/api-audit/`. Start with `MILESTONE-BRIEF-v2.md`, `REPORT.md` for the P0 list, and `REPORT-APPS.md` for the per-app smoke input candidates. The supporting research includes `research/PROPOSAL.md`, `PUBLIC-SMOKE.md`, `SPEC-CONFORMANCE.md`, and the draft schema and compiler output. Those are local research inputs. The tracked roadmap and requirements contain the scope and verification gates.

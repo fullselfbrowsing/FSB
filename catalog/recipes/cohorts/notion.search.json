@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "notion.search",
+  "origin": "https://app.notion.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "notion",
+    "action": "search"
+  }
+}

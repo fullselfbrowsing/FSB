@@ -231,11 +231,14 @@
     return encodeURIComponent(String(value));
   }
 
-  function readHandler(slug, contextKind, pathBuilder, kind) {
+  function readHandler(slug, contextKind, endpoint, kind) {
     return {
       tier: 'T1a',
       origin: MONGODB_ORIGIN,
       sideEffectClass: 'read',
+      sessionContext: contextKind === 'org' ? 'mongodb-organization' : 'mongodb-project',
+      recipeEndpoint: endpoint,
+      responseKind: kind,
       params: slug === 'mongodb.get_cluster' ? CLUSTER_PARAMS : EMPTY_PARAMS,
       async handle(args, ctx) {
         var context = await readParams(ctx, slug);
@@ -244,7 +247,10 @@
           var missing = needsContext(contextKind, context.params, slug);
           if (missing) { return missing; }
         }
-        var res = await ctx.executeBoundSpec(buildGetSpec(pathBuilder(args || {}, context.params)), ctx.tabId);
+        var id = contextKind === 'org' ? context.params.orgId : context.params.groupId;
+        var path = endpoint.replace('{{context_id}}', encodeSegment(id))
+          .replace('{{cluster_name}}', function() { return encodeSegment((args || {}).cluster_name); });
+        var res = await ctx.executeBoundSpec(buildGetSpec(path), ctx.tabId);
         return guardPayload(res, slug, kind);
       }
     };
@@ -283,52 +289,22 @@
     'mongodb.create_database_user': guarded('mongodb.create_database_user', 'write', CREATE_DATABASE_USER_PARAMS, 'unverified-mongodb-create-database-user-mutation'),
     'mongodb.delete_database_user': guarded('mongodb.delete_database_user', 'destructive', DELETE_DATABASE_USER_PARAMS, 'unverified-mongodb-delete-database-user-mutation'),
     'mongodb.delete_ip_access_entry': guarded('mongodb.delete_ip_access_entry', 'destructive', DELETE_IP_ACCESS_PARAMS, 'unverified-mongodb-delete-ip-access-entry-mutation'),
-    'mongodb.get_billing_plan': readHandler('mongodb.get_billing_plan', 'org', function(a, p) {
-      return '/billing/plan/' + encodeSegment(p.orgId);
-    }, 'object'),
-    'mongodb.get_cluster': readHandler('mongodb.get_cluster', 'group', function(a, p) {
-      return '/nds/clusters/' + encodeSegment(p.groupId) + '/' + encodeSegment(a.cluster_name);
-    }, 'object'),
+    'mongodb.get_billing_plan': readHandler('mongodb.get_billing_plan', 'org', '/billing/plan/{{context_id}}', 'object'),
+    'mongodb.get_cluster': readHandler('mongodb.get_cluster', 'group', '/nds/clusters/{{context_id}}/{{cluster_name}}', 'object'),
     'mongodb.get_current_user': currentUserHandler(),
-    'mongodb.get_deployment_status': readHandler('mongodb.get_deployment_status', 'group', function(a, p) {
-      return '/automation/deploymentStatus/' + encodeSegment(p.groupId);
-    }, 'object'),
-    'mongodb.get_organization': readHandler('mongodb.get_organization', 'org', function(a, p) {
-      return '/orgs/' + encodeSegment(p.orgId);
-    }, 'object'),
-    'mongodb.get_project': readHandler('mongodb.get_project', 'group', function(a, p) {
-      return '/nds/' + encodeSegment(p.groupId);
-    }, 'object'),
-    'mongodb.get_user_security': readHandler('mongodb.get_user_security', 'group', function(a, p) {
-      return '/nds/' + encodeSegment(p.groupId) + '/userSecurity';
-    }, 'object'),
-    'mongodb.list_alert_configs': readHandler('mongodb.list_alert_configs', 'group', function(a, p) {
-      return '/activity/alertConfigs/' + encodeSegment(p.groupId);
-    }, 'array'),
-    'mongodb.list_alerts': readHandler('mongodb.list_alerts', 'group', function(a, p) {
-      return '/user/shared/alerts/project/' + encodeSegment(p.groupId);
-    }, 'array'),
-    'mongodb.list_clusters': readHandler('mongodb.list_clusters', 'group', function(a, p) {
-      return '/nds/clusters/' + encodeSegment(p.groupId);
-    }, 'array'),
-    'mongodb.list_database_users': readHandler('mongodb.list_database_users', 'group', function(a, p) {
-      return '/nds/' + encodeSegment(p.groupId) + '/users';
-    }, 'array'),
-    'mongodb.list_ip_access_list': readHandler('mongodb.list_ip_access_list', 'group', function(a, p) {
-      return '/nds/' + encodeSegment(p.groupId) + '/ipWhitelist';
-    }, 'array'),
-    'mongodb.list_network_peering': readHandler('mongodb.list_network_peering', 'group', function(a, p) {
-      return '/nds/' + encodeSegment(p.groupId) + '/peers';
-    }, 'array'),
-    'mongodb.list_organization_members': readHandler('mongodb.list_organization_members', 'org', function(a, p) {
-      return '/orgs/' + encodeSegment(p.orgId) + '/users';
-    }, 'array'),
-    'mongodb.list_organization_projects': readHandler('mongodb.list_organization_projects', 'org', function(a, p) {
-      return '/orgs/' + encodeSegment(p.orgId) + '/groups';
-    }, 'array'),
-    'mongodb.list_organization_teams': readHandler('mongodb.list_organization_teams', 'org', function(a, p) {
-      return '/orgs/' + encodeSegment(p.orgId) + '/teams';
-    }, 'array')
+    'mongodb.get_deployment_status': readHandler('mongodb.get_deployment_status', 'group', '/automation/deploymentStatus/{{context_id}}', 'object'),
+    'mongodb.get_organization': readHandler('mongodb.get_organization', 'org', '/orgs/{{context_id}}', 'object'),
+    'mongodb.get_project': readHandler('mongodb.get_project', 'group', '/nds/{{context_id}}', 'object'),
+    'mongodb.get_user_security': readHandler('mongodb.get_user_security', 'group', '/nds/{{context_id}}/userSecurity', 'object'),
+    'mongodb.list_alert_configs': readHandler('mongodb.list_alert_configs', 'group', '/activity/alertConfigs/{{context_id}}', 'array'),
+    'mongodb.list_alerts': readHandler('mongodb.list_alerts', 'group', '/user/shared/alerts/project/{{context_id}}', 'array'),
+    'mongodb.list_clusters': readHandler('mongodb.list_clusters', 'group', '/nds/clusters/{{context_id}}', 'array'),
+    'mongodb.list_database_users': readHandler('mongodb.list_database_users', 'group', '/nds/{{context_id}}/users', 'array'),
+    'mongodb.list_ip_access_list': readHandler('mongodb.list_ip_access_list', 'group', '/nds/{{context_id}}/ipWhitelist', 'array'),
+    'mongodb.list_network_peering': readHandler('mongodb.list_network_peering', 'group', '/nds/{{context_id}}/peers', 'array'),
+    'mongodb.list_organization_members': readHandler('mongodb.list_organization_members', 'org', '/orgs/{{context_id}}/users', 'array'),
+    'mongodb.list_organization_projects': readHandler('mongodb.list_organization_projects', 'org', '/orgs/{{context_id}}/groups', 'array'),
+    'mongodb.list_organization_teams': readHandler('mongodb.list_organization_teams', 'org', '/orgs/{{context_id}}/teams', 'array')
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
@@ -352,6 +328,18 @@
   }
 
   global.FsbHandlerMongodb = handlers;
+  global.FsbMongodbContext = Object.freeze({
+    fromResult: function(result, kind) {
+      var params = paramsFromBootstrap(result);
+      return kind === 'mongodb-organization' ? params.orgId : params.groupId;
+    },
+    currentUser: function(result) {
+      var user = paramsFromBootstrap(result).appUser;
+      if (!user || typeof user !== 'object' || Array.isArray(user)) { return null; }
+      var profile = normalizeUser(user);
+      return Object.values(profile).every(function(value) { return typeof value === 'string'; }) ? { user: profile } : null;
+    }
+  });
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = handlers;
   }

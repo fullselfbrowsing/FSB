@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.get_bucket",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "bucket_name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "bucket_name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "get_bucket"
+  }
+}

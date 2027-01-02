@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "homedepot.get_cart",
+  "origin": "https://www.homedepot.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "homedepot",
+    "action": "get_cart"
+  }
+}

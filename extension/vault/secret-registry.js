@@ -1211,7 +1211,9 @@
 
     // Runs secretFieldsInPage in the tab's top frame: the document
     // documentId names when given, so values meant for one page never
-    // reach the next one the tab loads.
+    // reach the next one the tab loads. Rejects when the page did not run it:
+    // Safari answers that call with the reason beside an empty result, where
+    // Chrome rejects it.
     function inTopFrame(scriptingApi, tabId, args, documentId) {
       const target = documentId ? { tabId, documentIds: [documentId] } : { tabId, frameIds: [0] };
       return scriptingApi.executeScript({
@@ -1219,7 +1221,19 @@
         world: 'ISOLATED',
         func: secretFieldsInPage,
         args,
-      }).then((results) => (Array.isArray(results) && results[0] ? results[0].result : null));
+      }).then((results) => {
+        const first = Array.isArray(results) ? results[0] : null;
+        if (first && typeof first.error === 'string' && first.error) throw new Error(first.error);
+        return first ? first.result : null;
+      });
+    }
+
+    // How many fields a mask pass or its check counted. The page call always
+    // answers with a number, so anything else means that it did not finish,
+    // and the page may show a value.
+    function countOf(answer) {
+      if (typeof answer !== 'number') throw new Error('The page did not answer the script that hides the values');
+      return answer;
     }
 
     /**
@@ -1242,7 +1256,7 @@
         token = 'fsb-secret-mask-' + now().toString(36) + '-' + maskCount;
       }
       try {
-        await inTopFrame(api, tabId, ['mask', token, plan.values, null, plan.origin], plan.documentId);
+        countOf(await inTopFrame(api, tabId, ['mask', token, plan.values, null, plan.origin], plan.documentId));
       } catch (error) {
         if (isRestrictedPageError(error)) return null;
         throw error;
@@ -1264,7 +1278,7 @@
       const api = scripting(scriptingApi);
       if (!api) throw new Error('FSB could not reach the page to check the values it filled');
       try {
-        return Number(await inTopFrame(api, tabId, ['verify', token, plan.values, null, plan.origin], plan.documentId)) || 0;
+        return countOf(await inTopFrame(api, tabId, ['verify', token, plan.values, null, plan.origin], plan.documentId));
       } catch (error) {
         if (isRestrictedPageError(error)) return 0;
         throw error;

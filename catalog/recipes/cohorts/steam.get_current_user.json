@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "steam.get_current_user",
+  "origin": "https://store.steampowered.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "steam",
+    "action": "get_current_user"
+  }
+}

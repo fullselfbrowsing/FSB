@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.list_subscription_locations",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subscription_id": {
+        "type": "string",
+        "description": "Subscription ID (GUID)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "subscription_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "list_subscription_locations"
+  }
+}

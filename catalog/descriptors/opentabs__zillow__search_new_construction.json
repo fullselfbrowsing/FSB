@@ -6,7 +6,7 @@
     "search new construction in zillow",
     "find new construction homes in zillow"
   ],
-  "description": "Search for new construction properties on Zillow. Requires either a region_id (from search_locations) or map_bounds. Filters to new construction homes including those coming soon.",
+  "description": "Search for new construction homes for sale on Zillow. Homes that are coming soon are not included. Requires map_bounds, or a region_id that you already know.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

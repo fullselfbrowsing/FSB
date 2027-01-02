@@ -39,6 +39,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
@@ -1491,7 +1492,7 @@ test('Safari bridge: the accept rides on the next action only, and Enter never r
 });
 
 // The guard and its installer, cut from background.js.
-const BACKGROUND = read('extension/background.js');
+const BACKGROUND = readWorkerSource();
 const GUARD_SOURCE = (() => {
   const start = BACKGROUND.indexOf('// Tabs whose current document holds the dialog guard.');
   const end = BACKGROUND.indexOf('\n// Domain keyword map: ordered array', start);

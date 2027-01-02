@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.list_questions",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/post/filter",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "companyTags": {
+        "type": "string",
+        "description": "Company key in uppercase"
+      },
+      "type": {
+        "type": "string",
+        "enum": [
+          "ALGORITHM",
+          "SD",
+          "ML_SD",
+          "BLOG"
+        ],
+        "description": "Question type"
+      },
+      "algorithmTags": {
+        "type": "string",
+        "description": "Algorithm/topic tag"
+      },
+      "stages": {
+        "type": "string",
+        "enum": [
+          "SCREENING",
+          "OA",
+          "ONSITE",
+          "PHONE"
+        ],
+        "description": "Interview stage"
+      },
+      "difficulty": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3,
+        "description": "Difficulty level"
+      },
+      "selectedCollectionKey": {
+        "type": "string",
+        "description": "Curated collection key"
+      },
+      "sortBy": {
+        "type": "string",
+        "enum": [
+          "isLocked",
+          "frequency",
+          "difficulty",
+          "createdDate"
+        ],
+        "description": "Sort field"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number",
+        "default": 1
+      },
+      "perPage": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page",
+        "default": 10
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page": "{{page}}",
+      "perPage": "{{perPage}}",
+      "companyTags": "{{companyTags?}}",
+      "type": "{{type?}}",
+      "algorithmTags": "{{algorithmTags?}}",
+      "stages": "{{stages?}}",
+      "difficulty": "{{difficulty?}}",
+      "selectedCollectionKey": "{{selectedCollectionKey?}}",
+      "sortBy": "{{sortBy?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  },
+  "emptyAsMissing": [
+    "companyTags",
+    "algorithmTags",
+    "selectedCollectionKey"
+  ]
+}

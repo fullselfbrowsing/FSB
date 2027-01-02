@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "todoist.list_labels",
+  "origin": "https://app.todoist.com",
+  "endpoint": "/api/v1/labels",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "todoist"
+  }
+}

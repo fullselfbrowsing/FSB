@@ -67,12 +67,37 @@ const LAYER_LABELS = {
   vault: 'FSB vault',
   vaultFill: 'FSB vault fill refused',
   browserChoice: 'Browser choice',
+  tabUnavailable: 'Tab unavailable',
+  fileAccess: 'File access',
+  toolFailure: 'Tool failure',
 } as const;
 
 // Phase 66.1: the extension writes every SETTING_ sentence, Allowed clause and
 // recovery hint; this is the one Next action used when a result carries none.
 const SETTING_NEXT_ACTION_FALLBACK =
   'Call settings with only a key to see its type and allowed values, or with no arguments to list every setting.';
+
+const CAPABILITY_ERROR_GUIDANCE = new Map<string, readonly [string, string]>([
+  ['RECIPE_BAD_INPUT', ['The app rejected the capability inputs.', 'Check the parameter schema and supplied values.']],
+  ['RECIPE_LOGGED_OUT', ['This capability requires a signed-in tab.', 'Sign in on the target tab before repeating the read.']],
+  ['RECIPE_FORBIDDEN', ['The app refused access to this resource.', 'Check the active account and its access to the resource.']],
+  ['RECIPE_HTTP_NOT_FOUND', ['The requested resource was not found.', 'Verify the resource identifier and the selected tab.']],
+  ['RECIPE_ENDPOINT_RETIRED', ['The app says this endpoint has been retired.', 'Choose a different capability or use the app page.']],
+  ['RECIPE_RATE_LIMITED', ['The app is limiting requests.', 'Wait before sending another request. Follow the retry delay if one is provided.']],
+  ['RECIPE_TIMEOUT', ['The request exceeded its deadline.', 'Wait before repeating a read. Check the app state before repeating a write.']],
+  ['RECIPE_NETWORK_ERROR', ['The request did not return a usable network result.', 'Check the connection before repeating a read. Check the app state before repeating a write.']],
+  ['RECIPE_HTTP_5XX', ['The app returned a server error.', 'Wait before repeating a read. Check the app state before repeating a write.']],
+  ['RECIPE_HTTP_4XX', ['The app rejected the request.', 'Check the current tab and the capability inputs.']],
+  ['RECIPE_RESPONSE_TOO_LARGE', ['The response exceeded the capability size limit.', 'Use a narrower request or retrieve a smaller page.']],
+  ['RECIPE_RESPONSE_SHAPE_INVALID', ['The app returned an unexpected response structure.', 'Try another verified capability or check the app page.']],
+]);
+
+// RECIPE_LOGGED_OUT with the reason 'redirected'. An app redirects a signed-out tab to its sign-in page, but
+// also a request for something that was renamed or moved, and the browser does not say where a redirect leads.
+const REDIRECTED_READ_GUIDANCE: readonly [string, string] = [
+  'The app answered with a redirect. The tab may be signed out, or the resource may have been renamed or moved.',
+  'Read the page. If it asks for a sign-in, that comes first. If not, open the resource there and use its current name or ID.',
+];
 
 // The Next action for a RECIPE_* refusal that carries no hint of its own:
 // whatever a capability, or the Sheets tools that share these codes, cannot
@@ -163,9 +188,24 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   // The page's security policy refused to compile execute_js code, and FSB
   // could not run it another way (Safari, or a tab the agent does not own).
   'EXECUTE_JS_BLOCKED_BY_CSP',
+  // The other ways execute_js fails, whose text is the script's own or the
+  // browser's, and a field that kept its old value. The extension sends the
+  // next step with each.
+  'EXECUTE_JS_SCRIPT_ERROR',
+  'EXECUTE_JS_PAGE_UNAVAILABLE',
+  'EXECUTE_JS_NO_RESULT',
+  'TEXT_NOT_ENTERED',
+  // A disabled control, named by the text the page gave it.
+  'TARGET_DISABLED',
   // A paired phone is one of the browsers. A tool that means nothing on a
   // phone is refused for a call routed to one, and nothing is sent.
   'TOOL_NOT_ON_PHONE',
+  // Failures whose text is the browser's own, which could read as anything:
+  // a tab or window that is gone, a file the browser would not take from
+  // FSB, and any other error a tool met.
+  'tab_unavailable',
+  'upload_not_allowed',
+  'tool_failed',
 ]);
 
 type LayerLabel = typeof LAYER_LABELS[keyof typeof LAYER_LABELS];
@@ -468,6 +508,34 @@ function buildLayeredDetail(
         why: errorMsg || 'The tab could not move through its history.',
         nextAction: specificRecoveryHint(fsbResult) || 'Use navigate with the URL of the page you want.',
       };
+    case 'tab_unavailable':
+      // A phone sends this code too, with its own reason and next step.
+      return {
+        detected: LAYER_LABELS.tabUnavailable,
+        why: errorMsg || 'The tab or its window is gone, or the browser has no window open.',
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Call list_tabs to see the tabs you have, or open_tab to open a new one. If the browser has no window open, ask the user to open one first.',
+      };
+    case 'upload_not_allowed':
+      // The browser hands a local file to a page for an extension only while
+      // "Allow access to file URLs" is on for it, which the user decides.
+      return {
+        detected: LAYER_LABELS.fileAccess,
+        why: errorMsg || 'The browser refused to set the file on the input: its "Allow access to file URLs" setting is off for FSB.',
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Ask the user to open the browser\'s extensions page (chrome://extensions), choose Details under FSB, and turn on "Allow access to file URLs". Then call upload_file again; it cannot work before that.',
+      };
+    case 'tool_failed': {
+      // An error the tool met and FSB has no name for. The agent reads that
+      // the tool failed and what the browser said, whichever way it was sent.
+      const said = errorMsg.startsWith(`${tool} failed`) ? errorMsg : `${tool} failed: ${errorMsg}`;
+      return {
+        detected: LAYER_LABELS.toolFailure,
+        why: errorMsg ? said : `${tool} failed, and the browser gave no reason.`,
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Retry once. If it fails the same way, tell the user what the error says; do not retry in a loop.',
+      };
+    }
     case 'active_tab_close_rejected':
       return {
         detected: LAYER_LABELS.activeTabGuard,
@@ -880,11 +948,30 @@ export function mapFSBError(
     return { isError: true, content: [{ type: 'text', text: JSON.stringify(fsbResult) }] };
   }
 
-  const errorMsg = String(fsbResult?.error ?? '');
+  // On one line: the text may be a page's own, and a line break in it could
+  // start a "Next action" that FSB did not write.
+  const errorMsg = String(fsbResult?.error ?? '').replace(/[\r\n\u2028\u2029]+/g, ' ');
   const errorKey = resolveErrorKey(fsbResult, errorMsg);
   // A phone that is away gets words of its own, never the browser's: it has no extension to open or to check.
   const phoneText = errorKey === 'BROWSER_NOT_CONNECTED' ? phoneNotConnectedText(fsbResult) : null;
   if (phoneText !== null) return { isError: true, content: [{ type: 'text', text: phoneText }] };
+  const capabilityGuidance = errorKey === 'RECIPE_LOGGED_OUT' && fsbResult?.reason === 'redirected'
+    ? REDIRECTED_READ_GUIDANCE
+    : CAPABILITY_ERROR_GUIDANCE.get(errorKey);
+  if (capabilityGuidance) {
+    const [why, nextAction] = capabilityGuidance;
+    const diagnostic: { errorCode: string; status?: number; retryAfterMs?: number } = { errorCode: errorKey };
+    const { status, retryAfterMs } = fsbResult || {};
+    if (typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599) {
+      diagnostic.status = status;
+    }
+    if (typeof retryAfterMs === 'number' && Number.isSafeInteger(retryAfterMs) && retryAfterMs >= 0) {
+      diagnostic.retryAfterMs = retryAfterMs;
+    }
+    return { isError: true, content: [{ type: 'text', text: [
+      'Detected: Capability execution', 'Why: ' + why, 'Next action: ' + nextAction, '', JSON.stringify(diagnostic),
+    ].join('\n') }] };
+  }
   if (errorKey === 'BROWSER_NOT_CONNECTED' && (fsbResult?.mayHaveExecuted === true || errorMsg === 'The browser is shutting down.')) {
     const target = typeof fsbResult?.browser === 'string' ? fsbResult.browser.slice(0, 32) : 'the same browser profile';
     return {
@@ -911,7 +998,7 @@ export function mapFSBError(
       isError: true,
       content: [{
         type: 'text',
-        text: `Detected: Action outcome unknown\nWhy: ${String(fsbResult.error || 'The action was dispatched but its result was not confirmed.')}\nNext action: ${nextAction}\n\n${JSON.stringify({ outcome: 'unknown', mayHaveExecuted: true })}`,
+        text: `Detected: Action outcome unknown\nWhy: ${errorMsg || 'The action was dispatched but its result was not confirmed.'}\nNext action: ${nextAction}\n\n${JSON.stringify({ outcome: 'unknown', mayHaveExecuted: true })}`,
       }],
     };
   }

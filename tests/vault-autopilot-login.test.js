@@ -43,6 +43,7 @@
 const path = require('path');
 const vm = require('vm');
 const { makeHarness, plain, idle, read, swContext } = require('./helpers/vault-fill-harness');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -58,7 +59,7 @@ function check(cond, msg) {
 }
 
 const ROOT = path.join(__dirname, '..');
-const BACKGROUND = read('extension/background.js');
+const BACKGROUND = readWorkerSource();
 const EXECUTOR = read('extension/ai/tool-executor.js');
 const MIXED = JSON.parse(read('tests/fixtures/legacy-vault/mixed-vault.json'));
 

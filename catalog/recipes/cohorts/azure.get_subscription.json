@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.get_subscription",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subscription_id": {
+        "type": "string",
+        "description": "Subscription ID (GUID)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "subscription_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "get_subscription"
+  }
+}

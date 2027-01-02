@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "grubhub.list_orders",
+  "origin": "https://www.grubhub.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "active",
+          "completed",
+          "cancelled"
+        ],
+        "description": "Filter orders by status"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of orders to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "grubhub",
+    "action": "list_orders"
+  }
+}

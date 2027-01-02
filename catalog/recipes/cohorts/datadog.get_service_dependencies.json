@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_service_dependencies",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/service_dependencies/{{service_name}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "service_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Service name"
+      },
+      "env": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Environment",
+        "default": "production"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "service_name"
+    ]
+  },
+  "request": {
+    "query": {
+      "env": "{{env}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+}

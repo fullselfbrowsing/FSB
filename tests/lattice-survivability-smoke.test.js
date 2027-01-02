@@ -36,6 +36,7 @@
  */
 
 const { EXPECTED_PUBLIC_LATTICE } = require('./helpers/lattice-public-pin.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -353,7 +354,7 @@ function createChromeStorageSessionMock() {
     var path = require('path');
 
     // 6.0.1 - background.js contains the Phase 9 flag flip (FINT-13).
-    var bgSrc = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+    var bgSrc = readWorkerSource();
     passAssert(
       /globalThis\.FSB_LATTICE_RUNTIME_ADAPTER_ENABLED\s*=\s*true/.test(bgSrc),
       'Part 6.0.1 - background.js declares globalThis.FSB_LATTICE_RUNTIME_ADAPTER_ENABLED = true (FINT-13)'

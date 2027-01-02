@@ -11,14 +11,14 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
-const BACKGROUND_PATH = path.resolve(__dirname, '../extension/background.js');
 // The autopilot's tool layer (replaced ai/agent-loop.js).
 const AGENT_LOOP_PATH = path.resolve(__dirname, '../extension/ai/loop-tools.js');
 const MCP_BRIDGE_PATH = path.resolve(__dirname, '../extension/ws/mcp-bridge-client.js');
 const REGISTRY_PATH = require.resolve('../extension/utils/agent-registry.js');
 
-const backgroundSource = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+const backgroundSource = readWorkerSource();
 const agentLoopSource = fs.readFileSync(AGENT_LOOP_PATH, 'utf8');
 const mcpBridgeSource = fs.readFileSync(MCP_BRIDGE_PATH, 'utf8');
 

@@ -515,8 +515,9 @@ class VaultSafetyTest {
     }
 
     /**
-     * D-05, D-06 and D-10: a login fills with no prompt, and a card fills after its sheet with no prompt. The
-     * controller opens no screen and no prompt of its own; the vault thread computes the key with none.
+     * D-05, D-06 and D-10: a login fills with no prompt, and a card fills after its sheet with no prompt, or at once
+     * while Bypass permissions is on (quick task 261228-03e). The controller opens no screen and no prompt of its own; the
+     * vault thread computes the key with none.
      */
     @Test
     fun aLoginFillsAndACardFillsAfterItsSheetWithNoPrompt() {
@@ -526,7 +527,14 @@ class VaultSafetyTest {
             assertFalse(gone, source.contains(gone))
         }
         val begin = source.substringAfter("private fun begin(fill: Fill) {").substringBefore("\n    }\n")
-        val card = begin.substringAfter("if (fill.entry.kind == VaultKind.Card) {").substringBefore("} else {")
+        // Only a card is ever bypassed, and only once the supervisor let the fill through and its fields were checked.
+        val bypass = begin.indexOf("fill.bypassed = fill.entry.kind == VaultKind.Card && service.supervisor.bypassing")
+        assertTrue(bypass > begin.indexOf("if (!decision.success) return finish(fill, decision.code)"))
+        assertTrue(bypass > begin.indexOf("if (!checkFields(fill)) return finish(fill, \"manual_entry_required\")"))
+        assertTrue(begin.contains("if (!decision.success) return finish(fill, decision.code)"))
+        assertTrue(begin.contains("if (!checkFields(fill)) return finish(fill, \"manual_entry_required\")"))
+        assertEquals(1, source.split("fill.bypassed = ").size - 1)
+        val card = begin.substringAfter("if (fill.entry.kind == VaultKind.Card && !fill.bypassed) {").substringBefore("} else {")
         assertTrue(card.contains("gate.open(\"use_payment_method\""))
         assertFalse(card.contains("open(fill)"))
         val login = begin.substringAfter("} else {")
@@ -546,6 +554,9 @@ class VaultSafetyTest {
         assertTrue(open.contains("is Outcome.Failed ->\n                    return@runUnprompted finish(fill, if (!live(fill)) \"vault_unavailable\" else fillCode(outcome.failure))"))
         val live = source.substringAfter("private fun live(fill: Fill): Boolean =").substringBefore("\n\n")
         assertTrue(live.contains("!locked()"))
+        // Turned off, Bypass permissions stops the card it let through, which each value it types asks about.
+        assertTrue(live.contains("(!fill.bypassed || service.supervisor.bypassing) &&"))
+        assertTrue(source.substringAfter("private fun write(").substringBefore("\n\n").contains("live(fill) &&"))
         assertFalse(open.contains("VaultStore.run("))
     }
 
@@ -834,9 +845,8 @@ class VaultSafetyTest {
     fun theServiceTreatsTheVaultTabAndAnOpenPickerAsAPrivateSurface() {
         val service = mainSource("PhoneAccessibilityService.kt")
         // The touch on a biometric prompt over a vault screen does not count as the owner taking over.
-        assertTrue(service.contains("VaultSurface.visible && app == \"com.android.systemui\""))
-        // The tab's own prompts too, and only systemui while one is open over a visible vault screen.
-        assertTrue(service.contains("val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == \"com.android.systemui\""))
+        // The tab's own prompts, and the one over FSB's page about the owner's voice: only systemui while one is open.
+        assertTrue(service.contains("val tabPrompt = VaultSurface.prompting && (VaultSurface.visible || ConsentActivity.showing) && app == \"com.android.systemui\""))
         assertTrue(service.contains("if (!tabPrompt && !localApproval && !onPill) {"))
         // A fill opens no prompt, so a touch in FSB's own app during a fill counts as the owner taking over.
         assertFalse(service.contains("vaultApproval"))
@@ -875,7 +885,7 @@ class VaultSafetyTest {
         assertTrue(words.contains("fillAlone -> ResultWords.VAULT_FILL"))
         assertTrue(words.contains("else -> ResultWords.OWN_SCREEN"))
         // Quick task 261221-5vr: the agent may leave the control panel, never an open Vault tab, its picker or prompt.
-        val own = service.substringAfter("private fun ownScreen(): OwnScreen {").substringBefore("\n    }\n")
+        val own = service.substringAfter("private fun ownScreen(sent: Boolean = false): OwnScreen {").substringBefore("\n    }\n")
         assertTrue(own.contains("val vaultHolds = vault.busy || VaultSurface.prompting ||\n            (VaultSurface.visible && VaultLock.state.value != LockState.Locked)"))
         assertTrue(own.contains("val held = vaultHolds || "))
         for (screen in listOf("gateVisible", "ConfirmationActivity.isShowing()", "approvedAction != null", "capabilities.busy",
@@ -884,7 +894,14 @@ class VaultSafetyTest {
             assertTrue(screen, own.contains(screen))
         }
         // Whoever asks the voice autopilot for a task over the panel has left it by asking. Only the wait falls away.
-        assertTrue(own.contains("val quietMs = if (bridge.localOpen) Long.MAX_VALUE else ConsentActivity.quietMs"))
+        assertTrue(own.contains("val quietMs = if (bridge.localOpen || sent) Long.MAX_VALUE else ConsentActivity.quietMs"))
+        // Quick task 261228-prh: an address the owner has just approved leaves the panel at once, past nothing but that
+        // approval and the tap that gave it. No other call is told so.
+        assertTrue(own.contains("approvedAction != null && !sent ||"))
+        assertEquals(2, Regex("\\bsent\\b").findAll(own).count())
+        assertTrue(service.contains("client.ownScreen = { ownScreen() }"))
+        assertTrue(service.contains("ownScreen(sent = approvedAction?.let { HeldStart.opens(it.raw) } == true) != OwnScreen.LEAVABLE"))
+        assertEquals(1, Regex("ownScreen\\(sent = ").findAll(service).count())
         assertTrue(own.contains("OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, quietMs)"))
         val surface = mainSource("shell/VaultSurface.kt")
         assertTrue(surface.contains("val visible: Boolean get() = count.get() > 0 || pickerOpen(clock())"))

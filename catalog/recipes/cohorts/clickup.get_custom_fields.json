@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 3,
+  "id": "clickup.get_custom_fields",
+  "origin": "https://app.clickup.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Workspace ID. Defaults to the current workspace."
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "clickup",
+    "action": "get_custom_fields"
+  }
+}

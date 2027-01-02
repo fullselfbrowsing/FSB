@@ -10,13 +10,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const aliasesPath = path.join(repoRoot, 'extension', 'utils', 'mcp-client-aliases.js');
 const delegationProvidersPath = path.join(repoRoot, 'extension', 'utils', 'delegation-providers.js');
 const providersPath = path.join(repoRoot, 'extension', 'utils', 'mcp-agent-providers.js');
 const registryPath = require.resolve('../extension/utils/agent-registry.js');
-const backgroundPath = path.join(repoRoot, 'extension', 'background.js');
 const dispatcherPath = require.resolve('../extension/ws/mcp-tool-dispatcher.js');
 const bridgePath = path.join(repoRoot, 'extension', 'ws', 'mcp-bridge-client.js');
 const providersPanel = require('../extension/ui/providers-panel.js');
@@ -1130,7 +1130,7 @@ async function main() {
   }
 
   {
-    const source = fs.readFileSync(backgroundPath, 'utf8');
+    const source = readWorkerSource();
     const registryImport = source.indexOf("importScripts('utils/agent-registry.js')");
     const providersImport = source.indexOf("importScripts('utils/mcp-agent-providers.js')");
     const dispatcherImport = source.indexOf("importScripts('ws/mcp-tool-dispatcher.js')");

@@ -27,9 +27,24 @@ The code, the server and the records call them the trial. From the release with 
 - **What OpenRouter receives:** the content and FSB's key, without the trial ID or the IP address of the user.
 - **What changes on the form:** the answer for Website content above. The owner decides the answers for Personal communications and User activity with this flow in view, and the privacy page has to carry the trial's disclosure before the build is submitted.
 
+## Listening to one voice
+
+A package that carries the speaker model (see the voice lock under the content security policy below) has the setting **Listen to**, under Voice Input in the Control Panel: Everyone, which is the default, Whoever starts, or Only me. A package without the model does not have it, and nothing here applies.
+
+- **What it handles:** the mic's audio, which it compares with one voice on the user's computer. With **Whoever starts** that is the voice of the first sentence, held in memory until the talk ends. For **Only me** the user reads aloud until 20 seconds of their voice are heard, and nothing of that is sent.
+- **What it keeps:** for **Only me**, 192 numbers that tell the user's voice from others, in `chrome.storage.local` (`voicePrint`), and the choice itself (`voiceListenTo`). No sound and no words. The numbers are encrypted with AES-256-GCM under a random key of their own, which cannot be exported and sits in the extension's IndexedDB. As with the API keys, that protects a copy of the settings, not a computer someone else controls. **Delete my voice** removes the numbers and the key.
+- **What it sends:** nothing of its own. Neither the numbers nor how alike two voices are goes to FSB's server, to a provider, to telemetry or to an agent, and the extension's log holds how long and how loud a sentence was and the name of the verdict on it. The audio the setting lets through goes the way it goes without the setting.
+- **What it does not claim:** it is a filter, not proof of who speaks. It opens neither the vault nor an account, and a recording of the voice can pass.
+- **What the form asks:** it has no box that names voices or biometric data. The [user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) wants disclosure also of data that never leaves the computer, and in the product itself for a use a person would not expect. The page **Your voice** in the Control Panel says what is kept, where, and that nothing read is sent, above the button that starts the recording. The privacy page has it at `#listen-to`, and the listing under "Data Collection". **Personally identifiable information** is ticked already; before the first package with the model is submitted, the owner decides whether that box is meant to cover a saved voice too.
+
 ## Content security policy: `'wasm-unsafe-eval'`
 
-The manifest sets `content_security_policy.extension_pages` to `script-src 'self' 'wasm-unsafe-eval'; object-src 'self';`. That is Chrome's default policy for extension pages plus `'wasm-unsafe-eval'`, which is needed for one thing only: Argon2 key derivation for the FSB vault, run as WebAssembly by the vendored hash-wasm library (`extension/lib/argon2.min.js`, pinned with its npm integrity and sha256 in `extension/lib/vault-libs.json`). Argon2id turns the user's PIN into the key that unlocks the vault; Argon2 also opens KeePass databases the user imports that were saved with it, and protects the `.kdbx` exports the user makes. The WebAssembly module ships inside that packaged script, so nothing is fetched at run time and no remote code runs. Scripts still load only from the extension (`'self'`), and JavaScript `eval` and `new Function` stay blocked.
+The manifest sets `content_security_policy.extension_pages` to `script-src 'self' 'wasm-unsafe-eval'; object-src 'self';`. That is Chrome's default policy for extension pages plus `'wasm-unsafe-eval'`, which is needed for two things, each a WebAssembly module inside the package.
+
+- **The vault:** Argon2 key derivation, run by the vendored hash-wasm library (`extension/lib/argon2.min.js`, pinned with its npm integrity and sha256 in `extension/lib/vault-libs.json`). Argon2id turns the user's PIN into the key that unlocks the vault; Argon2 also opens KeePass databases the user imports that were saved with it, and protects the `.kdbx` exports the user makes. The module is inside that script.
+- **The voice lock:** the model that tells the user's voice from others, run on the user's computer by Google's LiteRT.js (`extension/dist/voice/`, which the build copies from the npm package `@litertjs/core` at the exact version in `package.json`). It starts only when the user records their voice in the Control Panel, or talks to FSB with **Listen to** set to one voice. It uses the processor, not the graphics card, and sends nothing anywhere. A package built without the model file (`extension/assets/voice/`) has neither this module nor the setting.
+
+Both modules are read from the package, so no code is fetched from a server and no remote code runs. Scripts still load only from the extension (`'self'`), and JavaScript `eval` and `new Function` stay blocked.
 
 ## Limited Use compliance statement (verbatim)
 
@@ -68,6 +83,7 @@ These screenshots provide an audit trail; the in-repo source-of-truth for what t
 ## Cross-references
 
 - Privacy policy section: `showcase/angular/src/app/pages/privacy/privacy-page.component.html` (anchor `#telemetry-disclosure`).
+- Listening to one voice: the same page (anchor `#listen-to`), and `extension/utils/voice-print-store.js`.
 - CWS listing copy: `store-assets/chrome-web-store/listing-copy.md` (section "Data Collection").
 - Backend opt-out + erasure endpoints: Phase 273 (`POST /api/telemetry/forget`, `Sec-GPC` header support).
 - Extension toggle (kill switch): Phase 269 (Control Panel → Advanced Settings → "Send anonymous usage data").
@@ -76,4 +92,4 @@ These screenshots provide an audit trail; the in-repo source-of-truth for what t
 
 ## Failure diagnostics
 
-The separate failure receiver aggregates bounded labels and counts by release and UTC day for 90 days. It bypasses application request logging, IP hashing and location enrichment. Enterprise Mode, Global Privacy Control and either telemetry opt-out suppress diagnostics. Fly Proxy may retain client IP addresses in sampled troubleshooting traces for up to 60 days. [Fly infrastructure disclosure](https://fly.io/legal/security-questionnaire/)
+The separate failure receiver aggregates bounded labels and counts by release, kind of browser or device, install source (a store or a development copy) and UTC day for 90 days. The labels name the operation, whether Autopilot or a connected agent ran it, the stage at which it failed, how its target was named (by a selector, by a reference or by coordinates, never which), for `close_tab` whether closing the active tab was asked for, the cause and the recovery status. It bypasses application request logging, IP hashing and location enrichment. All it writes to the server's log is how many batches it refused in a minute, under a fixed word for the reason, with nothing from the request. Enterprise Mode, Global Privacy Control and either telemetry opt-out suppress diagnostics. Fly Proxy may retain client IP addresses in sampled troubleshooting traces for up to 60 days. [Fly infrastructure disclosure](https://fly.io/legal/security-questionnaire/)

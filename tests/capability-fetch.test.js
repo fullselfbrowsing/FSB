@@ -241,6 +241,7 @@ async function afterDrive() {
   // PAGE-READ: WhatsApp page-state reads share the same active-tab origin pin.
   // -------------------------------------------------------------------------
   await runPageReadWrapperCases(Fc);
+  await runGeminiVisiblePageCases(Fc);
 
   // -------------------------------------------------------------------------
   // FETCH-02: capabilityFetchInPage scrapes CSRF in-page into the declared header.
@@ -249,11 +250,133 @@ async function afterDrive() {
   await runCsrfInPageCases(Fc);
 
   // -------------------------------------------------------------------------
+  // BODY-CAP: JSON bodies are parsed before the 256 KiB text cap applies, and
+  // the truncated flag crosses executeBoundSpec unchanged.
+  // -------------------------------------------------------------------------
+  await runBodyCapInPageCases(Fc);
+  await runTruncatedPassthroughCases();
+  await runBoundedTransportCases(Fc);
+
+  // -------------------------------------------------------------------------
+  // REDIRECT: manual by default; followRedirects:true follows and only a
+  // landing on the page's own origin reads as an ordinary (unredirected) result.
+  // -------------------------------------------------------------------------
+  await runRedirectFollowInPageCases(Fc);
+
+  // -------------------------------------------------------------------------
   // FETCH-05: the built mcp errors module surfaces RECOVERY_AMBIGUOUS verbatim.
   // -------------------------------------------------------------------------
   await checkErrorsPassthrough();
 
   restoreFetchAndExit(failed > 0 ? 1 : 0);
+}
+
+async function runGeminiVisiblePageCases(F) {
+  const origin = 'https://gemini.google.com';
+  const tabUrl = origin + '/u/1/app/current?authuser=1';
+  const handle = harness.installChromeMock({ tabs: [{ id: 46, url: tabUrl }] });
+  const previous = { document: globalThis.document, location: globalThis.location, getComputedStyle: globalThis.getComputedStyle };
+  const node = (text, { hidden = false, href = '', user = false, parentElement = null } = {}) => ({
+    innerText: text,
+    parentElement,
+    closest: () => hidden ? {} : null,
+    getClientRects: () => [{}],
+    getAttribute: () => href,
+    matches: () => user,
+    querySelector: () => null
+  });
+  const request = { origin, namespace: 'gemini', action: 'get_conversation', tabUrl, args: { conversation_id: 'current' } };
+  try {
+    globalThis.location = { origin, href: tabUrl + '#message' };
+    globalThis.getComputedStyle = element => ({ visibility: 'visible', opacity: element.transparent ? '0' : '1' });
+    globalThis.document = {
+      querySelector: () => ({
+        querySelectorAll: () => [
+          node('Question', { user: true }),
+          node('Hidden answer', { hidden: true }),
+          node('Transparent answer', { parentElement: { transparent: true } }),
+          node('Visible answer')
+        ]
+      }),
+      querySelectorAll: () => [
+        node('Visible conversation', { href: '/app/current?tracking=discard' }),
+        node('Hidden conversation', { href: '/app/hidden', hidden: true }),
+        node('Other account', { href: '/u/2/app/other' }),
+        node('Other account query', { href: '/app/other?authuser=2' }),
+        node('External conversation', { href: 'https://example.invalid/app/outside' })
+      ]
+    };
+    let isolated = false;
+    handle.chrome.scripting = {
+      async executeScript(opts) {
+        isolated = opts.world === 'ISOLATED';
+        return [{ result: await opts.func(...opts.args) }];
+      }
+    };
+    const current = await F.executeBoundPageRead(request, 46);
+    check(isolated && current.success && current.data.conversation_id === 'current'
+      && JSON.stringify(current.data.messages) === JSON.stringify([{ prompt: 'Question', response: 'Visible answer' }])
+      && current.data.truncated === false,
+      'Gemini reads visible matching conversation data in an isolated script');
+    const listing = await F.capabilityPageReadInPage({ ...request, action: 'list_conversations' });
+    check(listing.success && listing.data.conversations.length === 1
+      && listing.data.conversations[0].url === tabUrl && listing.data.truncated === false,
+      'Gemini lists visible links in the selected account scope');
+    const links = count => Array.from({ length: count }, (_, i) => node('Chat ' + i, { href: '/app/chat' + i }));
+    const listChats = nodes => {
+      globalThis.document.querySelectorAll = () => nodes;
+      return F.capabilityPageReadInPage({ ...request, action: 'list_conversations' });
+    };
+    const everyChat = await listChats([...links(200), ...links(1), node('Hidden', { href: '/app/hidden', hidden: true })]);
+    check(everyChat.data.conversations.length === 200 && everyChat.data.truncated === false,
+      'Gemini lists 200 chats without a cut mark when only repeated or hidden links follow');
+    const manyChats = await listChats(links(201));
+    check(manyChats.data.conversations.length === 200 && manyChats.data.conversations[0].id === 'chat0'
+      && manyChats.data.truncated === true, 'Gemini says when the sidebar shows more than 200 chats');
+
+    const readChat = nodes => {
+      globalThis.document.querySelector = () => ({ querySelectorAll: () => nodes });
+      return F.capabilityPageReadInPage(request);
+    };
+    const turns = (count, size = 0) => Array.from({ length: count }, (_, i) =>
+      [node('Q' + i + 'q'.repeat(size), { user: true }), node('A' + i + 'a'.repeat(size))]).flat();
+    const wholeChat = await readChat([node('Hidden', { user: true, hidden: true }), ...turns(50)]);
+    check(wholeChat.data.messages.length === 50 && wholeChat.data.truncated === false,
+      'Gemini returns 50 turns without a cut mark');
+    const longChat = await readChat(turns(60));
+    check(longChat.data.messages.length === 50 && longChat.data.truncated === true
+      && JSON.stringify([longChat.data.messages[0], longChat.data.messages[49]])
+        === JSON.stringify([{ prompt: 'Q10', response: 'A10' }, { prompt: 'Q59', response: 'A59' }]),
+      'Gemini keeps the newest 50 turns in order and says that older ones were left out');
+    const unpaired = await readChat([node('A0'), node('Q1', { user: true }), node('Q2', { user: true }), node('A2'), node('A3'),
+      node('Q4', { user: true })]);
+    check(JSON.stringify(unpaired.data.messages) === JSON.stringify([{ prompt: '', response: 'A0' }, { prompt: 'Q1', response: '' },
+      { prompt: 'Q2', response: 'A2' }, { prompt: '', response: 'A3' }, { prompt: 'Q4', response: '' }]),
+      'Gemini keeps prompts and answers that have no partner');
+    const longMessage = await readChat([node('Question', { user: true }), node('a'.repeat(20001))]);
+    check(longMessage.data.messages[0].response.length === 20000 && longMessage.data.truncated === true,
+      'Gemini says when it cut a long message');
+    const heavyChat = await readChat(turns(20, 14998));
+    check(heavyChat.data.messages.at(-1).prompt.startsWith('Q19') && heavyChat.data.truncated === true
+      && heavyChat.data.messages.map(turn => turn.prompt + turn.response).join('').length <= 200000,
+      'Gemini drops the oldest turns of a chat with too much text');
+    const wrong = await F.capabilityPageReadInPage({ ...request, args: { conversation_id: 'different' } });
+    check(wrong.success === false && wrong.reason === 'gemini-open-requested-conversation',
+      'Gemini asks for the requested conversation without reading the open conversation');
+    globalThis.document.querySelector = () => null;
+    const shell = await F.capabilityPageReadInPage(request);
+    check(shell.success === false && shell.reason === 'gemini-visible-conversation-unavailable',
+      'Gemini rejects an application shell without rendered turns');
+    globalThis.location = { origin, href: origin + '/u/2/app/current?authuser=2' };
+    const switched = await F.executeBoundPageRead(request, 46);
+    check(switched.code === 'RECIPE_ORIGIN_MISMATCH', 'Gemini rejects a document change before reading turns');
+  } finally {
+    handle.restore();
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
 }
 
 // ---- PAGE-READ: active-tab pin + MAIN-world injection for page-state reads ---
@@ -297,60 +420,9 @@ async function runPageReadWrapperCases(F) {
     && pageFnSrc.indexOf('ganalytics') !== -1
     && pageFnSrc.indexOf('gapi.client') !== -1
     && pageFnSrc.indexOf('__opentabs_powerpoint_graph_token') !== -1
-    && pageFnSrc.indexOf('__opentabs_word_graph_token') !== -1
-    && pageFnSrc.indexOf('findOutlookGraphTokens') !== -1
-    && pageFnSrc.indexOf('spotifyToken') !== -1
-    && pageFnSrc.indexOf('api.spotify.com/v1') !== -1
     && pageFnSrc.indexOf('twitchAuth') !== -1
     && pageFnSrc.indexOf('gql.twitch.tv') !== -1,
-    'PAGE-READ: captured func includes fixed WhatsApp, CockroachDB, ClickHouse, Temporal, Telegram, Google Analytics, PowerPoint, Microsoft Word, Outlook, Spotify, and Twitch page-state read branches');
-
-  const priorSpotifyLocation = globalThis.location;
-  const priorSpotifyFetch = globalThis.fetch;
-  const spotifyFetchCalls = [];
-  try {
-    globalThis.location = { origin: 'https://open.spotify.com' };
-    globalThis.fetch = async function (url, init) {
-      spotifyFetchCalls.push({ url: url, init: init || {} });
-      if (url === '/api/token') {
-        return {
-          ok: true,
-          status: 200,
-          async json() {
-            return { accessToken: 'spotify-token-TEST-SYNTHETIC-12345' };
-          }
-        };
-      }
-      return {
-        ok: true,
-        status: 200,
-        async json() {
-          return { devices: [{ id: 'device-test', name: 'Browser' }] };
-        }
-      };
-    };
-    const spotifyOut = await pageFn({
-      origin: 'https://open.spotify.com',
-      namespace: 'spotify',
-      action: 'get_available_devices',
-      args: {}
-    });
-    check(spotifyOut && spotifyOut.success === true
-      && spotifyOut.data && Array.isArray(spotifyOut.data.devices)
-      && spotifyOut.data.devices[0].id === 'device-test',
-      'PAGE-READ: Spotify get_available_devices returns API data from the page-bearer read branch');
-    check(spotifyFetchCalls.length === 2
-      && spotifyFetchCalls[0].url === '/api/token'
-      && spotifyFetchCalls[0].init.credentials === 'same-origin'
-      && spotifyFetchCalls[1].url === 'https://api.spotify.com/v1/me/player/devices'
-      && spotifyFetchCalls[1].init.method === 'GET'
-      && spotifyFetchCalls[1].init.credentials === 'omit'
-      && spotifyFetchCalls[1].init.headers.Authorization === 'Bearer spotify-token-TEST-SYNTHETIC-12345',
-      'PAGE-READ: Spotify API call uses the page bearer token inside the origin-pinned page function');
-  } finally {
-    if (priorSpotifyLocation === undefined) { delete globalThis.location; } else { globalThis.location = priorSpotifyLocation; }
-    if (priorSpotifyFetch === undefined) { delete globalThis.fetch; } else { globalThis.fetch = priorSpotifyFetch; }
-  }
+    'PAGE-READ: captured func includes fixed WhatsApp, CockroachDB, ClickHouse, Temporal, Telegram, Google Analytics, PowerPoint, and Twitch page-state read branches');
 
   const priorTwitchLocation = globalThis.location;
   const priorTwitchFetch = globalThis.fetch;
@@ -497,6 +569,29 @@ async function runPageReadWrapperCases(F) {
       && crdbFetchCalls[0].init.body instanceof ArrayBuffer,
       'PAGE-READ: CockroachDB gRPC call stays first-party, credentialed, and framed');
 
+    for (const [statusHeader, reason] of [
+      ['16', 'cockroachdb-grpc-status-16'],
+      [null, 'cockroachdb-response-shape-mismatch']
+    ]) {
+      globalThis.fetch = async function () {
+        return {
+          ok: true,
+          status: 200,
+          type: 'basic',
+          headers: new Headers(statusHeader ? { 'grpc-status': statusHeader } : {}),
+          async arrayBuffer() { return new ArrayBuffer(0); }
+        };
+      };
+      const emptyReply = await pageFn({
+        origin: 'https://cockroachlabs.cloud',
+        namespace: 'cockroachdb',
+        action: 'list_clusters',
+        args: {}
+      });
+      check(emptyReply && emptyReply.success === false && emptyReply.reason === reason,
+        'PAGE-READ: CockroachDB never reports a missing protobuf message as a successful empty list (' + reason + ')');
+    }
+
     // On a network/offline/CORS failure the read must resolve to the same typed
     // fallback every sibling handler returns, NOT reject (crdbGrpc is the sole
     // fetch chokepoint for all CockroachDB reads).
@@ -617,29 +712,25 @@ async function runPageReadWrapperCases(F) {
     };
     globalThis.fetch = async function (url, init) {
       temporalFetchCalls.push({ url, init });
-      return {
-        ok: true,
-        status: 200,
-        type: 'basic',
-        async json() {
-          return {
-            executions: [{
-              execution: { workflowId: 'wf-test', runId: 'run-test' },
-              type: { name: 'DemoWorkflow' },
-              status: 'WORKFLOW_EXECUTION_STATUS_RUNNING',
-              taskQueue: 'default',
-              startTime: '2026-07-01T00:00:00Z',
-              memo: { fields: { note: { data: 'aGVsbG8=' } } }
-            }],
-            nextPageToken: 'next-token'
-          };
-        }
-      };
+      const response = new Response(JSON.stringify({
+        executions: [{
+          execution: { workflowId: 'wf-test', runId: 'run-test' },
+          type: { name: 'DemoWorkflow' },
+          status: 'WORKFLOW_EXECUTION_STATUS_RUNNING',
+          taskQueue: 'default',
+          startTime: '2026-07-01T00:00:00Z',
+          memo: { fields: { note: { data: 'aGVsbG8=' } } }
+        }],
+        nextPageToken: 'next-token'
+      }), { headers: { 'Content-Type': 'application/json' } });
+      Object.defineProperty(response, 'url', { value: url });
+      return response;
     };
     const temporalOut = await pageFn({
       origin: 'https://cloud.temporal.io',
       namespace: 'temporal',
       action: 'list_workflows',
+      tabUrl: globalThis.location.href,
       args: {
         query: 'ExecutionStatus="Running"',
         page_size: 25
@@ -656,6 +747,8 @@ async function runPageReadWrapperCases(F) {
       && temporalFetchCalls[0].url.indexOf('maximumPageSize=25') !== -1
       && temporalFetchCalls[0].init.method === 'GET'
       && temporalFetchCalls[0].init.credentials === 'include'
+      && temporalFetchCalls[0].init.mode === 'cors'
+      && temporalFetchCalls[0].init.redirect === 'manual'
       && temporalFetchCalls[0].init.headers.Authorization === 'Bearer temporal-token-TEST-SYNTHETIC',
       'PAGE-READ: Temporal API read uses the page Auth0 bearer inside the origin-pinned page function');
   } finally {
@@ -805,109 +898,6 @@ async function runPageReadWrapperCases(F) {
     if (priorOpenTabs === undefined) { delete globalThis.__openTabs; } else { globalThis.__openTabs = priorOpenTabs; }
     if (priorWopi === undefined) { delete globalThis._wopiContextJson; } else { globalThis._wopiContextJson = priorWopi; }
   }
-
-  const priorWordLocation = globalThis.location;
-  const priorWordOpenTabs = globalThis.__openTabs;
-  try {
-    globalThis.location = {
-      origin: 'https://word.cloud.microsoft',
-      href: 'https://word.cloud.microsoft/document?driveId=drive-word-test&docId=item-word-test'
-    };
-    globalThis.__openTabs = {
-      preScript: {
-        'microsoft-word': {
-          graph: {
-            token: 'word-token-TEST-SYNTHETIC',
-            exp: Math.floor(Date.now() / 1000) + 3600
-          }
-        }
-      }
-    };
-    const wordOut = await pageFn({
-      origin: 'https://word.cloud.microsoft',
-      namespace: 'microsoft-word',
-      action: 'auth_context',
-      args: {}
-    });
-    check(wordOut && wordOut.success === true
-      && wordOut.data && wordOut.data.graph_token === 'word-token-TEST-SYNTHETIC'
-      && wordOut.data.drive_id === 'drive-word-test'
-      && wordOut.data.item_id === 'item-word-test',
-      'PAGE-READ: Microsoft Word auth_context returns Graph token, drive id, and item id through the bounded page-read branch');
-  } finally {
-    if (priorWordLocation === undefined) { delete globalThis.location; } else { globalThis.location = priorWordLocation; }
-    if (priorWordOpenTabs === undefined) { delete globalThis.__openTabs; } else { globalThis.__openTabs = priorWordOpenTabs; }
-  }
-
-  const priorOutlookLocation = globalThis.location;
-  const priorOutlookLocalStorage = globalThis.localStorage;
-  try {
-    const clientId = '9199bf20-a13f-4107-85dc-02114787ef48';
-    const tokenKey = 'msal.3.access-token.' + clientId + '.graph-test';
-    const storage = {};
-    storage['msal.3.token.keys.' + clientId] = JSON.stringify({ accessToken: [tokenKey] });
-    storage[tokenKey] = JSON.stringify({
-      secret: 'outlook-token-TEST-SYNTHETIC',
-      target: 'https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/Calendars.Read',
-      expiresOn: Math.floor(Date.now() / 1000) + 3600
-    });
-    globalThis.location = {
-      origin: 'https://outlook.cloud.microsoft',
-      href: 'https://outlook.cloud.microsoft/mail/'
-    };
-    globalThis.localStorage = {
-      get length() { return Object.keys(storage).length; },
-      key: function (idx) { return Object.keys(storage)[idx] || null; },
-      getItem: function (key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; }
-    };
-    const outlookOut = await pageFn({
-      origin: 'https://outlook.cloud.microsoft',
-      namespace: 'outlook',
-      action: 'auth_context',
-      args: {}
-    });
-    check(outlookOut && outlookOut.success === true
-      && outlookOut.data && Array.isArray(outlookOut.data.graph_tokens)
-      && outlookOut.data.graph_tokens[0] === 'outlook-token-TEST-SYNTHETIC',
-      'PAGE-READ: Outlook auth_context returns scoped Graph tokens through the bounded page-read branch');
-  } finally {
-    if (priorOutlookLocation === undefined) { delete globalThis.location; } else { globalThis.location = priorOutlookLocation; }
-    if (priorOutlookLocalStorage === undefined) { delete globalThis.localStorage; } else { globalThis.localStorage = priorOutlookLocalStorage; }
-  }
-
-  const priorOneNoteLocation = globalThis.location;
-  const priorOneNoteLocalStorage = globalThis.localStorage;
-  try {
-    const clientId = '2821b473-fe24-4c86-ba16-62834d6e80c3';
-    const tokenKey = 'msal.access-token.' + clientId + '.graph.microsoft.com.notes';
-    const storage = {};
-    storage['msal.token.keys.' + clientId] = JSON.stringify({ accessToken: [tokenKey] });
-    storage[tokenKey] = JSON.stringify({
-      secret: 'onenote-token-TEST-SYNTHETIC',
-      expiresOn: Math.floor(Date.now() / 1000) + 3600
-    });
-    globalThis.location = {
-      origin: 'https://onenote.cloud.microsoft',
-      href: 'https://onenote.cloud.microsoft/'
-    };
-    globalThis.localStorage = {
-      get length() { return Object.keys(storage).length; },
-      key: function (idx) { return Object.keys(storage)[idx] || null; },
-      getItem: function (key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; }
-    };
-    const onenoteOut = await pageFn({
-      origin: 'https://onenote.cloud.microsoft',
-      namespace: 'onenote',
-      action: 'auth_context',
-      args: {}
-    });
-    check(onenoteOut && onenoteOut.success === true
-      && onenoteOut.data && onenoteOut.data.graph_token === 'onenote-token-TEST-SYNTHETIC',
-      'PAGE-READ: OneNote auth_context returns a Graph token through the bounded page-read branch');
-  } finally {
-    if (priorOneNoteLocation === undefined) { delete globalThis.location; } else { globalThis.location = priorOneNoteLocation; }
-    if (priorOneNoteLocalStorage === undefined) { delete globalThis.localStorage; } else { globalThis.localStorage = priorOneNoteLocalStorage; }
-  }
   handle.restore();
 
   const mismatchRecorder = [];
@@ -928,7 +918,7 @@ async function runPageReadWrapperCases(F) {
   mismatchHandle.restore();
 }
 
-// ---- FETCH-02: in-page CSRF scrape (meta .content + input .value, CAVEAT-2) --
+// ---- FETCH-02: in-page CSRF scrape (meta .content + input .value, CAVEAT-2; cookie) --
 async function runCsrfInPageCases(F) {
   const priorFetch = globalThis.fetch;
   const priorDocument = globalThis.document;
@@ -1001,6 +991,28 @@ async function runCsrfInPageCases(F) {
     'FETCH-01: csrf-header-scrape specs continue to use credentials:include (got '
     + JSON.stringify(recordedCredentialsInput) + ')');
 
+  // Case B2: from:'cookie' -> the percent-decoded value of the named cookie.
+  let recordedHeadersCookie = null;
+  globalThis.document = {
+    cookie: 'old_csrftoken=stale; csrftoken=a%3Ab; theme=dark',
+    querySelector: function () { return null; }
+  };
+  globalThis.fetch = function (url, init) {
+    recordedHeadersCookie = init && init.headers ? init.headers : null;
+    return Promise.resolve({
+      ok: true, status: 200, url: url, type: 'basic',
+      text: function () { return Promise.resolve('{"ok":true}'); }
+    });
+  };
+  await F.capabilityFetchInPage({
+    url: 'https://leetcode.com/graphql/', method: 'POST', origin: 'https://leetcode.com',
+    body: { q: 'x' },
+    csrfSource: { from: 'cookie', selector: 'csrftoken', header: 'X-CSRFToken' }
+  });
+  check(recordedHeadersCookie && recordedHeadersCookie['X-CSRFToken'] === 'a:b',
+    'FETCH-02: from:cookie scrape decodes the named cookie into headers[X-CSRFToken] (got '
+    + JSON.stringify(recordedHeadersCookie && recordedHeadersCookie['X-CSRFToken']) + ')');
+
   // Case C: explicit anonymous public-CORS read -> omit credentials.
   let recordedCredentialsNone = null;
   globalThis.document = { cookie: '', querySelector: function () { return null; } };
@@ -1021,6 +1033,18 @@ async function runCsrfInPageCases(F) {
   check(recordedCredentialsNone === 'omit',
     'FETCH-01: authStrategy none uses credentials:omit for anonymous public CORS reads (got '
     + JSON.stringify(recordedCredentialsNone) + ')');
+
+  // A write that Chrome held back past its start limit is not sent. One that is still in time is.
+  let heldBackSends = 0;
+  globalThis.fetch = function (url) {
+    heldBackSends += 1;
+    return Promise.resolve({ ok: true, status: 200, url: url, type: 'basic', text: function () { return Promise.resolve('{}'); } });
+  };
+  const heldBackSpec = { url: 'https://app.notion.com/api/v3/saveTransactions', method: 'POST', origin: 'https://app.notion.com', body: '{}' };
+  const heldBackOut = await F.capabilityFetchInPage(Object.assign({ sendBefore: Date.now() - 1 }, heldBackSpec));
+  check(heldBackOut && heldBackOut.error === 'request-held-back' && heldBackSends === 0, 'a request that starts after its limit is not sent');
+  await F.capabilityFetchInPage(Object.assign({ sendBefore: Date.now() + 60000 }, heldBackSpec));
+  check(heldBackSends === 1, 'a request that starts in time is sent');
 
   // Case D: bearer-from-storage marker -> read JSON-string storage inside the page,
   // inject headers, and return only response data.
@@ -1219,6 +1243,225 @@ async function runCsrfInPageCases(F) {
   if (priorDocument === undefined) { delete globalThis.document; } else { globalThis.document = priorDocument; }
   if (priorLocalStorage === undefined) { delete globalThis.localStorage; } else { globalThis.localStorage = priorLocalStorage; }
   if (priorDiscordWebpack === undefined) { delete globalThis.webpackChunkdiscord_app; } else { globalThis.webpackChunkdiscord_app = priorDiscordWebpack; }
+}
+
+// ---- BODY-CAP: parse the whole JSON body first, cap only what cannot parse ----
+async function runBodyCapInPageCases(F) {
+  const CAP = 256 * 1024;
+  const PARSE_LIMIT = 4 * 1024 * 1024;
+  const priorLocation = globalThis.location;
+  const priorFetch = globalThis.fetch;
+  let body = '';
+  try {
+    globalThis.location = { origin: 'https://en.wikipedia.org' };
+    globalThis.fetch = async function (url) {
+      return { status: 200, ok: true, type: 'basic', url: String(url), text: async () => body };
+    };
+    const spec = {
+      url: 'https://en.wikipedia.org/api/rest_v1/feed/featured/2026/11/30',
+      method: 'GET',
+      origin: 'https://en.wikipedia.org'
+    };
+
+    // A valid JSON body larger than the text cap parses whole.
+    body = '{"pad":"' + 'a'.repeat(300000 - 10) + '"}';
+    check(body.length === 300000, 'BODY-CAP: the large JSON fixture is 300,000 chars (got ' + body.length + ')');
+    const bigJson = await F.capabilityFetchInPage(spec);
+    check(bigJson && bigJson.json && typeof bigJson.json.pad === 'string'
+      && bigJson.json.pad.length === 300000 - 10
+      && bigJson.text === null && bigJson.truncated === false,
+      'BODY-CAP: a valid 300,000-char JSON body returns parsed json with truncated:false (got truncated='
+      + JSON.stringify(bigJson && bigJson.truncated) + ', json=' + (bigJson && bigJson.json ? 'object' : 'null') + ')');
+
+    // An unparseable body over the cap is cut to the cap and flagged.
+    body = '<html>' + 'x'.repeat(300000) + '</html>';
+    const bigHtml = await F.capabilityFetchInPage(spec);
+    check(bigHtml && bigHtml.json === null && typeof bigHtml.text === 'string'
+      && bigHtml.text.length === CAP && bigHtml.text.length === 262144 && bigHtml.truncated === true,
+      'BODY-CAP: an unparseable body over 256 KiB is cut to 262144 chars with truncated:true (got length='
+      + (bigHtml && bigHtml.text ? bigHtml.text.length : 'n/a') + ', truncated=' + JSON.stringify(bigHtml && bigHtml.truncated) + ')');
+
+    // A JSON body over the parse limit is not parsed; it is cut to the cap and flagged.
+    body = '{"pad":"' + 'a'.repeat(PARSE_LIMIT) + '"}';
+    check(body.length > 4194304, 'BODY-CAP: the oversize JSON fixture exceeds 4,194,304 chars');
+    const hugeJson = await F.capabilityFetchInPage(spec);
+    check(hugeJson && hugeJson.json === null && typeof hugeJson.text === 'string'
+      && hugeJson.text.length === CAP && hugeJson.truncated === true,
+      'BODY-CAP: a JSON body over 4 MiB is not parsed, is cut to 256 KiB and returns truncated:true (got length='
+      + (hugeJson && hugeJson.text ? hugeJson.text.length : 'n/a') + ', truncated=' + JSON.stringify(hugeJson && hugeJson.truncated) + ')');
+
+    // A small unparseable body comes back whole and untruncated.
+    body = '<html>small</html>';
+    const smallHtml = await F.capabilityFetchInPage(spec);
+    check(smallHtml && smallHtml.json === null && smallHtml.text === '<html>small</html>'
+      && smallHtml.truncated === false,
+      'BODY-CAP: a small unparseable body is returned whole with truncated:false');
+  } finally {
+    if (priorLocation === undefined) { delete globalThis.location; } else { globalThis.location = priorLocation; }
+    if (priorFetch === undefined) { delete globalThis.fetch; } else { globalThis.fetch = priorFetch; }
+  }
+}
+
+// ---- BODY-CAP: executeBoundSpec copies the page result's truncated flag ----
+async function runTruncatedPassthroughCases() {
+  let pageResult = null;
+  const handle = harness.installChromeMock({ tabs: [{ id: 46, url: 'https://en.wikipedia.org/wiki/Main_Page' }] });
+  freshRequireStore();
+  handle.chrome.scripting = {
+    async executeScript() {
+      return [{ result: pageResult }];
+    }
+  };
+  try {
+    const F = freshRequireFetch();
+    const spec = {
+      url: 'https://en.wikipedia.org/api/rest_v1/feed/featured/2026/11/30',
+      method: 'GET',
+      origin: 'https://en.wikipedia.org'
+    };
+
+    pageResult = {
+      ok: true, status: 200, finalUrl: 'https://en.wikipedia.org/api/rest_v1/feed/featured/2026/11/30',
+      redirected: false, json: null, text: 'x', truncated: true
+    };
+    const out = await F.executeBoundSpec(spec, 46);
+    check(out && out.success === true && out.truncated === true && out.text === 'x',
+      'BODY-CAP: executeBoundSpec copies truncated:true onto its success result (got '
+      + JSON.stringify(out && out.truncated) + ')');
+
+    pageResult = {
+      ok: true, status: 200, finalUrl: 'https://en.wikipedia.org/api/rest_v1/feed/featured/2026/11/30',
+      redirected: false, json: { ok: true }, text: null
+    };
+    const whole = await F.executeBoundSpec(spec, 46);
+    check(whole && whole.success === true && whole.truncated === false,
+      'BODY-CAP: executeBoundSpec reports truncated:false when the page result carries no flag (got '
+      + JSON.stringify(whole && whole.truncated) + ')');
+
+    pageResult = { status: 200, json: { items: [], cursor: 'next' } };
+    const projected = await F.executeBoundSpec({
+      ...spec, schemaVersion: 3, extract: 'missing', pagination: { next: 'cursor', maxLength: 10 }
+    }, 46);
+    check(projected.projectionMiss === true && Array.isArray(projected.data.items)
+      && projected.nextCursor === 'next', 'V3: a projection miss retains bounded JSON and reads the cursor independently');
+    const oversizeCursor = await F.executeBoundSpec({
+      ...spec, schemaVersion: 3, pagination: { next: 'cursor', maxLength: 3 }
+    }, 46);
+    check(oversizeCursor.nextCursor === null, 'V3: a cursor beyond the configured length is unavailable');
+  } finally {
+    handle.restore();
+  }
+}
+
+async function runBoundedTransportCases(F) {
+  const previousFetch = globalThis.fetch;
+  const previousLocation = globalThis.location;
+  const origin = 'https://example.com';
+  const spec = { schemaVersion: 3, url: origin + '/read', origin, method: 'GET', maxBytes: 1024, timeoutMs: 100 };
+  try {
+    globalThis.location = { origin };
+    let calls = 0;
+    let cancelled = false;
+    let fetchMode;
+    globalThis.fetch = async (_url, init) => {
+      calls++;
+      fetchMode = init.mode;
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('é'.repeat(601)));
+        },
+        cancel() {
+          cancelled = true;
+        }
+      });
+      return new Response(stream, {
+        headers: { Link: '</read?cursor=next>; rel="next"', 'Retry-After': '5', 'X-Private': 'fixture' }
+      });
+    };
+    const out = await F.capabilityFetchInPage(spec);
+    check(out.bodyLimitExceeded === true && out.truncated === true && out.text.length === 512 && cancelled,
+      'BOUNDS: the stream stops at the byte limit, including multibyte payloads');
+    check(fetchMode === 'same-origin' && out.headers.link && out.headers['retry-after'] === '5'
+      && !Object.hasOwn(out.headers, 'x-private'), 'BOUNDS: v3 uses same-origin mode and retains only allowlisted headers');
+    const rejected = await F.capabilityFetchInPage({ ...spec, url: 'https://other.example/read' });
+    check(rejected.failureKind === 'origin' && calls === 1, 'BOUNDS: a mismatched target is rejected before calling fetch');
+
+    globalThis.fetch = async (_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    const timedOut = await F.capabilityFetchInPage(spec);
+    check(timedOut.failureKind === 'timeout', 'BOUNDS: a request that stalls is canceled and identified as a timeout');
+  } finally {
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+    globalThis.fetch = previousFetch;
+  }
+}
+
+// ---- REDIRECT: opt-in, same-origin-only redirect follow ----------------------
+async function runRedirectFollowInPageCases(F) {
+  const priorLocation = globalThis.location;
+  const priorFetch = globalThis.fetch;
+  const QUESTION_URL = 'https://stackoverflow.com/questions/11227809/why-is-branch-prediction-faster/11227902';
+  const QUESTION_HTML = '<html><body><div id="answer-11227902" class="answer">Accepted answer</div></body></html>';
+  let recordedRedirect = null;
+  let recordedMode;
+  // Where a followed redirect ends; the default models the /a/<id> share link
+  // landing on its own question page.
+  let followLandsOn = QUESTION_URL;
+  try {
+    globalThis.location = { origin: 'https://stackoverflow.com' };
+    globalThis.fetch = async function (url, init) {
+      recordedRedirect = init ? init.redirect : null;
+      recordedMode = init?.mode;
+      if (init && init.redirect === 'follow') {
+        return { status: 200, ok: true, type: 'basic', url: followLandsOn, text: async () => QUESTION_HTML };
+      }
+      // Manual mode: the browser hands back the 302 as an opaque redirect.
+      return { status: 0, ok: false, type: 'opaqueredirect', url: String(url), text: async () => '' };
+    };
+    const base = {
+      url: 'https://stackoverflow.com/a/11227902',
+      method: 'GET',
+      origin: 'https://stackoverflow.com',
+      headers: { Accept: 'text/html' }
+    };
+
+    const manualOut = await F.capabilityFetchInPage(base);
+    check(recordedRedirect === 'manual' && recordedMode === undefined && manualOut && manualOut.redirected === true,
+      'REDIRECT: a spec without followRedirects still fetches with redirect:manual and reports the 302 as redirected (got '
+      + JSON.stringify(recordedRedirect) + ', redirected=' + JSON.stringify(manualOut && manualOut.redirected) + ')');
+
+    const looseOut = await F.capabilityFetchInPage(Object.assign({}, base, { followRedirects: 'yes' }));
+    check(recordedRedirect === 'manual' && looseOut && looseOut.redirected === true,
+      'REDIRECT: only followRedirects === true opts in; any other value keeps redirect:manual (got '
+      + JSON.stringify(recordedRedirect) + ')');
+
+    followLandsOn = QUESTION_URL;
+    const sameOriginOut = await F.capabilityFetchInPage(Object.assign({}, base, { followRedirects: true }));
+    check(recordedRedirect === 'follow' && recordedMode === 'same-origin',
+      'REDIRECT: redirect opt-in constrains every Fetch request to the same origin');
+    check(sameOriginOut && sameOriginOut.redirected === false
+      && sameOriginOut.finalUrl === QUESTION_URL
+      && sameOriginOut.text === QUESTION_HTML,
+      'REDIRECT: a followed redirect that lands on location.origin returns redirected:false with the final question HTML (got redirected='
+      + JSON.stringify(sameOriginOut && sameOriginOut.redirected) + ')');
+
+    followLandsOn = 'https://login.example.com/sso?return=%2Fa%2F11227902';
+    const crossOriginOut = await F.capabilityFetchInPage(Object.assign({}, base, { followRedirects: true }));
+    check(recordedRedirect === 'follow' && crossOriginOut && crossOriginOut.redirected === true
+      && crossOriginOut.finalUrl === 'https://login.example.com/sso?return=%2Fa%2F11227902',
+      'REDIRECT: a followed redirect that lands on another origin returns redirected:true (got '
+      + JSON.stringify(crossOriginOut && crossOriginOut.redirected) + ')');
+
+    followLandsOn = 'not a url';
+    const badUrlOut = await F.capabilityFetchInPage(Object.assign({}, base, { followRedirects: true }));
+    check(badUrlOut && badUrlOut.redirected === true,
+      'REDIRECT: a followed response whose final URL cannot be parsed is treated as redirected');
+  } finally {
+    if (priorLocation === undefined) { delete globalThis.location; } else { globalThis.location = priorLocation; }
+    if (priorFetch === undefined) { delete globalThis.fetch; } else { globalThis.fetch = priorFetch; }
+  }
 }
 
 // ---- FETCH-05: built errors.ts passthrough (RECOVERY_AMBIGUOUS verbatim) -----

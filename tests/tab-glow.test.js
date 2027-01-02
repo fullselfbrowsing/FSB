@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The glow on a tab the autopilot works in while the user is on another one
+ * The glow on a tab the autopilot or an agent works in
  * (extension/content/tab-glow.js), run in a small DOM (tests/helpers/mini-dom.js).
  * That the bar's state names the glow is in tests/heads-up-controller.test.js,
  * and which icon a real Chrome shows is in tests/tab-glow-browser.test.mjs.
@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { createDocument } = require('./helpers/mini-dom');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -31,7 +32,15 @@ const test = (name, fn) => tests.push([name, fn]);
 // picture drawn fainter. `unreadable` is the
 // browser refusing an icon the page may not read (another site's, without CORS),
 // `tainted` a canvas that may not be read once the icon is on it, and `pixels`
-// what the canvas hands the script to recolour.
+// what the canvas hands the script to recolour. `clock` is the time of day, which
+// pages may share; it stands still until pass() moves it on. Without one a page
+// starts on a beat the orange icon has. `minute` is a page Chrome slows once `slowed`
+// is set: its timers run once a minute, this many ms after the full one, and as they
+// were set for three seconds after the page has changed its icon.
+const NOON = 1_800_000_000_000;
+const SWAP = 1200;
+const LATER = 100;
+const MINUTE = 60000;
 function makePage(head, options = {}) {
   const document = createDocument('');
   const headEl = document.createElement('head');
@@ -41,10 +50,19 @@ function makePage(head, options = {}) {
   document.baseURI = 'https://shop.test/cart';
   document.readyState = 'complete';
   document.visibilityState = options.hidden === false ? 'visible' : 'hidden';
-  const w = { document, asked: [], told: [], alive: true, reduced: options.reduced === true, ticks: [], shadows: [], put: null };
+  const clock = options.clock || { now: NOON };
+  const w = { document, asked: [], told: [], alive: true, reduced: options.reduced === true, clock, due: new Map(), shadows: [], put: null, icons: [], slowed: false };
   const create = document.createElement;
   document.createElement = (tag) => {
     const el = create(tag);
+    if (tag === 'link') {
+      const write = el.setAttribute;
+      el.setAttribute = (name, value) => {
+        // Chrome takes no notice of an address that is set again.
+        if (name === 'href' && el.getAttribute('href') !== value) w.icons.push({ at: clock.now, href: value });
+        write.call(el, name, value);
+      };
+    }
     if (tag === 'canvas') {
       const drawn = [];
       let sealed = false;   // the site's icon is on it, and `tainted` forbids reading it then
@@ -107,9 +125,25 @@ function makePage(head, options = {}) {
       get src() { return this.address; }
     },
     matchMedia: () => ({ matches: w.reduced }),
-    setInterval: (fn) => { w.ticks.push(fn); return w.ticks.length; },
-    clearInterval: (id) => { if (id) w.ticks[id - 1] = null; },
+    Date: { now: () => clock.now },
+    setTimeout: (fn, ms) => { w.due.set(w.timed = (w.timed || 0) + 1, { fn, at: clock.now + ms + (options.late || 0) }); return w.timed; },
+    setInterval: (fn, ms) => { w.due.set(w.timed = (w.timed || 0) + 1, { fn, at: clock.now + ms, every: ms }); return w.timed; },
+    clearTimeout: (id) => { w.due.delete(id); },
+    clearInterval: (id) => { w.due.delete(id); },
     FSB: {}
+  };
+  const awake = () => !w.slowed || (clock.now - options.minute) % MINUTE === 0
+    || (w.icons.length > 0 && w.icons[w.icons.length - 1].at >= w.slowed && clock.now - w.icons[w.icons.length - 1].at < 3000);
+  // What is due by now runs, in its order.
+  w.run = () => {
+    for (;;) {
+      if (!awake()) return;
+      const [next] = Array.from(w.due).filter(([, t]) => t.at <= clock.now).sort(([, a], [, b]) => a.at - b.at);
+      if (!next) return;
+      const [id, t] = next;
+      if (t.every) t.at += t.every; else w.due.delete(id);
+      t.fn();
+    }
   };
   // Safari: the title is the document's own, and what changes it is told by hand (retitle).
   w.heard = {};
@@ -140,9 +174,19 @@ function makePage(head, options = {}) {
       document.dispatchEvent({ type: 'visibilitychange', target: document });
       await flush();
     },
-    tick() { const fn = w.ticks.filter(Boolean).pop(); if (fn) fn(); },
-    timers: () => w.ticks.filter(Boolean).length
+    pass(ms) { pass(ms, [w]); },
+    tick() { pass(SWAP, [w]); },
+    timers: () => w.due.size
   });
+}
+
+// Time goes by, a few milliseconds at a time, for pages that share a clock.
+function pass(ms, pages) {
+  const { clock } = pages[0];
+  for (const end = clock.now + ms; clock.now < end;) {
+    clock.now = Math.min(end, clock.now + 50);
+    for (const p of pages) p.run();
+  }
 }
 
 const SHOP = '<link rel="stylesheet" href="/a.css"><link rel="icon" sizes="16x16" href="/i16.png"><link rel="shortcut icon" sizes="32x32" href="https://cdn.test/i32.png">';
@@ -186,15 +230,175 @@ test('the icon\'s main tone becomes the accent, lighter parts go pale and darker
   assert.ok(p.shadows.length > 0 && p.shadows.every((colour) => colour.startsWith('rgba(255, 140, 0, ')), 'and the glow is the accent');
 });
 
-test('a tab the user is on has no mark, and it goes when they come', async () => {
+test('the tab the user is on is marked as well while somebody works in it, and not for an answer', async () => {
   const p = makePage(SHOP, { hidden: false });
-  await p.set('working');
-  assert.deepStrictEqual([p.ours(), p.asked.length], [null, 0], 'nothing is drawn or asked for a tab in front');
+  await p.set('working', '', false);
+  assert.strictEqual(p.ours().getAttribute('href'), bright(I32));
+  p.tick();
+  assert.strictEqual(p.ours().getAttribute('href'), bright(I32), 'not on the beat itself');
+  p.pass(LATER);
+  assert.strictEqual(p.ours().getAttribute('href'), low(I32), 'and then it takes turns there too');
   await p.show(false);
-  assert.ok(p.ours());
   await p.show(true);
+  assert.deepStrictEqual([p.ours().getAttribute('href'), p.timers()], [low(I32), 1], 'coming and going changes nothing');
+  await p.set('answer', 'session_1', false);
   assert.deepStrictEqual(p.links(), [['stylesheet', '/a.css'], ['icon', '/i16.png'], ['shortcut icon', 'https://cdn.test/i32.png']], 'the head is as the page made it');
   assert.strictEqual(p.timers(), 0);
+  const q = makePage(SHOP, { hidden: false });
+  await q.set('answer', 'session_1', false);
+  assert.deepStrictEqual([q.ours(), q.asked.length, q.timers()], [null, 0, 0], 'nothing is drawn or asked for an answer in front');
+});
+
+// Decision 0089: the time of day says which picture is due, so no tab has to
+// know of another. The one in front changes a little after the beat.
+test('tabs marked at different times change together', async () => {
+  const clock = { now: NOON + 130 };
+  const pages = [];
+  for (const after of [0, 400, 700, 1900]) {
+    pass(after, pages.length ? pages : [{ clock, run() {} }]);
+    const p = makePage(SHOP, { clock, hidden: pages.length % 2 === 0 });
+    await p.set('working', '', pages.length % 2 === 0);
+    pages.push(p);
+  }
+  const shown = () => pages.map((p) => p.ours().getAttribute('href'));
+  let changes = 0;
+  let last = shown();
+  for (let i = 0; i < 240; i += 1) {   // 12 seconds
+    pass(50, pages);
+    const now = shown();
+    const after = clock.now % SWAP;
+    if (after >= LATER) assert.strictEqual(new Set(now).size, 1, `one picture in all of them, ${clock.now - NOON} ms in: ${now}`);
+    if (now[0] !== last[0]) {
+      changes += 1;
+      assert.ok(after < 50, 'behind it changes on the beat');
+    }
+    if (now[1] !== last[1]) assert.ok(after >= LATER && after < LATER + 50, 'and in front a little later');
+    last = now;
+  }
+  assert.deepStrictEqual([changes, pages.map((p) => p.timers())], [10, [1, 1, 1, 1]]);
+});
+
+// Chrome draws the tab strip 200 ms after the first change, with all that came by
+// then, and macOS holds the timers of a tab behind back by up to 200 ms.
+test('tabs behind whose timers come late still change in the same redraw as the tab in front', async () => {
+  const clock = { now: NOON + 130 };
+  const pages = [0, 150, 200].map((late) => makePage(SHOP, { clock, late, hidden: late > 0 }));
+  for (const p of pages) await p.set('working', '', p !== pages[0]);
+  const shown = () => pages.map((p) => p.ours().getAttribute('href'));
+  const beats = new Map();
+  let last = shown();
+  for (let i = 0; i < 250; i += 1) {   // past the last one's late timers
+    pass(50, pages);
+    const now = shown();
+    now.forEach((href, tab) => { if (href !== last[tab]) beats.set(Math.floor(clock.now / SWAP), [...(beats.get(Math.floor(clock.now / SWAP)) || []), clock.now]); });
+    last = now;
+  }
+  assert.strictEqual(beats.size, 10);
+  for (const times of beats.values()) {
+    assert.strictEqual(times.length, 3);
+    assert.ok(Math.max(...times) - Math.min(...times) <= 100, `with time to spare: ${times.map((at) => at % SWAP)}`);
+  }
+});
+
+test('a beat that comes early or late shows the picture that is due, and the next one is on time', async () => {
+  const p = makePage(SHOP);
+  await p.set('working');
+  const [beat] = p.due.values();
+  assert.strictEqual(beat.at, NOON + SWAP);
+  p.clock.now = NOON + SWAP - 1;   // a hair early
+  p.due.clear();
+  beat.fn();
+  assert.deepStrictEqual([p.ours().getAttribute('href'), Array.from(p.due.values()).map((t) => t.at)], [bright(I32), [NOON + SWAP]], 'nothing changes yet, and it comes again at once');
+  p.pass(1);
+  assert.strictEqual(p.ours().getAttribute('href'), low(I32));
+  // A browser that slows a hidden tab's timers wakes it seconds late.
+  p.clock.now = NOON + 4 * SWAP + 700;
+  p.run();
+  assert.deepStrictEqual([p.ours().getAttribute('href'), Array.from(p.due.values()).map((t) => t.at)], [bright(I32), [NOON + 5 * SWAP]]);
+});
+
+// Found in review: a minute is 25 rounds of the two pictures, so a page that Chrome wakes once a minute
+// had the same one due each time, and its tab stood still for as long as the work went on.
+test('a tab that Chrome wakes once a minute goes on flashing after the first of them', async () => {
+  for (let minute = 0; minute < 2 * SWAP; minute += 100) {
+    const p = makePage(SHOP, { minute });
+    await p.set('working', '', true);
+    p.pass(2 * SWAP + 50);
+    p.slowed = p.clock.now;   // five minutes behind
+    p.pass(MINUTE);           // so it is woken once in here
+    const from = p.clock.now;
+    let changes = 0;
+    let last = p.ours().getAttribute('href');
+    while (p.clock.now < from + 10 * SWAP) {
+      p.pass(50);
+      const now = p.ours().getAttribute('href');
+      if (now !== last) changes += 1;
+      last = now;
+      assert.strictEqual(now, Math.floor(p.clock.now / SWAP) % 2 === 0 ? bright(I32) : low(I32), `the picture that is due, woken ${minute} ms after the minute`);
+    }
+    assert.strictEqual(changes, 10, `woken ${minute} ms after the minute`);
+  }
+});
+
+test('the icon changes once a beat, and a steady mark not at all', async () => {
+  const changes = async (options, kind, behind, between = () => {}) => {
+    const p = makePage(SHOP, options);
+    await p.set(kind, 'one', behind);
+    const from = p.icons.length;
+    for (let beat = 0; beat < 10; beat += 1) {
+      p.pass(SWAP + LATER / 2 - (p.clock.now % SWAP));
+      await between(p);
+      p.pass(LATER / 2);
+    }
+    return p.icons.length - from;
+  };
+  assert.strictEqual(await changes({}, 'working', true), 10);
+  assert.strictEqual(await changes({ hidden: false }, 'working', false), 10);
+  // The bar tells the page again just before the tab in front changes: it does then, and its beat finds the picture up.
+  assert.strictEqual(await changes({ hidden: false }, 'working', false, (p) => p.set('working', 'one', false)), 10, 'in front nothing goes in between');
+  assert.strictEqual(await changes({}, 'answer', true), 0);
+  assert.strictEqual(await changes({ reduced: true }, 'working', true), 0);
+});
+
+test('a page on its way out has its own icon, which the history keeps', async () => {
+  const head = [['stylesheet', '/a.css'], ['icon', '/i16.png'], ['shortcut icon', 'https://cdn.test/i32.png']];
+  const p = makePage(SHOP, { hidden: false });
+  await p.set('working');
+  p.heard.beforeunload({});
+  assert.deepStrictEqual(p.links(), head);
+  await p.show(false);   // as a page does that goes
+  await p.set('working', '', true);
+  p.tick();
+  await flush();
+  assert.deepStrictEqual([p.links(), p.ours()], [head, null], 'nothing brings the mark back while it goes');
+  p.pass(3000);
+  assert.strictEqual(p.ours(), null);
+  p.pass(1000);   // five seconds: it was a download, or the user chose to stay
+  await flush();
+  assert.ok(p.ours(), 'a page that stays has its mark again');
+  // One that is over by then has none.
+  p.heard.beforeunload({});
+  await p.set(null);
+  p.pass(6000);
+  assert.deepStrictEqual([p.links(), p.timers()], [head, 0]);
+});
+
+test('a page that leaves while its pictures are drawn does not get the mark after all', async () => {
+  const p = makePage(SHOP, { hidden: false });
+  p.glow.set('working', '', false);
+  p.heard.beforeunload({});
+  await flush();
+  assert.deepStrictEqual([p.asked.length, p.ours()], [1, null]);
+});
+
+test('a page brought back from the back-forward cache has its mark at once', async () => {
+  const p = makePage(SHOP, { hidden: false });
+  await p.set('working');
+  p.heard.beforeunload({});
+  p.heard.pageshow({ persisted: false });
+  assert.strictEqual(p.ours(), null);
+  p.heard.pageshow({ persisted: true });
+  assert.deepStrictEqual([!!p.ours(), p.timers()], [true, 1]);
 });
 
 test('the mark goes when the run leaves the tab', async () => {
@@ -236,8 +440,6 @@ test('an answer is marked, steady, until the user has had the page before them',
 // is visible (utils/visibility-lease.js), wherever the tab is. Only the worker knows.
 test('a page that is told it is visible goes by what the worker says', async () => {
   const p = makePage(SHOP, { hidden: false });
-  await p.set('working', '', true);
-  assert.ok(p.ours(), 'the user is on another tab');
   await p.set('answer', 'session_1', true);
   assert.ok(p.ours(), 'the answer is not taken for seen');
   await p.show(false);   // the page is let go, and knows that it is hidden
@@ -325,7 +527,7 @@ test('an icon the page writes to our link becomes its own', async () => {
   assert.deepStrictEqual(p.links().slice(0, 3), [['stylesheet', '/a.css'], ['icon-aside', '/unread-3.png'], ['icon-aside', 'https://cdn.test/i32.png']], 'its first icon link has it');
   assert.ok(/^data:image\/png;base64,(halo@|icon:)/.test(p.ours().getAttribute('href')) && !p.ours().hasAttribute('sizes') && !p.ours().hasAttribute('type'), 'and ours the mark');
   find(p).setAttribute('href', '/unread-4.png');
-  await p.show(true);   // before the next beat
+  await p.set(null);   // before the next beat
   assert.deepStrictEqual(p.links().slice(1), [['icon', '/unread-4.png'], ['shortcut icon', 'https://cdn.test/i32.png']]);
   const [icon] = p.document.querySelectorAll('link').slice(1);
   assert.deepStrictEqual([icon.getAttribute('sizes'), icon.getAttribute('type')], ['32x32', 'image/png']);
@@ -387,6 +589,9 @@ test('Safari gets a sign before the title, and its icon links are left alone', a
   const writes = p.wrote;
   p.tick(); p.tick();
   assert.deepStrictEqual([p.strip(), p.wrote], ['\u25D0\u00A0Cart', writes], 'and it does not take turns: Safari writes each title into its history');
+  await p.show(true);
+  assert.deepStrictEqual([p.strip(), p.glow.shown(), p.heard.beforeunload], ['Cart', false, undefined], 'the tab the user is on has no sign');
+  await p.show(false);
   await p.set('answer', 'one');
   assert.strictEqual(p.strip(), '\u25CF\u00A0Cart', 'a full circle for an answer');
   await p.show(true);
@@ -451,7 +656,7 @@ test("Safari: the history keeps the page's own title", async () => {
   p.heard.pageshow({ persisted: true });
   assert.strictEqual(p.strip(), '\u25D0\u00A0Cart', 'a page brought back has it again');
   p.alive = false;   // the extension was updated: this script is an old one
-  p.tick();
+  p.pass(5000);
   assert.deepStrictEqual([p.strip(), p.timers()], ['Cart', 0], 'its sign goes');
   p.retitle('Basket');
   assert.deepStrictEqual([p.strip(), p.watchers.length], ['Basket', 0], 'and it lets go');
@@ -473,7 +678,7 @@ test('the link is one a session recording leaves out', async () => {
 test('the mark is the overlay accent, and the script is injected before the bar\'s', () => {
   const token = /--fsb-ov-accent:\s*(#[0-9a-f]{6})/i.exec(read('design-system/tokens/overlay.css'));
   assert.ok(token && SOURCE.includes("const ACCENT = '" + token[1] + "';"), 'ACCENT is --fsb-ov-accent');
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   const list = background.slice(background.indexOf('const CONTENT_SCRIPT_FILES = ['), background.indexOf('];', background.indexOf('const CONTENT_SCRIPT_FILES = [')));
   assert.ok(list.indexOf("'content/tab-glow.js'") > list.indexOf("'content/init.js'") && list.indexOf("'content/tab-glow.js'") < list.indexOf("'content/heads-up.js'"));
 });

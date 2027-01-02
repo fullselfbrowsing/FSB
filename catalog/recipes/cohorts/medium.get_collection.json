@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "medium.get_collection",
+  "origin": "https://medium.com",
+  "endpoint": "/_/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "collection_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Medium collection/publication ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "collection_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "CollectionQuery",
+      "query": "query CollectionQuery($collectionId: ID!) { collection(id: $collectionId) { id name slug description subscriberCount domain shortDescription creator { id name username } } }",
+      "variables": {
+        "collectionId": "{{collection_id}}"
+      },
+      "singleElementBatch": true
+    }
+  },
+  "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+  "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.collection) == 'object' && type(data.collection.id) == 'string' && length(data.collection.id) > `0`)"
+}

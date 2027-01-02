@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "ynab.list_months",
+  "origin": "https://app.ynab.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "ynab",
+    "action": "list_months"
+  }
+}

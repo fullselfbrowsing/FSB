@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "chipotle.get_ordering_status",
+  "origin": "https://www.chipotle.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "country": {
+        "type": "string",
+        "description": "Country code (default \"US\")"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "chipotle",
+    "action": "get_ordering_status"
+  }
+}

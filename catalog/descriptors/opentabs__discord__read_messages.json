@@ -6,7 +6,7 @@
     "read recent messages from a channel in discord",
     "read recent messages from a discord channel with optional pagination in discord"
   ],
-  "description": "Read recent messages from a Discord channel with optional pagination",
+  "description": "Read recent messages from a Discord channel with optional pagination. Use only one of before, after, and around in a call. The Discord web app (discord.com/app) must be open in the selected tab.",
   "actionVerb": "read",
   "sideEffectClass": "read",
   "params": {

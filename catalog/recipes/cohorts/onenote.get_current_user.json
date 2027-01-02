@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "onenote.get_current_user",
+  "origin": "https://onenote.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "onenote",
+    "action": "get_current_user"
+  }
+}

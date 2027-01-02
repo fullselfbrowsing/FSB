@@ -10,6 +10,7 @@ const { spawnSync } = require('child_process');
 const vm = require('vm');
 
 const locale = require('../extension/utils/ui-locale.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 const root = path.join(__dirname, '..');
 
 let passed = 0;
@@ -52,6 +53,7 @@ for (const [tag, code] of [
   ['he', 'he'], ['he-IL', 'he'], ['iw', 'he'], ['iw-IL', 'he'], ['yi', 'en'],
   ['fr', 'fr'], ['fr-FR', 'fr'], ['fr-CA', 'fr'], ['fr-BE', 'fr'], ['fr_CH', 'fr'],
   ['ar', 'ar'], ['ar-EG', 'ar'], ['ar-SA', 'ar'], ['ar_AE', 'ar'], ['ar-MA', 'ar'], ['fa-IR', 'en'], ['ur', 'en'],
+  ['nb', 'nb'], ['nb-NO', 'nb'], ['no', 'nb'], ['no-NO', 'nb'], ['nn', 'nb'], ['nn_NO', 'nb'], ['da-DK', 'en'], ['sv-SE', 'en'],
   ['vi', 'vi'], ['vi-VN', 'vi'], ['vi_VN', 'vi'], ['th-TH', 'en'],
 ]) {
   check(locale.resolveLocale(tag) === code, 'browser tag ' + tag + ' resolves to ' + code);
@@ -63,6 +65,7 @@ check(locale.folderFor('fr') === 'fr' && locale.directionFor('fr') === 'ltr', 'F
 check(locale.directionFor('he') === 'rtl', 'Hebrew reads right to left');
 check(locale.folderFor('ar') === 'ar' && locale.directionFor('ar') === 'rtl', 'Arabic folder is ar, read right to left');
 check(locale.folderFor('vi') === 'vi' && locale.directionFor('vi') === 'ltr', 'Vietnamese folder is vi, read left to right');
+check(locale.folderFor('nb') === 'nb' && locale.directionFor('nb') === 'ltr', 'Norwegian folder is nb, read left to right');
 check(locale.PUBLIC_LOCALES.filter((code) => locale.directionFor(code) === 'rtl').join(',') === 'he,ar',
   'Hebrew and Arabic are the right-to-left languages');
 check(locale.directionFor('constructor') === 'ltr' && locale.directionFor(undefined) === 'ltr',
@@ -163,7 +166,7 @@ check(!source.includes('document.cookie'), 'resolver does not read document.cook
 
 // Nothing in the service worker translates, so it does not load the module.
 // Content scripts do, right before the overlay that uses it.
-const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+const background = readWorkerSource();
 check(!background.includes("importScripts('utils/ui-locale.js')"), 'the service worker does not load ui-locale.js');
 const contentScriptOrder = /'utils\/ui-locale\.js',\s*'content\/visual-feedback\.js'/;
 check(contentScriptOrder.test(background),
@@ -240,8 +243,8 @@ for (const name of ['bad-missing', 'bad-empty', 'bad-placeholder', 'bad-undefine
   check(result.status === 1, `${name} fixture fails the gate`);
 }
 
-const autonyms = ['English', 'Español', 'Deutsch', 'Français', 'Português (Brasil)', 'Bahasa Indonesia', 'Tiếng Việt', 'Русский', 'עברית', 'العربية', '日本語', '한국어', '简体中文', '繁體中文'];
-check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the fourteen native autonyms');
+const autonyms = ['English', 'Español', 'Deutsch', 'Français', 'Norsk bokmål', 'Português (Brasil)', 'Bahasa Indonesia', 'Tiếng Việt', 'Русский', 'עברית', 'العربية', '日本語', '한국어', '简体中文', '繁體中文'];
+check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the fifteen native autonyms');
 locale.setBrowserTag('en');
 locale.setPreferredLanguages(['ja-JP', 'en']);
 locale.saveOverride('de');
@@ -970,7 +973,7 @@ function extractNamedFunction(source, name) {
   vm.runInContext(fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8'), sandbox);
   const shipped = sandbox.fsbUiLocale;
   const optionsSource = fs.readFileSync(path.join(root, 'extension/ui/options.js'), 'utf8');
-  const backgroundSource = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const backgroundSource = readWorkerSource();
   const codesSource = backgroundSource.match(/const FSB_AGENT_CONNECTION_FAILURE_CODES = Object\.freeze\(\{[\s\S]*?\}\);/)[0];
   const providerLabels = { 'claude-code': 'Claude Code', 'grok-build': 'Grok Build' };
   const bg = {
@@ -1385,9 +1388,9 @@ async function asyncChecks() {
     const picker = fakeSelect();
     shipped.mountSelect(picker);
     const automatic = picker.options[0];
-    check(picker.options.length === 15 && automatic.value === ''
+    check(picker.options.length === 16 && automatic.value === ''
         && automatic.attrs['data-i18n'] === 'lang_follow_browser' && automatic.textContent === 'Automatic',
-      'the picker lists Automatic, keyed for translation, before the fourteen languages');
+      'the picker lists Automatic, keyed for translation, before the fifteen languages');
     check(JSON.stringify(picker.options.slice(1).map((o) => o.textContent)) === JSON.stringify(autonyms),
       'the picker lists each language by its own name');
     check(shippedCatalogs.ja.lang_follow_browser === '自動' && shippedCatalogs.de.lang_follow_browser === 'Automatisch',

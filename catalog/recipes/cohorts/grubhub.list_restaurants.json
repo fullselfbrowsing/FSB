@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "grubhub.list_restaurants",
+  "origin": "https://www.grubhub.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "address": {
+        "type": "string",
+        "description": "Delivery address to find restaurants for"
+      },
+      "query": {
+        "type": "string",
+        "description": "Search term (cuisine, dish, or restaurant name)"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of restaurants to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "grubhub",
+    "action": "list_restaurants"
+  }
+}

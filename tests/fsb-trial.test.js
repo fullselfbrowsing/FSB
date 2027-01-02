@@ -49,7 +49,7 @@ const TOMORROW = '2026-12-17T00:00:00.000Z';
 function statusBody(over) {
   return Object.assign({
     ok: true, state: 'active', usedUsd: 0.07, limitUsd: 1, days: 30,
-    startedAt: new Date(NOW - 6 * DAY).toISOString(), endsAt: new Date(NOW + 24 * DAY).toISOString(), pausedUntil: null,
+    startedAt: new Date(NOW - 6 * DAY).toISOString(), endsAt: null, pausedUntil: null,
     chatModel: SERVER_CONTRACT.CHAT_MODEL, speechModel: SERVER_CONTRACT.SPEECH_MODEL,
   }, over || {});
 }
@@ -97,8 +97,7 @@ function paritySection() {
     T.CONTRACT.REASONS.every((reason) => Object.values(T.CONTRACT.REASON_CLASS).filter((list) => list.includes(reason)).length === 1));
   check('the contract names the models the server calls by default',
     T.CONTRACT.CHAT_MODEL === DEFAULT_CHAT_MODEL && T.CONTRACT.SPEECH_MODEL === DEFAULT_SPEECH_MODEL);
-  check('...and the allowance and days it gives by default',
-    T.CONTRACT.DEFAULT_LIMIT_USD === DEFAULTS.usdPerId && T.CONTRACT.DEFAULT_DAYS === DEFAULTS.days);
+  check('...and the allowance it gives by default', T.CONTRACT.DEFAULT_LIMIT_USD === DEFAULTS.usdPerId);
   check('the server origin is the FSB site', T.SERVER_ORIGIN === 'https://full-selfbrowsing.com');
   check('the addresses follow from the contract',
     T.BASE_URL === 'https://full-selfbrowsing.com/api/trial' && T.API_BASE_URL === T.BASE_URL + '/v1'
@@ -154,8 +153,7 @@ async function statusSection() {
   let fetchImpl = fakeFetch(200, statusBody());
   let r = await T.status({ trialId: TRIAL_ID, fetchImpl });
   check('an answer comes back with the fields of the trial',
-    show(r) === show({ ok: true, state: 'active', usedUsd: 0.07, limitUsd: 1, days: 30,
-      startedAt: statusBody().startedAt, endsAt: statusBody().endsAt, pausedUntil: null }), show(r));
+    show(r) === show({ ok: true, state: 'active', usedUsd: 0.07, limitUsd: 1, pausedUntil: null }), show(r));
   const call = fetchImpl.calls[0];
   check('it asks the FSB server', call.url === 'https://full-selfbrowsing.com/api/trial/status' && call.init.method === 'GET');
   check('...with the trial ID as the bearer credential and no other header',
@@ -164,7 +162,7 @@ async function statusSection() {
     call.init.credentials === 'omit' && call.init.cache === 'no-store' && call.init.redirect === 'error');
   check('...and never with the trial ID in the address', !call.url.includes(TRIAL_ID));
 
-  fetchImpl = fakeFetch(200, statusBody({ state: 'new', usedUsd: 0, startedAt: null, endsAt: null }));
+  fetchImpl = fakeFetch(200, statusBody({ state: 'new', usedUsd: 0, startedAt: null }));
   r = await T.status({ fetchImpl });
   check('without a trial ID it asks with no header', r.ok === true && r.state === 'new' && show(fetchImpl.calls[0].init.headers) === show({}));
   r = await T.status({ trialId: 'nope', fetchImpl: fakeFetch(200, statusBody()) });
@@ -188,12 +186,14 @@ async function statusSection() {
     ['a state outside the contract', { state: 'gold' }],
     ['a negative amount', { usedUsd: -1 }],
     ['no allowance', { limitUsd: 0 }],
-    ['days that are no count', { days: 2.5 }],
-    ['a date that is none', { endsAt: 'soon' }],
+    ['a pause until no time', { pausedUntil: 'soon' }],
   ]) {
     r = await T.status({ trialId: TRIAL_ID, fetchImpl: fakeFetch(200, statusBody(over)) });
     check(`an answer with ${label} is invalid_response`, r.ok === false && r.reason === 'invalid_response', show(r));
   }
+  // The server keeps both for released versions, and may drop them one day.
+  r = await T.status({ trialId: TRIAL_ID, fetchImpl: fakeFetch(200, statusBody({ days: undefined, startedAt: undefined, endsAt: undefined })) });
+  check('days and dates are not asked for', r.ok === true && r.state === 'active', show(r));
 
   r = await T.status({ trialId: TRIAL_ID, fetchImpl: async () => { throw new TypeError('Failed to fetch'); } });
   check('a fetch failure is network_error', r.reason === 'network_error');
@@ -231,19 +231,18 @@ function stateSection() {
   console.log('\n--- the stored state ---');
   check('nothing stored is the empty state', show(T.normalizeState(undefined)) === show(T.EMPTY_STATE));
   check('junk is dropped field by field',
-    show(T.normalizeState({ state: 'gold', usedUsd: -1, limitUsd: 0, days: 1.5, startedAt: 'x', endsAt: 7, checkedAt: 'y',
+    show(T.normalizeState({ state: 'gold', usedUsd: -1, limitUsd: 0, checkedAt: 'y',
       blockedUntil: NOW, blockedReason: 'nope', voiceNoticeShown: true })) === show(T.EMPTY_STATE));
   check('the empty state is frozen', Object.isFrozen(T.EMPTY_STATE));
 
   let v = T.view(null, NOW);
   check('before anything is known the trial is new and usable',
     v.phase === 'new' && v.usable === true && v.over === false && v.reason === null, show(v));
-  check('...with the contract\'s allowance and days', v.limitUsd === 1 && v.leftUsd === 1 && v.usedUsd === 0 && v.days === 30);
+  check('...with the contract\'s allowance', v.limitUsd === 1 && v.leftUsd === 1 && v.usedUsd === 0);
   check('...and all of it left', v.leftPercent === 100, show(v));
-  check('...and no dates', v.daysLeft === null && v.endsAt === null && v.until === null);
+  check('...and nothing to wait for', v.until === null);
 
-  let s = T.applyStatus(null, { ok: true, state: 'active', usedUsd: 0.07, limitUsd: 1, days: 30,
-    startedAt: new Date(NOW - 6 * DAY).toISOString(), endsAt: new Date(NOW + 24 * DAY - 1000).toISOString(), pausedUntil: null }, NOW);
+  let s = T.applyStatus(null, { ok: true, state: 'active', usedUsd: 0.07, limitUsd: 1, pausedUntil: null }, NOW);
   v = T.view(s, NOW);
   check('a status answer is kept', s.state === 'active' && s.usedUsd === 0.07 && s.checkedAt === NOW, show(s));
   check('an active trial shows what is left', v.phase === 'active' && v.usable && Math.abs(v.leftUsd - 0.93) < 1e-9, show(v));
@@ -255,36 +254,38 @@ function stateSection() {
     check('...holds its own against binary fractions', Array.from({ length: 99 }, (_, i) => i + 1).every((used) => left(used / 100, 1) === 100 - used));
     check('...and stays at 1 while anything is left', left(0.995, 1) === 1 && left(0.9999, 1) === 1);
   }
-  check('...and its days, counted up', v.daysLeft === 24 && v.endsAt === NOW + 24 * DAY - 1000, show(v));
-  check('on its last day it has one day left', T.view(s, NOW + 24 * DAY - 2000).daysLeft === 1);
-  v = T.view(s, NOW + 24 * DAY);
-  check('past its end it is over without asking the server', v.phase === 'over' && v.over && !v.usable && v.reason === 'trial_expired' && v.daysLeft === 0, show(v));
+  // A trial has no time limit (decision 0086): only use ends it.
+  for (const days of [31, 399]) {
+    check(`${days} days later what is left still runs`, show(T.view(s, NOW + days * DAY)) === show(v), show(T.view(s, NOW + days * DAY)));
+  }
+  // Version 1.1.0 stored a last day, and could store a trial as expired. The
+  // user still has what is left, so neither ends it.
+  for (const state of ['active', 'expired']) {
+    const older = { state, usedUsd: 0.32, limitUsd: 1, days: 30, startedAt: new Date(NOW - 31 * DAY).toISOString(),
+      endsAt: new Date(NOW - DAY).toISOString(), checkedAt: NOW - 2 * DAY, blockedUntil: null, blockedReason: null };
+    v = T.view(older, NOW);
+    check(`a last day in the past, stored as ${state} by an older version, ends nothing`, v.usable && !v.over && v.leftPercent === 68, show(v));
+    check('...and is not kept', !('endsAt' in T.normalizeState(older)) && !('days' in T.normalizeState(older)));
+  }
 
-  s = T.applyStatus(null, { ok: true, state: 'spent', usedUsd: 1.004, limitUsd: 1, days: 30,
-    startedAt: new Date(NOW - DAY).toISOString(), endsAt: new Date(NOW + 29 * DAY).toISOString(), pausedUntil: null }, NOW);
+  s = T.applyStatus(null, { ok: true, state: 'spent', usedUsd: 1.004, limitUsd: 1, pausedUntil: null }, NOW);
   v = T.view(s, NOW);
   check('a spent trial is over', v.phase === 'over' && v.over && v.reason === 'trial_spent' && v.leftUsd === 0 && v.leftPercent === 0, show(v));
-  s = T.applyStatus(s, { ok: true, state: 'active', usedUsd: 1.004, limitUsd: 2, days: 30,
-    startedAt: new Date(NOW - DAY).toISOString(), endsAt: new Date(NOW + 29 * DAY).toISOString(), pausedUntil: null }, NOW);
+  check('...and stays over, however long ago that was', T.view(s, NOW + 399 * DAY).over);
+  s = T.applyStatus(s, { ok: true, state: 'active', usedUsd: 1.004, limitUsd: 2, pausedUntil: null }, NOW);
   check('a raised allowance brings it back on the next answer', T.view(s, NOW).phase === 'active' && T.usable(s, NOW));
-  s = T.applyStatus(null, { ok: true, state: 'expired', usedUsd: 0.2, limitUsd: 1, days: 30,
-    startedAt: new Date(NOW - 31 * DAY).toISOString(), endsAt: new Date(NOW - DAY).toISOString(), pausedUntil: null }, NOW);
-  check('an expired trial is over', T.view(s, NOW).reason === 'trial_expired' && T.view(s, NOW).over);
-  check('...with nothing left, whatever it used', T.view(s, NOW).leftPercent === 0);
 
-  s = T.applyStatus(null, { ok: true, state: 'paused', usedUsd: 0.1, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: NEXT_MONTH }, NOW);
+  s = T.applyStatus(null, { ok: true, state: 'paused', usedUsd: 0.1, limitUsd: 1, pausedUntil: NEXT_MONTH }, NOW);
   v = T.view(s, NOW);
   check('paused trials wait for the date the server names',
     v.phase === 'paused' && !v.usable && !v.over && v.reason === 'trial_paused' && v.until === Date.parse(NEXT_MONTH), show(v));
+  check('...keep what is left', v.leftPercent === 90, show(v));
   check('...and run again after it', T.view(s, Date.parse(NEXT_MONTH) + 1).usable === true);
-  s = T.applyStatus(s, { ok: true, state: 'active', usedUsd: 0.1, limitUsd: 1, days: 30,
-    startedAt: new Date(NOW).toISOString(), endsAt: new Date(NOW + 30 * DAY).toISOString(), pausedUntil: null }, NOW + HOUR);
+  s = T.applyStatus(s, { ok: true, state: 'active', usedUsd: 0.1, limitUsd: 1, pausedUntil: null }, NOW + HOUR);
   check('...or as soon as the server says they are not paused', T.view(s, NOW + HOUR).phase === 'active' && s.blockedUntil === null);
 
   s = T.applyRefusal(null, 'trial_spent', null, NOW);
   check('a task refused as trial_spent ends the trial', T.view(s, NOW).reason === 'trial_spent' && T.view(s, NOW).over);
-  s = T.applyRefusal(null, 'trial_expired', null, NOW);
-  check('...and trial_expired too', T.view(s, NOW).reason === 'trial_expired' && T.view(s, NOW).over);
   s = T.applyRefusal(null, 'trial_paused', NEXT_MONTH, NOW);
   check('trial_paused holds until resetsAt', T.view(s, NOW).phase === 'paused' && T.view(s, NOW).until === Date.parse(NEXT_MONTH));
   s = T.applyRefusal(null, 'trial_paused', null, NOW);
@@ -306,9 +307,9 @@ function stateSection() {
 
   s = T.applyStatus(T.applyRefusal(null, 'disabled', null, NOW), { ok: false, reason: 'network_error', resetsAt: null, retryAfterMs: null }, NOW);
   check('a failed status call folds in as its refusal', T.view(s, NOW).phase === 'unavailable');
-  s = T.applyStatus(T.applyRefusal(null, 'disabled', null, NOW), { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: null }, NOW);
+  s = T.applyStatus(T.applyRefusal(null, 'disabled', null, NOW), { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, pausedUntil: null }, NOW);
   check('an answer from the server ends an unavailable hour', T.view(s, NOW).phase === 'new' && T.usable(s, NOW));
-  s = T.applyStatus(T.applyRefusal(null, 'new_id_limit', TOMORROW, NOW), { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: null }, NOW);
+  s = T.applyStatus(T.applyRefusal(null, 'new_id_limit', TOMORROW, NOW), { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, pausedUntil: null }, NOW);
   check('...but not a full day for the network', T.view(s, NOW).phase === 'limit');
   s = T.applyRefusal(T.applyRefusal(null, 'trial_paused', NEXT_MONTH, NOW), 'trial_spent', null, NOW);
   check('an end outlasts a pause', T.view(s, NOW).phase === 'over' && s.blockedUntil === null);
@@ -323,7 +324,7 @@ function stateSection() {
   check('no function changes the state it is given', (() => {
     const given = Object.freeze(T.applyRefusal(null, 'disabled', null, NOW));
     T.applyRefusal(given, 'trial_spent', null, NOW);
-    T.applyStatus(given, { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: null }, NOW);
+    T.applyStatus(given, { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, pausedUntil: null }, NOW);
     T.clearCooldown(given);
     return given.blockedReason === 'disabled';
   })());

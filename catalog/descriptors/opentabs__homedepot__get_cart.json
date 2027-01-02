@@ -9,7 +9,7 @@
     "get cart in homedepot",
     "view shopping cart contents in homedepot"
   ],
-  "description": "Get the current Home Depot shopping cart contents including items, quantities, pricing, totals, and delivery information.",
+  "description": "Get the shopping cart of the signed-in Home Depot account including items, quantities, pricing, totals, and delivery information. A guest cart cannot be read.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

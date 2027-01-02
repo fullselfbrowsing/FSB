@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 3,
+  "id": "stackoverflow.list_questions",
+  "origin": "https://stackoverflow.com",
+  "endpoint": "/questions",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "sort": {
+        "description": "Sort order (default: activity)",
+        "type": "string",
+        "enum": [
+          "activity",
+          "creation",
+          "votes",
+          "hot",
+          "week",
+          "month"
+        ]
+      },
+      "order": {
+        "description": "Sort direction (default: desc)",
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "tagged": {
+        "description": "Semicolon-delimited tags to filter by",
+        "type": "string"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number (default 1)"
+      },
+      "pagesize": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page (HTML page size is site-controlled)"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "emptyAsMissing": [
+    "tagged"
+  ],
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}

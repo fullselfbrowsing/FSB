@@ -12,7 +12,6 @@
   var WIKIPEDIA_ORIGIN = 'https://en.wikipedia.org';
   var WIKIPEDIA_SERVICE = 'wikipedia.org';
   var MEDIAWIKI_API_URL = WIKIPEDIA_ORIGIN + '/w/api.php';
-  var REST_API_BASE = WIKIPEDIA_ORIGIN + '/api/rest_v1';
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = { type: 'object', properties: {}, additionalProperties: false };
@@ -269,32 +268,47 @@
     };
   }
 
-  function restHandler(slug, paramsSchema, pathForArgs, guard) {
+  function restHandler(slug, paramsSchema, endpoint, param, encodeArgument, guard) {
+    function bindPath(args) {
+      var argument = encodeArgument(args && args[param]);
+      return argument && endpoint.replace('{{' + param + '}}', argument);
+    }
+
     return {
       tier: 'T1a',
       origin: WIKIPEDIA_ORIGIN,
       sideEffectClass: 'read',
       params: paramsSchema,
+      wikipediaRest: { endpoint: endpoint, param: param, bindPath: bindPath },
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'wikipedia-execute-bound-spec-unavailable');
         }
-        var url = REST_API_BASE + pathForArgs(args || {});
-        var res = await ctx.executeBoundSpec(buildGetSpec(url), ctx.tabId);
+        var path = bindPath(args);
+        if (!path) {
+          return typedRecipeError('RECIPE_SCHEMA_INVALID', { slug: slug, reason: 'invalid-wikipedia-rest-argument' });
+        }
+        var res = await ctx.executeBoundSpec(buildGetSpec(WIKIPEDIA_ORIGIN + path), ctx.tabId);
         return guardResult(res, slug, guard);
       }
     };
   }
 
   function encodedTitle(value) {
-    return encodeURIComponent(String(value || '').replace(/ /g, '_'));
+    if (typeof value !== 'string' || !value || /%[a-f0-9]{2}|[\x00-\x1f\x7f]/i.test(value)
+        || /(?:^|[\\/])\.{1,2}(?:[\\/]|$)/.test(value)) {
+      return null;
+    }
+    try {
+      return encodeURIComponent(value.replace(/ /g, '_'));
+    } catch (err) {
+      return null;
+    }
   }
 
   function encodedDatePath(value) {
-    var raw = value || new Date().toISOString().slice(0, 10).replace(/-/g, '/');
-    return String(raw).split('/').map(function(part) {
-      return encodeURIComponent(part);
-    }).join('/');
+    var date = value || new Date().toISOString().slice(0, 10).replace(/-/g, '/');
+    return typeof date === 'string' && date.length === 10 && /^\d{4}\/\d{2}\/\d{2}$/.test(date) ? date : null;
   }
 
   function titleLimitArgs(args, limitDefault) {
@@ -366,13 +380,11 @@
       };
     }, queryListHas('categorymembers')),
 
-    'wikipedia.get_featured_content': restHandler('wikipedia.get_featured_content', FEATURED_PARAMS, function(args) {
-      return '/feed/featured/' + encodedDatePath(args.date);
-    }, hasFeaturedData),
+    'wikipedia.get_featured_content': restHandler('wikipedia.get_featured_content', FEATURED_PARAMS,
+      '/api/rest_v1/feed/featured/{{date}}', 'date', encodedDatePath, hasFeaturedData),
 
-    'wikipedia.get_page_summary': restHandler('wikipedia.get_page_summary', TITLE_PARAMS, function(args) {
-      return '/page/summary/' + encodedTitle(args.title);
-    }, hasSummaryData),
+    'wikipedia.get_page_summary': restHandler('wikipedia.get_page_summary', TITLE_PARAMS,
+      '/api/rest_v1/page/summary/{{title}}', 'title', encodedTitle, hasSummaryData),
 
     'wikipedia.get_random_articles': mediaWikiHandler('wikipedia.get_random_articles', RANDOM_PARAMS, function(args) {
       return {

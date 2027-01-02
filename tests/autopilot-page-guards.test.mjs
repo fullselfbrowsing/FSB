@@ -16,6 +16,7 @@ const require = createRequire(import.meta.url);
 // Node 20 has no global WebSocket; reuse the mcp package's ws client there.
 const WebSocketClient = globalThis.WebSocket ?? require('../mcp/node_modules/ws');
 const { fsbRunGuardedPageScript } = require('../extension/ai/tool-executor.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const chrome = [process.env.FSB_CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -462,7 +463,7 @@ function sliceFunction(source, signature) {
 }
 
 test('#157 the scroll_at position probe reads the scroll container under the pointer', { skip: !chrome }, async () => {
-  const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+  const background = readWorkerSource();
   const probe = sliceFunction(background, 'function fsbWheelPositionProbe(');
   const probeAt = (x, y) => evaluate(`(${probe})(${x}, ${y})`);
 

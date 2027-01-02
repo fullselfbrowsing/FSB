@@ -111,6 +111,7 @@
       origin: LEETCODE_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      queryContract: Object.freeze({ query: query, responseKey: expectedKey, requiresSignedIn: !!extraGuard }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'leetcode-execute-bound-spec-unavailable');

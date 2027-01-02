@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "zillow.get_market_overview",
+  "origin": "https://www.zillow.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "region_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Zillow region ID from search_locations"
+      },
+      "region_type": {
+        "type": "string",
+        "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+      }
+    },
+    "required": [
+      "region_id"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "zillow",
+    "action": "get_market_overview"
+  }
+}

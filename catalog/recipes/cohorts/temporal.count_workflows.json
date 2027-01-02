@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "temporal.count_workflows",
+  "origin": "https://cloud.temporal.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+      },
+      "query": {
+        "type": "string",
+        "description": "Temporal visibility query filter"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "temporal",
+    "action": "count_workflows"
+  }
+}

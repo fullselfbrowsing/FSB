@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const SLUGS = [
@@ -24,7 +25,7 @@ test('manifest and background wire the signed-in Sheets session without OAuth su
   assert.equal(manifest.permissions.includes('identity.email'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest, 'oauth2'), false);
 
-  const background = read('extension/background.js');
+  const background = readWorkerSource();
   assert.match(background, /importScripts\('utils\/google-sheets-session\.js'\)/);
   assert.match(background, /importScripts\('catalog\/handlers\/gsheets\.js'\)/);
   assert.doesNotMatch(background, /google-sheets:(?:connect|disconnect|get-status)/);

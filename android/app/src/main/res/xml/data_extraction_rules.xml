@@ -21,6 +21,7 @@
     - phone-update.xml: which version of FSB this phone brought, tried and was told of. The download is in no_backup.
     - openrouter.xml: the owner's OpenRouter key, sealed by a Keystore key that never leaves this phone, and the models they
       chose. A copy could never be opened.
+    - voice-lock.xml: whom voice listens to on this phone.
     backup_rules.xml holds the same list for Android 11.
 -->
 <data-extraction-rules>
@@ -40,6 +41,7 @@
         <exclude domain="sharedpref" path="phone-telemetry.xml" />
         <exclude domain="sharedpref" path="phone-update.xml" />
         <exclude domain="sharedpref" path="openrouter.xml" />
+        <exclude domain="sharedpref" path="voice-lock.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="recordings" />
@@ -57,5 +59,6 @@
         <exclude domain="sharedpref" path="phone-telemetry.xml" />
         <exclude domain="sharedpref" path="phone-update.xml" />
         <exclude domain="sharedpref" path="openrouter.xml" />
+        <exclude domain="sharedpref" path="voice-lock.xml" />
     </device-transfer>
 </data-extraction-rules>

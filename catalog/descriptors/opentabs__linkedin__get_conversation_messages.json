@@ -8,7 +8,7 @@
     "view one specific conversation messages in linkedin",
     "read messages in a conversation in linkedin"
   ],
-  "description": "Get messages from a specific LinkedIn messaging conversation. Requires the conversation URN from list_conversations. Returns messages with sender info and timestamps.",
+  "description": "Get the newest messages, at most 20, from a specific LinkedIn messaging conversation, with sender info and timestamps. Requires the conversation URN from list_conversations. may_have_more: true means that older messages can exist, which this read cannot fetch.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

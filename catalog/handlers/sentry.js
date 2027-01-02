@@ -400,16 +400,23 @@
     return base;
   }
 
-  function mapAlert(a) {
-    a = isObject(a) ? a : {};
-    var projects = list(a.projects);
+  // Alerts are Sentry workflows. A workflow has no status or project field, so
+  // status is derived from `enabled`; `environment` is null when the alert
+  // covers every environment.
+  function mapAlert(w) {
+    w = isObject(w) ? w : {};
+    var enabled = w.enabled === true;
     return {
-      id: str(a.id),
-      name: str(a.name),
-      status: str(a.status),
-      date_created: str(a.dateCreated),
-      project_slug: str(projects[0]),
-      type: str(a.type || 'issue')
+      id: str(w.id),
+      name: str(w.name),
+      type: str(w.type),
+      enabled: enabled,
+      status: enabled ? 'active' : 'disabled',
+      environment: w.environment ? str(w.environment) : null,
+      detector_ids: list(w.detectorIds).map(str),
+      date_created: str(w.dateCreated),
+      date_updated: str(w.dateUpdated),
+      last_triggered: w.lastTriggered ? str(w.lastTriggered) : null
     };
   }
 
@@ -570,9 +577,10 @@
         return '/organizations/' + encodeSegment(org) + '/releases/' + encodeSegment(a.version) + '/';
       }); },
       null, function(data, _cursor, _args, ctx) { return mapReleaseDetail(data, orgSlugFromContext(ctx)); }),
+    // Sentry's "Fetch Alerts" route; it returns workflows and pages with the Link header.
     'sentry.list_alerts': readHandler('sentry.list_alerts', CURSOR_PARAMS, 'array',
       function(_a, ctx) { return orgEndpoint('sentry.list_alerts', ctx, function(org) {
-        return '/organizations/' + encodeSegment(org) + '/combined-rules/';
+        return '/organizations/' + encodeSegment(org) + '/workflows/';
       }); },
       function(a) { return [['cursor', a.cursor]]; }, pagedArray('alerts', mapAlert)),
     'sentry.list_comments': readHandler('sentry.list_comments', schema({

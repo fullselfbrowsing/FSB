@@ -4,7 +4,7 @@ FSB gives your AI agent tools to work in the browser you’re already signed int
 
 FSB also has an agent of its own, Autopilot. Click FSB in the toolbar and Heads up, a bar on the page, takes the task: type it, or say it once voice input is on. A new install runs on Complimentary Credits, so it needs no API key. FSB for Android lets an agent work in the apps on your phone.
 
-Source versions: FSB v1.1.0 (extension) with fsb-mcp-server 1.1.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
+Source versions: FSB v1.2.0 (extension) with fsb-mcp-server 1.2.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
 
@@ -40,7 +40,7 @@ The server offers resources for DOM state, tabs, site guides, memory, and config
 
 Use Node.js 18.20+ for the MCP package and desktop Chromium 116+ for the extension. Most clients launch `npx` with the arguments `-y fsb-mcp-server@latest` over stdio. The extension connects to the local WebSocket bridge on port 7225. Optional Streamable HTTP serves a local MCP endpoint. Use `npx -y fsb-mcp-server@latest doctor` for a diagnostic and `npx -y fsb-mcp-server@latest status --watch` to follow the connection. [Client configurations](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Local MCP server](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md)
 
-The installable FSB Agent Skill explains the fields for each action, tab ownership, verification, and vault-backed fills. Its package includes local reference files. Frontmatter ships with `name: fsb`, `version: 1.1.0` under metadata, and the project homepage. [Install the skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/USAGE.md)
+The installable FSB Agent Skill explains the fields for each action, tab ownership, verification, and vault-backed fills. Its package includes local reference files. Frontmatter ships with `name: fsb`, `version: 1.2.0` under metadata, and the project homepage. [Install the skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/USAGE.md)
 
 ## Use the extension directly
 
@@ -50,7 +50,7 @@ A new install runs on Complimentary Credits, with no API key. To use another pro
 
 ## Use FSB on an Android phone
 
-FSB for Android gives an agent the phone next to you: it reads the screen, taps, types and scrolls in the apps you are signed in to. [Download the app](https://full-selfbrowsing.com/android), open the file and allow the install, then turn on Full Self Browsing in the accessibility settings. With FSB added to the agent on your computer, tell it "Pair my phone's FSB", scan the code in the app and allow the pairing. The phone is then one more entry in `list_browsers`, with the same tool names. Sends, purchases and deletions wait for your tap, and touching the screen pauses the agent.
+FSB for Android gives an agent the phone next to you: it reads the screen, taps, types and scrolls in the apps you are signed in to. [Download the app](https://full-selfbrowsing.com/android), open the file and allow the install, then turn on Full Self Browsing in the accessibility settings. With FSB added to the agent on your computer, tell it "Pair my phone's FSB", scan the code in the app and allow the pairing. The phone is then one more entry in `list_browsers`, with the same tool names. Sends, purchases and deletions wait for your tap unless you turn on Bypass permissions, and touching the screen pauses the agent.
 
 The phone can also work without a computer. Turn on continuous voice mode in the app's settings and say what you want done. It runs on Complimentary Credits or your own OpenRouter key. [Android guide](https://github.com/fullselfbrowsing/FSB/blob/main/android/README.md)
 
@@ -81,7 +81,7 @@ FSB: AI-reviewed result (277/300). Other values are transcribed from the leaderb
 
 ### Is FSB free?
 
-Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage and for up to 30 days. After that, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
+Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage. Once they are used up, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
 
 ### What leaves my device?
 

@@ -9,7 +9,7 @@
     "get resource in retool",
     "get resource details by id in retool"
   ],
-  "description": "Get full details of a single resource (data source) by ID. Returns connection configuration, environment settings, and metadata. Use list_resources to find resource IDs.",
+  "description": "Get metadata for a Retool data source by numeric ID, including its name, type, and access level. Use list_resources to find resource IDs.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

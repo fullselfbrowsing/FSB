@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 3,
+  "id": "pandaexpress.find_restaurants",
+  "origin": "https://www.pandaexpress.com",
+  "endpoint": "/restaurants/near",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "latitude": {
+        "type": "number",
+        "description": "Latitude coordinate of the search center"
+      },
+      "longitude": {
+        "type": "number",
+        "description": "Longitude coordinate of the search center"
+      },
+      "radius": {
+        "type": "number",
+        "description": "Search radius in miles (default 10)",
+        "default": 10
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Maximum number of results (default 10)",
+        "default": 10
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "latitude",
+      "longitude"
+    ]
+  },
+  "request": {
+    "query": {
+      "lat": "{{latitude}}",
+      "long": "{{longitude}}",
+      "radius": "{{radius}}",
+      "limit": "{{limit}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "pandaexpress-olo"
+}

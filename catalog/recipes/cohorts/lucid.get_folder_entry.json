@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "lucid.get_folder_entry",
+  "origin": "https://lucid.app",
+  "endpoint": "/users/{{context_id}}/folderEntries/{{entry_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "entry_id": {
+        "type": "string",
+        "description": "Folder entry ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "entry_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "lucidHost": "documents.lucid.app"
+  },
+  "extract": "@",
+  "sessionContext": "lucid-user",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object'"
+}

@@ -78,7 +78,12 @@ const EXCLUDE = [
   // Replay's host, which needs that document.
   'dist/offscreen/lattice-host.js',
   // Source of dist/pi/agent.js, which the worker loads.
-  'pi'
+  'pi',
+  // The voice lock's engine, model and licence texts. It runs in the offscreen
+  // document. Without the model, Safari's Control Panel leaves the setting out.
+  'dist/voice',
+  'assets/voice',
+  'lib/licenses/voice'
 ];
 
 // The files inside an excluded folder that Safari needs after all, with the
@@ -94,7 +99,7 @@ const KEEP = [
 // Safari-only modules, inlined into the worker ahead of background.js. Each
 // sets a global the shared worker looks for, and must do so before it runs.
 // `info` is the module's own key in BUILD-INFO.json, kept for older readers.
-const WORKER_MODULES = [
+export const WORKER_MODULES = [
   {
     path: 'ws/mcp-native-transport.js', info: 'nativeTransportSha256',
     label: 'ws/mcp-native-transport.js -- defines FsbNativeBridgeSocket, which\n// ws/mcp-bridge-client.js resolves off the global in _createSocket().'
@@ -119,7 +124,7 @@ const WORKER_MODULES = [
 
 // Bundles the worker loads as it starts, after those modules. A worker can
 // load a script only while it starts, so they cannot wait for the first task.
-const WORKER_LOADS = [
+export const WORKER_LOADS = [
   {
     path: 'dist/offscreen/pi-host.js',
     label: 'The autopilot\'s provider calls (pi-ai). Chrome loads this bundle in its\n// offscreen document. Safari has none, so they run in the worker.',

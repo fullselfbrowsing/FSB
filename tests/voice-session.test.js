@@ -20,7 +20,7 @@ const NOW = 1800000000000;
 const HOST = 'chrome-extension://x/offscreen/lattice-host.html';
 const KEYED = { voiceInputEnabled: true, openrouterApiKey: 'sk-or-1', fsbVoiceNotices: { openrouter: true } };
 // A free trial that is used up. Without a stored state the trial is new, and can be used.
-const NO_TRIAL = { fsbTrialState: { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30 } };
+const NO_TRIAL = { fsbTrialState: { state: 'spent', usedUsd: 1, limitUsd: 1 } };
 const TRIAL_ID = '3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b';
 const flush = async () => { for (let i = 0; i < 12; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
@@ -69,7 +69,7 @@ function rig(settings, over) {
         start: async (tabId, text, spoken) => { w.bar.push(['start', text, spoken.open]); if (w.hold) await w.hold; if (w.starts) w.working = text; return w.starts; },
         heard: async (tabId, words) => { w.bar.push(['heard', words]); return w.takes; },
         drop: async () => { w.bar.push(['drop']); w.working = null; },
-        say: async (tabId, text, options) => { w.bar.push(['say', text, options]); w.working = w.working || text; return true; },
+        say: async (tabId, text, options) => { w.bar.push(['say', text, options]); if (w.hold) await w.hold; if (w.starts) w.working = w.working || text; return w.starts; },
         stop: async () => { w.bar.push(['stop']); w.working = null; return true; }
       },
       ask: async (want) => { w.asks.push(want); const answer = await w.answers.shift(); return answer === undefined ? new Promise(() => {}) : { ok: answer !== null, text: answer || '' }; },
@@ -465,9 +465,9 @@ test('on the free trial, continuous mode has a card of its own, and its tasks an
   assert.deepStrictEqual(w.asks.map((want) => [want.providerKey, want.model, want.apiKey]), [['fsb', Trial.CONTRACT.CHAT_MODEL, TRIAL_ID]], 'the trial ID is the key of the sorting call');
 
   // The trial ends while it listens: a refused sentence says so, and a stored end closes it quietly.
-  await w.host('refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'trial', trial: 'trial_expired', resetsAt: null });
+  await w.host('refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'trial', trial: 'trial_spent', resetsAt: null });
   assert.deepStrictEqual([w.cards.slice(-1), w.always, w.voice.current()],
-    [[{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'trial_expired', next: 'browser' }], true, null]);
+    [[{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'trial_spent', next: 'browser' }], true, null]);
   const quiet = rig({ voiceContinuous: true, openrouterApiKey: '', fsbVoiceNotices: { continuous_fsb: true }, fsbTrialId: TRIAL_ID });
   await quiet.on();
   const pushes = quiet.pushes.length;
@@ -1027,6 +1027,430 @@ test('a browser that does not filter tabs by sound still tells which one plays',
   w.loud = [{ id: 8, audible: false }, { id: 9, audible: true, mutedInfo: { muted: true } }];
   await w.begin(2, 'open the news');
   assert.deepStrictEqual(w.bar, [['start', 'open the news', true]], 'silent tabs and muted ones make no sound');
+});
+
+// Listening to one voice (setting voiceListenTo, decision 0088). The offscreen
+// document tells the voices apart (tests/voice-host.test.js and voice-lock.test.js).
+const Prints = require('../extension/utils/voice-print-store.js');
+const Sounds = require('./helpers/voice-lock-rig.js');
+const VOICE = Array.from({ length: 192 }, (_, i) => Math.fround(Math.cos(i) / 10));
+// The saved voice as a stand-in for its store, which tests/voice-print-store.test.js tests.
+function printStore({ tells = true, voice = VOICE, keeps = true } = {}) {
+  const prints = { KEYS: Prints.KEYS, listenTo: Prints.listenTo, voice, saved: [], opened: 0 };
+  return Object.assign(prints, {
+    tells: async () => tells,
+    state: async () => (prints.voice ? 'ready' : 'none'),
+    open: async () => { prints.opened += 1; return prints.voice && Float32Array.from(prints.voice); },
+    save: async (print) => { prints.saved.push(print); return keeps; }
+  });
+}
+const lockRig = (to, settings, store, over) => {
+  const prints = printStore(store);
+  const w = rig({ ...TALK, fsbVoiceNotices: { openrouter: true, continuous: true, browser: true, fsb: true }, ...(to ? { voiceListenTo: to } : {}), ...settings }, { prints, ...over });
+  w.prints = prints;
+  w.choose = async (next) => {
+    const before = w.local.data.voiceListenTo;
+    w.local.data.voiceListenTo = next;
+    await w.voice.onSettings({ voiceListenTo: { oldValue: before, newValue: next } }, 'local');
+    await flush();
+  };
+  return w;
+};
+
+test('the microphone is told whom to listen to, and the saved voice is kept nowhere else', async () => {
+  const locks = {};
+  for (const to of ['', 'starter', 'me']) {
+    const w = lockRig(to);
+    await w.on();
+    const [start] = w.sent('start');
+    assert.strictEqual(start.mode, 'continuous');
+    locks[to] = start.lock;
+    assert.strictEqual(w.prints.opened, to === 'me' ? 1 : 0);
+    const kept = JSON.stringify([w.session.data, w.logs, w.pushes, w.cards]);
+    assert.ok(!kept.includes(String(VOICE[0])) && !kept.includes('print'), to);
+  }
+  assert.deepStrictEqual(locks, { '': undefined, starter: { to: 'starter', print: null }, me: { to: 'me', print: VOICE } });
+});
+
+test('dictation listens to one voice too', async () => {
+  const w = lockRig('me', { voiceContinuous: false });
+  await w.on();
+  assert.deepStrictEqual([w.sent('start')[0].mode, w.sent('start')[0].lock.to], ['dictate', 'me']);
+  await w.host('speech', { on: true, n: 1, unknown: true });
+  assert.deepStrictEqual(w.voice.mic(TAB), { state: 'on', hearing: false });
+  await w.host('final', { n: 1, text: '', sound: { ms: 900, dropped: 'other_voice', lock: 'other' } });
+  await w.host('speech', { on: true, n: 2 });
+  await w.host('final', { n: 2, text: 'Buy milk', sound: { lock: 'heard' } });
+  assert.strictEqual(w.drafts[TAB], 'Buy milk');
+  assert.deepStrictEqual([w.sent('working'), w.sent('sorted')], [[], []], 'nothing works for it, and nothing is sorted');
+  assert.deepStrictEqual(w.logs.map(([, one]) => [one.n, one.lock, one.dropped, one.became]), [[1, 'other', 'other_voice', 'ignore'], [2, 'heard', undefined, 'text']]);
+});
+
+test('without the model whoever starts is everybody, and "only me" is nobody', async () => {
+  const w = lockRig('starter', {}, { tells: false });
+  await w.on();
+  assert.deepStrictEqual([w.mic(), w.sent('start')[0].lock, w.voice.opens(TAB)], ['on', undefined, false]);
+  const me = lockRig('me', {}, { tells: false });
+  await me.press();
+  assert.deepStrictEqual([me.mic(), me.opened, me.cards], ['idle', 0, [{ tabId: TAB, why: 'no_voice' }]]);
+});
+
+test('"only me" needs a saved voice that can be read', async () => {
+  const w = lockRig('me', {}, { voice: null });
+  await w.press();
+  assert.deepStrictEqual([w.mic(), w.sent(), w.cards], ['idle', [], [{ tabId: TAB, why: 'no_voice' }]]);
+  w.prints.voice = VOICE;
+  await w.press();
+  assert.strictEqual(w.sent('start').length, 1, 'and goes on as soon as there is one');
+});
+
+test('"only me" leaves out the browser\'s recognition, which gives FSB no sound to compare', async () => {
+  const none = lockRig('me', { openrouterApiKey: '', ...NO_TRIAL });
+  await none.press();
+  assert.deepStrictEqual([none.sent(), none.cards], [[], [{ tabId: TAB, why: 'no_engine_me', picked: false }]]);
+  const chosen = lockRig('me', { voiceContinuous: false, sttProvider: 'browser' });
+  await chosen.press();
+  assert.deepStrictEqual([chosen.sent(), chosen.cards], [[], [{ tabId: TAB, why: 'no_engine_me', picked: true }]], 'nor a key in place of what the user picked');
+  const talks = lockRig('me', { sttProvider: 'browser' });
+  await talks.press();
+  assert.strictEqual(talks.sent('start')[0].engine.engine, 'openrouter', 'continuous mode has its own engine');
+  const starter = lockRig('starter', { voiceContinuous: false, sttProvider: 'browser' });
+  await starter.on();
+  assert.strictEqual(starter.sent('start')[0].engine.engine, 'browser');
+  assert.strictEqual(starter.voice.opens(TAB), false, 'everybody is heard there already');
+  await starter.choose('me');
+  assert.deepStrictEqual([starter.voice.current(), starter.sent('cancel').length], [null, 1], 'and it ends when only the user may be heard');
+});
+
+test('what is switched off while the saved voice is read opens no microphone', async () => {
+  for (const off of ['voice', 'enterprise']) {
+    let held = false;
+    const w = lockRig('me', {}, {}, { canAsk: () => !held });
+    const { state } = w.prints;
+    w.prints.state = async () => {
+      if (off === 'enterprise') held = true;
+      else {
+        w.local.data.voiceInputEnabled = false;
+        await w.voice.onSettings({ voiceInputEnabled: { oldValue: true, newValue: false } }, 'local');
+      }
+      return state();
+    };
+    await w.press();
+    assert.deepStrictEqual([w.sent('start'), w.voice.current(), w.cards], [[], null, []], off);
+  }
+});
+
+test('nothing shows of a voice that is not known to be the one', async () => {
+  const w = lockRig('starter');
+  await w.on();
+  const pushes = w.pushes.length;
+  await w.host('speech', { on: true, n: 1, unknown: true });
+  assert.deepStrictEqual([w.voice.live(TAB), w.voice.mic(TAB).hearing], ['listening', false]);
+  assert.strictEqual(w.pushes.length, pushes, 'and the bar does not even hear of it');
+  assert.strictEqual(w.voice.current().n, 1, 'a Stop takes this sentence with it all the same');
+  await w.host('speech', { on: true, n: 1 });
+  assert.deepStrictEqual([w.voice.live(TAB), w.voice.mic(TAB).hearing], ['hearing', true]);
+  await w.host('speech', { on: true, n: 1, unknown: true });
+  assert.strictEqual(w.voice.live(TAB), 'listening');
+  await w.host('speech', { on: false });
+  await w.host('final', { n: 1, text: '', sound: { lock: 'other', dropped: 'other_voice' } });
+  assert.deepStrictEqual([w.said.filter(Boolean), w.bar, w.asks], [[], [], []]);
+});
+
+test('the microphone hears whether a task works, and what each sentence came to', async () => {
+  const w = lockRig('starter');
+  await w.on();
+  await w.host('speech', { on: true, n: 1 });
+  await w.end(1, 'Open the news', 'task');
+  await w.host('speech', { on: true, n: 2 });
+  await w.end(2, 'What a day it was', 'ignore');
+  await w.host('speech', { on: true, n: 3 });
+  await w.host('final', { n: 3, text: '' });
+  const id = w.voice.current().id;
+  // Sentence 1 begins, becomes a task, and then 2 and 3 begin.
+  assert.deepStrictEqual(w.sent('working'), [false, true, true, true].map((on) => ({ type: 'working', id, on })));
+  assert.deepStrictEqual(w.sent('sorted'), [{ type: 'sorted', id, n: 1, ignored: false }, { type: 'sorted', id, n: 2, ignored: true }, { type: 'sorted', id, n: 3, ignored: true }]);
+  const open = lockRig('');
+  await open.on();
+  await open.host('speech', { on: true, n: 1 });
+  await open.end(1, 'Open the news', 'task');
+  assert.deepStrictEqual([open.sent('working'), open.sent('sorted')], [[], []], 'and nothing where everybody is heard');
+});
+
+test('a command counts as a task at work before it is no longer being sorted, so a "stop" that began meanwhile is heard', async () => {
+  for (const [answer, became] of [['task', true], [null, true], ['ignore', false], ['stop', false], ['bye', false]]) {
+    const w = lockRig('starter');
+    await w.on();
+    await w.host('speech', { on: true, n: 1 });
+    const before = w.sent().length;
+    await w.end(1, 'Open the news', answer);
+    const told = w.sent().slice(before).filter(({ type }) => type !== 'cancel').map(({ type, on }) => [type, on]);
+    assert.deepStrictEqual(told, became ? [['working', true], ['sorted', undefined]] : [['sorted', undefined]], String(answer));
+  }
+});
+
+test('nor does it stop counting while the bar takes it', async () => {
+  const w = lockRig('starter');
+  await w.on();
+  let taken;
+  w.hold = new Promise((resolve) => { taken = resolve; });
+  w.starts = false;                  // no task comes of it in the end
+  const told = () => w.sent('working').map(({ on }) => on);
+  await w.host('speech', { on: true, n: 1 });
+  await w.end(1, 'Open the news', 'task');
+  assert.deepStrictEqual([w.bar.length, w.working, told()], [1, null, [false, true]]);
+  await w.host('speech', { on: true, n: 2 });
+  assert.deepStrictEqual(told(), [false, true, true], 'the bar shows no task yet');
+  taken();
+  await flush();
+  await w.host('speech', { on: false });
+  await w.host('speech', { on: true, n: 3 });
+  assert.deepStrictEqual(told(), [false, true, true, false], 'and then nothing works');
+});
+
+// The microphone page itself (offscreen/voice-host.js) at the other end of the port, which hears voices made of numbers.
+async function joined(to) {
+  const sorts = [];
+  const w = lockRig(to, {}, {}, { ask: ({ text }) => new Promise((resolve) => { sorts.push({ text, as: async (what) => { resolve({ ok: true, text: what }); await pump(); } }); }) });
+  const h = Sounds.createRig();
+  h.sorts = () => {};                // the session does
+  h.says = (clip) => (Sounds.msOf(clip, 1) > 0 ? 'Stop.' : 'Open news');
+  let [heard, said] = [0, 0];
+  async function pump() {
+    await flush();
+    while (heard < w.sent().length || said < h.sent.length) {
+      for (const message of w.sent().slice(heard)) {
+        heard += 1;
+        if (message.type === 'start') Object.assign(h, { id: message.id, mode: message.mode, to: message.lock.to });
+        h.host.handle(message.lock && message.lock.print ? { ...message, lock: { to, print: Sounds.SAVED } } : message);
+      }
+      await flush();
+      for (const { type, id, ...detail } of h.sent.slice(said)) { said += 1; await w.host(type, detail); }
+    }
+  }
+  const play = async (sound, ms) => { for (let at = 0; at < ms; at += Sounds.FRAME_MS) { await h.play(sound, Sounds.FRAME_MS); await pump(); } };
+  const talk = async (person, ms) => { for (let at = 0; at < ms; at += 500) { await play(person, 400); await play(Sounds.ROOM, 100); } };
+  await w.press();
+  await pump();
+  return { w, h, sorts, play, talk };
+}
+
+test('anybody\'s "stop" ends the task that the command before it became while it was spoken', async () => {
+  const { VOICE: USER, STRANGER, ROOM } = Sounds;
+  for (const to of ['starter', 'me']) {
+    for (const what of ['task', 'ignore']) {
+      const { w, h, sorts, play, talk } = await joined(to);
+      await talk(USER, 3000);        // whoever starts is known from here on
+      await play(ROOM, 900);
+      await sorts.shift().as('task');
+      w.working = null;              // and that task is over
+      w.bar.length = 0;
+      await talk(USER, 1000);
+      await play(ROOM, 900);
+      const sent = h.done.length;
+      await play(STRANGER, 400);
+      assert.deepStrictEqual([h.finals().length, sorts.length, h.speech.on], [2, 1, true], 'the command is being sorted, and somebody speaks');
+      await sorts.shift().as(what);
+      await play(ROOM, 900);
+      const { sound, stopOnly } = h.finals()[2];
+      if (what === 'ignore') {
+        assert.deepStrictEqual([sound.lock, h.done.length, sorts.length, w.bar], ['other', sent, 0, []], `${to}: with nothing to stop it is not sent`);
+        continue;
+      }
+      assert.deepStrictEqual([sound.lock, stopOnly, h.done.length], ['short', true, sent + 1], to);
+      await sorts.shift().as('stop');
+      assert.deepStrictEqual([w.bar.map(([done]) => done), w.working], [['say', 'stop'], null], to);
+    }
+  }
+});
+
+test('what may be anybody\'s can stop the task, and do nothing else', async () => {
+  const w = lockRig('starter');
+  await w.on();
+  await w.host('speech', { on: true, n: 1 });
+  await w.end(1, 'stop', undefined, { stopOnly: true });
+  assert.deepStrictEqual([w.asks, w.bar], [[], []], 'with nothing at work it is not even asked about');
+  w.working = 'Find a flight';
+  const before = w.said.length;
+  for (const answer of ['steer: cheaper', 'next', 'bye', 'ignore', null]) {
+    const n = w.voice.current().n + 1;
+    await w.host('speech', { on: true, n });
+    await w.end(n, 'buy it', answer, { stopOnly: true });
+    assert.deepStrictEqual([answer, w.bar, w.mic(), w.logs.at(-1)[1].became], [answer, [], 'on', 'ignore']);
+  }
+  const n = w.voice.current().n + 1;
+  await w.host('speech', { on: true, n });
+  await w.end(n, 'stop', 'stop', { stopOnly: true });
+  assert.deepStrictEqual([w.bar, w.working], [[['stop']], null]);
+  assert.deepStrictEqual(w.said.slice(before).filter(Boolean), [], 'and none of its words show');
+});
+
+test('a stranger does not take the user\'s words off the pill', async () => {
+  const w = lockRig('starter');
+  await w.on();
+  w.working = 'Find a flight';
+  await w.host('speech', { on: true, n: 1 });
+  await w.end(1, 'only in the morning');
+  assert.strictEqual(w.said.at(-1), 'only in the morning');
+  await w.host('final', { n: 2, text: '', sound: { lock: 'other' } });
+  await w.host('final', { n: 3, text: 'stop', stopOnly: true });
+  assert.strictEqual(w.said.at(-1), 'only in the morning', 'it waits to be sorted, and shows meanwhile');
+  await w.ring(V.SORT_MS);
+  assert.strictEqual(w.said.at(-1), '');
+  assert.deepStrictEqual(w.bar[0].slice(0, 2), ['say', 'only in the morning']);
+});
+
+test('when voices cannot be told apart the pill says so for a moment, and the log how often', async () => {
+  const w = lockRig('starter');
+  await w.on();
+  assert.deepStrictEqual([w.voice.unlocked(TAB), w.voice.opens(TAB)], [false, true]);
+  let pushes = w.pushes.length;
+  await w.host('unlocked', { off: false });
+  assert.deepStrictEqual([w.voice.unlocked(TAB), w.voice.unlocked(8), w.voice.opens(TAB), w.pushes.length], [true, false, true, pushes + 1]);
+  await w.ring(V.UNLOCKED_MS);
+  assert.deepStrictEqual([w.voice.unlocked(TAB), w.pushes.length], [false, pushes + 2]);
+  await w.host('unlocked', { off: true });
+  assert.deepStrictEqual([w.voice.unlocked(TAB), w.voice.opens(TAB)], [true, false], 'after the third time everybody is heard anyway');
+  assert.deepStrictEqual(w.logs.map(([message, data]) => [message, data.off]), [['Voice lock failed', false], ['Voice lock failed', true]]);
+});
+
+test('"Listen to everyone" is for this talk alone', async () => {
+  const w = lockRig('starter');
+  await w.voice.everyone(TAB);
+  await w.press();
+  assert.strictEqual(w.voice.opens(TAB), false, 'not before the microphone is on');
+  await w.host('open');
+  await w.voice.everyone(8);
+  assert.deepStrictEqual([w.voice.opens(TAB), w.voice.opens(8), w.sent('everyone')], [true, false, []]);
+  await w.voice.everyone(TAB);
+  await w.voice.everyone(TAB);
+  assert.deepStrictEqual([w.voice.opens(TAB), w.sent('everyone').length, w.local.data.voiceListenTo], [false, 1, 'starter']);
+  w.build();                         // the worker slept
+  await w.voice.ready();
+  assert.strictEqual(w.voice.opens(TAB), false);
+  await w.press();
+  await w.host('closed', { why: 'done' });
+  await w.on();
+  assert.strictEqual(w.voice.opens(TAB), true);
+  const me = lockRig('me');
+  await me.on();
+  assert.strictEqual(me.voice.opens(TAB), false, 'and "only me" has no such button');
+});
+
+test('a change of the setting counts in the talk that is on', async () => {
+  const w = lockRig('');
+  await w.on();
+  const { id } = w.voice.current();
+  await w.choose('starter');
+  await w.choose('me');
+  await w.choose(undefined);
+  assert.deepStrictEqual(w.sent('lock'), [{ type: 'lock', id, to: 'starter', print: null }, { type: 'lock', id, to: 'me', print: VOICE }, { type: 'lock', id, to: 'everyone', print: null }]);
+  assert.strictEqual(w.mic(), 'on');
+  const none = lockRig('');
+  await none.voice.ready();
+  await none.choose('starter');
+  assert.deepStrictEqual(none.sent(), [], 'and with no talk there is nobody to tell');
+});
+
+test('the Control Panel has the user\'s voice learnt', async () => {
+  const w = lockRig('', { voiceInputEnabled: false });
+  const page = w.makePort();
+  const say = async (type) => { page.onMessage.emit({ type }); await flush(); };
+  const lesson = () => w.sent('learn').at(-1).id;
+  const host = async (type, detail, id = lesson()) => { w.ports.filter((one) => one !== page).at(-1).onMessage.emit({ type, id, ...detail }); await flush(); };
+  w.voice.setup(page);
+  await say('start');
+  assert.deepStrictEqual([w.opened, w.sent('learn').length, page.sent], [1, 1, []]);
+  await host('learning', { ms: 0, of: 20000 });
+  await host('learning', { ms: 750, of: 20000 });
+  assert.strictEqual(w.timers.size, 0, 'it is under way');
+  await host('learnt', { print: VOICE });
+  assert.deepStrictEqual(page.sent, [{ type: 'reading', ms: 0, of: 20000 }, { type: 'reading', ms: 750, of: 20000 }, { type: 'saved' }], 'and the page never sees the voice');
+  assert.deepStrictEqual(w.prints.saved, [VOICE]);
+
+  for (const [why, told] of Object.entries({ mixed: 'mixed', broken: 'broken', denied: 'denied', mic_lost: 'mic_lost', busy: 'busy', no_mic: 'no_mic', failed: 'no_mic', unsupported: 'no_mic', ended: 'busy' })) {
+    await say('start');
+    await host('unlearnt', { why });
+    assert.deepStrictEqual([why, page.sent.at(-1)], [why, { type: 'failed', why: told }]);
+  }
+  assert.strictEqual(w.prints.saved.length, 1);
+
+  await say('start');
+  await w.ring(10000);
+  assert.deepStrictEqual([page.sent.at(-1), w.sent('cancel').at(-1).id], [{ type: 'failed', why: 'no_mic' }, lesson()], 'a microphone that never answers');
+  await host('learnt', { print: VOICE });
+  assert.strictEqual(w.prints.saved.length, 1, 'and what comes later is nobody\'s');
+
+  await say('start');
+  const told = page.sent.length;
+  await say('cancel');
+  assert.deepStrictEqual([page.sent.length, w.sent('cancel').at(-1).id], [told, lesson()]);
+  await say('start');
+  page.onDisconnect.emit();
+  await flush();
+  assert.strictEqual(w.sent('cancel').at(-1).id, lesson(), 'the page is closed');
+  await host('learning', { ms: 100, of: 20000 }, 'lesson_from_before');
+  assert.strictEqual(w.sent('cancel').at(-1).id, 'lesson_from_before', 'nobody waits for a lesson this worker does not know');
+});
+
+test('a voice that could not be saved is not said to be', async () => {
+  const w = lockRig('', {}, { keeps: false });
+  const page = w.makePort();
+  w.voice.setup(page);
+  page.onMessage.emit({ type: 'start' });
+  await flush();
+  w.port().onMessage.emit({ type: 'learnt', id: w.sent('learn')[0].id, print: VOICE });
+  await flush();
+  assert.deepStrictEqual(page.sent, [{ type: 'failed', why: 'not_kept' }]);
+});
+
+test('one microphone: learning a voice ends a talk, a talk ends the learning, and so does another page', async () => {
+  const w = lockRig('starter');
+  await w.on();
+  const [page, other] = [w.makePort(), w.makePort()];
+  w.makePort();
+  w.voice.setup(page);
+  w.voice.setup(other);
+  page.onMessage.emit({ type: 'start' });
+  await flush();
+  assert.deepStrictEqual([w.voice.current(), w.mic(), w.sent('learn').length], [null, 'idle', 1]);
+  other.onMessage.emit({ type: 'start' });
+  await flush();
+  assert.deepStrictEqual([page.sent, w.sent('learn').length], [[{ type: 'failed', why: 'busy' }], 2]);
+  page.onDisconnect.emit();
+  await flush();
+  assert.strictEqual(w.sent('cancel').length, 2, 'the first page has nothing left to end');
+  await w.press();
+  assert.deepStrictEqual([other.sent, w.mic()], [[{ type: 'failed', why: 'busy' }], 'starting']);
+  assert.strictEqual(w.sent('cancel').at(-1).id, w.sent('learn').at(-1).id);
+});
+
+test('no voice is learnt in Enterprise mode, or where voices cannot be told apart', async () => {
+  let held = false;
+  const w = lockRig('', {}, {}, { canAsk: () => !held });
+  const page = w.makePort();
+  w.voice.setup(page);
+  page.onMessage.emit({ type: 'start' });
+  await flush();
+  held = true;
+  await w.voice.autopilotOff();
+  assert.deepStrictEqual([page.sent, w.sent('cancel').length], [[{ type: 'failed', why: 'off' }], 1]);
+  page.onMessage.emit({ type: 'start' });
+  await flush();
+  assert.deepStrictEqual([page.sent.length, w.sent('learn').length], [2, 1]);
+  held = false;
+  w.prints.tells = async () => { held = true; return true; };
+  page.onMessage.emit({ type: 'start' });
+  await flush();
+  assert.deepStrictEqual([page.sent.at(-1), w.sent('learn').length], [{ type: 'failed', why: 'off' }, 1], 'switched on while the page waits');
+  for (const over of [{ prints: null }, { prints: printStore({ tells: false }) }]) {
+    const none = rig({}, over);
+    const there = none.makePort();
+    none.voice.setup(there);
+    there.onMessage.emit({ type: 'start' });
+    await flush();
+    assert.deepStrictEqual([there.sent, none.sent('learn')], [[{ type: 'failed', why: 'broken' }], []]);
+  }
 });
 
 test('what the model says about a sentence', () => {

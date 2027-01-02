@@ -26,6 +26,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
@@ -579,7 +580,7 @@ test('watchTabCommits counts same-document navigations unless asked for new docu
 // ---------------------------------------------------------------------------
 // Part 2: the bridge, with the real delivery path
 
-const BACKGROUND = read('extension/background.js');
+const BACKGROUND = readWorkerSource();
 
 function sendMessageWithRetrySource() {
   const start = BACKGROUND.indexOf('async function sendMessageWithRetry(');

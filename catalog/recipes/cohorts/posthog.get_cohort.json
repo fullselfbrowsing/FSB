@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "posthog.get_cohort",
+  "origin": "https://us.posthog.com",
+  "endpoint": "/api/projects/{{context_id}}/cohorts/{{cohort_id}}/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "cohort_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Cohort ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "cohort_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "sessionContext": "posthog-project",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+}

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 3,
+  "id": "jira.list_sprints",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/rest/agile/1.0/board/{{board_id}}/sprint",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "board_id": {
+        "type": "number",
+        "description": "Board ID"
+      },
+      "state": {
+        "type": "string",
+        "description": "Sprint state filter"
+      },
+      "max_results": {
+        "type": "number",
+        "description": "Maximum number of results",
+        "default": 50
+      },
+      "start_at": {
+        "type": "number",
+        "description": "Index of the first result for pagination",
+        "default": 0
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "board_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "state": "{{state?}}",
+      "maxResults": "{{max_results}}",
+      "startAt": "{{start_at}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && type(values) == 'array') || `null`"
+}

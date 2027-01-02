@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const repositoryRoot = path.resolve(__dirname, '..');
 const helperPath = path.join(
@@ -20,11 +21,10 @@ const installCommandHelperPath = path.join(
   'utils',
   'native-host-install-command.js',
 );
-const backgroundPath = path.join(repositoryRoot, 'extension', 'background.js');
 const helperSource = fs.readFileSync(helperPath, 'utf8');
 const installCommandHelperSource = fs.readFileSync(installCommandHelperPath, 'utf8');
 const installCommandHelper = require(installCommandHelperPath);
-const backgroundSource = fs.readFileSync(backgroundPath, 'utf8');
+const backgroundSource = readWorkerSource();
 const pairingCode = `fsb-auth.${'A'.repeat(43)}`;
 
 function plain(value) {

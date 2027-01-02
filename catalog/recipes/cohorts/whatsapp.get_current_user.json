@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "whatsapp.get_current_user",
+  "origin": "https://web.whatsapp.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "whatsapp",
+    "action": "get_current_user"
+  }
+}

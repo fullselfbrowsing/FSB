@@ -1,18 +1,19 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Etsy same-origin marketplace READ head plus guarded cart/payment writes.
-   *
-   * Ports only the reviewed OpenTabs Etsy v1 read rows through origin-pinned
-   * bound specs. Cart and checkout rows are registered only as guarded
-   * fail-closed handlers until live mutation-body UAT records evidence.
-   */
+  // Etsy's API needs an app key, so the listing and search reads use the JSON-LD that Etsy puts
+  // in its own pages. The orders read has no confirmed page contract.
 
   var ETSY_ORIGIN = 'https://www.etsy.com';
   var ETSY_SERVICE = 'www.etsy.com';
-  var API_BASE = ETSY_ORIGIN + '/v1';
   var INT_LIMIT = 9007199254740991;
+
+  var SORT_ORDER = {
+    relevance: 'most_relevant',
+    price_low_to_high: 'price_asc',
+    price_high_to_low: 'price_desc',
+    newest: 'date_desc'
+  };
 
   var SEARCH_PARAMS = schema({
     query: { type: 'string', minLength: 1, description: 'Search keywords (item name, material, or style)' },
@@ -86,192 +87,158 @@
     });
   }
 
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value));
-  }
-
-  function boundedInt(value, fallbackValue, min, max) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { n = fallbackValue; }
-    n = Math.floor(n);
-    if (min !== undefined && n < min) { n = min; }
-    if (max !== undefined && n > max) { n = max; }
-    return n;
-  }
-
-  function stringParam(value) {
-    return String(value === undefined || value === null ? '' : value).trim();
-  }
-
-  function apiSpec(path, pairs) {
+  function unavailableRead(slug, params) {
     return {
-      url: API_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
+      tier: 'T1a',
       origin: ETSY_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function firstString(values) {
-    for (var i = 0; i < values.length; i++) {
-      var value = values[i];
-      if (value !== undefined && value !== null && String(value) !== '') {
-        return String(value);
+      sideEffectClass: 'read',
+      executionAvailable: false,
+      params: params,
+      async handle() {
+        return fallback(slug, 'etsy-read-transport-unconfirmed');
       }
-    }
-    return '';
-  }
-
-  function parseMaybeJson(value) {
-    if (typeof value !== 'string') { return value; }
-    var trimmed = value.trim();
-    if (!trimmed || (trimmed.charAt(0) !== '{' && trimmed.charAt(0) !== '[')) { return value; }
-    try { return JSON.parse(trimmed); } catch (e) { return value; }
-  }
-
-  function responseData(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'etsy-request-failed');
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'etsy-logged-out-or-http-error');
-    }
-    var data = result.data !== undefined ? result.data : (result.text !== undefined ? result.text : result.body);
-    data = parseMaybeJson(data);
-    if (!isObject(data) && !Array.isArray(data)) {
-      return fallback(slug, 'etsy-response-shape-mismatch');
-    }
-    return data;
-  }
-
-  function pickArray(raw, keys) {
-    if (Array.isArray(raw)) { return raw; }
-    if (!isObject(raw)) { return []; }
-    for (var i = 0; i < keys.length; i++) {
-      var value = raw[keys[i]];
-      if (Array.isArray(value)) { return value; }
-      if (isObject(value)) {
-        var nested = pickArray(value, keys);
-        if (nested.length) { return nested; }
-      }
-    }
-    return [];
-  }
-
-  function priceText(raw) {
-    if (raw === undefined || raw === null) { return ''; }
-    if (typeof raw === 'number') { return String(raw); }
-    if (typeof raw === 'string') { return raw; }
-    if (isObject(raw)) {
-      return firstString([raw.formatted, raw.display, raw.amount, raw.value, raw.price]);
-    }
-    return '';
-  }
-
-  function absoluteUrl(value, fallbackPath) {
-    var u = str(value);
-    if (u.indexOf('https://') === 0 || u.indexOf('http://') === 0) { return u; }
-    if (u.charAt(0) === '/') { return ETSY_ORIGIN + u; }
-    return fallbackPath ? ETSY_ORIGIN + fallbackPath : '';
-  }
-
-  function normalizeListing(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.listing_id, raw.listingId]);
-    var title = firstString([raw.title, raw.name]);
-    if (!id || !title) { return null; }
-    var shop = isObject(raw.shop) ? raw.shop : {};
-    var priceValue = raw.price_value !== undefined ? raw.price_value : raw.price;
-    return {
-      id: id,
-      listing_id: id,
-      title: title,
-      price: priceText(raw.price),
-      price_value: num(priceValue),
-      currency_code: firstString([raw.currency_code, raw.currencyCode, raw.currency]),
-      shop_name: firstString([raw.shop_name, raw.shopName, shop.name, shop.shop_name]),
-      url: absoluteUrl(firstString([raw.url, raw.listing_url, raw.path]), '/listing/' + encodeSegment(id)),
-      image_url: firstString([
-        raw.image_url,
-        raw.imageUrl,
-        raw.primary_image_url,
-        raw.image && raw.image.url,
-        raw.images && raw.images[0] && raw.images[0].url
-      ]),
-      state: firstString([raw.state, raw.status]),
-      quantity: num(raw.quantity),
-      tags: list(raw.tags).map(str)
     };
   }
 
-  function normalizeOrder(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.order_id, raw.receipt_id, raw.receiptId]);
-    if (!id) { return null; }
-    var total = isObject(raw.total) ? raw.total : {};
-    return {
-      id: id,
-      order_id: id,
-      status: firstString([raw.status, raw.state]),
-      total: num(raw.total_amount !== undefined ? raw.total_amount : (total.amount !== undefined ? total.amount : raw.total)),
-      currency_code: firstString([raw.currency_code, raw.currencyCode, total.currency_code, total.currency]),
-      created_at: firstString([raw.created_at, raw.createdAt, raw.creation_tsz]),
-      shop_name: firstString([raw.shop_name, raw.shopName, raw.seller_name]),
-      item_count: list(raw.items).length || num(raw.item_count)
-    };
+  // Etsy can add a locale in front of these paths, and a title after a listing ID.
+  function pageRules(path) {
+    return [path, '/*' + path].map(function (value) {
+      return { method: 'GET', origin: ETSY_ORIGIN, path: value, redirect: 'follow' };
+    });
   }
 
-  async function callRead(slug, spec, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'etsy-execute-bound-spec-unavailable');
+  // Runs in the selected tab, so it cannot use anything declared outside it. JSON-LD has plain
+  // numbers and an ISO currency in every locale, which the visible prices do not.
+  async function readListingsInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var page = await kit.fetchText(request.path, { headers: { Accept: 'text/html' } });
+    // Both pages are public, so neither answer means that the user is signed out.
+    if (page.redirected) { return kit.failure('etsy-page-redirected'); }
+    if (page.status === 403) { return kit.failure('etsy-verification-required'); }
+    // Etsy answers 410 for a removed listing, which would otherwise count as a retired route.
+    if (!request.search && (page.status === 404 || page.status === 410)) { return kit.failure('etsy-listing-unavailable'); }
+    if (!page.success) { return page; }
+
+    var wanted = new URL(request.path, request.origin);
+    var shown = new URL(page.url);
+    if (request.search && (!shown.pathname.endsWith(wanted.pathname)
+        || shown.searchParams.get('q') !== wanted.searchParams.get('q'))) {
+      return kit.failure('etsy-search-changed');
     }
-    var result = await ctx.executeBoundSpec(spec, ctx.tabId);
-    return responseData(result, slug);
+
+    function listingId(url) {
+      var match = /\/listing\/(\d+)(?:\/|$)/.exec(new URL(url, request.origin).pathname);
+      return match ? match[1] : '';
+    }
+
+    // The JSON-LD text keeps HTML entities such as &#39;.
+    function plainText(value) {
+      return new DOMParser().parseFromString(value || '', 'text/html').body.textContent.trim();
+    }
+
+    function amount(value) {
+      return value === undefined || value === null || !Number.isFinite(Number(value)) ? null : Number(value);
+    }
+
+    // On its own page, a listing with variations has a price range, in an AggregateOffer or in the
+    // priceSpecification of an Offer. That is one object or a list, where an old price has a priceType.
+    function listing(product) {
+      var offer = product.offers || {};
+      var current = [].concat(offer.priceSpecification || []).find(function (spec) { return !spec.priceType; }) || {};
+      return {
+        id: listingId(product.url),
+        title: plainText(product.name),
+        price: amount(offer.price === undefined ? offer.lowPrice : offer.price),
+        price_max: amount(offer.highPrice === undefined ? current.maxPrice : offer.highPrice),
+        currency_code: offer.priceCurrency || '',
+        shop_name: plainText(product.brand && product.brand.name),
+        availability: String(offer.availability || '').split('/').pop(),
+        url: product.url
+      };
+    }
+
+    var doc = new DOMParser().parseFromString(page.text, 'text/html');
+    var nodes = Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).flatMap(function (script) {
+      return kit.parseJson(script.textContent);
+    }).filter(kit.isObject);
+    var list = nodes.find(function (node) { return node['@type'] === 'ItemList'; });
+    if (request.search && !(list && Array.isArray(list.itemListElement) && Number.isInteger(list.numberOfItems))) {
+      return kit.failure('etsy-search-results-missing');
+    }
+    // Etsy ignores a category that it does not know, and lists all categories under the same URL.
+    // A page that is limited to the category links to the level above it.
+    var parent = wanted.pathname.slice(0, wanted.pathname.lastIndexOf('/'));
+    if (request.search && parent && !Array.from(doc.querySelectorAll('a[data-breadcrumb-link]')).some(function (link) {
+      return new URL(link.getAttribute('href') || '', request.origin).pathname.endsWith(parent);
+    })) { return kit.failure('etsy-category-unknown'); }
+    var products = request.search ? list.itemListElement.map(function (entry) { return entry.item; })
+      : nodes.filter(function (node) { return node['@type'] === 'Product'; });
+    var listings = products.map(listing);
+    if (listings.some(function (item) { return !item.id || !item.title; })) {
+      return kit.failure('etsy-listing-shape-mismatch');
+    }
+    if (!request.search) { return { success: true, status: page.status, data: { listings: listings } }; }
+
+    // A card link says ls=a for an ad and ls=s for a result. One listing can have both.
+    var sponsored = {};
+    doc.querySelectorAll('a[data-listing-link]').forEach(function (link) {
+      var href = link.getAttribute('href') || '';
+      var source = new URL(href, request.origin).searchParams.get('ls');
+      if (source === 's') { sponsored[listingId(href)] = false; }
+      if (source === 'a' && sponsored[listingId(href)] === undefined) { sponsored[listingId(href)] = true; }
+    });
+    listings.forEach(function (item) {
+      item.sponsored = item.id in sponsored ? sponsored[item.id] : null;
+      // A search gives one price and does not say when it is only the lowest one.
+      delete item.price_max;
+    });
+    return { success: true, status: page.status, data: { listings: listings, total_results: list.numberOfItems } };
   }
 
-  function readHandler(slug, params, handle) {
+  // "Home & Living/Kitchen & Dining" and "home-and-living/kitchen-and-dining" name the same category.
+  function categoryPath(category) {
+    return category.split('/').map(function (part) {
+      return part.toLowerCase().replace(/['\u2019]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }).join('/');
+  }
+
+  async function searchListings(args, ctx) {
+    var query = args.query.replace(/\s+/g, ' ').trim();
+    var category = args.category && args.category.trim() ? '/' + categoryPath(args.category) : '';
+    if (!query || /\/(?:\/|$)/.test(category)) { return ctx.failure('etsy-invalid-search', 'RECIPE_SCHEMA_INVALID'); }
+    var params = new URLSearchParams({ q: query });
+    if (args.sort) { params.set('order', SORT_ORDER[args.sort]); }
+    var result = await ctx.runInPage(readListingsInPage, { path: '/search' + category + '?' + params, search: true });
+    if (!result.success) { return result; }
+    // Etsy sends only the first few results with the page and adds the others by script.
+    var listings = result.data.listings.slice(0, args.limit);
+    var total = result.data.total_results;
+    return { success: true, status: result.status,
+      data: { listings: listings, total_results: total, truncated: total > listings.length } };
+  }
+
+  async function getListing(args, ctx) {
+    if (!/^\d{1,20}$/.test(args.listing_id)) { return ctx.failure('etsy-invalid-listing-id', 'RECIPE_SCHEMA_INVALID'); }
+    var result = await ctx.runInPage(readListingsInPage, { path: '/listing/' + args.listing_id });
+    if (!result.success) { return result; }
+    // For some removed listings Etsy answers 200 without a product.
+    if (!result.data.listings.length) { return ctx.failure('etsy-listing-unavailable'); }
+    var listing = result.data.listings.find(function (item) { return item.id === args.listing_id; });
+    return listing ? { success: true, status: result.status, data: { listing: listing } }
+      : ctx.failure('etsy-listing-id-mismatch');
+  }
+
+  function pageRead(slug, params, paths, execute) {
     return {
       tier: 'T1a',
       origin: ETSY_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        return handle(args || {}, ctx);
+      boundRead: { requests: paths.flatMap(pageRules), execute: execute },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'etsy', action: slug.slice('etsy.'.length), args: args || {}
+        }, ctx.tabId);
       }
     };
   }
@@ -289,66 +256,9 @@
   }
 
   var handlers = {
-    'etsy.search_listings': readHandler(
-      'etsy.search_listings',
-      SEARCH_PARAMS,
-      async function (args, ctx) {
-        var query = stringParam(args.query);
-        if (!query) { return fallback('etsy.search_listings', 'etsy-invalid-query'); }
-        var limit = boundedInt(args.limit, 10, 1, 50);
-        var data = await callRead('etsy.search_listings', apiSpec('/listings/search', [
-          ['query', query],
-          ['category', args.category],
-          ['sort', args.sort],
-          ['limit', limit]
-        ]), ctx);
-        if (!data || data.success === false) { return data; }
-        var rawListings = pickArray(data, ['listings', 'results', 'items', 'data']);
-        var listings = rawListings.map(normalizeListing).filter(Boolean);
-        if (!listings.length) { return fallback('etsy.search_listings', 'etsy-search-listings-shape-mismatch'); }
-        return {
-          success: true,
-          data: {
-            listings: listings.slice(0, limit),
-            total_results: num(data.total_results !== undefined ? data.total_results : data.count)
-          }
-        };
-      }
-    ),
-    'etsy.get_listing': readHandler(
-      'etsy.get_listing',
-      LISTING_PARAMS,
-      async function (args, ctx) {
-        var listingId = stringParam(args.listing_id);
-        if (!listingId) { return fallback('etsy.get_listing', 'etsy-invalid-listing-id'); }
-        var data = await callRead('etsy.get_listing', apiSpec('/listings/' + encodeSegment(listingId), []), ctx);
-        if (!data || data.success === false) { return data; }
-        var raw = data.listing || data.result || data.data || data;
-        var listing = normalizeListing(raw);
-        if (!listing) { return fallback('etsy.get_listing', 'etsy-listing-shape-mismatch'); }
-        return { success: true, data: { listing: listing } };
-      }
-    ),
-    'etsy.list_orders': readHandler(
-      'etsy.list_orders',
-      LIST_ORDERS_PARAMS,
-      async function (args, ctx) {
-        var limit = boundedInt(args.limit, 20, 1, 50);
-        var data = await callRead('etsy.list_orders', apiSpec('/orders', [
-          ['status', args.status],
-          ['limit', limit]
-        ]), ctx);
-        if (!data || data.success === false) { return data; }
-        var rawOrders = pickArray(data, ['orders', 'results', 'items', 'data']);
-        if (!Array.isArray(rawOrders)) { return fallback('etsy.list_orders', 'etsy-orders-shape-mismatch'); }
-        return {
-          success: true,
-          data: {
-            orders: rawOrders.map(normalizeOrder).filter(Boolean).slice(0, limit)
-          }
-        };
-      }
-    ),
+    'etsy.search_listings': pageRead('etsy.search_listings', SEARCH_PARAMS, ['/search', '/search/**'], searchListings),
+    'etsy.get_listing': pageRead('etsy.get_listing', LISTING_PARAMS, ['/listing/*', '/listing/*/*'], getListing),
+    'etsy.list_orders': unavailableRead('etsy.list_orders', LIST_ORDERS_PARAMS),
     'etsy.add_to_cart': guarded(
       'etsy.add_to_cart',
       ADD_TO_CART_PARAMS,

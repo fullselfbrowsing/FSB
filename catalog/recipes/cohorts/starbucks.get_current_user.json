@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.get_current_user",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/account/for-you",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html,application/json"
+    }
+  },
+  "responseDecoder": "starbucks-html"
+}

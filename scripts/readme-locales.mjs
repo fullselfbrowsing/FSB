@@ -105,8 +105,8 @@ export function videoLinks(locale, copy) {
   };
 }
 
-// The Android app, below the video: its setup, then an agent at work in the clock. Each phone links to its part
-// of the site's Android page. The two stay side by side: a narrow screen gets a smaller size from its own sources.
+// The Android app, below the video: its setup, then an agent at work in the clock, both in the README's language. Each phone
+// links to its part of the site's Android page. The two stay side by side: a narrow screen gets a smaller size from its own sources.
 export function androidScreens(locale) {
   const page = `${localSite(locale)}/android`;
   const sources = (name, screen = [], size = '') => [
@@ -116,7 +116,7 @@ export function androidScreens(locale) {
     [clip, 'light', []],
   ].map(([file, theme, media]) => {
     const when = [...screen, ...media].join(' and ');
-    return `    <source${when && ` media="${when}"`}${file === clip ? ' type="image/avif"' : ''} srcset="${file(name, theme)}"${size}>`;
+    return `    <source${when && ` media="${when}"`}${file === clip ? ' type="image/avif"' : ''} srcset="${file(name, theme, locale)}"${size}>`;
   });
   const phone = (name, unit, href) => [
     `  <a href="${href}"><picture>`,
@@ -124,7 +124,7 @@ export function androidScreens(locale) {
     ...sources(name),
     // The image itself is the still, for a browser that cannot show AVIF.
     // A space between the image and the end of the link would show up underlined.
-    `    <img src="${still(name, 'light')}" alt="${message(locale, unit).replace(/"/g, '&quot;')}" width="${SHOWN_WIDTH}" hspace="8"></picture></a>`,
+    `    <img src="${still(name, 'light', locale)}" alt="${message(locale, unit).replace(/"/g, '&quot;')}" width="${SHOWN_WIDTH}" hspace="8"></picture></a>`,
   ];
   return [
     // The video above is not a paragraph, so it leaves no space below its title.

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "gdrive.get_file",
+  "origin": "https://drive.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "file_id": {
+        "type": "string",
+        "description": "File or folder ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "file_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gdrive",
+    "action": "get_file"
+  }
+}

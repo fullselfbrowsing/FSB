@@ -6,7 +6,7 @@
     "read thread in slack",
     "read replies in a thread in slack"
   ],
-  "description": "Read replies in a Slack thread. Returns all messages including the parent message, with optional pagination.",
+  "description": "Read a Slack thread, starting with its parent message. Returns 20 messages by default; if has_more is true, pass response_metadata.next_cursor as cursor to get the rest.",
   "actionVerb": "read",
   "sideEffectClass": "read",
   "params": {

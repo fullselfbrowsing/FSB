@@ -43,7 +43,9 @@
  *      when a value slipped through), and every element is put back
  *      exactly as it was, style attribute included, or as the page
  *      restyled it meanwhile (utils/screenshot-capture.js); a page FSB
- *      cannot reach for that gets no screenshot. set_attribute,
+ *      cannot reach for that gets no screenshot, also when it refuses
+ *      the overlay script (a page that runs no script at all is refused
+ *      for good, a single failed call retryably). set_attribute,
  *      from MCP or autopilot, may not change the type, style or value
  *      attribute of such a field (vault_field_protected), and
  *      select_text_range reads as [hidden] when the element it selected in
@@ -85,6 +87,7 @@ const path = require('path');
 const vm = require('vm');
 
 const { makeHarness, plain, idle } = require('./helpers/vault-fill-harness');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -606,7 +609,7 @@ function checkRegistryLifetime() {
     'the record lives in memory only: no storage, no log line, no message carries it');
   const readers = ['extension/background.js', 'extension/ws/mcp-bridge-client.js', 'extension/ws/mcp-tool-dispatcher.js',
     'extension/ai/agent-loop-pi.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
-    .filter((rel) => read(rel).includes('valuesForPage'));
+    .filter((rel) => (rel === 'extension/background.js' ? readWorkerSource() : read(rel)).includes('valuesForPage'));
   check(readers.length === 0, 'nothing outside the record reads its values (valuesForPage is for its own page calls and tests)');
 }
 
@@ -665,7 +668,7 @@ async function checkFillsNoteSecrets() {
   const sends = [...FILL.matchAll(/tool: '(fillCredentialFields|fillPaymentFields)'/g)].map((m) => m.index);
   check(sends.length === 3 && sends.every((at) => FILL.lastIndexOf('noteSecrets(', at) > FILL.lastIndexOf('async function', at)),
     'each of vault-fill.js\'s three fill sends notes its secrets first, in the same function');
-  const BACKGROUND = read('extension/background.js');
+  const BACKGROUND = readWorkerSource();
   const retry = BACKGROUND.slice(BACKGROUND.indexOf('async function sendMessageWithRetry('));
   check(retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') > 0
       && retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') < retry.indexOf('chrome.tabs.get(tabId)'),
@@ -1052,6 +1055,8 @@ async function checkCaptureMasking() {
   Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(png, 0);
   png.writeUInt32BE(800, 16);
   png.writeUInt32BE(600, 20);
+  // What chrome.scripting.executeScript rejects with on a browser error page.
+  const ERROR_PAGE = 'Frame with ID 0 is showing error page';
   const capture = async (secrets, extra) => {
     const calls = [];
     const options = Object.assign({
@@ -1074,6 +1079,14 @@ async function checkCaptureMasking() {
       scripting: {
         async executeScript(request) {
           calls.push({ name: request.func.name, args: request.args, target: request.target, world: request.world });
+          // extra.refuse(name, nth) picks the scripts the page will not run,
+          // in the words Chrome has for its error pages; nth counts the
+          // calls of that name.
+          if (extra && extra.refuse) {
+            const nth = calls.filter((call) => call && call.name === request.func.name).length;
+            if (extra.refuse(request.func.name, nth)) throw new Error(ERROR_PAGE);
+          }
+          if (extra && extra.answers && request.func.name === 'secretFieldsInPage' && request.args[0] in extra.answers) return extra.answers[request.args[0]];
           if (extra && extra.maskError && request.func.name === 'secretFieldsInPage' && request.args[0] === 'mask') throw new Error(extra.maskError);
           if (request.func.name === 'secretFieldsInPage' && request.args[0] === 'verify') {
             if (extra && extra.verifyError) throw new Error(extra.verifyError);
@@ -1116,6 +1129,8 @@ async function checkCaptureMasking() {
   const unreachable = await capture(masked, { maskError: 'Frame with ID 0 was removed.' });
   check(unreachable.result.success === false && unreachable.result.code === 'SCREENSHOT_CAPTURE_FAILED' && !unreachable.calls.includes('Page.captureScreenshot'),
     'a page FSB cannot reach to draw the dots gets no screenshot');
+  check(unreachable.result.retryable === true && /could not hide the values it filled on this page/.test(unreachable.result.error),
+    'and since the page ran the capture\'s other scripts, that may pass: the answer is retryable');
   const retaken = await capture(masked, { slipped: [2, 0] });
   const retakenShots = retaken.calls.filter((call) => call === 'Page.captureScreenshot').length;
   const retakenMasks = retaken.calls.filter((call) => call && call.name === 'secretFieldsInPage' && call.args[0] === 'mask').length;
@@ -1129,8 +1144,64 @@ async function checkCaptureMasking() {
   const unchecked = await capture(masked, { verifyError: 'Frame with ID 0 was removed.' });
   check(unchecked.result.success === false && unchecked.result.code === 'SCREENSHOT_CAPTURE_FAILED' && !unchecked.result.image_data,
     'a page that cannot be checked after the picture gets no screenshot either');
+  // An answer that is no count: Safari's for a script it did not run (the
+  // reason beside an empty result), an empty one, and none at all.
+  for (const [label, answer] of [
+    ['a reason', [{ result: null, frameId: 0, error: 'Failed to execute script. Extension does not have access to this frame.' }]],
+    ['an empty result', [{ result: null }]],
+    ['no result', []],
+  ]) {
+    const undotted = await capture(masked, { answers: { mask: answer } });
+    check(undotted.result.success === false && undotted.result.retryable === true && !undotted.result.image_data && !undotted.calls.includes('Page.captureScreenshot'),
+      'the dots script answered with ' + label + ': it did not finish, so no picture is taken');
+    const undone = await capture(masked, { answers: { verify: answer } });
+    check(undone.result.success === false && undone.result.retryable === true && !undone.result.image_data,
+      'the check after the picture answered with ' + label + ': the picture is not returned');
+  }
   const restricted = await capture(masked, { maskError: 'Cannot access a chrome:// URL' });
   check(restricted.result.success === true, 'a page Chrome keeps scripts off (where FSB filled nothing) is captured as before');
+
+  console.log('\n--- screenshots: a page that refuses FSB\'s scripts still keeps a filled value out of the picture ---');
+  const namesOf = (run) => run.calls.map((call) => (typeof call === 'string' ? call : (call.name === 'secretFieldsInPage' ? 'mask:' + call.args[0] : call.name)));
+  const warned = (run) => ((run.result.metadata || {}).warnings || []).map((warning) => warning.code);
+  // The overlay script alone is refused (both tries, the first, the second):
+  // the dots are drawn all the same, twice before the picture, and the page
+  // is checked after it.
+  for (const [label, refuse, overlaysShow] of [
+    ['on both tries', (name) => name === 'overlayInstallScript', true],
+    ['on the first try', (name, nth) => name === 'overlayInstallScript' && nth === 1, false],
+    ['on the second try', (name, nth) => name === 'overlayInstallScript' && nth === 2, true],
+  ]) {
+    const run = await capture(masked, { refuse });
+    const names = namesOf(run);
+    const shot = names.indexOf('Page.captureScreenshot');
+    const masksBefore = names.slice(0, shot).filter((name) => name === 'mask:mask').length;
+    check(run.result.success === true && shot > 0 && masksBefore === 2
+        && names.indexOf('mask:mask') < names.indexOf('settleScript')
+        && names.lastIndexOf('mask:mask') > names.lastIndexOf('overlayInstallScript') && names.lastIndexOf('mask:mask') < names.indexOf('Page.getLayoutMetrics')
+        && names.indexOf('mask:verify') > shot && names.indexOf('mask:unmask') > names.indexOf('mask:verify'),
+    'the overlay script refused ' + label + ': the dots are still drawn before the settle wait and again just before the picture, checked after it, then put back');
+    check(warned(run).includes('SCREENSHOT_OVERLAYS_NOT_HIDDEN') === overlaysShow,
+      'the overlay script refused ' + label + ': ' + (overlaysShow ? 'the result says the overlays may show' : 'the overlays were hidden for the picture, so no warning'));
+  }
+  // The browser's error page for the site FSB filled the value on: every
+  // script is refused there, the one that draws the dots among them.
+  const errorPage = await capture(masked, { refuse: () => true });
+  check(errorPage.result.success === false && errorPage.result.code === 'SCREENSHOT_CAPTURE_FAILED' && !errorPage.result.image_data
+      && !errorPage.calls.includes('Page.captureScreenshot') && !errorPage.calls.includes('Page.getLayoutMetrics'),
+  'a page that runs no script, on a site FSB filled a value on, gets no screenshot');
+  check(errorPage.result.retryable === false && /^This page runs no script, so FSB cannot hide the values it filled on this site/.test(errorPage.result.error)
+      && errorPage.result.error.endsWith('Reason: ' + ERROR_PAGE),
+  'and the answer says the page runs no script and is not retryable: a second try would find the same page');
+  // Any other refusal passes, however the overlay script was refused: Chrome
+  // says "was removed" to every script while the tab changes page.
+  const once = await capture(masked, { refuse: (name) => name === 'overlayInstallScript', maskError: 'Frame with ID 0 was removed.' });
+  check(once.result.success === false && once.result.retryable === true && !once.calls.includes('Page.captureScreenshot')
+      && /could not hide the values it filled on this page/.test(once.result.error),
+  'a dots script refused because the tab changes page stays a retryable failure');
+  const mended = await capture(masked, { refuse: (name, nth) => name === 'overlayInstallScript' ? nth === 1 : name === 'secretFieldsInPage' && nth === 2 });
+  check(mended.result.success === false && mended.result.retryable === false,
+    'and one refused by an error page is final, also when the overlay script ran just before the tab came to it');
   check(!/maskFilledSecrets|allFrames: true, func: secret/.test(read('extension/utils/screenshot-capture.js')),
     'the capture no longer asks the content script to redraw dots it drew at fill time');
 }
@@ -1631,7 +1702,7 @@ async function checkSelection() {
 
   // MCP: every content action the worker delivers goes through background.js
   // sendMessageWithRetry (mcp-bridge-client.js _sendToContentScript).
-  const BACKGROUND = read('extension/background.js');
+  const BACKGROUND = readWorkerSource();
   const start = BACKGROUND.indexOf('async function sendMessageWithRetry(');
   const end = BACKGROUND.indexOf('\n// Domain keyword map', start);
   const answers = [];
@@ -1981,8 +2052,13 @@ async function checkTypeReadBack() {
   const rejecting = env.input({ type: 'password', name: 'pin' });
   rejecting.value = 'Kept-Secret-1';
   rejecting.dispatchEvent = (event) => { if (event.type === 'input') rejecting.value = 'Kept-Secret-1'; return true; };
+  // Two pages that write what is typed in capitals: one in a password box, one in an ordinary field.
+  const capitals = (field) => { field.dispatchEvent = (event) => { if (event.type === 'input') field.value = field.value.toUpperCase(); return true; }; return field; };
+  const code = capitals(env.input({ type: 'password', name: 'code' }));
+  const plate = capitals(env.input({ type: 'text', name: 'plate' }));
   const type = loadTypeTool(env, {
     '#ccnum': fields['cc-number'], '#cvc': fields['cc-csc'], '#name': fields['cc-name'], '#user': user, '#pw': password, '#pin': rejecting,
+    '#code': code, '#plate': plate,
   });
   const secrets = /4111|"737|737"|Typed-By|Kept-Secret/;
   const card = await type({ selector: '#ccnum', text: 'x', clear_first: false });
@@ -1998,6 +2074,12 @@ async function checkTypeReadBack() {
   const refused = await type({ selector: '#pin', text: 'x', clear_first: false });
   check(refused.success === false && refused.actualValue === '[hidden]' && refused.expectedValue === '[hidden]'
       && !secrets.test(JSON.stringify(refused)), 'and so does a password box that refused the text, expected text included');
+  const rewritten = await type({ selector: '#code', text: 'ab12' });
+  const shown = await type({ selector: '#plate', text: 'ab12' });
+  check(shown.success === true && shown.actualValue === 'AB12' && /reformatted/.test(shown.note || ''),
+    'an ordinary field the page rewrote counts as typed, and shows what it holds');
+  check(code.value === 'AB12' && rewritten.success === false && rewritten.outcome === 'unknown' && rewritten.actualValue === '[hidden]'
+      && !JSON.stringify(rewritten).includes('AB12'), 'a password box the page rewrote does not: what it holds cannot be shown, so nothing is confirmed');
   const name = registry.scrub(41, await type({ selector: '#name', text: ' Jr', clear_first: false }));
   check(name.success === true && name.actualValue === 'Ann Lee Jr' && name.elementInfo.previousValue === 'Ann Lee',
     'an ordinary field (the cardholder name) still reports its text');
@@ -2133,6 +2215,8 @@ function loadTypeTool(env, bySelector) {
     verifyActionEffect: () => ({ verified: true, changes: {} }),
     captureElementDetails: () => ({}),
     actionRecorder: { record() {} },
+    fsbEffectReached: () => true,
+    fsbAwaitLateEffect: async () => false,
     cdpRefusedBeforeInput: () => null,
   });
   const helpers = ACTIONS.slice(ACTIONS.indexOf('  function normalizeEditorText('), ACTIONS.indexOf('// COORDINATE FALLBACK UTILITIES'));

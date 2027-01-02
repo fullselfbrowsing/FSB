@@ -23,6 +23,7 @@ const SCOPE = [
   'extension/ui/heads-up.js',
   'extension/content/heads-up.js',
   'extension/ui/options.js',
+  'extension/ui/your-voice.js',
   'extension/ui/vault-page.js',
   'extension/vault/vault-io-page.js',
   'extension/ui/control_panel.html',

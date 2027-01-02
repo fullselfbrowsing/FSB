@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "redfin.get_property_risk_factors",
+  "origin": "https://www.redfin.com",
+  "endpoint": "/stingray/api/home/details/belowTheFold",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "property_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Redfin property ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "property_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "propertyId": "{{property_id}}",
+      "accessLevel": "3"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "csrf": "redfin-cookie"
+  },
+  "responseDecoder": "redfin-stingray"
+}

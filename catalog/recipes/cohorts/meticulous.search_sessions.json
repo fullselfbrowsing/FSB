@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.search_sessions",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project ID to search within"
+      },
+      "query": {
+        "type": "string",
+        "description": "Search query string"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Number of rows to return",
+        "default": 50
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Offset for pagination",
+        "default": 0
+      },
+      "include_empty_sessions": {
+        "type": "boolean",
+        "description": "Include sessions with no user events",
+        "default": false
+      },
+      "include_automated_sessions": {
+        "type": "boolean",
+        "description": "Include automated sessions",
+        "default": false
+      }
+    },
+    "required": [
+      "project_id",
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetSessionsBySearch",
+      "query": "query GetSessionsBySearch($projectId: String!, $searchQuery: String!, $n: Int!, $offset: Int!, $includeEmptySessions: Boolean!, $includeAutomatedSessions: Boolean!) { sessionsBySearch(input: { projectId: $projectId, searchQuery: $searchQuery, n: $n, offset: $offset, includeEmptySessions: $includeEmptySessions, includeAutomatedSessions: $includeAutomatedSessions }) { id hostname datetime numberUserEvents numberBytes source startUrl abandoned description isPatched project { id name organization { id name } } metadata { navigator { webdriver } } } }",
+      "variables": {
+        "projectId": "{{project_id}}",
+        "searchQuery": "{{query}}",
+        "n": "{{count}}",
+        "offset": "{{offset}}",
+        "includeEmptySessions": "{{include_empty_sessions}}",
+        "includeAutomatedSessions": "{{include_automated_sessions}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'sessionsBySearch') && type(sessionsBySearch) == 'array')"
+}

@@ -13,18 +13,10 @@
   var WALMART_SERVICE = 'walmart.com';
   var INT_LIMIT = 9007199254740991;
 
-  var SORT_MAP = {
-    best_match: 'best_match',
-    price_low: 'price_asc',
-    price_high: 'price_desc',
-    best_seller: 'best_seller',
-    new: 'new',
-    rating_high: 'rating_high'
-  };
-
   var SEARCH_PARAMS = schema({
     query: { type: 'string', minLength: 1, description: 'Search keywords' },
     page: integerSchema('Page number', 1, INT_LIMIT),
+    // Walmart's own names for its sorts.
     sort: {
       type: 'string',
       enum: ['best_match', 'price_low', 'price_high', 'best_seller', 'new', 'rating_high'],
@@ -214,6 +206,23 @@
     return id ? '/ip/item/' + encodeURIComponent(id) : '';
   }
 
+  // An amount of priceInfo.priceDetails, where Walmart now keeps what it used to put in priceInfo
+  // itself: PRICE is what a buyer pays and WAS_PRICE what it cost before, each as '19.97'.
+  function pricePart(priceInfo, key) {
+    var lines = list(nested(priceInfo, ['priceDetails', 'priceLines']));
+    for (var i = 0; i < lines.length; i++) {
+      var values = list(lines[i] && lines[i].values);
+      for (var j = 0; j < values.length; j++) {
+        if (isObject(values[j]) && values[j].key === key && num(values[j].value) > 0) { return num(values[j].value); }
+      }
+    }
+    return 0;
+  }
+
+  function dollars(amount) {
+    return amount > 0 ? '$' + amount.toFixed(2) : '';
+  }
+
   function mapSearchItem(raw) {
     if (!isObject(raw)) { return null; }
     var id = firstString([raw.usItemId, raw.us_item_id]);
@@ -221,15 +230,16 @@
     if (!id || !name) { return null; }
     var priceInfo = raw.priceInfo || {};
     var currentPrice = priceInfo.currentPrice || {};
+    var amount = num(currentPrice.price) || pricePart(priceInfo, 'PRICE') || num(raw.price);
     var availability = raw.availabilityStatusV2 || {};
     var badges = list(raw.fulfillmentBadges);
     return {
       us_item_id: id,
       name: name,
       brand: firstString([raw.brand, nested(raw, ['brandInfo', 'name'])]),
-      price: firstString([priceInfo.linePriceDisplay, priceInfo.linePrice, currentPrice.priceString]),
-      price_value: num(currentPrice.price),
-      was_price: str(priceInfo.wasPrice),
+      price: firstString([priceInfo.linePriceDisplay, priceInfo.linePrice, currentPrice.priceString, dollars(amount)]),
+      price_value: amount,
+      was_price: firstString([priceInfo.wasPrice, dollars(pricePart(priceInfo, 'WAS_PRICE'))]),
       average_rating: num(raw.averageRating),
       num_reviews: num(raw.numberOfReviews),
       image_url: firstString([nested(raw, ['imageInfo', 'thumbnailUrl']), raw.image]),
@@ -394,38 +404,74 @@
     };
   }
 
-  var handlers = {
-    'walmart.search_products': readHandler(
-      'walmart.search_products',
-      SEARCH_PARAMS,
-      async function (args, ctx) {
-        var query = str(args.query).trim();
-        if (!query) { return fallback('walmart.search_products', 'walmart-invalid-query'); }
-        var page = Math.max(1, num(args.page) || 1);
-        var sort = SORT_MAP[args.sort] || 'best_match';
-        var payload = await readPage('walmart.search_products', htmlSpec('/search', [
-          ['q', query],
-          ['page', page],
-          ['sort', sort]
-        ]), ctx);
-        if (!payload || payload.success === false) { return payload; }
-        var searchResult = findSearchResult(pagePropsCandidates(payload));
-        if (!searchResult) { return fallback('walmart.search_products', 'walmart-public-html-shape-mismatch'); }
-        var stacks = list(searchResult.itemStacks);
-        var rawItems = stacks.length ? list(stacks[0] && stacks[0].items) : [];
-        var items = rawItems.map(mapSearchItem).filter(Boolean);
-        if (!items.length) { return fallback('walmart.search_products', 'walmart-public-html-shape-mismatch'); }
-        return {
-          success: true,
-          data: {
-            items: items,
-            total_results: num(searchResult.count) || items.length,
-            max_page: num(nested(searchResult, ['paginationV2', 'maxPage'])) || 1,
-            current_page: page
-          }
-        };
+  var SEARCH_SLUG = 'walmart.search_products';
+  var SEARCH_ENDPOINT = '/search';
+
+  function searchPage(args) {
+    return Math.max(1, num(args.page) || 1);
+  }
+
+  var searchContract = {
+    endpoint: SEARCH_ENDPOINT,
+    headers: { Accept: 'text/html' },
+    query: { q: '{{query}}', page: '{{page?}}', sort: '{{sort?}}' },
+    maxBytes: 4 * 1024 * 1024,
+    bind: function (args) {
+      var query = str(args.query).trim();
+      if (!query) { return null; }
+      return htmlSpec(SEARCH_ENDPOINT, [
+        ['q', query],
+        ['page', searchPage(args)],
+        ['sort', args.sort || 'best_match']
+      ]);
+    },
+    decode: function (result, args) {
+      return decodeSearchPage(textFromResult(result, SEARCH_SLUG), args);
+    }
+  };
+
+  // Walmart breaks its list up with blocks of adverts and suggestions. The parts of the list share one
+  // stackId. A product that is also advertised can stand in the list twice.
+  function searchItems(stacks) {
+    var listId = nested(stacks[0], ['meta', 'stackId']);
+    var seen = new Set();
+    return stacks.filter(function (stack, i) {
+      return i === 0 || (Number.isInteger(listId) && nested(stack, ['meta', 'stackId']) === listId);
+    }).flatMap(function (stack) {
+      return list(stack && stack.items).map(mapSearchItem);
+    }).filter(function (item) {
+      return item && !seen.has(item.us_item_id) && seen.add(item.us_item_id);
+    });
+  }
+
+  function decodeSearchPage(payload, args) {
+    if (!payload || payload.success === false) { return payload; }
+    var searchResult = findSearchResult(pagePropsCandidates(payload));
+    if (!searchResult) { return fallback(SEARCH_SLUG, 'walmart-public-html-shape-mismatch'); }
+    // Walmart answers a sort it does not know with its best matches. The page names the sort it used.
+    if (args.sort && nested(searchResult, ['paginationV2', 'pageProperties', 'sort']) !== args.sort) {
+      return fallback(SEARCH_SLUG, 'walmart-search-sort-mismatch');
+    }
+    var items = searchItems(list(searchResult.itemStacks));
+    if (!items.length) { return fallback(SEARCH_SLUG, 'walmart-public-html-shape-mismatch'); }
+    return {
+      success: true,
+      data: {
+        items: items,
+        // count is the number of tiles on this page, adverts included.
+        total_results: num(searchResult.aggregatedCount) || num(searchResult.count) || items.length,
+        max_page: num(nested(searchResult, ['paginationV2', 'maxPage'])) || 1,
+        current_page: searchPage(args)
       }
-    ),
+    };
+  }
+
+  var handlers = {
+    'walmart.search_products': readHandler(SEARCH_SLUG, SEARCH_PARAMS, async function (args, ctx) {
+      var spec = searchContract.bind(args);
+      if (!spec) { return fallback(SEARCH_SLUG, 'walmart-invalid-query'); }
+      return decodeSearchPage(await readPage(SEARCH_SLUG, spec, ctx), args);
+    }),
     'walmart.get_product': readHandler(
       'walmart.get_product',
       PRODUCT_PARAMS,
@@ -484,6 +530,8 @@
       }
     )
   };
+
+  handlers[SEARCH_SLUG].storefrontRead = searchContract;
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
       && typeof FsbCapabilityCatalog.registerHandler === 'function') {

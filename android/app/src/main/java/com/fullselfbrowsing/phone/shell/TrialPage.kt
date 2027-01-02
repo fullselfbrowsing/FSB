@@ -66,16 +66,13 @@ internal fun freeTrial(ask: Boolean): FsbTrial.View {
 internal fun trialValue(view: FsbTrial.View, used: Boolean): String = when {
     !used -> SettingsCopy.TRIAL_UNUSED
     view.phase == FsbTrial.Phase.OVER -> SettingsCopy.TRIAL_OVER
+    view.phase == FsbTrial.Phase.PAUSED -> SettingsCopy.TRIAL_PAUSED
     view.reason != null -> SettingsCopy.TRIAL_WAITS
     else -> SettingsCopy.trialLeft(left(view))
 }
 
-/** How the trial stands, in a sentence: the days it has left, that it has not begun, or why it cannot be used. */
-internal fun trialLine(view: FsbTrial.View): String = when {
-    view.reason != null -> VoiceCopy.why(view.reason)
-    view.phase == FsbTrial.Phase.ACTIVE && view.daysLeft != null -> SettingsCopy.trialDays(view.daysLeft)
-    else -> SettingsCopy.TRIAL_NEW
-}
+/** Why the trial cannot be used, in a sentence, or null while it can: then the share that is left says it all. */
+internal fun trialLine(view: FsbTrial.View): String? = view.reason?.let(VoiceCopy::why)
 
 /** What is left, as a percentage. No page names an amount of money (owner, 2026-12-26). */
 private fun left(view: FsbTrial.View): String = Figures.percent(Figures.grouped(view.leftPercent.toLong()))
@@ -91,7 +88,7 @@ internal fun TrialPage(status: String, scroll: ScrollState, back: () -> Unit) {
         SettingsSection {
             SettingsCard { TrialMeter(view, used) }
             CardNote(SettingsCopy.TRIAL_WHAT)
-            CardNote(SettingsCopy.trialTerms(view.days))
+            CardNote(SettingsCopy.TRIAL_TERMS)
             CardNote(SettingsCopy.TRIAL_DATA)
         }
         SettingsSection {
@@ -114,7 +111,7 @@ private fun TrialMeter(view: FsbTrial.View, used: Boolean) {
         Box(Modifier.fillMaxWidth().height(8.dp).background(colors.outlineVariant, round)) {
             if (share > 0f) Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(colors.primary, round))
         }
-        Text(if (used) trialLine(view) else SettingsCopy.TRIAL_UNUSED,
-            style = settingsText(13.sp, 18.sp, spacing = .15.sp, color = colors.onSurfaceVariant))
+        val line = if (used) trialLine(view) else SettingsCopy.TRIAL_UNUSED
+        if (line != null) Text(line, style = settingsText(13.sp, 18.sp, spacing = .15.sp, color = colors.onSurfaceVariant))
     }
 }

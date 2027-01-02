@@ -146,10 +146,8 @@
     provider: TRIAL ? TRIAL_PROVIDER : 'xai',
     // The provider in storage, which a task runs on until this page saves another.
     savedProvider: null,
-    // A trial that is used up or past its last day is not offered again.
+    // A trial that is used up is not offered again.
     trialOver: false,
-    // The trial's terms as FSB's server last gave them, else those of the contract.
-    trialTerms: TRIAL ? trialTermsOf(null) : null,
     apiKey: '',
     lmstudioBaseUrl: 'http://localhost:1234',
     lmstudioModel: '',
@@ -249,10 +247,7 @@
     if (mcpOnly) return;
     try {
       const data = await storageGet(['modelProvider', 'modelName', 'lmstudioBaseUrl', ...(TRIAL ? [TRIAL.KEYS.state] : [])]);
-      if (TRIAL) {
-        state.trialOver = TRIAL.view(data[TRIAL.KEYS.state], Date.now()).over;
-        state.trialTerms = trialTermsOf(data[TRIAL.KEYS.state]);
-      }
+      if (TRIAL) state.trialOver = TRIAL.view(data[TRIAL.KEYS.state], Date.now()).over;
       state.savedProvider = data.modelProvider || null;
       if (data.modelProvider && PROVIDER_MODELS[data.modelProvider] !== undefined) {
         state.provider = data.modelProvider;
@@ -267,11 +262,6 @@
     } catch (_error) {
       // Onboarding should stay usable even if storage is temporarily unavailable.
     }
-  }
-
-  function trialTermsOf(stored) {
-    const view = TRIAL.view(stored, Date.now());
-    return { days: view.days };
   }
 
   // Whether the free trial is a choice here: the page has its client, and the
@@ -653,7 +643,7 @@
   // What the free trial is, in the words API Configuration has for it: its
   // limits, then where a task's content goes meanwhile.
   function trialNote() {
-    return ob('panel_trial_terms', 'Complimentary Credits have limited usage and expire within $DAYS$ days.', { days: state.trialTerms.days })
+    return ob('panel_trial_terms', 'Complimentary Credits have limited usage. Once they are used up, add your own API key to keep going.')
       + ' ' + ob('panel_trial_data', "With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from your browser to the provider.");
   }
 

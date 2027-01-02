@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "slack.conversations.list",
+  "origin": "https://app.slack.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "types": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "slack",
+    "action": "conversations.list"
+  }
+}

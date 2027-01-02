@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "id": "discord.search_messages",
+  "origin": "https://discord.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "guild_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "content": {
+        "type": "string"
+      },
+      "author_id": {
+        "type": "string"
+      },
+      "channel_id": {
+        "type": "string"
+      },
+      "has": {
+        "type": "string"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "guild_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "discord",
+    "action": "search_messages"
+  }
+}

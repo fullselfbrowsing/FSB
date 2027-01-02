@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "airbnb.get_message_thread",
+  "origin": "https://www.airbnb.com",
+  "endpoint": "/api/v3/ViaductGetThreadAndDataQuery/dcb6744db9acb399e8da07cc518b8004d618a5bd96371e40820b034a40dae35f",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "thread_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Base64-encoded thread ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "thread_id"
+    ]
+  },
+  "request": {},
+  "responseDecoder": "airbnb-persisted"
+}

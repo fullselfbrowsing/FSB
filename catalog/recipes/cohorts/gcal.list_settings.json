@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "gcal.list_settings",
+  "origin": "https://calendar.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcal",
+    "action": "list_settings"
+  }
+}

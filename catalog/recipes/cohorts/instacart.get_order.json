@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "instacart.get_order",
+  "origin": "https://www.instacart.com",
+  "endpoint": "/graphql",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "order_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Order delivery ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "order_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "operationName": "OrderDelivery",
+      "variables": "{{variables}}",
+      "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3ed4c3e0648822a69f64512ff389c068053f32310edb0f790479a83d6c00b663\"}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "x-client-identifier": "web"
+    }
+  },
+  "responseDecoder": "storefront-get"
+}

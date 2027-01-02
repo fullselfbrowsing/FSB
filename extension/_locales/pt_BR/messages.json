@@ -207,18 +207,137 @@
     "message": "A opção automática usa o Whisper large v3 turbo com sua chave da OpenRouter, ou o modelo de fala da OpenAI com sua chave da OpenAI. Sem chave, usa seus créditos de cortesia enquanto durarem, e depois o reconhecimento de fala do seu navegador."
   },
   "panel_voice_trial_active": {
-    "message": "O microfone agora usa seus créditos de cortesia: restam $LEFT$, até $DATE$.",
+    "message": "O microfone agora usa seus créditos de cortesia: restam $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
   },
-  "panel_voice_trial_new": {
-    "message": "O microfone agora usa seus créditos de cortesia. Eles começam na primeira vez que você os usar."
+  "panel_listen_to": {
+    "message": "Ouvir"
+  },
+  "panel_listen_everyone": {
+    "message": "Todos"
+  },
+  "panel_listen_starter": {
+    "message": "Quem começa"
+  },
+  "panel_listen_me": {
+    "message": "Só eu"
+  },
+  "panel_listen_starter_note": {
+    "message": "O FSB aprende a voz de quem começa, só neste computador e só até a voz ser desativada. Depois de conhecê-la, ignora as outras quando consegue distingui-las. Com o reconhecimento de fala do navegador, ele não consegue distinguir as vozes. Qualquer pessoa ainda pode parar uma tarefa com uma palavra curta."
+  },
+  "panel_listen_me_note": {
+    "message": "O FSB ouve só a voz que você salvou. Ele ignora as outras pessoas e, de vez em quando, você: é só repetir. É um filtro, não uma tranca: de vez em quando outra pessoa pode passar, uma gravação da sua voz também, e quem usa este computador pode desativar isso aqui. Qualquer pessoa ainda pode parar uma tarefa com uma palavra curta."
+  },
+  "panel_listen_me_no_model": {
+    "message": "Esta versão do FSB não consegue distinguir as vozes, então não ouve ninguém. Escolha “Todos” para usar a voz."
+  },
+  "panel_your_voice": {
+    "message": "Sua voz"
+  },
+  "panel_voice_saved": {
+    "message": "Salva"
+  },
+  "panel_voice_not_saved": {
+    "message": "Não salva"
+  },
+  "panel_voice_what": {
+    "message": "Leia algumas frases em voz alta para o FSB aprender sua voz. Ele guarda só o que distingue a sua voz das outras, criptografado neste computador, e nunca a gravação. Nada do que você ler é enviado ou executado."
+  },
+  "panel_voice_how": {
+    "message": "Fique a sós em um lugar silencioso e sente-se ao computador como de costume."
+  },
+  "panel_voice_record": {
+    "message": "Gravar minha voz"
+  },
+  "panel_voice_record_again": {
+    "message": "Gravar de novo"
+  },
+  "panel_voice_delete": {
+    "message": "Excluir minha voz"
+  },
+  "panel_voice_starting": {
+    "message": "Ligando o microfone…"
+  },
+  "panel_voice_read": {
+    "message": "Leia isto em voz alta"
+  },
+  "panel_voice_say_1": {
+    "message": "Abra o relógio e coloque um timer de vinte minutos."
+  },
+  "panel_voice_say_2": {
+    "message": "Encontre um café tranquilo perto da estação para quinta à noite."
+  },
+  "panel_voice_say_3": {
+    "message": "Leia para mim a última mensagem do meu irmão."
+  },
+  "panel_voice_say_4": {
+    "message": "Quanto tempo leva até o aeroporto agora?"
+  },
+  "panel_voice_say_5": {
+    "message": "Toque a próxima música e abaixe um pouco o volume."
+  },
+  "panel_voice_say_6": {
+    "message": "Escreva uma nota curta: comprar leite, pão e sete laranjas."
+  },
+  "panel_voice_say_7": {
+    "message": "Como vai estar o tempo amanhã de manhã?"
+  },
+  "panel_voice_say_8": {
+    "message": "Volte para a primeira página e procure um mais barato."
+  },
+  "panel_voice_read_more": {
+    "message": "Fale no seu ritmo normal. Se a barra não estiver cheia no final, comece de novo do início."
+  },
+  "panel_voice_learned": {
+    "message": "$SHARE$ concluído",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "O FSB já conhece sua voz e agora ouve só você."
+  },
+  "panel_voice_deleted": {
+    "message": "Sua voz foi excluída. Agora o FSB ouve todos."
+  },
+  "panel_voice_failed": {
+    "message": "Não deu certo. Tente de novo, a sós e em um lugar mais silencioso."
+  },
+  "panel_voice_not_kept": {
+    "message": "Este navegador não conseguiu salvar sua voz. Tente de novo."
+  },
+  "panel_voice_unreadable": {
+    "message": "O FSB não consegue ler sua voz salva. Grave de novo."
+  },
+  "panel_voice_needs_mic": {
+    "message": "O FSB precisa do seu microfone para isso. Permita o acesso na guia que o FSB abriu e depois grave sua voz."
+  },
+  "panel_voice_mic_lost": {
+    "message": "O microfone foi desconectado. Conecte-o e tente de novo."
+  },
+  "panel_voice_broken": {
+    "message": "O FSB não conseguiu começar a distinguir as vozes. Tente de novo ou reinicie o navegador."
+  },
+  "panel_voice_held": {
+    "message": "O modo empresarial está ativado, então o FSB não pode gravar sua voz."
+  },
+  "lang_voice_unlocked": {
+    "message": "Não consigo distinguir as vozes"
+  },
+  "lang_voice_everyone": {
+    "message": "Ouvir todos"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "Com “Só eu”, o FSB precisa da sua própria chave ou dos créditos de cortesia para ouvir você. O reconhecimento de fala do navegador não consegue distinguir as vozes."
+  },
+  "lang_voice_no_voice": {
+    "message": "O FSB não consegue verificar sua voz, então não ouve ninguém. Grave sua voz."
   },
   "panel_1a5481a21d": {
     "message": "Sua própria chave (OpenRouter ou OpenAI)"
@@ -230,12 +349,7 @@
     "message": "Créditos de cortesia"
   },
   "panel_trial_terms": {
-    "message": "Os créditos de cortesia têm uso limitado e expiram em até $DAYS$ dias.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Os créditos de cortesia têm uso limitado. Quando acabarem, adicione a sua própria chave de API para continuar."
   },
   "panel_trial_meter": {
     "message": "Créditos de cortesia restantes"
@@ -243,41 +357,21 @@
   "panel_trial_data": {
     "message": "Com os créditos de cortesia, suas instruções, o conteúdo da página de que uma tarefa precisa e suas gravações de voz passam pelo servidor do FSB até a OpenRouter. O FSB não guarda nada disso, apenas quanto dos créditos você já usou. Com a sua própria chave, eles vão direto do seu navegador para o provedor."
   },
-  "panel_trial_new": {
-    "message": "Restam $LEFT$ e $DAYS$. Seus créditos começam na primeira vez que você os usar.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "Restam $LEFT$ e $DAYS$, até $DATE$.",
+    "message": "Restam $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Seus créditos de cortesia acabaram. Escolha outro provedor acima e adicione a sua própria chave de API para continuar."
   },
-  "panel_trial_expired": {
-    "message": "Seus créditos de cortesia expiraram. Escolha outro provedor acima e adicione a sua própria chave de API para continuar."
-  },
   "panel_trial_paused": {
-    "message": "Os créditos de cortesia estão em pausa até $DATE$: o FSB já distribuiu tudo o que pode neste mês. Para continuar agora, escolha outro provedor acima e adicione a sua própria chave de API.",
+    "message": "Restam $LEFT$. Os créditos de cortesia estão temporariamente em pausa. Para continuar agora, escolha outro provedor acima e adicione a sua própria chave de API.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +1059,14 @@
   "panel_6e133ee86d": {
     "message": "Padrão para novos sites"
   },
-  "panel_9693a6dbf3": {
-    "message": "Serviços financeiros e governamentais sempre ficam bloqueados, independentemente desta configuração. A opção inicial é Automático. Para exigir consentimento explícito, selecione Desativado."
+  "panel_a4a0956a58": {
+    "message": "Em sites financeiros e governamentais que o FSB reconhece, as chamadas de API que alteram algo também precisam da sua aprovação. Alguns poucos serviços ficam sempre bloqueados. A opção padrão é Automático. Para liberar cada site por conta própria, selecione Desativado."
   },
   "panel_01914d2038": {
     "message": "Consentimento por origem"
   },
-  "panel_96db3ff001": {
-    "message": "Todos os sites seguem o padrão acima, a menos que você o altere aqui. Selecione Desativado em um site para impedir o FSB de agir nele."
+  "panel_8c11a35305": {
+    "message": "Todos os sites seguem o padrão acima, a menos que você o altere aqui. Selecione Desativado em um site para impedir o FSB de chamar a API dele. O FSB ainda pode clicar nas páginas do site e lê-las."
   },
   "panel_48cfb671aa": {
     "message": "Nenhum site ainda. Os sites em que o FSB atua aparecem aqui para que você possa selecionar Desativado. Sites novos seguem o padrão acima."
@@ -2824,7 +2918,7 @@
     "message": "O nome em chrome://extensions segue o idioma do navegador."
   },
   "lang_auto_hint": {
-    "message": "O FSB segue a lista de idiomas do Chrome. Para mudar o idioma do FSB, selecione uma opção aqui."
+    "message": "O FSB segue a lista de idiomas do navegador. Para mudar o idioma do FSB, selecione uma opção aqui."
   },
   "copy_89858f87f6": {
     "message": "É necessário fazer login"
@@ -5312,11 +5406,8 @@
   "headsup_trial_spent": {
     "message": "Seus créditos de cortesia acabaram. Adicione a sua própria chave de API para continuar."
   },
-  "headsup_trial_expired": {
-    "message": "Seus créditos de cortesia expiraram. Adicione a sua própria chave de API para continuar."
-  },
   "headsup_trial_paused": {
-    "message": "Os créditos de cortesia estão em pausa até o mês que vem. Adicione a sua própria chave de API para continuar agora."
+    "message": "Os créditos de cortesia estão temporariamente em pausa. Adicione a sua própria chave de API para continuar agora."
   },
   "headsup_trial_day": {
     "message": "Esta rede não pode iniciar mais créditos de cortesia hoje. Tente de novo amanhã, ou adicione a sua própria chave de API."
@@ -5701,5 +5792,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "Desativado pelo controle global de privacidade"
+  },
+  "capability_observation_label": {
+    "message": "Monitorar o estado das receitas"
+  },
+  "capability_observation_description": {
+    "message": "Armazene apenas o estado das leituras neste dispositivo."
+  },
+  "capability_observation_stale": {
+    "message": "Uma receita pode estar desatualizada."
   }
 }

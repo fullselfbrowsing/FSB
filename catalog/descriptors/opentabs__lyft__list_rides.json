@@ -8,7 +8,7 @@
     "see all my rides in lyft",
     "show me my lyft ride history in lyft"
   ],
-  "description": "List your recent Lyft rides. Optionally filter by status (active, completed, cancelled).",
+  "description": "List your recent Lyft rides with status, title, times, and fare, 20 by default. Needs a signed-in help.lyft.com tab; www.lyft.com does not work. Without a status it lists past rides, and when truncated is true more rides exist, so a filtered list can be short or empty although older matches exist.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {
@@ -34,10 +34,8 @@
   },
   "backing": "handler",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/lyft/src/tools/list-rides.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/lyft.js",
     "signals": {
       "transportHelper": "api",
       "httpMethod": "GET",

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "gitlab.get_file_content",
+  "origin": "https://gitlab.com",
+  "endpoint": "/api/v4/projects/{{project}}/repository/files/{{file_path}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1
+      },
+      "file_path": {
+        "type": "string",
+        "minLength": 1
+      },
+      "ref": {
+        "type": "string",
+        "default": "HEAD"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project",
+      "file_path"
+    ]
+  },
+  "request": {
+    "query": {
+      "ref": "{{ref}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'file_path') || contains(keys(@), 'content'))) || `null`"
+}

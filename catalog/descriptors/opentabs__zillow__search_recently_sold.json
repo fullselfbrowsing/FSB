@@ -6,7 +6,7 @@
     "search recently sold in zillow",
     "search recently sold properties in zillow"
   ],
-  "description": "Search for recently sold properties on Zillow. Useful for market research and comp analysis. Requires either a region_id (from search_locations) or map_bounds. Returns sale prices, dates, and property details.",
+  "description": "Search for recently sold properties on Zillow. Useful for market research and comp analysis. Requires map_bounds, or a region_id that you already know, and returns sale prices, dates, and property details, up to 41 results per page and at most 20 pages.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

@@ -176,10 +176,10 @@ function makeCtx(responseForSpec) {
   const report = readiness.reportReadiness(require(CATALOG_PATH));
   const readyFailures = READ_SLUGS.filter(function(slug) {
     const row = bySlug(report.rows, slug);
-    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1a';
+    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1b';
   });
   check(readyFailures.length === 0,
-    'Confluence read rows resolve t1-ready T1a' +
+    'Confluence reads resolve as ready T1b recipes' +
     (readyFailures.length ? ': ' + readyFailures.join(', ') : ''));
 
   const guardedFailures = GUARDED_SLUGS.filter(function(slug) {

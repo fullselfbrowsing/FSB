@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 3,
+  "id": "confluence.list_comment_replies",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/wiki/api/v2/footer-comments/{{comment_id}}/children",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "comment_id": {
+        "type": "string",
+        "description": "Confluence comment ID"
+      },
+      "comment_type": {
+        "type": "string",
+        "description": "Parent comment type: inline or footer"
+      },
+      "limit": {
+        "type": "number",
+        "description": "Maximum number of results",
+        "default": 25
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "body_format": {
+        "type": "string",
+        "description": "Body format: storage or atlas_doc_format",
+        "default": "storage"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "comment_id",
+      "comment_type"
+    ]
+  },
+  "request": {
+    "confluenceRoute": true,
+    "query": {
+      "limit": "{{limit}}",
+      "cursor": "{{cursor?}}",
+      "body-format": "{{body_format}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "responseShape": "type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array'",
+  "emptyAsMissing": [
+    "cursor",
+    "body_format"
+  ]
+}

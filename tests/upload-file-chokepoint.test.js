@@ -7,15 +7,12 @@
  */
 
 const assert = require('assert');
-const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-
-const REPO_ROOT = path.resolve(__dirname, '..');
-const BACKGROUND_PATH = path.join(REPO_ROOT, 'extension', 'background.js');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 function extractExecuteUploadFileSource() {
-  const src = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+  const src = readWorkerSource();
   const start = src.indexOf('async function executeUploadFile');
   const end = src.indexOf('/**\n * Direct CDP tool dispatcher', start);
   assert(start >= 0, 'executeUploadFile function exists in background.js');
@@ -53,7 +50,7 @@ function buildHarness(denylist, options = {}) {
     chrome: {
       tabs: {
         async get(tabId) {
-          return { id: tabId, url: 'https://example.test/upload' };
+          return { id: tabId, url: 'https://example.test/upload', ...options.tab };
         },
       },
       debugger: {
@@ -180,6 +177,27 @@ async function assertExternalDebuggerOwnerIsPreserved() {
   assert.strictEqual(calls.sendCommand, 0, 'no CDP commands run without ownership');
 }
 
+// The Control Panel's own file inputs take the user's vault. The rules on paths
+// are not asked, and the log names no path either.
+async function assertExtensionPageIsRefusedFirst() {
+  const asked = [];
+  const { executeUploadFile, calls } = buildHarness({
+    isAbsolutePath(p) { asked.push(p); return true; },
+    classify(p) { asked.push(p); return { denied: false, reason: '' }; },
+    basenameOf(p) { return path.basename(p); },
+  }, { tab: { url: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/ui/control_panel.html' } });
+
+  const result = await executeUploadFile(7, '#vaultImportFile', '/Users/alex/Documents/vault.kdbx');
+  assert.strictEqual(result.success, false, 'an extension page takes no file');
+  assert.strictEqual(result.code, 'restricted_active_tab', 'the code is where MCP reads it');
+  assert.strictEqual(result.errorCode, 'restricted_active_tab', 'and where native input puts it');
+  assert.strictEqual(calls.attach, 0, 'debugger.attach not called');
+  assert.deepStrictEqual(asked, [], 'the path is not looked at');
+  assert.strictEqual(calls.audit.length, 0, 'no audit record names FSB as a site');
+  assert(calls.log.some((entry) => entry.phase === 'complete' && entry.details.reason === 'extension-page'), 'the refusal is logged');
+  assert(!JSON.stringify(calls.log).includes('vault.kdbx'), 'without the file');
+}
+
 (async () => {
   console.log('\n--- upload-file chokepoint fail-closed regression ---');
 
@@ -201,6 +219,7 @@ async function assertExternalDebuggerOwnerIsPreserved() {
   await assertSuccessfulUploadRedactsPathInLogs();
   await assertFailedUploadRedactsPathInLogs();
   await assertExternalDebuggerOwnerIsPreserved();
+  await assertExtensionPageIsRefusedFirst();
 
   console.log('upload-file chokepoint: PASS');
 })().catch((err) => {

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "carta.get_inbox_count",
+  "origin": "https://app.carta.com",
+  "endpoint": "/communication-center/v2/count/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "{unread_count: (value == `true` && `1` || (to_number(value) >= `-1.7976931348623157e308` && to_number(value) <= `1.7976931348623157e308` && to_number(value)) || `0`)}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && contains(keys(@), 'value')"
+}

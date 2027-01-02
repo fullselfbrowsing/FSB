@@ -6,7 +6,7 @@
     "search for users in instagram",
     "search for instagram users by name or username in instagram"
   ],
-  "description": "Search for Instagram users by name or username. Returns matching user profiles ranked by relevance.",
+  "description": "Search for Instagram users by name or username. Returns the accounts that Instagram's search box suggests, about five per query, so an account that is missing here can still exist. Use get_user_profile when you know the exact username.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

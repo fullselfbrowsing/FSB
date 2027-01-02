@@ -12,7 +12,8 @@ import kotlin.math.max
  * visible, the service refuses the agent's reads and writes (confirmation_pending). A touch on the system's
  * biometric prompt over it does not pause the agent only while that prompt is one of the tab's own (prompting): its
  * unlock, the switch, the one-time update, the legacy move, or an operation on a vault not yet updated. An agent's
- * fill opens no prompt. Any other touch on systemui, such as the shade, still does.
+ * fill opens no prompt. The prompt before a change of whom voice listens to counts here too ([confirmOwner]), over
+ * FSB's own page and not the tab. Any other touch on systemui, such as the shade, still does.
  */
 internal object VaultSurface {
     private val count = AtomicInteger()

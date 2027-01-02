@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.list_dns_zones",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/access-control/bb-api/api/v1/dns_zones",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_slug": {
+        "type": "string"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "account_slug": "{{account_slug?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

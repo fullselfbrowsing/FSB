@@ -27,6 +27,15 @@
   outline: none;
 }
 
+/* Safari on an iPhone colours the bar under the page like the fixed element at the window's lower edge, and keeps the
+   first colour it finds there: the black glass, if a phone was just flying past. This page never scrolls, so its stage
+   fills the same box without being fixed, and the bar stays in the page's colour. */
+@media screen {
+  @supports (-webkit-touch-callout: none) {
+    .fsb-depth { position: absolute; }
+  }
+}
+
 .wrap {
   margin: 0 auto;
   max-width: 1080px;
@@ -122,7 +131,7 @@
   width: 100%;
 }
 
-/* The clip lies on its still, which shows until the clip has a frame. */
+/* The clip lies on its still, which shows through until the clip has a frame. */
 .face video {
   height: calc(100% - 2 * var(--w) * 0.018);
   inset: calc(var(--w) * 0.018);
@@ -130,12 +139,49 @@
   width: calc(100% - 2 * var(--w) * 0.018);
 }
 
+/* A screen is dark until there is something on it: its clip, once that can run, or its still. The letters run on it
+   meanwhile, but not in the first second, so a fast connection never shows them. The component lights the screen
+   (.is-lit). If its script never comes, the screen lights by itself, and the script reads from the same clock how
+   long the reader has been waiting (film.ts). */
+$letters: 1s;
+$late: 12s;
+
+.unlit {
+  background: var(--glass);
+  inset: calc(var(--w) * 0.018);
+  pointer-events: none;
+  position: absolute;
+}
+
+.wait {
+  --pixels-delay: #{$letters};
+  display: grid;
+  inset: 0;
+  place-items: center;
+  pointer-events: none;
+  position: absolute;
+}
+
+.unlit, .wait { animation: androidLight var(--transition-slow) $late forwards; transition: opacity var(--transition-slow), visibility var(--transition-slow); }
+.is-lit .unlit, .is-lit .wait { opacity: 0; visibility: hidden; }
+.is-lit .wait { --pixels: paused; }
+.wait app-pixel-loader { animation: androidWait var(--transition-base) $letters backwards; }
+
+/* Out of view the wait does not count: clock and letters begin anew when the phone comes into view. */
+.fsb-depth-layer[inert] .unlit { animation: none; }
+.fsb-depth-layer[inert] .wait { display: none; }
+
+@keyframes androidLight { to { opacity: 0; } }
+@keyframes androidWait { from { opacity: 0; } }
+
 /* What is live on the screen: the reader's own time, date, battery and connection, laid over the film.
    Here 1em is one pixel of the film, which is 384 wide. */
 .screen {
   --ink: #ffffff; /* design-literal-ok: matches the status bar in the recorded clip */
   --under: #101316; /* design-literal-ok: matches the wallpaper in the recorded clip */
   color: var(--ink);
+  /* The page has fonts of its own for Japanese, Korean and Chinese. Their digits are not a phone's, so only the letters come from there. */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; /* design-literal-ok: the font of the other languages */
   font-size: calc(var(--w) * 0.964 / 384);
   inset: calc(var(--w) * 0.018);
   overflow: hidden;
@@ -152,12 +198,10 @@
   align-items: center;
   display: flex;
   height: 38em;
+  inset: 0 0 auto;
   justify-content: space-between;
-  left: 0;
-  padding: 0 20em 0 24em;
+  padding-inline: 24em 20em;
   position: absolute;
-  right: 0;
-  top: 0;
 }
 
 .status span { font-size: 14em; font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1; }
@@ -170,7 +214,8 @@
 .bolt { display: none; }
 .cell.is-charging .bolt { display: block; }
 
-/* The two widgets of the home screen: today on the calendar, and the hands of the clock. */
+/* The two widgets of the home screen: today on the calendar, and the hands of the clock. In Hebrew and Arabic the
+   phone in the clip is mirrored, so they keep their distance from the side the language starts on. */
 .now {
   --tint: #86d5e2; /* design-literal-ok: matches the widgets in the recorded clip */
   --plate-ink: #f3f7f8; /* design-literal-ok: matches the widgets in the recorded clip */
@@ -184,10 +229,12 @@
   --plate-ink: #1d2126; /* design-literal-ok: matches the widgets in the recorded clip */
 }
 
-.now .day { color: var(--tint); font-size: 13em; font-weight: 600; left: 3em; letter-spacing: 0.02em; line-height: 1.2; position: absolute; text-transform: uppercase; top: 9.55em; }
-.now b { color: var(--plate-ink); font-size: 35em; font-weight: 300; left: 1.09em; line-height: 1.1; position: absolute; top: 3.98em; }
+.now .day { color: var(--tint); font-size: 13em; font-weight: 600; inset-inline-start: 3em; letter-spacing: 0.02em; line-height: 1.2; position: absolute; text-transform: uppercase; top: 9.55em; }
+/* Spacing would pull joined letters apart. */
+.now .day:lang(ar) { letter-spacing: 0; }
+.now b { color: var(--plate-ink); font-size: 35em; font-weight: 300; inset-inline-start: 1.09em; line-height: 1.1; position: absolute; top: 3.98em; }
 
-.hands { height: 160em; left: 200em; position: absolute; top: 112em; width: 160em; }
+.hands { height: 160em; inset-inline-start: 200em; position: absolute; top: 112em; width: 160em; }
 .hands path { transform-origin: 80px 80px; }
 .hour { stroke: var(--plate-ink); stroke-width: 6.5; }
 .minute { stroke: var(--plate-ink); stroke-width: 5; }
@@ -251,10 +298,10 @@
 }
 
 /* On a phone, the first phone zooms into its place as the page opens, and turns to face you. The component
-   sets it off once the page has loaded and is in view. If that script never comes, it starts by itself after
-   these four seconds. */
+   sets it off once its picture has loaded and someone can see it. If that script never comes, it starts by
+   itself, at the moment its screen lights. */
 .twirl { transform-origin: 50% 36%; transform-style: preserve-3d; }
-.twirl:not(.is-in) { animation: androidZoom 1100ms cubic-bezier(.2, .7, .2, 1) 4s backwards, androidTurn 1500ms cubic-bezier(.5, .05, .2, 1) 4s backwards; }
+.twirl:not(.is-in) { animation: androidZoom 1100ms cubic-bezier(.2, .7, .2, 1) $late backwards, androidTurn 1500ms cubic-bezier(.5, .05, .2, 1) $late backwards; }
 
 @media (min-width: 640px) {
   .twirl:not(.is-in) { animation: none; }
@@ -456,7 +503,7 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
 
 .answer p { margin: 0; min-height: 0; overflow: hidden; visibility: hidden; }
 .ask[aria-expanded='true'] + .answer { grid-template-rows: 1fr; }
-.ask[aria-expanded='true'] + .answer p { padding-top: 10px; visibility: visible; }
+.ask[aria-expanded='true'] + .answer p { padding-top: 10px; visibility: inherit; }
 
 .command {
   align-items: center;
@@ -587,6 +634,9 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   .hero .twirl, .hero .float { pointer-events: none; }
   .hero .face { pointer-events: auto; }
 
+  /* The letters run where the phone's button shows, also while the phone itself has yet to come. */
+  .hero .wait { inset: calc(44px + var(--show) * 0.4 + 8px) 0 auto; transform: translateY(-50%); }
+
   /* The phone is its button here: a tap stops the clip and a second one starts it, as a touch pauses FSB. The button
      ends where the mask above has faded out, at 92% of the picture and the 44px over it. The mask alone doesn't stop
      a tap in Safari, and the rest of the phone lies behind the name and the links. */
@@ -684,7 +734,7 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   /* Every step lies in the same place, so nothing moves when you change step. */
   .steps { display: grid; margin-top: 10px; }
   .steps li { display: block; grid-area: 1 / 1; padding: 0; visibility: hidden; }
-  .steps li.is-on { visibility: visible; }
+  .steps li.is-on { visibility: inherit; }
   .steps .n { display: none; }
   .steps h3 { font-size: 1.1875rem; }
   .steps p { margin-left: auto; margin-right: auto; max-width: 36ch; text-wrap: balance; }
@@ -744,8 +794,9 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   .scan .fly { shape-rendering: geometricPrecision; }
 }
 
-/* On paper the code is at rest. */
+/* On paper the code is at rest, and nothing is still to come. */
 @media print {
+  .unlit, .wait { display: none; }
   .scan[data-moves] .moving { display: none; }
   .scan[data-moves] .still { display: inline; }
 }

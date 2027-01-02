@@ -99,6 +99,14 @@ test('the other RECIPE_ refusals get their own hint, and a hint the engine wrote
   routerAnswer = recipeError('RECIPE_OPCODE_INVALID');
   assert.equal((await invoke({ slug: 'x.y', tab_id: 9, agentId: 'agent-a' })).recoveryHint, hints.default, 'an unlisted code');
 
+  // Both come from writes. The hint for unlisted codes would send the agent to do the write again on the page.
+  for (const code of ['RECIPE_NOT_SENT', 'RECIPE_WRITE_REFUSED']) {
+    routerAnswer = recipeError(code, { slug: 'x.y' });
+    const result = await invoke({ slug: 'x.y', params: {}, tab_id: 9, agentId: 'agent-a' });
+    assert.equal(result.recoveryHint, hints[code], code);
+    assert.doesNotMatch(result.recoveryHint, /DOM tools/, code);
+  }
+
   routerAnswer = recipeError('RECIPE_LEARN_PENDING', { reason: 'not-yet-learned', message: `Open ${WIKI} while signed in so FSB can learn this capability from your own traffic.` });
   const learn = await invoke({ slug: 'x.y', tab_id: 9, agentId: 'agent-a' });
   assert.match(learn.recoveryHint, new RegExp(`^Open ${WIKI} while signed in`), 'the router\'s own message leads');
@@ -116,7 +124,7 @@ test('the other RECIPE_ refusals get their own hint, and a hint the engine wrote
 
 test('a built-in AI setting in a build without the built-in AI is read-only there, with no update advice', async () => {
   const before = { platform: global.FsbPlatform, schema: global.FsbSettingsSchema };
-  // The adapter's unavailableSetting says why a key cannot be used: 'autopilot', 'agents' or 'voice'.
+  // The adapter's unavailableSetting says why a key cannot be used: 'autopilot', 'agents', 'voice' or 'background'.
   const why = { apiKey: 'autopilot', agentProviderId: 'agents', voiceContinuous: 'voice' };
   global.FsbPlatform = { caps: { builtInAI: false }, unavailableSetting: (key) => why[key] || '' };
   const fn = () => {};

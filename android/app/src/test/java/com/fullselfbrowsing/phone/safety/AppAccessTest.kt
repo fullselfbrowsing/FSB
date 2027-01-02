@@ -356,6 +356,41 @@ class AppAccessTest {
         assertFalse(store.noteAsk("com.example.mail"))
     }
 
+    /** Quick task 261228-03e: Off is what the owner disallowed, and it is all that Bypass permissions leaves standing. */
+    @Test
+    fun whileBypassPermissionsIsOnAskAnswersAsAutoAndOffAsEver() {
+        var on = false
+        val asked = mutableListOf<String>()
+        val cleared = mutableListOf<String>()
+        val bypassing = AppAccessStore(prefs, bypass = { on }) { now }
+        bypassing.onAsked = { asked += it }
+        bypassing.setMode("com.example.ask", AppAccess.Mode.Ask)
+        bypassing.setMode("com.example.off", AppAccess.Mode.Off)
+        assertEquals(AppAccess.APP_ASK, bypassing.answer("com.example.ask"))
+        assertTrue(bypassing.noteAsk("com.example.ask"))
+        bypassing.onCleared = { cleared += it }
+        on = true
+        assertNull(bypassing.answer("com.example.ask"))
+        assertNull(bypassing.answerTarget("com.example.ask"))
+        // The request that waited goes on the next read, with its notification, and none is queued after it.
+        assertTrue(bypassing.pending().isEmpty())
+        assertEquals(listOf("com.example.ask"), cleared)
+        assertFalse(bypassing.noteAsk("com.example.ask"))
+        assertEquals(listOf("com.example.ask"), asked)
+        // What the owner chose is kept, and the row still shows it.
+        assertEquals(AppAccess.Mode.Ask, bypassing.mode("com.example.ask"))
+        assertEquals(AppAccess.APP_OFF, bypassing.answer("com.example.off"))
+        assertEquals(AppAccess.APP_OFF, bypassing.answerTarget("com.example.off"))
+        assertEquals("an authenticator app no one has set", AppAccess.APP_OFF, bypassing.answer("com.authy.authy"))
+        // The default for every other app is read the same way.
+        bypassing.setDefault(AppAccess.Mode.Ask)
+        assertNull(bypassing.answer("com.example.mail"))
+        bypassing.setDefault(AppAccess.Mode.Off)
+        assertEquals(AppAccess.APP_OFF, bypassing.answer("com.example.mail"))
+        on = false
+        assertEquals(AppAccess.APP_ASK, bypassing.answer("com.example.ask"))
+    }
+
     @Test
     fun oldRequestsDropAndTheListHoldsFifty() {
         store.setDefault(AppAccess.Mode.Ask)

@@ -22,6 +22,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
+import { readExecutionPolicy, readRecipeMigration } from './capability-readiness-metadata.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -303,6 +304,8 @@ export function writeExtensionCatalogIndex() {
   const catalogData = {
     recipes: readJsonDir(join(ROOT, 'catalog', 'recipes'), true),
     descriptors: readJsonDir(join(ROOT, 'catalog', 'descriptors'), false),
+    executionPolicy: readExecutionPolicy(ROOT),
+    migration: readRecipeMigration(ROOT),
   };
   writeFileSync(EXTENSION_INDEX_PATH, renderExtensionIndex(catalogData), 'utf8');
   return catalogData;

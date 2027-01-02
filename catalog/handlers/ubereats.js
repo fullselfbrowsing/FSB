@@ -1,14 +1,7 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Uber Eats same-origin read + guarded payment head.
-   *
-   * Ports only the OpenTabs-proven first-party `/eats/v1/...` read paths as
-   * explicit same-origin requests. Paid order placement and order cancellation
-   * remain guarded fail-closed until live mutation-body UAT records the exact
-   * method, path, body shape, and redaction proof.
-   */
+  // The reads call the JSON endpoints that the Uber Eats site itself uses. Uber does not document them.
 
   var UBEREATS_ORIGIN = 'https://www.ubereats.com';
   var UBEREATS_SERVICE = 'www.ubereats.com';
@@ -90,107 +83,315 @@
     });
   }
 
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
+  // Runs in the selected tab, so it cannot use anything declared outside it.
+  async function readUberEatsInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var args = kit.args;
+    var limit = args.limit || 20;
+    // Outside the United States a path starts with a locale such as /fr-en.
+    var locale = /^\/([a-z]{2}(?:-[a-z]{2})?)(?:\/|$)/.exec(location.pathname);
 
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function boundedInt(value, fallbackValue, min, max) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { n = fallbackValue; }
-    n = Math.floor(n);
-    if (min !== undefined && n < min) { n = min; }
-    if (max !== undefined && n > max) { n = max; }
-    return n;
-  }
-
-  function first(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && String(v) !== '') { return v; }
+    // Uber Eats reports most errors with HTTP 200 and a status word.
+    async function call(name, body) {
+      var response = await kit.fetchJson('/_p/api/' + name + (locale ? '?localeCode=' + locale[1] : ''), {
+        method: 'POST',
+        // A fixed value that the site itself sends, not a session token.
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': 'x' },
+        body: JSON.stringify(body)
+      });
+      if (!response.success) { return response; }
+      var answer = kit.isObject(response.data) ? response.data : {};
+      if (!kit.isObject(answer.data)) { return kit.failure('ubereats-response-shape-mismatch'); }
+      if (answer.status === 'success') { return { success: true, status: response.status, data: answer.data }; }
+      var code = String(answer.data.code);
+      if (code === '401' || code === '403' || /missing user uuid/i.test(answer.data.message)) {
+        return kit.failure('ubereats-signed-out', 'RECIPE_LOGGED_OUT');
+      }
+      return kit.failure(name === 'getStoreV1' && code === '404' ? 'ubereats-restaurant-not-found' : 'ubereats-request-refused');
     }
-    return '';
-  }
 
-  function firstString(values) {
-    return str(first(values));
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
+    // Returns a failure for a visitor who is signed out.
+    async function readUser() {
+      var user = await call('getUserV1', { shouldGetSubsMetadata: true });
+      return user.success && user.data.isLoggedIn !== true ? kit.failure('ubereats-signed-out', 'RECIPE_LOGGED_OUT') : user;
     }
-    return parts.length ? '?' + parts.join('&') : '';
+
+    // Most labels are objects with a text field. The stores on the FEATURED_STORES shelf have a plain string as title.
+    function text(value) {
+      var label = kit.isObject(value) ? value.text : value;
+      return typeof label === 'string' ? label.trim() : '';
+    }
+
+    // Lower-case words without accents or punctuation, for comparing what a person typed.
+    function words(value) {
+      return value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    }
+
+    // Amounts are in hundredths of the main unit, also in a currency without minor units: 1320000 shows as 13,200 yen.
+    // They can carry a fraction such as 1632.9999999999998. Uber Eats rounds a half to the even neighbour, so 1012.5
+    // shows as 10.12 and 1087.5 as 10.88.
+    function money(amount, currency) {
+      if (typeof amount !== 'number' || !/^[A-Z]{3}$/.test(currency)) { return null; }
+      var rounded = Math.round(amount);
+      if (amount % 1 === 0.5 && rounded % 2) { rounded -= 1; }
+      return rounded / 100;
+    }
+
+    function isoTime(value) {
+      var time = new Date(value || NaN);
+      return Number.isNaN(time.getTime()) ? null : time.toISOString();
+    }
+
+    function quantity(items) {
+      return Array.isArray(items) ? items.reduce(function (sum, item) { return sum + item.quantity; }, 0) : null;
+    }
+
+    async function readMenu() {
+      var response = await call('getStoreV1', {
+        storeUuid: request.storeUuid, diningMode: 'DELIVERY', time: { asap: true }, cbType: 'EATER_ENDORSED'
+      });
+      if (!response.success) { return response; }
+      var store = response.data;
+      if (store.uuid !== request.storeUuid) { return kit.failure('ubereats-restaurant-mismatch'); }
+      if (!kit.isObject(store.catalogSectionsMap)) { return kit.failure('ubereats-response-shape-mismatch'); }
+
+      var items = new Map();
+      Object.values(store.catalogSectionsMap).flat().forEach(function (block) {
+        var content = block.payload && block.payload.standardItemsPayload;
+        ((content && content.catalogItems) || []).forEach(function (item) {
+          // Featured, reordered and discounted items come first and appear again in their own category.
+          items.delete(item.uuid);
+          items.set(item.uuid, {
+            item_id: item.uuid,
+            name: item.title,
+            price: money(item.price, store.currencyCode),
+            description: item.itemDescription || '',
+            image_url: item.imageUrl || '',
+            category: text(content.title),
+            sold_out: item.isSoldOut === true || item.isAvailable === false
+          });
+        });
+      });
+      var menu = Array.from(items.values());
+      if (!menu.length) { return kit.failure('ubereats-menu-missing'); }
+      if (menu.some(function (item) { return !item.item_id || !item.name || item.price === null; })) {
+        return kit.failure('ubereats-response-shape-mismatch');
+      }
+      return { success: true, status: response.status, data: {
+        restaurant_id: store.uuid,
+        restaurant_name: store.title,
+        is_orderable: store.isOrderable === true,
+        currency_code: store.currencyCode,
+        menu: menu,
+        // A shop with aisles sends only its first items, and the offset where the next ones start.
+        truncated: (store.storeMerchantTypeInfo || {}).isMultiLevel === true || 'offset' in (store.catalogSectionPagingInfo || {})
+      } };
+    }
+
+    async function readOrders() {
+      // The whole read has 27 seconds and one request can take 15, so no further history page starts after 10.
+      var deadline = Date.now() + 10000;
+      // An empty list must not stand for a visitor who is signed out.
+      var user = await readUser();
+      if (!user.success) { return user; }
+
+      // An order can be in both lists. The history knows more about it and is read last.
+      var orders = new Map();
+      function matching() {
+        return Array.from(orders.values()).filter(function (order) { return !args.status || order.status === args.status; });
+      }
+
+      var current = await call('getActiveOrdersV1', {
+        orderUuid: null, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        showAppUpsellIllustration: true, isDirectTracking: false
+      });
+      if (!current.success) { return current; }
+      if (!Array.isArray(current.data.orders) || !current.data.orders.every(function (order) { return order.uuid; })) {
+        return kit.failure('ubereats-response-shape-mismatch');
+      }
+      current.data.orders.forEach(function (order) {
+        var info = order.orderInfo || {};
+        var facts = (order.analytics || {}).data || {};
+        orders.set(order.uuid, {
+          id: order.uuid,
+          // The endpoint is known to answer ACTIVE and COMPLETED. The word for a canceled order is an assumption.
+          status: info.orderPhase === 'COMPLETED' ? 'completed' : /^CANCEL/.test(info.orderPhase) ? 'cancelled' : 'active',
+          restaurant_name: (info.storeInfo || {}).name || '',
+          total: facts.order_total ? Number(facts.order_total) : null,
+          currency_code: facts.order_currency || '',
+          created_at: isoTime(Number(facts.order_creation_time)),
+          completed_at: null,
+          item_count: quantity((order.activeOrderOverview || {}).items)
+        });
+      });
+
+      var more = false;
+      var last = '';
+      // Uber Eats sends ten orders at a time, newest first, and has no filter for the status.
+      for (var page = 0; page < 10; page += 1) {
+        var past = await call('getPastOrdersV1', { lastWorkflowUUID: last });
+        if (!past.success) { return past; }
+        var ids = past.data.orderUuids;
+        var known = past.data.ordersMap;
+        if (!Array.isArray(ids) || !ids.every(function (id) {
+          var order = known[id] && known[id].baseEaterOrder;
+          return order && order.uuid === id && typeof order.isCancelled === 'boolean' && typeof order.isCompleted === 'boolean';
+        })) { return kit.failure('ubereats-response-shape-mismatch'); }
+        ids.forEach(function (id) {
+          var order = known[id].baseEaterOrder;
+          var created = (order.orderStateChanges || []).find(function (change) { return change.type === 'CREATED'; }) || {};
+          orders.set(id, {
+            id: id,
+            status: order.isCancelled ? 'cancelled' : order.isCompleted ? 'completed' : 'active',
+            restaurant_name: (known[id].storeInfo || {}).title || '',
+            total: money((known[id].fareInfo || {}).totalPrice, order.currencyCode),
+            currency_code: order.currencyCode || '',
+            created_at: isoTime(created.stateChangeTime),
+            completed_at: order.isCompleted ? isoTime(order.completedAt) : null,
+            item_count: quantity((order.shoppingCart || {}).items)
+          });
+        });
+        more = ids.length > 0 && (past.data.meta || {}).hasMore !== false;
+        // Unfinished orders are the newest, so a page without one ends the search for active orders.
+        if (args.status === 'active' && !ids.some(function (id) { return orders.get(id).status === 'active'; })) { more = false; }
+        if (!more || matching().length >= limit || Date.now() >= deadline) { break; }
+        last = ids[ids.length - 1];
+      }
+      // Another tab can change the session during the read. The orders must all belong to one account.
+      var after = await readUser();
+      if (!after.success) { return after; }
+      if (!after.data.uuid || after.data.uuid !== user.data.uuid) { return kit.failure('ubereats-account-changed'); }
+      var list = matching();
+      return { success: true, status: user.status, data: { orders: list.slice(0, limit), truncated: more || list.length > limit } };
+    }
+
+    async function readRestaurants() {
+      // The site searches near the delivery address that is set on it. A read must not change that address.
+      var place = kit.parseJson(kit.cookie('uev2.loc'));
+      if (!kit.isObject(place) || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) {
+        return kit.failure('ubereats-delivery-address-missing');
+      }
+      var address = place.address || {};
+      var lines = [address.eaterFormattedAddress, address.address1, address.address2, address.title, address.subtitle]
+        .filter(Boolean).map(function (line) { return ' ' + words(line) + ' '; });
+      var isSame = (args.address || '').split(',').map(words).filter(Boolean).every(function (part) {
+        return lines.some(function (line) { return line.includes(' ' + part + ' '); });
+      });
+      if (!isSame) { return kit.failure('ubereats-delivery-address-differs'); }
+
+      var query = (args.query || '').trim();
+      if (query) {
+        // Signed out, a search for pizza has returned unrelated stores under the title of a real answer.
+        var user = await readUser();
+        if (!user.success) { return user; }
+      }
+      var response = query ? await call('getSearchFeedV1', {
+        userQuery: query, date: '', startTime: 0, endTime: 0, sortAndFilters: [], vertical: 'ALL', searchSource: 'SEARCH_BAR',
+        displayType: 'SEARCH_RESULTS', searchType: 'GLOBAL_SEARCH', keyName: '', cacheKey: '', recaptchaToken: ''
+      }) : await call('getFeedV1', { cacheKey: '', feedSessionCount: { announcementCount: 0, announcementLabel: '' } });
+      if (!response.success) { return response; }
+      var feed = response.data;
+      if (!Array.isArray(feed.feedItems)) { return kit.failure('ubereats-response-shape-mismatch'); }
+      // The title names the query that was answered. It does not prove that the stores match it.
+      if (query && !words(String(feed.title)).includes(words(query))) { return kit.failure('ubereats-search-changed'); }
+      if (feed.isInServiceArea === false) { return kit.failure('ubereats-outside-service-area'); }
+
+      // The other branches of a chain are in a carousel, which comes after the direct results here.
+      var found = [];
+      feed.feedItems.forEach(function (item) {
+        if (item.type === 'REGULAR_STORE') { found.push({ store: item.store, section: '' }); }
+        if (item.type === 'MINI_STORE_WITH_ITEMS') { found.push({ store: item.miniStoreWithItems.store, section: '' }); }
+      });
+      feed.feedItems.forEach(function (item) {
+        if (item.type !== 'REGULAR_CAROUSEL' && item.type !== 'FEATURED_STORES') { return; }
+        var shelf = item.type === 'FEATURED_STORES' ? item.payload : item.carousel;
+        (shelf.stores || []).forEach(function (store) {
+          found.push({ store: store, section: text((shelf.header || {}).title) });
+        });
+      });
+
+      var restaurants = new Map();
+      found.forEach(function (entry) {
+        var store = entry.store;
+        function badge(type) {
+          return text((store.meta || []).find(function (item) { return item.badgeType === type; }));
+        }
+        if (restaurants.has(store.storeUuid)) { return; }
+        // Missing in some answers. A known state decides whether the store is closed.
+        var facts = (store.tracking || store.trackingCode || {}).storePayload || {};
+        var state = facts.storeAvailablityState;
+        // A store that does not deliver now can have a text such as "Opens 11:00 AM" in place of the delivery time.
+        var deliveryTime = facts.isOrderable === false || badge('CLOSED_ETA') ? '' : badge('ETD');
+        var link = store.actionUrl ? new URL(store.actionUrl, request.origin) : null;
+        restaurants.set(store.storeUuid, {
+          id: store.storeUuid,
+          name: text(store.title),
+          url: link ? link.href : '',
+          rating: Number(text(store.rating)) || null,
+          delivery_time: deliveryTime,
+          delivery_fee: badge('FARE') || badge('MembershipBenefit'),
+          sponsored: !!badge('SPONSORED'),
+          // A closed store can lack the badge. Without a state, it has no delivery time and a line that says when it opens.
+          // Promotions stand in the same place, marked SIGNPOSTS.
+          closed: !!badge('CLOSED') || (state ? state === 'STORE_CLOSED' : !deliveryTime && (store.meta2 || []).some(function (line) {
+            return line.badgeType !== 'SIGNPOSTS' && text(line);
+          })),
+          // The site also lists stores that do not deliver to the address, with a link that opens in pickup mode.
+          pickup: !!link && link.searchParams.get('diningMode') === 'PICKUP',
+          section: entry.section
+        });
+      });
+      var list = Array.from(restaurants.values());
+      if (list.some(function (item) { return !item.id || !item.name; })) { return kit.failure('ubereats-response-shape-mismatch'); }
+      return { success: true, status: response.status, data: {
+        restaurants: list.slice(0, limit),
+        truncated: list.length > limit || (feed.meta || {}).hasMore === true
+      } };
+    }
+
+    // A field that is not where it is expected throws.
+    try {
+      return await { menu: readMenu, orders: readOrders, restaurants: readRestaurants }[request.read]();
+    } catch (_err) {
+      return kit.failure('ubereats-response-shape-mismatch');
+    }
   }
 
-  function apiSpec(path, pairs) {
-    return {
-      url: UBEREATS_ORIGIN + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: UBEREATS_ORIGIN,
-      extract: '@'
-    };
+  // A store link ends in the same ID, written as base64url.
+  function storeUuid(id) {
+    var value = id.trim();
+    if (/^[\w-]{22}$/.test(value)) {
+      value = Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), function (char) {
+        return char.charCodeAt(0).toString(16).padStart(2, '0');
+      }).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+    }
+    return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value.toLowerCase() : '';
   }
 
-  function apiData(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'ubereats-api-request-failed');
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'ubereats-logged-out-or-http-error');
-    }
-    if (!isObject(result.data)) {
-      return fallback(slug, 'ubereats-api-shape-mismatch');
-    }
-    if (result.data.error || (Array.isArray(result.data.errors) && result.data.errors.length)) {
-      return fallback(slug, 'ubereats-api-error-envelope');
-    }
-    return result.data;
-  }
-
-  async function readApi(slug, spec, ctx, parser) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'ubereats-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(spec, ctx.tabId);
-    var data = apiData(res, slug);
-    if (!data || data.success === false) { return data; }
-    var parsed = parser(data);
-    if (!parsed) { return fallback(slug, 'ubereats-api-shape-mismatch'); }
-    return { success: true, data: parsed };
-  }
-
-  function readHandler(slug, params, handle) {
+  // endpoints maps each endpoint name to the reason why calling it changes nothing.
+  function pageRead(slug, params, read, endpoints) {
     return {
       tier: 'T1a',
       origin: UBEREATS_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        return handle(args || {}, ctx);
+      boundRead: {
+        requests: Object.keys(endpoints).map(function (name) {
+          return { method: 'POST', origin: UBEREATS_ORIGIN, path: '/_p/api/' + name, purpose: endpoints[name] };
+        }),
+        // The home feed of a large city is close to 3 MB.
+        maxBytes: 8 * 1024 * 1024,
+        execute: function (args, ctx) {
+          if (read !== 'menu') { return ctx.runInPage(readUberEatsInPage, { read: read, args: args }); }
+          var id = storeUuid(args.restaurant_id);
+          return id ? ctx.runInPage(readUberEatsInPage, { read: read, storeUuid: id })
+            : ctx.failure('ubereats-invalid-restaurant-id', 'RECIPE_SCHEMA_INVALID');
+        }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'ubereats', action: slug.slice('ubereats.'.length), args: args || {}
+        }, ctx.tabId);
       }
     };
   }
@@ -207,145 +408,20 @@
     };
   }
 
-  function arrayAt(data, names) {
-    for (var i = 0; i < names.length; i++) {
-      var name = names[i];
-      if (Array.isArray(data[name])) { return data[name]; }
-      if (isObject(data.data) && Array.isArray(data.data[name])) { return data.data[name]; }
-    }
-    return [];
-  }
-
-  function nestedArray(data, paths) {
-    for (var i = 0; i < paths.length; i++) {
-      var cur = data;
-      var path = paths[i];
-      for (var j = 0; j < path.length; j++) {
-        if (!isObject(cur)) { cur = null; break; }
-        cur = cur[path[j]];
-      }
-      if (Array.isArray(cur)) { return cur; }
-    }
-    return [];
-  }
-
-  function mapRestaurant(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.uuid, raw.storeUuid, raw.restaurant_id, raw.restaurantId]);
-    var name = firstString([raw.name, raw.title, raw.storeName, raw.restaurant_name]);
-    if (!id || !name) { return null; }
-    return {
-      id: id,
-      name: name,
-      cuisine: firstString([raw.cuisine, raw.cuisineType, raw.category]),
-      rating: num(first([raw.rating, raw.averageRating, raw.score])),
-      delivery_time: firstString([raw.delivery_time, raw.deliveryTime, raw.eta, raw.etaRange]),
-      delivery_fee: firstString([raw.delivery_fee, raw.deliveryFee, raw.fee]),
-      image_url: firstString([raw.image_url, raw.imageUrl, raw.heroImageUrl, raw.logoUrl])
-    };
-  }
-
-  function mapMenuItem(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.item_id, raw.itemId, raw.id, raw.uuid]);
-    var name = firstString([raw.name, raw.title]);
-    if (!id || !name) { return null; }
-    return {
-      item_id: id,
-      name: name,
-      price: num(first([raw.price, raw.price_amount, raw.priceAmount, raw.unitPrice])),
-      description: firstString([raw.description, raw.subtitle]),
-      image_url: firstString([raw.image_url, raw.imageUrl, raw.pictureUrl]),
-      category: firstString([raw.category, raw.categoryName])
-    };
-  }
-
-  function menuItems(data) {
-    var direct = arrayAt(data, ['menu', 'items']);
-    if (direct.length) { return direct; }
-    var nested = nestedArray(data, [
-      ['data', 'menu', 'items'],
-      ['menu', 'items'],
-      ['payload', 'menu', 'items']
-    ]);
-    if (nested.length) { return nested; }
-
-    var sections = arrayAt(data, ['sections', 'categories']);
-    var out = [];
-    for (var i = 0; i < sections.length; i++) {
-      var items = list(sections[i] && (sections[i].items || sections[i].menuItems));
-      for (var j = 0; j < items.length; j++) {
-        if (isObject(items[j]) && !items[j].category && sections[i].name) {
-          items[j].category = sections[i].name;
-        }
-        out.push(items[j]);
-      }
-    }
-    return out;
-  }
-
-  function mapOrder(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.order_id, raw.orderId, raw.uuid]);
-    if (!id) { return null; }
-    return {
-      id: id,
-      status: firstString([raw.status, raw.state, raw.orderStatus]),
-      restaurant_name: firstString([raw.restaurant_name, raw.restaurantName, raw.storeName]),
-      total: firstString([raw.total, raw.total_display, raw.totalDisplay, raw.price]),
-      total_value: num(first([raw.total_value, raw.totalValue, raw.totalAmount])),
-      created_at: firstString([raw.created_at, raw.createdAt, raw.orderedAt]),
-      item_count: num(first([raw.item_count, raw.itemCount, raw.itemsCount]))
-    };
-  }
-
   var handlers = {
-    'ubereats.list_restaurants': readHandler(
-      'ubereats.list_restaurants',
-      LIST_RESTAURANTS_PARAMS,
-      async function (args, ctx) {
-        var limit = boundedInt(args.limit, 20, 1, 50);
-        return readApi('ubereats.list_restaurants', apiSpec('/eats/v1/restaurants', [
-          ['address', args.address],
-          ['query', args.query],
-          ['limit', limit]
-        ]), ctx, function (data) {
-          var restaurants = arrayAt(data, ['restaurants', 'stores']).map(mapRestaurant).filter(Boolean);
-          return restaurants.length ? { restaurants: restaurants } : null;
-        });
-      }
-    ),
-    'ubereats.get_menu': readHandler(
-      'ubereats.get_menu',
-      RESTAURANT_ID_PARAMS,
-      async function (args, ctx) {
-        var restaurantId = str(args.restaurant_id).trim();
-        if (!restaurantId) { return fallback('ubereats.get_menu', 'ubereats-invalid-restaurant-id'); }
-        return readApi(
-          'ubereats.get_menu',
-          apiSpec('/eats/v1/restaurants/' + encodeURIComponent(restaurantId) + '/menu', []),
-          ctx,
-          function (data) {
-            var items = menuItems(data).map(mapMenuItem).filter(Boolean);
-            return items.length ? { menu: items } : null;
-          }
-        );
-      }
-    ),
-    'ubereats.list_orders': readHandler(
-      'ubereats.list_orders',
-      LIST_ORDERS_PARAMS,
-      async function (args, ctx) {
-        var limit = boundedInt(args.limit, 20, 1, 50);
-        return readApi('ubereats.list_orders', apiSpec('/eats/v1/orders', [
-          ['status', args.status],
-          ['limit', limit]
-        ]), ctx, function (data) {
-          var orders = arrayAt(data, ['orders']).map(mapOrder).filter(Boolean);
-          return orders.length ? { orders: orders } : null;
-        });
-      }
-    ),
+    'ubereats.list_restaurants': pageRead('ubereats.list_restaurants', LIST_RESTAURANTS_PARAMS, 'restaurants', {
+      getUserV1: 'Tells whether the session is signed in.',
+      getSearchFeedV1: 'Searches stores near the delivery address in the session.',
+      getFeedV1: 'Lists the stores of the home page for that address.'
+    }),
+    'ubereats.get_menu': pageRead('ubereats.get_menu', RESTAURANT_ID_PARAMS, 'menu', {
+      getStoreV1: 'Loads one store page with its menu.'
+    }),
+    'ubereats.list_orders': pageRead('ubereats.list_orders', LIST_ORDERS_PARAMS, 'orders', {
+      getUserV1: 'Tells whether the session is signed in.',
+      getActiveOrdersV1: 'Lists the orders that are under way.',
+      getPastOrdersV1: 'Lists one page of the order history.'
+    }),
     'ubereats.place_order': guarded(
       'ubereats.place_order',
       'write',

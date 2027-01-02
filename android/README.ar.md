@@ -30,11 +30,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  التطبيق وملف README هذا متوفران بـ 14 لغة.<br>
+  التطبيق وملف README هذا متوفران بـ 15 لغة.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -68,11 +69,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="من الشاشة الرئيسية، يفتح وكيل الساعة ويبدأ مؤقتًا لعشر دقائق ثم يعود. يُظهر توهج FSB البرتقالي وشارة الحالة كل خطوة." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/ar/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/ar/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/ar/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/ar/android-demo-light.avif">
+    <img src="../docs/assets/ar/android-demo-still-light.webp" alt="من الشاشة الرئيسية، يفتح وكيل الساعة ويبدأ مؤقتًا لعشر دقائق ثم يعود. يُظهر توهج FSB البرتقالي وشارة الحالة كل خطوة." width="220">
   </picture>
 </p>
 
@@ -416,7 +417,7 @@ flowchart TB
 - **الطبقة المرئية.** شارة الحالة وتوهّج الحواف وتمييز الإجراءات التي تراها بينما يعمل الوكيل.
 - **الخزنة.** بيانات الدخول والبطاقات في ملف KeePass (.kdbx) واحد مشفّر، محمي برقم PIN. يرى الوكيل العناوين وأسماء المستخدمين وآخر أربعة أرقام من البطاقة، ولا يرى أبدًا كلمة مرور أو رقمًا كاملًا. [الخزنة](docs/phone-capabilities.md#the-vault)
 - **التسجيلات.** تعيد علامة التبويب «الجلسات» تشغيل ما فعله الوكيل. تبقى التسجيلات على الهاتف ما لم تحفظ أحدها في معرض الصور. [تشغيل الجلسات](docs/phone-capabilities.md#session-playback)
-- **الإعدادات.** المظهر، و14 لغة، ومدة الاحتفاظ، ومهلة الموافقة، ومفاتيح الخصوصية، والمزيد. [كل الإعدادات](docs/phone-capabilities.md#settings-in-the-app)
+- **الإعدادات.** المظهر، و15 لغة، ومدة الاحتفاظ، ومهلة الموافقة، ومفاتيح الخصوصية، والمزيد. [كل الإعدادات](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -441,7 +442,7 @@ flowchart TB
 
 الهاتف لك، لذا تعمل الضوابط على الهاتف، حيث لا يستطيع نموذج مخدوع أن يوافق عليها.
 
-- **أنت توافق على ما يهم.** ينتظر الإرسال والشراء والحذف والتثبيت ومنح الأذونات وتغييرات الحساب نقرتك على الهاتف.
+- **أنت توافق على ما يهم.** ينتظر الإرسال والشراء والحذف والتثبيت ومنح الأذونات وتغييرات الحساب نقرتك على الهاتف. أنت وحدك من يمكنه إلغاء ذلك، حتى للبطاقات المحفوظة: شغّل **تجاوز الأذونات** في الإعدادات. وعندها تبقى التطبيقات المضبوطة على «إيقاف» وحدها محظورة.
 - **أنت تقرر لكل تطبيق.** ضمن **الحماية**، يكون كل تطبيق على «تلقائي» أو «سؤال» أو «إيقاف»، والتطبيق الذي لم تضبطه يتبع الإعداد التلقائي الذي تختاره. في البداية تكون كل التطبيقات على «تلقائي» ما عدا تطبيقات المصادقة، لذا اضبط أولًا تطبيقات البنك والبريد والرسائل على «إيقاف» أو «سؤال» إذا أردت إبعاد الوكيل عنها. وقد تظهر للوكيل إشعارات تطبيق مضبوط على «إيقاف» أو «سؤال» في لوحة الإشعارات.
 - **المس لإيقافه مؤقتًا.** المس الشاشة فينتظر الوكيل إلى أن تختار **استئناف الوكيل**.
 - **الإنهاء.** انقر على **إنهاء** في التطبيق أو في إشعاره، أو اضغط زر خفض الصوت ثلاث مرات بسرعة. ينهي ذلك الاقتران ويوقف الخدمة.

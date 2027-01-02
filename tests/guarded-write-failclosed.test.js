@@ -163,7 +163,7 @@ const WRITE_HEADS = [
   { slug: 'facebook.delete_friend_request', origin: 'https://www.facebook.com', handlerFile: 'facebook.js' },
   { slug: 'facebook.react_to_post', origin: 'https://www.facebook.com', handlerFile: 'facebook.js' },
   // threads x1 -- posting stays inert pending live mutation-body UAT.
-  { slug: 'threads.create_thread', origin: 'https://www.threads.net', handlerFile: 'threads.js' },
+  { slug: 'threads.create_thread', origin: 'https://www.threads.com', handlerFile: 'threads.js' },
   // netlify x19 -- same-origin writes/destructive slugs stay inert pending live UAT.
   { slug: 'netlify.create_build', origin: 'https://app.netlify.com', handlerFile: 'netlify.js' },
   { slug: 'netlify.create_build_hook', origin: 'https://app.netlify.com', handlerFile: 'netlify.js' },

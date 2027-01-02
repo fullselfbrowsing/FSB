@@ -9,7 +9,7 @@
     "get dashboard in grafana",
     "look up a single grafana dashboard in grafana"
   ],
-  "description": "Get the full definition (panels, variables, and layout) of a single Grafana dashboard by its UID.",
+  "description": "Get a dashboard by UID from the selected Grafana Cloud stack. Returns its definition, including panels, variables, and layout.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

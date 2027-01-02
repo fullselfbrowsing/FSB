@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "leetcode.get_code_snippets",
+  "origin": "https://leetcode.com",
+  "endpoint": "/graphql/",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "titleSlug": {
+        "type": "string",
+        "description": "Problem URL slug"
+      }
+    },
+    "required": [
+      "titleSlug"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "leetcode-cookie",
+    "graphql": {
+      "operationName": "codeSnippets",
+      "query": "query codeSnippets($titleSlug: String!) { question(titleSlug: $titleSlug) { codeSnippets { lang langSlug code } } }",
+      "variables": {
+        "titleSlug": "{{titleSlug}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'question'))"
+}

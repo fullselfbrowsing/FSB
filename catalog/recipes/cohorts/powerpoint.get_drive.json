@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "powerpoint.get_drive",
+  "origin": "https://powerpoint.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "powerpoint",
+    "action": "get_drive"
+  }
+}

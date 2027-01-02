@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "amplitude.list_spaces",
+  "origin": "https://app.amplitude.com",
+  "endpoint": "/t/graphql/org/{{context_id}}",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "sessionContext": "amplitude-organization",
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "query": {
+      "q": "TeamSpaces"
+    },
+    "graphql": {
+      "operationName": "TeamSpaces",
+      "query": "query TeamSpaces($fetchItemCountInSpaces: Boolean!) { teamSpaces { itemCount @include(if: $fetchItemCountInSpaces) id spaceId orgId type name description richDescription isArchived isDeleted itemCount createdBy createdAt lastViewedDate lastModifiedAt lastViewedAt slackConnected permissionLevel pinnedItems { contentType contentId pinnedBy pinnedAt } public } }",
+      "variables": {
+        "fetchItemCountInSpaces": true
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'teamSpaces') && type(teamSpaces) == 'array')"
+}

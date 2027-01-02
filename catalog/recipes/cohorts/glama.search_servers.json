@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "glama.search_servers",
+  "origin": "https://glama.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "q": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query to find MCP servers"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "search-relevance:desc",
+          "popularity:desc",
+          "recently-added:desc",
+          "name:asc"
+        ],
+        "description": "Sort order for results"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "q"
+    ]
+  },
+  "pageRead": {
+    "namespace": "glama",
+    "action": "search_servers"
+  }
+}

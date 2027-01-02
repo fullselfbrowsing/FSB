@@ -1,0 +1,597 @@
+<!doctype html>
+<!-- The setup clip: the app's first run, from Get started to paired. The look and the flights are the design's
+     (android/design/onboarding/html/Main.html), with what the app has changed since (Onboarding*.kt). The words are the
+     app's and Android's own. The recorder puts them in; see clip.js. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>The setup clip</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--primary:#ff6b35;--tint:#ff8c42;--faint:rgba(255,107,53,.08);--soft:rgba(255,107,53,.12);--shine:rgba(255,107,53,.24);--strong:rgba(255,107,53,.4);--rail:#64748b;
+--bg:#000000;--card:#0a0a0a;--raised:#141414;--ink:#f1f5f9;--second:#94a3b8;--muted:#7b8ba2;--line:rgba(255,255,255,.08);--edge:rgba(255,255,255,.15);--hot:#ff6b35;--ok:#22c55e;--lift:0 4px 16px rgba(0,0,0,.5);--halo:0 0 20px rgba(255,107,53,.15);--ghost:rgba(241,245,249,.1);
+--sbg:#121318;--sink:#e3e2e9;--ssoft:#c5c6d0;--shot:#b0c6ff;--sbox:#1a1b20;--srule:rgba(255,255,255,.12);--sicon:#94aae4;--soff:#38393f;--finger:rgba(255,255,255,.42)}
+:root[data-theme=light]{--bg:#ffffff;--card:#f8f9fa;--raised:#f1f5f9;--ink:#0f172a;--second:#475569;--muted:#5b6b82;--line:rgba(0,0,0,.08);--edge:rgba(0,0,0,.15);--hot:#c04418;--ok:#15803d;--lift:0 4px 16px rgba(0,0,0,.1);--halo:0 0 20px rgba(255,107,53,.1);--ghost:rgba(15,23,42,.1);
+--sbg:#faf8ff;--sink:#1a1b20;--ssoft:#44464f;--shot:#475d92;--sbox:#f1f0f7;--srule:rgba(0,0,0,.1);--sicon:#475d92;--soff:#e3e2e9;--finger:rgba(15,23,42,.28)}
+*{box-sizing:border-box}
+body{margin:0;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+.ob{position:relative;width:384px;height:832px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Roboto,var(--script,sans-serif);font-size:16px;line-height:24px}
+.mono,.tag,.eyebrow,.who,.node{font-family:Mono,var(--script,monospace)}
+/* What points the way the words go turns with them. */
+[dir=rtl] :is(.turn,.sw,.m3,.wire){scale:-1 1}
+.glow,.bloom,.finger,.first{pointer-events:none}
+.glow{position:absolute;inset:-14% -10%;background:radial-gradient(ellipse 62% 41% at 50% 14%,var(--soft),transparent 70%);translate:calc((var(--step,0) / 4 - .5) * 16%) 0;transition:translate 1.6s cubic-bezier(.16,1,.3,1);animation:glow 16s ease-in-out infinite}
+.bloom{position:absolute;left:50%;top:50%;z-index:1;width:860px;height:860px;border-radius:50%;background:radial-gradient(closest-side,var(--shine),var(--faint) 42%,transparent 72%);opacity:0;transform:translate(-50%,-50%) scale(.3)}
+/* The status bar is drawn over the clip, so the header starts below it. */
+.top{position:absolute;z-index:3;inset:13px 0 auto;height:58px;padding:24px 24px 0;display:flex;align-items:center;gap:14px}
+.mark{display:inline-flex;align-items:baseline;direction:ltr;font-family:Poppins,sans-serif;font-size:24px;line-height:1;letter-spacing:-.02em;color:var(--ink)}
+.mark .f{font-weight:100}
+.mark .s{font-weight:900}
+.mark svg{height:.74em;width:auto;margin-left:.01em;fill:currentColor}
+.tag{margin-inline:auto -.16em;font-size:11px;line-height:16px;letter-spacing:.16em;color:var(--muted)}
+.stage{position:absolute;inset:0;z-index:2;overflow:hidden}
+.layer{position:absolute;inset:0;padding-block:68px 74px;padding-inline:24px 36px}
+.layer.mid{padding-inline:36px}
+[data-theme=light] .layer{transition:opacity .35s ease}
+[data-theme=light] .layer.off{opacity:.3}
+.col{display:flex;flex-direction:column;min-height:690px;transform-origin:0 0}
+[dir=rtl] .col{transform-origin:100% 0}
+.body{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+.body.high{justify-content:flex-start;padding-top:27px}
+
+.h1{margin:0 0 16px;font-size:32px;line-height:38px;font-weight:800;letter-spacing:-.035em;text-align:center}
+.h1 b{font-weight:inherit;background:linear-gradient(135deg,var(--primary),var(--tint));background-clip:text;color:transparent}
+.sub{margin:0;font-size:15.5px;line-height:24px;color:var(--second)}
+:is(.mid,.end) .sub{text-align:center;text-wrap:balance}
+.eyebrow{margin:0 0 12px;font-size:11.5px;line-height:16px;letter-spacing:.14em;color:var(--hot)}
+.h2{margin:0 0 10px;font-size:30px;line-height:34px;font-weight:800;letter-spacing:-.03em;text-wrap:balance}
+/* A line is as high as the tallest font in it, and the app pads the first and the last to that height. Only headings
+   keep to theirs. */
+.tall{position:relative;top:var(--drop);padding-block:max(0px,(var(--tall)*1em - 1lh)/2)}
+:is(.h1,.h2).tall{padding-block:0}
+/* Headings and centred leads break between phrases, not inside them. */
+[lang=ja] :is(.h2,:is(.mid,.end) .sub){word-break:auto-phrase}
+[lang=ja] .sub{line-break:strict}
+[lang=ko] :is(.h2,:is(.mid,.end) .sub){word-break:keep-all}
+.nav{display:flex;gap:10px;margin-top:20px}
+.back{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:var(--second)}
+.go{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--tint));box-shadow:0 4px 14px var(--shine);font-size:16.5px;line-height:24px;font-weight:600;text-align:center;color:#ffffff}
+.go svg{flex:none}
+.go.wait{border:1px solid var(--line);background:var(--raised);box-shadow:none;color:var(--second)}
+.go.wait svg{color:var(--primary);animation:spin 1s linear infinite}
+.go.done{border:1px solid var(--ok);background:transparent;box-shadow:none;color:var(--ok)}
+.skip{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:4px;font-size:13.5px;line-height:20px;text-align:center;color:var(--muted)}
+.skip.hot{font-weight:600;color:var(--hot)}
+
+.ask{display:flex;align-items:center;gap:13px;margin-top:10px;padding-block:14px 15px;padding-inline:15px 14px;border:1px solid var(--line);border-radius:14px;background:var(--raised);box-shadow:var(--lift),0 0 30px var(--faint)}
+.mm{flex:none;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:11px;background:var(--soft)}
+.mm i{width:22px;height:22px;background:var(--primary);mask:url(../../extension/assets/onboarding/providers/claude.svg) center/contain no-repeat}
+.mm.glitch{animation:glitch 560ms steps(12,end)}
+.saying{flex:1;min-width:0}
+/* Left to right in every language, but beside its mark. */
+.who{direction:ltr;width:max-content;font-size:12px;line-height:16px;white-space:pre;color:var(--hot)}
+.words{margin-top:1px;font-size:19px;line-height:26px;font-weight:700;letter-spacing:-.01em}
+.note{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;font-size:12.5px;line-height:18px;color:var(--muted)}
+.note svg{flex:none;margin-top:2px;color:var(--primary)}
+
+.set{margin-top:20px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--raised)}
+.crumb{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:6px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:12px;line-height:16px;color:var(--muted)}
+.srow{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 10px;border-radius:11px}
+.srow.fsb{background:var(--faint)}
+.appic{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;border:1px solid var(--edge);border-radius:10px;background:#000000}
+.appic .mark{font-size:14.5px;color:#ffffff}
+.appic.none{border:1px solid var(--line);background:transparent}
+.two{flex:1 1 auto;min-width:0}
+.two b{display:block;font-size:14.5px;line-height:20px;font-weight:600}
+.two span{display:block;font-size:12.5px;line-height:17px;color:var(--muted)}
+.dim .two b{color:var(--muted);font-weight:500}
+.sw{position:relative;flex:none;width:48px;height:28px;border:2px solid var(--rail);border-radius:14px}
+.sw i{position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:50%;background:var(--rail)}
+.sw.on{border-color:var(--primary);background:var(--primary)}
+.sw.on i{background:#ffffff;transform:translateX(20px) scale(1.25)}
+.sw.hint{border-color:var(--primary);animation:pulse 1.9s ease-in-out infinite}
+.sw.hint i{background:var(--primary)}
+.dim .sw{opacity:.4}
+.msg{display:flex;align-items:center;gap:8px;min-height:20px;margin:12px 0 0;font-size:13px;line-height:20px;color:var(--muted)}
+.msg svg{flex:none}
+.msg.ok{color:var(--ok)}
+.say{min-height:32px}
+.foot{min-height:48px}
+.dash{display:flex;align-items:flex-start;gap:11px;margin-top:14px;padding:12px 14px;border:1px dashed var(--strong);border-radius:12px;background:var(--faint);font-size:13px;line-height:19px;color:var(--second)}
+.dash>svg{flex:none;margin-top:2px;color:var(--primary)}
+.dash b{font-weight:600;color:var(--ink)}
+.dash b~b{color:var(--hot)}
+.dash span svg{margin:0 3px;vertical-align:-2px;color:var(--ink)}
+.tog{display:flex;align-items:center;gap:12px;min-height:60px;margin-top:10px;padding-block:9px;padding-inline:14px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.tog>svg{flex:none;color:var(--primary)}
+
+/* The camera's picture, and the corners that settle on the code in it, are the same way round in every language. */
+.finder{position:relative;height:286px;margin-top:14px;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:#050506}
+.ghost{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(241,245,249,.16)}
+.cam{position:absolute;left:calc(50% - 207px);top:-36px;width:380px;height:380px;filter:blur(7px);transform:scale(1.14);transition:filter .7s ease .15s,transform 1.1s cubic-bezier(.16,1,.3,1)}
+.cam.sharp{filter:none;transform:scale(1)}
+.cam img{display:block;width:100%}
+/* What stands on the computer's screen, laid on the picture of it: there, the code is 300px wide and starts at 0 0. The
+   picture gets darker to the right, and so does the bubble. */
+.desk{position:absolute;left:0;top:0;transform-origin:0 0;transform:matrix3d(.593561,-.0714816,0,-.00012086,.00869492,.595094,0,-.000117495,0,0,1,0,107.901,92.6543,0,1);color:#c3c7ca}
+.desk p{position:absolute;margin:0;white-space:nowrap}
+.desk .window{left:119.5px;top:-72px;transform:translateX(-50%);font-size:9.6px;line-height:15px;font-weight:500;color:#a9adb3}
+.desk .asked{right:-346.5px;top:-42.9px;padding:0 13.5px;border-radius:14px 14px 4px 14px;background:#ff6b35;color:#fff;font-size:17.3px;line-height:33.6px;font-weight:500}
+.desk .asked::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,transparent,rgb(0 0 0/.15)) right/110px 100% no-repeat}
+.desk .says{left:0;top:307px;width:372px;white-space:normal;font-size:12.5px;line-height:18.4px}
+.c{position:absolute;width:30px;height:30px;border:0 solid #ffffff}
+.c.a{left:calc(50% - 106px);top:36px;border-top-width:3px;border-left-width:3px;border-top-left-radius:6px}
+.c.d{left:calc(50% + 76px);top:36px;border-top-width:3px;border-right-width:3px;border-top-right-radius:6px}
+.c.e{left:calc(50% + 76px);top:218px;border-bottom-width:3px;border-right-width:3px;border-bottom-right-radius:6px}
+.c.g{left:calc(50% - 106px);top:218px;border-bottom-width:3px;border-left-width:3px;border-bottom-left-radius:6px}
+.finder.read{border-color:var(--primary)}
+.finder.read .c{border-color:#22c55e}
+.finder.read .c.a{transform:translate(1px,14px) rotate(-4deg)}
+.finder.read .c.d{transform:translate(-11px,-5px) rotate(-4deg)}
+.finder.read .c.e{transform:translate(3px,-10px) rotate(-3deg)}
+.finder.read .c.g{transform:translate(8px,2px) rotate(-3deg)}
+.beam{position:absolute;left:calc(50% - 104px);top:41px;width:208px;height:2px;border-radius:2px;background:var(--primary);box-shadow:0 0 12px var(--primary),0 0 26px var(--strong);animation:beam 1.8s ease-in-out infinite alternate}
+
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 34px auto 34px minmax(0,1fr);align-items:start;margin-top:20px;padding:20px 10px 15px;border:1px solid var(--line);border-radius:16px;background-color:var(--card);background-image:radial-gradient(circle,var(--ghost) 1px,transparent 1.2px);background-size:14px 14px}
+.flow.yes{animation:accept .5s cubic-bezier(.3,.6,.3,1)}
+.node{display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0;text-align:center;font-size:11px;line-height:15px;white-space:nowrap;color:var(--second)}
+/* "Dieses Smartphone" is wider than its column, and would cross the edge of the card. */
+[lang=de] .node{letter-spacing:-.05em}
+.nbox{display:flex;align-items:center;justify-content:center;width:56px;height:52px;border:1px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink)}
+.node.core{color:var(--hot)}
+.node.core .nbox{width:66px;border:2px solid var(--primary);box-shadow:var(--halo)}
+.nbox .mark{font-size:20px}
+.wire{height:2px;margin-block-start:25px;margin-inline:-13px 0;background-image:linear-gradient(90deg,var(--rail) 50%,transparent 50%);background-size:10px 2px;opacity:.7}
+.core+.wire{margin-inline:0 -13px}
+.wire.live{background-image:linear-gradient(90deg,var(--primary) 50%,transparent 50%);opacity:1;animation:wire 600ms linear infinite}
+.facts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.fact{display:flex;align-items:flex-start;gap:12px;padding:11px 12px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.tile{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;background:var(--soft);color:var(--primary)}
+.fact .two span{margin-top:1px;line-height:18px;color:var(--second)}
+.feats{display:flex;flex-direction:column;gap:20px;width:max-content;max-width:100%;margin:34px auto 0}
+.feat{display:flex;align-items:center;gap:15px}
+.feat .tile{width:42px;height:42px;border-radius:12px}
+.feat .two b{font-size:15.5px;line-height:21px}
+.feat .two span{margin-top:1px;font-size:13.5px;line-height:19px;color:var(--second)}
+
+.layer.end{padding:68px 36px 116px}
+.end .col{min-height:648px}
+.end .body{align-items:center;text-align:center;padding-bottom:62px}
+.badge{display:flex;align-items:center;justify-content:center;width:60px;height:60px;margin-bottom:22px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--tint));box-shadow:0 0 0 8px var(--soft),var(--halo);color:#ffffff}
+.end .h2{margin-bottom:12px;font-size:38px;line-height:42px}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px;width:100%;margin-top:32px}
+.gl{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.gline{width:24px;height:1.5px;margin:10px auto 11px;border-radius:2px;background:var(--primary)}
+.gv{display:flex;align-items:center;justify-content:center;gap:7px;font-size:16px;line-height:22px}
+.gv.mono{direction:ltr;font-size:14px}
+.gv svg{flex:none;color:var(--ok)}
+.cta{display:flex;width:100%;margin-top:34px}
+.more{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 0 0;font-size:13.5px;line-height:20px;color:var(--second)}
+.more svg{flex:none;color:var(--primary)}
+.vast{position:absolute;inset:auto 0 -72px;z-index:0;display:flex;justify-content:center;mask-image:linear-gradient(to bottom,#000 22%,transparent 74%)}
+.vast .halo{position:absolute;left:50%;top:0;width:360px;height:80%;transform:translateX(-50%);background:radial-gradient(closest-side,var(--shine),transparent);opacity:.5}
+.vast .mark{position:relative;font-size:224px;color:color-mix(in srgb,var(--ink) 10%,transparent)}
+.version{position:absolute;inset:auto 0 28px;z-index:1;display:flex;justify-content:center}
+.version span{direction:ltr;margin-right:-.3em;white-space:nowrap;font-size:12px;line-height:16px;letter-spacing:.3em;color:var(--second)}
+.version svg{margin-right:6px}
+
+.rail{position:absolute;inset-inline-end:0;top:50%;z-index:30;transform:translateY(-50%)}
+.rail i{display:flex;align-items:center;justify-content:flex-end;width:44px;height:44px;padding-inline-end:6px}
+.rail i::before{content:'';width:10px;height:2px;border-radius:2px;background:var(--rail);opacity:.4;transition:background-color .25s ease,width .3s ease,opacity .25s ease}
+.rail .past::before{opacity:.9}
+.rail .now::before{width:18px;background:var(--primary);opacity:1}
+.cue{position:absolute;left:50%;bottom:14px;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;height:44px;min-width:120px;transform:translateX(-50%);color:color-mix(in srgb,var(--hot) calc(var(--cue,0) * 100%),var(--muted));transition:opacity .2s ease}
+.cue.away{opacity:0}
+.cue span{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;transform:translateY(calc(var(--cue,0) * -2px))}
+.cue i{position:relative;width:84px;height:1.5px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--rail) 38%,transparent);transform:translateY(calc(var(--cue,0) * -6px))}
+.cue i::before{content:'';position:absolute;inset:0 auto 0 0;width:calc(var(--step,0) * 25%);border-radius:2px;background:var(--primary);transition:width .7s cubic-bezier(.16,1,.3,1)}
+.sw,.sw i,.back,.go,.c,.finder,.nbox{transition:background-color .25s ease,border-color .25s ease,color .15s ease,transform .25s ease,box-shadow .25s ease}
+
+/* Android's own screens. */
+.sys{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;background:var(--sbg);color:var(--sink);animation:open .22s ease both,slide .24s cubic-bezier(.2,0,0,1) both}
+.sbar{height:56px;margin-top:24px;padding:16px 20px}
+.sbar svg{display:block}
+.stitle{margin:36px 24px 20px;font-size:36px;line-height:44px;font-weight:400}
+.scat{padding:18px 24px 8px;font-size:14px;line-height:20px;font-weight:500;color:var(--shot)}
+.sitem{display:flex;align-items:center;gap:16px;min-height:72px;padding:12px 24px}
+.sic{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--soff)}
+.sic.fsb{background:#000000}
+.sic .mark{font-size:14px;color:#ffffff}
+.st b{display:block;font-size:20px;line-height:26px;font-weight:400}
+.st span{display:block;font-size:14px;line-height:20px;color:var(--ssoft)}
+.use{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:76px;margin:4px 16px 8px;padding:0 22px;border-radius:28px;background:#d9e2ff;font-size:20px;line-height:26px;color:#1a1b20}
+.m3{position:relative;flex:none;width:52px;height:32px;border:2px solid #74757f;border-radius:16px;background:#e3e2e9}
+.m3 i{position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:50%;background:#74757f}
+.m3.on{border-color:#475d92;background:#475d92}
+.m3.on i{left:22px;top:2px;width:24px;height:24px;background:#ffffff}
+.shint{margin:0;padding:14px 24px;font-size:14px;line-height:20px;color:var(--ssoft)}
+.dim2{position:absolute;inset:0;z-index:72;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);animation:dim .16s linear both}
+.dlg{width:320px;border-radius:28px;overflow:hidden;background:var(--sbox);color:var(--sink);animation:pop .2s cubic-bezier(.2,0,0,1) both}
+.dlg .in{padding:16px 24px 4px}
+.dlg .sic{margin:0 auto 16px}
+.dlg h3{margin:0;font-size:20px;line-height:26px;font-weight:500;text-align:center}
+.dlg p{margin:16px 0 24px;font-size:16px;line-height:22px}
+.warn{display:flex;gap:12px;margin-bottom:20px}
+.warn svg{flex:none;margin-top:3px;color:var(--sicon)}
+.warn b{display:block;font-size:16px;line-height:22px;font-weight:400}
+.warn span{display:block;font-size:14px;line-height:20px;color:var(--ssoft)}
+.db{display:flex;align-items:center;justify-content:center;height:56px;border-top:1px solid var(--srule);font-size:14px;line-height:20px;font-weight:500;color:var(--shot)}
+
+.finger{position:absolute;z-index:99;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--finger);box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+.first{position:absolute;inset:0;z-index:100;width:100%;opacity:0}
+@keyframes glow{0%,100%{transform:none;opacity:1}33%{transform:scale(1.08) translate(2%,-3%);opacity:.85}66%{transform:scale(.95) translate(-2%,2%);opacity:.9}}
+@keyframes beam{to{transform:translateY(200px)}}
+@keyframes wire{to{background-position:10px 0}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,107,53,.45)}50%{box-shadow:0 0 0 8px rgba(255,107,53,0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes accept{45%{transform:perspective(700px) translateZ(30px)}}
+@keyframes glitch{0%,100%{transform:none;opacity:1;filter:none}15%{transform:translate(1px,-1px) scale(1.12);opacity:.7;filter:blur(.6px)}30%{transform:translate(-1px,1px) scale(.9);opacity:.45;filter:blur(1.6px)}45%{transform:translate(1px,0) scale(1.15);opacity:.35;filter:blur(2.2px)}60%{transform:translate(-1px,-1px) scale(.92);opacity:.6;filter:blur(1.4px)}75%{transform:translate(0,1px) scale(1.06);opacity:.8;filter:blur(.8px)}}
+@keyframes open{from{opacity:0;transform:translateY(12px)}}
+@keyframes slide{from{translate:26px 0}}
+@keyframes dim{from{opacity:0}}
+@keyframes pop{from{opacity:0;scale:.92}}
+</style>
+</head>
+<body>
+<svg hidden>
+<symbol id="bolt" viewBox="0 0 448 512" fill="currentColor"><path d="M349 45Q358 22 339 6Q318 -7 299 8L43 232Q27 247 34 267Q43 287 64 288H176L99 467Q90 490 109 506Q130 519 149 504L405 280Q421 265 414 245Q406 225 384 224H273L349 45Z"/></symbol>
+<symbol id="circle-check" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM369 209 241 337 369 209 241 337Q224 351 207 337L143 273Q129 256 143 239Q160 225 177 239L224 286L335 175Q352 161 369 175Q383 192 369 209Z"/></symbol>
+<symbol id="plug" viewBox="0 0 384 512" fill="currentColor"><path d="M96 0Q82 0 73 9Q64 18 64 32V128H128V32Q128 18 119 9Q110 0 96 0ZM288 0Q274 0 265 9Q256 18 256 32V128H320V32Q320 18 311 9Q302 0 288 0ZM32 160Q18 160 9 169Q0 178 0 192Q0 206 9 215Q18 224 32 224V256Q33 315 69 358Q104 401 160 413V480Q160 494 169 503Q178 512 192 512Q206 512 215 503Q224 494 224 480V413Q280 401 315 358Q351 315 352 256V224Q366 224 375 215Q384 206 384 192Q384 178 375 169Q366 160 352 160H32Z"/></symbol>
+<symbol id="arrow" viewBox="0 0 448 512" fill="currentColor"><path d="M439 279Q448 269 448 256Q448 243 439 233L279 73Q269 64 256 64Q243 64 233 73Q224 83 224 96Q224 109 233 119L339 224H32Q18 224 9 233Q0 242 0 256Q0 270 9 279Q18 288 32 288H339L233 393Q224 403 224 416Q224 429 233 439Q243 448 256 448Q269 448 279 439L439 279Z"/></symbol>
+<symbol id="gear" viewBox="0 0 512 512" fill="currentColor"><path d="M496 167Q500 181 490 191L446 231Q448 243 448 256Q448 269 446 281L490 321Q500 331 496 345Q489 363 480 380L475 388Q465 404 453 419Q443 430 429 426L373 408Q353 424 329 433L317 491Q313 505 298 508Q278 512 256 512Q234 512 213 508Q199 505 195 491L183 433Q159 424 139 408L83 426Q69 430 59 419Q46 404 37 388L32 380Q23 363 16 346Q12 331 22 321L66 282Q64 269 64 256Q64 243 66 231L22 191Q12 181 16 167Q23 149 32 132L37 124Q46 108 59 93Q69 82 83 86L139 104Q159 88 183 78L195 21Q199 7 214 4Q234 0 256 0Q278 0 299 4Q313 7 317 21L329 78Q353 88 373 104L429 86Q443 82 453 93Q466 108 476 124L480 132Q489 149 496 167ZM256 336Q301 335 325 296Q347 256 325 216Q301 177 256 176Q211 177 187 216Q165 256 187 296Q211 335 256 336Z"/></symbol>
+<symbol id="chevron" viewBox="0 0 320 512" fill="currentColor"><path d="M311 233Q320 243 320 256Q320 269 311 279L119 471Q109 480 96 480Q83 480 73 471Q64 461 64 448Q64 435 73 425L243 256L73 87Q64 77 64 64Q64 51 73 41Q83 32 96 32Q109 32 119 41L311 233Z"/></symbol>
+<symbol id="info" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM216 336H240H216H240V272H216Q194 270 192 248Q194 226 216 224H264Q286 226 288 248V336H296Q318 338 320 360Q318 382 296 384H216Q194 382 192 360Q194 338 216 336ZM256 128Q270 128 279 137Q288 146 288 160Q288 174 279 183Q270 192 256 192Q242 192 233 183Q224 174 224 160Q224 146 233 137Q242 128 256 128Z"/></symbol>
+<symbol id="dots" viewBox="0 0 128 512" fill="currentColor"><path d="M64 360Q32 361 16 388Q0 416 16 444Q32 471 64 472Q96 471 112 444Q128 416 112 388Q96 361 64 360ZM64 200Q32 201 16 228Q0 256 16 284Q32 311 64 312Q96 311 112 284Q128 256 112 228Q96 201 64 200ZM120 96Q119 64 92 48Q64 32 36 48Q9 64 8 96Q9 128 36 144Q64 160 92 144Q119 128 120 96Z"/></symbol>
+<symbol id="bell" viewBox="0 0 448 512" fill="currentColor"><path d="M224 0Q210 0 201 9Q192 18 192 32V51Q136 63 101 106Q65 149 64 208V227Q63 299 16 354L8 363Q-5 378 3 397Q12 415 32 416H416Q436 415 445 397Q453 378 440 363L433 354Q385 300 384 227V208Q383 149 347 106Q312 63 256 51V32Q256 18 247 9Q238 0 224 0ZM269 493Q288 474 288 448H224H160Q160 474 179 493Q198 512 224 512Q250 512 269 493Z"/></symbol>
+<symbol id="back" viewBox="0 0 448 512" fill="currentColor"><path d="M9 233Q0 243 0 256Q0 269 9 279L169 439Q179 448 192 448Q205 448 215 439Q224 429 224 416Q224 403 215 393L109 288H416Q430 288 439 279Q448 270 448 256Q448 242 439 233Q430 224 416 224H109L215 119Q224 109 224 96Q224 83 215 73Q205 64 192 64Q179 64 169 73L9 233Z"/></symbol>
+<symbol id="external" viewBox="0 0 512 512" fill="currentColor"><path d="M320 0Q306 0 297 9Q288 18 288 32Q288 46 297 55Q306 64 320 64H403L201 265Q192 275 192 288Q192 301 201 311Q211 320 224 320Q237 320 247 311L448 109V192Q448 206 457 215Q466 224 480 224Q494 224 503 215Q512 206 512 192V32Q512 18 503 9Q494 0 480 0H320ZM80 32Q46 33 23 55Q1 78 0 112V432Q1 466 23 489Q46 511 80 512H400Q434 511 457 489Q479 466 480 432V320Q480 306 471 297Q462 288 448 288Q434 288 425 297Q416 306 416 320V432Q415 447 400 448H80Q65 447 64 432V112Q65 97 80 96H192Q206 96 215 87Q224 78 224 64Q224 50 215 41Q206 32 192 32H80Z"/></symbol>
+<symbol id="qr" viewBox="0 0 448 512" fill="currentColor"><path d="M0 80Q1 60 14 46Q28 33 48 32H144Q164 33 178 46Q191 60 192 80V176Q191 196 178 210Q164 223 144 224H48Q28 223 14 210Q1 196 0 176V80ZM64 96V160V96V160H128V96H64ZM0 336Q1 316 14 302Q28 289 48 288H144Q164 289 178 302Q191 316 192 336V432Q191 452 178 466Q164 479 144 480H48Q28 479 14 466Q1 452 0 432V336ZM64 352V416V352V416H128V352H64ZM304 32H400H304H400Q420 33 434 46Q447 60 448 80V176Q447 196 434 210Q420 223 400 224H304Q284 223 270 210Q257 196 256 176V80Q257 60 270 46Q284 33 304 32ZM384 96H320H384H320V160H384V96ZM256 304Q257 289 272 288H336Q351 289 352 304Q353 319 368 320H400Q415 319 416 304Q417 289 432 288Q447 289 448 304V400Q447 415 432 416H368Q353 415 352 400Q351 385 336 384Q321 385 320 400V464Q319 479 304 480H272Q257 479 256 464V304ZM368 480Q353 479 352 464Q353 449 368 448Q383 449 384 464Q383 479 368 480ZM432 480Q417 479 416 464Q417 449 432 448Q447 449 448 464Q447 479 432 480Z"/></symbol>
+<symbol id="spinner" viewBox="0 0 512 512" fill="currentColor"><path d="M304 48Q303 21 280 6Q256 -6 232 6Q209 21 208 48Q209 75 232 90Q256 102 280 90Q303 75 304 48ZM304 464Q303 437 280 422Q256 410 232 422Q209 437 208 464Q209 491 232 506Q256 518 280 506Q303 491 304 464ZM48 304Q75 303 90 280Q102 256 90 232Q75 209 48 208Q21 209 6 232Q-6 256 6 280Q21 303 48 304ZM512 256Q511 229 488 214Q464 202 440 214Q417 229 416 256Q417 283 440 298Q464 310 488 298Q511 283 512 256ZM143 437Q162 417 155 391Q147 365 121 357Q95 350 75 369Q56 389 63 415Q70 442 97 449Q123 456 143 437ZM143 143Q163 123 156 96Q149 69 122 61Q95 55 75 75Q56 95 63 121Q70 147 97 155Q123 162 143 143ZM369 437Q389 456 415 449Q442 442 449 415Q456 389 437 369Q417 350 391 357Q365 365 357 391Q350 417 369 437Z"/></symbol>
+<symbol id="check" viewBox="0 0 448 512" fill="currentColor"><path d="M439 105Q448 115 448 128Q448 141 439 151L183 407Q173 416 160 416Q147 416 137 407L9 279Q0 269 0 256Q0 243 9 233Q19 224 32 224Q45 224 55 233L160 339L393 105Q403 96 416 96Q429 96 439 105Z"/></symbol>
+<symbol id="laptop" viewBox="0 0 640 512" fill="currentColor"><path d="M128 32Q101 33 83 51Q65 69 64 96V352H128V96H512V352H576V96Q575 69 557 51Q539 33 512 32H128ZM19 384Q2 386 0 403Q1 436 23 458Q44 479 77 480H563Q596 479 618 458Q639 436 640 403Q638 386 621 384H19Z"/></symbol>
+<symbol id="phone" viewBox="0 0 384 512" fill="currentColor"><path d="M16 64Q17 37 35 19Q53 1 80 0H304Q331 1 349 19Q367 37 368 64V448Q367 475 349 493Q331 511 304 512H80Q53 511 35 493Q17 475 16 448V64ZM224 448Q224 434 215 425Q206 416 192 416Q178 416 169 425Q160 434 160 448Q160 462 169 471Q178 480 192 480Q206 480 215 471Q224 462 224 448ZM304 64H80H304H80V384H304V64Z"/></symbol>
+<symbol id="hand" viewBox="0 0 448 512" fill="currentColor"><path d="M128 40Q128 23 140 12Q151 0 168 0Q185 0 196 12Q208 23 208 40V188Q221 176 240 176Q273 178 285 207Q299 193 320 192Q339 192 353 205Q366 217 368 236Q381 224 400 224Q420 225 434 238Q447 252 448 272V320V336V384Q447 438 411 475Q374 511 320 512H304H240H235Q227 512 220 511Q178 507 142 486Q106 466 80 432L8 336Q-2 322 0 306Q3 291 16 280Q30 270 46 272Q61 275 72 288L128 363V40ZM240 304Q239 289 224 288Q209 289 208 304V400Q209 415 224 416Q239 415 240 400V304ZM288 288Q273 289 272 304V400Q273 415 288 416Q303 415 304 400V304Q303 289 288 288ZM368 304Q367 289 352 288Q337 289 336 304V400Q337 415 352 416Q367 415 368 400V304Z"/></symbol>
+<symbol id="clock" viewBox="0 0 512 512" fill="currentColor"><path d="M256 0Q326 1 384 34Q442 68 478 128Q512 189 512 256Q512 323 478 384Q442 444 384 478Q326 511 256 512Q186 511 128 478Q70 444 34 384Q0 323 0 256Q0 189 34 128Q70 68 128 34Q186 1 256 0ZM232 120V256V120V256Q232 269 243 276L339 340Q358 351 372 333Q383 314 365 300L280 243V120Q278 98 256 96Q234 98 232 120Z"/></symbol>
+<symbol id="power" viewBox="0 0 512 512" fill="currentColor"><path d="M288 32Q288 18 279 9Q270 0 256 0Q242 0 233 9Q224 18 224 32V256Q224 270 233 279Q242 288 256 288Q270 288 279 279Q288 270 288 256V32ZM144 121Q154 112 155 99Q156 86 148 76Q139 65 126 64Q113 63 103 71Q62 105 39 152Q16 200 16 256Q17 323 49 377Q81 431 135 463Q189 495 256 496Q323 495 377 463Q431 431 463 377Q495 323 496 256Q496 200 473 152Q449 105 409 71Q399 63 386 64Q373 65 364 75Q356 86 357 99Q358 112 368 121Q398 145 415 180Q432 215 432 256Q430 331 380 380Q331 430 256 432Q181 430 131 380Q82 331 80 256Q80 215 97 180Q114 145 143 121Z"/></symbol>
+<symbol id="timer" viewBox="0 0 512 512" fill="currentColor"><path d="M464 256Q464 313 436 360Q409 407 360 436Q311 464 256 464Q201 464 152 436Q103 407 76 360Q48 313 48 256Q48 199 76 152Q103 105 152 76Q201 48 256 48Q311 48 360 76Q409 105 436 152Q464 199 464 256ZM0 256Q1 326 34 384Q68 442 128 478Q189 512 256 512Q323 512 384 478Q444 442 478 384Q511 326 512 256Q511 186 478 128Q444 70 384 34Q323 0 256 0Q189 0 128 34Q68 70 34 128Q1 186 0 256ZM232 120V256V120V256Q232 269 243 276L339 340Q358 351 372 333Q383 314 365 300L280 243V120Q278 98 256 96Q234 98 232 120Z"/></symbol>
+<symbol id="compass" viewBox="0 0 512 512" fill="currentColor"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM307 325 162 381 307 325 162 381Q147 385 137 375Q127 365 131 350L187 205Q192 192 205 187L350 131Q365 127 375 137Q385 147 381 162L325 307Q320 320 307 325ZM288 256Q288 242 279 233Q270 224 256 224Q242 224 233 233Q224 242 224 256Q224 270 233 279Q242 288 256 288Q270 288 279 279Q288 270 288 256Z"/></symbol>
+<symbol id="comment" viewBox="0 0 512 512" fill="currentColor"><path d="M512 240Q511 298 477 345Q443 392 385 420Q328 447 256 448Q200 448 152 430Q133 444 98 461Q60 478 16 480Q6 480 1 470Q-2 460 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453Q5 453 5 453V452Q5 452 5 452Q5 452 6 451Q8 449 11 445Q18 438 26 424Q43 398 48 361Q1 309 0 240Q1 182 35 135Q69 88 127 60Q184 33 256 32Q328 33 385 60Q443 88 477 135Q511 182 512 240Z"/></symbol>
+<symbol id="version" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="0.8"><path d="M0.6 1.2H7.2L3.9 7.6z"/></symbol>
+<symbol id="left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/></symbol>
+<symbol id="letters" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5h10v2M8 5v13M14 12v-1.5h7V12M17.5 10.5V18"/></symbol>
+<symbol id="contrast" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/></symbol>
+<symbol id="zoom" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20.5 20.5M8 10.5h5M10.5 8v5"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+<symbol id="palm" viewBox="0 0 512 512" fill="currentColor"><path d="M288 32Q288 18 279 9Q270 0 256 0Q242 0 233 9Q224 18 224 32V240Q223 255 208 256Q193 255 192 240V64Q192 50 183 41Q174 32 160 32Q146 32 137 41Q128 50 128 64V336Q128 338 128 341L68 283Q55 272 39 272Q23 272 11 284Q0 297 0 313Q0 329 12 341L125 448Q192 511 285 512H304Q379 510 428 460Q478 411 480 336V128Q480 114 471 105Q462 96 448 96Q434 96 425 105Q416 114 416 128V240Q415 255 400 256Q385 255 384 240V64Q384 50 375 41Q366 32 352 32Q338 32 329 41Q320 50 320 64V240Q319 255 304 256Q289 255 288 240V32Z"/></symbol>
+</svg>
+
+<div class="ob">
+<div class="glow"></div>
+<div class="bloom"></div>
+<header class="top"><span class="mark"></span><span class="tag" data-word="onboarding_tag"></span></header>
+<main class="stage">
+
+<section class="layer mid">
+<div class="col">
+<div class="body">
+<h1 class="h1" data-fly="0" data-word="onboarding_welcome_title"></h1>
+<p class="sub" data-fly="0.3" data-word="onboarding_welcome_lead"></p>
+<div class="feats">
+<div class="feat" data-fly="0.5"><span class="tile"><svg width="16.6" height="19"><use href="#bolt"/></svg></span><div class="two"><b data-word="onboarding_feature_apps"></b><span data-word="onboarding_feature_apps_text"></span></div></div>
+<div class="feat" data-fly="0.58"><span class="tile"><svg width="19" height="19"><use href="#circle-check"/></svg></span><div class="two"><b data-word="onboarding_feature_asks"></b><span data-word="onboarding_feature_asks_text"></span></div></div>
+<div class="feat" data-fly="0.66"><span class="tile"><svg width="14.3" height="19"><use href="#plug"/></svg></span><div class="two"><b data-word="onboarding_feature_agent"></b><span data-word="onboarding_feature_agent_text"></span></div></div>
+</div>
+</div>
+<div class="nav"><div class="go" data-fly="0.8"><span data-word="onboarding_get_started"></span><svg class="turn" width="12.3" height="14"><use href="#arrow"/></svg></div></div>
+<div class="skip" data-fly="0.9" data-word="onboarding_skip"></div>
+</div>
+</section>
+
+<section class="layer">
+<div class="col">
+<div class="body high">
+<div class="eyebrow" data-fly="0" data-word="onboarding_access_eyebrow"></div>
+<h2 class="h2" data-fly="0.08" data-word="onboarding_access_title"></h2>
+<p class="sub" data-fly="0.2" data-word="onboarding_access_lead"></p>
+<div class="set" data-fly="0.38">
+<div class="crumb"><svg width="12" height="12"><use href="#gear"/></svg><span data-word="onboarding_crumb_settings"></span><svg class="turn" width="5.6" height="9"><use href="#chevron"/></svg><span data-word="onboarding_crumb_accessibility"></span></div>
+<div class="srow fsb"><span class="appic"><span class="mark"></span></span><div class="two"><b>Full Self Browsing</b><span data-if="on:no" data-word="onboarding_off"></span><span data-if="on:yes" data-word="onboarding_on"></span></div><span class="sw hint" data-if="on:no"><i></i></span><span class="sw on" data-if="on:yes"><i></i></span></div>
+<div class="srow dim"><span class="appic none"></span><div class="two"><b data-word="onboarding_other_app"></b><span data-word="onboarding_off"></span></div><span class="sw"><i></i></span></div>
+</div>
+<div data-fly="0.46">
+<p class="msg" data-if="on:no" data-word="onboarding_confirm"></p>
+<p class="msg ok" data-if="on:yes"><svg width="15" height="15"><use href="#circle-check"/></svg><span data-word="onboarding_fsb_on"></span></p>
+</div>
+<div class="dash" data-fly="0.55" data-if="on:no"><svg width="14" height="14"><use href="#info"/></svg><span data-word="blocked"></span></div>
+<div class="tog" data-fly="0.62"><svg width="15.8" height="18"><use href="#bell"/></svg><div class="two"><b data-word="onboarding_notifications"></b><span data-word="onboarding_notifications_text"></span></div><span class="sw"><i></i></span></div>
+</div>
+<div class="nav"><div class="back" data-fly="0.7"><svg class="turn" width="14" height="16"><use href="#back"/></svg></div>
+<div class="go" data-fly="0.75" data-if="on:no"><span data-word="onboarding_open_settings"></span><svg class="turn" width="13" height="13"><use href="#external"/></svg></div>
+<div class="go" data-fly="0.75" data-if="on:yes"><span data-word="onboarding_continue"></span><svg class="turn" width="12.3" height="14"><use href="#arrow"/></svg></div></div>
+<div class="skip" data-fly="0.8" data-word="onboarding_skip"></div>
+</div>
+</section>
+
+<section class="layer">
+<div class="col">
+<div class="body high">
+<div class="eyebrow" data-fly="0" data-word="onboarding_pair_eyebrow"></div>
+<h2 class="h2" data-fly="0.08" data-word="onboarding_pair_title"></h2>
+<div class="ask" data-fly="0.2"><span class="mm"><i></i></span><div class="saying"><div class="who">Claude Code</div><div class="words" data-word="onboarding_pair_phrase"></div></div></div>
+<p class="note" data-fly="0.3"><svg width="13" height="13"><use href="#info"/></svg><span data-word="onboarding_pair_note"></span></p>
+<div class="finder" data-fly="0.42">
+<span class="ghost" data-if="scan:idle"><svg width="80.5" height="92"><use href="#qr"/></svg></span>
+<div class="cam" data-if="scan:live scan:read"><img src="agent-screen.webp"><div class="desk" dir="ltr"><p class="window" dir="auto" data-word="camera_agent"></p><p class="asked" dir="auto" data-word="camera_asked"></p><p class="says" dir="auto" data-word="camera_says"></p></div></div>
+<span class="c a"></span><span class="c d"></span><span class="c e"></span><span class="c g"></span>
+<span class="beam" data-if="scan:live"></span>
+</div>
+<div class="say" data-fly="0.55">
+<p class="msg" data-if="scan:idle" data-word="onboarding_scan_wait"></p>
+<p class="msg" data-if="scan:live" data-word="onboarding_scan_look"></p>
+</div>
+</div>
+<div class="nav"><div class="back" data-fly="0.7"><svg class="turn" width="14" height="16"><use href="#back"/></svg></div>
+<div class="go" data-fly="0.75" data-if="scan:idle"><svg width="14" height="16"><use href="#qr"/></svg><span data-word="onboarding_scan_code"></span></div>
+<div class="go wait" data-fly="0.75" data-if="scan:live"><svg width="15" height="15"><use href="#spinner"/></svg><span data-word="onboarding_looking"></span></div>
+<div class="go done" data-fly="0.75" data-if="scan:read"><svg width="13.1" height="15"><use href="#check"/></svg><span data-word="onboarding_code_read"></span></div></div>
+<div class="skip hot" data-fly="0.8" data-word="onboarding_no_computer"></div>
+<div class="skip" data-fly="0.85" data-word="onboarding_skip"></div>
+</div>
+</section>
+
+<section class="layer">
+<div class="col">
+<div class="body">
+<div class="eyebrow" data-fly="0" data-word="scanned"></div>
+<h2 class="h2" data-fly="0.08" data-word="onboarding_allow_title"></h2>
+<p class="sub" data-fly="0.16" data-word="onboarding_check_wifi"></p>
+<div class="flow" data-fly="0.3">
+<div class="node"><span class="nbox"><svg width="27.5" height="22"><use href="#laptop"/></svg></span><span dir="ltr">192.168.1.24</span></div>
+<span class="wire"></span>
+<div class="node core"><span class="nbox"><span class="mark"></span></span><span data-if="pair:idle pair:busy" data-word="onboarding_over_wifi"></span><span data-if="pair:done" data-word="onboarding_paired"></span></div>
+<span class="wire"></span>
+<div class="node"><span class="nbox"><svg width="16.5" height="22"><use href="#phone"/></svg></span><span data-word="onboarding_this_phone"></span></div>
+</div>
+<div class="facts">
+<div class="fact" data-fly="0.42"><span class="tile"><svg width="14.9" height="17"><use href="#hand"/></svg></span><div class="two"><b data-word="onboarding_fact_taps"></b><span data-word="onboarding_fact_taps_text"></span></div></div>
+<div class="fact" data-fly="0.49"><span class="tile"><svg width="17" height="17"><use href="#clock"/></svg></span><div class="two"><b data-word="onboarding_fact_days"></b><span data-word="onboarding_fact_days_text"></span></div></div>
+<div class="fact" data-fly="0.56"><span class="tile"><svg width="17" height="17"><use href="#power"/></svg></span><div class="two"><b data-word="onboarding_fact_stops"></b><span data-word="onboarding_fact_stops_text"></span></div></div>
+</div>
+<div class="say" data-fly="0.63">
+<p class="msg" data-if="pair:idle"><svg width="14" height="14"><use href="#timer"/></svg><span id="expires"></span></p>
+<p class="msg" data-if="pair:busy" data-word="consent_sent"></p>
+</div>
+</div>
+<div class="nav"><div class="back" data-fly="0.7"><svg class="turn" width="14" height="16"><use href="#back"/></svg></div>
+<div class="go" data-fly="0.75" data-if="pair:idle" data-word="consent_allow"></div>
+<div class="go wait" data-fly="0.75" data-if="pair:busy"><svg width="15" height="15"><use href="#spinner"/></svg><span data-word="onboarding_pairing"></span></div>
+<div class="go done" data-fly="0.75" data-if="pair:done"><svg width="13.1" height="15"><use href="#check"/></svg><span data-word="onboarding_paired"></span></div></div>
+<div class="foot" data-fly="0.8"><div class="skip" data-if="pair:idle pair:busy" data-word="onboarding_dont_pair"></div></div>
+</div>
+</section>
+
+<section class="layer end">
+<div class="col">
+<div class="body">
+<span class="badge" data-fly="0"><svg width="21" height="24"><use href="#check"/></svg></span>
+<h2 class="h2" data-fly="0.1" data-word="onboarding_done_title"></h2>
+<p class="sub" data-fly="0.2" data-word="onboarding_done_lead"></p>
+<div class="groups">
+<div data-fly="0.3"><div class="gl" data-word="onboarding_group_connection"></div><div class="gline"></div><div class="gv" data-word="onboarding_wifi"></div></div>
+<div data-fly="0.37"><div class="gl" data-word="onboarding_group_computer"></div><div class="gline"></div><div class="gv mono">192.168.1.24</div></div>
+<div data-fly="0.44"><div class="gl" data-word="onboarding_group_access"></div><div class="gline"></div><div class="gv"><svg width="14" height="14"><use href="#circle-check"/></svg><span data-word="onboarding_granted"></span></div></div>
+<div data-fly="0.51"><div class="gl" data-word="onboarding_group_until"></div><div class="gline"></div><div class="gv" data-word="until"></div></div>
+</div>
+<div class="cta"><div class="go" data-fly="0.55"><svg width="17" height="17"><use href="#compass"/></svg><span data-word="onboarding_explore"></span></div></div>
+<p class="more" data-fly="0.62"><svg width="14" height="14"><use href="#comment"/></svg><span data-word="onboarding_more"></span></p>
+</div>
+</div>
+<div class="vast" data-fly="0.7"><span class="halo"></span><span class="mark"></span></div>
+<div class="version" data-fly="0.5"><span class="mono"><svg width="8" height="8"><use href="#version"/></svg>0.1.0</span></div>
+</section>
+</main>
+
+<nav class="rail"><i></i><i></i><i></i><i></i><i></i></nav>
+<div class="cue"><span></span><i></i></div>
+
+<div class="sys" data-if="android:list">
+<div class="sbar"><svg class="turn" width="24" height="24"><use href="#left"/></svg></div>
+<h2 class="stitle" data-word="android_accessibility"></h2>
+<div class="scat" data-word="android_downloaded_apps"></div>
+<div class="sitem fsb"><span class="sic fsb"><span class="mark"></span></span><div class="st"><b>Full Self Browsing</b><span data-word="android_off"></span></div></div>
+<div class="scat" data-word="android_screen_reader"></div>
+<div class="sitem"><span class="sic"><svg width="22" height="22"><use href="#wave"/></svg></span><div class="st"><b>TalkBack</b><span data-word="android_off"></span></div></div>
+<div class="scat" data-word="android_display"></div>
+<div class="sitem"><span class="sic"><svg width="22" height="22"><use href="#letters"/></svg></span><div class="st"><b data-word="android_display_size"></b></div></div>
+<div class="sitem"><span class="sic"><svg width="22" height="22"><use href="#contrast"/></svg></span><div class="st"><b data-word="android_color_motion"></b></div></div>
+<div class="sitem"><span class="sic"><svg width="22" height="22"><use href="#zoom"/></svg></span><div class="st"><b data-word="android_magnification"></b><span data-word="android_shortcut_off"></span></div></div>
+</div>
+
+<div class="sys" data-if="android:service android:ask">
+<div class="sbar"><svg class="turn" width="24" height="24"><use href="#left"/></svg></div>
+<h2 class="stitle">Full Self Browsing</h2>
+<div class="use"><span data-word="android_use_fsb"></span><span class="m3" data-if="on:no"><i></i></span><span class="m3 on" data-if="on:yes"><i></i></span></div>
+<div class="scat" data-word="android_options"></div>
+<div class="sitem"><div class="st"><b data-word="android_fsb_shortcut"></b><span data-word="android_fsb_shortcut_off"></span></div></div>
+<p class="shint" data-word="accessibility_service_description"></p>
+</div>
+
+<div class="dim2" data-if="android:ask"><div class="dlg">
+<div class="in">
+<span class="sic fsb"><span class="mark"></span></span>
+<h3 data-word="android_allow_title"></h3>
+<p data-word="android_allow_text"></p>
+<div class="warn"><svg width="18" height="18"><use href="#eye"/></svg><div><b data-word="android_allow_screen"></b><span data-word="android_allow_screen_text"></span></div></div>
+<div class="warn"><svg width="17" height="17"><use href="#palm"/></svg><div><b data-word="android_allow_actions"></b><span data-word="android_allow_actions_text"></span></div></div>
+</div>
+<div class="db" data-word="android_allow"></div>
+<div class="db" data-word="android_deny"></div>
+</div></div>
+<img class="first">
+</div>
+
+<script>
+const all = selector => [...document.querySelectorAll(selector)], one = selector => document.querySelector(selector);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const W = 384, H = 832, ob = one('.ob'), layers = all('.layer');
+const { words } = CLIP;
+
+for (const mark of all('.mark')) mark.innerHTML = '<span class="f">F</span><span class="s">S</span><svg viewBox="-3 -3 78 103"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"/></svg>';
+clip.fill();
+// The note on a blocked switch shows Android's menu icon among its words.
+const note = [...one('[data-word=blocked]').childNodes].find(node => node.data?.includes('%1$s'));
+note.splitText(note.data.indexOf('%1$s')).data = note.nextSibling.data.slice(4);
+note.after(document.createRange().createContextualFragment('<svg width="3.3" height="13"><use href="#dots"/></svg>'));
+const expires = seconds => { one('#expires').textContent = words.consent_expires_in.replace('%1$d', 0).replace('%2$02d', seconds); };
+
+const tall = el => el.classList.toggle('tall', /[\u0590-\u06ff\u2e80-\uffef]/.test(el.textContent));
+all('.top [data-word], .stage [data-word]').forEach(tall);
+
+// ---- what shows ----
+const state = { on: 'no', scan: 'idle', pair: 'idle', android: '' };
+let step = 0;
+function set(change = {}) {
+  Object.assign(state, change);
+  for (const el of all('[data-if]')) el.hidden = !el.dataset.if.split(' ').some(rule => { const [name, value] = rule.split(':'); return state[name] === value; });
+  one('.finder').classList.toggle('read', state.scan === 'read');
+  one('.flow').classList.toggle('yes', state.pair === 'done');
+  for (const wire of all('.wire')) wire.classList.toggle('live', state.pair !== 'idle');
+  all('.rail i').forEach((tick, i) => { tick.className = i < step ? 'past' : i === step ? 'now' : ''; });
+  ob.style.setProperty('--step', step);
+  one('.cue span').textContent = [words.onboarding_cue_begin, words.onboarding_name_access, words.onboarding_name_pair, words.onboarding_name_allow, words.onboarding_name_done][step];
+  tall(one('.cue span'));
+  one('.cue').classList.toggle('away', step === 4);
+  layers.forEach((layer, i) => {
+    layer.style.zIndex = i === step ? 3 : i < step ? 4 : i === step + 1 ? 2 : 1;
+    layer.classList.toggle('off', i !== step);
+  });
+  place();
+}
+
+// ---- the flights ----
+// Each step is a plane, one behind the other, and its parts fly past the camera to the next. Everything shares one
+// vanishing point: the middle of the screen, or what was pressed to move on.
+const parts = all('.stage [data-fly]').map(el => {
+  const layer = layers.indexOf(el.closest('.layer'));
+  return { el, layer, order: Number(el.dataset.fly), at: layer, from: layer, to: layer, start: 0, door: false };
+});
+const eye = { x: 0, y: 0, aim: { x: 0, y: 0 } };
+let boxes = [], landing = 0;
+
+/** Fits each step in the screen, smaller if it has to be, as the app does, and notes where its boxes are. */
+function place() {
+  const sizes = layers.map(layer => {
+    const column = layer.querySelector('.col'), room = layer.classList.contains('end') ? 648 : 690;
+    column.style.cssText = 'min-height:0';
+    const size = Math.min(1, room / column.getBoundingClientRect().height);
+    column.style.cssText = size < 1 ? `width:${100 / size}%;min-height:${room / size}px;transform:scale(${size})` : '';
+    return size;
+  });
+  boxes = [...new Set(parts.map(part => part.el.parentElement))].map(el => {
+    const { left, top } = el.getBoundingClientRect(), column = el.closest('.col');
+    el.style.perspective = '1200px';
+    return { el, left, top, size: column ? sizes[layers.indexOf(el.closest('.layer'))] : 1 };
+  });
+  look();
+}
+function look() {
+  const x = W / 2 + eye.x, y = H / 2 + eye.y;
+  for (const { el, left, top, size } of boxes) el.style.perspectiveOrigin = `${((x - left) / size).toFixed(1)}px ${((y - top) / size).toFixed(1)}px`;
+  Object.assign(one('.bloom').style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px` });
+}
+function fly(now, pressed) {
+  const { left, top, width, height } = one(pressed).getBoundingClientRect(), door = parts.find(part => part.el.contains(one(pressed)));
+  eye.aim = { x: clamp(left + width / 2 - W / 2, -W * .42, W * .42), y: clamp(top + height / 2 - H / 2, -H * .42, H * .42) };
+  step += 1;
+  for (const part of parts) {
+    const wait = part === door ? .55 : part.at <= 0 ? part.order * .55 : .4 + part.order * .8;
+    Object.assign(part, { from: part.at, to: part.layer - step, start: now + wait * 188, door: part === door });
+  }
+  landing = now + 1.2 * 188 + 594;
+  set();
+}
+function drawFlight(now) {
+  for (const axis of ['x', 'y']) {
+    const left = eye.aim[axis] - eye[axis];
+    eye[axis] += Math.abs(left) < .3 ? left : left * .265;
+  }
+  look();
+  if (now > landing) eye.aim = { x: 0, y: 0 };
+  for (const part of parts) {
+    const u = clamp((now - part.start) / 594, 0, 1);
+    part.at = part.from + (part.to - part.from) * (u < .5 ? 4 * u ** 3 : 1 - (2 - 2 * u) ** 3 / 2);
+    const d = part.at, near = -d;
+    let z, opacity, blur, saturate = 1;
+    if (d >= 0) { z = -d * 900; opacity = d < 1 ? 1 - d * .91 : Math.max(0, .09 - (d - 1) * .18); blur = Math.min(d * 12, 16); saturate = 1 - Math.min(d, 1) * .7; }
+    else if (part.door) { z = Math.min(near * 1500, 1000); opacity = clamp(1 - (near - .25) / .5, 0, 1); blur = Math.min(near * 10, 8); }
+    else { z = Math.min(near * 820, 760); opacity = Math.max(0, 1 - near * 1.55); blur = Math.min(near * 14, 12); }
+    Object.assign(part.el.style, d === 0 ? { willChange: '', translate: '', opacity: '', filter: '', visibility: '' } : {
+      willChange: 'translate, opacity, filter', translate: `0 0 ${z.toFixed(1)}px`, opacity: opacity.toFixed(3),
+      filter: `blur(${blur.toFixed(2)}px)${saturate < .99 ? ` saturate(${saturate.toFixed(2)})` : ''}`, visibility: opacity < .004 ? 'hidden' : '',
+    });
+  }
+  // The name of the step lifts and warms, and light blooms where the flight goes, while the next plane is on its way in.
+  const lead = parts.find(part => part.layer === step), glow = Math.sin(Math.PI * clamp(Math.abs(lead.at), 0, 1));
+  one('.cue').style.setProperty('--cue', glow.toFixed(3));
+  Object.assign(one('.bloom').style, { opacity: glow.toFixed(3), transform: `translate(-50%, -50%) scale(${(.3 + glow * .9).toFixed(3)})` });
+}
+
+// ---- the story, by frame: sixty a second ----
+clip.frames = 1044;
+// Nothing moves in these, so the recorder checks there that the words fit.
+clip.rests = [0, 130, 200, 264, 330, 440, 540, 600, 720, 800, 900, 960, 1010];
+/** The agent's name scrambles into the next one's. */
+function roll(gone) {
+  const name = 'Claude Desktop', letters = 'abcdefghijklmnopqrstuvwxyz0123456789-_/';
+  one('.who').textContent = [...name].map((c, i) => c === ' ' || gone >= (i + 1) / name.length * 460 ? c : letters[(i * 11 + Math.round(gone)) % letters.length]).join('');
+}
+const TAPS = [[66, '.layer.mid .go'], [162, '.go[data-if="on:no"]'], [233, '.sitem.fsb'], [294, '.m3'], [359, '.db'], [462, '.go[data-if="on:yes"]'], [558, '.go[data-if="scan:idle"]'], [828, '.go[data-if="pair:idle"]']];
+const STORY = {
+  [clip.OPENED]: () => { expires(47); set(); },
+  66: now => fly(now, TAPS[0][1]),
+  162: () => set({ android: 'list' }),
+  233: () => set({ android: 'service' }),
+  294: () => set({ android: 'ask' }),
+  359: () => set({ android: 'service', on: 'yes' }),
+  401: () => set({ android: '' }),
+  462: now => fly(now, TAPS[5][1]),
+  557: () => one('.mm').classList.add('glitch'),
+  558: () => set({ scan: 'live' }),
+  564: () => one('.cam').classList.add('sharp'),
+  591: () => one('.mm').classList.remove('glitch'),
+  685: () => set({ scan: 'read' }),
+  738: now => fly(now, '.finder'),
+  749: () => expires(46),
+  809: () => expires(45),
+  828: () => set({ pair: 'busy' }),
+  919: () => set({ pair: 'done' }),
+  972: now => fly(now, '.flow'),
+};
+// The clip ends by fading into its first frame, so that it can start again.
+clip.first = picture => { one('.first').src = picture; return one('.first').decode(); };
+const fingers = [];
+clip.draw = frame => {
+  one('.first').style.opacity = clamp((frame - 1019) / 24, 0, 1);
+  const now = clip.ms(frame);
+  STORY[frame]?.(now);
+  if (frame >= 560 && frame <= 592 && frame % 2 === 0) roll(clip.ms(frame - 557));
+  drawFlight(now);
+  TAPS.forEach(([at, target], i) => {
+    // A finger comes down on the button, presses, and lifts.
+    const since = clip.ms(frame - at + 13);
+    if (since < 0 || since > 500) { fingers[i]?.remove(); return; }
+    if (!fingers[i]) {
+      const { left, top, width, height } = one(target).getBoundingClientRect();
+      fingers[i] = Object.assign(document.createElement('span'), { className: 'finger' });
+      Object.assign(fingers[i].style, { left: `${left + width / 2}px`, top: `${top + height / 2}px` });
+      ob.append(fingers[i]);
+    }
+    const down = Math.min(1, since / 165), up = clamp((since - 240) / 260, 0, 1);
+    Object.assign(fingers[i].style, { opacity: up ? 1 - up : down, scale: up ? 1 + .35 * up : 1 + .45 * (1 - down) ** 3 });
+  });
+};
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@
  *
  * The trial lets an install without an API key of its own run tasks and voice
  * input on FSB's account at OpenRouter: one chat model and one speech model,
- * for a number of days or an amount of use, whichever comes first.
+ * for one amount of use. It has no time limit.
  *
  * One plain, deeply frozen data object holds every name and bound the server
  * and the extension share: the paths, the refusal reasons and their HTTP
@@ -37,7 +37,6 @@ const REASONS = [
   'rate_limited',
   'busy',
   'trial_spent',
-  'trial_expired',
   'trial_paused',
   'new_id_limit',
   'not_found',
@@ -83,21 +82,20 @@ const CONTRACT = deepFreeze({
 
   // Used until the server has said otherwise.
   DEFAULT_LIMIT_USD: 1,
-  DEFAULT_DAYS: 30,
 
-  // new:     no call has been admitted for this ID yet; the days have not begun
+  // new:     no call has been admitted for this ID yet
   // active:  running
   // spent:   the allowance is used up
-  // expired: the days are over
-  // paused:  every trial waits for the next UTC month (FSB's monthly ceiling)
-  STATES: ['new', 'active', 'spent', 'expired', 'paused'],
-  OVER_STATES: ['spent', 'expired'],
+  // paused:  every trial waits until pausedUntil: the next UTC month (FSB's
+  //          monthly ceiling) or the next UTC day (its daily one)
+  STATES: ['new', 'active', 'spent', 'paused'],
+  OVER_STATES: ['spent'],
 
   REASONS: REASONS.slice(),
   GATEWAY_REASONS: REASONS.filter((reason) => !CLIENT_ONLY_REASONS.includes(reason)),
   CLIENT_ONLY_REASONS: CLIENT_ONLY_REASONS.slice(),
 
-  // Exactly the gateway reasons. The three trial reasons are 402 and the
+  // Exactly the gateway reasons. The two trial reasons are 402 and the
   // new-ID limit is 403, so a client library that retries 429 and 5xx by
   // itself does not ask again for an answer that will not change.
   HTTP_STATUS_BY_REASON: {
@@ -109,7 +107,6 @@ const CONTRACT = deepFreeze({
     rate_limited: 429,
     busy: 503,
     trial_spent: 402,
-    trial_expired: 402,
     trial_paused: 402,
     new_id_limit: 403,
     not_found: 404,
@@ -127,14 +124,15 @@ const CONTRACT = deepFreeze({
 
   // How the extension treats each reason. Every reason is in exactly one class.
   //   over:      the trial has ended for good; the user needs a key of their own
-  //   month:     no trial until resetsAt (the next UTC month)
+  //   month:     no trial until resetsAt (the next UTC month, or the next UTC
+  //              midnight for a pause that ends with the day)
   //   day:       no trial until resetsAt (the next UTC midnight)
   //   cooldown:  no trial for COOLDOWN_MS.unavailable
   //   retry:     the trial again on the next call
   //   request:   as retry; this one request was not acceptable
   //   silent:    nothing to show (the caller cancelled)
   REASON_CLASS: {
-    over: ['trial_spent', 'trial_expired'],
+    over: ['trial_spent'],
     month: ['trial_paused'],
     day: ['new_id_limit'],
     cooldown: ['disabled', 'not_configured', 'not_found', 'upstream_auth', 'upstream_billing',
@@ -146,7 +144,9 @@ const CONTRACT = deepFreeze({
   },
   COOLDOWN_MS: { unavailable: 60 * 60 * 1000 },
 
-  // Reply key sets, in order.
+  // Reply key sets, in order. days and endsAt say nothing: a trial has no time
+  // limit. They stay for extension 1.1.0, released while it had one, which
+  // refuses an answer without them (RELEASED_DAYS in src/routes/trial.js).
   STATUS_KEYS: ['ok', 'state', 'usedUsd', 'limitUsd', 'days', 'startedAt', 'endsAt', 'pausedUntil',
     'chatModel', 'speechModel'],
   // A refusal on any path. `error` is the envelope OpenAI-style clients read;

@@ -96,12 +96,12 @@
     }
   `;
 
-  const EMPTY = { open: null, field: false, locked: false, running: false, own: false, steerable: false, card: false, list: false, waits: false, result: null, glow: null, behind: false, voice: null, canAsk: true };
+  const EMPTY = { open: null, field: false, locked: false, running: false, own: false, steerable: false, card: false, list: false, waits: false, result: null, glow: null, behind: false, voice: null, unlocked: false, canAsk: true };
   let state = EMPTY;
   let parts = null;          // what is drawn on the current pill
   let shownEnd = '';         // the result the pill already shows
   let shownIdle = '';        // or 'listening' or 'closed', the lines of voice mode with nothing at work
-  let stopTimer = null;      // "Task stopped" makes room for them
+  let stopTimer = null;      // "Task stopped" has the line, and then makes room for them
   let hasText = false;
   let cardReady = false;     // the card's frame has drawn what it holds
   let fieldFocused = false;
@@ -336,7 +336,7 @@
   function apply(next) {
     const was = state;
     state = Object.assign({}, EMPTY, next);
-    // The tab's icon says so while the user is on another tab. A state drawn
+    // The tab's icon says so as well (tab-glow.js). A state drawn
     // again leaves it: mark() may have told it more since.
     if (next !== was) mark({ glow: state.glow, behind: state.behind, id: state.result ? state.result.id : '' });
     const pill = FSB.progressOverlay;
@@ -347,13 +347,14 @@
     const leaves = !state.open && !state.card && !end && !state.running && !live && !state.voice;
     // What voice mode says itself: that it listens, with nothing else to say, or that it has ended.
     const idle = !state.voice || state.running || live ? ''
-      : state.voice === 'closed' ? 'closed' : end || state.waits ? '' : 'listening';
+      : state.voice === 'closed' ? 'closed' : end || state.waits || stopTimer ? '' : 'listening';
     pill.pin(!!state.open || !!state.card || (!!end && !stopped) || !!state.voice);
     if (state.open || state.card || end || state.voice) {
       if (!pill.host) pill.create(!!state.open || !!state.card);
       else pill.stay();
     }
     pill.setVoice(state.voice === 'closed' ? null : state.voice);
+    pill.setUnlocked(state.unlocked === true);
     build();
     if (parts) {
       // The next run opens on the pill that shows how the last one ended.
@@ -363,8 +364,13 @@
         pill.showEnd(idle);
       }
       shownIdle = idle;
-      clearTimeout(stopTimer);
-      if (stopped && state.voice) stopTimer = setTimeout(() => apply(state), STOPPED_MS);
+      // The worker names a stop once, and then sends a state whenever somebody speaks, heard or
+      // not: "Task stopped" stands its time all the same, unless there is something else to say.
+      if (end || idle || state.running || state.waits || live || !state.voice) {
+        clearTimeout(stopTimer);
+        stopTimer = null;
+      }
+      if (stopped && state.voice) stopTimer = setTimeout(() => { stopTimer = null; apply(state); }, STOPPED_MS);
       if (end && !idle && end !== shownEnd) {
         shownEnd = end;
         pill.showEnd(state.result.tone === 'failed' ? 'error' : state.result.tone, state.result.ms);

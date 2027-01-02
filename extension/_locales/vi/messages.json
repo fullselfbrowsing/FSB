@@ -207,18 +207,137 @@
     "message": "Chế độ tự động dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Nếu không có khoá, FSB dùng tín dụng miễn phí của bạn khi vẫn còn, rồi đến tính năng nhận dạng giọng nói của trình duyệt."
   },
   "panel_voice_trial_active": {
-    "message": "Micrô hiện dùng tín dụng miễn phí của bạn: còn $LEFT$, đến $DATE$.",
+    "message": "Micrô hiện dùng tín dụng miễn phí của bạn: còn $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
   },
-  "panel_voice_trial_new": {
-    "message": "Micrô hiện dùng tín dụng miễn phí của bạn. Thời hạn bắt đầu từ lần đầu bạn sử dụng."
+  "panel_listen_to": {
+    "message": "Nghe ai"
+  },
+  "panel_listen_everyone": {
+    "message": "Mọi người"
+  },
+  "panel_listen_starter": {
+    "message": "Người bắt đầu"
+  },
+  "panel_listen_me": {
+    "message": "Chỉ mình tôi"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB ghi nhớ giọng của người bắt đầu, chỉ trên máy tính này và chỉ đến khi giọng nói tắt. Khi đã nhớ, FSB bỏ qua giọng khác nếu phân biệt được. Với tính năng nhận dạng giọng nói của trình duyệt, FSB không phân biệt được các giọng. Ai cũng vẫn có thể dừng tác vụ bằng một từ ngắn."
+  },
+  "panel_listen_me_note": {
+    "message": "FSB chỉ nghe giọng bạn đã lưu. FSB bỏ qua những người khác, và đôi khi cả bạn: chỉ cần nói lại. Đây là bộ lọc, không phải ổ khoá: đôi khi người khác vẫn lọt qua, bản ghi âm giọng bạn cũng vậy, và ai dùng máy tính này cũng có thể tắt tính năng này tại đây. Ai cũng vẫn có thể dừng tác vụ bằng một từ ngắn."
+  },
+  "panel_listen_me_no_model": {
+    "message": "Phiên bản FSB này không phân biệt được giọng nói nên không nghe ai cả. Hãy chọn “Mọi người” để dùng giọng nói."
+  },
+  "panel_your_voice": {
+    "message": "Giọng của bạn"
+  },
+  "panel_voice_saved": {
+    "message": "Đã lưu"
+  },
+  "panel_voice_not_saved": {
+    "message": "Chưa lưu"
+  },
+  "panel_voice_what": {
+    "message": "Hãy đọc to vài câu để FSB ghi nhớ giọng của bạn. FSB chỉ giữ những gì phân biệt giọng bạn với giọng khác, được mã hoá trên máy tính này, và không bao giờ giữ bản ghi âm. Những gì bạn đọc không được gửi đi và cũng không được thực hiện."
+  },
+  "panel_voice_how": {
+    "message": "Hãy ở một mình trong phòng yên tĩnh và ngồi trước máy tính như bình thường."
+  },
+  "panel_voice_record": {
+    "message": "Ghi giọng của tôi"
+  },
+  "panel_voice_record_again": {
+    "message": "Ghi lại"
+  },
+  "panel_voice_delete": {
+    "message": "Xoá giọng của tôi"
+  },
+  "panel_voice_starting": {
+    "message": "Đang bật micrô…"
+  },
+  "panel_voice_read": {
+    "message": "Hãy đọc to những câu này"
+  },
+  "panel_voice_say_1": {
+    "message": "Mở đồng hồ và đặt hẹn giờ hai mươi phút."
+  },
+  "panel_voice_say_2": {
+    "message": "Tìm một quán cà phê yên tĩnh gần nhà ga cho tối thứ Năm."
+  },
+  "panel_voice_say_3": {
+    "message": "Đọc cho tôi tin nhắn gần nhất của anh trai tôi."
+  },
+  "panel_voice_say_4": {
+    "message": "Bây giờ đi đến sân bay mất bao lâu?"
+  },
+  "panel_voice_say_5": {
+    "message": "Phát bài tiếp theo và giảm âm lượng một chút."
+  },
+  "panel_voice_say_6": {
+    "message": "Viết một ghi chú ngắn: mua sữa, bánh mì và bảy quả cam."
+  },
+  "panel_voice_say_7": {
+    "message": "Thời tiết sáng mai sẽ thế nào?"
+  },
+  "panel_voice_say_8": {
+    "message": "Quay lại trang đầu tiên và tìm cái nào rẻ hơn."
+  },
+  "panel_voice_read_more": {
+    "message": "Hãy nói với tốc độ bình thường. Nếu đọc hết mà thanh chưa đầy, hãy đọc lại từ đầu."
+  },
+  "panel_voice_learned": {
+    "message": "Đã xong $SHARE$",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB đã nhớ giọng của bạn và giờ chỉ nghe bạn."
+  },
+  "panel_voice_deleted": {
+    "message": "Đã xoá giọng của bạn. Giờ FSB nghe mọi người."
+  },
+  "panel_voice_failed": {
+    "message": "Chưa được. Hãy thử lại, một mình và trong phòng yên tĩnh hơn."
+  },
+  "panel_voice_not_kept": {
+    "message": "Trình duyệt này không lưu được giọng của bạn. Hãy thử lại."
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB không đọc được giọng đã lưu của bạn. Hãy ghi lại."
+  },
+  "panel_voice_needs_mic": {
+    "message": "FSB cần micrô của bạn để làm việc này. Hãy cho phép trong thẻ mà FSB vừa mở, rồi ghi giọng của bạn."
+  },
+  "panel_voice_mic_lost": {
+    "message": "Micrô đã bị ngắt kết nối. Hãy kết nối lại rồi thử lại."
+  },
+  "panel_voice_broken": {
+    "message": "FSB không khởi động được tính năng phân biệt giọng nói. Hãy thử lại hoặc khởi động lại trình duyệt."
+  },
+  "panel_voice_held": {
+    "message": "Chế độ doanh nghiệp đang bật nên FSB không ghi được giọng của bạn."
+  },
+  "lang_voice_unlocked": {
+    "message": "Không phân biệt được giọng nói"
+  },
+  "lang_voice_everyone": {
+    "message": "Nghe mọi người"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "Với “Chỉ mình tôi”, FSB cần khoá của bạn hoặc tín dụng miễn phí để nghe được bạn. Tính năng nhận dạng giọng nói của trình duyệt không phân biệt được các giọng."
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB không kiểm tra được giọng của bạn nên không nghe ai cả. Hãy ghi lại giọng của bạn."
   },
   "panel_1a5481a21d": {
     "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
@@ -230,12 +349,7 @@
     "message": "Tín dụng miễn phí"
   },
   "panel_trial_terms": {
-    "message": "Tín dụng miễn phí có mức sử dụng giới hạn và hết hạn trong vòng $DAYS$ ngày.",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "Tín dụng miễn phí có mức sử dụng giới hạn. Khi dùng hết, hãy thêm khoá API của riêng bạn để tiếp tục."
   },
   "panel_trial_meter": {
     "message": "Tín dụng miễn phí còn lại"
@@ -243,41 +357,21 @@
   "panel_trial_data": {
     "message": "Khi dùng tín dụng miễn phí, chỉ dẫn của bạn, nội dung trang mà tác vụ cần và bản ghi âm giọng nói của bạn đi qua máy chủ của FSB đến OpenRouter. FSB không lưu lại gì trong số đó, chỉ lưu mức tín dụng đã dùng. Với khoá của riêng bạn, chúng đi thẳng từ trình duyệt của bạn đến nhà cung cấp."
   },
-  "panel_trial_new": {
-    "message": "Còn $LEFT$ và $DAYS$. Thời hạn bắt đầu từ lần đầu bạn sử dụng.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "Còn $LEFT$ và $DAYS$, đến $DATE$.",
+    "message": "Còn $LEFT$.",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "Bạn đã dùng hết tín dụng miễn phí. Hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn để tiếp tục."
   },
-  "panel_trial_expired": {
-    "message": "Tín dụng miễn phí của bạn đã hết hạn. Hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn để tiếp tục."
-  },
   "panel_trial_paused": {
-    "message": "Tín dụng miễn phí tạm dừng đến $DATE$: FSB đã cấp hết mức có thể trong tháng này. Để tiếp tục ngay, hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn.",
+    "message": "Còn $LEFT$. Tín dụng miễn phí đang tạm dừng. Để tiếp tục ngay, hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn.",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +1059,14 @@
   "panel_6e133ee86d": {
     "message": "Mặc định cho trang web mới"
   },
-  "panel_9693a6dbf3": {
-    "message": "Các dịch vụ tài chính và chính phủ luôn bị chặn bất kể cài đặt này. Mặc định khi phát hành là \"Tự động\"; hãy đặt thành \"Tắt\" để khôi phục chế độ chọn tham gia nghiêm ngặt."
+  "panel_a4a0956a58": {
+    "message": "Trên các trang web tài chính và chính phủ mà FSB nhận ra, những lệnh gọi API làm thay đổi dữ liệu cũng cần bạn phê duyệt. Một số ít dịch vụ luôn bị chặn. Mặc định là \"Tự động\"; hãy chọn \"Tắt\" để tự bật từng trang web."
   },
   "panel_01914d2038": {
     "message": "Sự đồng ý theo từng nguồn gốc"
   },
-  "panel_96db3ff001": {
-    "message": "Mọi trang web đều theo giá trị mặc định ở trên trừ khi bạn ghi đè tại đây. Đặt một trang web thành \"Tắt\" để FSB ngừng thao tác trên trang đó."
+  "panel_8c11a35305": {
+    "message": "Mọi trang web đều theo giá trị mặc định ở trên trừ khi bạn ghi đè tại đây. Đặt một trang web thành \"Tắt\" để FSB ngừng gọi API của trang đó. FSB vẫn có thể nhấp và đọc nội dung trên trang đó."
   },
   "panel_48cfb671aa": {
     "message": "Chưa có trang web nào. Mọi trang web mà FSB thao tác đều xuất hiện ở đây để bạn có thể đặt thành \"Tắt\" (chọn không tham gia). Các trang web mới theo giá trị mặc định ở trên."
@@ -2824,7 +2918,7 @@
     "message": "Tên hiển thị trên chrome://extensions theo ngôn ngữ của trình duyệt."
   },
   "lang_auto_hint": {
-    "message": "FSB theo danh sách ngôn ngữ trong Chrome của bạn. Hãy chọn một ngôn ngữ tại đây để ghi đè danh sách đó."
+    "message": "FSB theo danh sách ngôn ngữ trong trình duyệt của bạn. Hãy chọn một ngôn ngữ tại đây để ghi đè danh sách đó."
   },
   "copy_89858f87f6": {
     "message": "Cần đăng nhập"
@@ -5312,11 +5406,8 @@
   "headsup_trial_spent": {
     "message": "Bạn đã dùng hết tín dụng miễn phí. Hãy thêm khoá API của riêng bạn để tiếp tục."
   },
-  "headsup_trial_expired": {
-    "message": "Tín dụng miễn phí của bạn đã hết hạn. Hãy thêm khoá API của riêng bạn để tiếp tục."
-  },
   "headsup_trial_paused": {
-    "message": "Tín dụng miễn phí tạm dừng đến tháng sau. Hãy thêm khoá API của riêng bạn để tiếp tục ngay."
+    "message": "Tín dụng miễn phí đang tạm dừng. Hãy thêm khoá API của riêng bạn để tiếp tục ngay."
   },
   "headsup_trial_day": {
     "message": "Hôm nay mạng này không thể nhận thêm tín dụng miễn phí. Hãy thử lại vào ngày mai, hoặc thêm khoá API của riêng bạn."
@@ -5701,5 +5792,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "Bị tắt do chế độ kiểm soát quyền riêng tư toàn cầu"
+  },
+  "capability_observation_label": {
+    "message": "Theo dõi tình trạng công thức"
+  },
+  "capability_observation_description": {
+    "message": "Chỉ lưu trạng thái đọc trên thiết bị này."
+  },
+  "capability_observation_stale": {
+    "message": "Một công thức có thể đã lỗi thời."
   }
 }

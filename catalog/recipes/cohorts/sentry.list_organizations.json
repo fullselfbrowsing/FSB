@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "sentry.list_organizations",
+  "origin": "https://sentry.io",
+  "endpoint": "/api/0/organizations/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor from a previous response"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "cursor": "{{cursor?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{organizations: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), name: to_string(not_null(name, '')), slug: to_string(not_null(slug, '')), date_created: to_string(not_null(dateCreated, '')), status: to_string(not_null(((status.id == `0` || status.id == `false` || status.id == '' || status.id == `null`) && [(type(status) == 'object' && '[object Object]' || status)] || [status.id]) | [0], ''))}), @)}",
+  "tenantFamily": "sentry.io",
+  "emptyAsMissing": [
+    "cursor"
+  ],
+  "responseShape": "type(@) == 'array'"
+}

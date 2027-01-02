@@ -9,7 +9,7 @@
     "get fast match preview in tinder",
     "preview people who liked you in tinder"
   ],
-  "description": "Get a preview of the people who liked you. Returns blurred preview images. Full profiles require Tinder Gold or Platinum subscription.",
+  "description": "Get a preview of some of the people who liked you, with blurred preview images. The list can be incomplete and count covers only the returned entries, so use get_fast_match_count for the number of likes. Full profiles require a Tinder Gold or Platinum subscription.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

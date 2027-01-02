@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "gitlab.get_user_profile",
+  "origin": "https://gitlab.com",
+  "endpoint": "/api/v4/user",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "emptyAsMissing": [
+    "username"
+  ],
+  "request": {
+    "gitlabUserProfile": true,
+    "query": {
+      "username": "{{username?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "responseShape": "type(@) == 'array' || (type(@) == 'object' && type(message) != 'string' && type(error) != 'string')"
+}

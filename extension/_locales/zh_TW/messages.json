@@ -207,18 +207,137 @@
     "message": "自動模式會用你的 OpenRouter 金鑰呼叫 Whisper large v3 turbo，或用你的 OpenAI 金鑰呼叫 OpenAI 的語音模型。沒有金鑰時，在贈送額度有效期間使用贈送額度；之後再使用瀏覽器內建的語音辨識。"
   },
   "panel_voice_trial_active": {
-    "message": "麥克風目前使用你的贈送額度：還剩 $LEFT$，有效期至 $DATE$。",
+    "message": "麥克風目前使用你的贈送額度：還剩 $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "date": {
-        "content": "$2"
       }
     }
   },
-  "panel_voice_trial_new": {
-    "message": "麥克風目前使用你的贈送額度。有效期從你第一次使用時開始。"
+  "panel_listen_to": {
+    "message": "聆聽對象"
+  },
+  "panel_listen_everyone": {
+    "message": "所有人"
+  },
+  "panel_listen_starter": {
+    "message": "先開口的人"
+  },
+  "panel_listen_me": {
+    "message": "僅限我"
+  },
+  "panel_listen_starter_note": {
+    "message": "FSB 會記住先開口的人的聲音，僅存於此電腦，語音關閉即清除。記住之後，能分辨時會忽略其他人的聲音。使用瀏覽器語音辨識時，無法區分不同人的聲音。任何人仍可用一個簡短的詞停止任務。"
+  },
+  "panel_listen_me_note": {
+    "message": "FSB 只聆聽你儲存的聲音。它會忽略其他人，偶爾也會漏掉你，再說一次即可。它只是過濾，不是鎖：偶爾會有其他人的聲音通過，播放你的錄音也可能通過，使用此電腦的任何人也都可以在這裡將它關閉。任何人仍可用一個簡短的詞停止任務。"
+  },
+  "panel_listen_me_no_model": {
+    "message": "此版本的 FSB 無法區分不同人的聲音，因此不會聆聽任何人。要使用語音，請選擇「所有人」。"
+  },
+  "panel_your_voice": {
+    "message": "你的聲音"
+  },
+  "panel_voice_saved": {
+    "message": "已儲存"
+  },
+  "panel_voice_not_saved": {
+    "message": "未儲存"
+  },
+  "panel_voice_what": {
+    "message": "朗讀幾句話，讓 FSB 記住你的聲音。它只儲存能區分你與他人聲音的特徵，加密存放在此電腦上，絕不儲存錄音。你朗讀的內容不會被傳送，也不會被執行。"
+  },
+  "panel_voice_how": {
+    "message": "請獨自在安靜的房間裡，像平時一樣坐在電腦前。"
+  },
+  "panel_voice_record": {
+    "message": "錄製我的聲音"
+  },
+  "panel_voice_record_again": {
+    "message": "重新錄製"
+  },
+  "panel_voice_delete": {
+    "message": "刪除我的聲音"
+  },
+  "panel_voice_starting": {
+    "message": "正在開啟麥克風…"
+  },
+  "panel_voice_read": {
+    "message": "請朗讀以下內容"
+  },
+  "panel_voice_say_1": {
+    "message": "打開時鐘，設一個二十分鐘的計時器。"
+  },
+  "panel_voice_say_2": {
+    "message": "幫我找一間車站附近安靜的咖啡廳，星期四晚上去。"
+  },
+  "panel_voice_say_3": {
+    "message": "唸給我聽哥哥傳來的最後一則訊息。"
+  },
+  "panel_voice_say_4": {
+    "message": "現在開車去機場要多久？"
+  },
+  "panel_voice_say_5": {
+    "message": "播放下一首歌，把音量調低一點。"
+  },
+  "panel_voice_say_6": {
+    "message": "寫一則簡短的備忘：買牛奶、麵包和七顆柳橙。"
+  },
+  "panel_voice_say_7": {
+    "message": "明天早上的天氣如何？"
+  },
+  "panel_voice_say_8": {
+    "message": "回到第一頁，找一個更便宜的。"
+  },
+  "panel_voice_read_more": {
+    "message": "用平時的語速說話。如果唸完後進度列還沒滿，請從頭再唸一次。"
+  },
+  "panel_voice_learned": {
+    "message": "已完成 $SHARE$",
+    "placeholders": {
+      "share": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_voice_done": {
+    "message": "FSB 已記住你的聲音，現在只聆聽你。"
+  },
+  "panel_voice_deleted": {
+    "message": "你的聲音已刪除。FSB 現在聆聽所有人。"
+  },
+  "panel_voice_failed": {
+    "message": "沒有成功。請獨自在更安靜的房間裡再試一次。"
+  },
+  "panel_voice_not_kept": {
+    "message": "此瀏覽器無法儲存你的聲音。請再試一次。"
+  },
+  "panel_voice_unreadable": {
+    "message": "FSB 無法讀取你儲存的聲音。請重新錄製。"
+  },
+  "panel_voice_needs_mic": {
+    "message": "FSB 需要使用你的麥克風。請在 FSB 開啟的分頁中允許，然後錄製你的聲音。"
+  },
+  "panel_voice_mic_lost": {
+    "message": "麥克風已中斷連線。請重新連接，然後重試。"
+  },
+  "panel_voice_broken": {
+    "message": "FSB 未能啟動區分聲音的功能。請重試，或重新啟動瀏覽器。"
+  },
+  "panel_voice_held": {
+    "message": "企業模式已開啟，因此 FSB 無法錄製你的聲音。"
+  },
+  "lang_voice_unlocked": {
+    "message": "無法區分不同人的聲音"
+  },
+  "lang_voice_everyone": {
+    "message": "聆聽所有人"
+  },
+  "lang_voice_no_engine_me": {
+    "message": "選擇「僅限我」時，FSB 需要你自己的金鑰或贈送額度才能聽到你。瀏覽器語音辨識無法區分不同人的聲音。"
+  },
+  "lang_voice_no_voice": {
+    "message": "FSB 無法核對你的聲音，因此不會聆聽任何人。請錄製你的聲音。"
   },
   "panel_1a5481a21d": {
     "message": "你自己的金鑰（OpenRouter 或 OpenAI）"
@@ -230,12 +349,7 @@
     "message": "贈送額度"
   },
   "panel_trial_terms": {
-    "message": "贈送額度用量有限，並會在 $DAYS$ 天內到期。",
-    "placeholders": {
-      "days": {
-        "content": "$1"
-      }
-    }
+    "message": "贈送額度用量有限。用完後，請新增你自己的 API 金鑰以繼續使用。"
   },
   "panel_trial_meter": {
     "message": "剩餘贈送額度"
@@ -243,41 +357,21 @@
   "panel_trial_data": {
     "message": "使用贈送額度時，你的指令、任務所需的頁面內容以及你的語音錄音會經由 FSB 的伺服器傳送到 OpenRouter。FSB 不保留其中任何內容，只記錄額度已用掉多少。使用你自己的金鑰時，它們會從瀏覽器直接傳送給提供者。"
   },
-  "panel_trial_new": {
-    "message": "額度還剩 $LEFT$，時間還剩 $DAYS$。有效期從你第一次使用時開始。",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_trial_active": {
-    "message": "額度還剩 $LEFT$，時間還剩 $DAYS$，有效期至 $DATE$。",
+    "message": "還剩 $LEFT$。",
     "placeholders": {
       "left": {
         "content": "$1"
-      },
-      "days": {
-        "content": "$2"
-      },
-      "date": {
-        "content": "$3"
       }
     }
   },
   "panel_trial_spent": {
     "message": "你的贈送額度已用完。請在上方選擇其他提供者並新增你自己的 API 金鑰以繼續使用。"
   },
-  "panel_trial_expired": {
-    "message": "你的贈送額度已到期。請在上方選擇其他提供者並新增你自己的 API 金鑰以繼續使用。"
-  },
   "panel_trial_paused": {
-    "message": "贈送額度已暫停至 $DATE$：FSB 本月可提供的額度已全部發放。若要現在繼續，請在上方選擇其他提供者並新增你自己的 API 金鑰。",
+    "message": "還剩 $LEFT$。贈送額度暫停使用中。若要現在繼續，請在上方選擇其他提供者並新增你自己的 API 金鑰。",
     "placeholders": {
-      "date": {
+      "left": {
         "content": "$1"
       }
     }
@@ -965,14 +1059,14 @@
   "panel_6e133ee86d": {
     "message": "新網站的預設值"
   },
-  "panel_9693a6dbf3": {
-    "message": "金融和政府服務始終被封鎖，與此設定無關。出廠為自動；設為關閉可恢復嚴格的逐項啟用。"
+  "panel_a4a0956a58": {
+    "message": "在 FSB 辨識出的金融和政府網站上，會變更內容的 API 呼叫還需要你核准。少數服務始終被封鎖。預設為自動；選擇關閉後，由你逐個啟用網站。"
   },
   "panel_01914d2038": {
     "message": "按來源同意"
   },
-  "panel_96db3ff001": {
-    "message": "除非你在這裡覆寫，否則每個網站都遵循上面的預設值。把網站設為關閉後，FSB 不再在該網站上操作。"
+  "panel_8c11a35305": {
+    "message": "除非你在這裡覆寫，否則每個網站都遵循上面的預設值。把網站設為關閉後，FSB 不再呼叫該網站的 API，但仍可點擊和讀取其頁面。"
   },
   "panel_48cfb671aa": {
     "message": "還沒有網站。FSB 操作過的每個網站都會出現在這裡，你可以設為關閉。新網站遵循上面的預設值。"
@@ -2824,7 +2918,7 @@
     "message": "chrome://extensions 上的名稱跟隨瀏覽器語言。"
   },
   "lang_auto_hint": {
-    "message": "FSB 跟隨你的 Chrome 語言清單。在這裡選擇語言即可覆寫它。"
+    "message": "FSB 跟隨你的瀏覽器語言清單。在這裡選擇語言即可覆寫它。"
   },
   "copy_89858f87f6": {
     "message": "需要登入"
@@ -5312,11 +5406,8 @@
   "headsup_trial_spent": {
     "message": "你的贈送額度已用完。請新增你自己的 API 金鑰以繼續使用。"
   },
-  "headsup_trial_expired": {
-    "message": "你的贈送額度已到期。請新增你自己的 API 金鑰以繼續使用。"
-  },
   "headsup_trial_paused": {
-    "message": "贈送額度已暫停至下個月。若要現在繼續，請新增你自己的 API 金鑰。"
+    "message": "贈送額度暫停使用中。若要現在繼續，請新增你自己的 API 金鑰。"
   },
   "headsup_trial_day": {
     "message": "此網路今天無法再啟用新的贈送額度。請明天再試，或新增你自己的 API 金鑰。"
@@ -5701,5 +5792,14 @@
   },
   "failure_diagnostics_gpc": {
     "message": "已由全域隱私控制停用"
+  },
+  "capability_observation_label": {
+    "message": "監測配方狀態"
+  },
+  "capability_observation_description": {
+    "message": "只將讀取狀態儲存在這部裝置上。"
+  },
+  "capability_observation_stale": {
+    "message": "某個配方可能已過時。"
   }
 }

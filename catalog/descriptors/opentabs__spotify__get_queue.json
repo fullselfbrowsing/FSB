@@ -9,7 +9,7 @@
     "get queue in spotify",
     "get the current playback queue in spotify"
   ],
-  "description": "Get the current playback queue including the currently playing track and upcoming tracks. Returns the user's queue as managed by Spotify.",
+  "description": "Get the current playback queue, including the current track and upcoming tracks. Returns only the upcoming tracks that the open web player has loaded, which can be fewer than remain in the album or playlist. active is false when no device is active and the queue is from the last session.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -368,6 +368,9 @@
   }
 
   function _deriveSideEffectClass(entry, method) {
+    if (method === 'POST' && entry && entry.postRead === true && _isBundledPostRead(entry.recipe)) {
+      return 'read';
+    }
     var declared = '';
     if (entry) {
       if (typeof entry.sideEffectClass === 'string' && entry.sideEffectClass) {
@@ -382,6 +385,13 @@
     // descriptor under-declared it 'read'.
     if (method && MUTATING_METHODS[method]) { return 'mutating'; }
     return declared || 'read';
+  }
+
+  function _isBundledPostRead(recipe) {
+    var catalog = _catalog();
+    var recipes = global.FsbRecipeIndex && global.FsbRecipeIndex.recipes;
+    return !!catalog && typeof catalog.isReviewedPostRead === 'function'
+      && Array.isArray(recipes) && recipes.includes(recipe) && catalog.isReviewedPostRead(recipe);
   }
 
   function _isMutatingSideEffect(sideEffectClass) {
@@ -443,7 +453,7 @@
     var entry = p.entry;
     var method = (typeof p.method === 'string' && p.method) ? p.method.toUpperCase() : _deriveMethod(entry);
     var sideEffectClass = _deriveSideEffectClass(entry, method);
-    var mutating = _isMutatingSideEffect(sideEffectClass) || !!MUTATING_METHODS[method];
+    var mutating = _isMutatingSideEffect(sideEffectClass);
 
     var denylist = _denylist();
     if (denylist) {
@@ -604,13 +614,18 @@
     return _ownGate;
   }
 
-  // ---- The lifted T1b/T0 body (mcp-tool-dispatcher.js:2202-2220, verbatim) -------
-  //
-  // getRecipeBySlug (or the entry's authored recipe) -> interpretRecipe -> the
-  // MAIN-world primitive executeBoundSpec. Direct refs swapped for typeof-guarded
-  // globals (D-03). On a structured hit the normalized result is stamped with the
-  // tier label ('T0' or 'T1b'); a typed RECIPE_* interpret/pin failure is returned
-  // VERBATIM (no stamp) so the dual-field shape passes through unchanged.
+  // Only the classified status and retry delay leave the transport with an error.
+  function _reportFailure(slug, verdict, tier, ctx, canQuarantine) {
+    var details = { slug: slug, reason: verdict.reason };
+    if (verdict.status !== undefined) { details.status = verdict.status; }
+    if (verdict.retryAfterMs !== undefined) { details.retryAfterMs = verdict.retryAfterMs; }
+    if (verdict.broken && canQuarantine) {
+      _quarantineAndRelearn(slug, tier, ctx && ctx.origin, ctx && ctx.tabId);
+      details.fellBackToDom = true;
+    }
+    return _err(verdict.code, details);
+  }
+
   async function _runDeclarativeTier(slug, args, ctx, tierLabel, entryRecipe, interpretOpts) {
     var search = _search();
     var interp = _interp();
@@ -628,27 +643,20 @@
     if (!recipe) {
       return _err('RECIPE_NOT_FOUND', { slug: slug });
     }
+    var reviewedPostRead = recipe.schemaVersion === 3 && recipe.method === 'POST';
+    if (reviewedPostRead && (!_isBundledPostRead(recipe) || recipe.id !== slug || recipe.origin !== (ctx && ctx.origin))) {
+      return _err('RECIPE_CONSENT_REQUIRED', { slug: slug, reason: 'unreviewed-post-read' });
+    }
 
-    // Validate + bind (the interpreter re-asserts the recipe-self-consistency pin
-    // and returns a typed RECIPE_* on any failure). A typed { success:false, ... }
-    // is returned VERBATIM so its dual-field shape survives the /^RECIPE_.+$/
-    // passthrough. A FALSY/non-object interpret result, however, must NOT be
-    // propagated as-is: dispatchMcpMessageRoute computes success as
-    // !(response && typeof response === 'object' && response.success === false)
-    // (mcp-tool-dispatcher.js), so an undefined/null result would be read as a
-    // SPURIOUS empty success (LOW-01). Fail closed with a typed RECIPE_NOT_FOUND
-    // instead. The Phase-26 interpreter always returns a typed object today, so this
-    // is a latent guardrail -- the router already branched on `!interpreted`, so it
-    // must fail closed there rather than return the falsy value.
-    // interpretRecipe is async as of Phase 30 (the signature-verify hook is
-    // async). The Phase-29 head (T0/T1b) passes NO interpretOpts -- entryRecipe is
-    // the unwrapped recipe core and interpretOpts is undefined -- so it stays on
-    // the exempt no-meta default path (no verify call), BYTE-IDENTICAL to before;
-    // awaiting an async result is the only change there. The Phase-31 T2 learned
-    // path threads interpretOpts = { trustedProvenance: 'local' } (the LOADER's
-    // vouch, HI-01): the interpreter short-circuits to the synchronous bind for a
-    // 'local' provenance exactly as it does for 'bundled', so the learned recipe
-    // replays through the SAME validate-bind path without a self-declared trust.
+    // Search can also index learned recipes. Only a reference from the shipped
+    // catalog may acquire bundled trust when binding a version 3 recipe.
+    var bundledRecipes = global.FsbRecipeIndex && global.FsbRecipeIndex.recipes;
+    if (recipe.schemaVersion === 3 && (tierLabel === 'T0' || tierLabel === 'T1b') &&
+        Array.isArray(bundledRecipes) && bundledRecipes.includes(recipe)) {
+      interpretOpts = Object.assign({ trustedProvenance: 'bundled' }, interpretOpts, {
+        tabOrigin: ctx && ctx.origin
+      });
+    }
     var interpreted = await interp.interpretRecipe(recipe, args || {}, interpretOpts);
     if (!interpreted) {
       return _err('RECIPE_NOT_FOUND', { slug: slug, reason: 'interpret-returned-empty' });
@@ -657,61 +665,55 @@
       return interpreted;   // already a typed RECIPE_* dual-field object
     }
 
+    var detector = _rotDetector();
+    if (interpreted.sessionLookup) {
+      if (typeof primitive.resolveRecipeContext !== 'function') {
+        return _err('RECIPE_DOM_FALLBACK_PENDING', { slug: slug, reason: 'session-context-unavailable', fellBackToDom: true });
+      }
+      var context = await primitive.resolveRecipeContext(interpreted.sessionLookup, ctx && ctx.tabId);
+      if (context.success !== true) {
+        var failure = detector && typeof detector.classifyTransportFailure === 'function' && detector.classifyTransportFailure(context);
+        if (failure) { return _reportFailure(slug, failure, tierLabel, ctx, false); }
+        return _err(context.code || 'RECIPE_NETWORK_ERROR', { slug: slug, reason: context.reason, fellBackToDom: context.fellBackToDom });
+      }
+      interpreted = await interp.interpretRecipe(recipe, args || {}, Object.assign({}, interpretOpts, { sessionContextId: context.id }));
+      if (interpreted.success !== true) { return interpreted; }
+    }
+
     // The credentialed execution primitive re-asserts the ACTIVE-TAB origin-pin
     // BEFORE any side effect (the second pin point). The router passes the resolved
     // tabId through unchanged -- it never re-targets.
-    var out = await primitive.executeBoundSpec(interpreted.spec, ctx && ctx.tabId);
-
-    // ---- HEAL-01/HEAL-04 post-fetch rot classify hook (D-01/D-16) ------------
-    // Classify the executeBoundSpec result BEFORE the success-stamp. The detector
-    // distinguishes a real rot (4xx/5xx, fetch-failed, expectedShape-mismatch) from
-    // a legitimate no-results (returned VERBATIM, never masked -- HEAL-04) and from
-    // a logged-out / typed-security passthrough (surfaced, NOT healed -- Pitfall 3).
-    // Only a broken:true verdict quarantines + emits the dual-field
-    // RECIPE_DOM_FALLBACK_PENDING carrying the underlying code so both front doors
-    // surface it. A non-broken verdict falls through to the existing stamp+return
-    // UNCHANGED. A MISSING detector (the Phase-29 head) skips the hook entirely, so
-    // the success path below is byte-identical to before.
-    var detector = _rotDetector();
+    var out;
+    if (interpreted.pageRead) {
+      if (typeof primitive.executeBoundPageRead !== 'function') {
+        return _err('RECIPE_DOM_FALLBACK_PENDING', { slug: slug, reason: 'page-read-primitive-unavailable', fellBackToDom: true });
+      }
+      out = await primitive.executeBoundPageRead(interpreted.pageRead, ctx && ctx.tabId);
+    } else {
+      var observer = global.FsbCapabilityObservation;
+      out = observer
+        ? await observer.run(recipe, ctx && ctx.origin, interpreted.spec, function (spec) {
+          return primitive.executeBoundSpec(spec, ctx && ctx.tabId);
+        })
+        : await primitive.executeBoundSpec(interpreted.spec, ctx && ctx.tabId);
+    }
     if (detector && typeof detector.classifyRecipeBroken === 'function') {
       var verdict = detector.classifyRecipeBroken(out, recipe);
-      if (verdict && verdict.broken === true) {
-        // Best-effort demotion + opportunistic consent-gated re-learn (fire-and-forget).
-        _quarantineAndRelearn(slug, tierLabel, ctx && ctx.origin, ctx && ctx.tabId);
-        // Emit the typed "fall back to DOM" reason carrying the underlying code (e.g.
-        // RECIPE_EXPIRED / RECIPE_HTTP_4XX) in `reason`, plus the fellBackToDom marker
-        // (D-04) the autopilot door surfaces verbatim. The completion is model-driven
-        // (the model selects the DOM tools next iteration) -- the router NEVER runs a
-        // parallel stack (INV-02) and NEVER calls executeTool.
-        return _err('RECIPE_DOM_FALLBACK_PENDING', {
-          slug: slug,
-          reason: verdict.code,
-          recipeBrokenReason: verdict.reason,
-          fellBackToDom: true
-        });
-      }
+      if (verdict && verdict.code) { return _reportFailure(slug, verdict, tierLabel, ctx, true); }
+    }
+    // After the verdict: the body of an HTTP error misses the projection as well, and its status says more.
+    if (reviewedPostRead && out && out.projectionMiss) {
+      return _err('RECIPE_RESPONSE_SHAPE_INVALID', { slug: slug });
     }
 
     if (out && out.success === true) {
-      // Stamp the tier on the normalized hit shape. A legitimate no-results (200 +
-      // valid shape + empty set) and a logged-out (redirected:true) both reach HERE
-      // (the detector classified them NOT broken) and return their REAL/typed result.
+      // Transport headers serve the handlers and interpreter, not tool callers.
+      delete out.headers;
       out.tier = tierLabel;
-      return out;
     }
-    // A typed primitive failure (e.g. RECIPE_ORIGIN_MISMATCH) -> verbatim dual-field.
     return out;
   }
 
-  // ---- The T1a bundled-head body -------------------------------------------
-  //
-  // Dispatch to the registered handler's handle(args, ctx). The handler builds its
-  // own bound spec(s) and MUST call ctx.executeBoundSpec for the actual credentialed
-  // request -- so the active-tab origin-pin holds on the head path too (D-12). The
-  // router supplies the execution + interpret primitives in ctx; it never injects
-  // into a page itself. On a structured hit the result is stamped tier:'T1a'; a
-  // typed handler failure (incl. the pin's RECIPE_ORIGIN_MISMATCH) is returned
-  // verbatim.
   async function _runHandlerTier(slug, args, ctx, entry) {
     var handler = entry && entry.handler;
     if (!handler || typeof handler.handle !== 'function') {
@@ -721,60 +723,57 @@
     if (paramError) { return paramError; }
     var primitive = _fetchPrimitive();
     var interp = _interp();
+    var detector = _rotDetector();
+    var observedFailure = null;
+    var latestCall = 0;
+
+    // Some handlers replace the transport result with a generic fallback.
+    // Keep the classification of the latest request, never its headers or body.
+    function observe(method) {
+      if (!primitive || typeof primitive[method] !== 'function') { return undefined; }
+      if (!detector || typeof detector.classifyTransportFailure !== 'function') { return primitive[method]; }
+      return async function (spec, tabId) {
+        var call = ++latestCall;
+        observedFailure = null;
+        var result = await primitive[method](spec, tabId);
+        if (call === latestCall) { observedFailure = detector.classifyTransportFailure(result); }
+        return result;
+      };
+    }
+
     var handlerCtx = {
       origin: ctx && ctx.origin,
       tabId: ctx && ctx.tabId,
       url: ctx && ctx.url,
-      executeBoundSpec: primitive ? primitive.executeBoundSpec : undefined,
-      executeBoundPageRead: primitive ? primitive.executeBoundPageRead : undefined,
+      executeBoundSpec: observe('executeBoundSpec'),
+      executeBoundPageRead: observe('executeBoundPageRead'),
       interpretRecipe: interp ? interp.interpretRecipe : undefined,
       googleSheets: _googleSheetsContext(ctx)
     };
     var out = await handler.handle(args || {}, handlerCtx);
 
-    // ---- HEAL-01/HEAL-04 post-fetch rot classify hook on the T1a head path ----
-    // The same classify hook as the declarative tier, but with a WEAKER rot signal by
-    // design (WR-02). A T1a entry is an IMPERATIVE bundled head handler
-    // (catalog/handlers/*.js: github.issues.* / slack.* / notion.*) that builds its
-    // own bound spec(s) internally -- it carries NO declarative recipe and therefore
-    // NO expectedShape: catalog.resolve() returns { tier, handler, origin, descriptor }
-    // for a T1a (capability-catalog.js:336-344) and registerHandler never stores a
-    // recipe, so `entry.recipe` is ALWAYS null here. (The github.notifications /
-    // reddit.inbox recipes are the DISTINCT T1b slugs, not these.) Consequently the
-    // expectedShape row of classifyRecipeBroken is intentionally NOT exercised on the
-    // head path; head-tier rot is detected ONLY via the status / redirect /
-    // fetch-failed rows (a 4xx/5xx, a 302->login, or a fetch/executeScript failure). A
-    // T1a endpoint that rots to a 200-with-wrong-shape body is NOT caught here -- it
-    // surfaces on the next break -- which is the safe direction (under-detect, never
-    // mis-heal). A T1a is a BUNDLED slug, so a broken verdict quarantines via the
-    // catalog (session-only). API-backed handlers opt out with
-    // `rotClassifiable: false` because their operational failures do not describe a
-    // page recipe. The remaining handlers' typed RECIPE_* security errors (e.g. the
-    // pin's RECIPE_ORIGIN_MISMATCH) classify as NOT broken (typed-passthrough) and
-    // are returned verbatim below -- never healed (Pitfall 3).
-    var detectorH = _rotDetector();
-    var rotClassifiable = handler.rotClassifiable !== false;
-    if (rotClassifiable && detectorH && typeof detectorH.classifyRecipeBroken === 'function') {
-      // Always null for a T1a entry (see the contract note above); passed for shape
-      // parity with the declarative tier's classify call, not because a recipe exists.
-      var recipeH = (entry && entry.recipe) ? entry.recipe : null;
-      var verdictH = detectorH.classifyRecipeBroken(out, recipeH);
-      if (verdictH && verdictH.broken === true) {
-        _quarantineAndRelearn(slug, 'T1a', ctx && ctx.origin, ctx && ctx.tabId);
-        return _err('RECIPE_DOM_FALLBACK_PENDING', {
-          slug: slug,
-          reason: verdictH.code,
-          recipeBrokenReason: verdictH.reason,
-          fellBackToDom: true
-        });
-      }
+    if (!out || typeof out !== 'object') {
+      return _err('RECIPE_DOM_FALLBACK_PENDING', { slug: slug, reason: 'handler-no-result' });
     }
-
-    if (out && out.success === true) {
+    var classify = detector && detector.classifyTransportFailure;
+    if (out.success === true) {
+      // A passthrough handler can return the primitive's completed HTTP error.
+      // A handler's own recovered result has no such transport failure attached.
+      var directFailure = typeof classify === 'function' ? classify(out) : null;
+      if (directFailure) { return _reportFailure(slug, directFailure, 'T1a', ctx, handler.rotClassifiable !== false); }
+      delete out.headers;
       out.tier = 'T1a';
       return out;
     }
-    // Handler's own typed error (e.g. the pin's RECIPE_ORIGIN_MISMATCH) -> verbatim.
+
+    var code = out.code || out.errorCode;
+    if ((!code || code === 'RECIPE_DOM_FALLBACK_PENDING') && typeof classify === 'function') {
+      var verdict = classify(out) || observedFailure;
+      if (verdict) { return _reportFailure(slug, verdict, 'T1a', ctx, handler.rotClassifiable !== false); }
+    }
+    if (!code && out.success === false && handler.rotClassifiable !== false) {
+      return _err('RECIPE_NETWORK_ERROR', { slug: slug, reason: 'handler-failed' });
+    }
     return out;
   }
 
@@ -794,6 +793,18 @@
     // gate is the SINGLE chokepoint both front doors share (D-01/INV-02) and must
     // run on every invoke, even one that will ultimately miss the catalog.
     var entry = (catalog && typeof catalog.resolve === 'function') ? catalog.resolve(slug, c.origin) : null;
+    var reviewedEmptyArgs = entry?.recipe?.request?.linearGraphql || entry?.recipe?.responseDecoder === 'yelp-read';
+    if (entry && entry.legacyHandler && !reviewedEmptyArgs && Object.entries(args || {}).some(function(pair) {
+      if (pair[1] !== '' || entry.recipe?.emptyAsMissing?.includes(pair[0])) { return false; }
+      if (entry.recipe?.dashboardRead !== 'calendly') { return true; }
+      var request = entry.recipe.request;
+      return !request?.omitEmptyQuery?.some(function (name) {
+        return request.query?.[name] === '{{' + pair[0] + '}}';
+      });
+    })) {
+      // Preserve the legacy omission for parameters the recipe doesn't normalize.
+      entry = entry.legacyHandler;
+    }
     var method = _deriveMethod(entry);
 
     // ---- CONSENT GATE (D-01..D-04, D-14, D-15) -- the one chokepoint ---------

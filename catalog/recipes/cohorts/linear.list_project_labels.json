@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_project_labels",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListProjectLabels",
+        "query": "query ListProjectLabels($id: String!) { project(id: $id) { labels { nodes { id name color description isGroup parent { name } } } } }"
+      }
+    ]
+  }
+}

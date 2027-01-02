@@ -6,7 +6,7 @@
     "search restaurants on opentable in opentable",
     "search opentable for restaurants with availability in a location for a date, time, and party size in opentable"
   ],
-  "description": "Search OpenTable for restaurants with availability in a location for a date, time, and party size. Returns matching restaurants with open time slots.",
+  "description": "Search OpenTable for restaurants in a location, with open time slots near a date, time, and party size. Returns the first page of results (up to 50; truncated is true when there are more), including restaurants without a free table, and checks times only for the first 20: slots is null when the times are unknown and empty when none is open. Without a date, time, or party size, OpenTable's defaults are used and shown in availability.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {
@@ -39,10 +39,8 @@
   },
   "backing": "dom",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/opentable/src/tools/search-restaurants.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/opentable.js",
     "signals": {
       "transportHelper": "api",
       "httpMethod": "GET",

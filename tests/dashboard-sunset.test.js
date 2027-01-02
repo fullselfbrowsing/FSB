@@ -46,6 +46,7 @@ const http = require('http');
 const net = require('net');
 const os = require('os');
 const { spawn } = require('child_process');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -112,7 +113,7 @@ for (const rel of [
 
 // ---- Section 2: extension -- the service worker no longer carries the relay ----
 
-const bgSource = read('extension/background.js');
+const bgSource = readWorkerSource();
 const CLEANUP_START_MARKER = 'const RETIRED_DASHBOARD_STORAGE_KEYS';
 const CLEANUP_FUNCTION = 'async function clearRetiredDashboardData() {';
 
@@ -403,7 +404,7 @@ const optionsSource = read('extension/ui/options.js');
   const options = read('extension/ui/options.js');
   check(!options.includes('revealRetiredAgentsNote') && !options.includes('retired-agents'),
     'options.js has no scroll helper for the removed note');
-  const catalogs = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
+  const catalogs = ['en', 'es', 'de', 'fr', 'nb', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
   const noteKeys = ['panel_75d0625c55', 'panel_d17d0cfd98', 'panel_5a694f4532', 'panel_6e34781c2f',
     'panel_e76c360683', 'panel_1a58d9154d', 'panel_582ba53e9e'];
   const stale = [];
@@ -588,7 +589,7 @@ function listFiles(rel, extensions) {
   ];
   const catalogs = fs.readdirSync(path.join(ROOT, ANGULAR_SRC, 'locale'))
     .filter((name) => /^messages(\.[A-Za-z-]+)?\.xlf$/.test(name));
-  check(catalogs.length === 14, 'the showcase has its source catalog and 13 locale catalogs');
+  check(catalogs.length === 15, 'the showcase has its source catalog and 14 locale catalogs');
   for (const name of catalogs) {
     const xlf = read(ANGULAR_SRC + '/locale/' + name);
     const leftovers = removedIds.filter((id) => xlf.includes('trans-unit id="' + id + '"'));

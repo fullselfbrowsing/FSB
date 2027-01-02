@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_downtime",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v2/downtime/{{downtime_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "downtime_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Downtime ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "downtime_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+}

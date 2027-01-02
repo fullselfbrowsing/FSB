@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "airbnb.search_suggestions",
+  "origin": "https://www.airbnb.com",
+  "endpoint": "/api/v3/AutoSuggestionsQuery/840ae28ff24af2a4729bd74fb5b98eadcd3412e3a28fea5c9ae18e5a216e6aca",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search text to get suggestions for"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "request": {},
+  "responseDecoder": "airbnb-persisted"
+}

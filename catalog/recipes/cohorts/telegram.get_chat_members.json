@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.get_chat_members",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "peer_id": {
+        "type": "number"
+      },
+      "is_channel": {
+        "type": "boolean"
+      },
+      "query": {
+        "type": "string"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "peer_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "get_chat_members"
+  }
+}

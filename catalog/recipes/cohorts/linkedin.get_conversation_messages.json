@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "linkedin.get_conversation_messages",
+  "origin": "https://www.linkedin.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "conversation_urn": {
+        "type": "string",
+        "minLength": 1,
+        "description": "LinkedIn conversation URN"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "conversation_urn"
+    ]
+  },
+  "pageRead": {
+    "namespace": "linkedin",
+    "action": "get_conversation_messages"
+  }
+}

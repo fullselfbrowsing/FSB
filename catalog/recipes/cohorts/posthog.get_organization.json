@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "posthog.get_organization",
+  "origin": "https://us.posthog.com",
+  "endpoint": "/api/organizations/{{context_id}}/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "sessionContext": "posthog-account-organization",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+}

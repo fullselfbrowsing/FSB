@@ -8,7 +8,6 @@ const { pathToFileURL } = require('node:url');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const HANDLER_PATH = path.join(REPO_ROOT, 'catalog', 'handlers', 'clickup.js');
 const EXT_HANDLER_PATH = path.join(REPO_ROOT, 'extension', 'catalog', 'handlers', 'clickup.js');
-const FETCH_PATH = path.join(REPO_ROOT, 'extension', 'utils', 'capability-fetch.js');
 const REPORT_PATH = path.join(REPO_ROOT, 'scripts', 'report-t1-readiness.mjs');
 const CONTRACT_PATH = path.join(REPO_ROOT, 'scripts', 'lib', 't1-port-contract.mjs');
 const CATALOG_PATH = path.join(REPO_ROOT, 'extension', 'catalog', 'recipe-index.generated.js');
@@ -49,44 +48,6 @@ function bySlug(rows, slug) {
   return rows.find((row) => row && row.slug === slug) || null;
 }
 
-function installClickUpPage(fetchImpl, apiBase) {
-  const storage = {
-    cuHandshake: JSON.stringify({
-      'team-1': {
-        workspaceId: 'team-1',
-        shardId: 'shard-1',
-        appEnvironment: {
-          apiUrlBase: apiBase || 'https://api.clickup.com/api',
-          websocketUrl: 'wss://app.clickup.com/ws',
-        },
-      },
-    }),
-  };
-  const prior = {
-    location: globalThis.location,
-    localStorage: globalThis.localStorage,
-    fetch: globalThis.fetch,
-    jwt: globalThis.__cu_captured_jwt,
-    team: globalThis.__cu_captured_team_id,
-  };
-  globalThis.location = { origin: 'https://app.clickup.com' };
-  globalThis.__cu_captured_jwt = 'clickup-jwt-TEST-SYNTHETIC';
-  globalThis.__cu_captured_team_id = 'team-1';
-  globalThis.localStorage = {
-    getItem(key) {
-      return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null;
-    },
-  };
-  globalThis.fetch = fetchImpl;
-  return function restore() {
-    if (prior.location === undefined) delete globalThis.location; else globalThis.location = prior.location;
-    if (prior.localStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prior.localStorage;
-    if (prior.fetch === undefined) delete globalThis.fetch; else globalThis.fetch = prior.fetch;
-    if (prior.jwt === undefined) delete globalThis.__cu_captured_jwt; else globalThis.__cu_captured_jwt = prior.jwt;
-    if (prior.team === undefined) delete globalThis.__cu_captured_team_id; else globalThis.__cu_captured_team_id = prior.team;
-  };
-}
-
 async function testHandler() {
   check(fs.existsSync(HANDLER_PATH), 'catalog/handlers/clickup.js exists');
   check(fs.existsSync(EXT_HANDLER_PATH), 'extension/catalog/handlers/clickup.js exists');
@@ -111,86 +72,20 @@ async function testHandler() {
     'all ClickUp descriptors expose T1a read handlers pinned to app.clickup.com');
 
   const calls = [];
-  const out = await handlers['clickup.get_spaces'].handle({ workspace_id: 'team-1', include_archived: true }, {
+  const answer = { success: true, status: 200, data: {} };
+  const outcomes = await Promise.all(READ_SLUGS.map(slug => handlers[slug].handle({}, {
     tabId: 72,
-    async executeBoundPageRead(request, tabId) {
-      calls.push({ request, tabId });
-      return { success: true, status: 200, data: { spaces: [] } };
-    },
-  });
-  check(out && out.success === true
-      && calls.length === 1
-      && calls[0].tabId === 72
-      && calls[0].request.origin === 'https://app.clickup.com'
-      && calls[0].request.namespace === 'clickup'
-      && calls[0].request.action === 'get_spaces'
-      && calls[0].request.args.workspace_id === 'team-1',
-    'clickup.get_spaces dispatches one bounded ClickUp page-read request');
-
-  const noPrimitive = await handlers['clickup.get_current_user'].handle({}, {});
-  check(noPrimitive && noPrimitive.success === false
-      && noPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && noPrimitive.reason === 'clickup-page-read-primitive-unavailable',
-    'ClickUp handler fails closed when page-read primitive is unavailable');
-}
-
-async function testPageRead() {
-  const fetchMod = freshRequire(FETCH_PATH);
-  const calls = [];
-  const restore = installClickUpPage(async function(url, init) {
-    calls.push({ url, init });
-    return {
-      ok: true,
-      status: 200,
-      type: 'basic',
-      async json() {
-        return [
-          { id: 'space-1', name: 'Engineering', color: '#7B68EE', private: false, archived: false, multiple_assignees: true },
-        ];
-      },
-    };
-  });
-  try {
-    const out = await fetchMod.capabilityPageReadInPage({
-      origin: 'https://app.clickup.com',
-      namespace: 'clickup',
-      action: 'get_spaces',
-      args: { include_archived: false },
-    });
-    check(out && out.success === true
-        && out.data.spaces[0].id === 'space-1'
-        && out.data.spaces[0].name === 'Engineering',
-      'ClickUp page-read maps workspace spaces');
-    check(calls.length === 1
-        && calls[0].url === 'https://api.clickup.com/api/hierarchy/v1/project?team=team-1&include_archived=false'
-        && calls[0].init.method === 'GET'
-        && calls[0].init.credentials === 'include'
-        && calls[0].init.headers.Authorization === 'Bearer clickup-jwt-TEST-SYNTHETIC',
-      'ClickUp page-read uses page JWT and handshake API base inside the origin-pinned page function');
-  } finally {
-    restore();
-  }
-
-  const rejectedCalls = [];
-  const restoreRejected = installClickUpPage(async function(url, init) {
-    rejectedCalls.push({ url, init });
-    return { ok: true, status: 200, type: 'basic', async json() { return {}; } };
-  }, 'https://evil.example/api');
-  try {
-    const out = await fetchMod.capabilityPageReadInPage({
-      origin: 'https://app.clickup.com',
-      namespace: 'clickup',
-      action: 'get_current_user',
-      args: {},
-    });
-    check(out && out.success === false
-        && out.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && out.reason === 'clickup-auth-unavailable'
-        && rejectedCalls.length === 0,
-      'ClickUp page-read rejects non-ClickUp handshake API bases before fetch');
-  } finally {
-    restoreRejected();
-  }
+    origin: 'https://app.clickup.com',
+    executeBoundSpec: async function() { throw new Error('a ClickUp read must not build its request in the worker'); },
+    executeBoundPageRead: async function(request, tabId) { calls.push({ request, tabId }); return answer; },
+  })));
+  check(calls.length === READ_SLUGS.length
+      && outcomes.every((result) => result === answer)
+      && calls.every((call, index) => call.tabId === 72
+        && JSON.stringify(call.request) === JSON.stringify({
+          origin: 'https://app.clickup.com', namespace: 'clickup', action: READ_SLUGS[index].split('.')[1], args: {},
+        })),
+    'each ClickUp handler hands one bound read to the selected page and returns its result unchanged');
 }
 
 async function testReadiness() {
@@ -198,17 +93,16 @@ async function testReadiness() {
   const report = reportMod.reportReadiness(require(CATALOG_PATH));
   const failures = READ_SLUGS.filter((slug) => {
     const row = bySlug(report.rows, slug);
-    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1a' || row.hasHandlerProof !== true;
+    return !row || row.executionStatus !== 'unverified' || !(row.hasHandlerProof || row.hasRecipeProof);
   });
   check(failures.length === 0,
-    'ClickUp read rows resolve t1-ready T1a with handler proof' +
+    'ClickUp read rows are invocable and stay unverified until a live check' +
     (failures.length ? ': ' + failures.join(', ') : ''));
 }
 
 (async function run() {
   console.log('--- ClickUp T1 readiness regression ---');
   await testHandler();
-  await testPageRead();
   await testReadiness();
   console.log('\nclickup-t1-ready: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);

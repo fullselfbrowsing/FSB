@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "gmaps.navigate_to_search",
+  "origin": "https://www.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query"
+      },
+      "lat": {
+        "type": "number",
+        "description": "Latitude"
+      },
+      "lng": {
+        "type": "number",
+        "description": "Longitude"
+      },
+      "zoom": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 21,
+        "description": "Zoom level"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gmaps",
+    "action": "navigate_to_search"
+  }
+}

@@ -6,7 +6,7 @@
     "navigate to notebook in notebooklm",
     "open a notebook in notebooklm"
   ],
-  "description": "Navigate the browser to a specific notebook page in NotebookLM.",
+  "description": "Get the address of a notebook, after checking that the account can open it. The tab does not move: open the returned url to go to the notebook.",
   "actionVerb": "navigate",
   "sideEffectClass": "read",
   "params": {

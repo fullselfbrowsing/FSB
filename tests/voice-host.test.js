@@ -664,6 +664,34 @@ test('only a document answers the runtime port: a worker that loads the file joi
   assert.strictEqual(load({ document: {} }).listeners.length, 1, 'the offscreen document still does');
 });
 
+test('the offscreen page has all it takes to listen to one voice', async () => {
+  const at = path.join(__dirname, '..', 'extension', 'offscreen');
+  const page = fs.readFileSync(path.join(at, 'lattice-host.html'), 'utf8');
+  const listeners = [];
+  const workers = [];
+  const context = vm.createContext({
+    chrome: { runtime: { id: 'x', getURL: (file) => 'chrome-extension://x/' + file, onConnect: { addListener: (fn) => listeners.push(fn) } } },
+    document: {}, navigator: { permissions: { query: async () => ({ state: 'prompt' }) } }, performance, AbortController, URL,
+    Worker: class { constructor(url) { workers.push(String(url)); } addEventListener() {} postMessage() {} terminate() {} },
+    setTimeout, clearTimeout
+  });
+  context.self = context;
+  // The page's own scripts for the microphone, in its own order.
+  for (const [, file] of page.matchAll(/<script src="([^"]*(?:voice-|fsb-trial)[^"]*)"/g)) vm.runInContext(fs.readFileSync(path.join(at, file), 'utf8'), context, { filename: file });
+  const lock = context.FsbVoiceHost.lockOf(context);
+  const host = fs.readFileSync(path.join(at, 'voice-host.js'), 'utf8');
+  for (const name of new Set(Array.from(host.matchAll(/deps\.lock\.(\w+)/g), ([, one]) => one))) assert.ok(['function', 'number'].includes(typeof lock[name]), name);
+
+  const heard = [];
+  const event = () => { const fns = []; return { addListener: (fn) => fns.push(fn), emit: (message) => fns.forEach((fn) => fn(message)) }; };
+  const port = { name: 'fsb-voice', sender: { id: 'x' }, onMessage: event(), onDisconnect: event(), postMessage: (message) => heard.push(message), disconnect() {} };
+  listeners[0](port);
+  port.onMessage.emit({ type: 'start', id: 's1', mode: 'continuous', engine: { engine: 'openrouter', model: 'm', key: 'k' }, languages: ['en'], lock: { to: 'me', print: Array(192).fill(0.07) } });
+  await flush();
+  assert.strictEqual(workers.length, 1, 'the model is loaded for it');
+  assert.deepStrictEqual(heard.map(({ type, why }) => [type, why]), [['failed', 'denied']], 'and only the microphone is missing here');
+});
+
 test('the worklet cuts the sound into frames of 20 ms', () => {
   let Processor;
   const context = vm.createContext({ AudioWorkletProcessor: class { constructor() { this.port = { posted: [], postMessage(frame) { this.posted.push(frame); } }; } }, registerProcessor: (_name, one) => { Processor = one; }, Float32Array });

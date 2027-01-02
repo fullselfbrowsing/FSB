@@ -38,6 +38,11 @@ export const BRIDGE_DECISIONS = Object.freeze({
 const BRIDGE_ROUTES = new Set(['pattern-d-candidate', 'gapi-bridge-candidate']);
 const APPROVED_GAPI_BRIDGE_APPS = new Set(['ganalytics']);
 const APPROVED_GAPI_HEAD_GLOBAL = 'FsbHandlerGanalytics';
+const ANALYTICS_PAGE_RECIPES = new Set([
+  'ganalytics.check_compatibility', 'ganalytics.get_active_property', 'ganalytics.get_current_user',
+  'ganalytics.get_metadata', 'ganalytics.list_accounts', 'ganalytics.run_batch_report',
+  'ganalytics.run_realtime_report', 'ganalytics.run_report'
+]);
 
 function loadCatalog() {
   return require(join(ROOT, 'extension', 'catalog', 'recipe-index.generated.js'));
@@ -48,16 +53,15 @@ function isBridgeCandidate(row) {
 }
 
 export function isApprovedGapiBridgeRow(row) {
-  return !!row &&
-    APPROVED_GAPI_BRIDGE_APPS.has(row.app) &&
-    row.service === 'analytics.google.com' &&
-    row.sideEffectClass === 'read' &&
-    row.readiness === 't1-ready' &&
-    row.resolvedTier === 'T1a' &&
-    row.routeFeasibility === 'same-origin-proven' &&
-    row.proof === 'handler' &&
-    row.hasHandlerProof === true &&
-    row.hasRecipeProof === false;
+  if (!row || !APPROVED_GAPI_BRIDGE_APPS.has(row.app) || row.service !== 'analytics.google.com'
+      || row.sideEffectClass !== 'read' || row.readiness !== 't1-ready'
+      || row.routeFeasibility !== 'same-origin-proven') return false;
+  if (row.resolvedTier === 'T1a') {
+    return row.proof === 'handler' && row.hasHandlerProof === true && row.hasRecipeProof === false;
+  }
+  return ANALYTICS_PAGE_RECIPES.has(row.slug) && row.authPattern === 'bound-page-read'
+    && row.resolvedTier === 'T1b' && row.proof === 'recipe'
+    && row.hasRecipeProof === true && row.hasHandlerProof === false;
 }
 
 export function bridgeDecisionFor(row) {
@@ -109,7 +113,7 @@ export function validateApprovedGapiBridgeRows(rows, opts = {}) {
   });
 
   for (const row of malformedApprovedCandidates) {
-    failures.push(row.slug + ' is in an approved GAPI bridge app but does not match the read-only T1a handler contract');
+    failures.push(row.slug + ' is in an approved GAPI bridge app but does not match a reviewed read-only bridge route');
   }
 
   if (approvedRows.length > 0) {
@@ -161,6 +165,16 @@ export function validateCurrentPatternDGate(catalog, opts = {}) {
   const report = opts.report || reportReadiness(idx);
   const bridge = validateBridgeRows(report.rows);
   const approvedGapi = validateApprovedGapiBridgeRows(report.rows, opts);
+  const recipes = new Map((idx.recipes || []).map(recipe => [recipe.id, recipe]));
+  for (const row of approvedGapi.rows) {
+    if (row.resolvedTier !== 'T1b') continue;
+    const recipe = recipes.get(row.slug);
+    if (recipe?.schemaVersion !== 3 || recipe.origin !== 'https://analytics.google.com'
+        || recipe.pageRead?.namespace !== 'ganalytics' || row.slug !== 'ganalytics.' + recipe.pageRead.action
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'none' || recipe.endpoint !== '/' || recipe.request) {
+      approvedGapi.failures.push(row.slug + ' is outside the reviewed Analytics page action');
+    }
+  }
   const negative = validateSeparateOriginNegativeControls();
   const failures = bridge.failures.concat(approvedGapi.failures, negative.failures);
 

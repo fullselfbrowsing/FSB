@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "notebooklm.list_chat_sessions",
+  "origin": "https://notebooklm.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "notebook_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Notebook UUID"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Max results"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "notebook_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "notebooklm",
+    "action": "list_chat_sessions"
+  }
+}

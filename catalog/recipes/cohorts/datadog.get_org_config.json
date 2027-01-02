@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_org_config",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v2/org_configs/{{config_name}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "config_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Configuration name"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "config_name"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+}

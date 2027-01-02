@@ -60,7 +60,7 @@ class PhoneSettingsTest {
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
             wakeForAgent = true, privacyScreen = true,
             usageReports = false, failureReports = false,
-            replayPx = 1080, changeReports = false, debugMode = true, autoUpdate = false,
+            replayPx = 1080, changeReports = false, debugMode = true, autoUpdate = false, bypassPermissions = true,
         )
         chosen.save(context)
         assertEquals(chosen, PhoneSettings.read(context))
@@ -71,6 +71,7 @@ class PhoneSettingsTest {
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
                 PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.PRIVACY_SCREEN, PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS,
                 PhoneSettings.REPLAY_PX, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE, PhoneSettings.AUTO_UPDATE,
+                PhoneSettings.BYPASS_PERMISSIONS,
             ),
             prefs.all.keys,
         )
@@ -102,7 +103,7 @@ class PhoneSettingsTest {
             reconnect = false, retentionDays = 7, storageMb = 512,
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
             wakeForAgent = true, privacyScreen = true,
-            replayPx = 1080, changeReports = false, debugMode = true,
+            replayPx = 1080, changeReports = false, debugMode = true, bypassPermissions = true,
         )
         val wrong = mapOf<String, (SharedPreferences.Editor) -> Unit>(
             PhoneSettings.RECONNECT to { it.putInt(PhoneSettings.RECONNECT, 1) },
@@ -116,13 +117,14 @@ class PhoneSettingsTest {
             PhoneSettings.REPLAY_PX to { it.putString(PhoneSettings.REPLAY_PX, "1080") },
             PhoneSettings.CHANGE_REPORTS to { it.putString(PhoneSettings.CHANGE_REPORTS, "false") },
             PhoneSettings.DEBUG_MODE to { it.putInt(PhoneSettings.DEBUG_MODE, 1) },
+            PhoneSettings.BYPASS_PERMISSIONS to { it.putString(PhoneSettings.BYPASS_PERMISSIONS, "true") },
         )
         assertEquals(
             setOf(
                 PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
                 PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.PRIVACY_SCREEN, PhoneSettings.REPLAY_PX,
-                PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE,
+                PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE, PhoneSettings.BYPASS_PERMISSIONS,
             ),
             wrong.keys,
         )
@@ -134,7 +136,7 @@ class PhoneSettingsTest {
             editor.apply()
             // The strict store does throw for this key's own typed read, so the value below is the fallback.
             val switch = key in setOf(PhoneSettings.RECONNECT, PhoneSettings.VOLUME_KILL, PhoneSettings.WAKE_FOR_AGENT,
-                PhoneSettings.PRIVACY_SCREEN, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE)
+                PhoneSettings.PRIVACY_SCREEN, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE, PhoneSettings.BYPASS_PERMISSIONS)
             val thrown = runCatching { if (switch) strict.getBoolean(key, false) else strict.getInt(key, 0) }.exceptionOrNull()
             assertTrue(key, thrown is ClassCastException)
             val expected = when (key) {
@@ -148,6 +150,7 @@ class PhoneSettingsTest {
                 PhoneSettings.REPLAY_PX -> chosen.copy(replayPx = d.replayPx)
                 PhoneSettings.CHANGE_REPORTS -> chosen.copy(changeReports = d.changeReports)
                 PhoneSettings.DEBUG_MODE -> chosen.copy(debugMode = d.debugMode)
+                PhoneSettings.BYPASS_PERMISSIONS -> chosen.copy(bypassPermissions = false)
                 else -> chosen.copy(screenshotPx = d.screenshotPx)
             }
             assertEquals(key, expected, PhoneSettings.read(strictContext))
@@ -174,6 +177,25 @@ class PhoneSettingsTest {
         assertEquals(PhoneSettings(failureReports = false), PhoneSettings.read(strictContext))
         strict.edit().remove(PhoneSettings.FAILURE_REPORTS).putInt(PhoneSettings.AUTO_UPDATE, 1).apply()
         assertEquals(PhoneSettings(autoUpdate = false), PhoneSettings.read(strictContext))
+    }
+
+    @Test fun bypassPermissionsIsOffUntilTheOwnerTurnsItOnAndAMalformedValueIsOff() {
+        // Quick task 261228-03e: read alone by every approval, so it is checked alone. Nothing but a stored true is on.
+        assertEquals("bypassPermissions", PhoneSettings.BYPASS_PERMISSIONS)
+        assertFalse(PhoneSettings().bypassPermissions)
+        assertFalse(PhoneSettings.bypass(context))
+        PhoneSettings(bypassPermissions = true).save(context)
+        assertTrue(PhoneSettings.bypass(context))
+        PhoneSettings().save(context)
+        assertFalse(PhoneSettings.bypass(context))
+        val strict = StrictPrefs()
+        val strictContext = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = strict
+        }
+        strict.edit().putString(PhoneSettings.BYPASS_PERMISSIONS, "true").apply()
+        assertFalse(PhoneSettings.bypass(strictContext))
+        strict.edit().putInt(PhoneSettings.BYPASS_PERMISSIONS, 1).apply()
+        assertFalse(PhoneSettings.bypass(strictContext))
     }
 
     @Test fun bothProtectedSessionSwitchesAreOffByDefault() {

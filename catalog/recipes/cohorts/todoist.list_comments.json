@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "todoist.list_comments",
+  "origin": "https://app.todoist.com",
+  "endpoint": "/api/v1/comments",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "description": "Task ID to list comments for"
+      },
+      "project_id": {
+        "type": "string",
+        "description": "Project ID to list comments for"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "task_id": "{{task_id?}}",
+      "project_id": "{{project_id?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "todoist"
+  },
+  "emptyAsMissing": [
+    "task_id",
+    "project_id"
+  ]
+}

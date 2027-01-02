@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_host_info",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/hosts",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "hostname": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Host name"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "hostname"
+    ]
+  },
+  "request": {
+    "query": {
+      "filter": "{{hostname}}",
+      "count": "1"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'host_list')) || type(host_list) == 'array')) || `null`"
+}

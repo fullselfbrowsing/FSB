@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 3,
+  "id": "stackoverflow.list_tags",
+  "origin": "https://stackoverflow.com",
+  "endpoint": "/tags",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "inname": {
+        "description": "Filter tags containing this string",
+        "type": "string"
+      },
+      "sort": {
+        "description": "Sort order (default: popular)",
+        "type": "string",
+        "enum": [
+          "popular",
+          "activity",
+          "name"
+        ]
+      },
+      "order": {
+        "description": "Sort direction (default: desc)",
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number (default 1)"
+      },
+      "pagesize": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page (HTML page size is site-controlled)"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "emptyAsMissing": [
+    "inname"
+  ],
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}

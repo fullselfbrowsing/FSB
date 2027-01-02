@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "expedia.search_car_rentals",
+  "origin": "https://www.expedia.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "pickup_location": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pickup location airport code or city"
+      },
+      "pickup_date": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pickup date in YYYY-MM-DD format"
+      },
+      "dropoff_date": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Drop-off date in YYYY-MM-DD format"
+      },
+      "pickup_time": {
+        "type": "string",
+        "description": "Pickup time in HH:MM format, 24-hour (default \"10:00\")"
+      },
+      "dropoff_time": {
+        "type": "string",
+        "description": "Drop-off time in HH:MM format, 24-hour (default \"10:00\"). A same-day rental must end after the pickup time"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "pickup_location",
+      "pickup_date",
+      "dropoff_date"
+    ]
+  },
+  "pageRead": {
+    "namespace": "expedia",
+    "action": "search_car_rentals"
+  }
+}

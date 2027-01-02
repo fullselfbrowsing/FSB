@@ -225,12 +225,7 @@ const GITHUB_RECIPE = {
   // =======================================================================
 
   // -----------------------------------------------------------------------
-  // HEAL-01 (D-01): a T1b recipe whose executeBoundSpec returns a BROKEN result
-  // (an HTTP 404) routes through classifyRecipeBroken and the router returns the
-  // dual-field RECIPE_DOM_FALLBACK_PENDING, carrying the underlying reason
-  // (RECIPE_EXPIRED / RECIPE_HTTP_4XX) in an extra field. Today the router has no
-  // post-fetch classify hook, so it passes the 404 through as success:true -> RED.
-  // -----------------------------------------------------------------------
+  // A missing resource is a typed response and may depend on the caller's inputs.
   globalThis.FsbCapabilityFetch = {
     async executeBoundSpec() {
       return { success: true, status: 404, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'not found' };
@@ -239,13 +234,13 @@ const GITHUB_RECIPE = {
   installCatalog({ 'github.notifications': { tier: 'T1b', recipe: GITHUB_RECIPE } });
   const brokenFetch = await ROUTER.invoke('github.notifications', {}, { origin: 'https://github.com', tabId: 11 });
   check(brokenFetch && brokenFetch.success === false
-    && brokenFetch.code === 'RECIPE_DOM_FALLBACK_PENDING'
-    && brokenFetch.errorCode === 'RECIPE_DOM_FALLBACK_PENDING',
-    'HEAL-01: a broken (404) T1b fetch routes to the dual-field RECIPE_DOM_FALLBACK_PENDING (the T3 contract fires after a broken fetch, not only a pre-declared T3 tier)');
+    && brokenFetch.code === 'RECIPE_HTTP_NOT_FOUND'
+    && brokenFetch.errorCode === 'RECIPE_HTTP_NOT_FOUND',
+    'RUN-03: a missing resource returns a dual-field RECIPE_HTTP_NOT_FOUND');
   check(brokenFetch && /^RECIPE_.+$/.test(brokenFetch.code),
-    'HEAL-01: the broken-fetch RECIPE_DOM_FALLBACK_PENDING matches /^RECIPE_.+$/ (surfaces verbatim)');
-  check(brokenFetch && typeof brokenFetch.reason === 'string' && /^RECIPE_/.test(brokenFetch.reason),
-    "HEAL-01: the fallback carries the underlying broken reason (e.g. RECIPE_EXPIRED / RECIPE_HTTP_4XX) in an extra 'reason' field");
+    'RUN-03: the missing-resource outcome surfaces through the existing RECIPE family');
+  check(brokenFetch && brokenFetch.status === 404 && !brokenFetch.fellBackToDom && !('text' in brokenFetch),
+    'RUN-03: the 404 carries only status metadata and does not signal a route fallback');
   clearCatalog();
   delete globalThis.FsbCapabilityFetch;
 
@@ -263,14 +258,14 @@ const GITHUB_RECIPE = {
   };
   globalThis.FsbCapabilityFetch = {
     async executeBoundSpec() {
-      return { success: true, status: 500, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'server error' };
+      return { success: true, status: 410, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'retired' };
     }
   };
-  // A T2 learned slug carrying a recipe -> a broken 500 fetch -> quarantine the learned entry.
+  // A T2 learned slug carrying a recipe -> a retired endpoint -> quarantine the learned entry.
   installCatalog({ 'learned.github.notifications': { tier: 'T2', recipe: GITHUB_RECIPE, origin: 'https://github.com' } });
   const rotLearned = await ROUTER.invoke('learned.github.notifications', {}, { origin: 'https://github.com', tabId: 11 });
-  check(rotLearned && rotLearned.success === false && rotLearned.code === 'RECIPE_DOM_FALLBACK_PENDING',
-    'HEAL-03: a broken T2 learned fetch routes to RECIPE_DOM_FALLBACK_PENDING');
+  check(rotLearned && rotLearned.success === false && rotLearned.code === 'RECIPE_ENDPOINT_RETIRED' && rotLearned.fellBackToDom === true,
+    'HEAL-03: a retired T2 learned endpoint returns its typed error and fallback marker');
   check(learnedQuarantineCalls.length >= 1
     && learnedQuarantineCalls[0].slug === 'learned.github.notifications',
     'HEAL-03: the rot path called FsbLearnedRecipeStore.quarantine(slug, origin) on the broken T2 verdict (the recipe is demoted, NOT deleted -- D-09)');
@@ -283,7 +278,7 @@ const GITHUB_RECIPE = {
   const bundledQuarantineCalls = [];
   globalThis.FsbCapabilityFetch = {
     async executeBoundSpec() {
-      return { success: true, status: 503, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'unavailable' };
+      return { success: true, status: 410, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'retired' };
     }
   };
   // installCatalog sets globalThis.FsbCapabilityCatalog; augment it with a spy
@@ -291,8 +286,8 @@ const GITHUB_RECIPE = {
   installCatalog({ 'github.notifications': { tier: 'T1b', recipe: GITHUB_RECIPE } });
   globalThis.FsbCapabilityCatalog.quarantineBundled = function (slug) { bundledQuarantineCalls.push(slug); };
   const rotBundled = await ROUTER.invoke('github.notifications', {}, { origin: 'https://github.com', tabId: 11 });
-  check(rotBundled && rotBundled.success === false && rotBundled.code === 'RECIPE_DOM_FALLBACK_PENDING',
-    'HEAL-03: a broken bundled (T1b) fetch routes to RECIPE_DOM_FALLBACK_PENDING');
+  check(rotBundled && rotBundled.success === false && rotBundled.code === 'RECIPE_ENDPOINT_RETIRED' && rotBundled.fellBackToDom === true,
+    'HEAL-03: a retired bundled endpoint returns its typed error and fallback marker');
   check(bundledQuarantineCalls.length >= 1 && bundledQuarantineCalls[0] === 'github.notifications',
     'HEAL-03: the rot path called catalog.quarantineBundled(slug) on the broken bundled verdict (session-only demotion -- D-09/D-12)');
   clearCatalog();
@@ -318,7 +313,7 @@ const GITHUB_RECIPE = {
   };
   globalThis.FsbCapabilityFetch = {
     async executeBoundSpec() {
-      return { success: true, status: 404, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'gone' };
+      return { success: true, status: 410, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'gone' };
     }
   };
   installCatalog({ 'github.notifications': { tier: 'T1b', recipe: GITHUB_RECIPE } });
@@ -372,7 +367,7 @@ const GITHUB_RECIPE = {
   };
   installCatalog({ 'github.notifications': { tier: 'T1b', recipe: GITHUB_RECIPE } });
   const loggedOut = await ROUTER.invoke('github.notifications', {}, { origin: 'https://github.com', tabId: 11 });
-  check(loggedOut && loggedOut.code !== 'RECIPE_DOM_FALLBACK_PENDING',
+  check(loggedOut && loggedOut.success === false && loggedOut.code === 'RECIPE_LOGGED_OUT' && loggedOut.reason === 'redirected',
     'HEAL-04: a logged-out (redirected:true) outcome does NOT route to RECIPE_DOM_FALLBACK_PENDING (surfaced, not healed)');
   check(noMaskQuarantineCalls.length === 0,
     'HEAL-04: NEITHER the legitimate-no-results NOR the logged-out outcome fired a quarantine (only a real rot demotes a recipe)');
@@ -534,22 +529,109 @@ const GITHUB_RECIPE = {
   clearCatalog();
 
   const ordinaryQuarantineCalls = [];
+  const genericFailure = {success: false, code: 'RECIPE_DOM_FALLBACK_PENDING', reason: 'handler-shape-mismatch'};
+  const specificFailure = {success: false, code: 'RECIPE_CONSENT_REQUIRED', error: 'RECIPE_CONSENT_REQUIRED'};
+  let fetchResult = {success: true, status: 429, headers: {'retry-after': '5'}, data: {private: true}};
+  globalThis.FsbCapabilityFetch = {
+    async executeBoundSpec() { return fetchResult; }
+  };
   const ordinaryHandler = {
     tier: 'T1a', origin: 'https://example.com', sideEffectClass: 'read',
-    async handle() { return { success: false, error: 'page fetch failed' }; }
+    async handle(args, ctx) {
+      const raw = await ctx.executeBoundSpec({}, ctx.tabId);
+      if (args.passthrough) { return raw; }
+      if (args.useFallback) { return {success: true, data: {fallback: true}}; }
+      if (args.specificFailure) { return specificFailure; }
+      return raw.status === 200 ? {success: true, data: raw.data} : genericFailure;
+    }
   };
   installCatalog({ 'example.page.read': { tier: 'T1a', handler: ordinaryHandler } });
   globalThis.FsbCapabilityCatalog.quarantineBundled = function (slug) {
     ordinaryQuarantineCalls.push(slug);
   };
-  const ordinaryFailure = await ROUTER.invoke('example.page.read', {}, {
-    origin: 'https://example.com', tabId: 19
-  });
-  check(ordinaryFailure && ordinaryFailure.code === 'RECIPE_DOM_FALLBACK_PENDING',
-    'unmarked page-backed T1a failures still route through recipe-rot fallback');
-  check(ordinaryQuarantineCalls.length === 1 && ordinaryQuarantineCalls[0] === 'example.page.read',
-    'unmarked page-backed T1a failures still quarantine the broken capability');
+  const target = { origin: 'https://example.com', tabId: 19 };
+  const rateLimited = await ROUTER.invoke('example.page.read', {}, target);
+  check(rateLimited.code === 'RECIPE_RATE_LIMITED' && rateLimited.retryAfterMs === 5_000 &&
+    !('headers' in rateLimited) && !('data' in rateLimited),
+    'RUN-03: a generic handler fallback retains safe rate-limit evidence from the fetch');
+  const passthrough = await ROUTER.invoke('example.page.read', {passthrough: true}, target);
+  check(!passthrough.success && passthrough.code === 'RECIPE_RATE_LIMITED' && !('data' in passthrough),
+    'RUN-03: a raw transport passthrough surfaces HTTP failure instead of returning the error body');
+  check(await ROUTER.invoke('example.page.read', {specificFailure: true}, target) === specificFailure,
+    'RUN-03: a specific handler error remains verbatim even when its fetch reports a rate limit');
+  const successfulFallback = await ROUTER.invoke('example.page.read', {useFallback: true}, target);
+  check(successfulFallback.success && successfulFallback.tier === 'T1a' && successfulFallback.data.fallback,
+    'RUN-03: an observed failed fetch does not override a successful handler outcome');
+  fetchResult = {success: true, status: 200, data: {items: []}};
+  const retried = await ROUTER.invoke('example.page.read', {}, target);
+  check(retried.success && ordinaryQuarantineCalls.length === 0,
+    'RUN-03: a rate-limited capability remains eligible for the next successful read');
+
+  fetchResult = {success: true, status: 410, data: null};
+  const retired = await ROUTER.invoke('example.page.read', {}, target);
+  check(retired.code === 'RECIPE_ENDPOINT_RETIRED' && retired.fellBackToDom &&
+    ordinaryQuarantineCalls.length === 1 && ordinaryQuarantineCalls[0] === 'example.page.read',
+    'RUN-03: a retired T1a endpoint surfaces its typed error and still quarantines');
   clearCatalog();
+  delete globalThis.FsbCapabilityFetch;
+
+  const bundledV3 = {
+    schemaVersion: 3, id: 'jira.search_issues', origin: 'https://example.atlassian.net',
+    tenantFamily: 'atlassian.net', endpoint: '/rest/api/3/search/jql', method: 'GET',
+    authStrategy: 'same-origin-cookie', expectedShape: 'issues'
+  };
+  const earlierIndex = globalThis.FsbRecipeIndex;
+  globalThis.FsbRecipeIndex = { recipes: [bundledV3] };
+  let lastSpec = null;
+  globalThis.FsbCapabilityFetch = {
+    async executeBoundSpec(spec) {
+      lastSpec = spec;
+      return { success: true, status: 200, projectionMiss: true, data: { raw: [] }, headers: { link: '<private>' } };
+    }
+  };
+  const tenant = { origin: 'https://team.atlassian.net', tabId: 23 };
+  const legacyHandler = {
+    tier: 'T1a',
+    handler: { async handle() { return { success: true, data: { legacy: true } }; } }
+  };
+  installCatalog({ 'jira.search_issues': { tier: 'T1b', recipe: bundledV3, legacyHandler } });
+  const projected = await ROUTER.invoke('jira.search_issues', {}, tenant);
+  check(lastSpec?.schemaVersion === 3 && lastSpec.origin === tenant.origin &&
+    lastSpec.url === tenant.origin + '/rest/api/3/search/jql',
+    'RUN-01: the router vouches for the actual bundled v3 recipe using the active tenant origin');
+  check(projected?.success && projected.tier === 'T1b' && projected.projectionMiss &&
+    Array.isArray(projected.data.raw) && !('headers' in projected),
+    'RUN-03: recover bounded data on a projection miss without surfacing raw headers');
+  // One unknown ID or refused query must not cost the session a bundled read.
+  const shapeQuarantine = [];
+  globalThis.FsbCapabilityCatalog.quarantineBundled = slug => { shapeQuarantine.push(slug); };
+  const goodFetch = globalThis.FsbCapabilityFetch;
+  for (const reply of [
+    { success: true, status: 200, data: { errors: ['Unknown ID'] } },
+    { success: false, status: 200, responseShapeMismatch: true }
+  ]) {
+    globalThis.FsbCapabilityFetch = { async executeBoundSpec() { return reply; } };
+    const refused = await ROUTER.invoke('jira.search_issues', {}, tenant);
+    check(refused.success === false && refused.code === 'RECIPE_RESPONSE_SHAPE_INVALID' && !('fellBackToDom' in refused),
+      'HEAL-04: a reply of another shape is a typed error of this call only');
+  }
+  globalThis.FsbCapabilityFetch = { async executeBoundSpec() { return { success: true, status: 200, data: { issues: [] } }; } };
+  const recovered = await ROUTER.invoke('jira.search_issues', {}, tenant);
+  check(recovered.success && recovered.tier === 'T1b' && shapeQuarantine.length === 0,
+    'HEAL-04: the bundled read stays available after a reply of another shape');
+  globalThis.FsbCapabilityFetch = goodFetch;
+  lastSpec = null;
+  const emptyCursor = await ROUTER.invoke('jira.search_issues', {next_page_token: ''}, tenant);
+  check(emptyCursor?.tier === 'T1a' && emptyCursor.data.legacy && lastSpec === null,
+    'PILOT-02: an explicitly empty cursor uses the legacy route before sending a request');
+  installCatalog({ 'jira.search_issues': { tier: 'T1b', recipe: {...bundledV3} } });
+  const untrustedV3 = await ROUTER.invoke('jira.search_issues', {}, tenant);
+  check(untrustedV3?.success === false && lastSpec === null,
+    'RUN-01: v3 recipes outside the bundled array never get bundled provenance from their search tier');
+  clearCatalog();
+  delete globalThis.FsbCapabilityFetch;
+  if (earlierIndex === undefined) { delete globalThis.FsbRecipeIndex; }
+  else { globalThis.FsbRecipeIndex = earlierIndex; }
 
   // -----------------------------------------------------------------------
   // T1a params gate: handler-backed capabilities with descriptor/handler
@@ -760,4 +842,39 @@ async function checkTypedReasonsPassthrough() {
     check(text.indexOf('action_rejected') === -1,
       'CAT-05: ' + code + ' is NOT collapsed to the generic action_rejected');
   }
+  const rateLimited = mapFSBError({
+    success: false, code: 'RECIPE_RATE_LIMITED', status: 429, retryAfterMs: 5000,
+    error: 'private vendor diagnostic', headers: { link: '<private>' }
+  });
+  const text = rateLimited.content[0].text;
+  const diagnostic = JSON.parse(text.split('\n').pop());
+  check(rateLimited.isError && diagnostic.errorCode === 'RECIPE_RATE_LIMITED' &&
+    diagnostic.status === 429 && diagnostic.retryAfterMs === 5000 && !text.includes('private'),
+    'RUN-03: MCP exposes the normalized retry delay and excludes raw diagnostics and headers');
+
+  // An app answers a renamed project with a redirect too, so the code alone must not send a signed-in user to sign in.
+  const loggedOutText = reason => mapFSBError({ success: false, code: 'RECIPE_LOGGED_OUT', reason }).content[0].text;
+  check(/may be signed out, or the resource may have been renamed or moved/.test(loggedOutText('redirected')) &&
+    !/requires a signed-in tab/.test(loggedOutText('redirected')) && JSON.parse(loggedOutText('redirected').split('\n').pop()).errorCode === 'RECIPE_LOGGED_OUT',
+    'an MCP client reads that a redirect can mean a renamed resource');
+  check(/requires a signed-in tab/.test(loggedOutText('unauthenticated')) && !/renamed/.test(loggedOutText('unauthenticated')),
+    'an MCP client is still told to sign in when the app refused the session');
+
+  // The client has to read why Slack refused a message, and must not repeat one that may be posted.
+  // tests/bound-reads/slack.test.js covers the results themselves. It runs before the MCP server is built.
+  const slackSend = require('../catalog/handlers/slack.js')['slack.chat.postMessage'];
+  async function slackSendText(reply) {
+    const answers = [{ success: true, status: 200, text: 'xoxc-1-fixture' },
+      { success: true, status: 200, data: { ok: true, team_id: 'T0FIXTURE1' } }, reply];
+    const result = await slackSend.handle({ channel: 'C012AB3CD', text: 'hi' }, {
+      tabId: 7, url: 'https://app.slack.com/client/T0FIXTURE1', executeBoundSpec: async () => answers.shift()
+    });
+    return mapFSBError(result).content[0].text;
+  }
+  const refusedText = await slackSendText({ success: true, status: 200, data: { ok: false, error: 'channel_not_found' } });
+  check(/Slack refused the message: channel_not_found\. Nothing was posted/.test(refusedText),
+    'an MCP client reads the word with which Slack refused a message');
+  const unknownText = await slackSendText({ success: false, error: 'request-timeout', failureKind: 'timeout' });
+  check(/outcome unknown[\s\S]*may have been posted\. Check the channel before sending it again/.test(unknownText) && !/then retry/.test(unknownText),
+    'an MCP client is told to check the channel after a Slack send with an unknown outcome, not to retry');
 }

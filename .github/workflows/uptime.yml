@@ -1,0 +1,33 @@
+name: uptime
+
+# Asks the live server whether it is up, every ten minutes. GitHub mails a
+# failed scheduled run to whoever last changed the schedule below, if their
+# notifications for Actions are on.
+#
+# A stop-gap for a real monitor: GitHub starts scheduled runs late under load
+# and can skip one, and it switches a schedule off after 60 days without a
+# commit to the repository.
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  healthz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the server
+        run: |
+          for attempt in 1 2 3 4; do
+            if body=$(curl --fail --silent --show-error --max-time 15 https://full-selfbrowsing.com/healthz) && [ "$body" = '{"ok":true}' ]; then
+              echo "The server answers /healthz."
+              exit 0
+            fi
+            echo "Try $attempt of 4: no answer."
+            sleep 20
+          done
+          echo "::error::full-selfbrowsing.com did not answer /healthz in four tries over two minutes."
+          exit 1

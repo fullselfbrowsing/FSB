@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_slo_history",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/slo/{{slo_id}}/history",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "slo_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "SLO ID"
+      },
+      "from_ts": {
+        "type": "number",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Start timestamp in epoch seconds"
+      },
+      "to_ts": {
+        "type": "number",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "End timestamp in epoch seconds"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "slo_id",
+      "from_ts",
+      "to_ts"
+    ]
+  },
+  "request": {
+    "query": {
+      "from_ts": "{{from_ts}}",
+      "to_ts": "{{to_ts}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+}

@@ -9,7 +9,7 @@
     "get database in notion",
     "get a database schema in notion"
   ],
-  "description": "Get a Notion database (collection) schema including its properties/columns and their types. Use this to understand the structure before querying.",
+  "description": "Get a Notion database (collection) schema including its properties/columns and their types. Pass the collection_id that loadPage or search returns for the database. The ID in the database's address is a block ID and does not work.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "supabase.list_organizations",
+  "origin": "https://supabase.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "supabase",
+    "action": "list_organizations"
+  }
+}

@@ -9,7 +9,7 @@
     "get menu in chipotle",
     "get restaurant menu with prices and calories in chipotle"
   ],
-  "description": "Get the full online menu for a specific Chipotle restaurant. Returns all entrees with item name, price, calorie range, availability, and thumbnail image.",
+  "description": "Get the online entree menu of a specific Chipotle restaurant. Returns all entrees with item name, price, availability, and thumbnail image. Calories, sides, and drinks are not included.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

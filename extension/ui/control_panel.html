@@ -429,7 +429,7 @@
                 <div class="settings-card-icon"><i class="fas fa-language"></i></div>
                 <div class="settings-card-title">
                   <h3 data-i18n="lang_choose">Language</h3>
-                  <p data-i18n="lang_auto_hint">FSB follows your Chrome language list. Pick a language here to override it.</p>
+                  <p data-i18n="lang_auto_hint">FSB follows your browser's language list. Pick a language here to override it.</p>
                 </div>
               </div>
               <div class="settings-card-content">
@@ -653,7 +653,7 @@
             </div>
 
             <!-- Background rendering of agent tabs (utils/visibility-lease.js). Saved as it changes. -->
-            <div class="settings-card">
+            <div class="settings-card" id="fsbBackgroundTabsSettings">
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-window-restore"></i>
@@ -849,6 +849,23 @@
                     </div>
                   </label>
                   <div class="setting-hint" id="voiceContinuousWhy" hidden></div>
+                </div>
+                <!-- Whom voice input listens to (your-voice.js), where this build can tell voices apart. Saved as it changes, and no part of Save. -->
+                <div class="setting-item voice-who" id="voiceWho" hidden>
+                  <div class="setting-label" id="voiceListenChoice">
+                    <label for="voiceListenTo" data-i18n="panel_listen_to">Listen to</label>
+                    <select id="voiceListenTo" class="form-select" aria-describedby="voiceListenToNote">
+                      <option value="everyone" data-i18n="panel_listen_everyone">Everyone</option>
+                      <option value="starter" data-i18n="panel_listen_starter">Whoever starts</option>
+                      <option value="me" data-i18n="panel_listen_me">Only me</option>
+                    </select>
+                  </div>
+                  <div class="setting-hint" id="voiceListenToNote" aria-live="polite" hidden></div>
+                  <button type="button" class="your-voice-open" id="yourVoiceOpen">
+                    <span class="your-voice-open__name" data-i18n="panel_your_voice">Your voice</span>
+                    <span class="your-voice-open__state" id="yourVoiceOpenState"></span>
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                  </button>
                 </div>
                 <div class="voice-permission-panel">
                   <div class="voice-permission-copy">
@@ -1229,7 +1246,7 @@
                   <button type="button" class="detail-btn" data-default-mode="ask" role="radio" aria-checked="false" data-i18n="panel_b8c209cdea">Ask</button>
                   <button type="button" class="detail-btn" data-default-mode="auto" role="radio" aria-checked="true" data-i18n="panel_0286249762">Auto</button>
                 </div>
-                <div class="setting-hint" data-i18n="panel_9693a6dbf3">Financial and government services are always blocked regardless of this setting. Shipped as Auto; set to Off to restore strict opt-in.</div>
+                <div class="setting-hint" data-i18n="panel_a4a0956a58">On financial and government sites FSB recognizes, API calls that change something also need your approval. A few services are always blocked. Auto is the default; choose Off to enable each site yourself.</div>
               </div>
             </div>
           </div>
@@ -1242,7 +1259,7 @@
               </div>
               <div class="settings-card-title">
                 <h3 data-i18n="panel_01914d2038">Per-Origin Consent</h3>
-                <p data-i18n="panel_96db3ff001">Every site follows the default above unless you override it here. Set a site to Off to stop FSB acting on it.</p>
+                <p data-i18n="panel_8c11a35305">Every site follows the default above unless you override it here. Set a site to Off to stop FSB calling its API. FSB can still click and read its pages.</p>
               </div>
             </div>
             <div class="settings-card-content">
@@ -1288,6 +1305,17 @@
                       <span class="toggle-label" data-i18n="panel_5f351832fd">Allow mutating (write) calls</span>
                       <span class="toggle-desc" data-i18n="panel_45a8c38cdf">Compatibility metadata for POST/PUT/PATCH/DELETE. Under Auto, FSB can perform reads and writes on non-blocked origins.</span>
                     </div>
+                  </label>
+                  <label class="modern-toggle consent-observation-toggle" hidden>
+                    <input type="checkbox" class="consent-observation-input">
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <span class="toggle-content">
+                      <span class="toggle-label" data-i18n="capability_observation_label">Observe recipe health</span>
+                      <span class="toggle-desc" data-i18n="capability_observation_description">Store only read status on this device.</span>
+                      <span class="toggle-desc consent-observation-stale" role="status" hidden data-i18n="capability_observation_stale">A recipe may be out of date.</span>
+                    </span>
                   </label>
                   <div class="setting-hint consent-origin-hint" style="display:none;"></div>
                 </div>
@@ -1421,6 +1449,56 @@
           </div>
         </section>
 
+
+        <!-- Your voice (your-voice.js), opened from the Voice Input card and by its hash: the user's voice, for "Only me" -->
+        <section class="content-section" id="your-voice" aria-labelledby="yourVoiceTitle">
+          <div class="your-voice">
+            <button type="button" class="your-voice-back" id="yourVoiceBack">
+              <i class="fas fa-arrow-left" aria-hidden="true"></i>
+              <span data-i18n="panel_22d4f6088b">Advanced Settings</span>
+            </button>
+            <div class="section-header">
+              <h2 id="yourVoiceTitle" tabindex="-1" data-i18n="panel_your_voice">Your voice</h2>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-content">
+                <p class="your-voice-told" id="yourVoiceTold" role="status"></p>
+                <div id="yourVoiceIdle" hidden>
+                  <p class="your-voice-state" id="yourVoiceState" aria-live="polite"></p>
+                  <p class="your-voice-standing" id="yourVoiceStanding"></p>
+                  <p data-i18n="panel_voice_what">Read a few sentences aloud so FSB learns your voice. It keeps only what tells your voice from others, encrypted on this computer, and never the recording. Nothing you read is sent or done.</p>
+                  <p id="yourVoiceHow" data-i18n="panel_voice_how">Be alone in a quiet room, and sit at the computer as you usually do.</p>
+                  <div class="your-voice-actions">
+                    <button type="button" class="save-btn primary" id="yourVoiceRecord"></button>
+                    <button type="button" class="save-btn secondary" id="yourVoiceEveryone" data-i18n="lang_voice_everyone" hidden>Listen to everyone</button>
+                    <button type="button" class="save-btn your-voice-delete" id="yourVoiceDelete" data-i18n="panel_voice_delete" hidden>Delete my voice</button>
+                  </div>
+                </div>
+                <div id="yourVoiceReading" hidden>
+                  <h3 id="yourVoiceReadTitle" tabindex="-1" aria-live="polite"></h3>
+                  <ul class="your-voice-sentences" id="yourVoiceSentences" role="list">
+                    <li data-i18n="panel_voice_say_1">Open the clock and set a timer for twenty minutes.</li>
+                    <li data-i18n="panel_voice_say_2">Find a quiet café near the station for Thursday evening.</li>
+                    <li data-i18n="panel_voice_say_3">Read me the last message from my brother.</li>
+                    <li data-i18n="panel_voice_say_4">How long does the drive to the airport take right now?</li>
+                    <li data-i18n="panel_voice_say_5">Play the next song and turn the volume down a little.</li>
+                    <li data-i18n="panel_voice_say_6">Write a short note: buy milk, bread and seven oranges.</li>
+                    <li data-i18n="panel_voice_say_7">What will the weather be like tomorrow morning?</li>
+                    <li data-i18n="panel_voice_say_8">Go back to the first page and look for a cheaper one.</li>
+                  </ul>
+                  <p data-i18n="panel_voice_read_more">Speak at your usual pace. If the bar isn't full at the end, start again from the top.</p>
+                  <div class="your-voice-progress">
+                    <div class="your-voice-meter" id="yourVoiceMeter" role="progressbar" aria-labelledby="yourVoiceTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                      <span class="your-voice-level" id="yourVoiceLevel"></span>
+                    </div>
+                    <span class="your-voice-share" id="yourVoiceShare"></span>
+                    <button type="button" class="save-btn secondary" id="yourVoiceCancel" data-i18n="panel_19766ed6cc">Cancel</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <!-- Vault (Beta): logins, one-time codes and cards in FSB's own vault (ui/vault-page.js) -->
         <section class="content-section" id="vault">
@@ -2288,6 +2366,8 @@
   <script src="../utils/delegation-providers.js"></script>
   <script src="providers-panel.js"></script>
   <script src="voice-input-settings.js"></script>
+  <script src="../utils/voice-print-store.js"></script>
+  <script src="your-voice.js"></script>
   <script src="../utils/mcp-session-export-port.js"></script>
   <script src="../utils/page-recording-store.js"></script>
   <script src="recording-player-lib.js"></script>

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "posthog.get_current_user",
+  "origin": "https://us.posthog.com",
+  "endpoint": "/api/users/@me/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string') || `null`"
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "gdocs.get_document_text",
+  "origin": "https://docs.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "document_id": {
+        "type": "string",
+        "description": "Google Docs document ID. Defaults to the document open in the current editor tab."
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gdocs",
+    "action": "get_document_text"
+  }
+}

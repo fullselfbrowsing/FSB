@@ -346,46 +346,38 @@
     return data;
   }
 
-  async function callTodoist(slug, path, pairs, ctx, kind) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'todoist-execute-bound-spec-unavailable');
+  function readHandler(slug, params, pathBuilder, pairsBuilder, key, mapper, kind) {
+    function decode(result) {
+      var data = guardResult(result, slug, kind);
+      if (data && data.success === false) { return data; }
+      var out = {};
+      out[key] = kind === 'list' ? data.results.map(mapper || str) : mapper(data);
+      if (kind === 'list' && data.next_cursor !== undefined) { out.next_cursor = data.next_cursor; }
+      return { success: true, status: 200, data: out };
     }
-    var result = await ctx.executeBoundSpec(buildGetSpec(path, pairs || []), ctx.tabId);
-    return guardResult(result, slug, kind);
+    return {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      decodeReadResponse: decode,
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'todoist-execute-bound-spec-unavailable');
+        }
+        var a = args || {};
+        var pairs = pairsBuilder ? pairsBuilder(a) : [];
+        return decode(await ctx.executeBoundSpec(buildGetSpec(pathBuilder(a), pairs), ctx.tabId));
+      }
+    };
   }
 
   function readObjectHandler(slug, params, pathBuilder, key, mapper) {
-    return {
-      tier: 'T1a',
-      origin: ORIGIN,
-      sideEffectClass: 'read',
-      params: params,
-      async handle(args, ctx) {
-        var data = await callTodoist(slug, pathBuilder(args || {}), [], ctx, 'object');
-        if (data && data.success === false) { return data; }
-        var out = {};
-        out[key] = mapper(data);
-        return { success: true, status: 200, data: out };
-      }
-    };
+    return readHandler(slug, params, pathBuilder, null, key, mapper, 'object');
   }
 
   function readListHandler(slug, params, pathBuilder, pairsBuilder, key, mapper) {
-    return {
-      tier: 'T1a',
-      origin: ORIGIN,
-      sideEffectClass: 'read',
-      params: params,
-      async handle(args, ctx) {
-        var a = args || {};
-        var data = await callTodoist(slug, pathBuilder(a), pairsBuilder ? pairsBuilder(a) : [], ctx, 'list');
-        if (data && data.success === false) { return data; }
-        var out = {};
-        out[key] = list(data.results).map(mapper || str);
-        if (data.next_cursor !== undefined) { out.next_cursor = data.next_cursor; }
-        return { success: true, status: 200, data: out };
-      }
-    };
+    return readHandler(slug, params, pathBuilder, pairsBuilder, key, mapper, 'list');
   }
 
   function guarded(slug, sideEffectClass, params, reason) {

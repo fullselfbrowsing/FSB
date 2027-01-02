@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 3,
+  "id": "tumblr.get_draft_posts",
+  "origin": "https://www.tumblr.com",
+  "endpoint": "/api/v2/blog/{{blog_name}}/posts/draft",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "blog_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Blog name or URL"
+      },
+      "before_id": {
+        "type": "string",
+        "description": "Post ID cursor"
+      }
+    },
+    "required": [
+      "blog_name"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "npf": "true",
+      "before_id": "{{before_id?}}"
+    },
+    "header": {
+      "Accept": "application/json;format=camelcase"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+  "dashboardRead": "tumblr",
+  "emptyAsMissing": [
+    "before_id"
+  ],
+  "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(posts) == 'array')"
+}

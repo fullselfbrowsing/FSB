@@ -9,7 +9,7 @@ const { pickBestLocale, createAcceptLanguageMiddleware, parseCookieHeader } = re
   path.join(__dirname, '..', 'showcase', 'server', 'src', 'middleware', 'accept-language')
 );
 
-const SUPPORTED = ['es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const SUPPORTED = ['es', 'de', 'fr', 'nb', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 let passed = 0;
 let failed = 0;
 
@@ -48,6 +48,7 @@ for (const [tag, locale] of [
   ['fr', 'fr'], ['fr-FR', 'fr'], ['fr-CA', 'fr'], ['fr-BE', 'fr'], ['fr-CH', 'fr'],
   ['ar', 'ar'], ['ar-EG', 'ar'], ['ar-SA', 'ar'], ['ar-AE', 'ar'], ['ar-MA', 'ar'],
   ['vi', 'vi'], ['vi-VN', 'vi'],
+  ['nb', 'nb'], ['nb-NO', 'nb'], ['no', 'nb'], ['nn-NO', 'nb'], ['da', null], ['sv-SE', null],
 ]) {
   check('locale negotiation: ' + tag, locale, pickBestLocale(tag, SUPPORTED));
 }
@@ -55,6 +56,7 @@ check('Portuguese without a supported Brazilian locale has no match', null, pick
 check('legacy Indonesian without a supported Indonesian locale has no match', null, pickBestLocale('in-ID', ['es', 'pt-BR']));
 check('the dialect itself wins when supported', 'pt-PT', pickBestLocale('pt-pt', ['pt-BR', 'pt-PT']));
 check('legacy Hebrew without a supported Hebrew locale has no match', null, pickBestLocale('iw-IL', ['es', 'ru']));
+check('Nynorsk without a supported Norwegian locale has no match', null, pickBestLocale('nn-NO', ['es', 'de']));
 check('en-US,en;q=0.9 -> null (EN not in SUPPORTED list -> falls through; let middleware decide)', null, pickBestLocale('en-US,en;q=0.9', SUPPORTED));
 check('it,nl -> null', null, pickBestLocale('it,nl', SUPPORTED));
 check('empty string -> null', null, pickBestLocale('', SUPPORTED));
@@ -157,7 +159,7 @@ check(
   mockReqRes('GET', '/', { 'accept-language': 'fr-CA,en;q=0.8' })
 );
 
-for (const locale of ['pt-BR', 'id', 'he', 'fr', 'ar', 'vi']) {
+for (const locale of ['pt-BR', 'id', 'he', 'fr', 'nb', 'ar', 'vi']) {
   check(
     'canonical locale cookie overrides language preference: ' + locale,
     { nextCalled: false, redirectArgs: { status: 302, location: '/' + locale } },

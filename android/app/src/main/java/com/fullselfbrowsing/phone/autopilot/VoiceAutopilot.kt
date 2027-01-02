@@ -9,12 +9,19 @@ import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.voice.Asker
 import com.fullselfbrowsing.phone.voice.Heard
+import com.fullselfbrowsing.phone.voice.Known
 import com.fullselfbrowsing.phone.voice.Later
+import com.fullselfbrowsing.phone.voice.ListenTo
+import com.fullselfbrowsing.phone.voice.LockedEar
 import com.fullselfbrowsing.phone.voice.Microphone
 import com.fullselfbrowsing.phone.voice.Pending
+import com.fullselfbrowsing.phone.voice.SpeakerModel
+import com.fullselfbrowsing.phone.voice.SpeakerThread
 import com.fullselfbrowsing.phone.voice.Transcription
 import com.fullselfbrowsing.phone.voice.Used
 import com.fullselfbrowsing.phone.voice.VoiceHost
+import com.fullselfbrowsing.phone.voice.VoiceLockStore
+import com.fullselfbrowsing.phone.voice.VoiceRecording
 import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.voice.VoiceSession
 import java.util.UUID
@@ -54,7 +61,7 @@ internal interface VoicePhone {
 /**
  * The voice autopilot (Phase 14): from a tap on the waveform until one Stop it listens, and works on this phone for whom
  * it hears, with the owner's own model or on the FSB free trial, and with no terminal. It joins the microphone, the words
- * ([VoiceHost], [VoiceSession]), the tasks ([SpokenTasks]) and the pill ([VoiceFaces]).
+ * ([VoiceHost], [VoiceSession]), whose words they are ([LockedEar]), the tasks ([SpokenTasks]) and the pill ([VoiceFaces]).
  *
  * While it is on it holds the phone, so a terminal's agent waits; it does not start while one of them works. Locking the
  * phone ends it, and it never wakes or unlocks one.
@@ -81,7 +88,8 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         talk = made
         made.begin(
             when {
-                !hears -> NO_MICROPHONE
+                // What the owner reads to save their voice is no command.
+                !hears || VoiceRecording.on -> NO_MICROPHONE
                 key == null -> over ?: if (trial == null) Ending.KEY else FsbTrial.UNAVAILABLE
                 !phone.bridge.holdLocal(AGENT) -> Ending.PHONE
                 else -> null
@@ -100,6 +108,9 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
 
     /** The user's touch paused FSB, or that is over. */
     fun paused(on: Boolean) = post { talk?.paused(on) }
+
+    /** Everybody is heard from now on, until this talk ends. What the user chose in Settings stays as it is. */
+    fun everyone() = post { talk?.everyone() }
 
     /** The user is done with the answer on the pill. */
     fun read() = post { talk?.read() }
@@ -154,6 +165,12 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             clock = SystemClock::uptimeMillis,
         )
 
+        private val later = Later { ms, then ->
+            val due = Runnable { then() }
+            handler.postDelayed(due, ms)
+            Pending { handler.removeCallbacks(due) }
+        }
+
         private val session = VoiceSession(
             work = tasks,
             asker = Asker { system, text, done ->
@@ -165,22 +182,51 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
                 }
                 Pending { halt.halt() }
             },
-            later = Later { ms, then ->
-                val due = Runnable { then() }
-                handler.postDelayed(due, ms)
-                Pending { handler.removeCallbacks(due) }
-            },
+            later = later,
             playing = ::sounds,
             clock = SystemClock::uptimeMillis,
             log = phone::log,
             hearing = { faces.hearing(it); draw() },
+            settled = { sentence, ignored -> locked.sorted(sentence.n, ignored) },
             ended = { why, reason -> deaf(named(reason) ?: why.takeUnless { it == VoiceSession.BYE || it == VoiceSession.IDLE }) },
+        )
+
+        private val speaker = SpeakerThread(open = { SpeakerModel.open(phone.context) }, post = { again(it) })
+        /** The microphone is open on the way for a call, which makes another sound of a voice. */
+        private var onCall = false
+
+        /** Whether this build can tell voices apart. */
+        private val tells by lazy { SpeakerModel.isIn(phone.context) }
+
+        private val choice = VoiceLockStore.of(phone.context)
+        /** Once it is read it is the one of this talk: while its owner has it learnt anew no talk goes on. */
+        private var voice: Known? = null
+
+        /** The saved voice. A Keystore that gives no answer is asked again with the next sentence. */
+        private fun saved(): Known? = voice ?: choice.voice()?.also { voice = it }
+
+        /** Whose words are heard. What Settings says is asked as each sentence begins, so a change there needs no new talk. */
+        private val locked: LockedEar = LockedEar(
+            // Without the model nobody can be told from anybody: a lock on the saved voice then hears no one, and the other one does nothing.
+            whom = { choice.listenTo.takeIf { it == ListenTo.ME || tells } ?: ListenTo.EVERYONE },
+            saved = ::saved,
+            prints = speaker,
+            later = later,
+            // The command before a "stop" may still be on its way to being a task.
+            working = { tasks.now().running || session.sortingNow },
+            aside = { onCall || sounds() },
+            clock = SystemClock::uptimeMillis,
+            show = object : LockedEar.Show {
+                override fun unknown(on: Boolean) { faces.unknown(on); draw() }
+                override fun failed() { faces.unlocked(); draw() }
+            },
         )
 
         private val host = VoiceHost(
             languages = phone.context.resources.configuration.locales.let { all -> (0 until all.size()).map { all[it].language } },
             transcriber = Transcription(OpenRouterApi.client, key, state.hears.id, speechUrl, session = id, used = phone::used, trial = onTrial, post = { again(it) }),
             clock = SystemClock::uptimeMillis,
+            locked = locked,
             tell = session::heard,
         )
 
@@ -188,7 +234,10 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             onFrame = ::hears,
             onSilenced = { away -> again { faces.silenced(away); draw() } },
             playing = ::sounds,
-            onOpen = { call, canceller -> phone.log("microphone call=$call canceller=$canceller") },
+            onOpen = { call, canceller ->
+                phone.log("microphone call=$call canceller=$canceller")
+                again { onCall = call }
+            },
             onLost = { again { lost() } },
         )
 
@@ -233,7 +282,8 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
                 problem != null -> deaf(problem)
                 !microphone.open() -> deaf(NO_MICROPHONE)
                 else -> {
-                    phone.log("voice on")
+                    phone.log("voice on lock=${locked.on} saved=${choice.listenTo == ListenTo.ME && saved() != null}")
+                    if (locked.on) speaker.warm()
                     askTrial()
                 }
             }
@@ -259,6 +309,13 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             draw()
         }
 
+        fun everyone() {
+            if (!listening) return
+            host.open()
+            phone.log("lock open")
+            draw()
+        }
+
         fun stop() {
             if (!on) return
             session.stop()
@@ -274,6 +331,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             listening = false
             microphone.close()
             host.close()
+            speaker.close()
             faces.closed(why)
             phone.log("voice off")
             VoiceService.end(phone.context)
@@ -311,6 +369,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         private fun draw() {
             if (talk !== this) return
             handler.removeCallbacks(redraw)
+            faces.locked(listening && locked.opens)
             val (face, until) = faces.view()
             if (face == null && !on) return leave()
             phone.show(face)

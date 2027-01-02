@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "figma.get_file_components",
+  "origin": "https://www.figma.com",
+  "endpoint": "/api/files/{{file_key}}/components",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "file_key": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Figma file key"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "file_key"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {components: map(&(not_null(@, `{}`) | {key: to_string(not_null(key, '')), name: to_string(not_null(name, '')), description: to_string(not_null(description, '')), node_id: to_string(not_null(node_id, '')), thumbnail_url: thumbnail_url, containing_frame: to_string(not_null(containing_frame.name, '')), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), (type(components) == 'array' && components || `[]`))})",
+  "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+}

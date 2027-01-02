@@ -8,7 +8,7 @@
     "see all my models in gemini",
     "list available gemini models in gemini"
   ],
-  "description": "List all available Gemini AI models. Returns model IDs, display names, descriptions, and which is the default. Use the model ID when sending messages to select a specific model.",
+  "description": "List the Gemini models available to the account that the selected tab shows. Returns model IDs, display names, descriptions, and which model is the account's default, which can differ from the one Gemini opens with. If the read fails in a tab that has been open for a long time, reload the tab.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

@@ -93,6 +93,14 @@ internal object OpenSourceLicences {
                 "AutoValue annotations 1.6.3, JSR 305 3.0.2 and Checker Framework qualifiers 3.43.0. " +
                 "The Checker Framework's MIT text is among ML Kit's notices.",
             listOf(APACHE_TEXT), emptyList()))
+        add(Licence("LiteRT", "1.4.2", APACHE, "Google LLC and The TensorFlow Authors. It runs the voice lock's model, on the phone. " +
+            "Its licence and that of FarmHash, which is inside it, follow, then ML Kit's own notices, which hold those of the " +
+            "other libraries inside it.",
+            listOf("litert-LICENSE.txt", "mit-farmhash.txt", ML_KIT_TEXT), listOf("com.google.ai.edge.litert:litert:1.4.2")))
+        add(Licence("ReDimNet, sound front end", "", "MIT License",
+            "Copyright (c) 2024 ID R&D, Inc. The voice lock's picture of a sound is written after features_tf.py in " +
+                "https://github.com/PalabraAI/redimnet2.",
+            listOf("mit-redimnet.txt"), emptyList()))
         add(Licence("kotpass", "0.13.0", "MIT License",
             "Copyright (c) 2021 Denis T. It carries three libraries, listed next: Bouncy Castle, " +
                 "Apache Commons Lang 3 and Kotlin Xml Builder.",

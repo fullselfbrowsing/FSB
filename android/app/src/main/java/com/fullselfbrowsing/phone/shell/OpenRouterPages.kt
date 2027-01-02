@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -39,6 +40,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,6 +81,10 @@ import com.fullselfbrowsing.phone.autopilot.OpenRouterApi
 import com.fullselfbrowsing.phone.autopilot.OpenRouterConnect
 import com.fullselfbrowsing.phone.autopilot.RouterModel
 import com.fullselfbrowsing.phone.autopilot.RouterModels
+import com.fullselfbrowsing.phone.voice.ListenTo
+import com.fullselfbrowsing.phone.voice.SavedVoice
+import com.fullselfbrowsing.phone.voice.SpeakerModel
+import com.fullselfbrowsing.phone.voice.VoiceLockStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -150,6 +156,7 @@ internal fun ColumnScope.VoiceSettings(open: (SettingsRoute) -> Unit) {
         }
     }
     VoiceSwitch(voiceTurn(state))
+    VoiceLockChoice(open)
 }
 
 @Composable
@@ -177,6 +184,13 @@ internal class VoiceTurn(
     val where: String get() = if (state?.connected != false) SettingsCopy.VOICE_WHERE else SettingsCopy.VOICE_WHERE_TRIAL
 }
 
+/** Refused for good, Android shows no prompt and only its settings can change it. A first refusal has a rationale. */
+internal fun microphoneSettings(activity: Activity) {
+    if (activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) return
+    openPage(activity, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
 /** Turning voice on asks for the microphone first, and voice stays off when that is refused (D-03). */
 @Composable
 internal fun voiceTurn(state: OpenRouterAccount.State?): VoiceTurn {
@@ -196,11 +210,7 @@ internal fun voiceTurn(state: OpenRouterAccount.State?): VoiceTurn {
             refused = false
             turn(true)
         } else {
-            // Refused for good, Android shows no prompt and only its settings can change it. A first refusal has a rationale.
-            if (refused && activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false) {
-                openPage(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            if (refused) activity?.let(::microphoneSettings)
             refused = true
         }
     }
@@ -220,6 +230,61 @@ private fun VoiceSwitch(voice: VoiceTurn) {
         SettingsCard { SwitchRow(SettingsCopy.VOICE_ENABLE, voice.on, enabled = voice.state != null, waits = true) { on -> voice.turn(on) } }
         CardNote(voice.where)
         if (voice.refused) CardNote(SettingsCopy.VOICE_NO_MICROPHONE)
+    }
+}
+
+/**
+ * Whom voice listens to, which the design does not have (issue 250). A build without the speaker model cannot tell voices
+ * apart and has no such row, unless a voice was saved or chosen in another one: then nobody is heard, and that has to end
+ * here, and the voice can be deleted.
+ *
+ * Whoever holds the phone may choose the saved voice, and only its owner may let others in again ([confirmOwner]). What
+ * is kept decides that, and never what this page shows of it, which can be older.
+ */
+@Composable
+private fun VoiceLockChoice(open: (SettingsRoute) -> Unit) {
+    val activity = LocalActivity.current ?: return
+    val app = activity.applicationContext
+    val scope = rememberCoroutineScope()
+    val store = remember { VoiceLockStore.of(app) }
+    val tells = remember { SpeakerModel.isIn(app) }
+    var choice by remember { mutableStateOf(store.listenTo) }
+    var seen by remember { mutableIntStateOf(0) }
+    /** The voice that is saved, or null until that is read. */
+    val saved by produceState<SavedVoice?>(null, seen) { value = withContext(Dispatchers.IO) { store.saved() } }
+    // Another screen of FSB's may have changed both meanwhile.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        choice = store.listenTo
+        seen += 1
+    }
+    if (!tells && choice != ListenTo.ME && !store.kept) return
+    fun set(to: ListenTo) {
+        store.listenTo = to
+        choice = to
+    }
+    SettingsSection {
+        SettingsCard {
+            MenuRow(SettingsCopy.LISTEN_TO, choice, ListenTo.entries.filter { tells || it != ListenTo.STARTER }, SettingsCopy::listenTo) { to ->
+                when {
+                    store.loosens(to) -> scope.launch { if (confirmOwner(activity)) set(to) }
+                    to == ListenTo.ME && to != store.listenTo && saved != SavedVoice.READY -> open(SettingsRoute.YourVoice)
+                    else -> set(to)
+                }
+            }
+            if (tells || store.kept) {
+                CardDivider()
+                ValueRow(SettingsCopy.YOUR_VOICE, savedValue(saved)) { open(SettingsRoute.YourVoice) }
+            }
+        }
+        when (choice) {
+            ListenTo.ME -> when {
+                !tells -> CardNote(SettingsCopy.LISTEN_ME_NO_MODEL, dangerHue())
+                saved == null || saved == SavedVoice.READY -> CardNote(SettingsCopy.LISTEN_ME_NOTE)
+                else -> CardNote(SettingsCopy.LISTEN_ME_NONE, dangerHue())
+            }
+            ListenTo.STARTER -> CardNote(SettingsCopy.LISTEN_STARTER_NOTE)
+            ListenTo.EVERYONE -> Unit
+        }
     }
 }
 

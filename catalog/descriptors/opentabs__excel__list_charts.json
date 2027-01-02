@@ -9,7 +9,7 @@
     "list charts in excel online",
     "list all charts in a worksheet in excel"
   ],
-  "description": "List all charts in a worksheet. Returns chart names, IDs, dimensions, and positions.",
+  "description": "List all charts in a worksheet of the workbook open in the selected tab. Returns chart names, IDs, dimensions, and positions.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

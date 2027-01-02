@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "cockroachdb.get_credit_trial_status",
+  "origin": "https://cockroachlabs.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "cockroachdb",
+    "action": "get_credit_trial_status"
+  }
+}

@@ -2,19 +2,19 @@
   'use strict';
 
   /**
-   * Tinder storage-bearer READ head.
+   * Tinder reads.
    *
-   * Tinder's web app stores its API token and persistent device id in first-party
-   * page storage. The handler declares those storage needs in the bound spec; the
-   * origin-pinned page request primitive reads them inside tinder.com and never
-   * returns the values to the service worker. Only GET read endpoints are active.
-   * Swipe, message, profile, and location mutations stay guarded fail-closed until
-   * live mutation-body UAT records the exact request shapes.
+   * The web app at tinder.com keeps its API token and a device ID in page storage and
+   * sends both to api.gotinder.com. Each read runs in the selected page, so neither
+   * value reaches the extension worker. Swipe, message, profile and location changes
+   * stay guarded until a live check records their request bodies.
    */
 
   var ORIGIN = 'https://www.tinder.com';
+  // www.tinder.com only redirects here, so no signed-in page has the www origin.
+  var APP_ORIGIN = 'https://tinder.com';
+  var API_ORIGIN = 'https://api.gotinder.com';
   var SERVICE = 'tinder.com';
-  var API_BASE = 'https://api.gotinder.com';
   var INT_LIMIT = 9007199254740991;
 
   var STRING = { type: 'string', minLength: 1 };
@@ -96,112 +96,200 @@
   function fallback(slug, reason) {
     return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
       slug: slug,
-      reason: reason || 'tinder-api-shape-mismatch',
+      reason: reason,
       fellBackToDom: true
     });
   }
 
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
+  // Runs in the selected page, which keeps the token and the device ID.
+  async function readTinderInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var isObject = kit.isObject;
+    // A browser profile has one Tinder session. Signing out empties this value.
+    var token = kit.storage('localStorage', 'TinderWeb/APIToken');
+    if (!token) { return kit.failure('tinder-signed-out', 'RECIPE_LOGGED_OUT'); }
 
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function bool(value) {
-    return value === true;
-  }
-
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value));
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
+    // With one of these settings on, Tinder's page adds an automation check or a client
+    // fingerprint to every request. A read has neither, so it stops instead of leaving them out.
+    var stored = kit.parseJson(kit.storage('localStorage', 'TinderWeb/ConfigService'));
+    var settings = isObject(stored) && isObject(stored.levers) ? stored.levers : {};
+    if (isOn('integrity.agent_signals_enabled') || isOn('integrity.csh_v1_enabled')) {
+      return kit.failure('tinder-page-check-required');
     }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
 
-  function apiSpec(path, pairs) {
-    return {
-      url: API_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'platform': 'web',
-        'app-version': '1070700',
-        'tinder-version': '7.7.0',
-        'x-supported-image-formats': 'webp,jpeg'
+    function isOn(name) { return Array.isArray(settings[name]) && settings[name][0] === true; }
+
+    function text(value) { return value === undefined || value === null ? '' : String(value); }
+
+    // Zero is a real gender code and a real distance, so a missing number stays null.
+    function number(value) { return typeof value === 'number' ? value : null; }
+
+    function flag(value) { return typeof value === 'boolean' ? value : null; }
+
+    function list(value) { return Array.isArray(value) ? value.filter(isObject) : []; }
+
+    function names(value) { return list(value).map(function (item) { return text(item.name); }); }
+
+    // Tinder's page takes the ID of a profile from either field.
+    function userId(user) {
+      var id = isObject(user) ? user._id || user.id : '';
+      return typeof id === 'string' ? id : '';
+    }
+
+    function mapPhoto(photo) {
+      return {
+        id: text(photo.id),
+        url: text(photo.url),
+        processedFiles: list(photo.processedFiles).map(function (file) {
+          return { url: text(file.url), height: number(file.height), width: number(file.width) };
+        })
+      };
+    }
+
+    function mapProfile(user) {
+      return {
+        id: userId(user),
+        name: text(user.name),
+        bio: text(user.bio),
+        birth_date: text(user.birth_date),
+        gender: number(user.gender),
+        jobs: list(user.jobs).map(function (job) {
+          return { company: text(job.company && job.company.name), title: text(job.title && job.title.name) };
+        }),
+        schools: names(user.schools).map(function (name) { return { name: name }; }),
+        photos: list(user.photos).map(mapPhoto),
+        verified: list(user.badges).some(function (badge) { return badge.type === 'selfie_verified'; }),
+        distance_mi: number(user.distance_mi)
+      };
+    }
+
+    function mapMatch(match) {
+      return {
+        id: match._id,
+        // A group match has no single person.
+        person: userId(match.person) ? mapProfile(match.person) : null,
+        created_date: text(match.created_date),
+        last_activity_date: text(match.last_activity_date),
+        // With this setting on, the page takes a match out of its lists from this time on.
+        archived: isOn('postmatch.match_expiration_enabled') && !!match.archive_at && match.archive_at <= Date.now(),
+        message_count: number(match.message_count),
+        // The page takes these messages for the latest ones and loads older ones from another route.
+        may_have_older_messages: true,
+        messages: list(match.messages).map(function (message) {
+          return {
+            id: text(message._id),
+            match_id: text(message.match_id),
+            from: text(message.from),
+            to: text(message.to),
+            message: text(message.message),
+            sent_date: text(message.sent_date)
+          };
+        })
+      };
+    }
+
+    // Each returns null when the reply does not have the expected shape.
+    var project = {
+      get_current_user: function (data) {
+        var user = data.user;
+        return userId(user) ? { profile: Object.assign(mapProfile(user), {
+          custom_gender: text(user.custom_gender),
+          age_filter_min: number(user.age_filter_min),
+          age_filter_max: number(user.age_filter_max),
+          distance_filter: number(user.distance_filter),
+          gender_filter: number(user.gender_filter),
+          discoverable: flag(user.discoverable),
+          create_date: text(user.create_date),
+          interests: names(user.user_interests && user.user_interests.selected_interests)
+        }) } : null;
       },
-      body: null,
-      query: {},
-      authStrategy: 'none',
-      credentials: 'omit',
-      origin: ORIGIN,
-      extract: '@',
-      _authNeed: {
-        kind: 'bearer',
-        source: 'storage',
-        storage: 'localStorage',
-        tokenKey: 'TinderWeb/APIToken',
-        parseJson: false,
-        header: 'X-Auth-Token',
-        prefix: '',
-        extraHeaders: [
-          { header: 'persistent-device-id', storageKey: 'TinderWeb/uuid', parseJson: false }
-        ]
+      get_user: function (data) {
+        return userId(data.results) === request.args.user_id
+          ? { profile: mapProfile(data.results) } : null;
+      },
+      get_fast_match_count: function (data) {
+        // For a range, the page shows the count with a plus sign: it is the lower bound.
+        return typeof data.count === 'number' ? { count: data.count, is_range: flag(data.is_range) } : null;
+      },
+      get_fast_match_preview: function (data) {
+        if (!Array.isArray(data.results) || !data.results.every(function (item) { return isObject(item) && isObject(item.user); })) {
+          return null;
+        }
+        // The page reads no cursor and no total here, so a cut list cannot be told from a complete one.
+        return { preview: data.results.map(function (item) {
+          var photo = list(item.user.photos)[0];
+          return { user_id: userId(item.user), teaser: text(item.teaser && item.teaser.string), photo: photo ? mapPhoto(photo) : null };
+        }), count: data.results.length, may_have_more: true };
+      },
+      get_recommendations: function (data) {
+        // With no profile to show, Tinder sends the delay before the next try and no list.
+        var results = data.results === undefined && typeof data.timeout === 'number' ? [] : data.results;
+        if (!Array.isArray(results) || !results.every(isObject)) { return null; }
+        // The page also skips the cards of other types.
+        var cards = results.filter(function (item) { return item.type === 'user'; });
+        return cards.every(function (item) { return userId(item.user); }) ? { recommendations: cards.map(function (item) {
+          var teasers = list(item.teasers);
+          // The page itself reads only the single teaser.
+          if (!teasers.length) { teasers = list([item.teaser]); }
+          return {
+            profile: mapProfile(Object.assign({}, item, item.user, { _id: userId(item.user) })),
+            content_hash: text(item.content_hash),
+            s_number: number(item.s_number),
+            teasers: teasers.map(function (teaser) { return { type: text(teaser.type), string: text(teaser.string) }; })
+          };
+        }), count: cards.length } : null;
+      },
+      list_matches: function (data) {
+        if (!Array.isArray(data.matches) || !data.matches.every(function (match) {
+          return isObject(match) && typeof match._id === 'string' && !!match._id;
+        })) { return null; }
+        // The page also drops matches that have ended.
+        var matches = data.matches.filter(function (match) { return !match.closed && !match.dead; });
+        return { matches: matches.map(mapMatch), next_page_token: text(data.next_page_token), count: matches.length };
       }
     };
+
+    var response = await kit.fetchJson(request.url, { headers: {
+      'X-Auth-Token': token,
+      'persistent-device-id': text(kit.storage('localStorage', 'TinderWeb/uuid')),
+      platform: 'web',
+      // The web client of December 2026. It derives app-version from its version number.
+      'app-version': '1074500',
+      'tinder-version': '7.45.0',
+      'x-supported-image-formats': 'webp,jpeg'
+    } });
+    var isUser = request.action === 'get_user';
+    if (isUser && (response.status === 404 || response.status === 410)) { return kit.failure('tinder-user-unavailable'); }
+    if (!response.success) { return response; }
+
+    // A profile by ID comes as { status, results }, every other reply as { meta: { status }, data }.
+    var body = isObject(response.data) ? response.data : {};
+    var status = isUser ? body.status : body.meta && body.meta.status;
+    if (body.error || (status !== undefined && status !== 200)) { return kit.failure('tinder-error-response'); }
+    var data = isUser ? body : body.data;
+    var result = isObject(data) ? project[request.action](data) : null;
+    return result ? { success: true, status: response.status, data: result } : kit.failure('tinder-api-shape-mismatch');
   }
 
-  function unwrapResult(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, result && result.error === 'auth-storage-missing'
-        ? 'tinder-auth-storage-missing'
-        : 'tinder-api-request-failed');
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'tinder-api-http-error');
-    }
-    if (!isObject(result.data)) {
-      return fallback(slug, 'tinder-api-shape-mismatch');
-    }
-    return { success: true, status: result.status, data: result.data };
-  }
-
-  function readHandler(slug, params, requestBuilder, parser) {
+  // route returns the path and query, or an empty string when an argument is unusable.
+  function readHandler(action, params, rule, route) {
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback(slug, 'tinder-execute-bound-spec-unavailable');
+      params: params,
+      boundRead: {
+        requests: [Object.assign({ method: 'GET', origin: API_ORIGIN }, rule)],
+        matchesOrigin: function (origin) { return origin === APP_ORIGIN; },
+        exampleOrigin: APP_ORIGIN,
+        execute: function (args, ctx) {
+          var target = route(args);
+          return target ? ctx.runInPage(readTinderInPage, { action: action, args: args, url: API_ORIGIN + target })
+            : ctx.failure('invalid-tinder-arguments', 'RECIPE_SCHEMA_INVALID');
         }
-        var request = requestBuilder(args || {});
-        var res = await ctx.executeBoundSpec(apiSpec(request.path, request.pairs || []), ctx.tabId);
-        var unwrapped = unwrapResult(res, slug);
-        if (!unwrapped.success) { return unwrapped; }
-        return parser(unwrapped.data, slug);
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'tinder', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
@@ -218,183 +306,23 @@
     };
   }
 
-  function dataObject(envelope) {
-    return isObject(envelope && envelope.data) ? envelope.data : envelope;
-  }
-
-  function mapPhoto(photo) {
-    if (!isObject(photo)) { return null; }
-    return {
-      id: str(photo.id),
-      url: str(photo.url),
-      processedFiles: list(photo.processedFiles).map(function (file) {
-        return isObject(file) ? {
-          url: str(file.url),
-          height: num(file.height),
-          width: num(file.width)
-        } : null;
-      }).filter(Boolean)
-    };
-  }
-
-  function mapProfile(user) {
-    if (!isObject(user)) { return null; }
-    return {
-      id: str(user._id || user.id),
-      name: str(user.name),
-      bio: str(user.bio),
-      birth_date: str(user.birth_date),
-      gender: num(user.gender),
-      jobs: list(user.jobs),
-      schools: list(user.schools),
-      photos: list(user.photos).map(mapPhoto).filter(Boolean),
-      verified: bool(user.is_verified || user.photo_verified),
-      distance_mi: num(user.distance_mi || user.distanceMi)
-    };
-  }
-
-  function mapRecommendation(item) {
-    var user = isObject(item && item.user) ? item.user : item;
-    var profile = mapProfile(user);
-    if (!profile) { return null; }
-    return {
-      profile: profile,
-      content_hash: str(item && item.content_hash),
-      s_number: item && item.s_number !== undefined ? num(item.s_number) : null,
-      teasers: list(item && item.teasers)
-    };
-  }
-
-  function mapFastMatchPreview(item) {
-    if (!isObject(item)) { return null; }
-    return {
-      user_id: str(item.user_id || item._id || item.id),
-      teaser: str(item.teaser || item.type),
-      photo: mapPhoto(item.photo || item)
-    };
-  }
-
-  function mapMatch(match) {
-    if (!isObject(match)) { return null; }
-    var person = isObject(match.person) ? match.person : (isObject(match.user) ? match.user : null);
-    return {
-      id: str(match._id || match.id),
-      person: mapProfile(person),
-      created_date: str(match.created_date),
-      last_activity_date: str(match.last_activity_date),
-      message_count: num(match.message_count),
-      messages: list(match.messages)
-    };
-  }
-
-  function parseCurrentUser(data, slug) {
-    var d = dataObject(data);
-    var user = isObject(d.user) ? d.user : (isObject(data.user) ? data.user : null);
-    var profile = mapProfile(user);
-    return profile ? { success: true, data: { profile: profile } } : fallback(slug);
-  }
-
-  function parseFastMatchCount(data, slug) {
-    var d = dataObject(data);
-    var count = d.count !== undefined ? d.count : data.count;
-    if (count === undefined || count === null) { return fallback(slug); }
-    return { success: true, data: { count: num(count) } };
-  }
-
-  function parseFastMatchPreview(data, slug) {
-    var d = dataObject(data);
-    var items = Array.isArray(d.data) ? d.data : (Array.isArray(d.results) ? d.results : (Array.isArray(data.data) ? data.data : []));
-    if (!Array.isArray(items)) { return fallback(slug); }
-    return {
-      success: true,
-      data: {
-        preview: items.map(mapFastMatchPreview).filter(Boolean),
-        count: items.length
-      }
-    };
-  }
-
-  function parseRecommendations(data, slug) {
-    var d = dataObject(data);
-    var items = Array.isArray(d.results) ? d.results : [];
-    if (!Array.isArray(items)) { return fallback(slug); }
-    return {
-      success: true,
-      data: {
-        recommendations: items.map(mapRecommendation).filter(Boolean),
-        count: items.length
-      }
-    };
-  }
-
-  function parseUser(data, slug) {
-    var d = dataObject(data);
-    var user = isObject(d.results) ? d.results : (isObject(d.user) ? d.user : (isObject(data.results) ? data.results : null));
-    var profile = mapProfile(user);
-    return profile ? { success: true, data: { profile: profile } } : fallback(slug);
-  }
-
-  function parseMatches(data, slug) {
-    var d = dataObject(data);
-    var matches = Array.isArray(d.matches) ? d.matches : [];
-    if (!Array.isArray(matches)) { return fallback(slug); }
-    return {
-      success: true,
-      data: {
-        matches: matches.map(mapMatch).filter(Boolean),
-        next_page_token: str(d.next_page_token),
-        count: matches.length
-      }
-    };
-  }
-
   var handlers = {
-    'tinder.get_current_user': readHandler(
-      'tinder.get_current_user',
-      EMPTY_PARAMS,
-      function () { return { path: '/v2/profile', pairs: [['include', 'user']] }; },
-      parseCurrentUser
-    ),
-    'tinder.get_fast_match_count': readHandler(
-      'tinder.get_fast_match_count',
-      EMPTY_PARAMS,
-      function () { return { path: '/v2/fast-match/count' }; },
-      parseFastMatchCount
-    ),
-    'tinder.get_fast_match_preview': readHandler(
-      'tinder.get_fast_match_preview',
-      EMPTY_PARAMS,
-      function () { return { path: '/v2/fast-match/teaser' }; },
-      parseFastMatchPreview
-    ),
-    'tinder.get_recommendations': readHandler(
-      'tinder.get_recommendations',
-      EMPTY_PARAMS,
-      function () { return { path: '/v2/recs/core', pairs: [['locale', 'en']] }; },
-      parseRecommendations
-    ),
-    'tinder.get_user': readHandler(
-      'tinder.get_user',
-      USER_ID_PARAMS,
-      function (a) { return { path: '/user/' + encodeSegment(a.user_id) }; },
-      parseUser
-    ),
-    'tinder.list_matches': readHandler(
-      'tinder.list_matches',
-      LIST_MATCHES_PARAMS,
-      function (a) {
-        return {
-          path: '/v2/matches',
-          pairs: [
-            ['count', a.count || 25],
-            ['locale', 'en'],
-            ['is_tinder_u', 'false'],
-            ['page_token', a.page_token]
-          ]
-        };
-      },
-      parseMatches
-    ),
+    'tinder.get_current_user': readHandler('get_current_user', EMPTY_PARAMS, { path: '/v2/profile', query: { include: ['user'] } },
+      function () { return '/v2/profile?include=user'; }),
+    'tinder.get_fast_match_count': readHandler('get_fast_match_count', EMPTY_PARAMS, { path: '/v2/fast-match/count' },
+      function () { return '/v2/fast-match/count'; }),
+    // The singular /v2/fast-match/teaser returns one image URL and a count, without a list.
+    'tinder.get_fast_match_preview': readHandler('get_fast_match_preview', EMPTY_PARAMS, { path: '/v2/fast-match/teasers' },
+      function () { return '/v2/fast-match/teasers'; }),
+    'tinder.get_recommendations': readHandler('get_recommendations', EMPTY_PARAMS, { path: '/v2/recs/core' },
+      function () { return '/v2/recs/core?locale=en'; }),
+    'tinder.get_user': readHandler('get_user', USER_ID_PARAMS, { path: '/user/*' }, function (args) {
+      return /^[0-9a-f]{24}$/i.test(args.user_id) ? '/user/' + args.user_id : '';
+    }),
+    'tinder.list_matches': readHandler('list_matches', LIST_MATCHES_PARAMS, { path: '/v2/matches' }, function (args) {
+      return '/v2/matches?count=' + (args.count || 20) + '&locale=en&is_tinder_u=false' +
+        (args.page_token ? '&page_token=' + encodeURIComponent(args.page_token) : '');
+    }),
     'tinder.get_metadata': guardedHandler('tinder.get_metadata', 'write', EMPTY_PARAMS),
     'tinder.get_updates': guardedHandler('tinder.get_updates', 'write', UPDATES_PARAMS),
     'tinder.like_message': guardedHandler('tinder.like_message', 'write', MESSAGE_ID_PARAMS),

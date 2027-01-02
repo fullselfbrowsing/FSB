@@ -136,8 +136,18 @@
     return result;
   }
 
-  function readHandler(slug, params, pathForArgs, queryForArgs, guard) {
-    return {
+  // `transform(data, args)` is optional; it reshapes the data of a guarded
+  // success only, so fallbacks pass through untouched. A reviewed read also
+  // exposes the guard and transform as a response decoder, so a bundled recipe
+  // for the same request returns what this handler returns. responseParams
+  // names the arguments that shape only the result.
+  function readHandler(slug, params, pathForArgs, queryForArgs, guard, transform, reviewed) {
+    function project(res, a) {
+      var out = guardResult(res, slug, guard);
+      if (typeof transform !== 'function' || !out || out.success !== true) { return out; }
+      return Object.assign({}, out, { data: transform(out.data, a) });
+    }
+    var handler = {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
@@ -150,9 +160,94 @@
         var path = typeof pathForArgs === 'function' ? pathForArgs(a) : pathForArgs;
         var query = typeof queryForArgs === 'function' ? queryForArgs(a) : queryForArgs;
         var res = await ctx.executeBoundSpec(buildSpec(path, query || {}), ctx.tabId);
-        return guardResult(res, slug, guard);
+        return project(res, a);
       }
     };
+    if (reviewed) {
+      handler.responseContract = Object.freeze({
+        kind: 'datadog-web',
+        endpoint: reviewed.endpoint,
+        responseParams: Object.freeze(reviewed.responseParams || []),
+        ...(reviewed.metricsFrom ? { metricsFrom: reviewed.metricsFrom } : {}),
+        decode: function(result, args) {
+          if (!result || result.success !== true) { return fallback(slug, 'datadog-http-auth-or-rot'); }
+          // The recipe result keeps the status, final URL and projection only.
+          return project({ success: true, status: result.status, finalUrl: result.finalUrl, data: result.data }, args || {});
+        }
+      });
+    }
+    return handler;
+  }
+
+  function metricsFrom(args) {
+    return args.from || Math.floor(Date.now() / 1000) - 3600;
+  }
+
+  // The server filters by time. Apply the caller's metric prefix to the result.
+  function filterMetricNames(data, a) {
+    if (!isObject(data) || !Array.isArray(data.metrics)) { return data; }
+    var prefix = String(a.query == null ? '' : a.query).replace(/\*+$/, '');
+    if (!prefix) { return data; }
+    return Object.assign({}, data, {
+      metrics: data.metrics.filter(function(name) {
+        return typeof name === 'string' && name.indexOf(prefix) === 0;
+      })
+    });
+  }
+
+  // Datadog cannot search dashboards or services by text, so the match runs here over one page of
+  // SEARCH_PAGE entries. truncated says that the caller's limit cut the matches on this page. The next
+  // page is named only when this one came back full, because a match can be further on.
+  var SEARCH_PAGE = 100;
+
+  function dashboardPage(args) {
+    return { count: SEARCH_PAGE, start: args.start || 0 };
+  }
+
+  function filterDashboards(data, args) {
+    var query = (args.query || '').toLowerCase();
+    var page = data.dashboards || [];
+    var limit = args.limit || 25;
+    var matches = page.filter(function (dashboard) {
+      if (!isObject(dashboard) || (args.author_handle && dashboard.author_handle !== args.author_handle)) {
+        return false;
+      }
+      var title = typeof dashboard.title === 'string' ? dashboard.title : '';
+      var description = typeof dashboard.description === 'string' ? dashboard.description : '';
+      return !query || title.toLowerCase().includes(query) || description.toLowerCase().includes(query);
+    });
+    return Object.assign({}, data, {
+      dashboards: matches.slice(0, limit),
+      truncated: matches.length > limit,
+      next_start: page.length >= SEARCH_PAGE ? (args.start || 0) + SEARCH_PAGE : null
+    });
+  }
+
+  // v2 and later schemas name the service in dd-service; the deprecated v1
+  // schema keeps it under info.
+  function serviceDefinitionName(entry) {
+    var doc = isObject(entry) && isObject(entry.attributes) ? entry.attributes.schema : null;
+    if (!isObject(doc)) { return ''; }
+    var name = doc['dd-service'];
+    if (typeof name !== 'string' && isObject(doc.info)) { name = doc.info['dd-service']; }
+    return typeof name === 'string' ? name : '';
+  }
+
+  // GET /api/v2/services/definitions accepts only page[size], page[number] and
+  // schema_version; 100 is the documented maximum size. Entries without a name are dropped.
+  function filterServiceDefinitions(data, a) {
+    if (!isObject(data) || !Array.isArray(data.data)) { return data; }
+    var needle = String(a.query == null ? '' : a.query).toLowerCase();
+    var limit = a.page_size || 25;
+    var matches = data.data.filter(function(entry) {
+      var name = serviceDefinitionName(entry);
+      return name !== '' && name.toLowerCase().indexOf(needle) !== -1;
+    });
+    return Object.assign({}, data, {
+      data: matches.slice(0, limit),
+      truncated: matches.length > limit,
+      next_page_number: data.data.length >= SEARCH_PAGE ? (a.page_number || 0) + 1 : null
+    });
   }
 
   function objOrArray(data) {
@@ -173,12 +268,44 @@
     };
   }
 
-  function tracePath(a) {
-    var traceId = String(a.trace_id || '');
-    if (/^[0-9a-f]+$/i.test(traceId) && traceId.length >= 16 && /[a-f]/i.test(traceId)) {
-      traceId = BigInt('0x' + (traceId.replace(/^0+/, '') || '0')).toString();
+  // The v1 trace route takes a 64-bit ID in decimal and finds a 128-bit trace by
+  // its lower half. Datadog reads an ID made only of digits as decimal.
+  function decimalTraceId(value) {
+    if (typeof value !== 'string' || !/^(?:\d{1,39}|[0-9a-f]{1,32})$/i.test(value)) { return ''; }
+    var id = BigInt.asUintN(64, BigInt((/[a-f]/i.test(value) ? '0x' : '') + value)).toString();
+    return id === '0' ? '' : id;
+  }
+
+  async function getTrace(args, ctx) {
+    var traceId = decimalTraceId(args.trace_id);
+    if (!traceId) { return typedRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-datadog-trace-id' }); }
+    var spec = buildSpec('/api/v1/trace/' + traceId);
+    spec.schemaVersion = 3;
+    spec.timeoutMs = 15000;
+    var result = await ctx.executeBoundSpec(spec, ctx.tabId);
+    if (result.status === 404 || result.status === 410) {
+      return typedRecipeError('RECIPE_HTTP_NOT_FOUND', { reason: 'datadog-trace-not-found' });
     }
-    return '/api/v1/trace/' + encodePath(traceId);
+    if (result.success !== true) { return result; }
+    if (result.redirected || result.status >= 400 || result.truncated) {
+      return { success: false, status: result.status, redirected: result.redirected,
+        bodyLimitExceeded: result.truncated === true, headers: result.headers };
+    }
+    var data = result.data;
+    if (result.finalUrl !== spec.url || !isObject(data) || Array.isArray(data.errors) || data.error
+        || !isObject(data.trace) || !isObject(data.trace.spans)) {
+      return fallback(ctx.slug, 'datadog-response-shape-mismatch');
+    }
+    var spans = Object.values(data.trace.spans);
+    var orphaned = data.orphaned == null ? [] : data.orphaned;
+    if (!Array.isArray(orphaned) || !(spans.length + orphaned.length)) {
+      return fallback(ctx.slug, 'datadog-response-shape-mismatch');
+    }
+    if (!spans.concat(orphaned).every(function(span) { return isObject(span) && span.trace_id === traceId; })) {
+      return fallback(ctx.slug, 'datadog-trace-id-mismatch');
+    }
+    return { success: true, status: result.status, finalUrl: result.finalUrl,
+      data: { trace: data.trace, orphaned: orphaned, is_truncated: data.is_truncated === true } };
   }
 
   var params = {
@@ -268,12 +395,14 @@
     }, ['query', 'from', 'to']),
     searchDashboards: schema({
       query: stringField('Search text'),
-      limit: integerField('Maximum results', 1, 100)
+      limit: integerField('Maximum results', 1, 100),
+      start: integerField('Offset', 0)
     }, ['query']),
     searchDashboardsAdvanced: schema({
       query: stringField('Search text'),
       author_handle: stringField('Author handle'),
-      limit: integerField('Maximum results', 1, 100)
+      limit: integerField('Maximum results', 1, 100),
+      start: integerField('Offset', 0)
     }, []),
     searchMonitors: schema({
       query: stringField('Monitor search query'),
@@ -286,7 +415,8 @@
     }, ['query']),
     searchServices: schema({
       query: stringField('Service search query'),
-      page_size: integerField('Results per page', 1, 100)
+      page_size: integerField('Results per page', 1, 100),
+      page_number: integerField('Page number', 0)
     }, ['query']),
     searchSlos: schema({
       query: stringField('SLO search query'),
@@ -334,8 +464,24 @@
       function(a) { return '/api/v1/synthetics/tests/' + encodePath(a.public_id) + '/results'; }, null, arrayKey('results')),
     'datadog.get_synthetics_test': readHandler('datadog.get_synthetics_test', params.publicId,
       function(a) { return '/api/v1/synthetics/tests/' + encodePath(a.public_id); }, null, objOrArray),
-    'datadog.get_trace': readHandler('datadog.get_trace', params.traceId,
-      tracePath, null, objOrArray),
+    'datadog.get_trace': {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: params.traceId,
+      boundRead: {
+        requests: [{ method: 'GET', origin: ORIGIN, path: '/api/v1/trace/*' }],
+        execute: getTrace
+      },
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback('datadog.get_trace', 'datadog-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'datadog', action: 'get_trace', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'datadog.get_usage_summary': readHandler('datadog.get_usage_summary', params.usageSummary,
       '/api/v1/usage/summary',
       function(a) { return { start_month: a.start_month, end_month: a.end_month,
@@ -364,8 +510,8 @@
       function(a) { return '/api/ui/metrics/all-tags/' + encodePath(a.metric_name); }, null, arrayKey('tags')),
     'datadog.list_metrics': readHandler('datadog.list_metrics', params.listMetrics,
       '/api/v1/metrics',
-      function(a) { return { q: a.query, from: a.from || (Math.floor(Date.now() / 1000) - 3600) }; },
-      arrayKey('metrics')),
+      function(a) { return { from: metricsFrom(a) }; }, arrayKey('metrics'), filterMetricNames,
+      { endpoint: '/api/v1/metrics', responseParams: ['query'], metricsFrom: metricsFrom }),
     'datadog.list_monitor_downtimes': readHandler('datadog.list_monitor_downtimes', params.monitorId,
       function(a) { return '/api/v1/monitor/' + encodePath(a.monitor_id); },
       { with_downtimes: true }, objOrArray),
@@ -373,7 +519,8 @@
       '/api/v1/monitor/tags', null, arrayKey('tags')),
     'datadog.list_monitors': readHandler('datadog.list_monitors', params.listMonitors,
       '/api/v1/monitor',
-      function(a) { return { page: a.page || 0, per_page: a.per_page || 50, tags: a.tags }; },
+      // GET /api/v1/monitor pages with page + page_size; the op keeps its per_page name.
+      function(a) { return { page: a.page || 0, page_size: a.per_page || 50, tags: a.tags }; },
       function(data) { return Array.isArray(data); }),
     'datadog.list_notebooks': readHandler('datadog.list_notebooks', params.listNotebooks,
       '/api/v1/notebooks',
@@ -388,7 +535,7 @@
       '/api/v1/slo/correction', null, objectDataOrArray),
     'datadog.list_slos': readHandler('datadog.list_slos', params.listSlos,
       '/api/v1/slo',
-      function(a) { return { limit: a.limit || 25, offset: a.offset || 0, tags_filter: a.tags }; },
+      function(a) { return { limit: a.limit || 25, offset: a.offset || 0, tags_query: a.tags }; },
       objectDataOrArray),
     'datadog.list_synthetics_tests': readHandler('datadog.list_synthetics_tests', params.pageSizeNumber,
       '/api/v1/synthetics/tests',
@@ -406,9 +553,11 @@
       '/api/v1/query',
       function(a) { return { from: a.from, to: a.to, query: a.query }; }, arrayKey('series')),
     'datadog.search_dashboards': readHandler('datadog.search_dashboards', params.searchDashboards,
-      '/api/v1/dashboard', null, arrayKey('dashboards')),
+      '/api/v1/dashboard', dashboardPage, arrayKey('dashboards'), filterDashboards,
+      { endpoint: '/api/v1/dashboard', responseParams: ['query', 'limit'] }),
     'datadog.search_dashboards_advanced': readHandler('datadog.search_dashboards_advanced', params.searchDashboardsAdvanced,
-      '/api/v1/dashboard', null, arrayKey('dashboards')),
+      '/api/v1/dashboard', dashboardPage, arrayKey('dashboards'), filterDashboards,
+      { endpoint: '/api/v1/dashboard', responseParams: ['query', 'author_handle', 'limit'] }),
     'datadog.search_monitors': readHandler('datadog.search_monitors', params.searchMonitors,
       '/api/v1/monitor/search',
       function(a) { return { query: a.query, per_page: a.per_page || 25, page: a.page || 0 }; },
@@ -419,8 +568,9 @@
       objectDataOrArray),
     'datadog.search_services': readHandler('datadog.search_services', params.searchServices,
       '/api/v2/services/definitions',
-      function(a) { return { 'page[size]': a.page_size || 25, 'filter[query]': a.query }; },
-      objectDataOrArray),
+      function(a) { return { 'page[size]': SEARCH_PAGE, 'page[number]': a.page_number || 0 }; },
+      objectDataOrArray, filterServiceDefinitions,
+      { endpoint: '/api/v2/services/definitions', responseParams: ['query', 'page_size'] }),
     'datadog.search_slos': readHandler('datadog.search_slos', params.searchSlos,
       '/api/v1/slo',
       function(a) { return { query: a.query, limit: a.limit || 25 }; }, objectDataOrArray)

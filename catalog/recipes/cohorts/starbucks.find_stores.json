@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.find_stores",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/apiproxy/v1/locations",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "lat": {
+        "type": "number",
+        "description": "Latitude coordinate"
+      },
+      "lng": {
+        "type": "number",
+        "description": "Longitude coordinate"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of stores to return",
+        "default": 10
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "lat",
+      "lng"
+    ]
+  },
+  "request": {
+    "query": {
+      "lat": "{{lat}}",
+      "lng": "{{lng}}",
+      "limit": "{{limit}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "starbucks-json"
+}

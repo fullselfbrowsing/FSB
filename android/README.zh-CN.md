@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  应用和本 README 提供 14 种语言。<br>
+  应用和本 README 提供 15 种语言。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <a href="README.vi.md">Tiếng Việt</a> |
@@ -66,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/zh-CN/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/zh-CN/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/zh-CN/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/zh-CN/android-demo-light.avif">
+    <img src="../docs/assets/zh-CN/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220">
   </picture>
 </p>
 
@@ -414,7 +415,7 @@ flowchart TB
 - **叠加层。** 智能体工作时你看到的状态提示、边缘光晕和操作高亮。
 - **保险库。** 登录信息和卡片保存在一个加密的 KeePass (.kdbx) 文件中，由 PIN 保护。智能体能看到标题、用户名和卡号后四位，绝不会看到密码或完整卡号。[保险库](docs/phone-capabilities.md#the-vault)
 - **录制内容。** “会话”标签页会回放智能体做过的事。除非你把某段保存到相册，否则录制内容只留在手机上。[会话回放](docs/phone-capabilities.md#session-playback)
-- **设置。** 主题、14 种语言、保留时间、批准时限、隐私开关等。[所有设置](docs/phone-capabilities.md#settings-in-the-app)
+- **设置。** 主题、15 种语言、保留时间、批准时限、隐私开关等。[所有设置](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ flowchart TB
 
 手机是你的，所以防护措施都在手机上运行，被误导的模型无法在那里自行批准。
 
-- **重要的事由你批准。** 发送、购买、删除、安装、授予权限和账号变更，都会等你在手机上点按。
+- **重要的事由你批准。** 发送、购买、删除、安装、授予权限和账号变更，都会等你在手机上点按。只有你能免去这一步，已保存的卡片也包括在内：在设置中开启 **绕过权限**。此时只有设为“关闭”的应用仍被阻止。
 - **每个应用由你决定。** 在 **防护** 中，每个应用设为“自动”“询问”或“关闭”，你没有设置过的应用则遵循你选择的默认值。初始状态下，除身份验证器外的所有应用都是“自动”，所以如果不想让智能体接触银行、邮件和短信应用，请先把它们设为“关闭”或“询问”。设为“关闭”或“询问”的应用，其通知仍可能在通知栏中被智能体看到。
 - **触摸即暂停。** 触摸屏幕，智能体就会等待，直到你选择 **恢复代理**。
 - **终止。** 在应用或其通知中点按 **终止**，或快速按三次音量减小键。这会结束配对并关闭服务。

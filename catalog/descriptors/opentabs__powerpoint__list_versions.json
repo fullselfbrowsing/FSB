@@ -8,7 +8,7 @@
     "see all my versions in powerpoint",
     "list version history of a file in powerpoint"
   ],
-  "description": "List version history of a file. Returns all saved versions with modifier, timestamp, and size.",
+  "description": "List the version history of a file. Returns saved versions with modifier, timestamp, and size; has_more is true when others exist that the read did not return. The file must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

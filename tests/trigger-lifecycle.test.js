@@ -61,6 +61,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -999,8 +1000,7 @@ async function caseZ() {
 
 function caseU() {
   console.log('\n--- Case U: Phase 16 background value-report source invariants ---');
-  const bgPath = path.resolve(__dirname, '..', 'extension', 'background.js');
-  const src = fs.readFileSync(bgPath, 'utf8');
+  const src = readWorkerSource();
   const valueBlockStart = src.indexOf("case 'triggerValueChanged':");
   const valueBlockEnd = src.indexOf("case 'test-connection':", valueBlockStart);
   const valueBlock = valueBlockStart >= 0 && valueBlockEnd > valueBlockStart
@@ -1029,8 +1029,7 @@ function caseU() {
 
 function caseAA() {
   console.log('\n--- Case AA: background arm-handler source invariants ---');
-  const bgPath = path.resolve(__dirname, '..', 'extension', 'background.js');
-  const src = fs.readFileSync(bgPath, 'utf8');
+  const src = readWorkerSource();
 
   // AA.1-2: rearm_on_fire flows from tool params into the arm spec (without it
   // copyArmMetadata never sees the field and every trigger disarms on first fire).

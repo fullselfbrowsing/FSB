@@ -5,11 +5,17 @@
  * the real schema:
  *   - the trial key is a salted hash of the trial ID, never the ID;
  *   - UTC month, day, next month and next midnight;
- *   - a new trial key takes a place in its network's day and gets a row whose
- *     start is the time of that first call; a key with a row costs nothing;
+ *   - a new trial key takes a place in its network's day, and in the day of
+ *     every network together, and gets a row whose start is the time of that
+ *     first call; a key with a row takes no place;
+ *   - a call holds what it may cost on its trial before it is sent, calls side
+ *     by side cannot pass the allowance together, and a hold left by a stopped
+ *     server is charged at the next start;
  *   - metering adds the cost to the trial and to the month's row for its kind
- *     and outcome, by cost source, and to the spend-ceiling accrual;
- *   - a failed attempt and a refusal are counted, a timeout accrues spend;
+ *     and outcome, by cost source, and to the spend-ceiling accrual, and takes
+ *     the call's hold off;
+ *   - a failed attempt and a refusal are counted, a timeout accrues spend and
+ *     is charged to its trial;
  *   - retention: trial rows 400 days, new-ID counts two days, monthly rows
  *     400 days;
  *   - bad values throw fixed messages that never quote the value;
@@ -55,6 +61,9 @@ const ID_B = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 const ID_C = '11111111-2222-4333-8444-555555555555';
 const IP_1 = '0123456789abcdef';
 const IP_2 = 'fedcba9876543210';
+const IP_3 = 'aaaaaaaaaaaaaaaa';
+// What one call may cost at most in the cases below, of an allowance of $1.
+const HOLD = 0.05;
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -77,6 +86,10 @@ function throwsFixed(fn, field, secret) {
 const entryFor = (trialKey, extra) => Object.assign({
   trialKey, dayUtc: ledger.dayUtcKey(NOW), ipHash: IP_1, maxNewIds: 2, nowMs: NOW,
 }, extra || {});
+/** The same with what a call holds: what holdForCall takes. */
+const callFor = (trialKey, extra) => entryFor(trialKey, Object.assign({ holdUsd: HOLD, usdPerId: 1 }, extra || {}));
+/** Begin a trial and hold nothing: for the cases that only need its row. */
+const begin = (db, trialKey, extra) => ledger.holdForCall(db, callFor(trialKey, Object.assign({ holdUsd: 0 }, extra || {})));
 
 // ---------------------------------------------------------------------------
 function keysSection() {
@@ -116,42 +129,152 @@ function admissionSection() {
   check('peek says new and writes nothing', ledger.peekTrialId(db, entryFor(a)) === 'new'
     && db.prepare('SELECT COUNT(*) AS n FROM trial_ids').get().n === 0
     && db.prepare('SELECT COUNT(*) AS n FROM trial_ip_new_ids').get().n === 0);
-  check('reserve admits it', ledger.reserveTrialId(db, entryFor(a)) === 'reserved');
+  check('a call of a new key is admitted', ledger.holdForCall(db, callFor(a)) === 'held');
   const row = ledger.trialRow(db, a);
-  check('its row starts at the time of that call, with nothing used', show(row) === show({ startedAt: NOW, usedUsd: 0 }), show(row));
-  check('a second reserve finds it existing and counts nothing',
-    ledger.reserveTrialId(db, entryFor(a, { nowMs: NOW + 5000 })) === 'existing'
+  check('its row starts at the time of that call, with nothing used and the call\'s hold',
+    show(row) === show({ startedAt: NOW, usedUsd: 0, heldUsd: HOLD }), show(row));
+  check('a second call finds the key existing and takes no place',
+    ledger.holdForCall(db, callFor(a, { nowMs: NOW + 5000 })) === 'held'
       && db.prepare('SELECT count FROM trial_ip_new_ids').get().count === 1);
   check('its start does not move', ledger.trialRow(db, a).startedAt === NOW);
   check('peek says existing', ledger.peekTrialId(db, entryFor(a)) === 'existing');
-  check('the second new key of the network is admitted', ledger.reserveTrialId(db, entryFor(b)) === 'reserved');
-  check('the third is over the limit', ledger.peekTrialId(db, entryFor(c)) === 'limit' && ledger.reserveTrialId(db, entryFor(c)) === 'limit');
+  check('the second new key of the network is admitted', ledger.holdForCall(db, callFor(b)) === 'held');
+  check('the third is over the limit', ledger.peekTrialId(db, entryFor(c)) === 'limit' && ledger.holdForCall(db, callFor(c)) === 'limit');
   check('and gets no row', ledger.trialRow(db, c) === null);
-  check('an existing key is admitted even at the limit', ledger.reserveTrialId(db, entryFor(a)) === 'existing');
-  check('another network has its own count', ledger.reserveTrialId(db, entryFor(c, { ipHash: IP_2 })) === 'reserved');
+  check('an existing key is admitted even at the limit', ledger.holdForCall(db, callFor(a)) === 'held');
+  check('another network has its own count', ledger.holdForCall(db, callFor(c, { ipHash: IP_2 })) === 'held');
   const d = ledger.trialKeyFor('66666666-7777-4888-9999-aaaaaaaaaaaa');
   check('the next day the count starts again',
-    ledger.reserveTrialId(db, entryFor(d, { dayUtc: ledger.dayUtcKey(NOW + DAY), nowMs: NOW + DAY })) === 'reserved');
+    ledger.holdForCall(db, callFor(d, { dayUtc: ledger.dayUtcKey(NOW + DAY), nowMs: NOW + DAY })) === 'held');
   const cells = db.prepare('SELECT * FROM trial_ip_new_ids').all();
   check('no trial key sits next to an IP hash', cells.every((cell) => show(Object.keys(cell)) === show(['day_utc', 'ip_hash', 'count'])));
+  check('newIdsOn counts the day\'s new keys of every network', ledger.newIdsOn(db, ledger.dayUtcKey(NOW)) === 3
+    && ledger.newIdsOn(db, ledger.dayUtcKey(NOW + DAY)) === 1 && ledger.newIdsOn(db, ledger.dayUtcKey(NOW - DAY)) === 0);
 
   for (const [field, extra] of [
     ['trialKey', { trialKey: ID_A }], ['trialKey', { trialKey: 'ABCDEF' }], ['dayUtc', { dayUtc: '26-12-2026' }],
     ['ipHash', { ipHash: '203.0.113.10' }], ['maxNewIds', { maxNewIds: 0 }], ['maxNewIds', { maxNewIds: 1.5 }],
+    ['maxNewIdsAll', { maxNewIdsAll: 0 }], ['maxNewIdsAll', { maxNewIdsAll: 1.5 }], ['maxNewIdsAll', { maxNewIdsAll: '5' }],
     ['nowMs', { nowMs: 0 }], ['nowMs', { nowMs: 1.5 }], ['nowMs', { nowMs: '1' }],
+    ['holdUsd', { holdUsd: -0.01 }], ['holdUsd', { holdUsd: NaN }], ['holdUsd', { holdUsd: ledger.MAX_METERED_USD + 1 }],
+    ['holdUsd', { holdUsd: undefined }], ['usdPerId', { usdPerId: 0 }], ['usdPerId', { usdPerId: -1 }], ['usdPerId', { usdPerId: '1' }],
   ]) {
-    check(`reserve with a bad ${field} throws a fixed message`,
-      throwsFixed(() => ledger.reserveTrialId(db, entryFor(a, extra)), field, Object.values(extra)[0]));
+    check(`a call with a bad ${field} throws a fixed message`,
+      throwsFixed(() => ledger.holdForCall(db, callFor(a, extra)), field, Object.values(extra)[0]));
   }
-  check('reserve without an entry throws', throwsFixed(() => ledger.reserveTrialId(db, null), 'entry'));
+  check('a call without an entry throws', throwsFixed(() => ledger.holdForCall(db, null), 'entry'));
+  check('peek with a bad limit for every network throws', throwsFixed(() => ledger.peekTrialId(db, entryFor(a, { maxNewIdsAll: -3 })), 'maxNewIdsAll'));
   check('trialRow with a bad key throws', throwsFixed(() => ledger.trialRow(db, 'nope'), 'trialKey', 'nope'));
+  check('newIdsOn with a bad day throws', throwsFixed(() => ledger.newIdsOn(db, 'today'), 'dayUtc', 'today'));
+
+  console.log('\n--- admission: every network together ---');
+  const all = freshDb();
+  const together = (key, ipHash, extra) => callFor(key, Object.assign({ ipHash, maxNewIdsAll: 2 }, extra || {}));
+  check('the day\'s first two new keys are admitted, whatever their networks',
+    ledger.holdForCall(all, together(a, IP_1)) === 'held' && ledger.holdForCall(all, together(b, IP_2)) === 'held');
+  check('a third is over the day\'s limit though its own network brought none',
+    ledger.peekTrialId(all, entryFor(c, { ipHash: IP_3, maxNewIdsAll: 2 })) === 'limit'
+      && ledger.holdForCall(all, together(c, IP_3)) === 'limit' && ledger.trialRow(all, c) === null);
+  check('...and takes no place', ledger.newIdsOn(all, ledger.dayUtcKey(NOW)) === 2
+    && all.prepare('SELECT COUNT(*) AS n FROM trial_ip_new_ids').get().n === 2);
+  check('a key that has begun is admitted at that limit too', ledger.holdForCall(all, together(a, IP_3)) === 'held');
+  check('without the limit only the network\'s own count decides', ledger.holdForCall(all, callFor(c, { ipHash: IP_3 })) === 'held');
+  check('the next day everyone\'s count starts again',
+    ledger.holdForCall(all, together(d, IP_3, { dayUtc: ledger.dayUtcKey(NOW + DAY), nowMs: NOW + DAY })) === 'held');
+}
+
+function holdSection() {
+  console.log('\n--- holds ---');
+  const db = freshDb();
+  const a = ledger.trialKeyFor(ID_A);
+  const month = (kind, outcome) => db.prepare('SELECT * FROM trial_monthly WHERE kind = ? AND outcome = ?').get(kind, outcome);
+  const call = () => ledger.holdForCall(db, callFor(a, { holdUsd: 0.4 }));
+  const standing = () => ledger.trialRow(db, a);
+  check('a call holds what it may cost', call() === 'held' && near(standing().heldUsd, 0.4) && standing().usedUsd === 0);
+  check('a second beside it holds too', call() === 'held' && near(standing().heldUsd, 0.8));
+  check('a third is admitted while use and holds are under the allowance', call() === 'held' && near(standing().heldUsd, 1.2));
+  check('a fourth is busy: together they may reach it', call() === 'busy' && near(standing().heldUsd, 1.2));
+  check('a hold is no use', standing().usedUsd === 0 && ledger.monthSpendUsd(db, MONTH) === 0);
+
+  const use = { trialKey: a, month: MONTH, kind: 'chat', outcome: 'ok', bytes: 10, costSource: 'provider' };
+  ledger.meterUse(db, Object.assign({ costUsd: 0.1, capUsd: 0.1, holdUsd: 0.4 }, use));
+  check('metering a call takes its hold off and puts its cost on', near(standing().usedUsd, 0.1) && near(standing().heldUsd, 0.8), show(standing()));
+  ledger.recordAttemptFailure(db, { month: MONTH, kind: 'chat', outcome: 'upstream_unavailable', bytes: 10, capUsd: 0, trialKey: a, holdUsd: 0.4 });
+  check('a failed call lets its hold go and costs nothing', near(standing().usedUsd, 0.1) && near(standing().heldUsd, 0.4), show(standing()));
+  ledger.recordAttemptFailure(db, { month: MONTH, kind: 'chat', outcome: 'timeout', bytes: 10, capUsd: 0.03, trialKey: a, holdUsd: 0.4 });
+  check('a call no answer came for is charged to its trial', near(standing().usedUsd, 0.13) && standing().heldUsd === 0, show(standing()));
+  check('...and to the month, as an estimate',
+    near(ledger.monthSpendUsd(db, MONTH), 0.13) && near(month('chat', 'timeout').cost_estimate_usd, 0.03), show(month('chat', 'timeout')));
+  ledger.recordAttemptFailure(db, { month: MONTH, kind: 'chat', outcome: 'server_error', bytes: 0, capUsd: 0, trialKey: a, holdUsd: 0.4 });
+  check('a hold never goes below nothing', standing().heldUsd === 0);
+  check('room is there again once the calls have ended', call() === 'held' && call() === 'held');
+  ledger.meterUse(db, Object.assign({ costUsd: 0.9, capUsd: 0.9, holdUsd: 0.4 }, use));
+  check('the last call may pass the allowance by its own cost', near(standing().usedUsd, 1.03) && near(standing().heldUsd, 0.4));
+  check('a trial that has used its allowance is spent, not busy', call() === 'spent' && near(standing().heldUsd, 0.4));
+
+  const fractions = freshDb();
+  for (let i = 0; i < 3; i += 1) ledger.holdForCall(fractions, callFor(a, { holdUsd: 0.1 }));
+  for (let i = 0; i < 3; i += 1) {
+    ledger.recordAttemptFailure(fractions, { month: MONTH, kind: 'chat', outcome: 'busy', bytes: 0, capUsd: 0, trialKey: a, holdUsd: 0.1 });
+  }
+  check('holds taken and let go again leave exactly nothing', ledger.trialRow(fractions, a).heldUsd === 0
+    && fractions.prepare('SELECT held_usd FROM trial_ids').get().held_usd === 0);
+
+  check('a failure with a bad trial key throws', throwsFixed(() => ledger.recordAttemptFailure(db, {
+    month: MONTH, kind: 'chat', outcome: 'timeout', bytes: 0, capUsd: 0, trialKey: ID_A,
+  }), 'trialKey', ID_A));
+  check('a failure with a bad hold throws', throwsFixed(() => ledger.recordAttemptFailure(db, {
+    month: MONTH, kind: 'chat', outcome: 'timeout', bytes: 0, capUsd: 0, trialKey: a, holdUsd: -1,
+  }), 'holdUsd'));
+  check('a use with a bad hold throws',
+    throwsFixed(() => ledger.meterUse(db, Object.assign({ costUsd: 0, capUsd: 0, holdUsd: Infinity }, use)), 'holdUsd'));
+
+  console.log('\n--- holds: a server that stopped ---');
+  const left = freshDb();
+  const b = ledger.trialKeyFor(ID_B);
+  const c = ledger.trialKeyFor(ID_C);
+  ledger.holdForCall(left, callFor(a, { holdUsd: 0.2 }));
+  ledger.holdForCall(left, callFor(a, { holdUsd: 0.05 }));
+  ledger.holdForCall(left, callFor(b, { holdUsd: 0.3 }));
+  begin(left, c, { ipHash: IP_2 });
+  ledger.meterUse(left, Object.assign({}, use, { costUsd: 0.01, capUsd: 0.01, holdUsd: 0.05 }));
+  const swept = ledger.sweepHolds(left, MONTH);
+  check('a sweep finds the trials with a hold', swept.trials === 2 && near(swept.usd, 0.5), show(swept));
+  check('...charges each hold to its trial', near(ledger.trialRow(left, a).usedUsd, 0.21) && near(ledger.trialRow(left, b).usedUsd, 0.3)
+    && ledger.trialRow(left, c).usedUsd === 0);
+  check('...leaves no hold', left.prepare('SELECT COUNT(*) AS n FROM trial_ids WHERE held_usd <> 0').get().n === 0);
+  const leftRow = left.prepare("SELECT * FROM trial_monthly WHERE kind = 'other' AND outcome = 'server_error'").get();
+  check('...and their sum to the month, in one row, as an estimate',
+    !!leftRow && leftRow.requests === 1 && near(leftRow.cap_accrued_usd, 0.5) && near(leftRow.cost_estimate_usd, 0.5)
+      && near(ledger.monthSpendUsd(left, MONTH), 0.51), show(leftRow));
+  const again = ledger.sweepHolds(left, MONTH);
+  check('a second sweep finds nothing and writes nothing', show(again) === show({ trials: 0, usd: 0 })
+    && left.prepare("SELECT requests FROM trial_monthly WHERE kind = 'other'").get().requests === 1);
+  check('a sweep with a bad month throws', throwsFixed(() => ledger.sweepHolds(left, 'December'), 'month', 'December'));
+
+  console.log('\n--- holds: where a day\'s spend starts after a restart ---');
+  const days = freshDb();
+  const midnight = Date.UTC(2026, 11, 26);
+  begin(days, a);
+  begin(days, b, { nowMs: midnight - 1, dayUtc: ledger.dayUtcKey(midnight - 1) });
+  begin(days, c, { nowMs: midnight, ipHash: IP_2 });
+  ledger.meterUse(days, Object.assign({}, use, { trialKey: a, costUsd: 0.2, capUsd: 0.2 }));
+  ledger.meterUse(days, Object.assign({}, use, { trialKey: b, costUsd: 0.3, capUsd: 0.3 }));
+  ledger.meterUse(days, Object.assign({}, use, { trialKey: c, costUsd: 0.04, capUsd: 0.04 }));
+  check('usedByTrialsSince sums the use of the trials begun since, the first instant included',
+    near(ledger.usedByTrialsSince(days, midnight), 0.24), String(ledger.usedByTrialsSince(days, midnight)));
+  check('...of every trial from an earlier time', near(ledger.usedByTrialsSince(days, midnight - DAY), 0.54));
+  check('...and nothing for a time none began after', ledger.usedByTrialsSince(days, NOW + 1) === 0);
+  for (const bad of [0, -5, 1.5, '1', null, undefined, NaN]) {
+    check(`usedByTrialsSince(${show(bad)}) throws`, throwsFixed(() => ledger.usedByTrialsSince(days, bad), 'sinceMs'));
+  }
 }
 
 function meterSection() {
   console.log('\n--- metering ---');
   const db = freshDb();
   const a = ledger.trialKeyFor(ID_A);
-  ledger.reserveTrialId(db, entryFor(a));
+  begin(db, a);
   const chat = { trialKey: a, month: MONTH, kind: 'chat', outcome: 'ok', inputTokens: 1200, outputTokens: 34, bytes: 5000,
     costUsd: 0.00004, costSource: 'provider', capUsd: 0.00004 };
   check('a chat call returns what the trial has used', near(ledger.meterUse(db, chat), 0.00004));
@@ -183,7 +306,8 @@ function meterSection() {
     month('chat', 'upstream_unavailable').requests === 1 && month('chat', 'upstream_unavailable').cap_accrued_usd === 0);
   check('a timeout accrues what it may have cost, as an estimate',
     near(month('chat', 'timeout').cap_accrued_usd, 0.013) && near(month('chat', 'timeout').cost_estimate_usd, 0.013));
-  check('and moves the month\'s spend but not the trial', near(ledger.monthSpendUsd(db, MONTH), 0.01314) && near(ledger.trialRow(db, a).usedUsd, 0.00014));
+  check('and, with no trial named, moves the month\'s spend but no trial\'s',
+    near(ledger.monthSpendUsd(db, MONTH), 0.01314) && near(ledger.trialRow(db, a).usedUsd, 0.00014));
   ledger.recordRefusal(db, { month: MONTH, kind: 'status', outcome: 'disabled' });
   ledger.recordRefusal(db, { month: MONTH, kind: 'status', outcome: 'disabled' });
   ledger.recordRefusal(db, { month: MONTH, kind: 'other', outcome: 'not_found' });
@@ -228,8 +352,8 @@ function retentionSection() {
   const db = freshDb();
   const a = ledger.trialKeyFor(ID_A);
   const b = ledger.trialKeyFor(ID_B);
-  ledger.reserveTrialId(db, entryFor(a));
-  ledger.reserveTrialId(db, entryFor(b, { nowMs: NOW + 10 * DAY, dayUtc: ledger.dayUtcKey(NOW + 10 * DAY) }));
+  begin(db, a);
+  begin(db, b, { nowMs: NOW + 10 * DAY, dayUtc: ledger.dayUtcKey(NOW + 10 * DAY) });
   ledger.recordRefusal(db, { month: MONTH, kind: 'chat', outcome: 'busy' });
   ledger.recordRefusal(db, { month: '2027-01', kind: 'chat', outcome: 'busy' });
   check('retention is 400 days', ledger.RETENTION_DAYS === 400);
@@ -239,7 +363,7 @@ function retentionSection() {
   gone = ledger.pruneTrialLedger(db, NOW + 2 * DAY);
   check('two days later the first day\'s count goes', gone.newIds === 1 && gone.trials === 0, show(gone));
   gone = ledger.pruneTrialLedger(db, NOW + 31 * DAY);
-  check('an expired trial keeps its row', gone.trials === 0 && ledger.trialRow(db, a) !== null, show(gone));
+  check('a month later a trial keeps its row', gone.trials === 0 && ledger.trialRow(db, a) !== null, show(gone));
   gone = ledger.pruneTrialLedger(db, NOW + 400 * DAY);
   check('400 days to the millisecond still keeps it', gone.trials === 0 && ledger.trialRow(db, a) !== null, show(gone));
   gone = ledger.pruneTrialLedger(db, NOW + 400 * DAY + 1);
@@ -255,7 +379,24 @@ function privacySection() {
   console.log('\n--- privacy ---');
   const db = freshDb();
   const columns = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
-  check('trial_ids columns', show(columns('trial_ids')) === show(['trial_key', 'started_at', 'used_usd', 'chat_requests', 'speech_requests']));
+  // held_usd joined the table with the hold a call puts on its trial: a sum of
+  // money like used_usd, and nothing of a request.
+  check('trial_ids columns',
+    show(columns('trial_ids')) === show(['trial_key', 'started_at', 'used_usd', 'chat_requests', 'speech_requests', 'held_usd']));
+  const older = new Database(':memory:');
+  older.exec(`CREATE TABLE trial_ids (
+    trial_key TEXT PRIMARY KEY, started_at INTEGER NOT NULL, used_usd REAL NOT NULL DEFAULT 0,
+    chat_requests INTEGER NOT NULL DEFAULT 0, speech_requests INTEGER NOT NULL DEFAULT 0
+  )`);
+  const olderKey = ledger.trialKeyFor(ID_A);
+  older.prepare('INSERT INTO trial_ids (trial_key, started_at, used_usd) VALUES (?, ?, ?)').run(olderKey, NOW, 0.25);
+  const originalLog = console.log;
+  console.log = () => {};
+  try { initializeDatabase(older); initializeDatabase(older); } finally { console.log = originalLog; }
+  check('a database from before the hold gets the column, and its trials hold nothing',
+    show(older.prepare('PRAGMA table_info(trial_ids)').all().map((c) => c.name).slice(-1)) === show(['held_usd'])
+      && show(ledger.trialRow(older, olderKey)) === show({ startedAt: NOW, usedUsd: 0.25, heldUsd: 0 }), show(ledger.trialRow(older, olderKey)));
+  check('...and its trials go on', ledger.holdForCall(older, callFor(olderKey)) === 'held' && near(ledger.trialRow(older, olderKey).heldUsd, HOLD));
   check('trial_monthly columns', show(columns('trial_monthly')) === show(['month', 'kind', 'outcome', 'requests', 'input_tokens',
     'output_tokens', 'seconds', 'bytes', 'cost_provider_usd', 'cost_estimate_usd', 'cap_accrued_usd']));
   check('trial_ip_new_ids columns', show(columns('trial_ip_new_ids')) === show(['day_utc', 'ip_hash', 'count']));
@@ -286,6 +427,7 @@ function privacySection() {
 
 keysSection();
 admissionSection();
+holdSection();
 meterSection();
 retentionSection();
 privacySection();

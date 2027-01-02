@@ -1,0 +1,1478 @@
+{
+  "schemaVersion": 1,
+  "overrides": {
+    "notion.create_database_item": {
+      "reason": "The write sends plain text, which Notion keeps only for these column types.",
+      "changes": {
+        "description": "Add a new row to a Notion database. Use get_database first to see its columns. It sets text, number, select, multi-select, status, checkbox (yes or no), URL, email, and phone columns. It refuses dates, people, files, relations, and computed columns."
+      }
+    },
+    "gemini.list_conversations": {
+      "reason": "The recipe reads the selected Gemini document and its rendered chat content.",
+      "changes": {
+        "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL, at most 200. truncated is true when the sidebar shows more."
+      }
+    },
+    "gemini.get_conversation": {
+      "reason": "The recipe reads the selected Gemini document and its rendered chat content.",
+      "changes": {
+        "description": "Read prompt and response pairs from the open Gemini conversation, oldest first. It reads only the turns the page has loaded, and returns at most the newest 50. truncated is true when it left out older loaded turns or cut a long message. An optional conversation ID must match the open chat.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "conversation_id": {
+              "type": "string",
+              "description": "Expected ID of the open Gemini conversation"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "aws.get_current_user": {
+      "reason": "The console read projects account and session metadata from the selected page.",
+      "changes": {
+        "description": "Get the AWS account ID, display name, session ARN, sign-in type, and current region from the selected AWS Management Console page."
+      }
+    },
+    "bitbucket.search_code": {
+      "reason": "The reviewed code search request uses cursor pagination.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspace": {
+              "type": "string",
+              "description": "Workspace slug or UUID"
+            },
+            "search_query": {
+              "type": "string",
+              "description": "Search term, at most 1024 characters (keep it unchanged when paging)"
+            },
+            "pagelen": {
+              "description": "Maximum number of matched files per page (1 to 100, default 50)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "request_id": {
+              "type": "string",
+              "description": "Pass back the previous response's request_id, together with next_cursor, to fetch the next page"
+            },
+            "next_cursor": {
+              "type": "string",
+              "description": "Pass back the previous response's next_cursor, together with request_id, to fetch the next page"
+            }
+          },
+          "required": [
+            "workspace",
+            "search_query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "asana.list_users_for_workspace": {
+      "reason": "Asana takes no limit for this list and returns at most 2000 users, so the handler cuts the list.",
+      "changes": {
+        "description": "List the users in a workspace, sorted by name. total is the number of users Asana returned, at most 2000. If truncated is true, raise limit to get the rest.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspace_gid": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Workspace GID to list users for"
+            },
+            "limit": {
+              "description": "Maximum number of users to return (default 20, max 2000)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000
+            },
+            "offset": {
+              "description": "Pagination offset token from a previous response",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspace_gid"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "datadog.search_dashboards": {
+      "reason": "Datadog has no dashboard text search, so the handler filters one page of dashboards.",
+      "changes": {
+        "description": "Search dashboards by title or description. One call searches 100 dashboards. If next_start is not null, more dashboards remain: call again with start set to it. truncated is true when limit left out matches.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Search text to match against dashboard titles and descriptions"
+            },
+            "limit": {
+              "description": "Maximum results (default 25)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "start": {
+              "description": "Number of dashboards to skip (default 0). Pass the next_start of the previous result.",
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "datadog.search_dashboards_advanced": {
+      "reason": "Datadog has no dashboard text search, so the handler filters one page of dashboards.",
+      "changes": {
+        "description": "Search dashboards by title, description, and author handle. One call searches 100 dashboards. If next_start is not null, more dashboards remain: call again with start set to it. truncated is true when limit left out matches.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "description": "Search text for dashboard titles and descriptions",
+              "type": "string"
+            },
+            "author_handle": {
+              "description": "Filter by author email handle",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Maximum results (default 25)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "start": {
+              "description": "Number of dashboards to skip (default 0). Pass the next_start of the previous result.",
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "datadog.search_services": {
+      "reason": "The handler filters service names locally.",
+      "changes": {
+        "description": "Search services in the service catalog by name. One call searches 100 service definitions. If next_page_number is not null, more definitions remain: call again with page_number set to it. truncated is true when page_size left out matches.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Text matched against service names (dd-service), case-insensitive substring"
+            },
+            "page_size": {
+              "description": "Maximum matches to return (default 25)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "page_number": {
+              "description": "Page of 100 service definitions to search (default 0). Pass the next_page_number of the previous result.",
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "etsy.get_listing": {
+      "reason": "FSB authored this operation, which reads the product data that Etsy embeds in its public listing page.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/etsy.js"
+        }
+      }
+    },
+    "etsy.list_orders": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/etsy.js"
+        }
+      }
+    },
+    "etsy.search_listings": {
+      "reason": "FSB authored this operation, which reads the first listings that Etsy embeds in its own search page.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/etsy.js"
+        },
+        "description": "Search Etsy handmade and vintage marketplace listings by keyword, optionally sorted or limited to a category named from the top level down (Jewelry/Rings, not Rings). Returns only the first results of the page, about 6 to 12 even with a higher limit; when truncated is true, narrow the query to see others. A price can be only the starting price, and get_listing returns the range."
+      }
+    },
+    "eventbrite.get_event": {
+      "reason": "The registered operation was authored in FSB and reads Eventbrite's v3 API in the selected www.eventbrite.com tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/eventbrite.js"
+        }
+      }
+    },
+    "eventbrite.list_orders": {
+      "reason": "The registered operation was authored in FSB and reads the account's orders from Eventbrite's v3 API in the selected www.eventbrite.com tab, at most 5 pages per call.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/eventbrite.js"
+        },
+        "description": "List your Eventbrite orders and registrations. Optionally filter by status (upcoming, past, cancelled). Returns at most 50 orders, and truncated is true when more may exist."
+      }
+    },
+    "eventbrite.search_events": {
+      "reason": "The registered operation was authored in FSB and runs the search of Eventbrite's own site in the selected www.eventbrite.com tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/eventbrite.js"
+        },
+        "description": "Search Eventbrite for current and upcoming events, workshops, classes, and conferences by keyword, city, and date range. Returns the first 20 results with organizer, venue, and price range; truncated is true when there are more. Use get_event for the ticket types of an event."
+      }
+    },
+    "fiverr.get_current_page_context": {
+      "reason": "The selected page reader projects the page origin and path alongside account metadata.",
+      "changes": {
+        "description": "Get the account and page currently open in the selected Fiverr tab. Returns the username, user ID, currency, country, locale, Pro status, page title, and the page's origin and path."
+      }
+    },
+    "grafana.get_dashboard": {
+      "reason": "The dashboard read uses the selected Grafana Cloud stack session.",
+      "changes": {
+        "backing": "handler",
+        "description": "Get a dashboard by UID from the selected Grafana Cloud stack. Returns its definition, including panels, variables, and layout."
+      }
+    },
+    "grafana.list_dashboards": {
+      "reason": "Dashboard searches run on the selected Grafana Cloud stack and filter by numeric folder ID or exact title.",
+      "changes": {
+        "backing": "handler",
+        "description": "List dashboards in the selected Grafana Cloud stack. Filter by numeric folder ID, exact folder title, or dashboard tag."
+      }
+    },
+    "grubhub.get_restaurant": {
+      "reason": "The read was authored in FSB and sends the restaurant request that www.grubhub.com itself sends.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/grubhub.js"
+        },
+        "description": "Get the name, open status, and menu of a single Grubhub restaurant by its numeric ID. Prices are in dollars and are delivery prices where Grubhub has them. Menu items that are unavailable right now are left out."
+      }
+    },
+    "grubhub.list_orders": {
+      "reason": "The read was authored in FSB and sends the cart and order history requests that www.grubhub.com itself sends.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/grubhub.js"
+        },
+        "description": "List your recent Grubhub orders, with scheduled orders first. Optionally filter by status (active, completed, cancelled); the read looks through at most 100 orders of the history, and has_more is true when it did not see all of them or the limit cut the list. Grocery orders and scheduled company group orders are not included."
+      }
+    },
+    "grubhub.list_restaurants": {
+      "reason": "The read was authored in FSB and sends the geocoding and search requests that www.grubhub.com itself sends.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/grubhub.js"
+        },
+        "description": "List or search Grubhub restaurants that deliver to an address, optionally by cuisine, dish, or restaurant name. Pass a complete street address: it can be left out only while the tab shows a Grubhub search page, and an unknown or ambiguous address is refused. Returns 20 restaurants by default; has_more is true when there are more."
+      }
+    },
+    "jira.search_issues": {
+      "reason": "The Jira search recipe uses nextPageToken rather than startAt.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "jql": {
+              "type": "string",
+              "description": "JQL query string (e.g. \"project = KAN AND status = 'In Progress'\")"
+            },
+            "max_results": {
+              "description": "Maximum number of results to return (default 20, max 100)",
+              "type": "number"
+            },
+            "next_page_token": {
+              "description": "Token from the previous page's next_page_token",
+              "type": "string"
+            }
+          },
+          "required": [
+            "jql"
+          ],
+          "additionalProperties": false
+        },
+        "backing": "recipe"
+      }
+    },
+    "kayak.get_price_alert": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/kayak.js"
+        }
+      }
+    },
+    "kayak.search_flights": {
+      "reason": "The registered operation was authored in FSB and runs KAYAK's own flight search in the selected www.kayak.com tab, reading the first result page.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/kayak.js"
+        },
+        "description": "Search KAYAK for economy flights between an origin and destination on given dates, for up to 9 adults. Returns the first page of itineraries, cheapest first, each with its lowest fare and the provider that offers it; fare_basis says whether a fare is per person or total. complete is false when some providers had not answered yet, and has_more is true when KAYAK lists more flights."
+      }
+    },
+    "kayak.search_hotels": {
+      "reason": "The registered operation was authored in FSB and runs KAYAK's own hotel search in the selected www.kayak.com tab, reading the first result page.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/kayak.js"
+        },
+        "description": "Search KAYAK for hotels in a destination for given dates and guests, in one room (two adults by default). Returns the first page of hotels in KAYAK's recommended order, each with its lowest price and the provider that offers it; price_basis is KAYAK's code for what the price covers, normally one night before taxes. complete is false when some providers had not answered yet, and has_more is true when KAYAK lists more hotels."
+      }
+    },
+    "lyft.get_ride_estimate": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/lyft.js"
+        }
+      }
+    },
+    "lyft.list_ride_types": {
+      "reason": "The operation was authored in FSB and reads the ride types of the pickup city from Lyft's public city pages.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/lyft.js"
+        },
+        "description": "List the Lyft ride types offered in the pickup city, such as Standard, Extra Comfort, XL, and Black. Give the pickup as an address with city and state. The dropoff does not change the result, and fares and pickup times are not returned."
+      }
+    },
+    "lyft.list_rides": {
+      "reason": "The operation was authored in FSB and reads the ride list of Lyft's help site in a signed-in help.lyft.com tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/lyft.js"
+        },
+        "description": "List your recent Lyft rides with status, title, times, and fare, 20 by default. Needs a signed-in help.lyft.com tab; www.lyft.com does not work. Without a status it lists past rides, and when truncated is true more rides exist, so a filtered list can be short or empty although older matches exist."
+      }
+    },
+    "netlify.get_env_var": {
+      "reason": "The response returned from the selected Netlify tab contains environment variable metadata only.",
+      "changes": {
+        "backing": "handler",
+        "description": "Get environment variable metadata by key for a Netlify account or site. Returns scopes, deploy contexts, secret status, and update time."
+      }
+    },
+    "netlify.list_env_vars": {
+      "reason": "The response returned from the selected Netlify tab contains environment variable metadata only.",
+      "changes": {
+        "backing": "handler",
+        "description": "List environment variable metadata for a Netlify account or site, including keys, scopes, deploy contexts, secret status, and update time."
+      }
+    },
+    "opentable.get_restaurant": {
+      "reason": "The registered operation was authored in FSB and reads the restaurant page and the availability query of OpenTable in the selected www.opentable.com tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/opentable.js"
+        },
+        "description": "Get the details, menus, and open time slots of a single OpenTable restaurant by its numeric ID. slots is null when the times could not be checked and empty when none is open, and some open times can be missing. Without a date or party size, OpenTable's defaults are used and shown in availability."
+      }
+    },
+    "opentable.list_reservations": {
+      "reason": "The registered operation was authored in FSB and reads the first page of the OpenTable dining dashboard in the selected www.opentable.com tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/opentable.js"
+        },
+        "description": "List your OpenTable reservations. Optionally filter by status (upcoming, completed, cancelled). Only the latest past reservations are included; truncated is true when there are more."
+      }
+    },
+    "opentable.search_restaurants": {
+      "reason": "The registered operation was authored in FSB and reads the search page and the availability query of OpenTable in the selected www.opentable.com tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/opentable.js"
+        },
+        "description": "Search OpenTable for restaurants in a location, with open time slots near a date, time, and party size. Returns the first page of results (up to 50; truncated is true when there are more), including restaurants without a free table, and checks times only for the first 20: slots is null when the times are unknown and empty when none is open. Without a date, time, or party size, OpenTable's defaults are used and shown in availability."
+      }
+    },
+    "retool.get_resource": {
+      "reason": "The tenant read returns the same metadata projection as the resource list.",
+      "changes": {
+        "description": "Get metadata for a Retool data source by numeric ID, including its name, type, and access level. Use list_resources to find resource IDs."
+      }
+    },
+    "sentry.list_alerts": {
+      "reason": "The replacement Sentry endpoint returns workflows.",
+      "changes": {
+        "description": "List alerts (workflows) for the current Sentry organization. Returns each alert's name, type, enabled state, environment, and linked monitor IDs."
+      }
+    },
+    "shopify.get_product": {
+      "reason": "The registered operation was authored in FSB and reads the JSON that the Shopify admin serves for the store in the selected tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/shopify.js"
+        },
+        "description": "Get the full detail (title, price, variants, inventory, and description) of a single Shopify product by its numeric ID. Reads the store open in the selected admin tab (admin.shopify.com/store/<name>)."
+      }
+    },
+    "shopify.list_orders": {
+      "reason": "The registered operation was authored in FSB and reads the JSON that the Shopify admin serves for the store in the selected tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/shopify.js"
+        },
+        "description": "List the orders of the Shopify store open in the selected admin tab (admin.shopify.com/store/<name>). Optionally filter by order status (open, closed, cancelled); each order also carries its fulfillment and financial status. Returns 50 orders by default and at most 100; has_more is true when there are more."
+      }
+    },
+    "shopify.list_products": {
+      "reason": "The registered operation was authored in FSB and reads the JSON that the Shopify admin serves for the store in the selected tab.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/shopify.js"
+        },
+        "description": "List the products of the Shopify store open in the selected admin tab (admin.shopify.com/store/<name>). Optionally filter by collection or by words in the title. Returns 50 products by default and at most 100; has_more is true when there are more or a title search stopped early."
+      }
+    },
+    "stackoverflow.get_question": {
+      "reason": "The reviewed public question route accepts positive question IDs.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "question_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Question ID"
+            }
+          },
+          "required": ["question_id"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "stackoverflow.get_question_answers": {
+      "reason": "The public question document returns a site-sized page of answers for a positive question ID.",
+      "changes": {
+        "description": "Get a page of answers for a Stack Overflow question. Returns answer body, score, acceptance status, and author information. Answers can be sorted by activity, creation date, or votes.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "question_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Question ID"
+            },
+            "sort": {
+              "description": "Sort order (default: votes)",
+              "type": "string",
+              "enum": ["activity", "creation", "votes"]
+            },
+            "order": {
+              "description": "Sort direction (default: desc)",
+              "type": "string",
+              "enum": ["asc", "desc"]
+            },
+            "page": {
+              "description": "Page number (default 1)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "pagesize": {
+              "description": "Results per page (HTML page size is site-controlled)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": ["question_id"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "stackoverflow.search_questions": {
+      "reason": "The public advanced search exposes full text, tag filters, answer filters, sorting, and paging.",
+      "changes": {
+        "description": "Search public Stack Overflow questions by text, tags, minimum answer count, or accepted answer status. Returns question bodies and pagination information."
+      }
+    },
+    "stubhub.get_listing": {
+      "reason": "The read was authored in FSB and finds the listing in the data of the event page that the selected tab shows.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/stubhub.js"
+        },
+        "description": "Get the seat, section, quantity, and price details of a single StubHub resale ticket listing by its ID. Open the event page of the listing in the tab first. Row and seats are null when StubHub hides them from buyers."
+      }
+    },
+    "stubhub.list_orders": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/stubhub.js"
+        }
+      }
+    },
+    "stubhub.search_events": {
+      "reason": "The read was authored in FSB and takes the events from the data that StubHub embeds in its search page.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/stubhub.js"
+        },
+        "description": "Search StubHub for concerts, sports, and theater events with resale tickets by keyword, city, and date range. Only the first results page is checked, and city filters that page, so if truncated is true, use a more specific keyword or narrower dates before concluding that an event does not exist. lowest_price is null when StubHub sends none, date_confirmed: false marks a provisional date, and city_region_matched: false means that only the city name matched, so check each location."
+      }
+    },
+    "target.get_product": {
+      "reason": "This operation was authored in FSB and reads Target's catalog service with the key and store of the open page.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/target.js"
+        },
+        "description": "Get detailed information about a Target product by its TCIN (Target item number). Returns title, description, brand, rating, review count, bullet features, image, and the price at the store shown on the open page. Does not work from the cart page; use search_products to find TCINs."
+      }
+    },
+    "target.search_products": {
+      "reason": "This operation was authored in FSB and reads Target's catalog service with the key and store of the open page.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/target.js"
+        },
+        "description": "Search the Target product catalog by keyword. Returns product name, brand, rating, image, and the price at the store shown on the open page, but not availability. Use offset (up to 1199) to page through total_results. Target corrects misspelled keywords without saying so."
+      }
+    },
+    "threads.get_thread": {
+      "reason": "The read was authored in FSB and takes the post and its first replies from the post page, loaded with the selected tab's session.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/threads.js"
+        },
+        "description": "Get the text and author of a Threads post and its first replies. thread_id is the 11-character code at the end of a post link or the 19-digit post ID, not the full link. has_more_replies is true when the post has more replies, which this read cannot fetch; pictures, videos, and quoted posts are not returned."
+      }
+    },
+    "ubereats.get_menu": {
+      "reason": "FSB authored this operation, which uses the store endpoint of the Uber Eats site, and that endpoint sends only the first items of a shop with aisles.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/ubereats.js"
+        },
+        "description": "Get the menu of a single Uber Eats restaurant or shop by its ID, as returned by list_restaurants or taken from the end of its store link (22 characters). When truncated is true, as for a grocery store with aisles, the menu holds only the first items."
+      }
+    },
+    "ubereats.list_orders": {
+      "reason": "FSB authored this operation, which reads the signed-in user's active and past orders from the endpoints that the Uber Eats site uses.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/ubereats.js"
+        }
+      }
+    },
+    "ubereats.list_restaurants": {
+      "reason": "FSB authored this operation, which reads the Uber Eats search or home feed for the delivery address already set on the site.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/ubereats.js"
+        },
+        "description": "List or search Uber Eats restaurants and shops near the delivery address already set on ubereats.com. The address argument does not search elsewhere: it only checks that address, and the read fails when they differ, so change the address on the site first. An optional search term (cuisine or restaurant name) needs a signed-in account, and rows marked closed or pickup may not deliver."
+      }
+    },
+    "vercel.list_deployments": {
+      "reason": "The documented v6 deployment list accepts the next-page timestamp as until.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "description": "Filter by project name or ID",
+              "type": "string"
+            },
+            "target": {
+              "description": "Filter by deployment target",
+              "type": "string",
+              "enum": [
+                "production",
+                "preview"
+              ]
+            },
+            "state": {
+              "description": "Filter by deployment state",
+              "type": "string",
+              "enum": [
+                "BUILDING",
+                "ERROR",
+                "INITIALIZING",
+                "QUEUED",
+                "READY",
+                "CANCELED"
+              ]
+            },
+            "limit": {
+              "description": "Maximum number of deployments to return (default 20, max 100)",
+              "type": "number"
+            },
+            "from": {
+              "description": "Filter deployments created after this Unix timestamp in milliseconds",
+              "type": "string"
+            },
+            "until": {
+              "description": "Pass pagination.next from the previous page as a Unix timestamp in milliseconds",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "vercel.list_projects": {
+      "reason": "The Vercel CLI uses until to page the existing v9 project list.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "description": "Maximum number of projects to return (default 20, max 100)",
+              "type": "number"
+            },
+            "from": {
+              "description": "Filter projects updated after this Unix timestamp in milliseconds",
+              "type": "string"
+            },
+            "until": {
+              "description": "Pass pagination.next from the previous page as a Unix timestamp in milliseconds",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "search": {
+              "description": "Search projects by name",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "uber.get_travel_status": {
+      "reason": "Uber's site uses this lookup to send visitors to its city guide and never asks without a position, and the read compares the account with the user that Uber's page holds for 24 hours after it loads.",
+      "changes": {
+        "description": "Check whether Uber counts the user as traveling at the given position. Uber's site uses the answer to open its guide for that city, not to show a ride. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "latitude": {
+              "description": "Current latitude",
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude": {
+              "description": "Current longitude",
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          "required": [
+            "latitude",
+            "longitude"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "wikipedia.get_article_sections": {
+      "reason": "The article sections pilot has a bundled recipe.",
+      "changes": {
+        "backing": "recipe"
+      }
+    },
+    "cloudflare.list_firewall_rules": {
+      "reason": "Cloudflare converted classic firewall rules to WAF custom rules, and the read returns the zone's own custom ruleset.",
+      "changes": {
+        "description": "List a zone's WAF custom rules, which replaced Cloudflare's classic firewall rules, in the order in which they run. Returns each rule's ID, description, expression, action, and whether it is paused; priority is always null. Custom rulesets deployed for the whole account are not included, and for a skip action use list_rulesets and get_ruleset to see what it skips."
+      }
+    },
+    "notebooklm.navigate_to_notebook": {
+      "reason": "The read returns the notebook's address and leaves the tab where it is.",
+      "changes": {
+        "description": "Get the address of a notebook, after checking that the account can open it. The tab does not move: open the returned url to go to the notebook."
+      }
+    },
+    "notebooklm.list_chat_sessions": {
+      "reason": "The recorded answers of this request hold one session ID each, for any limit.",
+      "changes": {
+        "description": "List the IDs of the chat sessions in a notebook. Google may return only the most recent session, whatever the limit. The messages of a session are not included."
+      }
+    },
+    "dominos.get_deal": {
+      "reason": "The read compares the store and cart IDs with the ones that the selected tab uses before it sends the request.",
+      "changes": {
+        "description": "Get the name, description, and image of a Domino's deal or coupon by its code. store_id and cart_id must be those of the store and cart selected in the open Domino's tab; any other pair is refused. No Domino's capability returns the cart ID, so it must already be known."
+      }
+    },
+    "chatgpt.discover_gpts": {
+      "reason": "The store page route returns the first GPTs of each category and has no cursor for the whole list.",
+      "changes": {
+        "description": "Browse the ChatGPT GPT store to discover custom GPTs. Returns each store category with up to limit GPTs (10 by default, at most 50) and has_more; there is no next page, and a cursor above 0 is refused. Without a locale, the store answers in the language it chooses, which may not be English."
+      }
+    },
+    "chatgpt.get_conversation": {
+      "reason": "The read returns only the text parts of the messages on the active branch.",
+      "changes": {
+        "description": "Get a ChatGPT conversation with the text of its messages, in chronological order along the active branch of the conversation tree. Messages without text parts, such as code and some tool results, are left out, and images are not returned."
+      }
+    },
+    "excel.get_range": {
+      "reason": "The read takes the workbook from the address of the selected tab and replaces whole rows or columns with their used part.",
+      "changes": {
+        "description": "Get cell values, formulas, displayed text, and number formats for a range in a worksheet of the workbook open in the selected tab. The address uses A1 notation (e.g., \"A1:C10\"). For whole rows or columns (e.g., \"A:D\"), only the used part is returned, and the returned address shows which part."
+      }
+    },
+    "excel.get_table_rows": {
+      "reason": "The read fetches table rows in batches of 100 and stops after 2,100 rows, 25 seconds, or 4 MB.",
+      "changes": {
+        "description": "Get the data rows of a table in the workbook open in the selected tab, without the header row. Returns row values as 2D arrays, for at most 2,100 rows and fewer when the table is large or slow to load. truncated: true means that rows are missing; read them with get_range."
+      }
+    },
+    "excel.get_table_columns": {
+      "reason": "The read takes the workbook from the address of the selected tab.",
+      "changes": {
+        "description": "Get the column definitions of a table in the workbook open in the selected tab. Returns column names, IDs, and indices. Useful for understanding the table structure before reading or writing data."
+      }
+    },
+    "excel.get_used_range": {
+      "reason": "Microsoft documents the used range route for work and school accounts only, and the read takes the workbook from the address of the selected tab.",
+      "changes": {
+        "description": "Get the smallest range that holds all cells with data or formatting in a worksheet of the workbook open in the selected tab. Useful for finding the extent of a sheet, but it returns every cell, so a very large sheet is refused. Works only with a work or school account."
+      }
+    },
+    "excel.list_charts": {
+      "reason": "The read takes the workbook from the address of the selected tab.",
+      "changes": {
+        "description": "List all charts in a worksheet of the workbook open in the selected tab. Returns chart names, IDs, dimensions, and positions."
+      }
+    },
+    "excel.list_named_items": {
+      "reason": "The read takes the workbook from the address of the selected tab.",
+      "changes": {
+        "description": "List all named items (named ranges, constants) in the workbook open in the selected tab. Named items are user-defined names that refer to ranges, values, or formulas."
+      }
+    },
+    "excel.list_tables": {
+      "reason": "Microsoft documents the route that lists the tables of a whole workbook for work and school accounts only.",
+      "changes": {
+        "description": "List all tables in the currently open Excel workbook. Returns table names, IDs, and display settings. Optionally filter by worksheet name to list only tables in a specific sheet; without a worksheet, the read works only with a work or school account."
+      }
+    },
+    "gdrive.search_files": {
+      "reason": "The search uses Google's default corpus, which holds files that the user created, opened, or was given directly.",
+      "changes": {
+        "description": "Search for files and folders in Google Drive by name or full-text content. Files in shared drives are found only if the user has opened them or was given them directly, so an empty result does not prove that a file does not exist; list_files with the folder's parent_id shows what a shared-drive folder holds. Use mime_type to filter by type; trashed files are excluded by default."
+      }
+    },
+    "linkedin.get_conversation_messages": {
+      "reason": "The LinkedIn query returns the 20 newest messages and no cursor.",
+      "changes": {
+        "description": "Get the newest messages, at most 20, from a specific LinkedIn messaging conversation, with sender info and timestamps. Requires the conversation URN from list_conversations. may_have_more: true means that older messages can exist, which this read cannot fetch."
+      }
+    },
+    "linkedin.get_mailbox_counts": {
+      "reason": "The count that LinkedIn returns for each category is unreadConversationCount.",
+      "changes": {
+        "description": "Get the number of unread conversations, not messages, per mailbox category (Inbox, Secondary Inbox, Message Requests, Archive, Spam)."
+      }
+    },
+    "outlook.get_attachment_content": {
+      "reason": "Only file attachments carry content, and the answer may be at most 4 MB in base64.",
+      "changes": {
+        "description": "Read the content of a file attached to an email. Text-based files (plain text, CSV, HTML, JSON, XML) come back as decoded text, and binary files (PDF, images, Office documents) as base64. Attached emails, events, and cloud links have no content to return, and files over about 3 MB are refused."
+      }
+    },
+    "outlook.list_folders": {
+      "reason": "The request returns one folder level and at most 50 folders.",
+      "changes": {
+        "description": "List the top-level mail folders, or the subfolders of parent_folder_id. Returns up to 50 folders with names, IDs, unread/total counts, and child_folder_count; has_more is true when there are more, which this read cannot fetch. Use folder IDs with list_messages to read specific folders."
+      }
+    },
+    "slack.read_thread": {
+      "reason": "The read returns one page of the thread, 20 messages by default.",
+      "changes": {
+        "description": "Read a Slack thread, starting with its parent message. Returns 20 messages by default; if has_more is true, pass response_metadata.next_cursor as cursor to get the rest."
+      }
+    },
+    "slack.search_messages": {
+      "reason": "Slack accepts at most 100 search results per page, and the read cuts a higher count to that.",
+      "changes": {
+        "description": "Search for messages across Slack channels with optional pagination and sorting. A page holds at most 100 matches, even if count is higher; paging shows the number of pages, and page selects the next one."
+      }
+    },
+    "ynab.list_transactions": {
+      "reason": "The read returns the newest 100 matching transactions and reports the total when it shortens the list.",
+      "changes": {
+        "description": "List transactions in the active YNAB plan, newest first, with amount, payee, category, cleared status, and memo. Returns at most 100; truncated: true and total show that more match. To get the rest, repeat the call with until_date set to the oldest date returned, or narrow it by account_id, payee_search, or since_date."
+      }
+    },
+    "ynab.list_payees": {
+      "reason": "The read returns at most 250 payees and reports the total when it shortens the list.",
+      "changes": {
+        "description": "List payees in the active YNAB plan. Payees represent merchants, employers, or transfer targets, and deleted payees are excluded. Returns at most 250; if truncated is true, find a missing merchant with list_transactions and payee_search."
+      }
+    },
+    "chipotle.get_menu": {
+      "reason": "The read returns only the entrees of Chipotle's menu answer, which has no calories.",
+      "changes": {
+        "description": "Get the online entree menu of a specific Chipotle restaurant. Returns all entrees with item name, price, availability, and thumbnail image. Calories, sides, and drinks are not included."
+      }
+    },
+    "chipotle.get_ordering_status": {
+      "reason": "Chipotle's status answer has flags for online ordering and delivery only, and it covers the US and Canada.",
+      "changes": {
+        "description": "Get whether Chipotle currently accepts online orders and delivery orders in the US or Canada. The group order and catering flags are always null, because Chipotle's status does not report them."
+      }
+    },
+    "chipotle.get_restaurant": {
+      "reason": "The restaurant answers observed from Chipotle's service carry no phone number.",
+      "changes": {
+        "description": "Get detailed information about a specific Chipotle restaurant including address, hours, status, online ordering availability, and Chipotlane availability. The phone number is usually empty."
+      }
+    },
+    "craigslist.get_chat_messages": {
+      "reason": "The read runs only on accounts.craigslist.org, and Craigslist reports deleted messages without their content.",
+      "changes": {
+        "description": "Get the messages of a Craigslist chat conversation by its ID from list_chat_conversations. Messages that Craigslist has deleted are only counted in expiredMessageCount, and an image appears as [image]. Needs a signed-in accounts.craigslist.org tab."
+      }
+    },
+    "craigslist.get_current_user": {
+      "reason": "The read runs only on accounts.craigslist.org.",
+      "changes": {
+        "description": "Get the currently authenticated Craigslist user profile including email, user ID, and default area. Needs a signed-in accounts.craigslist.org tab."
+      }
+    },
+    "craigslist.list_chat_conversations": {
+      "reason": "The read runs only on accounts.craigslist.org and returns hidden conversations as archived.",
+      "changes": {
+        "description": "List all chat conversations of the authenticated Craigslist user with posting info and unread counts. Conversations that the user has hidden are included, with isArchived true. Needs a signed-in accounts.craigslist.org tab."
+      }
+    },
+    "craigslist.list_payment_cards": {
+      "reason": "The read runs only on accounts.craigslist.org.",
+      "changes": {
+        "description": "List all saved payment cards on the Craigslist account. Returns card type, last four digits, expiration, billing address, and default status. Needs a signed-in accounts.craigslist.org tab."
+      }
+    },
+    "craigslist.list_renewable_postings": {
+      "reason": "The read runs only on accounts.craigslist.org, and renew_all_postings is not available.",
+      "changes": {
+        "description": "List the IDs and UUIDs of postings that are eligible for renewal. The renewal itself has to be done on the Craigslist account page. Needs a signed-in accounts.craigslist.org tab."
+      }
+    },
+    "doordash.get_order": {
+      "reason": "DoorDash has no known single-order query, so the read searches only the 100 most recent orders.",
+      "changes": {
+        "description": "Get a DoorDash order by its ID or UUID from the 100 most recent orders. Returns full details including items, store, payment, and delivery info. For an older order, page through list_orders."
+      }
+    },
+    "doordash.list_orders": {
+      "reason": "DoorDash can return fewer orders than requested, so only an empty page marks the end of the history.",
+      "changes": {
+        "description": "List DoorDash order history, most recent first, with full details including items, store, payment, and delivery info. A page can hold fewer orders than limit. For more, pass next_offset back as offset until it is null."
+      }
+    },
+    "expedia.navigate_to_hotel": {
+      "reason": "The read builds a hotel search link and does not move the tab.",
+      "changes": {
+        "description": "Get a link to Expedia search results for a hotel name, with optional dates and number of adults. Does not navigate and is not the hotel's own page: open the returned search_url in the browser to choose the hotel, see its details, and book. Give both the check-in and check-out dates, or neither."
+      }
+    },
+    "expedia.search_activities": {
+      "reason": "The read builds a search link and does not move the tab.",
+      "changes": {
+        "description": "Get a link to Expedia search results for activities and things to do in a destination. Does not navigate and returns no activities: open the returned search_url in the browser to see them."
+      }
+    },
+    "expedia.search_car_rentals": {
+      "reason": "The read builds a search link and does not move the tab.",
+      "changes": {
+        "description": "Get a link to Expedia car rental search results for a pickup location and dates. Does not navigate and returns no cars or prices: open the returned search_url in the browser to see them."
+      }
+    },
+    "expedia.search_cruises": {
+      "reason": "The read builds a search link and does not move the tab.",
+      "changes": {
+        "description": "Get a link to Expedia cruise search results, optionally for a cruise region and a departure month. Does not navigate and returns no cruises: open the returned search_url in the browser to see them."
+      }
+    },
+    "expedia.search_flights": {
+      "reason": "The read builds a search link and does not move the tab.",
+      "changes": {
+        "description": "Get a link to Expedia flight search results for a route and dates. Does not navigate and returns no flights or prices: open the returned search_url in the browser to view and book them. Leave out return_date for a one-way trip."
+      }
+    },
+    "expedia.search_packages": {
+      "reason": "The read builds a search link and does not move the tab.",
+      "changes": {
+        "description": "Get a link to Expedia vacation package search results for a flight + hotel bundle with one room. Does not navigate and returns no packages or prices: open the returned search_url in the browser to see them."
+      }
+    },
+    "gemini.list_models": {
+      "reason": "The read uses the page token of the selected Gemini tab, and gemini.send_message is not available.",
+      "changes": {
+        "description": "List the Gemini models available to the account that the selected tab shows. Returns model IDs, display names, descriptions, and which model is the account's default, which can differ from the one Gemini opens with. If the read fails in a tab that has been open for a long time, reload the tab."
+      }
+    },
+    "homedepot.get_cart": {
+      "reason": "The read sends the cart query only for a signed-in Home Depot account.",
+      "changes": {
+        "description": "Get the shopping cart of the signed-in Home Depot account including items, quantities, pricing, totals, and delivery information. A guest cart cannot be read."
+      }
+    },
+    "homedepot.get_saved_items": {
+      "reason": "The read sends the saved-items query only for a signed-in Home Depot account.",
+      "changes": {
+        "description": "Get all items saved for later in the cart of the signed-in Home Depot account. Returns product details, pricing, and quantities. The list of a guest cannot be read."
+      }
+    },
+    "homedepot.get_product": {
+      "reason": "Prices and fulfillment need a store, and the answer holds a rating summary and no review texts.",
+      "changes": {
+        "description": "Get detailed information about a Home Depot product by its item ID. Returns description, pricing, availability, fulfillment options, average rating, and number of reviews. Uses store_id, or the store selected on the open page, and fails when there is neither."
+      }
+    },
+    "homedepot.search_products": {
+      "reason": "The search needs a store, reads one page of 24 products, and can run with a corrected keyword.",
+      "changes": {
+        "description": "Search for products on The Home Depot by keyword. Returns only the first 24 matches with price, rating, and availability, the total count, and the keyword that was searched, which Home Depot can correct. Uses store_id, or the store selected on the open page, and fails when there is neither."
+      }
+    },
+    "homedepot.search_stores": {
+      "reason": "The store finder answer holds the 20 nearest stores.",
+      "changes": {
+        "description": "Find Home Depot stores near a five-digit ZIP code. Returns store name, address, phone number, and operating hours for at most the 20 nearest stores within the radius (default 25 miles). When truncated is true, more stores can be in range."
+      }
+    },
+    "notion.search": {
+      "reason": "The search covers the workspace of the selected tab and returns one page of results.",
+      "changes": {
+        "description": "Search for pages and databases by text query in the Notion workspace that the selected app.notion.com tab shows. Returns up to limit matches (default 10, max 100) and the total count. There is no next page."
+      }
+    },
+    "notion.get_database": {
+      "reason": "The read looks up a collection record, whose ID differs from the ID of the database block.",
+      "changes": {
+        "description": "Get a Notion database (collection) schema including its properties/columns and their types. Pass the collection_id that loadPage or search returns for the database. The ID in the database's address is a block ID and does not work."
+      }
+    },
+    "snowflake.get_query": {
+      "reason": "snowflake.run_query cuts its rows to maxRows and reports truncated and totalRows, not a chunk flag.",
+      "changes": {
+        "description": "Fetch one chunk of rows of an earlier run_query result by its execution.queryId and a chunk index. Use it when run_query returns truncated true: start at chunk 0, because run_query cuts its rows to maxRows, and raise the index until you have totalRows rows. Returns raw row arrays in the column order of the run_query response."
+      }
+    },
+    "snowflake.list_shared_objects": {
+      "reason": "SHOW SHARES returns only what the active role of the selected tab is allowed to see.",
+      "changes": {
+        "description": "List the data shares that the active Snowflake role can see, both inbound (shared with you) and outbound (shared by you). A role without the IMPORT SHARE privilege gets an empty list, and roles other than ACCOUNTADMIN see only the outbound shares they own."
+      }
+    },
+    "ticketmaster.list_orders": {
+      "reason": "The read returns the rows of My Tickets, which shows each event of an order separately.",
+      "changes": {
+        "description": "List your Ticketmaster ticket orders, one row per event, so an order with several events repeats its ID. Optionally filter by status (upcoming, past, cancelled). total counts all matching rows, including those that limit leaves out."
+      }
+    },
+    "uber.get_current_user": {
+      "reason": "The read compares the account with the user that Uber's page holds for 24 hours after it loads.",
+      "changes": {
+        "description": "Get the authenticated Uber user profile including first name, last name, and profile picture. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab."
+      }
+    },
+    "uber.get_membership": {
+      "reason": "The read compares the account with the user that Uber's page holds for 24 hours after it loads.",
+      "changes": {
+        "description": "Get Uber One membership details including average monthly savings, monthly membership price, and potential savings for non-members. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab."
+      }
+    },
+    "uber.get_past_activities": {
+      "reason": "The read compares the account with the user that Uber's page holds for 24 hours after it loads.",
+      "changes": {
+        "description": "Get the user's recent Uber trip and order history with destination, date, cost, and a rebook URL. Set show_only_trip to true to exclude non-ride activities (e.g., Uber Eats orders). Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab."
+      }
+    },
+    "uber.get_upcoming_activities": {
+      "reason": "The read compares the account with the user that Uber's page holds for 24 hours after it loads.",
+      "changes": {
+        "description": "Get the user's upcoming Uber trip or reservation. Returns the active or scheduled trip details, or null if no upcoming trip exists. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab."
+      }
+    },
+    "uber.search_locations": {
+      "reason": "No other Uber capability accepts a place ID, and for a signed-in user the read compares the account with the user that Uber's page holds.",
+      "changes": {
+        "description": "Search for pickup or dropoff locations by text query near the given coordinates. Returns matching addresses, landmarks, airports, and restaurants without coordinates; no other Uber capability takes the returned ID. When signed in, needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago."
+      }
+    },
+    "zillow.search_for_sale": {
+      "reason": "search_locations is not available as a source of region IDs, and Zillow serves at most 20 pages per search.",
+      "changes": {
+        "description": "Search for properties currently for sale on Zillow. Requires map_bounds, or a region_id that you already know. Supports filtering by price, beds, baths, square footage, and home type, and returns up to 41 results per page and at most 20 pages, so narrow the search when total is higher."
+      }
+    },
+    "zillow.search_for_rent": {
+      "reason": "search_locations is not available as a source of region IDs, and the read returns one unit type for each apartment building.",
+      "changes": {
+        "description": "Search for rental properties on Zillow by monthly rent, beds, baths, and square footage. Requires map_bounds, or a region_id that you already know. Returns up to 41 results per page and at most 20 pages; an apartment building is one result with the starting rent and beds of its cheapest unit type."
+      }
+    },
+    "zillow.search_recently_sold": {
+      "reason": "search_locations is not available as a source of region IDs, and Zillow serves at most 20 pages per search.",
+      "changes": {
+        "description": "Search for recently sold properties on Zillow. Useful for market research and comp analysis. Requires map_bounds, or a region_id that you already know, and returns sale prices, dates, and property details, up to 41 results per page and at most 20 pages."
+      }
+    },
+    "zillow.search_by_owner": {
+      "reason": "search_locations is not available as a source of region IDs.",
+      "changes": {
+        "description": "Search for properties listed for sale by owner (FSBO) on Zillow. Requires map_bounds, or a region_id that you already know."
+      }
+    },
+    "zillow.search_foreclosures": {
+      "reason": "Zillow's foreclosure filter leaves out pre-foreclosures, and search_locations is not available as a source of region IDs.",
+      "changes": {
+        "description": "Search for foreclosure properties for sale on Zillow. Pre-foreclosures are not included. Requires map_bounds, or a region_id that you already know."
+      }
+    },
+    "zillow.search_new_construction": {
+      "reason": "The search uses only Zillow's new construction filter, and search_locations is not available as a source of region IDs.",
+      "changes": {
+        "description": "Search for new construction homes for sale on Zillow. Homes that are coming soon are not included. Requires map_bounds, or a region_id that you already know."
+      }
+    },
+    "zillow.search_open_houses": {
+      "reason": "The read returns no open house times, and search_locations is not available as a source of region IDs.",
+      "changes": {
+        "description": "Search for properties with upcoming open houses in a given area on Zillow. Returns the listings without the dates and times of the open houses, which are on each detail_url page. Requires map_bounds, or a region_id that you already know."
+      }
+    },
+    "booking.navigate_to_property": {
+      "reason": "The read checks the property page in the background and returns its URL without moving the tab.",
+      "changes": {
+        "description": "Check a Booking.com property page and return its URL. The tab does not move, so open the URL to show the photos, reviews, room options, and booking. Provide check-in/check-out dates to include them in the URL for pricing."
+      }
+    },
+    "booking.navigate_to_search": {
+      "reason": "The read checks the search results page in the background and returns its URL without moving the tab.",
+      "changes": {
+        "description": "Check that Booking.com applies a search for a given destination and dates, and return the URL of its results page. The tab does not move, so open the URL to browse, filter, and book, or use search_properties to read the results."
+      }
+    },
+    "datadog.get_trace": {
+      "reason": "Datadog can cut a large trace, and the read reports that in is_truncated.",
+      "changes": {
+        "description": "Get a trace by trace ID from Datadog APM. Accepts either hex or decimal trace IDs. Returns the spans of the trace and a separate list of orphaned spans; is_truncated is true when Datadog left out spans because the trace is too large."
+      }
+    },
+    "fiverr.get_conversation": {
+      "reason": "The conversation request returns only the newest page of messages, and last_page tells whether older ones exist.",
+      "changes": {
+        "description": "Read the newest page of messages in a Fiverr conversation with a specific user. Returns messages (oldest first) with sender, recipient, text, timestamp, and attachment count, plus the unread count and last_page, which is false when older messages exist that this read cannot return. Pass the other participant's username, as returned by `list_conversations`."
+      }
+    },
+    "fiverr.get_seller_profile": {
+      "reason": "The profile page data can hold fewer gigs than the seller's approved_gigs_count.",
+      "changes": {
+        "description": "Get a Fiverr seller's public profile: display name, level, Pro status, country, join date, bio, overall rating, review count, and gigs. The gig list holds only the gigs that the profile page loads first, which can be fewer than approved_gigs_count. Pass the seller's username (the first path segment of a gig URL, or the value of `seller_name` from a search result)."
+      }
+    },
+    "instagram.get_post": {
+      "reason": "The read takes the caption, author, and image from the metadata of the post page and does not return like or comment counts.",
+      "changes": {
+        "description": "Get a single Instagram post by its media ID. Returns its caption, author, image URL, and link, but not its like or comment counts."
+      }
+    },
+    "instagram.search": {
+      "reason": "The read returns the suggestions of Instagram's search box, which offers hashtags for text that starts with #.",
+      "changes": {
+        "description": "Get the suggestions of Instagram's search box for a query: about five accounts, and sometimes hashtags and places. A plain keyword usually returns accounts only; start the query with # to get hashtags. An empty section does not mean that nothing exists."
+      }
+    },
+    "instagram.search_users": {
+      "reason": "The read returns the few accounts that Instagram's search box suggests for the query.",
+      "changes": {
+        "description": "Search for Instagram users by name or username. Returns the accounts that Instagram's search box suggests, about five per query, so an account that is missing here can still exist. Use get_user_profile when you know the exact username."
+      }
+    },
+    "onenote.list_notebooks": {
+      "reason": "The read returns 20 notebooks unless top asks for up to 100, and has_more tells when others may exist.",
+      "changes": {
+        "description": "List the current user's OneNote notebooks, 20 by default and at most 100, sorted by last modified date (newest first) unless order_by says otherwise. Returns notebook names, IDs, creation dates, and sharing status. When has_more is true, there may be others, so raise top."
+      }
+    },
+    "onenote.list_section_groups": {
+      "reason": "The read returns 20 section groups unless top asks for up to 100, and has_more tells when others may exist.",
+      "changes": {
+        "description": "List OneNote section groups, 20 by default and at most 100, in the notebook given by notebook_id or across all notebooks. When has_more is true, there may be others, so raise top or pass a notebook_id. Section groups are folders that organize sections within a notebook."
+      }
+    },
+    "onenote.list_sections": {
+      "reason": "The read returns 20 sections unless top asks for up to 100, and has_more tells when others may exist.",
+      "changes": {
+        "description": "List OneNote sections, 20 by default and at most 100, in the notebook given by notebook_id or across all notebooks. When has_more is true, there may be others, so raise top or pass a notebook_id."
+      }
+    },
+    "powerpoint.get_drive": {
+      "reason": "The read uses the drive named in the tab's address, or the user's own OneDrive when there is none.",
+      "changes": {
+        "description": "Get storage information for a drive, including total capacity, used space, and remaining quota. It reads the drive of the document open in the tab when the tab's address names one, and otherwise the user's own OneDrive."
+      }
+    },
+    "powerpoint.get_item": {
+      "reason": "The read looks up the item only in the drive named in the tab's address, or in the user's own OneDrive when there is none.",
+      "changes": {
+        "description": "Get detailed information about a file or folder by its item ID. Returns name, size, MIME type, creation/modification details, and web URL. The item must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive."
+      }
+    },
+    "powerpoint.get_thumbnails": {
+      "reason": "The read looks up the file only in the drive named in the tab's address, or in the user's own OneDrive when there is none.",
+      "changes": {
+        "description": "Get thumbnail preview images for a file. Returns URLs for small, medium, and large thumbnails, which are useful for previewing presentations without opening them. The file must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive."
+      }
+    },
+    "powerpoint.list_children": {
+      "reason": "The read lists the drive named in the tab's address, or the user's own OneDrive when there is none.",
+      "changes": {
+        "description": "List files and folders in a folder, by default the root folder, with file name, size, type, and modification info. It reads the drive of the document open in the tab when the tab's address names one, and otherwise the user's own OneDrive. Returns 20 items unless top asks for up to 200; has_more is true when others exist."
+      }
+    },
+    "powerpoint.list_permissions": {
+      "reason": "The read returns one page of permissions for an item in the drive named in the tab's address, or in the user's own OneDrive when there is none.",
+      "changes": {
+        "description": "List the permissions and sharing links for a file or folder. Shows who has access and what role they have; has_more is true when others exist that the read did not return. The item must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive."
+      }
+    },
+    "powerpoint.list_versions": {
+      "reason": "The read returns one page of versions for a file in the drive named in the tab's address, or in the user's own OneDrive when there is none.",
+      "changes": {
+        "description": "List the version history of a file. Returns saved versions with modifier, timestamp, and size; has_more is true when others exist that the read did not return. The file must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive."
+      }
+    },
+    "powerpoint.list_recent": {
+      "reason": "The read uses the service behind the Recent list of the PowerPoint start page, which covers Office and PDF files only.",
+      "changes": {
+        "description": "List the Word, Excel, PowerPoint, OneNote, Visio, and PDF files that the user most recently viewed or edited, with their metadata. Other file types and folders are not included. Load the PowerPoint start page first, because the read reuses the sign-in of its Recent list."
+      }
+    },
+    "powerpoint.list_shared_with_me": {
+      "reason": "The read uses the service behind the file lists of the PowerPoint start page, which covers Office and PDF files only.",
+      "changes": {
+        "description": "List the Word, Excel, PowerPoint, OneNote, Visio, and PDF files that other people have shared with you, including who shared each one. Other file types and folders are not included. Load the PowerPoint start page first, because the read reuses the sign-in of its file lists."
+      }
+    },
+    "spotify.get_currently_playing": {
+      "reason": "The web player keeps the last track when nothing plays, and the read returns it with is_playing false.",
+      "changes": {
+        "description": "Get the current track in the Spotify web player and whether it is playing. When nothing plays, the last track is still returned with is_playing false, and active is false when no device is active."
+      }
+    },
+    "spotify.get_queue": {
+      "reason": "The read returns the upcoming tracks that the open web player holds in memory.",
+      "changes": {
+        "description": "Get the current playback queue, including the current track and upcoming tracks. Returns only the upcoming tracks that the open web player has loaded, which can be fewer than remain in the album or playlist. active is false when no device is active and the queue is from the last session."
+      }
+    },
+    "spotify.get_recently_played": {
+      "reason": "Spotify accepts only one of the before and after cursors in a request.",
+      "changes": {
+        "description": "Get tracks the user has recently played, with track details and the timestamp of each play. Returns 20 items unless limit asks for up to 50. For another page, pass either before or after from the returned cursors, not both."
+      }
+    },
+    "tinder.get_fast_match_count": {
+      "reason": "Tinder can send a lower bound in place of the exact number of likes, and the read reports that in is_range.",
+      "changes": {
+        "description": "Get the number of people who have already liked you, as shown in the \"Likes You\" section (Tinder Gold/Platinum feature). When is_range is true, the count is only a lower bound; null means that Tinder did not say whether it is exact."
+      }
+    },
+    "tinder.get_fast_match_preview": {
+      "reason": "Tinder's preview reply does not say whether it is complete, and count is the number of returned entries.",
+      "changes": {
+        "description": "Get a preview of some of the people who liked you, with blurred preview images. The list can be incomplete and count covers only the returned entries, so use get_fast_match_count for the number of likes. Full profiles require a Tinder Gold or Platinum subscription."
+      }
+    },
+    "tinder.list_matches": {
+      "reason": "The read leaves out ended matches after paging, so a short or empty page can still have a next_page_token.",
+      "changes": {
+        "description": "List your Tinder matches with their profiles, message counts, activity dates, and latest messages. A page can hold fewer matches than count, even none, because ended matches are left out. To get all matches, pass next_page_token as page_token until it is empty."
+      }
+    },
+    "bsky.search_posts": {
+      "reason": "A signed-in search goes to the account's own Bluesky server, and Bluesky serves signed-out visitors the first page only.",
+      "changes": {
+        "description": "Search for posts matching a query. Supports filtering by author, language, URL, domain, tag, and date, and sorting by latest or top. Only the first page is available without a signed-in, Bluesky-hosted account; a cursor needs one in the selected tab."
+      }
+    },
+    "clickup.get_folder": {
+      "reason": "The read uses a token for the workspace open in the selected ClickUp tab.",
+      "changes": {
+        "description": "Get detailed information about a specific ClickUp folder by its ID. Returns folder name, order, archive status, and parent space. The folder must belong to the workspace open in the selected ClickUp tab."
+      }
+    },
+    "clickup.get_folders": {
+      "reason": "The read uses a token for the workspace open in the selected ClickUp tab.",
+      "changes": {
+        "description": "List all folders in a ClickUp space. By default excludes archived folders. The space must belong to the workspace open in the selected ClickUp tab."
+      }
+    },
+    "clickup.get_list": {
+      "reason": "The read uses a token for the workspace open in the selected ClickUp tab.",
+      "changes": {
+        "description": "Get detailed information about a specific ClickUp list by its ID. Returns list name, order, archive status, dates, task count, and parent folder/space. The list must belong to the workspace open in the selected ClickUp tab."
+      }
+    },
+    "clickup.get_lists": {
+      "reason": "The read uses a token for the workspace open in the selected ClickUp tab.",
+      "changes": {
+        "description": "List all lists in a ClickUp folder. By default excludes archived lists. The folder must belong to the workspace open in the selected ClickUp tab."
+      }
+    },
+    "clickup.get_space": {
+      "reason": "The read uses a token for the workspace open in the selected ClickUp tab.",
+      "changes": {
+        "description": "Get a ClickUp space by its ID. Returns space name, color, privacy, archive status, creation date, and whether tasks can have multiple assignees. The space must belong to the workspace open in the selected ClickUp tab."
+      }
+    },
+    "clickup.get_goals": {
+      "reason": "The read removes archived goals, as the default view of the ClickUp goals page does.",
+      "changes": {
+        "description": "List the goals in a ClickUp workspace, including goals inside goal folders. Archived goals are left out. Returns goal name, description, due date, completion percentage, number of key results, and the creator's user ID (owner_id)."
+      }
+    },
+    "clickup.get_workspace": {
+      "reason": "ClickUp's workspace answer carries the number of billed users, not of members.",
+      "changes": {
+        "description": "Get a ClickUp workspace: name, color, creation date, owner, plan ID, and the number of users billed this cycle (member_count). Use get_workspace_members to count the members. If no workspace_id is provided, returns the workspace open in the selected tab."
+      }
+    },
+    "discord.get_channel_info": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "Get detailed information about a specific Discord channel. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.get_guild_info": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "Get detailed information about a Discord guild (server) including description, member count, features, and boost status. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.get_message": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "Get a specific message by its ID from a Discord channel. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.get_user_profile": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "Get a Discord user's profile by their user ID. Use \"@me\" for the authenticated user. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.list_channels": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "List all channels in a Discord guild (server). The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.list_dms": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "List all open direct message channels for the authenticated user. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.list_guilds": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "List all Discord guilds (servers) the authenticated user is a member of. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.list_pinned_messages": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "List all pinned messages in a Discord channel, most recently pinned first. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.list_roles": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "List all roles in a Discord guild (server), sorted by position from lowest to highest. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.read_messages": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "Read recent messages from a Discord channel with optional pagination. Use only one of before, after, and around in a call. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.read_thread": {
+      "reason": "The read uses the session of the Discord web app in the selected tab, which the discord.com home page does not load.",
+      "changes": {
+        "description": "Read messages from a Discord thread, as read_messages does for a channel. Use only one of before and after in a call. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "discord.search_messages": {
+      "reason": "The read sends the text and the ID filters to the Discord search route with the session of the web app in the selected tab.",
+      "changes": {
+        "description": "Search messages in a Discord guild (server) by text, author ID, channel ID, or attachment type, up to 25 per call; use offset (at most 9975) for more. Operators such as from: or before: inside content are not interpreted, and age-restricted channels are not searched. The Discord web app (discord.com/app) must be open in the selected tab."
+      }
+    },
+    "gdocs.get_current_document": {
+      "reason": "The Drive API does not list the tabs of a document, so the read names only the selected one.",
+      "changes": {
+        "description": "Get metadata for the Google Doc currently open in the editor, including title, owner, creation and modification times, last editor, and sharing status. Only the selected document tab is listed, even if the document has more (tabs_complete is false). This is the recommended first step before reading the active document."
+      }
+    },
+    "gdocs.get_document": {
+      "reason": "The Drive API does not list the tabs of a document, so the read names only the selected one.",
+      "changes": {
+        "description": "Get metadata for a Google Doc by ID, including title, owner, creation and modification times, last editor, and sharing status. If document_id is omitted, the tool reads the document currently open in the editor. Only the selected document tab is listed, even if the document has more (tabs_complete is false)."
+      }
+    },
+    "gdocs.list_comments": {
+      "reason": "The read filters each page of Drive comments after fetching it and keeps the order that Drive returns.",
+      "changes": {
+        "description": "List comment threads on a Google Doc, including replies, resolution status, and the quoted document text each comment is anchored to. By default, only open (unresolved) comments are returned, and orphaned comments (anchored to text that was deleted from the document) are left out. The filters apply within each page, so a page can hold few or no comments; continue with page_token while next_page_token is not empty."
+      }
+    },
+    "gmaps.navigate_to_search": {
+      "reason": "The read returns a URL for the map in the selected tab and does not navigate.",
+      "changes": {
+        "description": "Get the Google Maps URL that shows search results for a query near given coordinates, or near the center of the open map. The tab does not change; open the returned URL to see the results. A Google Maps tab (www.google.com/maps) must be selected."
+      }
+    },
+    "gmaps.search_nearby": {
+      "reason": "The read returns a URL for the map in the selected tab and does not navigate.",
+      "changes": {
+        "description": "Get the Google Maps URL that shows a category of places, such as restaurants, hotels, gas stations, pharmacies, ATMs, or parking, near given coordinates or the center of the open map. The tab does not change; open the returned URL to see the results, or use search_places to get them as data. A Google Maps tab (www.google.com/maps) must be selected."
+      }
+    },
+    "gmaps.search_places": {
+      "reason": "The read sends the search request of the Maps page in the selected tab, with that page's account, language, and region.",
+      "changes": {
+        "description": "Search for places on Google Maps by text query near given coordinates, or near the center of the open map. Returns up to 20 places with name, ID, address, coordinates, rating, review count, category, and open status; may_have_more is true when there may be others, and some can lie outside the radius. A Google Maps tab (www.google.com/maps) must be selected."
+      }
+    },
+    "gmaps.share_location": {
+      "reason": "The read builds the URL from the map in the selected tab.",
+      "changes": {
+        "description": "Get a shareable Google Maps URL for the current map view or for given coordinates. The URL holds only the position and zoom level, not an open place, search, or route. A Google Maps tab (www.google.com/maps) must be selected, even when coordinates are given."
+      }
+    },
+    "gmaps.toggle_layer": {
+      "reason": "The read returns a URL for the map in the selected tab and does not navigate.",
+      "changes": {
+        "description": "Get the Google Maps URL that shows the current map center with the traffic, transit, bicycling, or terrain layer turned on. The tab does not change; open the returned URL to see the layer. It cannot turn a layer off, and a Google Maps tab (www.google.com/maps) must be selected."
+      }
+    },
+    "gmaps.zoom_map": {
+      "reason": "The read returns a URL for the map in the selected tab and does not navigate.",
+      "changes": {
+        "description": "Get the Google Maps URL that shows the current map center at another zoom level: 1 (world), 5 (country), 10 (city), 15 (streets), 18 (buildings), up to 21. The tab does not change; open the returned URL to apply the zoom, which closes an open place, search, or route. A Google Maps tab (www.google.com/maps) must be selected."
+      }
+    },
+    "msword.get_active_document": {
+      "reason": "The read resolves the document from the address of the selected tab, and the other item reads cover the user's own OneDrive.",
+      "changes": {
+        "description": "Get information about the document currently open in the Word Online editor. Returns the document ID, name, size, dates, web address, and drive ID, but not the text. The document ID works with get_item, list_versions, and list_permissions only if the document is in the user's own OneDrive."
+      }
+    },
+    "msword.get_file_content": {
+      "reason": "The read downloads the file and returns it only if it is UTF-8 text.",
+      "changes": {
+        "description": "Read the text of a file in the user's OneDrive by its ID. Works with UTF-8 text files up to 4 MB (.txt, .md, .csv, .html, .json, .xml, .yaml, .log, etc.). Word documents (.docx) and other binary files are refused."
+      }
+    },
+    "msword.list_recent_documents": {
+      "reason": "The read uses the recent list of Word on the web, which the page requests for Word documents only.",
+      "changes": {
+        "description": "List Word documents that the user opened recently. Other file types are not included. A returned ID works with get_item and the other file reads only if the document is in the user's own OneDrive; otherwise open its web_url."
+      }
+    },
+    "msword.list_shared_with_me": {
+      "reason": "The read uses the shared list of Word on the web, which the page requests for these file types only.",
+      "changes": {
+        "description": "List Word, Excel, PowerPoint, OneNote, Visio, and PDF files shared with the current user. Folders and other file types are not included. The files are usually in other people's drives, so open a file by its web_url; get_item and the other file reads cover only the user's own OneDrive."
+      }
+    },
+    "starbucks.price_order": {
+      "reason": "Starbucks' own cart holds at most 12 items, and the site prices each unit as an entry of its own.",
+      "changes": {
+        "description": "Get pricing for a cart of at most 12 items in total (the sum of the quantities) at a specific store. This does NOT place an order; it only calculates the total price. Provide items with their SKUs (from get_product) and the store number; the result has one priced entry per unit, the subtotal, tax, and order total."
+      }
+    },
+    "terraform.get_plan_json_output": {
+      "reason": "The read uses the redacted plan that the Terraform run page shows, not the full json-output document.",
+      "changes": {
+        "description": "Get the changes in a finished plan as JSON: resource changes, drift, deferred changes, and output changes. Sensitive values read \"(sensitive value)\". Variables, planned values, prior state, and configuration are not included."
+      }
+    },
+    "x.get_tweet": {
+      "reason": "The read uses X's public oEmbed API, which carries no metrics, replies, or images.",
+      "changes": {
+        "description": "Get a public tweet (X post) by its ID. Returns the text, link, creation time, and author name and username, but no engagement metrics, replies, or media files. Long posts are cut to about 280 characters, and text_may_be_truncated is then true."
+      }
+    },
+    "x.get_user_profile": {
+      "reason": "The read takes the profile from the open profile page and sends no request.",
+      "changes": {
+        "description": "Get the X profile that is open in the selected tab. Open https://x.com/<screen_name> first, then pass the same username. Returns name, bio, avatar, verification status, and follower and following counts as text as the page shows them (for example \"7.1M\")."
+      }
+    }
+  }
+}

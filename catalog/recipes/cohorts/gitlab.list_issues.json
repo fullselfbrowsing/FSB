@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 3,
+  "id": "gitlab.list_issues",
+  "origin": "https://gitlab.com",
+  "endpoint": "/api/v4/projects/{{project}}/issues",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "opened",
+          "closed",
+          "all"
+        ]
+      },
+      "labels": {
+        "type": "string"
+      },
+      "assignee_username": {
+        "type": "string"
+      },
+      "milestone": {
+        "type": "string"
+      },
+      "search": {
+        "type": "string"
+      },
+      "order_by": {
+        "type": "string"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "project"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "state": "{{state?}}",
+      "labels": "{{labels?}}",
+      "assignee_username": "{{assignee_username?}}",
+      "milestone": "{{milestone?}}",
+      "search": "{{search?}}",
+      "order_by": "{{order_by?}}",
+      "sort": "{{sort?}}",
+      "per_page": "{{per_page?}}",
+      "page": "{{page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

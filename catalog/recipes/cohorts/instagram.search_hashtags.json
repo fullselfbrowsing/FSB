@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "instagram.search_hashtags",
+  "origin": "https://www.instagram.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Hashtag search query without #"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of hashtags to return"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "instagram",
+    "action": "search_hashtags"
+  }
+}

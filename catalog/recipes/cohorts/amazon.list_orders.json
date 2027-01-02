@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "amazon.list_orders",
+  "origin": "https://www.amazon.com",
+  "endpoint": "/gp/your-account/order-history",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "open",
+          "shipped",
+          "delivered",
+          "cancelled"
+        ],
+        "description": "Filter orders by status"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of orders to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "storefront-get",
+  "maxBytes": 4194304
+}

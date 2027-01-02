@@ -5,6 +5,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 function browser(local = {}, managed = {}, gpc = false, before = []) {
   const listeners = [];
@@ -126,7 +127,7 @@ test('the autopilot is off when the policy cannot be read', async () => {
 });
 
 test('a worker that has just started asks the policy before it starts a task', async () => {
-  const background = source('background.js');
+  const background = readWorkerSource();
   const b = withAdapter({}, { EnterpriseMode: true });
   vm.runInContext([
     cut(background, 'async function handleStartAutomation(request, sender, sendResponse) {'),
@@ -150,7 +151,7 @@ test('a worker that has just started asks the policy before it starts a task', a
 });
 
 test('turning Enterprise mode on ends what the autopilot is doing, and nothing else', async () => {
-  const background = source('background.js');
+  const background = readWorkerSource();
   const b = withAdapter({}, {});
   const did = [];
   Object.assign(b.ctx, {
@@ -202,7 +203,7 @@ test('while the autopilot is held a coding agent can be stopped, and none can be
     fsbDelegationLifecycleCommand: async (request, operation) => ({ ok: true, operation }),
     fsbDelegationSnapshotCommand: async () => ({ ok: true, snapshot: {} })
   });
-  vm.runInContext(cut(source('background.js'), 'function fsbHandleDelegationCommand(request) {'), b.ctx);
+  vm.runInContext(cut(readWorkerSource(), 'function fsbHandleDelegationCommand(request) {'), b.ctx);
   const send = type => b.ctx.fsbHandleDelegationCommand({ type });
   assert.equal((await send('FSB_DELEGATION_STOP')).operation, 'stop');
   assert.equal((await send('FSB_DELEGATION_SNAPSHOT')).ok, true);

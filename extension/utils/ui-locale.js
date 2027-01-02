@@ -23,7 +23,7 @@
     return;
   }
 
-  var PUBLIC_LOCALES = ['en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+  var PUBLIC_LOCALES = ['en', 'es', 'de', 'fr', 'nb', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
   var SOURCE_LOCALE = 'en';
   var STORAGE_KEY = 'fsbUiLocale';
   var FOLDERS = {
@@ -31,6 +31,7 @@
     es: 'es',
     de: 'de',
     fr: 'fr',
+    nb: 'nb',
     'pt-BR': 'pt_BR',
     id: 'id',
     vi: 'vi',
@@ -94,6 +95,8 @@
     if (primary === 'pt') return 'pt-BR';
     if (primary === 'in') return 'id';
     if (primary === 'iw') return 'he';
+    // Norwegian without a written form, and Nynorsk, which has no catalog.
+    if (primary === 'no' || primary === 'nn') return 'nb';
     return null;
   }
 
@@ -476,6 +479,7 @@
     es: 'Español',
     de: 'Deutsch',
     fr: 'Français',
+    nb: 'Norsk bokm\u00e5l',
     'pt-BR': 'Português (Brasil)',
     id: 'Bahasa Indonesia',
     vi: 'Tiếng Việt',

@@ -1,21 +1,27 @@
 // ============================================================================
-// TAB GLOW - the mark on a tab the autopilot or an agent works in while the user
-// is on another one (FSB.tabGlow): the site's icon in the tab, redrawn in orange
-// with a glow around it.
+// TAB GLOW - the mark on a tab the autopilot or an agent works in (FSB.tabGlow):
+// the site's icon in the tab, redrawn in orange with a glow around it.
 // ============================================================================
 // A browser gives an extension no way to light up a tab in the tab strip. The
 // tab's icon is the one thing there a page can change, so the glow is drawn
-// into it (design-system/decisions/0056, 0064 for its look, and 0065 for who
-// gets it).
+// into it (design-system/decisions/0056, 0064 for its look, 0065 for who gets
+// it, and 0089 for the tab in front and the one clock).
 //
 // When. The bar's state says what this tab holds (`glow` in pageState,
 // utils/heads-up-controller.js): 'working' for a run or an outside agent,
-// 'answer' for a run's result. The mark shows while the user is on another tab.
-// For work it takes turns with the site's own icon. For an answer it is steady,
-// and marks it until the user has had the page before them once. The worker says
-// when that is (`behind`): while an agent works in a tab, Chrome tells the page
-// it is visible wherever the tab is (utils/visibility-lease.js). A page that
-// knows it is hidden shows it too, as in a window that is covered.
+// 'answer' for a run's result. Work is marked wherever the user is, and the mark
+// takes turns with the site's own icon. An answer is marked while the user is on
+// another tab, steady, until they have had the page before them once. The worker
+// says when that is (`behind`): while an agent works in a tab, Chrome tells the
+// page it is visible wherever the tab is (utils/visibility-lease.js). A page that
+// knows it is hidden counts as behind too, as in a window that is covered.
+//
+// One clock. Which of the two pictures shows follows from the time of day alone,
+// so all marked tabs change together, and nothing has to go between them. macOS
+// holds back the timers of a tab behind by up to 200 ms, whatever FSB does. Chrome
+// draws its tab strip 200 ms after the first change, with all that came by then.
+// So the tab in front changes a little after the beat (LATER_MS): on the beat it
+// would start that wait too soon for the late ones.
 //
 // How. One <link rel="icon"> of ours, last in the head, holds a 32px picture:
 // the site's icon in orange, a little smaller, with a glow that follows its
@@ -50,7 +56,9 @@
   const PALE = 0.82;               // its lightest: the accent, this far toward white
   const HALO = [[4, 0.9], [4, 0.9]];   // the glow: [blur, strength] of each pass. A blur wider than the margin would be cut off square at the picture's edge
   const DIM = 0.45;                // a dot's low beat: the toolbar icon's breathe at its low end (BREATHE_MIN_ALPHA)
-  const SWAP_MS = 1200;            // half of the toolbar icon's 2.4s breathe: the two pictures take turns. A hidden tab's timers run late, so it is slower there
+  const SWAP_MS = 1200;            // half of the toolbar icon's 2.4s breathe: the two pictures take turns. A hidden tab's timers run late, so its picture may change late
+  const LATER_MS = 100;            // how long after the beat the tab in front changes
+  const STAY_MS = 5000;            // a page that was to go and is still here after this long stays (a download, "Leave site?" answered with no)
   const ASIDE = 'icon-aside';      // the rel of a page icon that is set aside
   const OWN = 'tab-glow';
 
@@ -63,11 +71,12 @@
   let link = null;       // our <link>
   let wrote = '';        // the address we gave it
   let timer = null;
-  let lit = true;
+  let leaving = false;   // the page is about to go: no mark
   let refused = false;   // the page's CSP takes no data: pictures
   let title = null;      // Safari: what writes the mark into the title
   const aside = new Map();   // the page's icon links -> the rel they had
 
+  const away = () => behind || document.visibilityState === 'hidden';
   const alive = () => { try { return !!chrome.runtime?.id; } catch (_error) { return false; } };
   const still = () => { try { return !!window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_error) { return false; } };
   const isIcon = (el) => String(el.getAttribute('rel') || '').toLowerCase().split(/\s+/).includes('icon');
@@ -248,9 +257,8 @@
   }
 
   function off() {
-    clearInterval(timer);
+    clearTimeout(timer);
     timer = null;
-    lit = true;
     adopt();
     if (!link && aside.size === 0) return;
     const icons = pageIcons();
@@ -283,13 +291,23 @@
 
   // A run's mark takes turns with its low picture. An answer's is steady.
   const breathes = () => kind === 'working' && !!frames.dim && !still();
-  const frame = () => (lit || !frames.dim ? frames.bright : frames.dim);
+  const lit = () => !breathes() || Math.floor(Date.now() / SWAP_MS) % 2 === 0;
+  const frame = () => (lit() ? frames.bright : frames.dim);
 
-  // Every beat while the mark shows: the next picture, and a look at the page's
-  // icons. A page may change them at any time (a mail count, a build that
+  // The next beat is on the clock's next multiple of SWAP_MS in every tab, and a
+  // little after it in the one in front. One that comes a moment early shows the
+  // same picture again, and the next is due right after.
+  function wait() {
+    clearTimeout(timer);
+    timer = setTimeout(tick, SWAP_MS - (Date.now() - (away() ? 0 : LATER_MS)) % SWAP_MS);
+  }
+
+  // Every beat while the mark shows: the picture that is due, and a look at the
+  // page's icons. A page may change them at any time (a mail count, a build that
   // failed), and its new one would take the mark's place.
   function tick() {
     if (!alive()) { off(); return; }
+    wait();
     if (!frames) return;   // being drawn again
     adopt();
     if (!refused && source() !== frames.from) {
@@ -297,17 +315,23 @@
       refresh();
       return;
     }
-    lit = breathes() ? !lit : true;
-    put(frame());
+    const due = frame();
+    // A page that has been hidden for five minutes gets its timers once a minute,
+    // and a minute is 25 rounds of the two pictures: the same one is due each time.
+    // Chrome gives the timers back for three seconds when a page changes its icon,
+    // and an address set again is no change. So the other picture goes in first.
+    if (breathes() && wrote === due && document.visibilityState === 'hidden') put(due === frames.bright ? frames.dim : frames.bright);
+    put(due);
   }
 
   function refresh() {
     if (!alive()) { off(); return; }
-    const hidden = behind || document.visibilityState === 'hidden';
+    const hidden = away();
     if (!hidden && kind === 'answer') seen = answer;
-    const on = hidden && (kind === 'working' || (kind === 'answer' && answer !== seen));
-    if (title) { title.sign(on ? kind : null); return; }
-    if (!on) { off(); return; }
+    const unseen = hidden && kind === 'answer' && answer !== seen;
+    if (title) { title.sign(unseen || (hidden && kind === 'working') ? kind : null); return; }
+    if (leaving) return;
+    if (!unseen && kind !== 'working') { off(); return; }
     if (!frames) {
       if (!drawing) {
         drawing = draw().then((made) => {
@@ -318,8 +342,7 @@
       }
       return;
     }
-    if (!breathes()) lit = true;
-    if (!timer) timer = setInterval(tick, SWAP_MS);
+    if (!timer) wait();
     put(frame());
   }
 
@@ -413,4 +436,21 @@
   try {
     if (chrome.runtime.getURL('').startsWith('safari-web-extension:')) title = titleMark();
   } catch (_error) { /* no mark: the bar on the page still says it */ }
+
+  // ---- Elsewhere: the page's own icon for the history ------------------------------
+  // The browser's history keeps the icon a page had as it was left, and at
+  // pagehide it is too late to change that. So the mark goes as soon as the page
+  // is to go, and comes back if the page stays. `leaving` holds it back until
+  // then: a page on its way out still gets visibilitychange.
+  if (!title) {
+    let back = null;
+    const stays = () => { clearTimeout(back); leaving = false; refresh(); };
+    window.addEventListener('beforeunload', () => {
+      leaving = true;
+      off();
+      clearTimeout(back);
+      back = setTimeout(stays, STAY_MS);
+    });
+    window.addEventListener('pageshow', (event) => { if (event.persisted) stays(); });   // back from the back-forward cache
+  }
 })();

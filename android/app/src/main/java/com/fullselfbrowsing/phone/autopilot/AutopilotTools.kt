@@ -150,8 +150,8 @@ internal class AutopilotTools(table: String) {
         }
     }
 
-    /** What else the model is told, under the outcome. */
-    fun detail(name: String, answer: JSONObject?, outcome: CallOutcome): String {
+    /** What else the model is told, under the outcome. [images] is whether it can be shown a picture of the screen. */
+    fun detail(name: String, answer: JSONObject?, outcome: CallOutcome, images: Boolean = true): String {
         if (answer == null) return "No answer came back in time."
         if (outcome.kind == CallOutcome.Kind.FAILED) return hint(answer.text("errorCode"), answer.text("recoveryHint"))
         if (outcome.kind == CallOutcome.Kind.UNKNOWN) return answer.text("error")
@@ -160,7 +160,7 @@ internal class AutopilotTools(table: String) {
             "read_page", "get_text", "get_attribute" -> answer.text("text")
             SCREENSHOT -> "The picture follows."
             "list_tabs" -> apps(answer)
-            else -> if (find(name)?.type == ACTION) changes(answer) else rest(answer)
+            else -> if (find(name)?.type == ACTION) changes(answer, images) else rest(answer)
         }
     }
 
@@ -168,14 +168,15 @@ internal class AutopilotTools(table: String) {
      * The phone's advice for a terminal's agent, in what this one can do: it cannot ask the user, see the connection or
      * pair a phone, so advice that needs one of those becomes "end the task and say so".
      */
-    internal fun hint(code: String, advice: String): String {
+    internal fun hint(code: String, advice: String, images: Boolean = true): String {
         val general = ResultWords.wordsFor(code).next
         // A code can come with advice for one case of it, as `confirmation_pending` does under FSB's own screen. That stands.
         val own = HINTS[code]?.takeIf { advice.isEmpty() || advice.startsWith(general) }
         // What the phone found for this one call, such as the options of a list, stands after the general advice.
         val found = if (advice.startsWith(general)) advice.removePrefix(general).trim() else ""
         val parts = if (own != null) listOf(own, found) else {
-            val (theirs, mine) = (if (advice.isEmpty()) general else advice).split(SENTENCE).partition { FOR_A_TERMINAL.containsMatchIn(it) }
+            val sentences = (if (advice.isEmpty()) general else advice).split(SENTENCE).filter { images || SCREENSHOT !in it }
+            val (theirs, mine) = sentences.partition { FOR_A_TERMINAL.containsMatchIn(it) }
             mine + if (theirs.isEmpty()) emptyList() else listOf("If you cannot go on without the user, end with partial_task and say what they should do.")
         }
         return parts.filter(String::isNotEmpty).joinToString(" ").let { if (it.isEmpty()) "" else "hint: $it" }
@@ -193,8 +194,8 @@ internal class AutopilotTools(table: String) {
         return lines.joinToString("\n")
     }
 
-    /** The change report in lines: what opened, what a field holds, what was turned over, and what came. */
-    private fun changes(answer: JSONObject): String {
+    /** The change report in lines: what opened, what a field holds, what was turned over, what came, and what to know. */
+    private fun changes(answer: JSONObject, images: Boolean): String {
         val report = answer.optJSONObject("change_report")
         val lines = mutableListOf<String>()
         answer.text("status").takeIf { it == ActionExecutor.AT_TOP || it == ActionExecutor.AT_BOTTOM }?.let(lines::add)
@@ -212,6 +213,7 @@ internal class AutopilotTools(table: String) {
         }
         val came = report?.optJSONArray("nodes_added")?.objects()?.filter { it.text("text").isNotEmpty() }.orEmpty()
         if (came.isNotEmpty()) lines += "new: " + came.joinToString(", ") { "${it.text("selector")} ${it.text("tag")} \"${LoopContext.clip(it.text("text"), 60)}\"" }
+        answer.text("note").takeIf(String::isNotEmpty)?.let { lines += hint("", it, images) }
         return lines.joinToString("\n")
     }
 

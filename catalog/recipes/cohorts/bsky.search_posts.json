@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 3,
+  "id": "bsky.search_posts",
+  "origin": "https://bsky.app",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "q": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query string"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "top",
+          "latest"
+        ],
+        "description": "Sort order"
+      },
+      "author": {
+        "type": "string",
+        "description": "Filter by author DID or handle"
+      },
+      "lang": {
+        "type": "string",
+        "description": "Filter by 2-letter language code"
+      },
+      "domain": {
+        "type": "string",
+        "description": "Filter by linked domain"
+      },
+      "url": {
+        "type": "string",
+        "description": "Filter by URL in post links"
+      },
+      "tag": {
+        "type": "string",
+        "description": "Filter by hashtag without #"
+      },
+      "since": {
+        "type": "string",
+        "description": "Filter posts after this ISO date"
+      },
+      "until": {
+        "type": "string",
+        "description": "Filter posts before this ISO date"
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of posts to return"
+      }
+    },
+    "required": [
+      "q"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "bsky",
+    "action": "search_posts"
+  }
+}

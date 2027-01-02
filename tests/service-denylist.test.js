@@ -93,6 +93,7 @@ function installChromeStorageStub() {
   check(typeof Denylist.isLoaded === 'function', 'exports isLoaded readiness helper');
   await Denylist.load();
   check(Denylist.isLoaded() === true, 'load() marks the denylist ready');
+  check(Denylist.hasLoadedPolicy() === true, 'observation can distinguish a configured origin policy from a failed load');
 
   // A denied origin and a sensitive-but-not-denied origin are picked FROM the
   // on-disk seed so the test tracks whatever conservative seed Plan 03 ships.
@@ -264,7 +265,9 @@ function installChromeStorageStub() {
     'https://api.bsky.app',              // exact -- Bluesky AppView
     'https://public.api.bsky.app',       // exact -- cached public Bluesky AppView
     'https://mastodon.social',           // exact -- fediverse social
-    'https://www.threads.net'            // via https://*.threads.net (suffix; LOW-01) -- microblog social
+    'https://www.threads.net',
+    'https://threads.com',
+    'https://www.threads.com'
   ];
   for (const origin of sensitiveRoster) {
     const c = Denylist.classify(origin);

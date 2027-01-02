@@ -421,7 +421,7 @@ if (typeof module !== 'undefined' && module.exports) {
     // and is stored as no key at all, so writing it removes the key. Keep the
     // list in step with PUBLIC_LOCALES there (a parity test pins it).
     { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
-      values: ['auto', 'en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' }
+      values: ['auto', 'en', 'es', 'de', 'fr', 'nb', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' }
   ];
 
   function hasOwn(obj, key) {
@@ -821,7 +821,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
     // The value a provider-group rule compares against: the stored string,
     // else the effective default (a non-string counts as absent, as in
-    // background.js fsbReadAuthoritativeProviderConfig).
+    // background/delegation.js fsbReadAuthoritativeProviderConfig).
     function currentText(key, stored) {
       if (isStored(stored, key) && typeof stored[key] === 'string') return stored[key];
       var fallback = effectiveDefault(key);

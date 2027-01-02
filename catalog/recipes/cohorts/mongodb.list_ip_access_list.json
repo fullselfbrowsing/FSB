@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "mongodb.list_ip_access_list",
+  "origin": "https://cloud.mongodb.com",
+  "endpoint": "/nds/{{context_id}}/ipWhitelist",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "sessionContext": "mongodb-project",
+  "responseShape": "type(@) == 'array'"
+}

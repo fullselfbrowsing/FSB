@@ -6,7 +6,7 @@
     "search pages and blocks in notion",
     "search for pages and blocks in the notion workspace by text query in notion"
   ],
-  "description": "Search for pages and blocks in the Notion workspace by text query",
+  "description": "Search for pages and databases by text query in the Notion workspace that the selected app.notion.com tab shows. Returns up to limit matches (default 10, max 100) and the total count. There is no next page.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

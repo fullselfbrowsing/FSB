@@ -6,14 +6,14 @@
     "navigate to cruise search results in expedia",
     "navigate to the expedia cruise search page for the given destination in expedia"
   ],
-  "description": "Navigate to the Expedia cruise search page for the given destination. Returns the search URL.",
+  "description": "Get a link to Expedia cruise search results, optionally for a cruise region and a departure month. Does not navigate and returns no cruises: open the returned search_url in the browser to see them.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {
     "type": "object",
     "properties": {
       "destination": {
-        "description": "Cruise destination (e.g. \"Caribbean\", \"Alaska\", \"Mediterranean\")",
+        "description": "Cruise region: Africa, Alaska, Antarctica, Arctic, Asia, Australia, Bahamas, Bermuda, Canada, Caribbean, Central America, Europe, Galapagos, Hawaii, Mexico, Middle East, New England, New Zealand, Panama Canal, South America or South Pacific. Separate several with commas. For the Mediterranean, use Europe.",
         "type": "string"
       },
       "departure_month": {

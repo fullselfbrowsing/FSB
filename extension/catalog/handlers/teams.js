@@ -2,20 +2,17 @@
   'use strict';
 
   /**
-   * Microsoft Teams Graph READ head.
+   * Microsoft Teams (personal accounts).
    *
-   * Teams keeps Microsoft Graph tokens in first-party page state. Read handlers
-   * obtain token candidates only through the bounded page-read primitive, then issue
-   * GET-only Graph specs through the bound fetch primitive. Mutation-capable Teams
-   * rows are registered as T1a but guarded fail-closed until live mutation evidence
-   * records the exact method, path, body, consent, and redaction proof.
+   * Microsoft Graph has no chat routes for personal accounts, so the reads use the chat
+   * service behind teams.live.com, as the web app does. The page exchanges its own
+   * sign-in for a short-lived chat token, which never leaves the page. Writes stay
+   * guarded because no live check has confirmed their requests.
    */
 
   var TEAMS_ORIGIN = 'https://teams.live.com';
   var TEAMS_SERVICE = 'teams.live.com';
-  var GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
-  var INT_LIMIT = 9007199254740991;
 
   function schema(properties, required) {
     var out = {
@@ -77,250 +74,210 @@
   function fallback(slug, reason) {
     return typedRecipeError(FALLBACK_CODE, {
       slug: slug,
-      reason: reason || 'teams-graph-shape-mismatch',
+      reason: reason,
       fellBackToDom: true
     });
   }
 
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
-  }
+  async function readTeamsInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const args = request.args;
+    const chatService = '/api/chatsvc/consumer/v1/';
+    const conversationId = args.conversation_id;
+    const pageSize = args.page_size || 20;
 
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
+    function text(value) { return typeof value === 'string' ? value : ''; }
 
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
+    function hasIds(items) {
+      return Array.isArray(items) && items.every(function (item) { return kit.isObject(item) && text(item.id); });
     }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
 
-  function positiveInt(value, fallbackValue, max) {
-    var n = Number(value);
-    if (!isFinite(n) || n < 1) { n = fallbackValue; }
-    n = Math.floor(n);
-    return n > max ? max : n;
-  }
-
-  function graphGetSpec(path, pairs, graphToken) {
-    return {
-      url: GRAPH_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': 'Bearer ' + graphToken
-      },
-      body: null,
-      query: {},
-      authStrategy: 'none',
-      credentials: 'omit',
-      origin: TEAMS_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function looksLikeGraphError(data) {
-    return !!data && typeof data === 'object' && !Array.isArray(data)
-      && (Object.prototype.hasOwnProperty.call(data, 'error')
-        || Array.isArray(data.errors)
-        || typeof data.message === 'string');
-  }
-
-  function withMappedData(result, mapped) {
-    var out = {};
-    for (var k in result) {
-      if (Object.prototype.hasOwnProperty.call(result, k)) { out[k] = result[k]; }
+    // Thread and message properties hold epoch milliseconds, composetime an ISO date.
+    function isoTime(value) {
+      const date = new Date(/^\d+$/.test(value) ? Number(value) : value || NaN);
+      return Number.isNaN(date.getTime()) ? '' : date.toISOString();
     }
-    out.data = mapped;
-    return out;
-  }
 
-  function mapGraphResult(result, slug, mapper) {
-    if (!result || result.success !== true) { return result; }
-    if (result.redirected || result.status === 401 || result.status === 403) {
-      return fallback(slug, 'teams-graph-auth-failed');
+    function mapConversation(id, properties) {
+      return {
+        id: id,
+        topic: text(properties.topic),
+        title: text(properties.topic),
+        chat_type: text(properties.threadType),
+        created_at: isoTime(properties.createdat)
+      };
     }
-    var data = result.data;
-    if (!data || typeof data !== 'object' || Array.isArray(data) || looksLikeGraphError(data)) {
-      return fallback(slug, 'teams-graph-shape-mismatch');
+
+    function mapMessage(message) {
+      const properties = message.properties || {};
+      return {
+        id: message.id,
+        created_at: isoTime(message.composetime),
+        last_modified_at: isoTime(properties.edittime),
+        deleted_at: isoTime(properties.deletetime),
+        from: {
+          user_id: text(message.from).split('/contacts/').pop(),
+          display_name: text(message.imdisplayname)
+        },
+        importance: text(properties.importance),
+        subject: text(properties.subject),
+        body_type: message.messagetype === 'Text' ? 'text' : 'html',
+        body: text(message.content)
+      };
     }
-    try {
-      return withMappedData(result, mapper ? mapper(data) : data);
-    } catch (err) {
-      return fallback(slug, 'teams-map-shape-mismatch');
+
+    // A reply's ID ends in ";messageid=<first message>". As in the web app, the link stands in for a missing ID.
+    function conversationOf(message) {
+      const link = text(message.conversationLink).split('/').pop();
+      return (text(message.conversationid) || decodeURIComponent(link)).split(';')[0];
     }
-  }
 
-  async function authContext(ctx, slug) {
-    if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
-      return fallback(slug, 'teams-page-read-primitive-unavailable');
+    // All tabs share the active account, so another tab may have switched it while this one still
+    // shows the old account. A sign-in hint in the URL is the only account that this page names.
+    function namesOtherAccount(email) {
+      return Array.from(new URL(location.href).searchParams).some(function (entry) {
+        // The web app does not escape the address in its links, so a plus sign reads as a space.
+        const hint = entry[1].replace(/ /g, '+').toLowerCase();
+        return /^login_?hint$/i.test(entry[0]) && hint && hint !== email.toLowerCase();
+      });
     }
-    var result = await ctx.executeBoundPageRead({
-      origin: TEAMS_ORIGIN,
-      namespace: 'teams',
-      action: 'auth_context',
-      args: {}
-    }, ctx.tabId);
-    if (!result || result.success !== true) {
-      return result || fallback(slug, 'teams-auth-context-unavailable');
+
+    // A remote setting decides which of two exchanges the web app uses, and it caches the
+    // Microsoft token of that one only.
+    async function chatSession() {
+      let version = 'v2.0';
+      let session = await kit.microsoftToken({ resource: 'https://auth.fl.teams.microsoft.com', anyScope: ['teams.auth.readwrite'] });
+      if (session.reason === 'microsoft-token-missing') {
+        version = 'v1.0';
+        session = await kit.microsoftToken({ resource: 'service::api.fl.spaces.skype.com', anyScope: ['MBI_SSL'] });
+      }
+      if (!session.success) { return session; }
+      const username = session.account.username;
+      if (username && namesOtherAccount(username)) { return kit.failure('teams-account-mismatch'); }
+      const response = await kit.fetchJson('/api/auth/' + version + '/authz/consumer', { method: 'POST', headers: {
+        // The older token is not a JWT, and the web app escapes it for the header.
+        Authorization: 'Bearer ' + (version === 'v1.0' ? encodeURI(session.token) : session.token),
+        'ms-teams-authz-type': 'TokenRefresh'
+      } });
+      if (!response.success) { return response; }
+      const issued = response.data && (response.data.skypeToken || response.data.tokens);
+      const token = text(issued && (issued.skypeToken || issued.skypetoken));
+      if (!token) { return kit.failure('teams-chat-token-missing'); }
+      // Without a username in the sign-in, the exchange is the first to name the account.
+      const email = username || text(issued.signinname);
+      return namesOtherAccount(email) ? kit.failure('teams-account-mismatch')
+        : { success: true, status: response.status, token: token, email: email };
     }
-    var data = result.data || {};
-    var graphTokens = Array.isArray(data.graph_tokens) ? data.graph_tokens : [];
-    graphTokens = graphTokens.filter(function(token) {
-      return typeof token === 'string' && token.length >= 16;
-    });
-    if (!graphTokens.length && typeof data.graph_token === 'string' && data.graph_token.length >= 16) {
-      graphTokens = [data.graph_token];
+
+    // The router retires a capability on 410, so a missing conversation needs its own failure.
+    async function chatGet(session, path) {
+      const response = await kit.fetchJson(chatService + path, { headers: {
+        Authentication: 'skypetoken=' + session.token, 'ms-ic3-product': 'tfl', 'ms-ic3-additional-product': 'Sfl'
+      } });
+      return conversationId && (response.status === 404 || response.status === 410)
+        ? kit.failure('teams-conversation-not-found') : response;
     }
-    if (!graphTokens.length) { return fallback(slug, 'teams-graph-token-unavailable'); }
-    return { success: true, graphTokens: graphTokens };
-  }
 
-  async function graphRead(slug, args, ctx, requestForArgs, mapper) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'teams-execute-bound-spec-unavailable');
+    async function chatThread(session) {
+      const response = await chatGet(session, 'threads/' + encodeURIComponent(conversationId) + '?view=msnp24Equivalent');
+      const thread = response.data;
+      return !response.success || (kit.isObject(thread) && thread.id === conversationId && kit.isObject(thread.properties) && hasIds(thread.members))
+        ? response : kit.failure('teams-response-shape');
     }
-    var auth = await authContext(ctx, slug);
-    if (!auth || auth.success !== true) { return auth; }
-    var req = requestForArgs(args || {});
-    if (req && req.fallbackReason) { return fallback(slug, req.fallbackReason); }
-    for (var i = 0; i < auth.graphTokens.length; i++) {
-      var result = await ctx.executeBoundSpec(
-        graphGetSpec(req.path, req.pairs || [], auth.graphTokens[i]),
-        ctx.tabId
-      );
-      if (result && (result.status === 401 || result.status === 403)) { continue; }
-      return mapGraphResult(result, slug, mapper);
+
+    // Conversation IDs look like 19:<name>@thread.v2 or 48:notes.
+    if (conversationId !== undefined && !/^\d+:\S+$/.test(conversationId)) {
+      return kit.failure('invalid-teams-conversation-id', 'RECIPE_SCHEMA_INVALID');
     }
-    return fallback(slug, 'teams-graph-auth-failed');
+    const session = await chatSession();
+    if (!session.success) { return session; }
+    const claims = kit.jwtClaims(session.token) || {};
+    if (request.action === 'get_current_user') {
+      if (!text(claims.skypeid)) { return kit.failure('teams-user-id-missing'); }
+      // The name and the address are empty when Teams does not state them; the ID never is.
+      return { success: true, status: session.status, data: { user: {
+        id: '8:' + claims.skypeid, display_name: text(claims.display_name), mail: session.email
+      } } };
+    }
+
+    if (request.action === 'get_conversation_details') {
+      const response = await chatThread(session);
+      if (!response.success) { return response; }
+      const thread = response.data;
+      return { success: true, status: response.status, data: {
+        conversation: Object.assign(mapConversation(thread.id, thread.properties), { creator: text(thread.properties.creator) }),
+        members: thread.members.map(function (member) {
+          return { user_id: member.id, display_name: text(member.friendlyName), roles: member.role ? [member.role] : [] };
+        })
+      } };
+    }
+
+    const list = request.action === 'list_conversations' ? 'conversations' : 'messages';
+    // Teams keeps the messages of a one-to-one chat from Skype under the other person's ID.
+    let source = conversationId;
+    if (list === 'messages' && conversationId.endsWith('@oneToOne.skype')) {
+      const response = await chatThread(session);
+      if (!response.success) { return response; }
+      const members = response.data.members;
+      const others = members.filter(function (member) { return member.id !== '8:' + claims.skypeid; });
+      if (members.length !== 2 || others.length !== 1) { return kit.failure('teams-counterpart-missing'); }
+      source = others[0].id;
+    }
+    const paging = '&pageSize=' + pageSize + '&startTime=1';
+    const response = await chatGet(session, list === 'conversations'
+      ? 'users/ME/conversations?view=msnp24Equivalent' + paging + '&targetType=' + encodeURIComponent('Thread|Passport')
+      : 'users/ME/conversations/' + encodeURIComponent(source) + '/messages?view=msnp24Equivalent'
+        // As in the web app, only chats and Teams' own conversations are asked for message properties.
+        + (/^(?:19|48):/.test(source) ? '|supportsMessageProperties' : '') + paging);
+    if (!response.success) { return response; }
+    const items = response.data && response.data[list];
+    if (!hasIds(items)) {
+      return kit.failure('teams-response-shape');
+    }
+    // Skipped items count towards the page size, so a short page can still have older ones.
+    const hasMore = !!(response.data._metadata && response.data._metadata.backwardLink);
+
+    if (list === 'conversations') {
+      // Teams keeps notifications, mentions and call logs in conversations of their own.
+      const conversations = items.filter(function (item) {
+        return !item.id.startsWith('48:') || item.id === '48:notes';
+      }).map(function (item) {
+        return Object.assign(mapConversation(item.id, item.threadProperties || {}), {
+          last_updated_at: isoTime(item.lastMessage && item.lastMessage.composetime)
+        });
+      });
+      return { success: true, status: response.status, data: {
+        conversations: conversations, chats: conversations, count: conversations.length, has_more: hasMore
+      } };
+    }
+
+    const names = [source, conversationId.split(';')[0]];
+    if (!items.every(function (item) { return names.includes(conversationOf(item)); })) {
+      return kit.failure('teams-conversation-mismatch');
+    }
+    // The rest are joins, calls and other events, whose content is markup for the web app.
+    const messages = items.filter(function (item) { return /^(?:Text$|RichText)/.test(item.messagetype); }).map(mapMessage);
+    return { success: true, status: response.status, data: { messages: messages, count: messages.length, has_more: hasMore } };
   }
 
-  function collectionValues(data) {
-    return Array.isArray(data.value) ? data.value : [];
-  }
-
-  function mapUser(data) {
-    return { user: {
-      id: data.id || '',
-      display_name: data.displayName || '',
-      mail: data.mail || '',
-      user_principal_name: data.userPrincipalName || '',
-      given_name: data.givenName || '',
-      surname: data.surname || '',
-      job_title: data.jobTitle || ''
-    } };
-  }
-
-  function mapChat(chat) {
-    chat = chat || {};
-    var topic = chat.topic || '';
-    return {
-      id: chat.id || '',
-      topic: topic,
-      title: topic,
-      chat_type: chat.chatType || '',
-      created_at: chat.createdDateTime || '',
-      last_updated_at: chat.lastUpdatedDateTime || '',
-      web_url: chat.webUrl || '',
-      tenant_id: chat.tenantId || ''
-    };
-  }
-
-  function mapIdentity(identity) {
-    identity = identity || {};
-    var user = identity.user || {};
-    var application = identity.application || {};
-    return {
-      user_id: user.id || '',
-      display_name: user.displayName || application.displayName || '',
-      application_id: application.id || ''
-    };
-  }
-
-  function mapMessage(message) {
-    message = message || {};
-    var body = message.body || {};
-    return {
-      id: message.id || '',
-      created_at: message.createdDateTime || '',
-      last_modified_at: message.lastModifiedDateTime || '',
-      deleted_at: message.deletedDateTime || '',
-      from: mapIdentity(message.from || {}),
-      importance: message.importance || '',
-      locale: message.locale || '',
-      subject: message.subject || '',
-      summary: message.summary || '',
-      body_type: body.contentType || '',
-      body: body.content || '',
-      web_url: message.webUrl || ''
-    };
-  }
-
-  function mapMember(member) {
-    member = member || {};
-    return {
-      id: member.id || '',
-      display_name: member.displayName || '',
-      roles: Array.isArray(member.roles) ? member.roles : [],
-      user_id: member.userId || '',
-      email: member.email || '',
-      tenant_id: member.tenantId || ''
-    };
-  }
-
-  function mapChatList(data) {
-    var conversations = collectionValues(data).map(mapChat);
-    return {
-      conversations: conversations,
-      chats: conversations,
-      count: conversations.length,
-      next_link: data['@odata.nextLink'] || ''
-    };
-  }
-
-  function mapMessageList(data) {
-    var messages = collectionValues(data).map(mapMessage);
-    return {
-      messages: messages,
-      count: messages.length,
-      next_link: data['@odata.nextLink'] || ''
-    };
-  }
-
-  async function getConversationDetails(args, ctx) {
-    var chatId = String((args || {}).conversation_id || '');
-    if (!chatId) { return fallback('teams.get_conversation_details', 'teams-conversation-id-required'); }
-    var detail = await graphRead('teams.get_conversation_details', args, ctx, function() {
-      return { path: '/chats/' + encodeSegment(chatId), pairs: [] };
-    }, function(data) {
-      return { conversation: mapChat(data) };
-    });
-    if (!detail || detail.success !== true) { return detail; }
-    var members = await graphRead('teams.get_conversation_details', args, ctx, function() {
-      return { path: '/chats/' + encodeSegment(chatId) + '/members', pairs: [] };
-    }, function(data) {
-      return { members: collectionValues(data).map(mapMember) };
-    });
-    if (!members || members.success !== true) { return members; }
-    detail.data.members = members.data.members;
-    return detail;
-  }
-
-  function readHandler(slug, params, action, requestForArgs, mapper) {
+  function readHandler(action, params, paths) {
+    var requests = ['v2.0', 'v1.0'].map(function (version) {
+      return { method: 'POST', origin: TEAMS_ORIGIN, path: '/api/auth/' + version + '/authz/consumer',
+        purpose: 'Exchanges the sign-in of the page for a short-lived chat token; changes no chat data.' };
+    }).concat((paths || []).map(function (path) {
+      return { method: 'GET', origin: TEAMS_ORIGIN, path: '/api/chatsvc/consumer/v1/' + path };
+    }));
     return {
       tier: 'T1a',
       origin: TEAMS_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        if (action === 'get_conversation_details') {
-          return getConversationDetails(args || {}, ctx);
-        }
-        return graphRead(slug, args || {}, ctx, requestForArgs, mapper);
+      boundRead: {
+        requests: requests,
+        execute: function (args, ctx) { return ctx.runInPage(readTeamsInPage, { action: action, args: args }); }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'teams', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
@@ -338,22 +295,10 @@
   }
 
   var handlers = {
-    'teams.get_current_user': readHandler('teams.get_current_user', EMPTY_PARAMS, 'get_current_user', function() {
-      return {
-        path: '/me',
-        pairs: [['$select', 'id,displayName,mail,userPrincipalName,givenName,surname,jobTitle']]
-      };
-    }, mapUser),
-    'teams.list_conversations': readHandler('teams.list_conversations', LIST_CONVERSATIONS_PARAMS, 'list_conversations', function(a) {
-      return { path: '/me/chats', pairs: [['$top', positiveInt(a.page_size, 20, 50)]] };
-    }, mapChatList),
-    'teams.get_conversation_details': readHandler('teams.get_conversation_details', CONVERSATION_PARAMS, 'get_conversation_details'),
-    'teams.read_messages': readHandler('teams.read_messages', READ_MESSAGES_PARAMS, 'read_messages', function(a) {
-      return {
-        path: '/chats/' + encodeSegment(a.conversation_id) + '/messages',
-        pairs: [['$top', positiveInt(a.page_size, 20, 200)]]
-      };
-    }, mapMessageList),
+    'teams.get_current_user': readHandler('get_current_user', EMPTY_PARAMS),
+    'teams.list_conversations': readHandler('list_conversations', LIST_CONVERSATIONS_PARAMS, ['users/ME/conversations']),
+    'teams.get_conversation_details': readHandler('get_conversation_details', CONVERSATION_PARAMS, ['threads/*']),
+    'teams.read_messages': readHandler('read_messages', READ_MESSAGES_PARAMS, ['threads/*', 'users/ME/conversations/*/messages']),
 
     'teams.create_chat': guarded('teams.create_chat', 'write', CREATE_CHAT_PARAMS),
     'teams.delete_message': guarded('teams.delete_message', 'destructive', MESSAGE_PARAMS),

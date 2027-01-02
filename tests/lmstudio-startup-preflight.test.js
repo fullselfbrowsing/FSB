@@ -1,14 +1,10 @@
 'use strict';
 
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
-const backgroundSource = fs.readFileSync(
-  path.join(__dirname, '..', 'extension', 'background.js'),
-  'utf8'
-);
+const backgroundSource = readWorkerSource();
 
 function sliceFunction(startMarker, endMarker) {
   const start = backgroundSource.indexOf(startMarker);

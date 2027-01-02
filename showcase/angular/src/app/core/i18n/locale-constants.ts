@@ -5,7 +5,7 @@
 
 export const SOURCE_LOCALE = 'en' as const;
 
-export const LOCALES = ['en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'] as const;
+export const LOCALES = ['en', 'es', 'de', 'fr', 'nb', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'] as const;
 
 export type LocaleCode = typeof LOCALES[number];
 
@@ -14,6 +14,7 @@ export const LOCALE_NATIVE_LABELS: Record<LocaleCode, string> = {
   'es':    'Español',
   'de':    'Deutsch',
   'fr':    'Fran\u00e7ais',
+  'nb':    'Norsk bokm\u00e5l',
   'pt-BR': 'Português (Brasil)',
   'id':    'Bahasa Indonesia',
   'vi':    'Ti\u1ebfng Vi\u1ec7t',
@@ -31,6 +32,7 @@ export const LOCALE_SUBPATHS: Record<LocaleCode, string> = {
   'es':    'es',
   'de':    'de',
   'fr':    'fr',
+  'nb':    'nb',
   'pt-BR': 'pt-BR',
   'id':    'id',
   'vi':    'vi',

@@ -8,7 +8,8 @@
  *   - the chat model defaults to deepseek/deepseek-v4.1-flash-1214 and the speech
  *     model to openai/whisper-large-v3-turbo, and the speech model must stay a
  *     Whisper model ID;
- *   - one trial is $1 of use or 30 days, and all trials $100 a month, by default;
+ *   - one trial is $1 of use, with no time limit, and all trials $100 a month,
+ *     by default;
  *   - invalid or missing config never throws and logs one line that names
  *     variables only, never a value;
  *   - the credential is a non-enumerable property that JSON.stringify,
@@ -61,13 +62,19 @@ const KEY = 'sk-or-test-SECRET-0123456789abcdef';
 // Every numeric variable, the config field it sets, and a value in range.
 const NUMERIC = {
   TRIAL_USD_PER_ID: ['usdPerId', '2.5'],
-  TRIAL_DAYS: ['days', '14'],
   TRIAL_MONTHLY_USD_CAP: ['monthlyUsdCap', '250'],
+  // Four settings added with the limits on farming and on memory: a ceiling
+  // for a day, new trials a day across every network, the request bodies held
+  // in memory at once, and how long one body may take to arrive.
+  TRIAL_DAILY_USD_CAP: ['dailyUsdCap', '25'],
   TRIAL_IP_DAILY_NEW_IDS: ['ipDailyNewIds', '7'],
+  TRIAL_DAILY_NEW_IDS: ['dailyNewIds', '900'],
   TRIAL_CHAT_REQUESTS_PER_MINUTE: ['chatRequestsPerMinute', '90'],
   TRIAL_SPEECH_REQUESTS_PER_MINUTE: ['speechRequestsPerMinute', '200'],
   TRIAL_MAX_CHAT_BYTES: ['maxChatBytes', '65536'],
   TRIAL_MAX_AUDIO_BYTES: ['maxAudioBytes', '65536'],
+  TRIAL_MAX_INFLIGHT_BYTES: ['maxInflightBytes', '8388608'],
+  TRIAL_BODY_READ_TIMEOUT_MS: ['bodyReadTimeoutMs', '20000'],
   TRIAL_MAX_OUTPUT_TOKENS: ['maxOutputTokens', '2048'],
   TRIAL_MAX_CONTEXT_TOKENS: ['maxContextTokens', '100000'],
   TRIAL_MAX_CONCURRENCY: ['maxConcurrency', '5'],
@@ -129,11 +136,17 @@ function exportsSection() {
   check('the default speech model is Whisper Large V3 Turbo', DEFAULT_SPEECH_MODEL === 'openai/whisper-large-v3-turbo');
   check('the defaults are the contract\'s models', DEFAULT_CHAT_MODEL === CONTRACT.CHAT_MODEL && DEFAULT_SPEECH_MODEL === CONTRACT.SPEECH_MODEL);
   check('DEFAULTS and LIMITS are frozen', Object.isFrozen(DEFAULTS) && Object.isFrozen(LIMITS));
-  check('one trial is $1 of use or 30 days', DEFAULTS.usdPerId === 1 && DEFAULTS.days === 30, show(DEFAULTS));
+  check('one trial is $1 of use', DEFAULTS.usdPerId === 1, show(DEFAULTS));
   check('all trials together are $100 a month', DEFAULTS.monthlyUsdCap === 100);
+  check('...and $10 a day, less than the month\'s', DEFAULTS.dailyUsdCap === 10 && DEFAULTS.dailyUsdCap < DEFAULTS.monthlyUsdCap);
   check('three new trials per network per day', DEFAULTS.ipDailyNewIds === 3);
-  check('the contract\'s defaults are the config\'s',
-    CONTRACT.DEFAULT_LIMIT_USD === DEFAULTS.usdPerId && CONTRACT.DEFAULT_DAYS === DEFAULTS.days);
+  check('...and five hundred for every network together', DEFAULTS.dailyNewIds === 500 && DEFAULTS.dailyNewIds > DEFAULTS.ipDailyNewIds);
+  check('request bodies may fill 24 MiB at once', DEFAULTS.maxInflightBytes === 24 * 1024 * 1024);
+  check('...so one network\'s third holds a trial ID\'s calls at their largest',
+    Math.floor(DEFAULTS.maxInflightBytes / 3) >= DEFAULTS.maxPerId * DEFAULTS.maxChatBytes,
+    show([DEFAULTS.maxInflightBytes, DEFAULTS.maxPerId, DEFAULTS.maxChatBytes]));
+  check('a body has a minute to arrive', DEFAULTS.bodyReadTimeoutMs === 60000);
+  check('the contract\'s default is the config\'s', CONTRACT.DEFAULT_LIMIT_USD === DEFAULTS.usdPerId);
   check('the audio cap holds a 26 s recording with room to spare',
     DEFAULTS.maxAudioBytes >= 30 * CONTRACT.WAV_BYTES_PER_SECOND + CONTRACT.WAV_HEADER_BYTES, DEFAULTS.maxAudioBytes);
   check('every numeric variable has a default', Object.values(NUMERIC).every(([field]) => typeof DEFAULTS[field] === 'number'));
@@ -148,7 +161,7 @@ function switchSection() {
   check('disabled has no key, route, URL or model',
     none.config.apiKey === null && none.config.route === null && none.config.chatUrl === null
       && none.config.speechUrl === null && none.config.chatModel === null && none.config.speechModel === null);
-  check('disabled still carries the numeric limits', none.config.usdPerId === 1 && none.config.days === 30);
+  check('disabled still carries the numeric limits', none.config.usdPerId === 1 && none.config.ipDailyNewIds === 3);
 
   for (const value of ['true', '1', ' TRUE ', 'True']) {
     const r = load(enabled({ TRIAL_ENABLED: value }));
@@ -277,10 +290,16 @@ function numbersSection() {
     check(`${name} far too large falls back`, load(enabled({ [name]: '99999999999' })).config[field] === DEFAULTS[field]);
   }
   check('TRIAL_USD_PER_ID above its bound falls back', load(enabled({ TRIAL_USD_PER_ID: '101' })).config.usdPerId === 1);
-  check('TRIAL_DAYS above its bound falls back', load(enabled({ TRIAL_DAYS: '367' })).config.days === 30);
+  const days = load(enabled({ TRIAL_DAYS: '7' }));
+  check('TRIAL_DAYS, from when a trial had a time limit, sets nothing', days.config.status === load(enabled({})).config.status && !('days' in days.config) && days.lines.length === 1, show(days.lines));
   check('TRIAL_MAX_CHAT_BYTES under its floor falls back',
     load(enabled({ TRIAL_MAX_CHAT_BYTES: '1024' })).config.maxChatBytes === DEFAULTS.maxChatBytes);
-  check('a numeric value is accepted as a number too', load(enabled({ TRIAL_DAYS: 7 })).config.days === 7);
+  check('TRIAL_MAX_INFLIGHT_BYTES under its floor falls back',
+    load(enabled({ TRIAL_MAX_INFLIGHT_BYTES: '65536' })).config.maxInflightBytes === DEFAULTS.maxInflightBytes);
+  check('TRIAL_BODY_READ_TIMEOUT_MS under its floor falls back',
+    load(enabled({ TRIAL_BODY_READ_TIMEOUT_MS: '500' })).config.bodyReadTimeoutMs === DEFAULTS.bodyReadTimeoutMs);
+  check('a fractional daily ceiling is accepted', load(enabled({ TRIAL_DAILY_USD_CAP: '0.5' })).config.dailyUsdCap === 0.5);
+  check('a numeric value is accepted as a number too', load(enabled({ TRIAL_IP_DAILY_NEW_IDS: 7 })).config.ipDailyNewIds === 7);
   check('a fractional allowance is accepted', load(enabled({ TRIAL_USD_PER_ID: '0.25' })).config.usdPerId === 0.25);
 }
 
@@ -306,16 +325,16 @@ function contractSection() {
     Object.values(CONTRACT.HTTP_STATUS_BY_REASON).every((status) => Number.isInteger(status) && status >= 400 && status <= 599));
   // An OpenAI-style client retries 408, 409, 429 and 5xx by itself; an answer
   // that cannot change must not be one of them.
-  for (const reason of ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit']) {
+  for (const reason of ['trial_spent', 'trial_paused', 'new_id_limit']) {
     const status = CONTRACT.HTTP_STATUS_BY_REASON[reason];
     check(`${reason} is a status no client retries`, [402, 403].includes(status), status);
   }
   const classed = Object.values(CONTRACT.REASON_CLASS).flat();
   check('every reason is in exactly one class', show(classed.slice().sort()) === show(REASONS.slice().sort()));
   check('the classes', show(Object.keys(CONTRACT.REASON_CLASS)) === show(['over', 'month', 'day', 'cooldown', 'retry', 'request', 'silent']));
-  check('a spent or expired trial is over', show(CONTRACT.REASON_CLASS.over) === show(['trial_spent', 'trial_expired']));
-  check('the states', show(CONTRACT.STATES) === show(['new', 'active', 'spent', 'expired', 'paused'])
-    && show(CONTRACT.OVER_STATES) === show(['spent', 'expired']));
+  check('only a spent trial is over', show(CONTRACT.REASON_CLASS.over) === show(['trial_spent']));
+  check('the states', show(CONTRACT.STATES) === show(['new', 'active', 'spent', 'paused'])
+    && show(CONTRACT.OVER_STATES) === show(['spent']));
   check('the status keys', show(CONTRACT.STATUS_KEYS) === show(['ok', 'state', 'usedUsd', 'limitUsd', 'days', 'startedAt', 'endsAt',
     'pausedUntil', 'chatModel', 'speechModel']));
   check('the refusal keys', show(CONTRACT.REFUSAL_KEYS) === show(['ok', 'reason', 'httpStatus', 'resetsAt', 'retryAfterMs', 'error'])

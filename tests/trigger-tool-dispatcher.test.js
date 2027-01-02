@@ -5,12 +5,12 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { pathToFileURL } = require('url');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
 
 const ROOT = path.resolve(__dirname, '..');
-const BACKGROUND_PATH = path.join(ROOT, 'extension', 'background.js');
 const MCP_DISPATCHER_PATH = path.join(ROOT, 'extension', 'ws', 'mcp-tool-dispatcher.js');
 const TOOL_EXECUTOR_PATH = path.join(ROOT, 'extension', 'ai', 'tool-executor.js');
 const PACKAGE_PATH = path.join(ROOT, 'package.json');
@@ -65,7 +65,7 @@ function assertOrdered(src, earlier, later, msg) {
 }
 
 function loadToolHandlers(extraGlobals) {
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const countsStart = src.indexOf('async function fsbTriggerCountsForTab');
   const countsEnd = src.indexOf('async function fsbTriggerStartObserveForSnapshot', countsStart);
   const start = src.indexOf('function fsbTriggerFirstString');
@@ -139,7 +139,7 @@ async function casePackageWiring() {
 }
 
 async function caseSourceSurface() {
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   assert.ok(src.includes('function fsbTriggerOwnerContext'), 'owner context helper exists');
   assert.ok(src.includes('function fsbTriggerProjectTriggerStatus'), 'status projection helper exists');
   assert.ok(src.includes('function fsbTriggerProjectTriggerSummary'), 'summary projection helper exists');
@@ -323,7 +323,7 @@ async function caseToolExecutorRuntimeStripsUntrustedAutopilotFields() {
 }
 
 async function caseStorageSourceContracts() {
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const statusSrc = functionSource(src, 'fsbTriggerHandleToolStatus');
   const listSrc = functionSource(src, 'fsbTriggerHandleToolList');
   assert.ok(statusSrc.includes('FsbTriggerStore.readSnapshot'), 'status reads persisted snapshot');
@@ -333,7 +333,7 @@ async function caseStorageSourceContracts() {
 }
 
 async function caseStopSourceOrdering() {
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const stopSrc = functionSource(src, 'fsbTriggerHandleToolStop');
   const stopObserveSrc = functionSource(src, 'fsbTriggerStopObserveForSnapshot');
   assert.ok(stopSrc.includes('function fsbTriggerHandleToolStop'), 'stop handler exists');
@@ -346,7 +346,7 @@ async function caseStopSourceOrdering() {
 }
 
 async function caseArmSourceContracts() {
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const validateSrc = functionSource(src, 'fsbTriggerValidateToolCondition');
   const armSrc = functionSource(src, 'fsbTriggerHandleToolArm');
   const dispatchSrc = functionSource(src, 'fsbTriggerDispatchToolRequest');
@@ -363,7 +363,7 @@ async function caseArmSourceContracts() {
 }
 
 async function caseArmCrossModeConflictSourceOrdering() {
-  const src = readSource(BACKGROUND_PATH);
+  const src = readWorkerSource();
   const armSrc = functionSource(src, 'fsbTriggerHandleToolArm');
   assert.ok(src.includes('TRIGGER_TAB_WATCH_CONFLICT'), 'source declares TRIGGER_TAB_WATCH_CONFLICT');
   assert.ok(src.includes('fsbTriggerFindTabWatchConflict'), 'source declares conflict helper');

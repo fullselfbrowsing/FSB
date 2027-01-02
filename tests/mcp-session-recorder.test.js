@@ -79,11 +79,11 @@
 
 const path = require('path');
 const fs = require('fs');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const RECORDER_PATH = path.resolve(__dirname, '..', 'extension', 'utils', 'mcp-session-recorder.js');
 const DISPATCHER_PATH = path.resolve(__dirname, '..', 'extension', 'ws', 'mcp-tool-dispatcher.js');
 const BRIDGE_CLIENT_PATH = path.resolve(__dirname, '..', 'extension', 'ws', 'mcp-bridge-client.js');
-const BACKGROUND_PATH = path.resolve(__dirname, '..', 'extension', 'background.js');
 
 const recorder = require(RECORDER_PATH);
 
@@ -950,7 +950,7 @@ function readDispatch(o) {
     passAssert(resolverOffset > -1 && resolverOffset < 4500,
       'resolveAgentTabOrError within 4500 chars of _handleExecuteAction (offset ' + resolverOffset + ')');
 
-    const bgSource = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+    const bgSource = readWorkerSource();
     const loadLines = bgSource.split('\n').filter(function (line) {
       return line.includes("importScripts('utils/mcp-session-recorder.js')");
     });
@@ -1186,7 +1186,7 @@ function readDispatch(o) {
 
     // The compatibility actionHistory keeps its old names, while execution
     // now loads the verified manifest and resolves routes dynamically.
-    const bgSource = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+    const bgSource = readWorkerSource();
     passAssert(bgSource.indexOf('replayableTools = new Set') === -1,
       'legacy hard-coded replay whitelist is removed');
     passAssert(bgSource.indexOf('prepareSessionReplay') !== -1 &&
@@ -1356,7 +1356,7 @@ function readDispatch(o) {
     const recorderSource = fs.readFileSync(RECORDER_PATH, 'utf8');
     passAssert(!/\bsetTimeout\s*\(/.test(recorderSource),
       'recorder contains no service-worker setTimeout idle timer');
-    const backgroundSource = fs.readFileSync(BACKGROUND_PATH, 'utf8');
+    const backgroundSource = readWorkerSource();
     passAssert(backgroundSource.includes('fsbMcpSessionRecorder.handleAlarm(alarm)'),
       'existing background alarm listener routes the recorder namespace');
   }

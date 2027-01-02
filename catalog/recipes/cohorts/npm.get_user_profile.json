@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "npm.get_user_profile",
+  "origin": "https://www.npmjs.com",
+  "endpoint": "/~{{username}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "description": "npm username"
+      }
+    },
+    "required": [
+      "username"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "x-spiferack": "1"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(scope) == 'object' || type(packages) == 'object' || type(orgs) == 'object')) || `null`"
+}

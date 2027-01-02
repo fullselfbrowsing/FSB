@@ -34,9 +34,10 @@ class FsbTrialTest {
 
     private fun trial(prefs: SharedPreferences = this.prefs, mint: () -> String = { made }) = FsbTrial(prefs, http, { now }, mint)
 
-    private fun status(state: String, used: Double = 0.0, limit: Double = 1.0, days: Int = 30, endsAt: String? = null, pausedUntil: String? = null): Pair<Int, String> {
+    /** [endsAt]: the server names no last day. A date here is one an older server would have given. */
+    private fun status(state: String, used: Double = 0.0, limit: Double = 1.0, endsAt: String? = null, pausedUntil: String? = null): Pair<Int, String> {
         fun text(value: String?) = value?.let { "\"$it\"" } ?: "null"
-        return 200 to """{"ok":true,"state":"$state","usedUsd":$used,"limitUsd":$limit,"days":$days,"startedAt":null,"endsAt":${text(endsAt)},"pausedUntil":${text(pausedUntil)},"chatModel":"a/b","speechModel":"c/d"}"""
+        return 200 to """{"ok":true,"state":"$state","usedUsd":$used,"limitUsd":$limit,"days":30,"startedAt":null,"endsAt":${text(endsAt)},"pausedUntil":${text(pausedUntil)},"chatModel":"a/b","speechModel":"c/d"}"""
     }
 
     private fun refusal(reason: String) = 402 to """{"ok":false,"reason":"$reason","httpStatus":402,"resetsAt":null,"retryAfterMs":null,"error":{"message":"fsb_trial:$reason x","type":"fsb_trial","code":"$reason"}}"""
@@ -75,27 +76,47 @@ class FsbTrialTest {
     // ---- how it stands ----
     @Test
     fun aTrialNobodyAskedAboutHasWhatEveryoneGets() =
-        assertEquals(FsbTrial.View(FsbTrial.Phase.NEW, null, 1.0, 1.0, 30, null), trial.view())
+        assertEquals(FsbTrial.View(FsbTrial.Phase.NEW, null, 1.0, 1.0), trial.view())
 
     @Test
     fun theServersFiguresAreShown() {
-        answer = { status("active", used = 0.5, limit = 2.0, days = 14, endsAt = "2027-01-02T13:00:00.000Z") }
+        answer = { status("active", used = 0.5, limit = 2.0) }
         assertTrue(trial.refresh())
-        assertEquals(FsbTrial.View(FsbTrial.Phase.ACTIVE, null, 1.5, 2.0, 14, daysLeft = 8), trial.view())
-        now = Instant.parse("2027-01-02T12:59:59Z").toEpochMilli()
-        assertEquals("the last day counts as one", 1, trial.view().daysLeft)
-        now += 1_000
-        assertEquals("over by the phone's own clock too", FsbTrial.Phase.OVER to FsbTrial.EXPIRED, trial.view().let { it.phase to it.reason })
+        assertEquals(FsbTrial.View(FsbTrial.Phase.ACTIVE, null, 1.5, 2.0), trial.view())
+    }
+
+    /** Decision 0086: what is left stays, however long ago the trial began. */
+    @Test
+    fun noTimeEndsATrial() {
+        answer = { status("active", used = 0.5, endsAt = "2027-01-02T13:00:00.000Z") }
+        assertTrue(trial.refresh())
+        val before = trial.view()
+        for (days in listOf(31L, 399L)) {
+            now = Instant.parse("2026-12-26T12:00:00Z").plusSeconds(days * 86_400).toEpochMilli()
+            assertEquals("$days days on", before, trial.view())
+        }
+        assertEquals(50, before.leftPercent)
+    }
+
+    /** Version 0.1.0 kept a last day, and could have kept a trial as expired. Neither ends what is left. */
+    @Test
+    fun whatAnOlderVersionKeptOfALastDayEndsNothing() {
+        for (state in listOf("active", "expired")) {
+            prefs.edit().putString("trialState",
+                """{"state":"$state","usedUsd":0.32,"limitUsd":1.0,"days":30,"endsAt":1000,"blocked":"","blockedUntil":0}""").apply()
+            assertNull(state, trial.view().reason)
+            assertEquals(state, 68, trial.view().leftPercent)
+        }
     }
 
     @Test
-    fun anEndedTrialSaysWhichWayItEnded() {
-        for ((state, reason) in listOf("spent" to FsbTrial.SPENT, "expired" to FsbTrial.EXPIRED)) {
-            answer = { status(state, used = 1.02, endsAt = "2027-01-20T00:00:00Z") }
-            trial.refresh()
-            assertEquals(state, FsbTrial.Phase.OVER to reason, trial.view().let { it.phase to it.reason })
-            assertEquals("never less than nothing", 0.0, trial.view().leftUsd, 0.0)
-        }
+    fun aTrialEndsWhenItIsUsedUp() {
+        answer = { status("spent", used = 1.02) }
+        trial.refresh()
+        assertEquals(FsbTrial.Phase.OVER to FsbTrial.SPENT, trial.view().let { it.phase to it.reason })
+        assertEquals("never less than nothing", 0.0, trial.view().leftUsd, 0.0)
+        now += 399L * 86_400_000
+        assertEquals("and does not come back", FsbTrial.SPENT, trial.view().reason)
         trial(MemoryPrefs()).let { fresh ->
             fresh.refused("trial_spent")
             assertEquals("a refused request says it as well", FsbTrial.SPENT, fresh.view().reason)
@@ -104,9 +125,10 @@ class FsbTrialTest {
 
     @Test
     fun aPauseAFullDayAndAServerThatIsOffPassByThemselves() {
-        answer = { status("paused", used = 0.25, endsAt = "2027-01-20T00:00:00Z", pausedUntil = "2027-01-01T00:00:00Z") }
+        answer = { status("paused", used = 0.25, pausedUntil = "2027-01-01T00:00:00Z") }
         trial.refresh()
         assertEquals(FsbTrial.Phase.PAUSED to FsbTrial.PAUSED, trial.view().let { it.phase to it.reason })
+        assertEquals("what is left stays in view", 75, trial.view().leftPercent)
         now = Instant.parse("2027-01-01T00:00:00Z").toEpochMilli()
         assertNull(trial.view().reason)
 
@@ -115,7 +137,7 @@ class FsbTrialTest {
         answer = { status("new") }
         trial.refresh()
         assertEquals("the status does not know of the network's day", FsbTrial.Phase.LIMIT, trial.view().phase)
-        answer = { status("active", used = 0.01, endsAt = "2027-01-30T00:00:00Z") }
+        answer = { status("active", used = 0.01) }
         trial.refresh()
         assertEquals("another network took it", FsbTrial.Phase.ACTIVE, trial.view().phase)
         trial.refused("new_id_limit")
@@ -126,7 +148,7 @@ class FsbTrialTest {
             answer = { refusal(reason) }
             trial.refresh()
             assertEquals(reason, FsbTrial.Phase.UNAVAILABLE to FsbTrial.UNAVAILABLE, trial.view().let { it.phase to it.reason })
-            answer = { status("active", endsAt = "2027-01-30T00:00:00Z") }
+            answer = { status("active") }
             trial.refresh()
             assertNull("the server is back", trial.view().reason)
         }
@@ -134,7 +156,7 @@ class FsbTrialTest {
 
     @Test
     fun whatIsNoAnswerOfThisServerIsTakenForNoTrialAndNoAnswerForNothing() {
-        answer = { status("active", used = 0.4, endsAt = "2027-01-20T00:00:00Z") }
+        answer = { status("active", used = 0.4) }
         trial.refresh()
         val before = trial.view()
         answer = { throw IOException("offline") }
@@ -146,7 +168,7 @@ class FsbTrialTest {
             assertTrue(trial.refresh())
             assertEquals(FsbTrial.Phase.UNAVAILABLE, trial.view().phase)
             now += 3_600_000
-            assertEquals("for an hour", before.copy(daysLeft = trial.view().daysLeft), trial.view())
+            assertEquals("for an hour", before, trial.view())
         }
         prefs.edit().putString("trialState", "{\"state\":").apply()
         assertEquals("a file that cannot be read is a new trial", FsbTrial.Phase.NEW, trial.view().phase)
@@ -183,7 +205,7 @@ class FsbTrialTest {
         assertEquals("Authorization" to "Bearer", value("ID_HEADER") to value("ID_SCHEME"))
         assertEquals(value("FORMAT_HEADER"), FsbTrial.FORMAT)
         assertTrue(contract.contains("FORMATS: ['json', 'verbose_json']"))
-        assertTrue(contract.contains("DEFAULT_LIMIT_USD: ${FsbTrial.LIMIT_USD.toInt()},") && contract.contains("DEFAULT_DAYS: ${FsbTrial.DAYS},"))
+        assertTrue(contract.contains("DEFAULT_LIMIT_USD: ${FsbTrial.LIMIT_USD.toInt()},"))
         fun listed(from: String, to: String) = Regex("'([a-z_]+)'").findAll(contract.substringAfter(from).substringBefore(to)).map { it.groupValues[1] }.toSet()
         assertEquals(FsbTrial.STATES, listed("\n  STATES: [", "]"))
         val gone = listed("const CLIENT_ONLY_REASONS = [", "]")

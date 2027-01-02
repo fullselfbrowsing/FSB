@@ -13,10 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 const EXTENSION = path.join(__dirname, '..', 'extension');
 const read = (file) => fs.readFileSync(path.join(EXTENSION, file), 'utf8');
-const BACKGROUND = read('background.js');
+const BACKGROUND = readWorkerSource();
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
 const plain = (value) => JSON.parse(JSON.stringify(value));

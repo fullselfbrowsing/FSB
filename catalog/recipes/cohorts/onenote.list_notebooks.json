@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "onenote.list_notebooks",
+  "origin": "https://onenote.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "order_by": {
+        "type": "string",
+        "description": "OData $orderby expression"
+      },
+      "top": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum notebooks to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "onenote",
+    "action": "list_notebooks"
+  }
+}

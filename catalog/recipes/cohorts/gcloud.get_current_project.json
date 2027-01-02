@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.get_current_project",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "get_current_project"
+  }
+}

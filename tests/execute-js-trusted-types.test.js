@@ -22,7 +22,10 @@
  *      results, limits the run to 10 s and hands the session back;
  *   7. only an agent's own non-incognito Chrome tab takes that path; Safari
  *      and other tabs get EXECUTE_JS_BLOCKED_BY_CSP with the tools to use;
- *   8. what the code tried on a disabled control is reported on both paths.
+ *   8. what the code tried on a disabled control is reported on both paths;
+ *   9. a failure names its kind in errorCode (the script's own error, a page
+ *      that cannot run one, a restricted page, no result) and the text the
+ *      agent reads stays as it was.
  *
  * Run: node tests/execute-js-trusted-types.test.js
  */
@@ -32,6 +35,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readWorkerSource } = require('./helpers/worker-source.js');
 
 let passed = 0;
 let failed = 0;
@@ -146,7 +150,7 @@ console.log('\n=== 5. only a compile the page refused is marked blockedByPolicy 
 
 // ---- the debugger path (extension/background.js) ---------------------------
 
-const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+const bg = readWorkerSource();
 const helperStart = bg.indexOf('const EXECUTE_JS_DEBUGGER_TIMEOUT_MS');
 const helperFn = bg.indexOf('async function evaluateExecuteJsWithDebugger(', helperStart);
 const helperEnd = helperFn >= 0 ? bg.indexOf('\n}\n', helperFn) + 3 : -1;
@@ -224,7 +228,10 @@ async function debuggerCases() {
 
 // ---- which calls take the debugger path (extension/ws/mcp-bridge-client.js) -
 
-function loadBridgeClient({ cdp, owner = 'agent_a', incognito = false, pageResult, helper }) {
+// executeScript stands in for chrome.scripting.executeScript when a case needs
+// it to reject or to answer with something other than pageResult; tabUrl is
+// what chrome.tabs.get reports; globals are added to the worker's scope.
+function loadBridgeClient({ cdp, owner = 'agent_a', incognito = false, pageResult, helper, executeScript, tabUrl, globals }) {
   const noop = () => {};
   const helperCalls = [];
   const context = {
@@ -235,7 +242,8 @@ function loadBridgeClient({ cdp, owner = 'agent_a', incognito = false, pageResul
       runtime: { id: 'execute-js-test', onMessage: { addListener: noop }, sendMessage: noop },
       storage: { local: { get: async () => ({}), set: async () => {} }, session: { get: async () => ({}), set: async () => {} } },
       alarms: { create: async () => {}, clear: async () => true, getAll: async () => [] },
-      scripting: { executeScript: async () => [{ result: pageResult }] }
+      scripting: { executeScript: executeScript || (async () => [{ result: pageResult }]) },
+      ...(tabUrl ? { tabs: { get: async (id) => ({ id, url: tabUrl }) } } : {})
     },
     FsbPlatform: { id: cdp ? 'chrome' : 'safari', caps: { cdp } },
     fsbAgentRegistryInstance: {
@@ -243,13 +251,14 @@ function loadBridgeClient({ cdp, owner = 'agent_a', incognito = false, pageResul
       getTabMetadata: () => ({ incognito })
     },
     fsbRunGuardedPageScript, blockedPageScriptResult,
-    evaluateExecuteJsWithDebugger: async (tabId, code) => { helperCalls.push({ tabId, code }); return helper(); }
+    evaluateExecuteJsWithDebugger: async (tabId, code) => { helperCalls.push({ tabId, code }); return helper(); },
+    ...(globals || {})
   };
   context.globalThis = context;
   const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ws', 'mcp-bridge-client.js'), 'utf8');
   vm.runInNewContext(`${source}\nthis.__bridge = { MCPBridgeClient };`, context, { filename: 'ws/mcp-bridge-client.js' });
   const client = new context.__bridge.MCPBridgeClient({ inboundAuthorityReady: false, delegationAuthorityReady: false });
-  return { client, helperCalls };
+  return { client, helperCalls, context };
 }
 
 async function routingCases() {
@@ -290,15 +299,151 @@ async function disabledControlCases() {
   const { client, helperCalls } = loadBridgeClient({ cdp: true, pageResult: inPage, helper: async () => ({ success: true }) });
   const res = await client._handleExecuteJS({ id: 7, incognito: false }, { code }, { agentId: 'agent_a' });
   passAssert(res.success === false && res.errorCode === 'TARGET_DISABLED' && /button#send "Send"/.test(res.error || ''), 'and MCP is told which control');
+  passAssert(/^Do what the page asks for first/.test(res.recoveryHint || ''), 'and what to do next');
   passAssertEqual(helperCalls.length, 0, 'with no second run');
   const { evaluate } = loadHelper({ sendCommand: async (params) => ({ result: { value: vm.runInContext(params.expression, pageContext({})) } }) });
   const debugged = await evaluate(7, code);
   passAssert(debugged.success === false && debugged.errorCode === 'TARGET_DISABLED', 'the debugger path checks for disabled controls too');
 }
 
+async function failureCodeCases() {
+  console.log('\n=== 9. a failed execute_js names its kind in errorCode ===');
+  const tab = { id: 7, incognito: false };
+  const route = { agentId: 'agent_a' };
+  const run = (options) => loadBridgeClient({ cdp: true, helper: async () => ({ success: true }), ...options })
+    .client._handleExecuteJS(tab, { code: 'return 1' }, route);
+  const rejects = (message) => async () => { throw new Error(message); };
+  const SCRIPT = 'EXECUTE_JS_SCRIPT_ERROR';
+  const PAGE = 'EXECUTE_JS_PAGE_UNAVAILABLE';
+  const NONE = 'EXECUTE_JS_NO_RESULT';
+  const RESTRICTED = 'restricted_active_tab';
+  const mayHaveRun = (result) => /^Read the page with read_page before you run it again/.test(result.recoveryHint || '');
+
+  // The script's own error, as the real page function reports it.
+  {
+    const thrown = await run({ pageResult: pageFunction({})('throw new Error("boom")') });
+    passAssert(thrown.success === false && thrown.errorCode === SCRIPT, 'a script that throws is a script error');
+    passAssertEqual(thrown.error, 'boom', 'and the agent still reads the script\'s own message');
+    const syntax = await run({ pageResult: pageFunction({})('return 1 +') });
+    passAssert(syntax.errorCode === SCRIPT && !!syntax.error, 'a script that does not compile is one too');
+    // A script may throw the browser's words; where the error came from decides.
+    const lookalike = await run({ pageResult: { error: 'Frame with ID 0 was removed.' } });
+    passAssertEqual(lookalike.errorCode, SCRIPT, 'a script error is never read as a page fault by its words');
+
+    const compile = await loadHelper({ sendCommand: async () => ({ exceptionDetails: { text: 'Uncaught', exception: { description: 'SyntaxError: Unexpected end of input\n    at <anonymous>:1:1' } } }) }).evaluate(7, 'return 1 +');
+    passAssert(compile.errorCode === SCRIPT && compile.error === 'SyntaxError: Unexpected end of input', 'through the debugger a compile error is a script error, with the same text');
+    const runtime = await loadHelper({ sendCommand: async () => ({ result: { value: { error: 'boom' } } }) }).evaluate(7, 'throw new Error("boom")');
+    passAssert(runtime.errorCode === SCRIPT && runtime.error === 'boom', 'and so is a thrown one');
+  }
+
+  // A message that is no text is made one, so the debugger path, which looks
+  // for text, does not take a script that threw for one that worked.
+  {
+    const code = 'throw { message: { status: 500 } }';
+    const inPage = await run({ pageResult: pageFunction({})(code) });
+    const { evaluate } = loadHelper({ sendCommand: async (params) => ({ result: { value: vm.runInContext(params.expression, pageContext({})) } }) });
+    const debugged = await evaluate(7, code);
+    passAssert([inPage, debugged].every((res) => res.success === false && res.errorCode === SCRIPT && res.error === '[object Object]'),
+      'a script that throws an object with no text in it is a script error on both paths');
+    for (const silent of ["throw ''", 'throw { message: [] }']) {
+      const empty = await run({ pageResult: pageFunction({})(silent) });
+      passAssert(empty.success === false && empty.errorCode === SCRIPT && empty.error === 'The script threw an error without a message.', `so is one that throws nothing readable (${silent})`);
+    }
+  }
+
+  // The browser did not inject: Chrome's own sentences for a page that cannot run a script now.
+  for (const message of [
+    'Frame with ID 0 is showing error page',
+    'Frame with ID 0 is not ready',
+    'No frame with ID: 0',
+    'No tab with id: 7.'
+  ]) {
+    const res = await run({ executeScript: rejects(message) });
+    passAssert(res.success === false && res.errorCode === PAGE, `"${message}" is a page that cannot run a script`);
+    passAssertEqual(res.error, `execute_js failed: ${message}`, 'with the text it had before');
+    passAssert(!mayHaveRun(res) && /run it again/.test(res.recoveryHint), 'and the script never ran, so it may simply be run again');
+  }
+
+  // Chrome says these of a page that went away with the script in it, too: a
+  // script that sends a form and stays busy. Running it again could send twice.
+  for (const message of ['Frame with ID 0 was removed.', 'Tab containing frame with ID 0 was removed.']) {
+    const res = await run({ executeScript: rejects(message) });
+    passAssert(res.success === false && res.errorCode === NONE && res.error === `execute_js failed: ${message}`, `"${message}" does not say whether the script ran`);
+    passAssert(mayHaveRun(res), 'so the agent is told to look at the page before it runs the script again');
+  }
+
+  // Safari does not reject. It answers with the reason beside an empty result
+  // (WebKit: toInjectionResultParameters), which is no script that worked.
+  {
+    const answers = (error) => async () => [{ result: null, frameId: 0, documentId: 'd', ...(error ? { error } : {}) }];
+    const safari = (error) => run({ cdp: false, executeScript: answers(error), tabUrl: 'https://shop.example/' });
+    const noPage = await safari('Failed to execute script.');
+    passAssert(noPage.success === false && noPage.errorCode === PAGE && noPage.error === 'execute_js failed: Failed to execute script.',
+      'Safari: a tab without a page to run it in');
+    const kept = await safari('Failed to execute script. Extension does not have access to this frame.');
+    passAssert(kept.success === false && kept.errorCode === RESTRICTED && kept.currentUrl === 'https://shop.example/', 'Safari: a page FSB may not script');
+    const other = await safari('The WebContent process crashed');
+    passAssert(other.success === false && other.errorCode === NONE && mayHaveRun(other), 'Safari: any other reason leaves open whether it ran');
+    const silent = await safari();
+    passAssert(silent.success === false && silent.errorCode === NONE && mayHaveRun(silent), 'an empty result without a reason is no success either');
+    for (const [reason, code] of [['This extension does not have access to this tab.', RESTRICTED], ['Tab not found.', PAGE], ['Could not execute script on this tab.', PAGE]]) {
+      const refused = await run({ cdp: false, executeScript: rejects('Invalid call to scripting.executeScript(). ' + reason), tabUrl: 'https://shop.example/' });
+      passAssert(refused.success === false && refused.errorCode === code && !mayHaveRun(refused), `Safari: "${reason}" was said before the script was sent`);
+    }
+    const nothing = await run({ cdp: false, pageResult: pageFunction({})('') });
+    passAssert(nothing.success === true && nothing.result === 'undefined', 'a script that returns nothing still worked');
+  }
+
+  // A page no extension may script keeps the code restricted pages already have.
+  {
+    const describe = (url) => (url.startsWith('chrome://') ? 'Chrome internal page' : 'Restricted page');
+    const internal = await run({ executeScript: rejects('Cannot access a chrome:// URL'), tabUrl: 'chrome://settings/', globals: { getPageTypeDescriptionForMcp: describe } });
+    passAssertEqual(internal.errorCode, RESTRICTED, 'a chrome:// page is a restricted page');
+    passAssertEqual(internal.error, 'execute_js failed: Cannot access a chrome:// URL', 'with the text it had before');
+    passAssert(internal.currentUrl === 'chrome://settings/' && internal.pageType === 'Chrome internal page', 'and the page such a result names');
+    const store = await run({ executeScript: rejects('The extensions gallery cannot be scripted.') });
+    passAssert(store.errorCode === RESTRICTED && store.currentUrl === '' && store.pageType === 'Restricted page', 'the Web Store is one too, even when the tab cannot be read');
+  }
+
+  // No answer, and neither the script nor the page is known to be at fault.
+  {
+    const empty = await run({ executeScript: async () => [] });
+    passAssert(empty.success === false && empty.errorCode === NONE && /^No result from script execution\. /.test(empty.error), 'no injection result is no result');
+    const unknown = await run({ executeScript: rejects('Something Chrome has not said before') });
+    passAssert(unknown.errorCode === NONE && unknown.error === 'execute_js failed: Something Chrome has not said before', 'an injection failure FSB does not know is no result');
+    const noRunner = await run({ globals: { fsbRunGuardedPageScript: undefined } });
+    passAssert(noRunner.success === false && noRunner.errorCode === NONE, 'a page function that did not load is no result');
+  }
+
+  // The helper itself: the start of Chrome's sentence decides, and the code is
+  // always one of three fixed strings.
+  {
+    const code = loadBridgeClient({ cdp: true, helper: async () => ({}) }).context.executeJsInjectionFailureCode;
+    passAssertEqual(code('Frame with ID 12 is showing error page'), PAGE, 'helper: any frame id');
+    passAssertEqual(code('Error: Frame with ID 0 was removed.'), NONE, 'helper: only the start of the sentence counts');
+    passAssertEqual(code('Cannot access contents of url "https://example.com/". Extension manifest must request permission to access this host.'), RESTRICTED, 'helper: a site the extension may not access');
+    passAssertEqual(code('Cannot access contents of the page. Extension manifest must request permission to access the respective host.'), RESTRICTED, 'helper: the same without a URL');
+    passAssertEqual(code('The New Tab Page cannot be scripted.'), RESTRICTED, 'helper: the New Tab Page');
+    passAssertEqual(code('This page cannot be scripted due to an ExtensionsSettings policy.'), RESTRICTED, 'helper: a page a policy keeps extensions off');
+    passAssertEqual(code(undefined), NONE, 'helper: no message at all');
+    const fixed = [PAGE, RESTRICTED, NONE];
+    passAssert(['No tab with id: 7. secret', 'Cannot access https://example.com/?token=secret', 'secret'].every((message) => fixed.includes(code(message))),
+      'helper: nothing from the message enters the code');
+  }
+
+  // An unknown outcome has no code (see evaluateExecuteJsWithDebugger).
+  {
+    const lost = await loadHelper({ sendCommand: async () => { throw new Error('Debugger is not attached to the tab'); } }).evaluate(7, 'return 1');
+    const slow = await loadHelper({ sendCommand: () => new Promise(() => {}), instantTimeout: true }).evaluate(7, 'while (true) {}');
+    passAssert(lost.outcome === 'unknown' && lost.errorCode === undefined && slow.outcome === 'unknown' && slow.errorCode === undefined,
+      'a run whose outcome is unknown carries no code');
+  }
+}
+
 debuggerCases()
   .then(routingCases)
   .then(disabledControlCases)
+  .then(failureCodeCases)
   .catch((error) => { failed++; console.error('  FAIL: harness error', error); })
   .finally(() => {
     console.log('\n---');

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "craigslist.list_payment_cards",
+  "origin": "https://accounts.craigslist.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "craigslist",
+    "action": "list_payment_cards"
+  }
+}

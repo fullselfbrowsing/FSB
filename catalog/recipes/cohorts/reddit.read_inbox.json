@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "reddit.read_inbox",
+  "origin": "https://www.reddit.com",
+  "endpoint": "/message/inbox.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of results to return",
+        "default": 25
+      },
+      "after": {
+        "type": "string",
+        "description": "Pagination cursor for the next page",
+        "minLength": 1,
+        "maxLength": 2048
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit}}",
+      "after": "{{after?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{messages: map(&(data | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), name: to_string(not_null(((name == `0` || name == `false` || name == '' || name == `null`) && [''] || [name]) | [0], '')), author: to_string(not_null(((author == `0` || author == `false` || author == '' || author == `null`) && [''] || [author]) | [0], '')), subject: to_string(not_null(((subject == `0` || subject == `false` || subject == '' || subject == `null`) && [''] || [subject]) | [0], '')), body: to_string(not_null(((body == `0` || body == `false` || body == '' || body == `null`) && [''] || [body]) | [0], '')), dest: to_string(not_null(((dest == `0` || dest == `false` || dest == '' || dest == `null`) && [''] || [dest]) | [0], '')), created_utc: (created_utc == `true` && `1` || (to_number(created_utc) >= `-1.7976931348623157e308` && to_number(created_utc) <= `1.7976931348623157e308` && to_number(created_utc)) || `0`), was_comment: !contains(`[null, false, 0, \"\"]`, was_comment), new: !contains(`[null, false, 0, \"\"]`, new)}), data.children[?!contains(`[null, false, 0, \"\"]`, data)]), after: data.after}",
+  "emptyAsMissing": [
+    "after"
+  ],
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data.children) == 'array'",
+  "pagination": {
+    "param": "after",
+    "next": "data.after"
+  }
+}

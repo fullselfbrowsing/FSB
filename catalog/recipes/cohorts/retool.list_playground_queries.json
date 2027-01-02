@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "retool.list_playground_queries",
+  "origin": "https://retool.com",
+  "endpoint": "/api/playground",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "retool-cookie"
+  },
+  "extract": "@",
+  "tenantFamily": "retool.com",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(userQueries) == 'array' || type(orgQueries) == 'array')) || `null`"
+}

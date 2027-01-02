@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "pinterest.get_notification_counts",
+  "origin": "https://www.pinterest.com",
+  "endpoint": "/resource/NewsHubBadgeResource/get/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "pinterestResource": {
+      "source": "home",
+      "options": {}
+    }
+  },
+  "responseDecoder": "pinterest-resource"
+}

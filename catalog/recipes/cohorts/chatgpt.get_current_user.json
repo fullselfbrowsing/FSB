@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "chatgpt.get_current_user",
+  "origin": "https://chatgpt.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "chatgpt",
+    "action": "get_current_user"
+  }
+}

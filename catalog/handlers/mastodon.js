@@ -4,15 +4,18 @@
   /**
    * Mastodon same-origin API head.
    *
-   * GET rows use mastodon.social /api/v1 through executeBoundSpec with
-   * same-origin cookies. Status creation and deletion stay guarded fail-closed
-   * until live mutation-body UAT records and approves their request shapes.
+   * get_status uses mastodon.social /api/v1 through executeBoundSpec with
+   * same-origin cookies. The home timeline also needs the access token of the
+   * open web app, so list_timeline sends its request from the selected page.
+   * Status creation and deletion stay guarded fail-closed until live
+   * mutation-body UAT records and approves their request shapes.
    */
 
   var ORIGIN = 'https://mastodon.social';
   var SERVICE = 'mastodon.social';
   var API_BASE = ORIGIN + '/api/v1';
   var INT_LIMIT = 9007199254740991;
+  var STATUS_ENDPOINT = '/api/v1/statuses/{{status_id}}';
 
   var STATUS_ID_PARAMS = schema({
     status_id: { type: 'string', minLength: 1, description: 'Status ID' }
@@ -118,9 +121,9 @@
     return parts.length ? '?' + parts.join('&') : '';
   }
 
-  function getSpec(path, pairs) {
+  function getSpec(path) {
     return {
-      url: API_BASE + path + buildQuery(pairs || []),
+      url: API_BASE + path,
       method: 'GET',
       headers: { 'Accept': 'application/json' },
       body: null,
@@ -196,7 +199,8 @@
     };
   }
 
-  function readHandler(slug, params, pathForArgs, pairsForArgs, guard, mapper) {
+  function readHandler(slug, params, pathForArgs, guard, mapper, responseDecoder) {
+    function decode(result) { return unwrapApiResult(result, slug, guard, mapper); }
     return {
       tier: 'T1a',
       origin: ORIGIN,
@@ -206,14 +210,53 @@
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'mastodon-execute-bound-spec-unavailable');
         }
-        var a = args || {};
-        var path = typeof pathForArgs === 'function' ? pathForArgs(a) : pathForArgs;
-        if (!path) { return fallback(slug, 'mastodon-invalid-args'); }
-        var pairs = typeof pairsForArgs === 'function' ? pairsForArgs(a) : [];
-        var result = await ctx.executeBoundSpec(getSpec(path, pairs), ctx.tabId);
-        return unwrapApiResult(result, slug, guard, mapper);
-      }
+        var result = await ctx.executeBoundSpec(getSpec(pathForArgs(args || {})), ctx.tabId);
+        return decode(result);
+      },
+      responseContract: Object.freeze({ kind: responseDecoder, endpoint: STATUS_ENDPOINT, decode: decode })
     };
+  }
+
+  // Runs in the selected page, so it cannot use anything declared above.
+  async function readHomeTimelineInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    // The server renders the signed-in account and its session's access token into this element.
+    var element = document.getElementById('initial-state');
+    var state = kit.parseJson(element && element.textContent);
+    var meta = state && state.meta;
+    if (!kit.isObject(meta)) { return kit.failure('mastodon-web-app-not-open'); }
+    // A suspended, moved or unapproved account is signed in, but the web app gets no token for it.
+    if (meta.disabled_account_id) { return kit.failure('mastodon-account-disabled'); }
+    if (!meta.me || !meta.access_token) { return kit.failure('mastodon-signed-out', 'RECIPE_LOGGED_OUT'); }
+    return kit.fetchJson(request.url, { headers: { Authorization: 'Bearer ' + meta.access_token } });
+  }
+
+  // Status IDs exceed the safe integer range.
+  function isOlder(status, maxId) {
+    return /^\d+$/.test(status.id) && BigInt(status.id) < BigInt(maxId);
+  }
+
+  // A boost has no text of its own.
+  function normalizeTimelineItem(status) {
+    var item = normalizeStatus(status);
+    if (isObject(status.reblog)) { item.reblog = normalizeStatus(status.reblog); }
+    return item;
+  }
+
+  async function listHomeTimeline(args, ctx) {
+    var maxId = stringValue(args.max_id).trim();
+    if (maxId && !/^\d+$/.test(maxId)) { return ctx.failure('mastodon-invalid-max-id', 'RECIPE_SCHEMA_INVALID'); }
+    var url = API_BASE + '/timelines/home' + buildQuery([['max_id', maxId], ['limit', args.limit]]);
+    var result = await ctx.runInPage(readHomeTimelineInPage, { url: url });
+    if (!result.success) { return result; }
+    if (!isTimelinePayload(result.data)
+        || (maxId && !result.data.every(function (status) { return isOlder(status, maxId); }))) {
+      return fallback(ctx.slug, 'mastodon-api-shape-mismatch');
+    }
+    var data = { statuses: result.data.map(normalizeTimelineItem) };
+    // The server answers 206 while it rebuilds the feed of an account that was away.
+    if (result.status === 206) { data.partial = true; }
+    return { success: true, status: result.status, data: data };
   }
 
   function guarded(slug, sideEffectClass, params, reason) {
@@ -233,22 +276,25 @@
       'mastodon.get_status',
       STATUS_ID_PARAMS,
       function(a) { return '/statuses/' + pathPart(a.status_id); },
-      null,
       isStatusPayload,
-      function(data) { return { status: normalizeStatus(data) }; }
+      function(data) { return { status: normalizeStatus(data) }; },
+      'mastodon-status'
     ),
-    'mastodon.list_timeline': readHandler(
-      'mastodon.list_timeline',
-      TIMELINE_PARAMS,
-      '/timelines/home',
-      function(a) { return [['max_id', a.max_id], ['limit', a.limit]]; },
-      isTimelinePayload,
-      function(data) {
-        var statuses = [];
-        for (var i = 0; i < data.length; i++) { statuses.push(normalizeStatus(data[i])); }
-        return { statuses: statuses };
+    'mastodon.list_timeline': {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: TIMELINE_PARAMS,
+      boundRead: {
+        requests: [{ method: 'GET', origin: ORIGIN, path: '/api/v1/timelines/home' }],
+        execute: listHomeTimeline
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'mastodon', action: 'list_timeline', args: args || {}
+        }, ctx.tabId);
       }
-    ),
+    },
     'mastodon.create_status': guarded(
       'mastodon.create_status',
       'write',

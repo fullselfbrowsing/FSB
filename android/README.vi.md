@@ -28,11 +28,12 @@
 
 <!-- readme-languages:start -->
 <p align="center">
-  Ứng dụng và README này có 14 ngôn ngữ.<br>
+  Ứng dụng và README này có 15 ngôn ngữ.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.fr.md">Français</a> |
+  <a href="README.nb.md">Norsk bokmål</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
   <strong>Tiếng Việt</strong> |
@@ -66,11 +67,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
-    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
-    <img src="../docs/assets/android-demo-still-light.webp" alt="Từ màn hình chính, một tác nhân mở đồng hồ, bắt đầu hẹn giờ mười phút rồi quay lại màn hình chính. Ánh sáng cam và nhãn trạng thái của FSB cho thấy từng bước." width="220">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/vi/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/vi/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/vi/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/vi/android-demo-light.avif">
+    <img src="../docs/assets/vi/android-demo-still-light.webp" alt="Từ màn hình chính, một tác nhân mở đồng hồ, bắt đầu hẹn giờ mười phút rồi quay lại màn hình chính. Ánh sáng cam và nhãn trạng thái của FSB cho thấy từng bước." width="220">
   </picture>
 </p>
 
@@ -414,7 +415,7 @@ flowchart TB
 - **Lớp phủ.** Nhãn trạng thái, viền sáng và phần đánh dấu hành động mà bạn thấy khi tác nhân làm việc.
 - **Kho.** Thông tin đăng nhập và thẻ trong một tệp KeePass (.kdbx) được mã hóa, sau mã PIN. Tác nhân thấy tiêu đề, tên người dùng và bốn số cuối của thẻ, không bao giờ thấy mật khẩu hay số thẻ đầy đủ. [Kho](docs/phone-capabilities.md#the-vault)
 - **Bản ghi.** Thẻ Phiên phát lại những gì tác nhân đã làm. Bản ghi ở lại trên điện thoại trừ khi bạn lưu một bản vào thư viện. [Phát lại phiên](docs/phone-capabilities.md#session-playback)
-- **Cài đặt.** Giao diện, 14 ngôn ngữ, thời gian lưu giữ, thời gian phê duyệt, các công tắc quyền riêng tư và nhiều nữa. [Mọi cài đặt](docs/phone-capabilities.md#settings-in-the-app)
+- **Cài đặt.** Giao diện, 15 ngôn ngữ, thời gian lưu giữ, thời gian phê duyệt, các công tắc quyền riêng tư và nhiều nữa. [Mọi cài đặt](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
@@ -439,7 +440,7 @@ Chỉ cổng 7227 mở ra mạng của bạn. Cổng này nhận các địa ch�
 
 Điện thoại là của bạn, nên các lớp bảo vệ chạy trên điện thoại, nơi một mô hình bị đánh lừa không thể tự phê duyệt.
 
-- **Bạn phê duyệt những việc quan trọng.** Gửi, mua, xoá, cài đặt, cấp quyền và thay đổi tài khoản đều chờ bạn nhấn trên điện thoại.
+- **Bạn phê duyệt những việc quan trọng.** Gửi, mua, xoá, cài đặt, cấp quyền và thay đổi tài khoản đều chờ bạn nhấn trên điện thoại. Chỉ bạn mới có thể bỏ bước này, kể cả với thẻ đã lưu: bật **Bỏ qua xin phép** trong Cài đặt. Khi đó chỉ ứng dụng đặt là Tắt vẫn bị chặn.
 - **Bạn quyết định cho từng ứng dụng.** Trong **Bảo vệ**, mỗi ứng dụng là Tự động, Hỏi hoặc Tắt, và ứng dụng bạn chưa đặt sẽ theo mặc định bạn chọn. Ban đầu mọi ứng dụng đều là Tự động trừ ứng dụng xác thực, nên hãy đặt ngân hàng, thư và tin nhắn thành Tắt hoặc Hỏi trước nếu bạn không muốn tác nhân chạm vào. Ứng dụng đặt là Tắt hoặc Hỏi vẫn có thể để lộ thông báo của mình cho tác nhân trong ngăn thông báo.
 - **Chạm để tạm dừng.** Chạm vào màn hình và tác nhân sẽ chờ đến khi bạn chọn **Tiếp tục tác nhân**.
 - **Tắt hẳn.** Nhấn **Tắt hẳn** trong ứng dụng hoặc trong thông báo, hoặc nhấn nhanh nút giảm âm lượng ba lần. Thao tác này kết thúc ghép nối và tắt dịch vụ.

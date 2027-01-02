@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.fullselfbrowsing.phone.indicator.PillPosition
+import com.fullselfbrowsing.phone.voice.ListenTo
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -52,7 +53,7 @@ internal object SettingsCopy {
     /** The choice of the phone's own language. */
     val SAME_AS_PHONE: String get() = words(R.string.settings_language_phone)
 
-    /** The Language page's heading over the 14 languages. */
+    /** The Language page's heading over the 15 languages. */
     val ALL_LANGUAGES: String get() = words(R.string.settings_all_languages)
     val PILL: String get() = words(R.string.settings_pill)
     val PILL_HINT: String get() = words(R.string.settings_pill_hint)
@@ -190,14 +191,13 @@ internal object SettingsCopy {
     // The FSB free trial. Its models' names are the same in every language, and its figures are the server's.
     val TRIAL: String get() = words(R.string.settings_trial)
     val TRIAL_OVER: String get() = words(R.string.settings_trial_over)
+    val TRIAL_PAUSED: String get() = words(R.string.settings_trial_paused)
     val TRIAL_WAITS: String get() = words(R.string.settings_trial_waits)
     val TRIAL_UNUSED: String get() = words(R.string.settings_trial_unused)
-    val TRIAL_NEW: String get() = words(R.string.settings_trial_new)
     val TRIAL_WHAT: String get() = words(R.string.settings_trial_what)
+    val TRIAL_TERMS: String get() = words(R.string.settings_trial_terms)
     val TRIAL_DATA: String get() = words(R.string.settings_trial_data)
     fun trialLeft(percent: String): String = words(R.string.settings_trial_left, percent)
-    fun trialDays(left: Int): String = wordsFor(R.plurals.settings_trial_days, left)
-    fun trialTerms(days: Int): String = words(R.string.settings_trial_terms, Figures.grouped(days.toLong()))
 
     val MODEL: String get() = words(R.string.settings_model)
     val VOICE_MODEL: String get() = words(R.string.settings_voice_model)
@@ -208,6 +208,37 @@ internal object SettingsCopy {
     val VOICE_WHERE: String get() = words(R.string.settings_voice_where)
     val VOICE_WHERE_TRIAL: String get() = words(R.string.settings_voice_where_trial)
     val VOICE_NO_MICROPHONE: String get() = words(R.string.settings_voice_no_microphone)
+    val LISTEN_TO: String get() = words(R.string.settings_listen_to)
+    val LISTEN_STARTER_NOTE: String get() = words(R.string.settings_listen_starter_note)
+    val LISTEN_ME_NOTE: String get() = words(R.string.settings_listen_me_note)
+    val LISTEN_ME_NONE: String get() = words(R.string.settings_listen_me_none)
+    val LISTEN_ME_NO_MODEL: String get() = words(R.string.settings_listen_me_no_model)
+    fun listenTo(choice: ListenTo): String = words(when (choice) {
+        ListenTo.ME -> R.string.settings_listen_me
+        ListenTo.STARTER -> R.string.settings_listen_starter
+        ListenTo.EVERYONE -> R.string.settings_listen_everyone
+    })
+    val YOUR_VOICE: String get() = words(R.string.settings_your_voice)
+    val VOICE_SAVED: String get() = words(R.string.settings_voice_saved)
+    val VOICE_NOT_SAVED: String get() = words(R.string.settings_voice_not_saved)
+    val VOICE_WHAT: String get() = words(R.string.settings_voice_what)
+    val VOICE_HOW: String get() = words(R.string.settings_voice_how)
+    val VOICE_NEEDS_LOCK: String get() = words(R.string.settings_voice_needs_lock)
+    val VOICE_RECORD: String get() = words(R.string.settings_voice_record)
+    val VOICE_RECORD_AGAIN: String get() = words(R.string.settings_voice_record_again)
+    val VOICE_DELETE: String get() = words(R.string.settings_voice_delete)
+    val VOICE_READ: String get() = words(R.string.settings_voice_read)
+    /** What the owner reads aloud, a sentence on each line. */
+    val VOICE_SENTENCES: String get() = words(R.string.settings_voice_sentences)
+    val VOICE_READ_MORE: String get() = words(R.string.settings_voice_read_more)
+    fun voiceLearned(percent: String): String = words(R.string.settings_voice_learned, percent)
+    val VOICE_DONE: String get() = words(R.string.settings_voice_done)
+    val VOICE_FAILED: String get() = words(R.string.settings_voice_failed)
+    val VOICE_NOT_KEPT: String get() = words(R.string.settings_voice_not_kept)
+    val VOICE_UNREADABLE: String get() = words(R.string.settings_voice_unreadable)
+    val VOICE_DELETED: String get() = words(R.string.settings_voice_deleted)
+    val VOICE_CONFIRM: String get() = words(R.string.settings_voice_confirm)
+    val VOICE_CONFIRM_DETAIL: String get() = words(R.string.settings_voice_confirm_detail)
     val SIGN_IN: String get() = words(R.string.settings_sign_in)
     val SIGN_IN_WAITS: String get() = words(R.string.settings_sign_in_waits)
     val SIGN_IN_FAILED: String get() = words(R.string.settings_sign_in_failed)
@@ -245,6 +276,15 @@ internal object SettingsCopy {
 
     /** No single wait is claimed: card payments and capabilities keep their own deadlines (amendment 17). */
     val APPROVAL_HINT: String get() = words(R.string.settings_approval_hint)
+
+    /** Bypass permissions, and the line that is always under it: what it does, and what stays blocked. */
+    val BYPASS: String get() = words(R.string.settings_bypass)
+    val BYPASS_NOTE: String get() = words(R.string.settings_bypass_note)
+    val BYPASS_ASK: String get() = words(R.string.settings_bypass_ask)
+
+    /** All it lets through: said before it is turned on, and under the card while it is on. */
+    val BYPASS_HINT: String get() = words(R.string.settings_bypass_hint)
+    val BYPASS_ON: String get() = words(R.string.settings_bypass_on)
     val SCREENSHOT: String get() = words(R.string.settings_screenshot)
     val SCREENSHOT_HINT: String get() = words(R.string.settings_screenshot_hint)
     val PRICE_AS: String get() = words(R.string.settings_price_as)

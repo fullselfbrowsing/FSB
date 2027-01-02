@@ -9,7 +9,7 @@
     "list children in powerpoint",
     "list files and folders in a directory in powerpoint"
   ],
-  "description": "List files and folders in a OneDrive folder. Defaults to the root folder. Returns file name, size, type, and modification info.",
+  "description": "List files and folders in a folder, by default the root folder, with file name, size, type, and modification info. It reads the drive of the document open in the tab when the tab's address names one, and otherwise the user's own OneDrive. Returns 20 items unless top asks for up to 200; has_more is true when others exist.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

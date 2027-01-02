@@ -9,7 +9,7 @@
     "get restaurant in opentable",
     "look up an opentable restaurant in opentable"
   ],
-  "description": "Get the details, menu, and available time slots of a single OpenTable restaurant by its ID.",
+  "description": "Get the details, menus, and open time slots of a single OpenTable restaurant by its numeric ID. slots is null when the times could not be checked and empty when none is open, and some open times can be missing. Without a date or party size, OpenTable's defaults are used and shown in availability.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {
@@ -38,10 +38,8 @@
   },
   "backing": "dom",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/opentable/src/tools/get-restaurant.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/opentable.js",
     "signals": {
       "transportHelper": "api",
       "httpMethod": "GET",

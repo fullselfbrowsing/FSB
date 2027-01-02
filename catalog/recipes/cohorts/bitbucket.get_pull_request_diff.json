@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "bitbucket.get_pull_request_diff",
+  "origin": "https://bitbucket.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace": {
+        "type": "string",
+        "description": "Workspace slug or UUID"
+      },
+      "repo_slug": {
+        "type": "string",
+        "description": "Repository slug"
+      },
+      "pull_request_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Pull request ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workspace",
+      "repo_slug",
+      "pull_request_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "bitbucket",
+    "action": "get_pull_request_diff"
+  }
+}

@@ -21,7 +21,7 @@ const RETURNS_AT = 8100;
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
-export function createLiveScreen(root: HTMLElement): LiveScreen {
+export function createLiveScreen(root: HTMLElement, language: string): LiveScreen {
   const win = root.ownerDocument.defaultView!;
   const nav = win.navigator as Navigator & { getBattery?(): Promise<Battery> };
   const all = <T extends Element = HTMLElement>(selector: string): T[] => Array.from(root.querySelectorAll<T>(selector));
@@ -40,8 +40,8 @@ export function createLiveScreen(root: HTMLElement): LiveScreen {
       .map((part) => part.value)
       .join('')
       .trim();
-    // The phone in the clip is set to English.
-    const day = new Intl.DateTimeFormat('en', { weekday: 'long' }).format(now);
+    // The day is in the language of the phone in the clip, whatever the reader's own device is set to.
+    const day = new Intl.DateTimeFormat(language, { weekday: 'long' }).format(now);
     const minutes = now.getHours() * 60 + now.getMinutes();
     all('[data-now="time"]').forEach((el) => { el.textContent = time; });
     all('[data-now="day"]').forEach((el) => { el.textContent = day; });

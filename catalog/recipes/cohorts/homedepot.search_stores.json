@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "homedepot.search_stores",
+  "origin": "https://www.homedepot.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "zip_code": {
+        "type": "string",
+        "minLength": 1,
+        "description": "ZIP code to search near"
+      },
+      "radius": {
+        "type": "number",
+        "description": "Search radius in miles"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "zip_code"
+    ]
+  },
+  "pageRead": {
+    "namespace": "homedepot",
+    "action": "search_stores"
+  }
+}

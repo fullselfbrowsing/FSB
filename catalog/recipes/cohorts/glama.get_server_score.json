@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "glama.get_server_score",
+  "origin": "https://glama.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Owner/namespace slug of the server"
+      },
+      "slug": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Server slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "namespace",
+      "slug"
+    ]
+  },
+  "pageRead": {
+    "namespace": "glama",
+    "action": "get_server_score"
+  }
+}

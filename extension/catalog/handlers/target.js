@@ -2,16 +2,20 @@
   'use strict';
 
   /**
-   * Target public same-origin HTML READ head.
+   * Target product search and product details.
    *
-   * Ports only product search/detail page reads on www.target.com. Account,
-   * loyalty, order, cart, checkout, shopping-list, store, and mutation rows stay
-   * in the discovery tail until their authenticated runtime shape is reviewed.
+   * Target's pages load prices and search results from its catalog service, so the page HTML does
+   * not hold them. Both reads send the request that the page itself sends, with the page's own key
+   * and store. Account, order, cart, list and store data come from other services and have no
+   * handler here.
    */
 
   var TARGET_ORIGIN = 'https://www.target.com';
+  var CATALOG_ORIGIN = 'https://redsky.target.com';
   var TARGET_SERVICE = 'target.com';
   var INT_LIMIT = 9007199254740991;
+  // The service answers 400 above this offset, and Target's own page stops there too.
+  var MAX_OFFSET = 1199;
 
   var SEARCH_PARAMS = schema({
     keyword: { type: 'string', minLength: 1, description: 'Search keyword' },
@@ -42,350 +46,162 @@
     };
   }
 
-  function typedRecipeError(code, extra) {
-    var out = { success: false, code: code, errorCode: code, error: code };
-    if (extra) {
-      for (var k in extra) {
-        if (Object.prototype.hasOwnProperty.call(extra, k)) { out[k] = extra[k]; }
+  // Runs in the selected tab, so it cannot use anything declared outside it.
+  async function readCatalogInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var query = request.query;
+
+    function get(value, path) {
+      return path.split('.').reduce(function (part, key) {
+        return part === undefined || part === null ? undefined : part[key];
+      }, value);
+    }
+
+    // The service sends titles with entities and descriptions with markup.
+    function plainText(value) {
+      var html = String(value || '').replace(/<(?:br|\/?(?:p|li|div))\b/gi, ' $&');
+      return new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+    }
+
+    // The service writes a trademark sign in the keyword as " tm".
+    function fold(text) {
+      return String(text || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+    }
+
+    // A size or colour of a product has no ratings of its own. The page shows those of the product.
+    function ratings(product) {
+      return get(product, 'ratings_and_reviews.statistics') || get(search ? product.parent : found, 'ratings_and_reviews.statistics');
+    }
+
+    function summary(product) {
+      var statistics = ratings(product);
+      return {
+        tcin: product.tcin,
+        title: plainText(get(product, 'item.product_description.title')),
+        price: get(product, 'price.formatted_current_price') || '',
+        brand: plainText(get(product, 'item.primary_brand.name')),
+        rating: get(statistics, 'rating.average') || 0,
+        review_count: get(statistics, 'review_count') ?? get(statistics, 'rating.count') ?? 0,
+        image_url: get(product, 'item.enrichment.image_info.primary_image.url') || '',
+        url: request.origin + '/p/-/A-' + product.tcin
+      };
+    }
+
+    // Each Target page carries the key and the routes of its own app. The cart page, for example,
+    // has another key and no product route.
+    var literal = /'__CONFIG__':[^"]*JSON\.parse\(("[^"\\]*(?:\\[^][^"\\]*)*")\)/.exec(kit.inlineScripts("'__CONFIG__'")[0]);
+    var catalog = get(literal && kit.parseJson(kit.parseJson(literal[1])), 'services.redskyAggregations');
+    if (!get(catalog, 'apiKey')
+        || catalog.baseUrl + '/' + get(catalog, 'apis.product.endpointPaths.' + request.route) !== request.url) {
+      return kit.failure('target-catalog-not-on-page');
+    }
+    // The page keeps the store it shows here. The sddStore cookie is the same-day delivery store.
+    var store = /^DSI_(\d+)\|/.exec(kit.cookie('fiatsCookie'));
+    if (!store) { return kit.failure('target-store-unknown'); }
+
+    var search = query.keyword !== undefined;
+    var context = { key: catalog.apiKey, channel: 'WEB', visitor_id: kit.cookie('visitorId') || '0', pricing_store_id: store[1] };
+    context[search ? 'store_ids' : 'store_id'] = store[1];
+    var answer = await kit.fetchJson(request.url + '?' + new URLSearchParams(Object.assign(context, query)));
+    // Target's bot protection refuses a search with this status.
+    if (answer.status === 435) { return kit.failure('target-request-blocked', 'RECIPE_FORBIDDEN'); }
+    // Target also answers 404 at times for an item that it sells, so this does not mean that the item is unknown.
+    if (!search && (answer.status === 404 || answer.status === 410)) { return kit.failure('target-product-not-returned'); }
+    if (!answer.success) { return answer; }
+
+    var found = get(answer.data, search ? 'data.search' : 'data.product');
+    var products;
+    if (search) {
+      var metadata = get(found, 'search_response.metadata');
+      products = get(found, 'products');
+      if (!Array.isArray(products) || fold(get(metadata, 'keyword')) !== fold(query.keyword) || metadata.offset !== query.offset
+          || !Number.isInteger(metadata.total_results)) {
+        return kit.failure('target-search-shape-mismatch');
       }
+    } else {
+      // For one size or colour, the service answers with the whole product and lists it as a child.
+      products = [found].concat(get(found, 'children') || []).filter(function (product) { return get(product, 'tcin') === query.tcin; });
+      if (products.length !== 1) { return kit.failure('target-product-mismatch'); }
     }
-    return out;
-  }
-
-  function fallback(slug, reason) {
-    return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-      slug: slug,
-      reason: reason || 'target-public-html-shape-mismatch',
-      fellBackToDom: true
-    });
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
+    var items = products.map(summary);
+    if (items.some(function (item) { return !/^\d+$/.test(item.tcin) || !item.title; })) {
+      return kit.failure('target-product-shape-mismatch');
     }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function htmlSpec(path, pairs) {
-    return {
-      url: TARGET_ORIGIN + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: { 'Accept': 'text/html' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: TARGET_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function numberValue(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function stripHtml(value) {
-    return str(value).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-  }
-
-  function decodeEntities(value) {
-    return str(value)
-      .replace(/&quot;/g, '"')
-      .replace(/&#34;/g, '"')
-      .replace(/&#x27;/g, "'")
-      .replace(/&#39;/g, "'")
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&');
-  }
-
-  function textFromResult(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'target-public-html-request-failed');
+    // The page also accepts data that comes with errors. A price, rating or brand that such an error lost cannot
+    // be reported as absent. An error without a path may concern any price or rating. An unrated product has the
+    // rating 0. Many products have no brand, so only an error that names the brand counts for it.
+    var errorPaths = (get(answer.data, 'errors') || []).map(function (error) { return (error.path || []).concat('').join('.'); });
+    function lost(path) {
+      return errorPaths.some(function (failed) { return path.startsWith(failed) || failed.startsWith(path); });
     }
-    if (result.redirected || (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'target-public-html-http-error');
+    // An error about the whole list means that the service left out a product it could not load.
+    if (errorPaths.includes('search.products.') || items.some(function (item, index) {
+      var place = search ? 'search.products.' + index + '.'
+        : products[0] === found ? 'product.' : 'product.children.' + found.children.indexOf(products[0]) + '.';
+      return (!item.price && lost(place + 'price.'))
+        || (!item.brand && errorPaths.some(function (failed) { return failed.startsWith(place + 'item.primary_brand.'); }))
+        || (typeof get(ratings(products[index]), 'rating.average') !== 'number'
+          && (lost(place + 'ratings_and_reviews.') || lost((search ? place + 'parent.' : 'product.') + 'ratings_and_reviews.')));
+    })) {
+      return kit.failure('target-answer-incomplete');
     }
-    if (typeof result.text === 'string') { return result.text; }
-    if (typeof result.body === 'string') { return result.body; }
-    if (typeof result.data === 'string') { return result.data; }
-    if (isObject(result.data)) { return result.data; }
-    return fallback(slug, 'target-public-html-empty');
-  }
-
-  function parseJsonText(text) {
-    var s = decodeEntities(text).trim();
-    if (!s || (s.charAt(0) !== '{' && s.charAt(0) !== '[')) { return null; }
-    try { return JSON.parse(s); } catch (e) { return null; }
-  }
-
-  function dataCandidates(payload) {
-    var out = [];
-    if (isObject(payload) || Array.isArray(payload)) { out.push(payload); }
-    if (typeof payload !== 'string') { return out; }
-
-    var scripts = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-    var match;
-    while ((match = scripts.exec(payload))) {
-      var parsed = parseJsonText(match[1]);
-      if (parsed) { out.push(parsed); }
+    if (search) {
+      return { success: true, status: answer.status, data: { products: items, total_results: metadata.total_results } };
     }
-    var bare = parseJsonText(payload);
-    if (bare) { out.push(bare); }
-    return out;
+    var details = get(products[0], 'item.product_description');
+    return { success: true, status: answer.status, data: { product: Object.assign(items[0], {
+      description: plainText(details.downstream_description),
+      bullet_descriptions: (details.bullet_descriptions || []).map(plainText)
+    }) } };
   }
 
-  function walk(value, visitor, depth) {
-    if (depth > 24 || value === null || value === undefined) { return; }
-    visitor(value);
-    if (Array.isArray(value)) {
-      for (var i = 0; i < value.length; i++) { walk(value[i], visitor, depth + 1); }
-    } else if (isObject(value)) {
-      for (var k in value) {
-        if (Object.prototype.hasOwnProperty.call(value, k)) { walk(value[k], visitor, depth + 1); }
-      }
-    }
-  }
-
-  function nested(raw, path) {
-    var cur = raw;
-    for (var i = 0; i < path.length; i++) {
-      if (!cur || typeof cur !== 'object') { return undefined; }
-      cur = cur[path[i]];
-    }
-    return cur;
-  }
-
-  function firstString(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && String(v) !== '') { return String(v); }
-    }
-    return '';
-  }
-
-  function priceString(raw) {
-    var direct = firstString([
-      nested(raw, ['price', 'formatted_current_price']),
-      nested(raw, ['price', 'formatted_current_price_text']),
-      nested(raw, ['price', 'formatted_sale_price']),
-      nested(raw, ['offers', 'price']),
-      raw.price_formatted,
-      raw.formatted_price
-    ]);
-    if (direct && direct.charAt(0) !== '$' && /^\d+(?:\.\d+)?$/.test(direct)) {
-      return '$' + direct;
-    }
-    return direct;
-  }
-
-  function targetUrl(raw, tcin) {
-    var value = firstString([raw.url, raw.canonical_url, nested(raw, ['item', 'buy_url'])]);
-    if (value.indexOf('https://') === 0 || value.indexOf('http://') === 0) { return value; }
-    if (value.charAt(0) === '/') { return TARGET_ORIGIN + value; }
-    return tcin ? TARGET_ORIGIN + '/p/-/A-' + encodeURIComponent(tcin) : '';
-  }
-
-  function normalizeProduct(raw) {
-    if (!isObject(raw)) { return null; }
-    var tcin = firstString([
-      raw.tcin,
-      raw.TCIN,
-      raw.sku,
-      raw.product_id,
-      nested(raw, ['item', 'tcin'])
-    ]);
-    var title = firstString([
-      nested(raw, ['item', 'product_description', 'title']),
-      nested(raw, ['product_description', 'title']),
-      raw.title,
-      raw.name
-    ]);
-    if (!tcin || !title) { return null; }
-    var rating = numberValue(firstString([
-      nested(raw, ['ratings_and_reviews', 'statistics', 'rating', 'average']),
-      nested(raw, ['aggregateRating', 'ratingValue']),
-      raw.rating
-    ]));
-    var reviewCount = numberValue(firstString([
-      nested(raw, ['ratings_and_reviews', 'statistics', 'review_count']),
-      nested(raw, ['ratings_and_reviews', 'statistics', 'rating', 'count']),
-      nested(raw, ['aggregateRating', 'reviewCount']),
-      raw.review_count
-    ]));
-    return {
-      tcin: tcin,
-      title: title,
-      price: priceString(raw),
-      brand: firstString([
-        nested(raw, ['item', 'primary_brand', 'name']),
-        nested(raw, ['brand', 'name']),
-        raw.brand
-      ]),
-      rating: rating,
-      review_count: reviewCount,
-      image_url: firstString([
-        nested(raw, ['item', 'enrichment', 'images', 'primary_image_url']),
-        raw.image_url,
-        raw.image
-      ]),
-      url: targetUrl(raw, tcin),
-      description: stripHtml(firstString([
-        nested(raw, ['item', 'product_description', 'downstream_description']),
-        nested(raw, ['product_description', 'downstream_description']),
-        raw.description
-      ]))
-    };
-  }
-
-  function bulletDescriptions(raw) {
-    var bullets = nested(raw, ['item', 'product_description', 'bullet_descriptions']) ||
-      nested(raw, ['product_description', 'bullet_descriptions']) ||
-      raw.bullet_descriptions ||
-      raw.bullets ||
-      [];
-    var out = [];
-    for (var i = 0; i < list(bullets).length; i++) {
-      var text = stripHtml(bullets[i]);
-      if (text) { out.push(text); }
-    }
-    return out;
-  }
-
-  function collectProducts(candidates) {
-    var seen = {};
-    var products = [];
-    for (var i = 0; i < candidates.length; i++) {
-      walk(candidates[i], function (value) {
-        var mapped = normalizeProduct(value);
-        if (!mapped || seen[mapped.tcin]) { return; }
-        mapped.bullet_descriptions = bulletDescriptions(value);
-        seen[mapped.tcin] = true;
-        products.push(mapped);
-      }, 0);
-    }
-    return products;
-  }
-
-  function findTotal(candidates, fallbackTotal) {
-    var total = null;
-    var keys = {
-      total_results: true,
-      totalResults: true,
-      total_results_count: true,
-      total: true
-    };
-    for (var i = 0; i < candidates.length; i++) {
-      walk(candidates[i], function (value) {
-        if (total !== null || !isObject(value)) { return; }
-        for (var k in keys) {
-          if (Object.prototype.hasOwnProperty.call(keys, k) &&
-              value[k] !== undefined && Number.isFinite(Number(value[k]))) {
-            total = Number(value[k]);
-            return;
-          }
-        }
-      }, 0);
-    }
-    return total === null ? fallbackTotal : total;
-  }
-
-  async function readPage(slug, spec, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'target-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(spec, ctx.tabId);
-    return textFromResult(res, slug);
-  }
-
-  function readHandler(slug, params, handle) {
+  function catalogRead(action, params, route, path, buildQuery) {
     return {
       tier: 'T1a',
       origin: TARGET_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      boundRead: {
+        requests: [{ method: 'GET', origin: CATALOG_ORIGIN, path: path, credentials: 'include' }],
+        async execute(args, ctx) {
+          var query = buildQuery(args);
+          return query ? ctx.runInPage(readCatalogInPage, { route: route, url: CATALOG_ORIGIN + path, query: query })
+            : ctx.failure('target-invalid-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+      },
       async handle(args, ctx) {
-        return handle(args || {}, ctx);
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'target', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
 
+  function searchQuery(args) {
+    var keyword = args.keyword.trim();
+    var offset = args.offset || 0;
+    if (!keyword || offset > MAX_OFFSET) { return null; }
+    return {
+      keyword: keyword,
+      count: args.count || 10,
+      offset: offset,
+      default_purchasability_filter: true,
+      include_dmc_dmr: true,
+      page: '/s/' + keyword,
+      platform: 'desktop',
+      // Some keywords, such as "gift cards", otherwise return a category link instead of products.
+      redirect: false,
+      spellcheck: true
+    };
+  }
+
+  function productQuery(args) {
+    return /^\d+$/.test(args.tcin) ? { tcin: args.tcin, has_pricing_store_id: true, page: '/p/A-' + args.tcin } : null;
+  }
+
   var handlers = {
-    'target.search_products': readHandler(
-      'target.search_products',
-      SEARCH_PARAMS,
-      async function (args, ctx) {
-        var payload = await readPage('target.search_products', htmlSpec('/s', [
-          ['searchTerm', args.keyword],
-          ['Nao', args.offset || 0]
-        ]), ctx);
-        if (!payload || payload.success === false) { return payload; }
-        var candidates = dataCandidates(payload);
-        var products = collectProducts(candidates);
-        if (!products.length) { return fallback('target.search_products', 'target-public-html-shape-mismatch'); }
-        var count = Number(args.count) || 10;
-        var sliced = products.slice(0, count);
-        return {
-          success: true,
-          data: {
-            products: sliced,
-            total_results: findTotal(candidates, products.length)
-          }
-        };
-      }
-    ),
-    'target.get_product': readHandler(
-      'target.get_product',
-      PRODUCT_PARAMS,
-      async function (args, ctx) {
-        var tcin = String(args.tcin || '');
-        var payload = await readPage('target.get_product', htmlSpec('/p/-/A-' + encodeURIComponent(tcin), []), ctx);
-        if (!payload || payload.success === false) { return payload; }
-        var products = collectProducts(dataCandidates(payload));
-        var found = null;
-        for (var i = 0; i < products.length; i++) {
-          if (products[i].tcin === tcin) { found = products[i]; break; }
-        }
-        if (!found && products.length) { found = products[0]; }
-        if (!found) { return fallback('target.get_product', 'target-public-html-shape-mismatch'); }
-        return {
-          success: true,
-          data: {
-            product: {
-              tcin: found.tcin,
-              title: found.title,
-              description: found.description,
-              price: found.price,
-              brand: found.brand,
-              rating: found.rating,
-              review_count: found.review_count,
-              image_url: found.image_url,
-              bullet_descriptions: found.bullet_descriptions,
-              url: found.url
-            }
-          }
-        };
-      }
-    )
+    'target.search_products': catalogRead('search_products', SEARCH_PARAMS, 'plpSearchV2',
+      '/redsky_aggregations/v1/web/plp_search_v2', searchQuery),
+    'target.get_product': catalogRead('get_product', PRODUCT_PARAMS, 'pdpClientV1',
+      '/redsky_aggregations/v1/web/pdp_client_v1', productQuery)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

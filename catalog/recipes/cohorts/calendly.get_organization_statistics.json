@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "calendly.get_organization_statistics",
+  "origin": "https://calendly.com",
+  "endpoint": "/api/organization/statistics",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "dashboardRead": "calendly"
+}

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 3,
+  "id": "stripe.list_prices",
+  "origin": "https://dashboard.stripe.com",
+  "endpoint": "/v1/prices",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "starting_after": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+      },
+      "product": {
+        "type": "string"
+      },
+      "active": {
+        "type": "boolean"
+      },
+      "type": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit?}}",
+      "starting_after": "{{starting_after?}}",
+      "product": "{{product?}}",
+      "active": "{{active?}}",
+      "type": "{{type?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "dashboardRead": "stripe",
+  "emptyAsMissing": [
+    "starting_after",
+    "product",
+    "type"
+  ],
+  "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+  "pagination": {
+    "param": "starting_after",
+    "next": "has_more == `true` && data[-1].id || `null`"
+  }
+}

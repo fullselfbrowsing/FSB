@@ -22,10 +22,10 @@ FSB for Android is the phone side of Full Self Browsing. An agent that already s
 
 Run these from `android/`. The build needs JDK 17, SDK platform 36, build-tools 36.0.0 and `node` on the `PATH`.
 
-- `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp`, `../extension/ai/tool-definitions.js` and the free trial's contract in `../showcase/server/src/trial/`, so a change there can fail them.
+- `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp`, `../extension/ai/tool-definitions.js` and the free trial's contract in `../showcase/server/src/trial/`, so a change there can fail them. The voice lock exists twice, here and in `../extension/offscreen/voice-lock.js`: `../tests/fixtures/voice-lock-parity.txt` holds the two to the same verdicts, and `VoiceLockParityTest.kt` says how to write it anew.
 - `./gradlew :app:assembleRelease` builds the unsigned release APK.
 - `node scripts/generate-autopilot-tools.mjs` writes the voice autopilot's tool table from FSB's registry. Run it when a tool changes; `AutopilotToolsTest` fails until then.
-- `node scripts/check-readme.mjs` checks the 14 READMEs against each other. Change all 14 together.
+- `node scripts/check-readme.mjs` checks the 15 READMEs against each other. Change all 15 together.
 - `node spike/check.mjs` checks that the app carries nothing from the spike.
 - `npm --prefix ../mcp test` runs the server's tests, the phone's included.
 
@@ -38,7 +38,9 @@ CI runs the tests, the release build and the README check on every pull request 
 - **No remote phone**: There is no relay, no OAuth and no push wake. The owner dropped them on 2026-12-15. A phone pairs over the USB cable or the same Wi-Fi only.
 - **One autopilot, by voice only** (owner, 2026-12-24, Phase 14): a tap on the notification's waveform starts it, and there is no text input for a task anywhere on the phone. For a terminal nothing changed: `run_task`, `stop_task` and `get_task_status` are refused on every phone and never faked. Its rules are in [`14-CONTEXT.md`](.planning/phases/14-voice-autopilot/14-CONTEXT.md).
 - **What is said stays off the phone's disk**: spoken words go to the pill and to OpenRouter, never into a log, a recording or the audit list. The OpenRouter key is sealed by its own Keystore key and goes to OpenRouter only.
-- **The free trial** (owner, 2026-12-26, D-17): without an OpenRouter key, voice runs on the FSB free trial, which people see as "Complimentary Credits", and what is said and the screens go through FSB's server to OpenRouter. With a key nothing goes there, and the trial never steps in for a key that fails. The line under the switch names the way in force, and nobody is moved to the trial without turning voice on for it. What is left is shown as a percentage, and no text or page names an amount of money. The days come from the server: no text types them.
+- **The free trial** (owner, 2026-12-26, D-17): without an OpenRouter key, voice runs on the FSB free trial, which people see as "Complimentary Credits", and what is said and the screens go through FSB's server to OpenRouter. With a key nothing goes there, and the trial never steps in for a key that fails. The line under the switch names the way in force, and nobody is moved to the trial without turning voice on for it. What is left is shown as a percentage, and no text or page names an amount of money. It has no last day, and a pause names no date ([decision 0086](../design-system/decisions/0086-complimentary-credits-have-no-time-limit.md)).
+- **Bypass permissions** (owner, 2026-12-27, quick task 261228-03e): a switch on Agent and safety, off by default, lets the agent act with no approval at all, also on a phone FSB unlocked itself. Apps set to Ask work as Auto. What stays blocked is an app set to Off, and an authenticator app the owner has not set. The agent can read the switch and never change it. New code that would ask the owner checks `SafetySupervisor.bypassing` first, and records what it lets through as `bypassed`.
+- **What asks the owner** (quick task 261228-prh): a press is judged by the words on the control it lands on, wherever the app draws them. `EffectClassifier.of` is the one judge and `ControlText` finds the words: those in a control with the functions that name it in the snapshot, and those of a bare switch by the line it stands on. New code that sends a touch, or reads what one did, asks that judge and never the label alone. The run after the owner's yes does what they were asked about or nothing (`SafetySupervisor.stands`).
 - **Reuse**: Speak the existing envelope, tool names, queue, ownership, recorder, memory, vault boundary, catalog format, and trigger engine — do not invent a second agent protocol
 - **Policy**: Sideload and ADB only — no Play submission, no `isAccessibilityTool`
 - **SDK**: Minimum 30, so `takeScreenshot` exists everywhere the app runs
@@ -68,6 +70,7 @@ The pins are deliberate. Change one only as its own change, with a reason.
 | AndroidX biometric | 1.1.0 | |
 | AndroidX core-ktx | 1.19.1 | |
 | kotpass | 0.13.0 | Reads and writes the vault's KDBX file |
+| LiteRT | 1.4.2 | Runs the voice lock's model (owner, 2026-12-30, #250). 2.5.0 is built with Kotlin 2.4, which the app's Kotlin cannot read |
 | JUnit | 4.13.2 | |
 
 Ask the owner before adding a library. The reasons behind each pin, and what was turned down, are in [`.planning/research/STACK.md`](.planning/research/STACK.md).
@@ -115,7 +118,7 @@ The app's tokens come from FSB's design system, as it was on the `while-we-were-
 - FSB updates itself from this repository's `android-v*` releases (owner, 2026-12-23, quick task 261223-uld): once a day on Wi-Fi, installed while the phone is idle and no agent works, and only in a copy signed with the release key. No dialog opens by itself. An installed FSB finds its next version by the tag's form, the APK's name, the version code and the key, so none of them changes without a version in between that knows the new one.
 - Continuous voice, its pill and the notification's waveform follow the owner's design of 2026-12-24, vendored in `android/design/voice/` (Phase 14). The pill copies the design's motion 1:1, its pop and overshoot included. It keeps the screen on, and stands aside for the approval sheet, the lock screen and the open notifications.
 - That no terminal is there is said quietly (owner, 2026-12-25, quick task 261225-x79). "Reconnecting" is for the first moments of a drop. Once the reconnects have stalled (`BridgeClient.onReconnectStalled`), the notification and the app's header both read "Away" (owner, 2026-12-26), the header with the grey dot, though the phone goes on dialling. While voice can be started and no terminal is connected, for whatever reason, the notification reads "FSB is ready". Settings' connection card keeps its red line.
-- Every word the app shows is in `android/app/src/main/res/values/strings.xml` and in 13 more languages, and `LanguagesTest` fails when one is missing. What the agent receives, audit codes and logs stay in English.
+- Every word the app shows is in `android/app/src/main/res/values/strings.xml` and in 14 more languages, and `LanguagesTest` fails when one is missing. What the agent receives, audit codes and logs stay in English. The clips on the website and in the READMEs show some of these words: `node scripts/build-android-clips.mjs --list`, at the repository root, names the clips to record again.
 - Compose Material3 is allowed as click and layout behavior only. `dynamicColor` is false. Colors, type, shape, and elevation come from `FsbTokens`. There is no Material You theme to invent.
 
 ## Working here

@@ -1,17 +1,18 @@
 (function (global) {
   'use strict';
 
-  /**
-   * StubHub same-origin T1 read head.
-   *
-   * Ports only reviewed GET reads on www.stubhub.com. The ticket purchase tool
-   * stays DOM-backed because payment-op promotion is forbidden by the catalog
-   * guard until a separate money-movement safety design exists.
-   */
+  // StubHub reads. The search and event pages are public and embed their data as JSON in
+  // script#index-data, which StubHub's own scripts read. Each read requests that page from the selected tab.
+  // A bot check answers with 202, 403 or 405 instead of the page, and the user has to pass it in the tab.
 
   var STUBHUB_ORIGIN = 'https://www.stubhub.com';
   var STUBHUB_SERVICE = 'www.stubhub.com';
   var INT_LIMIT = 9007199254740991;
+  // The names come from StubHub's scripts. They do not name 1, which its pages use for an event without a change.
+  var EVENT_STATES = {
+    1: 'scheduled', 2: 'postponed', 3: 'cancelled', 4: 'rescheduled', 5: 'relocated', 6: 'relocated_and_rescheduled',
+    9: 'duplicate', 10: 'does_not_exist'
+  };
 
   var SEARCH_PARAMS = schema({
     keyword: { type: 'string', minLength: 1, description: 'Artist, team, event, or venue to search for' },
@@ -52,302 +53,224 @@
     };
   }
 
-  function typedRecipeError(code, extra) {
-    var out = { success: false, code: code, errorCode: code, error: code };
-    if (extra) {
-      for (var k in extra) {
-        if (Object.prototype.hasOwnProperty.call(extra, k)) { out[k] = extra[k]; }
-      }
-    }
-    return out;
-  }
-
   function fallback(slug, reason) {
-    return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-      slug: slug,
-      reason: reason || 'stubhub-json-shape-mismatch',
-      fellBackToDom: true
+    var code = 'RECIPE_DOM_FALLBACK_PENDING';
+    return { success: false, code: code, errorCode: code, error: code, slug: slug, reason: reason, fellBackToDom: true };
+  }
+
+  async function searchEventsInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var args = kit.args;
+    var response = await kit.fetchText(request.path, { headers: { Accept: 'text/html' } });
+    if ([202, 403, 405].includes(response.status)) { return kit.failure('stubhub-verification-required'); }
+    if (!response.success) { return response; }
+    var island = new DOMParser().parseFromString(response.text, 'text/html').getElementById('index-data');
+    var index = island && kit.parseJson(island.textContent);
+    // The search page shows its results from grid 0.
+    var grid = index && index.eventGrids && index.eventGrids['0'];
+    if (!grid || !Array.isArray(grid.items) || !Number.isInteger(grid.totalCount)
+        || (!grid.items.length && grid.totalCount !== 0)) {
+      return kit.failure('stubhub-search-shape-mismatch');
+    }
+
+    function text(value) { return typeof value === 'string' && value.trim() ? value.trim() : null; }
+    function plain(value) {
+      return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+    }
+
+    // StubHub stores the keyword with a second level of JSON escapes.
+    var keyword = kit.parseJson('"' + index.searchKeyword + '"');
+    if (typeof keyword !== 'string' || plain(keyword) !== plain(args.keyword)) { return kit.failure('stubhub-search-mismatch'); }
+
+    var events = [];
+    for (var item of grid.items) {
+      if (!kit.isObject(item) || !Number.isSafeInteger(item.eventId) || !text(item.name)) {
+        return kit.failure('stubhub-search-shape-mismatch');
+      }
+      var common = (item.eventMetadata && item.eventMetadata.common) || {};
+      // The start is UTC. StubHub omits the venue's offset when it is zero.
+      var start = Number.isFinite(common.eventStartDateTime)
+        ? new Date(common.eventStartDateTime + Number(common.venueTimeZoneOffset || 0)).toISOString() : '';
+      var date = start.slice(0, 10) || null;
+      var location = text(item.formattedVenueLocation)
+        || [item.venueCity, item.venueStateProvince, item.countryName].filter(text).join(', ') || null;
+      if (date && ((args.start_date && date < args.start_date) || (args.end_date && date > args.end_date))) { continue; }
+      var status = request.states[item.eventState] || null;
+      // StubHub strikes out the date of a postponed event.
+      var dateConfirmed = !!date && item.isDateConfirmed === true && status !== 'postponed';
+      // The query of this link carries tracking values, so only its path is returned. A relocated event links to
+      // its replacement, so the ID in the path can differ.
+      var link = /^https:\/\/www\.stubhub\.com(\/[^?#]*\/event\/\d+\/?)(?:[?#]|$)/.exec(item.url);
+      events.push({
+        id: String(item.eventId),
+        name: text(item.name),
+        status: status,
+        date: date,
+        date_confirmed: dateConfirmed,
+        time: dateConfirmed && item.isTimeConfirmed !== false && item.isMultidayEvent !== true ? start.slice(11, 16) : null,
+        venue: text(item.venueName),
+        city: text(item.venueCity),
+        location: location,
+        url: link ? request.origin + link[1] : null,
+        // StubHub has sent this display price under both names.
+        lowest_price: text(item.contextSensitiveFormattedMinPrice) || text(item.formattedMinPrice),
+        has_tickets: item.hasActiveListings === true
+      });
+    }
+    function inCity(name) {
+      return events.filter(function (event) { return (plain(event.location || '') + ',').startsWith(name + ','); });
+    }
+    var city = plain(args.city || '').replace(/\s*,\s*/g, ', ');
+    var exact = city ? inCity(city) : events;
+    // StubHub writes "Las Vegas, NV, USA". For "Las Vegas, Nevada" only the city name can match.
+    var matches = !exact.length && city.includes(',') ? inCity(city.split(',')[0]) : exact;
+    var data = {
+      events: matches,
+      // StubHub counts every city and a wider range of dates than the caller asked for.
+      total_count: city || args.start_date || args.end_date ? null : grid.totalCount,
+      checked_count: grid.items.length,
+      truncated: grid.totalCount > grid.items.length
+    };
+    // StubHub can write a city in another language, such as Wien for Vienna.
+    if (city && !exact.length) {
+      data.checked_locations = Array.from(new Set(events.map(function (event) { return event.location; }).filter(Boolean)));
+      // A city name alone can mean another place: Athens in Greece for "Athens, GA".
+      if (matches.length) { data.city_region_matched = false; }
+    }
+    return { success: true, status: response.status, data: data };
+  }
+
+  async function getListingInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var response = await kit.fetchText(request.path, { headers: { Accept: 'text/html' } });
+    if ([202, 403, 405].includes(response.status)) { return kit.failure('stubhub-verification-required'); }
+    if (response.status === 404 || response.status === 410) { return kit.failure('stubhub-event-not-found'); }
+    if (!response.success) { return response; }
+    var island = new DOMParser().parseFromString(response.text, 'text/html').getElementById('index-data');
+    var index = island && kit.parseJson(island.textContent);
+    if (!index || !index.grid || !Array.isArray(index.grid.items)) { return kit.failure('stubhub-listing-shape-mismatch'); }
+    if (String(index.eventId) !== request.eventId) { return kit.failure('stubhub-event-mismatch'); }
+
+    // The page opens eventListing when its address names a listing. The grid holds only the first page.
+    var item = [index.eventListing].concat(index.grid.items).find(function (entry) {
+      return kit.isObject(entry) && String(entry.id) === kit.args.listing_id && String(entry.eventId) === request.eventId;
     });
-  }
-
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function firstString(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && String(v) !== '') { return String(v); }
+    if (!item) {
+      return kit.failure(index.requestedListingUnavailable === true ? 'stubhub-listing-unavailable' : 'stubhub-listing-not-on-event-page');
     }
-    return '';
+
+    function text(value) { return typeof value === 'string' && value.trim() ? value.trim() : null; }
+    if (!text(item.price)) { return kit.failure('stubhub-listing-shape-mismatch'); }
+    // StubHub does not show the row and seats of these listings to buyers.
+    var hidden = item.hideSeatAndRowInfo === true;
+    var status = request.states[index.eventState] || null;
+    var date = text(index.formattedLocalEventDateTime);
+    var dateConfirmed = !!date && index.isDateConfirmed === true && status !== 'postponed';
+    var timeConfirmed = dateConfirmed && index.isTimeConfirmed !== false && index.isDateTimeTba !== true;
+    return { success: true, status: response.status, data: { listing: {
+      id: kit.args.listing_id,
+      price: text(item.price),
+      price_amount: Number.isFinite(item.rawPrice) ? item.rawPrice : null,
+      currency: text(item.buyerCurrencyCode),
+      price_note: text((item.gridListingPriceAndFeeDisclosure || {}).message),
+      section: text(item.section),
+      row: hidden ? null : text(item.row),
+      seat_from: hidden ? null : text(item.seatFrom),
+      seat_to: hidden ? null : text(item.seatTo),
+      quantity: Number.isInteger(item.availableTickets) ? item.availableTickets : null,
+      sellable_quantities: Array.isArray(item.availableQuantities) ? item.availableQuantities.filter(Number.isInteger) : [],
+      ticket_type: text(item.ticketTypeName),
+      notes: (Array.isArray(item.listingNotes) ? item.listingNotes : []).filter(function (note) {
+        return note && note.showToBuyer === true && text(note.formattedListingNoteContent);
+      }).map(function (note) { return text(note.formattedListingNoteContent); }),
+      sold: item.showRecentlySold === true || !!item.soldXTimeAgoSiteMessage,
+      event_id: request.eventId,
+      event_name: text(index.eventName),
+      event_status: status,
+      event_date: date && !timeConfirmed ? date.slice(0, 10) : date,
+      event_date_confirmed: dateConfirmed,
+      venue: text(index.venueName),
+      city: text(index.venueCity),
+      url: request.origin + request.path
+    } } };
   }
 
-  function firstValue(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && (typeof v !== 'string' || v !== '')) { return v; }
+  function isDate(value) {
+    var time = /^20\d{2}-\d{2}-\d{2}$/.test(value) ? Date.parse(value) : NaN;
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+  }
+
+  function shiftDate(value, days) {
+    return new Date(Date.parse(value) + days * 86400000).toISOString().slice(0, 10);
+  }
+
+  // The site keeps events that start between 00:00 UTC on two dates. A venue's local date can be one day
+  // off, so the range sent is wider and the page function applies the exact local dates.
+  function dateFilter(start, end) {
+    // StubHub remembers an earlier filter, so "all dates" is sent as well.
+    if (!start && !end) { return '0,null,null'; }
+    // No source shows how StubHub reads a range without an end, so a missing end is sent as ten years after the start.
+    var today = new Date().toISOString().slice(0, 10);
+    var from = start || (end < today ? end : today);
+    return '4,' + shiftDate(from, -1) + ',' + shiftDate(end || shiftDate(from, 3650), 2);
+  }
+
+  function searchEvents(args, ctx) {
+    if (typeof args.keyword !== 'string' || !args.keyword.trim()) {
+      return ctx.failure('stubhub-keyword-required', 'RECIPE_SCHEMA_INVALID');
     }
-    return undefined;
-  }
-
-  function numberValue(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function intValue(value, fallbackValue, min, max) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { return fallbackValue; }
-    n = Math.floor(n);
-    if (min !== undefined && n < min) { return min; }
-    if (max !== undefined && n > max) { return max; }
-    return n;
-  }
-
-  function nested(raw, path) {
-    var cur = raw;
-    for (var i = 0; i < path.length; i++) {
-      if (!cur || typeof cur !== 'object') { return undefined; }
-      cur = cur[path[i]];
+    if ([args.start_date, args.end_date].some(function (date) { return date && !isDate(date); })
+        || (args.start_date && args.end_date && args.start_date > args.end_date)) {
+      return ctx.failure('stubhub-date-range-invalid', 'RECIPE_SCHEMA_INVALID');
     }
-    return cur;
+    return ctx.runInPage(searchEventsInPage, { args: args, states: EVENT_STATES,
+      path: '/secure/Search?q=' + encodeURIComponent(args.keyword.trim()) + '&dates=' + encodeURIComponent(dateFilter(args.start_date, args.end_date)) });
   }
 
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
+  function getListing(args, ctx) {
+    if (!/^[1-9]\d{0,15}$/.test(args.listing_id)) {
+      return ctx.failure('stubhub-listing-id-invalid', 'RECIPE_SCHEMA_INVALID');
     }
-    return parts.length ? '?' + parts.join('&') : '';
+    // StubHub shows a listing on its event's page, so the listing must belong to the event open in the tab.
+    var tab = new URL(ctx.tabUrl);
+    var event = /^((?:\/[^\/]+){0,2}\/event\/([1-9]\d{0,15}))\/?$/.exec(tab.pathname);
+    if (!event) { return ctx.failure('stubhub-event-page-required'); }
+    var quantity = tab.searchParams.get('quantity');
+    return ctx.runInPage(getListingInPage, { args: args, states: EVENT_STATES, eventId: event[2],
+      path: event[1] + '/?listingId=' + args.listing_id + (/^[1-9]\d?$/.test(quantity) ? '&quantity=' + quantity : '') });
   }
 
-  function jsonSpec(path) {
-    return {
-      url: STUBHUB_ORIGIN + path,
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: STUBHUB_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function parseJsonText(text) {
-    var s = str(text).trim();
-    if (!s || (s.charAt(0) !== '{' && s.charAt(0) !== '[')) { return null; }
-    try { return JSON.parse(s); } catch (e) { return null; }
-  }
-
-  function resultData(result, slug) {
-    if (!result || result.success !== true) {
-      return { error: fallback(slug, 'stubhub-request-failed') };
-    }
-    if (result.redirected || (typeof result.status === 'number' && result.status >= 400)) {
-      return { error: fallback(slug, 'stubhub-http-error') };
-    }
-    if (isObject(result.data) || Array.isArray(result.data)) {
-      return { data: result.data };
-    }
-    var parsed = parseJsonText(result.data || result.text || result.body);
-    if (parsed) { return { data: parsed }; }
-    return { error: fallback(slug, 'stubhub-json-missing') };
-  }
-
-  function looksLikeError(data) {
-    return isObject(data) && (
-      typeof data.error === 'string' ||
-      typeof data.message === 'string' ||
-      Array.isArray(data.errors)
-    );
-  }
-
-  function priceString(value) {
-    if (value === undefined || value === null || value === '') { return ''; }
-    if (typeof value === 'number') { return '$' + value.toFixed(2); }
-    if (isObject(value)) {
-      var amount = firstString([value.formatted, value.display, value.displayPrice, value.priceString]);
-      if (amount) { return amount; }
-      var n = Number(value.amount || value.value || value.price);
-      if (Number.isFinite(n)) {
-        return (value.currency ? String(value.currency) + ' ' : '$') + n.toFixed(2);
-      }
-    }
-    return String(value);
-  }
-
-  function absoluteUrl(value) {
-    var raw = str(value);
-    if (!raw) { return ''; }
-    if (raw.indexOf('https://') === 0 || raw.indexOf('http://') === 0) { return raw; }
-    if (raw.charAt(0) === '/') { return STUBHUB_ORIGIN + raw; }
-    return '';
-  }
-
-  function mapEvent(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.eventId, raw.event_id, raw.eventIdentifier]);
-    var name = firstString([raw.name, raw.title, raw.eventName, raw.event_name]);
-    if (!id || !name) { return null; }
-    return {
-      id: id,
-      name: name,
-      date: firstString([raw.date, raw.eventDate, raw.localDate, raw.startDate, raw.start_date]),
-      venue: firstString([raw.venueName, nested(raw, ['venue', 'name']), raw.venue]),
-      city: firstString([raw.city, nested(raw, ['venue', 'city']), nested(raw, ['venue', 'cityName'])]),
-      url: absoluteUrl(firstString([raw.url, raw.webUrl, raw.eventUrl])),
-      lowest_price: priceString(firstValue([raw.lowestPrice, raw.minPrice, raw.price, raw.priceDisplay]))
-    };
-  }
-
-  function mapListing(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.listingId, raw.listing_id]);
-    var price = priceString(firstValue([raw.price, raw.displayPrice, raw.listingPrice, raw.currentPrice]));
-    if (!id || !price) { return null; }
-    return {
-      id: id,
-      price: price,
-      section: firstString([raw.section, raw.sectionName]),
-      row: firstString([raw.row, raw.rowName]),
-      quantity: numberValue(firstString([raw.quantity, raw.availableQuantity, raw.available_quantity])),
-      event_id: firstString([raw.eventId, raw.event_id, nested(raw, ['event', 'id'])]),
-      event_name: firstString([raw.eventName, raw.event_name, nested(raw, ['event', 'name'])]),
-      url: absoluteUrl(firstString([raw.url, raw.webUrl, raw.listingUrl]))
-    };
-  }
-
-  function mapOrder(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.orderId, raw.order_id]);
-    var status = firstString([raw.status, raw.orderStatus, raw.order_status]);
-    if (!id || !status) { return null; }
-    return {
-      id: id,
-      status: status,
-      event_id: firstString([raw.eventId, raw.event_id, nested(raw, ['event', 'id'])]),
-      event_name: firstString([raw.eventName, raw.event_name, nested(raw, ['event', 'name'])]),
-      listing_id: firstString([raw.listingId, raw.listing_id, nested(raw, ['listing', 'id'])]),
-      quantity: numberValue(firstString([raw.quantity, raw.ticketQuantity, raw.ticket_quantity])),
-      total: priceString(firstValue([raw.total, raw.totalPrice, raw.orderTotal])),
-      order_date: firstString([raw.orderDate, raw.order_date, raw.createdAt, raw.created_at])
-    };
-  }
-
-  function searchPath(args) {
-    return '/search/catalog/events' + buildQuery([
-      ['q', args.keyword],
-      ['city', args.city],
-      ['dateStart', args.start_date],
-      ['dateEnd', args.end_date]
-    ]);
-  }
-
-  function listingPath(args) {
-    return '/inventory/listings/' + encodeURIComponent(str(args.listing_id));
-  }
-
-  function ordersPath(args) {
-    var limit = args.limit === undefined ? undefined : intValue(args.limit, undefined, 1, 50);
-    return '/orders' + buildQuery([
-      ['status', args.status],
-      ['limit', limit]
-    ]);
-  }
-
-  function success(status, data) {
-    return { success: true, status: status, data: data };
-  }
-
-  function readArrayResult(result, slug, sourceKeys, outputKey, mapper) {
-    var body = resultData(result, slug);
-    if (body.error) { return body.error; }
-    var data = body.data;
-    if (!isObject(data) || looksLikeError(data)) {
-      return fallback(slug, 'stubhub-json-shape-mismatch');
-    }
-    var raw = [];
-    var found = false;
-    for (var i = 0; i < sourceKeys.length; i++) {
-      if (Array.isArray(data[sourceKeys[i]])) {
-        raw = list(data[sourceKeys[i]]);
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      return fallback(slug, 'stubhub-json-items-missing');
-    }
-    var mapped = [];
-    for (var j = 0; j < raw.length; j++) {
-      var item = mapper(raw[j]);
-      if (item) { mapped.push(item); }
-    }
-    if (raw.length && !mapped.length) {
-      return fallback(slug, 'stubhub-json-map-failed');
-    }
-    var out = {};
-    out[outputKey] = mapped;
-    return success(result.status, out);
-  }
-
-  function readListingResult(result, slug) {
-    var body = resultData(result, slug);
-    if (body.error) { return body.error; }
-    var data = body.data;
-    if (!isObject(data) || looksLikeError(data)) {
-      return fallback(slug, 'stubhub-json-shape-mismatch');
-    }
-    var listing = mapListing(isObject(data.listing) ? data.listing : data);
-    if (!listing) { return fallback(slug, 'stubhub-json-map-failed'); }
-    return success(result.status, { listing: listing });
-  }
-
-  function readHandler(slug, params, pathForArgs, mapperKind) {
+  function boundRead(action, params, paths, execute) {
     return {
       tier: 'T1a',
       origin: STUBHUB_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback(slug, 'stubhub-execute-bound-spec-unavailable');
-        }
-        var a = args || {};
-        if ((slug === 'stubhub.search_events' && !str(a.keyword)) ||
-            (slug === 'stubhub.get_listing' && !str(a.listing_id))) {
-          return fallback(slug, 'stubhub-required-parameter-missing');
-        }
-        var result = await ctx.executeBoundSpec(jsonSpec(pathForArgs(a)), ctx.tabId);
-        if (mapperKind === 'events') {
-          return readArrayResult(result, slug, ['events', 'results', 'items'], 'events', mapEvent);
-        }
-        if (mapperKind === 'orders') {
-          return readArrayResult(result, slug, ['orders', 'items'], 'orders', mapOrder);
-        }
-        return readListingResult(result, slug);
+      boundRead: {
+        requests: paths.map(function (path) { return { method: 'GET', origin: 'tab', path: path }; }),
+        execute: execute
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'stubhub', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
 
   var handlers = {
-    'stubhub.search_events': readHandler('stubhub.search_events', SEARCH_PARAMS, searchPath, 'events'),
-    'stubhub.get_listing': readHandler('stubhub.get_listing', LISTING_PARAMS, listingPath, 'listing'),
-    'stubhub.list_orders': readHandler('stubhub.list_orders', ORDERS_PARAMS, ordersPath, 'orders')
+    'stubhub.search_events': boundRead('search_events', SEARCH_PARAMS, ['/secure/Search'], searchEvents),
+    'stubhub.get_listing': boundRead('get_listing', LISTING_PARAMS,
+      ['/event/*/', '/*/event/*/', '/*/*/event/*/'], getListing),
+    // No source shows which page or fields hold a buyer's orders.
+    'stubhub.list_orders': {
+      tier: 'T1a',
+      origin: STUBHUB_ORIGIN,
+      sideEffectClass: 'read',
+      executionAvailable: false,
+      params: ORDERS_PARAMS,
+      async handle() {
+        return fallback('stubhub.list_orders', 'stubhub-read-transport-unconfirmed');
+      }
+    }
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
